@@ -28,6 +28,12 @@
     background: #fef9c3; border: 1px solid #fde047;
   }
   .sn-icon:hover { background: #fde047; }
+  /* Markier-Button gleitet beim Einblenden hinter dem Post-it-Button hervor
+     (4.5rem = Abstand der beiden Button-Mitten) und federt leicht nach */
+  #script-mark-fab {
+    transition: transform 280ms cubic-bezier(.34, 1.56, .64, 1), opacity 180ms ease, background-color 150ms;
+  }
+  #script-mark-fab.sn-fab-off { transform: translateX(4.5rem) scale(0.4); opacity: 0; pointer-events: none; }
   /* Anonym-Umschalten: 🎭-Overlay auf dem Avatar erscheint bei Hover über
      Avatar, Name ODER Rolle (nur bei eigenen Fragen vorhanden) */
   .sq-anon-avatar .sq-anon-avatar-overlay { opacity: 0; transition: opacity 120ms; }
@@ -94,10 +100,33 @@
   </div>
   {% endif %}
 
+  <!-- Schwebender Markier-Button (links neben dem Notiz-Button; nur sichtbar,
+       solange Text im Skript ausgewählt ist): setzt direkt eine private Markierung.
+       mousedown preventDefault erhält die Text-Auswahl. -->
+  <button id="script-mark-fab" type="button" onmousedown="event.preventDefault()"
+          class="sn-fab-off fixed bottom-10 right-[10.5rem] z-[39] w-14 h-14 rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg flex items-center justify-center"
+          title="Auswahl privat markieren">
+    <!-- Textmarker-Icon: schräger Marker (Schaft, Ring, schräg angeschnittene Keilspitze) + Strich darunter -->
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true">
+      <g transform="rotate(45 12 12)">
+        <rect x="9" y="0.5" width="6" height="11" rx="1.2"></rect>
+        <rect x="9" y="12.5" width="6" height="2.5" rx="0.6"></rect>
+        <path d="M10.5 15.8h3v1.2L10.5 19.4z"></path>
+      </g>
+      <rect x="3" y="20.5" width="13" height="2" rx="1"></rect>
+    </svg>
+  </button>
+
   <!-- Schwebender Notiz-Button (links neben dem Fragen-Button; mousedown preventDefault erhält die Text-Auswahl) -->
   <button id="script-note-fab" type="button" onmousedown="event.preventDefault()"
-          class="fixed bottom-10 right-24 z-40 w-14 h-14 rounded-full bg-yellow-400 hover:bg-yellow-500 text-yellow-900 text-2xl font-bold shadow-lg transition"
-          title="Private Notiz / Markierung im Skript">✎</button>
+          class="fixed bottom-10 right-24 z-40 w-14 h-14 rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg transition flex items-center justify-center"
+          title="Private Notizen">
+    <!-- Post-it-Icon: gefüllter Zettel, Ecke unten rechts umgeknickt -->
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+      <path d="M5 4h14a1 1 0 0 1 1 1v8h-6a1 1 0 0 0-1 1v6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path>
+      <path d="M14.8 20v-5.2H20z"></path>
+    </svg>
+  </button>
 
   <!-- Schwebender Fragen-Button (mousedown preventDefault erhält die Text-Auswahl) -->
   <button id="script-question-fab" type="button" onmousedown="event.preventDefault()"
@@ -166,7 +195,7 @@
         <option value="pos">Position im Text</option>
         <option value="new">Neueste zuerst</option>
       </select>
-      <span class="flex-1 text-sm font-semibold text-gray-700 text-center">Meine Notizen</span>
+      <span class="flex-1 text-sm font-semibold text-gray-700 text-center">Notizen</span>
       <button id="sn-close" type="button" class="text-gray-400 hover:text-gray-700 text-lg leading-none px-1" title="Schließen">✕</button>
     </div>
     <div id="sn-body" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
@@ -176,7 +205,7 @@
         <button id="sn-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="Auswahl entfernen">✕</button>
       </div>
       <div class="flex items-end gap-2">
-        <textarea id="sn-input" rows="2" maxlength="8000" placeholder="Notiz… (Markdown & LaTeX) — leer lassen für reine Markierung" style="height:62px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+        <textarea id="sn-input" rows="2" maxlength="8000" placeholder="Private Notiz… (Markdown & LaTeX)" style="height:62px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
         <button id="sn-send" type="button" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 w-10 h-10 rounded-lg text-lg transition shrink-0" title="Notiz speichern">➤</button>
       </div>
     </div>
@@ -2128,7 +2157,7 @@
     if (!dlg) return;
     const path = e.composedPath();
     if (path.some((el) => el === sqDialog || el === snDialog || (el.matches && el.matches(
-      '#script-question-fab, #script-note-fab, mark.sq-mark, mark.sn-mark, .sn-icon')))) return;
+      '#script-question-fab, #script-note-fab, #script-mark-fab, mark.sq-mark, mark.sn-mark, .sn-icon')))) return;
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed) return;
     sqCloseDialog(dlg);
@@ -2214,6 +2243,7 @@
   // ─── Composer: Auswahl-Bezug (Quote) ──────────────────────────
   // Auswahl gilt für beide Composer (Fragen „sq“ + Notizen „sn“)
   function sqUpdateQuoteChip() {
+    sqUpdateMarkFab();
     const has = sqSelection && sqSelection.quote;
     for (const k of ['sq', 'sn']) {
       document.getElementById(k + '-quote-chip').classList.toggle('hidden', !has);
@@ -3045,7 +3075,7 @@
     if (n.content) {
       await renderMarkdown(n.content, c, { breaks: true }).catch(() => { c.textContent = n.content; });
     } else {
-      c.innerHTML = '<span class="text-xs text-gray-400 italic">Nur Markierung (ohne Text)</span>';
+      c.classList.add('hidden'); // reine Markierung: nur das Zitat anzeigen
     }
     return el;
   }
@@ -3090,13 +3120,9 @@
 
   // Neue Notiz / Markierung
   const snInput = document.getElementById('sn-input');
-  async function snSend() {
-    const content = snInput.value.trim();
+  // Notiz/Markierung zur aktuellen Auswahl (sqSelection) anlegen
+  async function snCreate(content) {
     const sel = sqSelection && sqSelection.quote ? sqSelection : null;
-    if (!content && !sel) {
-      showToast('Text im Skript markieren oder eine Notiz schreiben.', 'error');
-      return;
-    }
     const created = await snApi(`/api/courses/${courseId}/script-notes`, 'POST', {
       section_id: sel && sel.sectionId ? sel.sectionId : null,
       content,
@@ -3105,15 +3131,49 @@
       quote_off: sel && sel.quoteOff ? sel.quoteOff : 0,
       pos: sel && sel.quotePos ? sel.quotePos : 0,
     });
-    if (!created) return;
-    snInput.value = '';
-    snInput.style.height = '62px';
+    if (!created) return null;
     sqSelection = null;
     sqUpdateQuoteChip();
     window.getSelection().removeAllRanges();
     await snLoad();
+    return created;
+  }
+
+  async function snSend() {
+    const content = snInput.value.trim();
+    if (!content && !(sqSelection && sqSelection.quote)) {
+      showToast('Text im Skript markieren oder eine Notiz schreiben.', 'error');
+      return;
+    }
+    const created = await snCreate(content);
+    if (!created) return;
+    snInput.value = '';
+    snInput.style.height = '62px';
     snHighlight(created.id);
   }
+
+  // Markier-Button: nur sichtbar bei Text-Auswahl im Skript (oder offenem
+  // Dialog mit vorläufig eingefärbter Auswahl); setzt direkt eine Markierung
+  function sqUpdateMarkFab() {
+    const fab = document.getElementById('script-mark-fab');
+    const sel = window.getSelection();
+    const reading = document.getElementById('script-reading');
+    const live = !!(sel && !sel.isCollapsed && sel.rangeCount && reading
+      && reading.contains(sel.getRangeAt(0).commonAncestorContainer));
+    const pending = !!(sqPendingKind() && sqSelection && sqSelection.quote && sqSelection.sectionId);
+    fab.classList.toggle('sn-fab-off', !(live || pending));
+  }
+  document.addEventListener('selectionchange', sqUpdateMarkFab);
+  document.getElementById('script-mark-fab').addEventListener('click', async () => {
+    if (!sqSelection || !sqSelection.quote || !sqSelection.sectionId) {
+      showToast('Bitte Text in einem geöffneten Kapitel markieren.', 'error');
+      return;
+    }
+    // Markierungen ggf. einschalten, sonst wäre die neue unsichtbar
+    if (!snMarksOn()) { localStorage.setItem(snMarkKey, 'on'); snMarkToggle.checked = true; }
+    const created = await snCreate('');
+    if (created && !snDialog.classList.contains('hidden')) snHighlight(created.id);
+  });
   document.getElementById('sn-send').addEventListener('click', snSend);
   snInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); snSend(); }
@@ -3138,10 +3198,10 @@
     if (e.target.closest('.sn-edit')) {
       if (item.querySelector('.sn-edit-input')) return;
       const c = item.querySelector('.sn-content');
-      c.classList.remove('sn-jump', 'markdown-preview', 'cursor-pointer');
+      c.classList.remove('sn-jump', 'markdown-preview', 'cursor-pointer', 'hidden');
       c.removeAttribute('title');
       c.innerHTML = `
-        <textarea rows="3" maxlength="8000" class="sn-edit-input w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-y focus:outline-none focus:ring-2 focus:ring-yellow-400" placeholder="Notiz… (Markdown & LaTeX)"></textarea>
+        <textarea rows="3" maxlength="8000" class="sn-edit-input w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-y focus:outline-none focus:ring-2 focus:ring-yellow-400" placeholder="Private Notiz… (Markdown & LaTeX)"></textarea>
         <div class="mt-1.5 flex justify-end gap-2">
           <button type="button" class="sn-edit-cancel text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">Abbrechen</button>
           <button type="button" class="sn-edit-save text-xs px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-semibold">Speichern</button>
