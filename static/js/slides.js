@@ -254,9 +254,10 @@ function _assignCrumbs(slides) {
     const level = m[1].length;
     const crumbs = titles.slice(1, level).filter(Boolean);
     if (crumbs.length) slide.crumbs = crumbs;
-    // Kurztitel: „# Langer Titel {short: Kurz}“ → Folgefolien zeigen „Kurz“.
+    // Kurztitel: „# Langer Titel {short: Kurz}“ → Folgefolien zeigen „Kurz“;
+    // leer („{short:}“ / „{short: }“) → die Überschrift fehlt im Übertitel.
     let text = m[2].replace(/\s*\{#sec:[^}]*\}\s*$/, "");
-    const sm = text.match(/\s*\{short:\s*(.+?)\}\s*$/);
+    const sm = text.match(/\s*\{short:\s*(.*?)\}\s*$/);
     if (sm) text = sm[1];
     // Formeln ($…$) unangetastet lassen (sonst gehen _ und * verloren).
     titles[level] = text
