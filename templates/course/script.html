@@ -28,6 +28,8 @@
     background: #fef9c3; border: 1px solid #fde047;
   }
   .sn-icon:hover { background: #fde047; }
+  /* Schlichte, dünne Scrollbar in den Eingabefeldern der Dialoge */
+  #sq-input, #sn-input, .sn-edit-input { scrollbar-width: thin; scrollbar-color: #d1d5db transparent; }
   /* Markier-Button gleitet beim Einblenden hinter dem Post-it-Button hervor
      (4.5rem = Abstand der beiden Button-Mitten) und federt leicht nach */
   #script-mark-fab {
@@ -205,7 +207,7 @@
         <button id="sn-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="Auswahl entfernen">✕</button>
       </div>
       <div class="flex items-end gap-2">
-        <textarea id="sn-input" rows="2" maxlength="8000" placeholder="Private Notiz… (Markdown & LaTeX)" style="height:62px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+        <textarea id="sn-input" rows="1" maxlength="8000" placeholder="Private Notiz… (Markdown & LaTeX)" style="height:40px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
         <button id="sn-send" type="button" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 w-10 h-10 rounded-lg text-lg transition shrink-0" title="Notiz speichern">➤</button>
       </div>
     </div>
@@ -2605,6 +2607,20 @@
     'SVG', 'TIME', 'U', 'VAR', 'VIDEO',
   ]);
 
+  // Inline-Element als Ganzes umwrappen? Nur wenn es komplett im Bereich
+  // liegt oder keinen markierbaren Text enthält (img, br, svg, …). Teilweise
+  // abgedeckte Elemente mit Text (em, strong, a, …) werden betreten → nur
+  // der ausgewählte Teil wird markiert. Eigene Markierungen werden immer
+  // betreten (Notiz- und Frage-Markierungen verschachteln sich exakt).
+  function sqWrapWhole(n, R) {
+    if (n.matches('mark.sq-mark, mark.sn-mark')) return false;
+    if (!(n.textContent || '').trim() || n.tagName.toUpperCase() === 'SVG') return true;
+    const nr = document.createRange();
+    nr.selectNode(n);
+    return R.compareBoundaryPoints(Range.START_TO_START, nr) <= 0
+      && R.compareBoundaryPoints(Range.END_TO_END, nr) >= 0;
+  }
+
   // Wrappt den Bereich [start, end) in <mark class="sq-mark"> (Frage) bzw.
   // <mark class="sn-mark"> (Notiz, kind 'sn').
   // Zerlegt den Bereich in Pieces: Plain-Text-Node (an den Bereichs-
@@ -2647,9 +2663,7 @@
             const a = R.startContainer === n ? R.startOffset : 0;
             const b = R.endContainer === n ? R.endOffset : len;
             decisions.push({ node: n, a, b });
-          } else if (n.matches(SQ_ATOMIC_SELECTOR) || (SQ_INLINE_TAGS.has(n.tagName.toUpperCase()) && !n.matches('mark.sq-mark, mark.sn-mark'))) {
-            // (Eigene Markierungen werden betreten statt umwrapt → Notiz-
-            // und Frage-Markierungen verschachteln sich exakt)
+          } else if (n.matches(SQ_ATOMIC_SELECTOR) || (SQ_INLINE_TAGS.has(n.tagName.toUpperCase()) && sqWrapWhole(n, R))) {
             decisions.push({ elem: n });
             collected.add(n);
           }
@@ -3148,7 +3162,7 @@
     const created = await snCreate(content);
     if (!created) return;
     snInput.value = '';
-    snInput.style.height = '62px';
+    snInput.style.height = '40px';
     snHighlight(created.id);
   }
 
@@ -3180,7 +3194,7 @@
   });
   snInput.addEventListener('input', () => {
     snInput.style.height = 'auto';
-    snInput.style.height = Math.min(Math.max(snInput.scrollHeight, 62), 160) + 'px';
+    snInput.style.height = Math.min(Math.max(snInput.scrollHeight + 2, 40), 160) + 'px';
   });
 
   // Liste: Springen, Bearbeiten, Löschen (Event-Delegation)
