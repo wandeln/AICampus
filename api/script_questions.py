@@ -42,8 +42,10 @@ from sqlmodel import Field, Session, SQLModel, select
 from database.base import engine, get_session
 from database.models import (
     Course,
+    CourseMaterial,
     CourseRole,
     GlobalUserRole,
+    MaterialType,
     ScriptQuestion,
     ScriptQuestionResponse,
     ScriptSection,
@@ -56,6 +58,7 @@ from services.llm_service import LLMService
 from services.settings_resolver import get_effective_llm_config
 from services.timeutil import utc_iso
 from api.script import _check_member
+from services.slides_service import _split_slides, _split_vertical
 
 router = APIRouter(prefix="/api", tags=["Skript-Fragen"])
 logger = logging.getLogger(__name__)
@@ -84,6 +87,11 @@ class ScriptQuestionCreate(SQLModel):
     quote_off: int = Field(default=0, ge=0)
     # Anonym stellen: Name/Rolle/Avatar ausgeblendet (außer für sich selbst)
     is_anonymous: bool = False
+    # Frage zu Folien (Präsentation) statt zum Skript
+    deck_id: Optional[int] = None
+    slide_uid: Optional[str] = Field(default=None, max_length=64)
+    slide_h: int = Field(default=0, ge=0)
+    slide_v: int = Field(default=0, ge=0)
 
 
 class ScriptQuestionUpdate(SQLModel):
@@ -118,6 +126,39 @@ def _is_staff(session: Session, user: User, course_id: int) -> bool:
     return _role_in_course(session, user, course_id) in (
         CourseRole.PROF.value,
         CourseRole.TUTOR.value,
+    )
+
+
+def check_deck(session: Session, user: User, course_id: int, deck_id: int) -> CourseMaterial:
+    """Slide-Deck des Kurses; für Studierende nur, wenn freigeschaltet (sonst 404)."""
+    deck = session.get(CourseMaterial, deck_id)
+    if (
+        not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES
+        or (not deck.is_visible and not _is_staff(session, user, course_id))
+    ):
+        raise HTTPException(404, "Slide-Deck nicht gefunden.")
+    return deck
+
+
+def _slide_context(deck: CourseMaterial, h: int, v: int) -> str:
+    """LLM-Kontext für Folien-Fragen: die betroffene Folie + (gekürzt) das ganze Deck."""
+    content = deck.content or ""
+    slide = ""
+    try:
+        blocks = _split_slides(content)
+        if 0 <= h < len(blocks):
+            segs = _split_vertical(blocks[h])
+            slide = segs[v] if 0 <= v < len(segs) else blocks[h]
+    except Exception:
+        slide = ""
+    deck_text = content[:_SECTION_CONTENT_LIMIT]
+    if len(content) > _SECTION_CONTENT_LIMIT:
+        deck_text += "\n…(Ausschnitt — der Foliensatz ist länger)"
+    return (
+        f"(Die Frage bezieht sich auf die FOLIEN „{deck.title}“, nicht auf das Skript. "
+        f"Folien sind Markdown-Blöcke, getrennt durch Zeilen mit ---.)\n\n"
+        f"BETROFFENE FOLIE (Folie {h + 1}):\n{slide.strip() or '(unbekannt)'}\n\n"
+        f"GESAMTER FOLIENSATZ:\n{deck_text}"
     )
 
 
@@ -173,7 +214,10 @@ def _llm_context(session: Session, q: ScriptQuestion) -> tuple[str, dict, str, s
     course_name = course.name if course else "Kurs"
     config = get_effective_llm_config(session, q.course_id)
     section = session.get(ScriptSection, q.section_id) if q.section_id else None
-    if section:
+    deck = session.get(CourseMaterial, q.deck_id) if q.deck_id else None
+    if deck:
+        section_context = _slide_context(deck, q.slide_h, q.slide_v)
+    elif section:
         sec_content = section.content or ""
         section_context = sec_content[:_SECTION_CONTENT_LIMIT]
         if len(sec_content) > _SECTION_CONTENT_LIMIT:
@@ -252,7 +296,7 @@ async def _llm_initial_answer(question_id: int) -> None:
             if notify:
                 notifications.notify_script_question_answer(
                     session, q.course_id, q.student_id, q.question, "AICampus",
-                    question_id=q.id,
+                    question_id=q.id, deck_id=q.deck_id,
                 )
             # Live: offene Fragen-Dialoge laden sofort nach (6-s-Poll bleibt Fallback)
             notifications.push_content_updated(session, q.course_id, "script_question", q.id)  # type: ignore[arg-type]
@@ -330,7 +374,7 @@ async def _llm_followup_check(
             # Glocke: Absender:in der Folgefrage über die KI-Antwort informieren
             notifications.notify_script_question_answer(
                 session, q.course_id, author_id, q.question, "AICampus",  # type: ignore[arg-type]
-                question_id=q.id,
+                question_id=q.id, deck_id=q.deck_id,
             )
             # Live: offene Fragen-Dialoge laden sofort nach (6-s-Poll bleibt Fallback)
             notifications.push_content_updated(session, q.course_id, "script_question", q.id)  # type: ignore[arg-type]
@@ -382,6 +426,7 @@ def load_questions_payload(
     session: Session,
     course_id: int,
     viewer: User,
+    deck_id: Optional[int] = None,
 ) -> list[dict[str, Any]]:
     """Alle Skript-Fragen des Kurses (neueste zuerst) inkl. Antworten + Rechten.
 
@@ -394,9 +439,11 @@ def load_questions_payload(
     Kapiteln bleiben für alle sichtbar. Verwaiste Kapitel-Refs (Kapitel
     gelöscht) zählen als allgemeine Fragen → sichtbar.
     """
+    # Skript- und Folien-Fragen getrennt: deck_id=None → nur Skript-Fragen
     questions = session.exec(
         select(ScriptQuestion)
         .where(ScriptQuestion.course_id == course_id)
+        .where(ScriptQuestion.deck_id == deck_id if deck_id is not None else ScriptQuestion.deck_id.is_(None))  # type: ignore[union-attr]
         .order_by(ScriptQuestion.created_at.desc())  # type: ignore[attr-defined]
     ).all()
     if not questions:
@@ -493,6 +540,10 @@ def load_questions_payload(
                 "quote": q.quote,
                 "quote_ctx": q.quote_ctx,
                 "quote_off": q.quote_off,
+                "deck_id": q.deck_id,
+                "slide_uid": q.slide_uid,
+                "slide_h": q.slide_h,
+                "slide_v": q.slide_v,
                 "question": q.question,
                 "status": q.status,
                 "created_at": utc_iso(q.created_at),
@@ -513,12 +564,18 @@ def load_questions_payload(
 @router.get("/courses/{course_id}/script-questions")
 async def list_script_questions(
     course_id: int,
+    deck_id: Optional[int] = None,
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Alle Skript-Fragen des Kurses (neueste zuerst, inkl. Antworten)."""
+    """Alle Skript-Fragen des Kurses (neueste zuerst, inkl. Antworten).
+
+    Mit ``deck_id``: stattdessen die Fragen zu diesem Slide-Deck.
+    """
     viewer, _ = viewer_and_course
-    return load_questions_payload(session, course_id, viewer)
+    if deck_id is not None:
+        check_deck(session, viewer, course_id, deck_id)
+    return load_questions_payload(session, course_id, viewer, deck_id)
 
 
 @router.post("/courses/{course_id}/script-questions", status_code=201)
@@ -552,7 +609,10 @@ async def create_script_question(
             quote_off = off
 
     section = None
-    if data.section_id is not None:
+    deck = None
+    if data.deck_id is not None:
+        deck = check_deck(session, viewer, course_id, data.deck_id)
+    elif data.section_id is not None:
         section = session.get(ScriptSection, data.section_id)
         if not section or section.course_id != course_id:
             raise HTTPException(404, "Kapitel nicht gefunden.")
@@ -570,6 +630,10 @@ async def create_script_question(
         quote_ctx=quote_ctx,
         quote_off=quote_off,
         is_anonymous=bool(data.is_anonymous),
+        deck_id=deck.id if deck else None,
+        slide_uid=data.slide_uid if deck else None,
+        slide_h=data.slide_h if deck else 0,
+        slide_v=data.slide_v if deck else 0,
     )
     session.add(q)
     session.commit()
@@ -579,7 +643,7 @@ async def create_script_question(
     # Polling im Fragen-Dialog, der POST gibt sofort zurück.
     _spawn_llm_task(_llm_initial_answer(question_id=q.id))  # type: ignore[arg-type]
 
-    payload = load_questions_payload(session, course_id, viewer)
+    payload = load_questions_payload(session, course_id, viewer, q.deck_id)
     return next((item for item in payload if item["id"] == q.id), payload[0])
 
 
@@ -606,6 +670,8 @@ async def add_script_question_response(
         sec = session.get(ScriptSection, q.section_id)
         if sec is not None and not sec.is_visible:
             raise HTTPException(404, "Frage nicht gefunden.")
+    if q.deck_id is not None:
+        check_deck(session, user, q.course_id, q.deck_id)
 
     content = data.content.strip()
     if not content:
@@ -626,7 +692,7 @@ async def add_script_question_response(
     # Glocke: Fragesteller über die neue Antwort informieren
     notifications.notify_script_question_answer(
         session, q.course_id, q.student_id, q.question, user.name,
-        question_id=q.id, responder_id=user.id,
+        question_id=q.id, responder_id=user.id, deck_id=q.deck_id,
     )
     # Live: offene Fragen-Dialoge laden sofort nach (6-s-Poll bleibt Fallback)
     notifications.push_content_updated(session, q.course_id, "script_question", q.id)  # type: ignore[arg-type]

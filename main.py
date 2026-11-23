@@ -1806,6 +1806,8 @@ async def slides_present_page(
     if not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES:
         raise HTTPException(404, "Slide-Deck nicht gefunden.")
 
+    # Fragen/Notizen in der Präsentation: nur Kurs-Mitglieder (+ Admins), keine Gäste
+    qa_member = False
     if guest:
         role, is_admin, is_tutor = None, False, False
     else:
@@ -1817,6 +1819,7 @@ async def slides_present_page(
         is_admin = user.role == GlobalUserRole.ADMIN
         role = membership.role_in_course if membership else None
         is_tutor = is_admin or role in (CourseRole.PROF, CourseRole.TUTOR)
+        qa_member = membership is not None or is_admin
         if not deck.is_visible and not is_tutor:
             raise HTTPException(404, "Slide-Deck nicht gefunden.")
 
@@ -1841,6 +1844,7 @@ async def slides_present_page(
             "is_visible": deck.is_visible,
         },
         "is_tutor": is_tutor,
+        "qa_member": qa_member,
     }
     ctx.update(_slides_theme_ctx(session, course_id))
     return templates.TemplateResponse("course/slides_present.html", ctx)

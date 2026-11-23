@@ -157,6 +157,18 @@ def migrate_schema():
             "quote_ctx": "VARCHAR(2000)",  # Kontext um die Quote (eindeutige Ortung)
             "quote_off": "INTEGER",  # Startoffset der Quote innerhalb von quote_ctx
             "is_anonymous": "BOOLEAN DEFAULT 0",  # Name ausgeblendet (außer für Autor)
+            # Fragen zu Folien (Präsentation): Deck + Folie (null = Skript-Frage)
+            "deck_id": "INTEGER",
+            "slide_uid": "VARCHAR(64)",
+            "slide_h": "INTEGER DEFAULT 0",
+            "slide_v": "INTEGER DEFAULT 0",
+        },
+        "script_notes": {
+            # Private Notizen zu Folien: Deck + Folie (null = Skript-Notiz)
+            "deck_id": "INTEGER",
+            "slide_uid": "VARCHAR(64)",
+            "slide_h": "INTEGER DEFAULT 0",
+            "slide_v": "INTEGER DEFAULT 0",
         },
         "user_courses": {
             "annotation": "TEXT",  # Freie Anmerkung je Mitglied (z.B. Übungsgruppe)

@@ -22,6 +22,7 @@ from database.models import (
     MaterialType,
     ScriptNote,
     ScriptQuestion,
+    ScriptQuestionResponse,
     Task,
     TaskWorkspaceFile,
 )
@@ -102,6 +103,13 @@ def hard_delete_material(session: Session, material: CourseMaterial) -> None:
             .where(ContentVersion.entity_type == "slide_deck")
             .where(ContentVersion.entity_id == material.id)
         )
+
+    # Fragen (inkl. Antworten) + private Notizen zu diesem Deck löschen
+    qids = [q.id for q in session.exec(select(ScriptQuestion).where(ScriptQuestion.deck_id == material.id)).all()]
+    if qids:
+        session.exec(delete(ScriptQuestionResponse).where(ScriptQuestionResponse.question_id.in_(qids)))  # type: ignore[union-attr]
+        session.exec(delete(ScriptQuestion).where(ScriptQuestion.id.in_(qids)))  # type: ignore[union-attr]
+    session.exec(delete(ScriptNote).where(ScriptNote.deck_id == material.id))
 
     # Media-Usages des Materials vorher entfernen (FK nach course_materials.id)
     session.exec(delete(MediaUsage).where(MediaUsage.material_id == material.id))

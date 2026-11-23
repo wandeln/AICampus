@@ -341,20 +341,25 @@ def notify_script_question_answer(
     responder_name: str,
     question_id: Optional[int] = None,
     responder_id: Optional[int] = None,
+    deck_id: Optional[int] = None,
 ) -> None:
     """Neue Antwort auf eine Skript-Frage (menschlich oder LLM) → der Fragesteller.
 
     ``responder_id=None`` = die KI („AICampus“). Der Deep-Link ``#sq:{id}``
-    öffnet die Frage im Fragen-Dialog der Skript-Seite.
+    öffnet die Frage im Fragen-Dialog der Skript-Seite; Folien-Fragen
+    (``deck_id``) öffnen die Präsentation mit ``?sq={id}``.
     """
     try:
         if responder_id is not None and responder_id == student_id:
             return  # Eigene Antwort: keine Benachrichtigung
         course_name = _course_name(session, course_id)
-        link = (
-            f"/courses/{course_id}/script#sq:{question_id}" if question_id
-            else f"/courses/{course_id}/script"
-        )
+        if deck_id:
+            link = f"/courses/{course_id}/slides/{deck_id}/present" + (f"?sq={question_id}" if question_id else "")
+        else:
+            link = (
+                f"/courses/{course_id}/script#sq:{question_id}" if question_id
+                else f"/courses/{course_id}/script"
+            )
         _create_many(
             session,
             [student_id],

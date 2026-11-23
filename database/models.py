@@ -1320,6 +1320,13 @@ class ScriptQuestionBase(SQLModel):
     # Anonyme Frage: Name/Rolle/Avatar werden allen außer dem/der
     # Fragesteller:in selbst ausgeblendet (student_id bleibt gespeichert)
     is_anonymous: bool = Field(default=False)
+    # Folien statt Skript (Präsentation): Deck + Folie beim Anlegen.
+    # deck_id gesetzt → section_id ist None; Fragen/Notizen zu Skript und
+    # Folien werden getrennt gelistet (API-Parameter deck_id).
+    deck_id: Optional[int] = Field(default=None, foreign_key="course_materials.id", index=True)
+    slide_uid: Optional[str] = Field(default=None, max_length=64)
+    slide_h: int = Field(default=0)
+    slide_v: int = Field(default=0)
     # "open" | "addressed" (von Tutoren/Profs umschaltbar)
     status: str = Field(default="open", max_length=20)
     created_at: datetime = Field(default_factory=datetime.now)
@@ -1369,6 +1376,13 @@ class ScriptNote(SQLModel, table=True):
     # Position der Markierung im (normalisierten) Kapiteltext beim Anlegen —
     # nur zum Sortieren der Notizliste „nach Position im Text“
     pos: int = Field(default=0)
+    # Folien statt Skript (Präsentation): Deck + Folie beim Anlegen.
+    # deck_id gesetzt → section_id ist None; Fragen/Notizen zu Skript und
+    # Folien werden getrennt gelistet (API-Parameter deck_id).
+    deck_id: Optional[int] = Field(default=None, foreign_key="course_materials.id", index=True)
+    slide_uid: Optional[str] = Field(default=None, max_length=64)
+    slide_h: int = Field(default=0)
+    slide_v: int = Field(default=0)
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
 

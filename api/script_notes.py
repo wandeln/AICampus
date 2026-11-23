@@ -6,6 +6,9 @@ nicht für Staff/Admins).
 Verortung im Text wie bei den Skript-Fragen (quote + quote_ctx/quote_off).
 Leerer content = reine Markierung; leere quote = Notiz ohne Markierung.
 
+Notizen zu Folien (Präsentation) tragen deck_id + Folie; GET mit ?deck_id=
+liefert nur diese, ohne nur die Skript-Notizen.
+
 Endpoints (alle strikt owner-only):
 - GET    /courses/{course_id}/script-notes
 - POST   /courses/{course_id}/script-notes
@@ -23,7 +26,7 @@ from database.base import get_session
 from database.models import CourseRole, ScriptNote, ScriptSection, User
 from services.auth_service import get_current_user, require_course_access
 from services.timeutil import utc_iso
-from api.script_questions import _is_staff
+from api.script_questions import _is_staff, check_deck
 
 router = APIRouter(prefix="/api", tags=["Skript-Notizen"])
 
@@ -37,6 +40,11 @@ class ScriptNoteCreate(SQLModel):
     quote_ctx: Optional[str] = Field(default=None, max_length=2000)
     quote_off: int = Field(default=0, ge=0)
     pos: int = Field(default=0, ge=0)
+    # Notiz zu Folien (Präsentation) statt zum Skript
+    deck_id: Optional[int] = None
+    slide_uid: Optional[str] = Field(default=None, max_length=64)
+    slide_h: int = Field(default=0, ge=0)
+    slide_v: int = Field(default=0, ge=0)
 
 
 class ScriptNoteUpdate(SQLModel):
@@ -53,6 +61,10 @@ def _note_payload(n: ScriptNote, section_title: Optional[str]) -> dict:
         "quote_ctx": n.quote_ctx,
         "quote_off": n.quote_off,
         "pos": n.pos,
+        "deck_id": n.deck_id,
+        "slide_uid": n.slide_uid,
+        "slide_h": n.slide_h,
+        "slide_v": n.slide_v,
         "created_at": utc_iso(n.created_at),
         "updated_at": utc_iso(n.updated_at),
     }
@@ -68,15 +80,22 @@ def _own_note(session: Session, note_id: int, user: User) -> ScriptNote:
 @router.get("/courses/{course_id}/script-notes")
 async def list_script_notes(
     course_id: int,
+    deck_id: Optional[int] = None,
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Eigene Notizen im Kurs (neueste zuerst; Sortierung nach Textposition macht das Frontend)."""
+    """Eigene Notizen im Kurs (neueste zuerst; Sortierung nach Textposition macht das Frontend).
+
+    Ohne ``deck_id``: Skript-Notizen; mit: Notizen zu diesem Slide-Deck.
+    """
     viewer, _ = viewer_and_course
+    if deck_id is not None:
+        check_deck(session, viewer, course_id, deck_id)
     notes = session.exec(
         select(ScriptNote)
         .where(ScriptNote.course_id == course_id)
         .where(ScriptNote.user_id == viewer.id)
+        .where(ScriptNote.deck_id == deck_id if deck_id is not None else ScriptNote.deck_id.is_(None))  # type: ignore[union-attr]
         .order_by(ScriptNote.created_at.desc())  # type: ignore[attr-defined]
     ).all()
     sections = {
@@ -119,7 +138,8 @@ async def create_script_note(
             quote_ctx, quote_off = ctx, off
 
     section = None
-    if data.section_id is not None:
+    deck = check_deck(session, viewer, course_id, data.deck_id) if data.deck_id is not None else None
+    if deck is None and data.section_id is not None:
         section = session.get(ScriptSection, data.section_id)
         if not section or section.course_id != course_id:
             raise HTTPException(404, "Kapitel nicht gefunden.")
@@ -135,6 +155,10 @@ async def create_script_note(
         quote_ctx=quote_ctx,
         quote_off=quote_off,
         pos=data.pos if quote else 0,
+        deck_id=deck.id if deck else None,
+        slide_uid=data.slide_uid if deck else None,
+        slide_h=data.slide_h if deck else 0,
+        slide_v=data.slide_v if deck else 0,
     )
     session.add(n)
     session.commit()

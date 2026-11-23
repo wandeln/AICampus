@@ -163,6 +163,9 @@ body.aicampus-laser * {
       <button type="button" data-action="redo"><kbd>Strg</kbd><kbd>Y</kbd><span>Zug wiederholen</span></button>
       {% endif %}
       <button type="button" data-key="79"><kbd>O</kbd><span>Overview</span></button>
+      {% if qa_member %}
+      <button type="button" data-key="77"><kbd>M</kbd><span>Fragen &amp; Notizen ein/aus</span></button>
+      {% endif %}
       {% if not is_guest %}
       <button type="button" data-key="81"><kbd>Q</kbd><span>Zurück zu „Alle Folien“</span></button>
       {% endif %}
@@ -173,6 +176,42 @@ body.aicampus-laser * {
     </div>
   </div>
 </div>
+{% if qa_member %}
+{# Fragen + private Notizen (wie im Skript, Logik: static/js/content-qa.js):
+   Buttons links neben den Reveal-Pfeilen (unten rechts: 12px + ~100px).
+   Ebene an/aus: Taste M bzw. in der Overview der Umschalt-Button an
+   derselben Stelle (die Buttons selbst sind in der Overview ausgeblendet). #}
+<style>
+  body.qa-overview #qa-fabs { display: none; }
+  body.qa-sq-off #script-question-fab, body.qa-sn-off :is(#script-note-fab, #script-mark-fab) { display: none; }
+  /* Overview: an Stelle der Buttons je ein Umschalter (Notizen, Fragen);
+     aus = grau wie Reveal's Eck-Buttons (Schwarz, opacity .55; Hover voll) */
+  #qa-layer-toggle { display: none; }
+  body.qa-overview #qa-layer-toggle { display: flex; }
+  body.qa-sn-off #qa-toggle-sn, body.qa-sq-off #qa-toggle-sq { background-color: rgba(0, 0, 0, 0.55); }
+  body.qa-sn-off #qa-toggle-sn:hover, body.qa-sq-off #qa-toggle-sq:hover { background-color: rgba(0, 0, 0, 0.8); }
+  html.print-pdf #qa-fabs, html.print-pdf #qa-layer-toggle { display: none !important; }
+  /* Vertikal mittig zu Reveal's ‹ ›-Pfeilen (36px hoch, .controls bottom 12px):
+     ohne vertikale Folien sitzen sie bei bottom 1.4em → Mitte 44px,
+     mit vertikalen Folien bei 3.2em → Mitte 62px (Buttons 40px hoch). */
+  #qa-fabs, #qa-layer-toggle { bottom: 24px; right: 115px; }
+  body:has(.reveal.has-vertical-slides) :is(#qa-fabs, #qa-layer-toggle) { bottom: 42px; right: 124px; }
+</style>
+{% with qa_small=true, qa_fabs_pos='', qa_dialog_pos='bottom-[124px] right-3', qa_z='z-[60]', qa_question_title='Frage zu den Folien stellen' %}
+{% include "partials/content_qa.html" %}
+{% endwith %}
+<div id="qa-layer-toggle" class="fixed z-[60] items-center gap-3">
+  <button id="qa-toggle-sn" type="button" title="Notizen ein-/ausblenden" aria-label="Notizen ein-/ausblenden"
+          class="w-10 h-10 rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg flex items-center justify-center">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path fill="currentColor" d="M5 4h14a1 1 0 0 1 1 1v8h-6a1 1 0 0 0-1 1v6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path>
+      <path fill="currentColor" d="M14.8 20v-5.2H20z"></path>
+    </svg>
+  </button>
+  <button id="qa-toggle-sq" type="button" title="Fragen ein-/ausblenden" aria-label="Fragen ein-/ausblenden"
+          class="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xl font-bold shadow-lg flex items-center justify-center">?</button>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}
@@ -184,6 +223,7 @@ body.aicampus-laser * {
 <script src="{{ asset('js/slide-live.js') }}"></script>
 <script src="{{ asset('js/slide-live-viewer.js') }}"></script>
 <script src="{{ asset('js/slide-notes-print.js') }}"></script>
+{% if qa_member %}<script src="{{ asset('js/content-qa.js') }}"></script>{% endif %}
 <script src="{{ asset('vendor/reveal/reveal.js') }}"></script>
 {# Highlight-Plugin (Code-Highlighting + data-line-numbers/Per-Line-Reveal;
    nutzt das global geladene highlight.js aus base.html) #}
@@ -494,6 +534,8 @@ const aicampusLaser = HAS_NOTES ? (function () {
   // sind nach Remounts defekt). X/Y während des Lasers → Stift-Modus (der
   // Farbwechsel greift weiterhin); sonst X/Y über Plugin/Reveal.
   document.addEventListener("keydown", (e) => {
+    // Texteingabe (z. B. Fragen-/Notiz-Dialog) hat Vorrang
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName || "") || e.target?.isContentEditable) return;
     if (e.keyCode === 67) {
       // Auch für synthetic Events (Shortcuts-Panel dispatcht auf document,
       // wo Reveal's Handler als Bubble-Listener hängt) muss der Rest hier
@@ -1294,6 +1336,8 @@ async function aicampusDoMount() {
       69: (e) => {
         if (HAS_NOTES && !e.ctrlKey && !e.metaKey) document.getElementById("edit-deck-link")?.click();
       },
+      // M = Fragen & Notizen ein-/ausblenden (Kurs-Mitglieder, s. qaSlidesToggle)
+      77: () => { if (typeof qaSlidesToggle === "function") qaSlidesToggle(); },
       // I = Einladungslink (QR) für Externe ohne Account (nur Dozenten).
       73: (e) => {
         if (HAS_NOTES && !e.ctrlKey && !e.metaKey) aicampusInvite();
@@ -1407,6 +1451,8 @@ async function aicampusDoMount() {
   // Laser-Pointer (nur Tutoren): Taste L + Color-Picker-Feld am frischen
   // Chalkboard-Container verdrahten (s. aicampusLaser oben).
   aicampusLaser?.bind();
+  // Fragen/Notizen: Markierungen auf den frisch gebauten Folien setzen
+  if (typeof qaSlidesRefresh === "function") qaSlidesRefresh();
   // Live-Remount: zur Folie des Nutzers zurück. Der Hash zeigt schon darauf
   // (hash: true) — slide() als Absicherung, rAF gegen Reveal's interne
   // URL-Lektüre beim Start (Muster aus slides.html, Voll-Deck-Upgrade).
@@ -1477,6 +1523,7 @@ async function aicampusDoMount() {
   const setOverviewUI = (visible) => {
     toolbar.classList.toggle("visible", visible);
     if (shortcuts) shortcuts.classList.toggle("visible", visible);
+    document.body.classList.toggle("qa-overview", visible); // Fragen/Notizen: Umschalt-Button statt Buttons
   };
   reveal.on("overviewshown", () => { setOverviewUI(true); aicampusLaser?.leaveDrawing(); });
   reveal.on("overviewhidden", () => setOverviewUI(false));
@@ -1665,4 +1712,153 @@ aicampusWatchContent(courseId, async (data) => {
 <script>
 aicampusOverviewNav({ get: () => aicampusCurrentReveal });
 </script>
+{% if qa_member %}
+<script>
+// ─── Fragen + private Notizen auf den Folien (static/js/content-qa.js) ───
+// Inhalts-Wurzel = das ganze Deck (#reveal-slides, Schlüssel 'deck'):
+// Markierungen werden deckweit gesucht → robust gegen Umsortieren.
+// Neue Fragen/Notizen merken sich die Folie (uid + Position) — ohne
+// Textauswahl die aktuelle Folie.
+const QA_SLIDES_OFF = /print-pdf|[?&]receiver\b/.test(location.search); // PDF/Speaker-Vorschau: aus
+// Ebenen getrennt schaltbar: Fragen ('sq') und Notizen ('sn').
+// Default: an für Studierende, aus für Tutoren/Profs (stört beim Vortragen nicht)
+const qaLayerKey = (k) => "aicampus-slides-qa-" + k + "-" + courseId;
+const qaOn = {};
+for (const k of ["sq", "sn"]) qaOn[k] = (localStorage.getItem(qaLayerKey(k)) || (HAS_NOTES ? "off" : "on")) === "on";
+const qaSlidesEl = () => document.getElementById("reveal-slides");
+
+// Folien-Position einer (Blatt-)Section bzw. einer Frage/Notiz (uid bevorzugt)
+function qaSlideIdx(sec) {
+  try { const i = aicampusCurrentReveal.getIndices(sec); return { h: i.h || 0, v: i.v || 0 }; } catch (e) { return { h: 0, v: 0 }; }
+}
+function qaSlideCtx(sec) {
+  const i = sec ? qaSlideIdx(sec) : { h: 0, v: 0 };
+  return { deck_id: DECK_ID, slide_uid: sec ? sec.getAttribute("data-slide-uid") : null, slide_h: i.h, slide_v: i.v };
+}
+function qaItemSection(it) {
+  if (!it.slide_uid) return null;
+  return qaSlidesEl().querySelector(`section[data-slide-uid="${CSS.escape(it.slide_uid)}"]`);
+}
+function qaItemIdx(it) {
+  const sec = qaItemSection(it);
+  return sec && aicampusCurrentReveal ? qaSlideIdx(sec) : { h: it.slide_h || 0, v: it.slide_v || 0 };
+}
+function qaLabel(i) { return "Folie " + (i.h + 1) + (i.v ? "." + (i.v + 1) : ""); }
+
+// Zur Folie einer Markierung bzw. Frage/Notiz wechseln + kurz umranden
+// (kein scrollIntoView — das würde Reveal's Layout verschieben)
+function qaOutline(el) {
+  el.style.outline = "2px solid #60a5fa";
+  el.style.outlineOffset = "2px";
+  setTimeout(() => { el.style.outline = ""; el.style.outlineOffset = ""; }, 2000);
+}
+function qaShowMark(m) {
+  const sec = m.closest("section");
+  if (sec && aicampusCurrentReveal) { const i = qaSlideIdx(sec); aicampusCurrentReveal.slide(i.h, i.v); }
+  qaOutline(m);
+}
+function qaJumpTo(item, kind) {
+  const reveal = aicampusCurrentReveal;
+  if (!reveal) return;
+  const goSlide = () => { const i = qaItemIdx(item); reveal.slide(i.h, i.v); };
+  if (!item.quote) { goSlide(); return; }
+  const m = sqFindMark(item.id, qaSlidesEl(), kind);
+  if (m) { qaShowMark(m); return; }
+  sqTemporaryFlash(qaSlidesEl(), "deck", item, () => {
+    goSlide();
+    showToast("Stelle konnte nicht gefunden werden – die Folien wurden vermutlich geändert.", "error");
+  }, kind, qaShowMark);
+}
+
+const QA_CFG = {
+  me: {{ current_user | tojson }},
+  keyPrefix: "aicampus-slides",
+  listQuery: "?deck_id=" + DECK_ID,
+  inContent: "auf den Folien",
+  ofContent: "zu diesen Folien",
+  readingRoot: qaSlidesEl,
+  selectionTarget(range) {
+    let el = range.commonAncestorContainer;
+    if (el.nodeType === Node.TEXT_NODE) el = el.parentElement;
+    const sec = el && el.closest ? el.closest("section") : null;
+    if (!sec || !aicampusCurrentReveal) return null;
+    return { root: qaSlidesEl(), key: "deck", ctx: qaSlideCtx(sec), label: qaLabel(qaSlideIdx(sec)) };
+  },
+  defaultCtx: () => qaSlideCtx(aicampusCurrentReveal ? aicampusCurrentReveal.getCurrentSlide() : null),
+  forEachRoot(fn) { if (aicampusCurrentReveal && qaSlidesEl().children.length) fn(qaSlidesEl(), "deck"); },
+  itemKey: () => "deck",
+  canJump: () => true,
+  itemLabel: (it) => "🖼 " + qaLabel(qaItemIdx(it)),
+  sortKey: (it) => { const i = qaItemIdx(it); return [i.h, i.v, it.pos || 0]; },
+  jumpTo: qaJumpTo,
+  iconContainer: (root, m) => m.closest("section"),   // Icon am rechten Folienrand
+  enabled: (kind) => !QA_SLIDES_OFF && (kind ? qaOn[kind] : qaOn.sq || qaOn.sn),
+  keepOpenSelector: ".controls, .slides-overview-btn, .slides-fullscreen-btn, .slides-pen-btn, #qa-layer-toggle",
+};
+
+// Ebenen an/aus: Overview-Buttons (einzeln), Taste M / Shortcuts-Panel (beide)
+function qaSlidesApplyLayer() {
+  const dlg = { sq: sqDialog, sn: snDialog };
+  for (const k of ["sq", "sn"]) {
+    document.body.classList.toggle("qa-" + k + "-off", !qaOn[k]);
+    if (!qaOn[k] && !dlg[k].classList.contains("hidden")) sqCloseDialog(dlg[k]);
+  }
+  sqApplyMarks();
+  sqUpdateMarkFab();
+}
+function qaSlidesSet(k, on) {
+  qaOn[k] = on;
+  localStorage.setItem(qaLayerKey(k), on ? "on" : "off");
+}
+function qaSlidesToggle() {   // Taste M: eine Ebene an → beide aus, sonst beide an
+  const on = !(qaOn.sq || qaOn.sn);
+  qaSlidesSet("sq", on);
+  qaSlidesSet("sn", on);
+  qaSlidesApplyLayer();
+  aicampusToast("Fragen & Notizen: " + (on ? "an" : "aus"));
+}
+function qaSlidesRefresh() {
+  if (QA_SLIDES_OFF || !aicampusCurrentReveal) return;
+  sqApplyMarks();
+  // 📝-Icons auf nicht sichtbaren Folien erst beim Anzeigen positionieren
+  aicampusCurrentReveal.on("slidechanged", () => snPositionIcons(qaSlidesEl()));
+}
+for (const k of ["sq", "sn"]) {
+  document.getElementById("qa-toggle-" + k).addEventListener("click", (e) => {
+    e.stopPropagation();
+    e.currentTarget.blur();
+    qaSlidesSet(k, !qaOn[k]);
+    qaSlidesApplyLayer();
+    aicampusToast((k === "sq" ? "Fragen: " : "Notizen: ") + (qaOn[k] ? "an" : "aus"));
+  });
+}
+
+if (QA_SLIDES_OFF) {
+  document.body.classList.add("qa-sq-off", "qa-sn-off");
+} else {
+  qaSlidesApplyLayer();
+  qaInit();
+  // Deep-Link aus der Glocke: ?sq={id} → Fragen-Dialog + zur Stelle
+  const qaDeep = parseInt(new URLSearchParams(location.search).get("sq") || "");
+  if (qaDeep) (async () => {
+    const deadline = Date.now() + 15000;
+    let q = null;
+    while (Date.now() < deadline && !(q && aicampusCurrentReveal)) {
+      q = sqData.find((x) => x.id === qaDeep);
+      if (!(q && aicampusCurrentReveal)) await new Promise((r) => setTimeout(r, 150));
+    }
+    if (!q) return;
+    if (!qaOn.sq) { qaSlidesSet("sq", true); qaSlidesApplyLayer(); }
+    sqOpenDialog();
+    if (sqActiveTab === "mine" && !q.is_mine) sqSwitchTab("all");
+    sqScrollToQuestion(q);
+    setTimeout(() => {
+      const list = document.getElementById(sqActiveTab === "mine" ? "sq-body-mine" : "sq-body-all");
+      const el = list.querySelector(`.sq-thread[data-sq-id="${qaDeep}"]`);
+      if (el) sqFlashEl(el);
+    }, 400);
+  })();
+}
+</script>
+{% endif %}
 {% endblock %}

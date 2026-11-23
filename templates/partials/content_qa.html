@@ -1,0 +1,166 @@
+{# ─────────────────────────────────────────────────────────────────────
+   Fragen + private Notizen/Markierungen (Skript, Folien): CSS, schwebende
+   Buttons, Fragen- und Notizen-Dialog. Logik: static/js/content-qa.js.
+
+   Parameter (per {% with %}):
+     qa_small        kleinere Buttons (Folien)
+     qa_fabs_pos     Position der Button-Reihe (Tailwind-Klassen)
+     qa_dialog_pos   Position der Dialoge (Tailwind-Klassen)
+     qa_z            z-Index-Klasse
+     qa_question_title  Tooltip des Fragen-Buttons
+   ───────────────────────────────────────────────────────────────────── #}
+{% set qa_fab_size = 'w-10 h-10' if qa_small else 'w-14 h-14' %}
+{% set qa_icon = 20 if qa_small else 26 %}
+<style>
+  /* Folien laden Reveal's globales reset.css (border: 0 → border-style: none
+     auf div/span/…); dort würden Tailwind-Rahmen (.border, .border-b …)
+     unsichtbar → Rahmen-Stil in Buttons/Dialogen wiederherstellen. */
+  #sq-dialog, #sq-dialog *, #sn-dialog, #sn-dialog *, #qa-fabs * { border-style: solid; }
+  /* Markierungen im Lesefluss: Fragen blau (wie der „?“-Button),
+     private Notizen/Markierungen gelb (wie der Notiz-Button) */
+  mark.sq-mark, mark.sn-mark { border-radius: 3px; cursor: pointer; color: inherit; }
+  mark.sq-mark { background: #dbeafe; }
+  mark.sq-mark:hover { background: #bfdbfe; }
+  mark.sn-mark { background: #fef08a; }
+  mark.sn-mark:hover { background: #fde047; }
+  /* Blockinhalt im Mark (z. B. Display-Formel): Mark wird Block, damit
+     der Hintergrund die ganze Formel überdeckt */
+  mark.sq-mark:has(> .katex-display), mark.sn-mark:has(> .katex-display) { display: block; border-radius: 6px; }
+  /* Etwas Luft, wenn per scrollIntoView (block: 'start') hingescrollt wird */
+  mark.sq-mark, mark.sn-mark { scroll-margin-top: 1.5rem; }
+  .sq-thread, .sn-item { scroll-margin-top: 0.5rem; }
+  /* Notiz-Icon am rechten Rand auf Höhe der Markierung (Container: QA_CFG.iconContainer) */
+  .sn-icon {
+    position: absolute; right: 2px; width: 20px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; line-height: 1; border-radius: 4px; cursor: pointer;
+    background: #fef9c3; border: 1px solid #fde047;
+  }
+  .sn-icon:hover { background: #fde047; }
+  /* Schlichte, dünne Scrollbar in den Eingabefeldern der Dialoge */
+  #sq-input, #sn-input, .sn-edit-input { scrollbar-width: thin; scrollbar-color: #d1d5db transparent; }
+  /* Markier-Button gleitet beim Einblenden hinter dem Post-it-Button hervor
+     (--qa-fab-shift = Abstand der beiden Button-Mitten) und federt leicht nach */
+  #script-mark-fab {
+    transition: transform 280ms cubic-bezier(.34, 1.56, .64, 1), opacity 180ms ease, background-color 150ms;
+  }
+  #script-mark-fab.sn-fab-off { transform: translateX(var(--qa-fab-shift)) scale(0.4); opacity: 0; pointer-events: none; }
+  /* Anonym-Umschalten: 🎭-Overlay auf dem Avatar erscheint bei Hover über
+     Avatar, Name ODER Rolle (nur bei eigenen Fragen vorhanden) */
+  .sq-anon-avatar .sq-anon-avatar-overlay { opacity: 0; transition: opacity 120ms; }
+  .sq-anon-toggle:hover .sq-anon-avatar-overlay { opacity: 1; }
+</style>
+
+  <!-- Schwebende Buttons (rechts → links: Frage, Notiz, Markieren).
+       mousedown preventDefault erhält die Text-Auswahl. -->
+  <div id="qa-fabs" class="fixed {{ qa_fabs_pos }} {{ qa_z }} flex items-center {{ 'gap-3' if qa_small else 'gap-4' }}"
+       style="--qa-fab-shift: {{ '3.25rem' if qa_small else '4.5rem' }}">
+  <!-- Markier-Button: nur sichtbar, solange Text ausgewählt ist; setzt
+       direkt eine private Markierung -->
+  <button id="script-mark-fab" type="button" onmousedown="event.preventDefault()"
+          class="sn-fab-off relative z-0 {{ qa_fab_size }} rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg flex items-center justify-center"
+          title="Auswahl privat markieren">
+    <!-- Textmarker-Icon: schräger Marker (Schaft, Ring, schräg angeschnittene Keilspitze) + Strich darunter -->
+    <svg viewBox="0 0 24 24" width="{{ qa_icon }}" height="{{ qa_icon }}" fill="currentColor" aria-hidden="true">
+      <g transform="rotate(45 12 12)">
+        <rect x="9" y="0.5" width="6" height="11" rx="1.2"></rect>
+        <rect x="9" y="12.5" width="6" height="2.5" rx="0.6"></rect>
+        <path d="M10.5 15.8h3v1.2L10.5 19.4z"></path>
+      </g>
+      <rect x="3" y="20.5" width="13" height="2" rx="1"></rect>
+    </svg>
+  </button>
+
+  <!-- Notiz-Button -->
+  <button id="script-note-fab" type="button" onmousedown="event.preventDefault()"
+          class="relative z-10 {{ qa_fab_size }} rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg transition flex items-center justify-center"
+          title="Private Notizen">
+    <!-- Post-it-Icon: gefüllter Zettel, Ecke unten rechts umgeknickt -->
+    <svg viewBox="0 0 24 24" width="{{ qa_icon - 2 }}" height="{{ qa_icon - 2 }}" fill="currentColor" aria-hidden="true">
+      <path d="M5 4h14a1 1 0 0 1 1 1v8h-6a1 1 0 0 0-1 1v6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path>
+      <path d="M14.8 20v-5.2H20z"></path>
+    </svg>
+  </button>
+
+  <!-- Fragen-Button -->
+  <button id="script-question-fab" type="button" onmousedown="event.preventDefault()"
+          class="relative z-10 {{ qa_fab_size }} rounded-full bg-blue-600 hover:bg-blue-700 text-white {{ 'text-xl' if qa_small else 'text-2xl' }} font-bold shadow-lg transition"
+          title="{{ qa_question_title }}">?</button>
+  </div>
+
+  <!-- Fragen-Dialog: eigene + alle Fragen, Composer mit Auswahl-Bezug, Markierungs-Modus -->
+  <div id="sq-dialog" class="hidden fixed {{ qa_dialog_pos }} {{ qa_z }} w-[440px] max-w-[calc(100vw-2rem)] h-[70vh] max-h-[min(640px,calc(100dvh_-_13rem))] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-clip">
+    <div class="flex items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-gray-50">
+      <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="Fragen im Text markieren – ob eigene oder alle hängt von der Registerkarte ab">
+        <span class="text-xs text-gray-600">Markierungen</span>
+        <span class="relative inline-block w-9 h-5">
+          <input id="sq-mark-toggle" type="checkbox" class="sr-only peer">
+          <span class="absolute inset-0 rounded-full bg-gray-300 peer-checked:bg-blue-500 peer-focus:ring-2 peer-focus:ring-blue-300 transition"></span>
+          <span class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition peer-checked:translate-x-4"></span>
+        </span>
+      </label>
+      <select id="sq-status-filter" class="text-xs border border-gray-200 rounded-lg px-1.5 py-1 bg-white text-gray-600 shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500" title="Fragen nach Status filtern">
+        <option value="all">Alle</option>
+        <option value="open">Offen</option>
+        <option value="addressed">Behandelt</option>
+      </select>
+      <span class="flex-1"></span>
+      <button id="sq-close" type="button" class="text-gray-400 hover:text-gray-700 text-lg leading-none px-1" title="Schließen">✕</button>
+    </div>
+    <div class="flex border-b border-gray-100 shrink-0">
+      <button id="sq-tab-mine" type="button" class="flex-1 py-2 text-sm font-semibold text-gray-400 border-b-2 border-transparent hover:text-gray-600 transition">Meine Fragen</button>
+      <button id="sq-tab-all" type="button" class="flex-1 py-2 text-sm font-semibold text-blue-600 border-b-2 border-blue-600 transition">Alle Fragen</button>
+    </div>
+    <!-- Tab „Meine“: Threads -->
+    <div id="sq-body-mine" class="hidden flex-1 overflow-y-auto p-3 space-y-3"></div>
+    <!-- Tab „Alle“ -->
+    <div id="sq-body-all" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
+    <!-- Composer: in beiden Tabs sichtbar -->
+    <div class="border-t border-gray-100 p-3 shrink-0">
+      <div id="sq-quote-chip" class="hidden mb-2 flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700">
+        <span class="flex-1 min-w-0 break-words">📖 <span id="sq-quote-text"></span> <span id="sq-quote-section" class="text-gray-400"></span></span>
+        <button id="sq-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="Auswahl entfernen">✕</button>
+      </div>
+      <div class="flex items-end gap-2">
+        <!-- Höhe = beiden Buttons rechts (40 + 6 + 40 px); wächst beim Tippen weiter -->
+        <textarea id="sq-input" rows="2" maxlength="2000" placeholder="Frage… (Markdown & LaTeX)" style="height:86px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        <div class="flex flex-col items-center gap-1.5 shrink-0">
+          <button id="sq-anon-chip" type="button" title="Frage anonym stellen" class="w-10 h-10 rounded-full border border-gray-300 bg-white flex items-center justify-center transition hover:bg-gray-50">
+            <span class="text-lg leading-none">👤</span>
+          </button>
+          <button id="sq-send" type="button" class="bg-blue-600 hover:bg-blue-700 text-white w-10 h-10 rounded-lg text-lg transition shrink-0" title="Frage stellen">➤</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notizen-Dialog: private Notizen/Markierungen (nur für einen selbst sichtbar) -->
+  <div id="sn-dialog" class="hidden fixed {{ qa_dialog_pos }} {{ qa_z }} w-[440px] max-w-[calc(100vw-2rem)] h-[70vh] max-h-[min(640px,calc(100dvh_-_13rem))] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-clip">
+    <div class="flex items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-yellow-50">
+      <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="Eigene Notizen/Markierungen im Text anzeigen">
+        <span class="text-xs text-gray-600">Markierungen</span>
+        <span class="relative inline-block w-9 h-5">
+          <input id="sn-mark-toggle" type="checkbox" class="sr-only peer">
+          <span class="absolute inset-0 rounded-full bg-gray-300 peer-checked:bg-yellow-400 peer-focus:ring-2 peer-focus:ring-yellow-300 transition"></span>
+          <span class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition peer-checked:translate-x-4"></span>
+        </span>
+      </label>
+      <select id="sn-sort" class="text-xs border border-gray-200 rounded-lg px-1.5 py-1 bg-white text-gray-600 shrink-0 focus:outline-none focus:ring-2 focus:ring-yellow-400" title="Notizen sortieren">
+        <option value="pos">Position im Text</option>
+        <option value="new">Neueste zuerst</option>
+      </select>
+      <span class="flex-1 text-sm font-semibold text-gray-700 text-center">Notizen</span>
+      <button id="sn-close" type="button" class="text-gray-400 hover:text-gray-700 text-lg leading-none px-1" title="Schließen">✕</button>
+    </div>
+    <div id="sn-body" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
+    <div class="border-t border-gray-100 p-3 shrink-0">
+      <div id="sn-quote-chip" class="hidden mb-2 flex items-start gap-2 bg-yellow-50 border border-yellow-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700">
+        <span class="flex-1 min-w-0 break-words">📖 <span id="sn-quote-text"></span> <span id="sn-quote-section" class="text-gray-400"></span></span>
+        <button id="sn-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="Auswahl entfernen">✕</button>
+      </div>
+      <div class="flex items-end gap-2">
+        <textarea id="sn-input" rows="1" maxlength="8000" placeholder="Private Notiz… (Markdown & LaTeX)" style="height:40px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+        <button id="sn-send" type="button" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 w-10 h-10 rounded-lg text-lg transition shrink-0" title="Notiz speichern">➤</button>
+      </div>
+    </div>
+  </div>
