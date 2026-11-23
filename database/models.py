@@ -1349,6 +1349,30 @@ class ScriptQuestionResponse(SQLModel, table=True):
     question: Optional["ScriptQuestion"] = Relationship(back_populates="responses")
 
 
+class ScriptNote(SQLModel, table=True):
+    """Private Notiz/Markierung im Skript — nur für den/die Ersteller:in sichtbar.
+
+    Verortung im Text wie bei ScriptQuestion (quote + quote_ctx/quote_off).
+    Leerer content = reine Markierung; leere quote = Notiz ohne Markierung.
+    """
+    __tablename__ = "script_notes"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    course_id: int = Field(foreign_key="courses.id", index=True)
+    # None = Allgemeine Notiz (kein Kapitel / Kapitel gelöscht)
+    section_id: Optional[int] = Field(default=None, foreign_key="course_script_sections.id", index=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    content: str = Field(default="", max_length=8000)
+    quote: str = Field(default="", max_length=1000)
+    quote_ctx: Optional[str] = Field(default=None, max_length=2000)
+    quote_off: int = Field(default=0)
+    # Position der Markierung im (normalisierten) Kapiteltext beim Anlegen —
+    # nur zum Sortieren der Notizliste „nach Position im Text“
+    pos: int = Field(default=0)
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
+
+
 # ═══════════════════════════════════════════════════════════════════
 # COURSE IMPORT (Kurs-Materialien aus einem Zip importieren, PROF/Admin)
 # ═══════════════════════════════════════════════════════════════════

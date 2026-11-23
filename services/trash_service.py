@@ -20,6 +20,7 @@ from database.models import (
     CourseMedia,
     MediaUsage,
     MaterialType,
+    ScriptNote,
     ScriptQuestion,
     Task,
     TaskWorkspaceFile,
@@ -120,6 +121,12 @@ def hard_delete_section(session: Session, section) -> None:
     ).all():
         q.section_id = None
         session.add(q)
+    # Private Notizen ebenso → „Allgemein“
+    for n in session.exec(
+        select(ScriptNote).where(ScriptNote.section_id == section.id)
+    ).all():
+        n.section_id = None
+        session.add(n)
 
     # Versions-History des Kapitels mit löschen
     session.exec(

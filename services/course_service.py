@@ -39,6 +39,7 @@ from database.models import (
     McpTokenCourse,
     Notification,
     PageView,
+    ScriptNote,
     ScriptQuestion,
     ScriptQuestionResponse,
     ScriptSection,
@@ -396,6 +397,8 @@ def hard_delete_course(session: Session, course: Course) -> str:
         for response in responses:
             session.delete(response)
         session.delete(question)
+    for note in session.exec(select(ScriptNote).where(ScriptNote.course_id == course_id)).all():
+        session.delete(note)
     session.flush()
     sections = session.exec(
         select(ScriptSection).where(ScriptSection.course_id == course_id)

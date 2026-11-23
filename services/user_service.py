@@ -44,6 +44,7 @@ from database.models import (
     McpTokenCourse,
     Notification,
     PageView,
+    ScriptNote,
     ScriptQuestion,
     ScriptQuestionResponse,
     Submission,
@@ -88,6 +89,8 @@ def soft_delete_user(session: Session, user: User) -> str:
         ).all():
             session.delete(resp)
         session.delete(question)
+    for note in session.exec(select(ScriptNote).where(ScriptNote.user_id == user_id)).all():
+        session.delete(note)
     session.flush()
 
     # 2. In anderen Kursen erstellte Tasks/Materialien/Kapitel/Medien/

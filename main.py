@@ -87,7 +87,7 @@ from services.slides_service import (
     slide_count,
 )
 
-from api import admin, agent_api, analytics as analytics_api, auth, course_members, course_search, course_transfer, dm, forum, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
+from api import admin, agent_api, analytics as analytics_api, auth, course_members, course_search, course_transfer, dm, forum, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
 
 
 def _calculate_percentile(my_score: float, other_scores: list[float]) -> int:
@@ -435,6 +435,7 @@ app.include_router(script_api.router)
 app.include_router(forum.router)
 app.include_router(dm.router)  # /api/dm/… (Direktnachrichten + Gruppenchats)
 app.include_router(script_questions.router)
+app.include_router(script_notes.router)
 app.include_router(notifications_api.router)  # /api/notifications/… (in-App-Glocke)
 app.include_router(push_api.router)  # /api/push/… (M3: Browser-Push-Subscriptions)
 app.include_router(versions_api.router)  # /api/versions/… (Versions-History + Autosave)

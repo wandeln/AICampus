@@ -6,15 +6,28 @@
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
 {% endif %}
 <style>
-  /* Markierungen für Skript-Fragen im Lesefluss (Student) */
-  mark.sq-mark { background: #fef08a; border-radius: 3px; cursor: pointer; }
-  mark.sq-mark:hover { background: #fde047; }
+  /* Markierungen im Lesefluss: Fragen blau (wie der „?“-Button),
+     private Notizen/Markierungen gelb (wie der Notiz-Button) */
+  mark.sq-mark, mark.sn-mark { border-radius: 3px; cursor: pointer; color: inherit; }
+  mark.sq-mark { background: #dbeafe; }
+  mark.sq-mark:hover { background: #bfdbfe; }
+  mark.sn-mark { background: #fef08a; }
+  mark.sn-mark:hover { background: #fde047; }
   /* Blockinhalt im Mark (z. B. Display-Formel): Mark wird Block, damit
      der Hintergrund die ganze Formel überdeckt */
-  mark.sq-mark:has(> .katex-display) { display: block; border-radius: 6px; }
+  mark.sq-mark:has(> .katex-display), mark.sn-mark:has(> .katex-display) { display: block; border-radius: 6px; }
   /* Etwas Luft, wenn per scrollIntoView (block: 'start') hingescrollt wird */
-  mark.sq-mark { scroll-margin-top: 1.5rem; }
-  .sq-thread { scroll-margin-top: 0.5rem; }
+  mark.sq-mark, mark.sn-mark { scroll-margin-top: 1.5rem; }
+  .sq-thread, .sn-item { scroll-margin-top: 0.5rem; }
+  /* Notiz-Icon am rechten Rand auf Höhe der Markierung (im Padding des Kapitels) */
+  .script-chapter-body { position: relative; }
+  .sn-icon {
+    position: absolute; right: 2px; width: 20px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; line-height: 1; border-radius: 4px; cursor: pointer;
+    background: #fef9c3; border: 1px solid #fde047;
+  }
+  .sn-icon:hover { background: #fde047; }
   /* Anonym-Umschalten: 🎭-Overlay auf dem Avatar erscheint bei Hover über
      Avatar, Name ODER Rolle (nur bei eigenen Fragen vorhanden) */
   .sq-anon-avatar .sq-anon-avatar-overlay { opacity: 0; transition: opacity 120ms; }
@@ -81,14 +94,19 @@
   </div>
   {% endif %}
 
+  <!-- Schwebender Notiz-Button (links neben dem Fragen-Button; mousedown preventDefault erhält die Text-Auswahl) -->
+  <button id="script-note-fab" type="button" onmousedown="event.preventDefault()"
+          class="fixed bottom-10 right-24 z-40 w-14 h-14 rounded-full bg-yellow-400 hover:bg-yellow-500 text-yellow-900 text-2xl font-bold shadow-lg transition"
+          title="Private Notiz / Markierung im Skript">✎</button>
+
   <!-- Schwebender Fragen-Button (mousedown preventDefault erhält die Text-Auswahl) -->
   <button id="script-question-fab" type="button" onmousedown="event.preventDefault()"
           class="fixed bottom-10 right-6 z-40 w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-2xl font-bold shadow-lg transition"
           title="Frage zum Skript stellen">?</button>
 
   <!-- Fragen-Dialog: eigene + alle Fragen, Composer mit Auswahl-Bezug, Markierungs-Modus -->
-  <!-- bottom-28 = über dem "?"-FAB (bottom-10 + 56px) mit ~16px Abstand -->
-  <div id="sq-dialog" class="hidden fixed bottom-28 right-6 z-40 w-[440px] max-w-[calc(100vw-2rem)] h-[70vh] max-h-[640px] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-clip">
+  <!-- bottom-28 = über den FABs (bottom-10 + 56px) mit ~16px Abstand -->
+  <div id="sq-dialog" class="hidden fixed bottom-28 right-6 z-40 w-[440px] max-w-[calc(100vw-2rem)] h-[70vh] max-h-[min(640px,calc(100dvh_-_13rem))] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-clip">
     <div class="flex items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-gray-50">
       <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="Fragen im Skript markieren – ob eigene oder alle hängt von der Registerkarte ab">
         <span class="text-xs text-gray-600">Markierungen</span>
@@ -116,7 +134,7 @@
     <div id="sq-body-all" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
     <!-- Composer: in beiden Tabs sichtbar -->
     <div class="border-t border-gray-100 p-3 shrink-0">
-      <div id="sq-quote-chip" class="hidden mb-2 flex items-start gap-2 bg-yellow-50 border border-yellow-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700">
+      <div id="sq-quote-chip" class="hidden mb-2 flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700">
         <span class="flex-1 min-w-0 break-words">📖 <span id="sq-quote-text"></span> <span id="sq-quote-section" class="text-gray-400"></span></span>
         <button id="sq-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="Auswahl entfernen">✕</button>
       </div>
@@ -129,6 +147,37 @@
           </button>
           <button id="sq-send" type="button" class="bg-blue-600 hover:bg-blue-700 text-white w-10 h-10 rounded-lg text-lg transition shrink-0" title="Frage stellen">➤</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notizen-Dialog: private Notizen/Markierungen (nur für einen selbst sichtbar) -->
+  <div id="sn-dialog" class="hidden fixed bottom-28 right-6 z-40 w-[440px] max-w-[calc(100vw-2rem)] h-[70vh] max-h-[min(640px,calc(100dvh_-_13rem))] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-clip">
+    <div class="flex items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-yellow-50">
+      <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="Eigene Notizen/Markierungen im Skript anzeigen">
+        <span class="text-xs text-gray-600">Markierungen</span>
+        <span class="relative inline-block w-9 h-5">
+          <input id="sn-mark-toggle" type="checkbox" class="sr-only peer">
+          <span class="absolute inset-0 rounded-full bg-gray-300 peer-checked:bg-yellow-400 peer-focus:ring-2 peer-focus:ring-yellow-300 transition"></span>
+          <span class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition peer-checked:translate-x-4"></span>
+        </span>
+      </label>
+      <select id="sn-sort" class="text-xs border border-gray-200 rounded-lg px-1.5 py-1 bg-white text-gray-600 shrink-0 focus:outline-none focus:ring-2 focus:ring-yellow-400" title="Notizen sortieren">
+        <option value="pos">Position im Text</option>
+        <option value="new">Neueste zuerst</option>
+      </select>
+      <span class="flex-1 text-sm font-semibold text-gray-700 text-center">Meine Notizen</span>
+      <button id="sn-close" type="button" class="text-gray-400 hover:text-gray-700 text-lg leading-none px-1" title="Schließen">✕</button>
+    </div>
+    <div id="sn-body" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
+    <div class="border-t border-gray-100 p-3 shrink-0">
+      <div id="sn-quote-chip" class="hidden mb-2 flex items-start gap-2 bg-yellow-50 border border-yellow-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700">
+        <span class="flex-1 min-w-0 break-words">📖 <span id="sn-quote-text"></span> <span id="sn-quote-section" class="text-gray-400"></span></span>
+        <button id="sn-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="Auswahl entfernen">✕</button>
+      </div>
+      <div class="flex items-end gap-2">
+        <textarea id="sn-input" rows="2" maxlength="8000" placeholder="Notiz… (Markdown & LaTeX) — leer lassen für reine Markierung" style="height:62px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+        <button id="sn-send" type="button" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 w-10 h-10 rounded-lg text-lg transition shrink-0" title="Notiz speichern">➤</button>
       </div>
     </div>
   </div>
@@ -1673,6 +1722,9 @@
   let sqFilter = 'all'; // Status-Filter der Fragenliste ('all' | 'open' | 'addressed')
 
   const sqDialog = document.getElementById('sq-dialog');
+  // Private Notizen (eigener Dialog, gelb) — Logik unten bei „Notizen“
+  let snData = [];
+  const snDialog = document.getElementById('sn-dialog');
 
   function sqEscapeHtml(s) {
     return (s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1789,7 +1841,7 @@
         ${q.can_delete ? `<button type="button" class="sq-delete opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 transition text-sm leading-none shrink-0" data-id="${q.id}" title="Frage löschen">✕</button>` : ''}
       </div>
       ${q.section_title ? `<div class="mt-1.5"><span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-semibold text-gray-500">📖 ${sqEscapeHtml(q.section_title)}</span></div>` : ''}
-      ${q.quote ? `<div class="sq-quote-block mt-2 bg-yellow-50 border-l-4 border-yellow-300 rounded-r-lg px-2.5 py-1.5 text-xs text-gray-600 break-words${jumpCls} hover:bg-yellow-100"${jumpTitle}>📖 „${sqEscapeHtml(q.quote)}“</div>` : ''}
+      ${q.quote ? `<div class="sq-quote-block mt-2 bg-blue-50 border-l-4 border-blue-300 rounded-r-lg px-2.5 py-1.5 text-xs text-gray-600 break-words${jumpCls} hover:bg-blue-100"${jumpTitle}>📖 „${sqEscapeHtml(q.quote)}“</div>` : ''}
       <div class="sq-question-text mt-1.5 text-sm text-gray-800 break-words${jumpCls} hover:text-blue-700"${jumpTitle}></div>
       <div class="sq-responses"></div>
       <div class="mt-2 flex items-center gap-2">
@@ -1847,7 +1899,7 @@
         <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isAnon ? 'bg-gray-100 text-gray-500' : roleClass}">${isAnon ? 'anonym' : sqEscapeHtml(sqMe.role)}</span>
         <span class="text-[11px] text-gray-400 ml-auto shrink-0">gerade eben</span>
       </div>
-      ${selection && selection.quote ? `<div class="mt-2 bg-yellow-50 border-l-4 border-yellow-300 rounded-r-lg px-2.5 py-1.5 text-xs text-gray-600 break-words">📖 „${sqEscapeHtml(selection.quote)}“${selection.sectionTitle ? ` <span class="text-gray-400">— ${sqEscapeHtml(selection.sectionTitle)}</span>` : ''}</div>` : ''}
+      ${selection && selection.quote ? `<div class="mt-2 bg-blue-50 border-l-4 border-blue-300 rounded-r-lg px-2.5 py-1.5 text-xs text-gray-600 break-words">📖 „${sqEscapeHtml(selection.quote)}“${selection.sectionTitle ? ` <span class="text-gray-400">— ${sqEscapeHtml(selection.sectionTitle)}</span>` : ''}</div>` : ''}
       <div class="sq-temp-question mt-1.5 text-sm text-gray-800 break-words"></div>
     `;
     const qEl = el.querySelector('.sq-temp-question');
@@ -2045,6 +2097,7 @@
   }
 
   function sqOpenDialog(focusInput = false) {
+    snDialog.classList.add('hidden'); // immer nur ein Dialog offen
     sqDialog.classList.remove('hidden');
     // Bei jedem Öffnen frisch laden: Antworten können in der Schließphase
     // reingekommen sein (wie beim DM-Panel, sonst zeigt das zuletzt
@@ -2052,15 +2105,41 @@
     sqLoaded = true;
     sqLoad();
     sqAutoReadAnswerNotifs();
+    sqShowPending();
     if (focusInput) setTimeout(() => document.getElementById('sq-input').focus(), 50);
   }
+
+  // Dialog schließen (✕, Button, Klick daneben) = Auswahl verwerfen →
+  // vorläufige Markierung weg, taucht beim Wiederöffnen nicht mehr auf
+  function sqCloseDialog(dlg) {
+    dlg.classList.add('hidden');
+    sqSelection = null;
+    sqUpdateQuoteChip();
+    sqApplyMarks();
+  }
+
+  // Klick daneben schließt den offenen Dialog — außer beim Markieren von
+  // Text (Auswahl nicht leer) oder Klick auf Buttons/Markierungen, die
+  // selbst einen Dialog öffnen. composedPath: Ziel kann während des Klicks
+  // schon aus dem DOM entfernt worden sein (Re-Render im Dialog).
+  document.addEventListener('click', (e) => {
+    const dlg = !sqDialog.classList.contains('hidden') ? sqDialog
+      : !snDialog.classList.contains('hidden') ? snDialog : null;
+    if (!dlg) return;
+    const path = e.composedPath();
+    if (path.some((el) => el === sqDialog || el === snDialog || (el.matches && el.matches(
+      '#script-question-fab, #script-note-fab, mark.sq-mark, mark.sn-mark, .sn-icon')))) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    sqCloseDialog(dlg);
+  });
 
   // "?"-Button togglet den Dialog (zweiter Klick blendet ihn wieder aus)
   document.getElementById('script-question-fab').addEventListener('click', () => {
     if (sqDialog.classList.contains('hidden')) sqOpenDialog(true);
-    else sqDialog.classList.add('hidden');
+    else sqCloseDialog(sqDialog);
   });
-  document.getElementById('sq-close').addEventListener('click', () => sqDialog.classList.add('hidden'));
+  document.getElementById('sq-close').addEventListener('click', () => sqCloseDialog(sqDialog));
 
   function sqSwitchTab(which) {
     const mine = which === 'mine';
@@ -2133,19 +2212,24 @@
   sqAnonChipStyle();
 
   // ─── Composer: Auswahl-Bezug (Quote) ──────────────────────────
+  // Auswahl gilt für beide Composer (Fragen „sq“ + Notizen „sn“)
   function sqUpdateQuoteChip() {
-    const chip = document.getElementById('sq-quote-chip');
     const has = sqSelection && sqSelection.quote;
-    chip.classList.toggle('hidden', !has);
-    if (has) {
-      document.getElementById('sq-quote-text').textContent = '„' + sqSelection.quote + '“';
-      document.getElementById('sq-quote-section').textContent = sqSelection.sectionTitle ? '— ' + sqSelection.sectionTitle : '';
+    for (const k of ['sq', 'sn']) {
+      document.getElementById(k + '-quote-chip').classList.toggle('hidden', !has);
+      if (has) {
+        document.getElementById(k + '-quote-text').textContent = '„' + sqSelection.quote + '“';
+        document.getElementById(k + '-quote-section').textContent = sqSelection.sectionTitle ? '— ' + sqSelection.sectionTitle : '';
+      }
     }
   }
-  document.getElementById('sq-quote-clear').addEventListener('click', () => {
-    sqSelection = null;
-    sqUpdateQuoteChip();
-  });
+  for (const k of ['sq', 'sn']) {
+    document.getElementById(k + '-quote-clear').addEventListener('click', () => {
+      sqSelection = null;
+      sqUpdateQuoteChip();
+      sqApplyMarks(); // vorläufige Markierung entfernen
+    });
+  }
 
   const sqInput = document.getElementById('sq-input');
   document.getElementById('sq-send').addEventListener('click', sqSend);
@@ -2180,6 +2264,7 @@
     let quote = '';
     let quoteCtx = null;
     let quoteOff = 0;
+    let quotePos = 0; // Position im Kapiteltext (Sortierung der Notizen)
     if (md) {
       // Konsistent mit der späteren DOM-Suche extrahieren (inkl. Offsets)
       const info = sqSelectionInfo(md, range);
@@ -2191,6 +2276,7 @@
         while (e > s && info.norm[e - 1] === ' ') e--;
         if (e > s) {
           quote = info.norm.slice(s, e).slice(0, 1000);
+          quotePos = s;
           const cStart = Math.max(0, s - 120);
           const cEnd = Math.min(info.norm.length, e + 120);
           // Sehr lange Auswahl: Kontext weglassen (Quote ist dann eindeutig)
@@ -2208,11 +2294,44 @@
       quote,
       quoteCtx,
       quoteOff,
+      quotePos,
       sectionId: card ? parseInt(card.getAttribute('data-section-id')) : null,
       sectionTitle: card ? (card.getAttribute('data-section-title') || null) : null,
     };
     sqUpdateQuoteChip();
+    // Dialog schon offen: neue Auswahl nach kurzer Ruhe direkt einfärben
+    // (nicht während die Maus noch gedrückt ist)
+    clearTimeout(sqPendingTimer);
+    if (sqPendingKind()) sqPendingTimer = setTimeout(sqShowPendingWhenIdle, 500);
   });
+
+  // ─── Vorläufige Markierung der aktuellen Auswahl ─────────────
+  // Solange ein Dialog offen ist, wird die gewählte Stelle (sqSelection)
+  // schon in dessen Farbe eingefärbt (blau = Frage, gelb = Notiz).
+  // Teil von sqApplyMarksToSection → überlebt Re-Renders/Polling.
+  let sqPendingTimer = null;
+  let sqPointerDown = false;
+  document.addEventListener('pointerdown', () => { sqPointerDown = true; });
+  document.addEventListener('pointerup', () => {
+    sqPointerDown = false;
+    if (sqPendingTimer) { clearTimeout(sqPendingTimer); sqPendingTimer = setTimeout(sqShowPendingWhenIdle, 300); }
+  });
+  function sqShowPendingWhenIdle() {
+    sqPendingTimer = null;
+    if (!sqPointerDown && sqPendingKind()) sqShowPending();
+  }
+  function sqPendingKind() {
+    if (!sqDialog.classList.contains('hidden')) return 'sq';
+    if (!snDialog.classList.contains('hidden')) return 'sn';
+    return null;
+  }
+  function sqShowPending() {
+    if (!sqSelection || !sqSelection.quote || !sqSelection.sectionId) return;
+    // Browser-Auswahl aufheben: DOM wird umgebaut, die Farbe ersetzt sie
+    const sel = window.getSelection();
+    if (sel) sel.removeAllRanges();
+    sqApplyMarks();
+  }
 
   // ─── Markierungen der Fragen im Skript ────────────────────────
   function sqNormalize(text) {
@@ -2456,11 +2575,12 @@
     'SVG', 'TIME', 'U', 'VAR', 'VIDEO',
   ]);
 
-  // Wrappt den Bereich [start, end) in <mark class="sq-mark">.
+  // Wrappt den Bereich [start, end) in <mark class="sq-mark"> (Frage) bzw.
+  // <mark class="sn-mark"> (Notiz, kind 'sn').
   // Zerlegt den Bereich in Pieces: Plain-Text-Node (an den Bereichs-
   // grenzen aufgeteilt — sicher, gleicher Parent) und ganze Elemente
   // (atomar/inline). Blockelemente werden nie als Ganzes umwrapt.
-  function sqWrapRange(root, start, end, qid) {
+  function sqWrapRange(root, start, end, qid, kind = 'sq') {
     const R = document.createRange();
     R.setStart(start.node, start.offset);
     R.setEnd(end.node, end.offset);
@@ -2497,7 +2617,9 @@
             const a = R.startContainer === n ? R.startOffset : 0;
             const b = R.endContainer === n ? R.endOffset : len;
             decisions.push({ node: n, a, b });
-          } else if (n.matches(SQ_ATOMIC_SELECTOR) || SQ_INLINE_TAGS.has(n.tagName.toUpperCase())) {
+          } else if (n.matches(SQ_ATOMIC_SELECTOR) || (SQ_INLINE_TAGS.has(n.tagName.toUpperCase()) && !n.matches('mark.sq-mark, mark.sn-mark'))) {
+            // (Eigene Markierungen werden betreten statt umwrapt → Notiz-
+            // und Frage-Markierungen verschachteln sich exakt)
             decisions.push({ elem: n });
             collected.add(n);
           }
@@ -2535,7 +2657,7 @@
       let j = i;
       while (j + 1 < pieces.length && pieces[j + 1].parentNode === parent) j++;
       const mark = document.createElement('mark');
-      mark.className = 'sq-mark';
+      mark.className = kind + '-mark';
       mark.setAttribute('data-qids', String(qid));
       parent.replaceChild(mark, pieces[i]);
       for (let k = i; k <= j; k++) mark.appendChild(pieces[k]);
@@ -2545,7 +2667,7 @@
 
   // Vorherige Markierungen entfernen (unwrappen) + Text-Node normalisieren
   function sqUnwrapMarks(contentEl) {
-    contentEl.querySelectorAll('mark.sq-mark').forEach((m) => {
+    contentEl.querySelectorAll('mark.sq-mark, mark.sn-mark').forEach((m) => {
       const parent = m.parentNode;
       while (m.firstChild) parent.insertBefore(m.firstChild, m);
       parent.removeChild(m);
@@ -2641,8 +2763,7 @@
     if (sqFlashState && sqFlashState.mdEl === contentEl) return; // aktives Flash
     sqUnwrapMarks(contentEl);
     const mode = sqMarkMode();
-    if (mode === 'none') return;
-    for (const q of sqData) {
+    for (const q of (mode === 'none' ? [] : sqData)) {
       if (!q.quote) continue;
       if (mode === 'mine' && !q.is_mine) continue;
       if (sqFilter !== 'all' && q.status !== sqFilter) continue; // Status-Filter aus dem Dialog gilt auch für die Markierung
@@ -2650,6 +2771,23 @@
       const found = sqFindQuestionQuote(contentEl, q);
       if (found) sqWrapRange(contentEl, found.start, found.end, q.id);
     }
+    // Private Notizen (gelb) — nach den Fragen, verschachteln sich ggf.
+    if (snMarksOn()) {
+      for (const n of snData) {
+        if (!n.quote || n.section_id !== sectionId) continue;
+        const found = sqFindQuestionQuote(contentEl, n);
+        if (found) sqWrapRange(contentEl, found.start, found.end, n.id, 'sn');
+      }
+    }
+    // Vorläufige Markierung der aktuellen Auswahl (Dialog offen)
+    const pk = sqPendingKind();
+    if (pk && sqSelection && sqSelection.quote && sqSelection.sectionId === sectionId) {
+      const found = sqFindQuestionQuote(contentEl, {
+        quote: sqSelection.quote, quote_ctx: sqSelection.quoteCtx, quote_off: sqSelection.quoteOff,
+      });
+      if (found) sqWrapRange(contentEl, found.start, found.end, 'pending', pk);
+    }
+    snPlaceIcons(contentEl);
   }
 
   function sqApplyMarks() {
@@ -2679,9 +2817,9 @@
     setTimeout(() => { el.style.outline = ''; el.style.outlineOffset = ''; }, 2000);
   }
 
-  function sqFindMark(qid, scope = document) {
+  function sqFindMark(qid, scope = document, kind = 'sq') {
     const s = String(qid);
-    for (const m of scope.querySelectorAll('mark.sq-mark')) {
+    for (const m of scope.querySelectorAll(`mark.${kind}-mark`)) {
       if ((m.getAttribute('data-qids') || '').split(',').includes(s)) return m;
     }
     return null;
@@ -2693,7 +2831,7 @@
   // Genau diese Stelle kurzzeitig markieren (unabhängig vom Markierungs-
   // Modus, z. B. bei "keine markieren"), aufblitzen und danach den
   // gewohnten Markierungs-Zustand wiederherstellen.
-  function sqTemporaryFlash(mdEl, sectionId, q, onNotFound) {
+  function sqTemporaryFlash(mdEl, sectionId, q, onNotFound, kind = 'sq') {
     if (sqFlashState) {
       clearTimeout(sqFlashState.timer);
       const old = sqFlashState;
@@ -2703,8 +2841,8 @@
     sqUnwrapMarks(mdEl);
     const found = sqFindQuestionQuote(mdEl, q);
     if (!found) { onNotFound(); return; }
-    sqWrapRange(mdEl, found.start, found.end, q.id);
-    const m = sqFindMark(q.id, mdEl);
+    sqWrapRange(mdEl, found.start, found.end, q.id, kind);
+    const m = sqFindMark(q.id, mdEl, kind);
     if (!m) { onNotFound(); return; }
     sqFlashEl(m, 'center');
     const timer = setTimeout(() => {
@@ -2720,7 +2858,8 @@
   // Klappt das Kapitel ggf. auf und wartet (bis ~10 s) auf den Inhalt.
   // Im Edit-Modus mit aktiver Preview ist die normale Preview ausgeblendet →
   // die Stelle wird dann in der Preview angefahren.
-  function sqScrollToQuestion(q) {
+  // kind 'sn': Notiz statt Frage (gleiche Felder quote/section_id/…)
+  function sqScrollToQuestion(q, kind = 'sq') {
     if (!q.quote || q.section_id == null) return;
     const card = document.querySelector(`#script-reading .script-chapter-card[data-section-id="${q.section_id}"]`);
     if (!card) {
@@ -2731,7 +2870,7 @@
     const previewEl = (edit && edit.contentEditor && edit.modes && edit.modes.preview)
       ? edit.contentEditor.previewDiv.querySelector('.markdown-preview')
       : null;
-    const mark = sqFindMark(q.id, previewEl || card);
+    const mark = sqFindMark(q.id, previewEl || card, kind);
     if (mark) { sqFlashEl(mark, 'center'); return; }
     const body = card.querySelector('.script-chapter-body');
     if (!body) return;
@@ -2742,7 +2881,7 @@
         sqTemporaryFlash(mdEl, q.section_id, q, () => {
           // Stelle nicht auffindbar → Skript wurde vermutlich geändert (nur Warnung, kein Scrollen)
           showToast('Stelle konnte nicht gefunden werden – das Skript wurde vermutlich geändert.', 'error');
-        });
+        }, kind);
         return;
       }
       if (left <= 0) {
@@ -2755,9 +2894,15 @@
   }
 
   // Klick auf Markierung → Frage-Dialog öffnen + Thread hervorheben
+  // (innerste Markierung zählt; Notiz-Markierung/-Icon → Notizen-Dialog)
   document.getElementById('script-reading').addEventListener('click', (e) => {
-    const mark = e.target.closest('mark.sq-mark');
+    const mark = e.target.closest('mark.sq-mark, mark.sn-mark, .sn-icon');
     if (!mark) return;
+    if (!mark.classList.contains('sq-mark')) {
+      const nid = parseInt((mark.getAttribute('data-qids') || '').split(',')[0]);
+      snOpenDialog().then(() => snHighlight(nid));
+      return;
+    }
     const first = (mark.getAttribute('data-qids') || '').split(',')[0];
     if (!first) return;
     sqOpenDialog();
@@ -2775,6 +2920,262 @@
       if (el) sqFlashEl(el);
     }, 80);
   });
+
+  // ─── Private Notizen / Markierungen (nur für einen selbst) ─────
+  // Verortung im Text wie bei den Fragen (quote/quote_ctx/quote_off).
+  // Leerer Text = reine Markierung; ohne Auswahl = Notiz ohne Markierung.
+  const snMarkKey = 'aicampus-script-notemark-' + courseId;
+  const snSortKey = 'aicampus-script-notesort-' + courseId;
+  function snMarksOn() { return localStorage.getItem(snMarkKey) !== 'off'; }
+  const snMarkToggle = document.getElementById('sn-mark-toggle');
+  snMarkToggle.checked = snMarksOn();
+  snMarkToggle.addEventListener('change', () => {
+    localStorage.setItem(snMarkKey, snMarkToggle.checked ? 'on' : 'off');
+    sqApplyMarks();
+  });
+  const snSort = document.getElementById('sn-sort');
+  snSort.value = localStorage.getItem(snSortKey) === 'new' ? 'new' : 'pos';
+  snSort.addEventListener('change', () => {
+    localStorage.setItem(snSortKey, snSort.value);
+    snRender();
+  });
+
+  // 📝-Icons am rechten Rand des Kapitels auf Höhe der jeweils ersten
+  // Markierung einer Notiz mit Text (nur Leseansicht, nicht Edit-Preview).
+  // Ein ResizeObserver hält sie bei Layout-Änderungen (Bilder, Resize) aktuell.
+  const snIconObserver = new ResizeObserver((entries) => {
+    for (const e of entries) snPositionIcons(e.target);
+  });
+  function snPlaceIcons(contentEl) {
+    const body = contentEl.parentElement;
+    if (!body || !body.classList.contains('script-chapter-body')) return;
+    body.querySelectorAll(':scope > .sn-icon').forEach((i) => i.remove());
+    const seen = new Set();
+    for (const m of contentEl.querySelectorAll('mark.sn-mark')) {
+      const id = m.getAttribute('data-qids');
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const n = snData.find((x) => String(x.id) === id);
+      if (!n || !n.content) continue;
+      const icon = document.createElement('div');
+      icon.className = 'sn-icon';
+      icon.setAttribute('data-qids', id);
+      icon.title = 'Notiz öffnen';
+      icon.textContent = '📝';
+      icon._mark = m;
+      body.appendChild(icon);
+    }
+    snPositionIcons(contentEl);
+    if (!contentEl._snObserved) { snIconObserver.observe(contentEl); contentEl._snObserved = true; }
+  }
+  function snPositionIcons(contentEl) {
+    const body = contentEl.parentElement;
+    if (!body) return;
+    const icons = Array.from(body.querySelectorAll(':scope > .sn-icon'));
+    if (!icons.length) return;
+    const top0 = body.getBoundingClientRect().top;
+    let lastTop = -1e9;
+    let shift = 0;
+    for (const icon of icons) {
+      const r = icon._mark.getBoundingClientRect();
+      const top = Math.round(r.top - top0 + Math.max(0, (Math.min(r.height, 24) - 20) / 2));
+      // Mehrere Notizen auf gleicher Höhe → nach links versetzen
+      shift = Math.abs(top - lastTop) < 18 ? shift + 1 : 0;
+      lastTop = top;
+      icon.style.top = top + 'px';
+      icon.style.right = (2 + shift * 22) + 'px';
+    }
+  }
+
+  async function snLoad() {
+    try {
+      const res = await fetch(`/api/courses/${courseId}/script-notes`, { credentials: 'same-origin' });
+      if (!res.ok) return;
+      snData = await res.json();
+    } catch {
+      return;
+    }
+    await snRender();
+    sqApplyMarks();
+  }
+
+  // Sortierung: nach Position im Text (Kapitel-Reihenfolge, dann Position;
+  // Notizen ohne Kapitel zuerst) oder neueste zuerst
+  function snSorted() {
+    const items = snData.slice();
+    if (snSort.value === 'new') return items.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const order = {};
+    document.querySelectorAll('#script-reading .script-chapter-card[data-section-id]').forEach((c, i) => {
+      order[c.getAttribute('data-section-id')] = i;
+    });
+    const key = (n) => (n.section_id == null ? -1 : (order[n.section_id] ?? 1e6));
+    return items.sort((a, b) => key(a) - key(b) || a.pos - b.pos || a.created_at.localeCompare(b.created_at));
+  }
+
+  async function snRender() {
+    const list = document.getElementById('sn-body');
+    if (list.querySelector('.sn-edit-input')) return; // laufende Bearbeitung nicht verwerfen
+    const scrollTop = list.scrollTop;
+    list.innerHTML = '';
+    if (!snData.length) {
+      list.innerHTML = '<p class="text-center text-sm text-gray-400 py-6">Noch keine Notizen.<br>Text im Skript markieren und unten eine Notiz schreiben — oder leer lassen für eine reine Markierung.<br>Notizen sind nur für dich sichtbar.</p>';
+      return;
+    }
+    for (const n of snSorted()) list.appendChild(await snItemEl(n));
+    list.scrollTop = scrollTop;
+  }
+
+  async function snItemEl(n) {
+    const el = document.createElement('div');
+    el.className = 'sn-item group bg-white rounded-xl border border-yellow-200 p-3';
+    el.dataset.snId = String(n.id);
+    const jumpable = !!(n.quote && n.section_id != null);
+    const jumpAttr = jumpable ? ' cursor-pointer" title="Zur Stelle im Skript springen' : '';
+    el.innerHTML = `
+      <div class="flex items-center gap-2">
+        ${n.section_title ? `<span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-semibold text-gray-500 min-w-0 truncate">📖 ${sqEscapeHtml(n.section_title)}</span>` : '<span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-semibold text-gray-500">Allgemein</span>'}
+        <span class="text-[11px] text-gray-400 ml-auto shrink-0">${sqTimeLabel(n.created_at)}</span>
+        <button type="button" class="sn-edit opacity-0 group-hover:opacity-100 text-gray-400 hover:text-gray-700 transition text-sm leading-none shrink-0" title="Notiz bearbeiten">✏️</button>
+        <button type="button" class="sn-delete opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition text-sm leading-none shrink-0" title="Notiz löschen">🗑</button>
+      </div>
+      ${n.quote ? `<div class="sn-jump mt-2 bg-yellow-50 border-l-4 border-yellow-300 rounded-r-lg px-2.5 py-1.5 text-xs text-gray-600 break-words hover:bg-yellow-100 transition${jumpAttr}">📖 „${sqEscapeHtml(n.quote)}“</div>` : ''}
+      <div class="sn-content markdown-preview mt-1.5 text-sm text-gray-800 break-words${n.content && jumpable ? ' sn-jump' + jumpAttr : ''}"></div>
+    `;
+    const c = el.querySelector('.sn-content');
+    if (n.content) {
+      await renderMarkdown(n.content, c, { breaks: true }).catch(() => { c.textContent = n.content; });
+    } else {
+      c.innerHTML = '<span class="text-xs text-gray-400 italic">Nur Markierung (ohne Text)</span>';
+    }
+    return el;
+  }
+
+  // Notiz im Dialog anzeigen + kurz hervorheben
+  function snHighlight(id) {
+    setTimeout(() => {
+      const el = document.querySelector(`#sn-body .sn-item[data-sn-id="${id}"]`);
+      if (el) sqFlashEl(el);
+    }, 80);
+  }
+
+  function snOpenDialog(focusInput = false) {
+    sqDialog.classList.add('hidden'); // immer nur ein Dialog offen
+    snDialog.classList.remove('hidden');
+    sqShowPending();
+    if (focusInput) setTimeout(() => document.getElementById('sn-input').focus(), 50);
+    return snRender();
+  }
+  document.getElementById('script-note-fab').addEventListener('click', () => {
+    if (snDialog.classList.contains('hidden')) snOpenDialog(true);
+    else sqCloseDialog(snDialog);
+  });
+  document.getElementById('sn-close').addEventListener('click', () => sqCloseDialog(snDialog));
+
+  async function snApi(url, method, body) {
+    try {
+      const res = await fetch(url, {
+        method,
+        credentials: 'same-origin',
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(data.detail || 'Aktion fehlgeschlagen.', 'error'); return null; }
+      return data;
+    } catch (err) {
+      showToast('Fehler: ' + err.message, 'error');
+      return null;
+    }
+  }
+
+  // Neue Notiz / Markierung
+  const snInput = document.getElementById('sn-input');
+  async function snSend() {
+    const content = snInput.value.trim();
+    const sel = sqSelection && sqSelection.quote ? sqSelection : null;
+    if (!content && !sel) {
+      showToast('Text im Skript markieren oder eine Notiz schreiben.', 'error');
+      return;
+    }
+    const created = await snApi(`/api/courses/${courseId}/script-notes`, 'POST', {
+      section_id: sel && sel.sectionId ? sel.sectionId : null,
+      content,
+      quote: sel ? sel.quote : '',
+      quote_ctx: sel && sel.quoteCtx ? sel.quoteCtx : null,
+      quote_off: sel && sel.quoteOff ? sel.quoteOff : 0,
+      pos: sel && sel.quotePos ? sel.quotePos : 0,
+    });
+    if (!created) return;
+    snInput.value = '';
+    snInput.style.height = '62px';
+    sqSelection = null;
+    sqUpdateQuoteChip();
+    window.getSelection().removeAllRanges();
+    await snLoad();
+    snHighlight(created.id);
+  }
+  document.getElementById('sn-send').addEventListener('click', snSend);
+  snInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); snSend(); }
+  });
+  snInput.addEventListener('input', () => {
+    snInput.style.height = 'auto';
+    snInput.style.height = Math.min(Math.max(snInput.scrollHeight, 62), 160) + 'px';
+  });
+
+  // Liste: Springen, Bearbeiten, Löschen (Event-Delegation)
+  const snBody = document.getElementById('sn-body');
+  snBody.addEventListener('click', async (e) => {
+    const item = e.target.closest('.sn-item');
+    if (!item) return;
+    const n = snData.find((x) => String(x.id) === item.dataset.snId);
+    if (!n) return;
+    if (e.target.closest('.sn-delete')) {
+      if (!confirm('Diese Notiz wirklich löschen?')) return;
+      if (await snApi('/api/script-notes/' + n.id, 'DELETE')) await snLoad();
+      return;
+    }
+    if (e.target.closest('.sn-edit')) {
+      if (item.querySelector('.sn-edit-input')) return;
+      const c = item.querySelector('.sn-content');
+      c.classList.remove('sn-jump', 'markdown-preview', 'cursor-pointer');
+      c.removeAttribute('title');
+      c.innerHTML = `
+        <textarea rows="3" maxlength="8000" class="sn-edit-input w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-y focus:outline-none focus:ring-2 focus:ring-yellow-400" placeholder="Notiz… (Markdown & LaTeX)"></textarea>
+        <div class="mt-1.5 flex justify-end gap-2">
+          <button type="button" class="sn-edit-cancel text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">Abbrechen</button>
+          <button type="button" class="sn-edit-save text-xs px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-semibold">Speichern</button>
+        </div>`;
+      const ta = c.querySelector('textarea');
+      ta.value = n.content || '';
+      ta.focus();
+      return;
+    }
+    if (e.target.closest('.sn-edit-cancel')) {
+      item.replaceWith(await snItemEl(n));
+      return;
+    }
+    if (e.target.closest('.sn-edit-save')) {
+      const ta = item.querySelector('.sn-edit-input');
+      const content = ta.value.trim();
+      if (!content && !n.quote) { showToast('Notiz ohne Markierung darf nicht leer sein — ggf. löschen.', 'error'); return; }
+      if (await snApi('/api/script-notes/' + n.id, 'PATCH', { content })) {
+        ta.remove(); // Bearbeitung beendet → Re-Render erlaubt
+        await snLoad();
+      }
+      return;
+    }
+    if (e.target.closest('.sn-jump')) sqScrollToQuestion(n, 'sn');
+  });
+  snBody.addEventListener('keydown', (e) => {
+    const ta = e.target.closest('.sn-edit-input');
+    if (!ta) return;
+    const item = ta.closest('.sn-item');
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); item.querySelector('.sn-edit-save').click(); }
+    if (e.key === 'Escape') { e.preventDefault(); item.querySelector('.sn-edit-cancel').click(); }
+  });
+
+  snLoad();
 
   // Fragen direkt beim Seitenaufbau laden → die passenden Markierungen
   // sind schon vor dem ersten Dialog-Klick im Skript sichtbar.
