@@ -1722,7 +1722,8 @@ aicampusOverviewNav({ get: () => aicampusCurrentReveal });
 const QA_SLIDES_OFF = /print-pdf|[?&]receiver\b/.test(location.search); // PDF/Speaker-Vorschau: aus
 // Ebenen getrennt schaltbar: Fragen ('sq') und Notizen ('sn').
 // Default: an für Studierende, aus für Tutoren/Profs (stört beim Vortragen nicht)
-const qaLayerKey = (k) => "aicampus-slides-qa-" + k + "-" + courseId;
+// pro Nutzer (Tests mit Studi- und Dozenten-Account im selben Browser)
+const qaLayerKey = (k) => "aicampus-slides-qa-" + k + "-" + courseId + "-" + USER_ID;
 const qaOn = {};
 for (const k of ["sq", "sn"]) qaOn[k] = (localStorage.getItem(qaLayerKey(k)) || (HAS_NOTES ? "off" : "on")) === "on";
 const qaSlidesEl = () => document.getElementById("reveal-slides");

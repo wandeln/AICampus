@@ -1245,8 +1245,19 @@ body.present-mode .present-shortcuts {
   line-height: 1.3;
 }
 
+/* Flex-Spalte + max-height: bei niedrigem Fenster scrollt die Liste
+   (Titelzeile bleibt stehen) statt unten abgeschnitten zu werden. */
 body.present-mode .present-shortcuts.visible {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 1.5rem);
+}
+
+body.present-mode .present-shortcuts-list {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
 
 /* Titelzeile = Ein-/Ausklapp-Button (Chevron rechts, wie „Challenges“ in der Aufgabenliste) */
