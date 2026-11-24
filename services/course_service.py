@@ -50,6 +50,7 @@ from database.models import (
     User,
     UserCourse,
 )
+from services import course_files_service
 from services import import_service
 from services import media_service
 from services import upload_service
@@ -155,7 +156,8 @@ def duplicate_course_content(
     """Kurs-Kopie anlegen (z. B. für das nächste Semester).
 
     Kopiert: Tasks (ohne Einreichungen/Feedback), Kurs-Settings,
-    Skript-Kapitel, Slide-Decks, Quellen, Slides-Theme und Medien-Dateien.
+    Skript-Kapitel, Slide-Decks, Quellen, Slides-Theme, Medien-Dateien und
+    Zusatzmaterialien.
     Kopiert NICHT: Mitglieder, Einreichungen, Forum. Medien-Referenzen im
     Markdown werden auf die neue Kurs-ID umgeschrieben.
     """
@@ -363,6 +365,15 @@ def duplicate_course_content(
     if new_media:
         media_service.sync_media_usages(session, dst_id)
 
+    # 9. Zusatzmaterialien (Info-Tab) mitkopieren
+    src_files = course_files_service.all_nodes(session, source_course.id)
+    if src_files:
+        by_key = {n.id: n for n in src_files}
+        course_files_service.import_entries(
+            session, dst_id, course_files_service.export_entries(src_files),
+            lambda e: course_files_service.blob_path(by_key[e["key"]]), user.id,
+        )
+
     return {
         "course": new_course,
         "task_count": len(source_tasks),
@@ -552,12 +563,17 @@ def hard_delete_course(session: Session, course: Course) -> str:
         session.delete(spec)
     session.flush()
 
+    # 8c. Zusatzmaterialien (Zeilen; Dateien nach dem Commit)
+    course_files_service.hard_delete_course(session, course_id)
+    session.flush()
+
     # 9. Schließlich den Kurs selbst
     session.delete(course)
     session.commit()
 
     # 10. Dateien des Kurses von Disc entfernen (best effort)
     shutil.rmtree(MEDIA_DIR / f"course_{course_id}", ignore_errors=True)
+    course_files_service.remove_course_dir(course_id)
     for d in snapshot_dirs + submission_dirs:
         shutil.rmtree(d, ignore_errors=True)
 

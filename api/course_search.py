@@ -1,6 +1,6 @@
 """
 Kurs-Suche (Info-Tab): Keyword-Suche über Skript-Abschnitte, Formeln,
-einzelne Folien, Übungsaufgaben und Mitglieder.
+einzelne Folien, Übungsaufgaben, Zusatzmaterialien (Dateinamen) und Mitglieder.
 
 Bewusst ohne Index: Kurs-Inhalte sind klein (< 1 MB Markdown), ein Scan
 pro Anfrage dauert wenige ms. Semantik wie die Aufgaben-Filter: alle
@@ -27,7 +27,7 @@ from database.models import (
     User,
     UserCourse,
 )
-from services import media_service
+from services import course_files_service, media_service
 from services.auth_service import get_current_user
 from services.content_edits import mask_code_blocks
 from services.slides_service import _DIRECTIVE, _split_slides, _split_vertical
@@ -232,7 +232,7 @@ async def course_search(
     is_tutor = is_admin or membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
 
     terms = [t.casefold() for t in q.split()]
-    empty = {"script": [], "equations": [], "slides": [], "tasks": [], "members": []}
+    empty = {"script": [], "equations": [], "slides": [], "tasks": [], "files": [], "members": []}
     if not terms or len(q.strip()) < 2:
         return empty
 
@@ -281,6 +281,17 @@ async def course_search(
         if len(tasks) >= MAX_PER_KIND:
             break
 
+    files = []
+    nodes = course_files_service.all_nodes(session, course_id)
+    by_id = {n.id: n for n in nodes}
+    for n in nodes:
+        if n.is_folder:
+            continue
+        path = course_files_service.path_of(by_id, n)
+        if _matches(f"{path} {n.name}", terms):
+            files.append({"id": n.id, "name": n.name, "path": path, "size": n.size,
+                          "url": course_files_service.download_url(n)})
+
     members = []
     for uc in session.exec(select(UserCourse).where(UserCourse.course_id == course_id)).all():
         u = uc.user
@@ -303,5 +314,6 @@ async def course_search(
         "equations": equations[:MAX_PER_KIND],
         "slides": slides[:MAX_PER_KIND],
         "tasks": tasks,
+        "files": files[:MAX_PER_KIND],
         "members": members[:MAX_PER_KIND],
     }

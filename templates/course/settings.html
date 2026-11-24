@@ -81,7 +81,7 @@
         <h3 class="text-sm font-semibold text-gray-700">Kurs duplizieren</h3>
         <p class="text-xs text-gray-400 mt-1 mb-3">
           Kopie dieses Kurses anlegen (z. B. für das nächste Semester):
-          Skript, Slides, Übungsaufgaben, Medien, Quellen und Einstellungen
+          Skript, Slides, Übungsaufgaben, Medien, Quellen, Zusatzmaterialien und Einstellungen
           werden kopiert. Studierenden-Daten (Mitglieder, Einreichungen)
           bleiben im Original.
         </p>
@@ -321,6 +321,29 @@
       </div>
     </div>
 
+    <!-- Zusatzmaterialien-Downloads -->
+    <div class="card p-4 mt-4">
+      <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <h3 class="font-semibold text-gray-800">Zusatzmaterialien-Downloads</h3>
+        <span class="text-xs text-gray-400">Dateien im Info-Tab (nur Studierende, max. 1× je 10 min gezählt)</span>
+      </div>
+      <div class="grid grid-cols-3 gap-3 mb-3">
+        <div class="bg-gray-50 rounded-lg p-3 text-center">
+          <div id="ca-fd-kpi-downloads" class="text-xl font-bold text-gray-900">–</div>
+          <div class="text-xs text-gray-500 mt-1">Downloads (Fenster)</div>
+        </div>
+        <div class="bg-gray-50 rounded-lg p-3 text-center">
+          <div id="ca-fd-kpi-students" class="text-xl font-bold text-gray-900">–</div>
+          <div class="text-xs text-gray-500 mt-1">Studierende</div>
+        </div>
+        <div class="bg-gray-50 rounded-lg p-3 text-center">
+          <div id="ca-fd-kpi-files" class="text-xl font-bold text-gray-900">–</div>
+          <div class="text-xs text-gray-500 mt-1">Verschiedene Dateien</div>
+        </div>
+      </div>
+      <div id="ca-fd-top" class="overflow-x-auto"></div>
+    </div>
+
     <!-- Chart.js (MIT) — lokal gespiegelt -->
     <script src="{{ asset('vendor/chart.umd.js') }}"></script>
   </div>
@@ -346,7 +369,7 @@
         <h3 class="text-sm font-semibold text-gray-700">Kurs-Materialien exportieren</h3>
         <p class="text-xs text-gray-400 mt-1 mb-4">
           Erzeugt eine ZIP-Datei mit human-readable JSON + Dateien (Skript-Kapitel,
-          Slides, Übungsaufgaben, Medien, Quellen). Die ZIP kann über „AICampus
+          Slides, Übungsaufgaben, Medien, Quellen, Zusatzmaterialien). Die ZIP kann über „AICampus
           Import" in einen anderen Kurs importiert werden.
         </p>
         <div id="export-root" class="text-sm text-gray-400">Lädt…</div>
@@ -853,6 +876,25 @@
     document.getElementById('ca-hw-kpi-errors').textContent = hw.errors ?? 0;
     document.getElementById('ca-hw-adoption').textContent =
       hw.adoption_pct == null ? '–' : `${hw.subs_with_handwriting ?? 0} von ${hw.text_submissions ?? 0} (${hw.adoption_pct} %)`;
+
+    // Zusatzmaterialien-Downloads
+    const fd = data.file_downloads || {};
+    document.getElementById('ca-fd-kpi-downloads').textContent = fd.downloads ?? 0;
+    document.getElementById('ca-fd-kpi-students').textContent = fd.students ?? 0;
+    document.getElementById('ca-fd-kpi-files').textContent = fd.files ?? 0;
+    const fdTopEl = document.getElementById('ca-fd-top');
+    if (!fd.top_files || !fd.top_files.length) {
+      fdTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Downloads im gewählten Zeitraum.</div>';
+    } else {
+      fdTopEl.innerHTML = `<table class="w-full border-collapse">
+        <tr class="bg-gray-100">${['Datei', 'Downloads', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        ${fd.top_files.map(r => `<tr class="hover:bg-gray-50 border-t">
+          <td class="py-2 px-3 text-sm font-medium">📄 ${caEsc(r.name)}</td>
+          <td class="py-2 px-3 text-sm text-center">${r.count}</td>
+          <td class="py-2 px-3 text-sm text-center">${r.students}</td>
+        </tr>`).join('')}
+      </table>`;
+    }
   }
   showSettingsTab(location.hash.slice(1));
   </script>
@@ -3553,13 +3595,14 @@
     'use strict';
 
     const API = '/api/courses/' + courseId + '/transfer';
-    const SECTION_ORDER = ['script', 'slides', 'tasks', 'media', 'references'];
+    const SECTION_ORDER = ['script', 'slides', 'tasks', 'media', 'references', 'files'];
     const SECTION_META = {
       script:     { icon: '📖', label: 'Skript-Kapitel' },
       slides:     { icon: '📽️', label: 'Slides' },
       tasks:      { icon: '🧩', label: 'Übungsaufgaben' },
       media:      { icon: '🖼️', label: 'Medien' },
       references: { icon: '📚', label: 'Quellen' },
+      files:      { icon: '📁', label: 'Zusatzmaterialien' },
     };
     // media used_by-Typ → Sektions-Key (für „Nur verwendete auswählen")
     const MEDIA_KEYMAP = { task: 'tasks', slide_deck: 'slides', script_section: 'script' };
@@ -3659,8 +3702,10 @@
           badge = '<span class="text-xs text-gray-400 shrink-0">' + esc(it.type || '') + '</span>';
         } else if (key === 'references') {
           badge = it.key ? '<code class="text-xs text-gray-500 shrink-0">' + esc(it.key) + '</code>' : '';
+        } else if (key === 'files') {
+          badge = '<span class="text-xs text-gray-400 shrink-0">' + esc(it.type || '') + '</span>';
         }
-        const size = (key === 'media' && it.size) ? '<span class="text-xs text-gray-400 shrink-0">' + fmtBytes(it.size) + '</span>' : '';
+        const size = ((key === 'media' || key === 'files') && it.size) ? '<span class="text-xs text-gray-400 shrink-0">' + fmtBytes(it.size) + '</span>' : '';
         return '<label class="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-50 cursor-pointer">' +
           '<input type="checkbox" class="at-item" data-sec="' + key + '" data-id="' + escAttr(id) + '" ' + checked + '>' +
           '<span class="truncate text-sm text-gray-700 flex-1">' + esc(it.title) + '</span>' +

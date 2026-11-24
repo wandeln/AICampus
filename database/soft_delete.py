@@ -24,6 +24,7 @@ from sqlmodel import Session
 
 from database.models import (
     Course,
+    CourseFile,
     CourseMaterial,
     CourseMedia,
     ScriptSection,
@@ -32,7 +33,7 @@ from database.models import (
 )
 
 # Entitäten mit `deleted_at`-Spalte (Kern der Paperkorb-Funktionalität)
-SOFT_DELETE_MODELS = (User, Course, Task, CourseMaterial, ScriptSection, CourseMedia)
+SOFT_DELETE_MODELS = (User, Course, Task, CourseMaterial, ScriptSection, CourseMedia, CourseFile)
 
 _MODEL_BY_TABLE = {m.__table__: m for m in SOFT_DELETE_MODELS}
 

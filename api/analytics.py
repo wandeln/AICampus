@@ -184,4 +184,5 @@ async def course_overview(
         "hints": analytics.hint_usage(days, course_id=course_id),
         "script_questions": analytics.script_question_usage(days, course_id=course_id),
         "handwriting": analytics.handwriting_usage(days, course_id=course_id),
+        "file_downloads": analytics.file_downloads(days, course_id),
     }

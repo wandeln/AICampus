@@ -37,6 +37,7 @@ from database.base import engine  # noqa: E402  (registriert den Soft-Delete-Fil
 from database.models import (  # noqa: E402
     ContentVersion,
     Course,
+    CourseFile,
     CourseMaterial,
     CourseMedia,
     ScriptSection,
@@ -44,7 +45,7 @@ from database.models import (  # noqa: E402
     Task,
 )
 from database.soft_delete import SOFT_DELETE_BYPASS  # noqa: E402
-from services import course_service, trash_service  # noqa: E402
+from services import course_files_service, course_service, trash_service  # noqa: E402
 
 # (kind, Modell, Hard-Delete-Funktion) — Reihenfolge irrelevant, FKs decken wir ab
 ITEM_SPECS = [
@@ -52,6 +53,7 @@ ITEM_SPECS = [
     ("material", CourseMaterial, trash_service.hard_delete_material),
     ("section", ScriptSection, trash_service.hard_delete_section),
     ("media", CourseMedia, trash_service.hard_delete_media),
+    ("file", CourseFile, course_files_service.hard_delete),
 ]
 
 
@@ -95,6 +97,7 @@ def _task_bytes(session: Session, task_id: int) -> int:
 def _course_bytes(session: Session, course_id: int) -> int:
     """Kurs-Medien-Verzeichnis + (aktive) Tasks + Versionen der restlichen Inhalte."""
     total = _dir_size(MEDIA_DIR / f"course_{course_id}")
+    total += _dir_size(course_files_service.course_dir(course_id))
     tasks = session.exec(select(Task).where(Task.course_id == course_id)).all()
     for t in tasks:
         total += _task_bytes(session, t.id)
@@ -117,6 +120,8 @@ def _item_bytes(session: Session, kind: str, row) -> int:
     if kind == "media":
         p = MEDIA_DIR / row.file_path
         return p.stat().st_size if p.is_file() else 0
+    if kind == "file":
+        return row.size or 0
     return 0
 
 
@@ -158,7 +163,7 @@ def main() -> None:
                 stmt = stmt.where(model.id == args.task)
             for row in session.exec(stmt).all():
                 # Label-Felder JETZT sichern (nach Commit wären sie expired/detached)
-                label = (f"[{kind:8}] id={row.id:4}  {row.title!r}  "
+                label = (f"[{kind:8}] id={row.id:4}  {getattr(row, 'title', None) or row.name!r}  "
                          f"(gelöscht {row.deleted_at:%d.%m.%Y})  Kurs {row.course_id}")
                 plan.append((kind, row.id, label, _item_bytes(session, kind, row)))
 

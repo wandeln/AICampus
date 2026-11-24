@@ -5,7 +5,8 @@ Export: ZIP mit human-readable JSON + Dateien (Medien, Workspace-, Upload-Dateie
 Import: ZIP-Upload → Staging → Sektions-Preview → ausgewählte Inhalte importieren.
 
 Sektionen: script (Kapitel), slides (Decks + Theme), tasks (alle Typen),
-media (Dateien), references (Quellen). Alle sind im UI separat wählbar.
+media (Dateien), references (Quellen), files (Zusatzmaterialien, Auswahl je
+Top-Level-Eintrag). Alle sind im UI separat wählbar.
 
 Format: manifest.json ({format, version}). Unbekannte Sektionen/Felder werden
 beim Import ignoriert (graceful Vorwärts-/Rückwärtskompatibilität); neue
@@ -56,7 +57,7 @@ from database.models import (
     TaskWorkspaceOrder,
     User,
 )
-from services import media_service, version_service, workspace_service
+from services import course_files_service, media_service, version_service, workspace_service
 from services.task_release import solution_release_value
 from services.timeutil import utc_iso
 
@@ -65,7 +66,7 @@ logger = logging.getLogger(__name__)
 FORMAT = "aicampus-course-export"
 VERSION = 1
 
-SECTION_ORDER = ["script", "slides", "tasks", "media", "references"]
+SECTION_ORDER = ["script", "slides", "tasks", "media", "references", "files"]
 
 # Medien-Referenz im Markdown: /media/{course_id}/<datei>
 _MEDIA_REF_RE = re.compile(r"/media/(\d+)/([A-Za-z0-9._\-]+)")
@@ -295,7 +296,22 @@ def export_preview(session: Session, course: Course) -> dict:
             {"id": r.id, "title": r.title or r.key, "key": r.key, "checked": True}
         )
 
+    sections["files"] = _files_preview(
+        course_files_service.export_entries(course_files_service.all_nodes(session, cid)))
+
     return {"course": {"id": cid, "name": course.name}, "sections": sections}
+
+
+def _files_preview(entries: list[dict]) -> list[dict]:
+    """Zusatzmaterialien: ein Auswahl-Eintrag je Top-Level-Datei/-Ordner."""
+    roots = sorted(course_files_service.roots_of(entries), key=lambda e: e.get("sort_order") or 0)
+    return [{
+        "id": e["key"], "title": str(e.get("name") or "?"),
+        "type": "Ordner" if e.get("is_folder") else "Datei",
+        "size": course_files_service.subtree_size(entries, e["key"]) if e.get("is_folder")
+        else int(e.get("size") or 0),
+        "checked": True,
+    } for e in roots if isinstance(e, dict)]
 
 
 def build_export_zip(session: Session, course: Course, selection: dict) -> tuple[io.BytesIO, str]:
@@ -441,6 +457,26 @@ def build_export_zip(session: Session, course: Course, selection: dict) -> tuple
                     }
                     for r in ordered
                 ])
+
+        # ── Zusatzmaterialien ──
+        if selected["files"]:
+            nodes = course_files_service.all_nodes(session, cid)
+            keep: set[int] = set()
+            for i in selected["files"]:
+                if isinstance(i, int):
+                    keep |= course_files_service.subtree_ids(nodes, i)
+            chosen = [n for n in nodes if n.id in keep]
+            entries = []
+            for e, n in zip(course_files_service.export_entries(chosen), chosen):
+                if not n.is_folder:
+                    src = course_files_service.blob_path(n)
+                    if not src.is_file():
+                        continue
+                    (root / "files" / "blobs").mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src, root / "files" / "blobs" / str(n.id))
+                entries.append(e)
+            if entries:
+                _dump_json(root / "files" / "files.json", entries)
 
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
             for p in sorted(root.rglob("*")):
@@ -616,7 +652,14 @@ def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
             "key": str(item.get("key") or ""), "checked": True,
         })
 
+    sections["files"] = _files_preview(_file_entries(extracted))
+
     return {"sections": sections}
+
+
+def _file_entries(extracted: Path) -> list[dict]:
+    return [e for e in _as_list(_load_json_if(extracted / "files" / "files.json", None))
+            if isinstance(e, dict) and isinstance(e.get("key"), int)]
 
 
 # ─── Import: Ausführung ──────────────────────────────────────────────────
@@ -943,6 +986,17 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
                         f"Aufgabe „{task.title}“: Image-Spec „{task.workspace_image}“ "
                         "existiert nicht im Zielkurs — Umgebung nachträglich wählen."
                     )
+
+    # ── 5e. Zusatzmaterialien (Auswahl = Keys der Top-Level-Einträge) ──
+    file_roots = {i for i in selected["files"] if isinstance(i, int)}
+    if file_roots:
+        blobs = extracted / "files" / "blobs"
+        report["imported"]["files"] = course_files_service.import_entries(
+            session, dst_id, _file_entries(extracted),
+            lambda e: blobs / str(e["key"]), user.id, root_keys=file_roots,
+        )
+        from services import notifications
+        notifications.push_content_updated(session, dst_id, "course_files", 0)
 
     # ── 6. Nachbereitung ──
     if fname_map:

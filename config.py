@@ -59,6 +59,11 @@ UPLOAD_TASK_DIR.mkdir(parents=True, exist_ok=True)
 # Musterlösung, Student-Einreichung)
 UPLOAD_MAX_FILE_BYTES = 200 * 1024 * 1024  # 200 MB
 
+# Zusatzmaterialien (Info-Tab): beliebige Dateien, Ordnerbaum in der DB,
+# Inhalt unter data/course_files/course_{cid}/{file_id}
+COURSE_FILES_DIR = BASE_DIR / "data" / "course_files"
+COURSE_FILES_DIR.mkdir(parents=True, exist_ok=True)
+
 # Versions-Snapshots der Workspace-Dateibäume in Task-Versionen:
 # data/version_snapshots/{version_id}/workspace.tar.gz (+ meta.json)
 VERSION_SNAPSHOT_DIR = BASE_DIR / "data" / "version_snapshots"

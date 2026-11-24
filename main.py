@@ -41,6 +41,7 @@ from database.base import create_db_and_tables, engine, get_session, migrate_sch
 from database.soft_delete import SOFT_DELETE_BYPASS
 from database.models import (
     Course,
+    CourseFile,
     CourseInvite,
     CourseMaterial,
     SlideAnnotationShare,
@@ -87,7 +88,7 @@ from services.slides_service import (
     slide_count,
 )
 
-from api import admin, agent_api, analytics as analytics_api, auth, course_members, course_search, course_transfer, dm, forum, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
+from api import admin, agent_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
 
 
 def _calculate_percentile(my_score: float, other_scores: list[float]) -> int:
@@ -423,6 +424,7 @@ app.include_router(image_specs.router)
 app.include_router(tutor.router)
 app.include_router(course_members.router)
 app.include_router(course_search.router)  # /api/courses/{id}/search (Info-Tab-Suche)
+app.include_router(course_files_api.router)  # /api/courses/{id}/files/… (Zusatzmaterialien, Info-Tab)
 app.include_router(course_transfer.router)  # /api/courses/{id}/transfer/… (Export/Import)
 app.include_router(student.router)
 app.include_router(review_workspace.router)  # /api/review/… (Review-Workspace)
@@ -1355,6 +1357,9 @@ async def course_info_page(
         raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
     ctx["page_title"] = f"Info — {ctx['course']['name']}"
     ctx["teaser"] = _course_teaser(session, session.get(Course, course_id))
+    ctx["has_course_files"] = session.exec(
+        select(CourseFile.id).where(CourseFile.course_id == course_id)
+    ).first() is not None
     return templates.TemplateResponse("course/info.html", ctx)
 
 

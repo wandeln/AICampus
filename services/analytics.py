@@ -725,6 +725,31 @@ def script_note_usage(days: int) -> dict[str, Any]:
     }
 
 
+def file_downloads(days: int, course_id: int) -> dict[str, Any]:
+    """Downloads der Zusatzmaterialien (nur Studierende, s. api/course_files.py)."""
+    params: dict[str, Any] = {"since": _since(days), "course_id": course_id}
+    where = "d.created_at >= :since AND d.course_id = :course_id"
+    with Session(engine) as session:
+        row = session.execute(
+            text("SELECT COUNT(*), COUNT(DISTINCT d.user_id), COUNT(DISTINCT d.file_id) "
+                 "FROM course_file_downloads d WHERE " + where),
+            params,
+        ).first()
+        top = session.execute(
+            text("SELECT f.name, COUNT(*) AS n, COUNT(DISTINCT d.user_id) "
+                 "FROM course_file_downloads d JOIN course_files f ON f.id = d.file_id "
+                 "WHERE " + where + " AND f.deleted_at IS NULL "
+                 "GROUP BY d.file_id ORDER BY n DESC LIMIT 10"),
+            params,
+        ).all()
+    return {
+        "downloads": int(row[0] or 0) if row else 0,
+        "students": int(row[1] or 0) if row else 0,
+        "files": int(row[2] or 0) if row else 0,
+        "top_files": [{"name": r[0], "count": r[1], "students": r[2]} for r in top],
+    }
+
+
 def record_mcp_event(
     user_id: int,
     course_id: Optional[int],

@@ -1865,3 +1865,41 @@ class SlideInvite(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
     updated_by: Optional[int] = Field(default=None)
+
+
+# ═══════════════════════════════════════════════════════════════════
+# COURSE FILES (Zusatzmaterialien im Info-Tab, docs/LLM-plans/course-files.md)
+# ═══════════════════════════════════════════════════════════════════
+
+class CourseFile(SQLModel, table=True):
+    """Datei oder Ordner der Zusatzmaterialien (Baum über parent_id).
+
+    Inhalt auf Disk: data/course_files/course_{course_id}/{id}
+    (Umbenennen/Verschieben ändern nur die DB-Zeile). parent_id ohne FK:
+    Soft-gelöschte Unterbäume dürfen in beliebiger Reihenfolge gepurged werden.
+    """
+    __tablename__ = "course_files"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    course_id: int = Field(foreign_key="courses.id", index=True)
+    parent_id: Optional[int] = Field(default=None, index=True)  # NULL = oberste Ebene
+    is_folder: bool = Field(default=False)
+    name: str = Field(max_length=255)
+    size: int = Field(default=0)
+    mime: str = Field(default="application/octet-stream", max_length=150)
+    sort_order: int = Field(default=0)
+    created_by: Optional[int] = Field(default=None, foreign_key="users.id")
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
+    deleted_at: Optional[datetime] = Field(default=None)  # Soft Delete (null = aktiv)
+
+
+class CourseFileDownload(SQLModel, table=True):
+    """Download-Log der Zusatzmaterialien (nur Studierende, für Kurs-Analytics)."""
+    __tablename__ = "course_file_downloads"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    course_id: int = Field(index=True)
+    file_id: int = Field(index=True)
+    user_id: int = Field(index=True)
+    created_at: datetime = Field(default_factory=datetime.now, index=True)

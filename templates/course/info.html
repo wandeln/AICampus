@@ -7,6 +7,11 @@
 <style>
   /* Mobil: Box heftet an den Fensterrändern, kein Abstand zur Tab-Leiste (wie Skript) */
   .cs-snip p { margin: 0; }
+  /* Zusatzmaterialien: Drop-Indikatoren */
+  .cf-before { box-shadow: inset 0 2px 0 #3b82f6; }
+  .cf-after { box-shadow: inset 0 -2px 0 #3b82f6; }
+  .cf-into { background: #eff6ff; box-shadow: inset 0 0 0 2px #93c5fd; }
+  #cf-card.cf-drop-root { box-shadow: inset 0 0 0 2px #93c5fd; }
   @media (max-width: 639px) {
     #course-tab-bar { margin-bottom: 0; }
   }
@@ -19,7 +24,7 @@
   <div class="relative">
     <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
     <input type="search" id="course-search" autocomplete="off"
-           placeholder="Finde: Skript, Formeln, Folien, Aufgaben, Mitglieder …"
+           placeholder="Finde: Skript, Formeln, Folien, Aufgaben, Materialien, Mitglieder …"
            title="Mehrere Begriffe (leerzeichen-getrennt) werden mit UND verknüpft."
            class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm shadow-sm outline-none focus:outline-none focus:ring-0 focus:border-gray-400">
   </div>
@@ -44,6 +49,30 @@
 <script type="application/json" id="course-description-src">{{ course.description | tojson }}</script>
 <script>getCourseRefMap(); getCourseSlidesRefMap();  // Ref-Maps schon vor dem Seitenende anfordern (Beschreibung wartet darauf)</script>
 {% endif %}
+</div>
+
+{# Zusatzmaterialien (api/course_files.py): Ordnerbaum; Studis sehen die Karte nur, wenn es Dateien gibt #}
+{% set cf_edit = is_tutor or is_admin %}
+<div id="cf-card" class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 mt-4 -mx-4 border-x-0 rounded-none sm:mx-auto sm:border-x sm:rounded-xl{% if not (cf_edit or has_course_files) %} hidden{% endif %}">
+  <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+    <h2 class="text-lg font-semibold text-gray-800">📁 Materialien</h2>
+    <div class="flex gap-1">
+      <a id="cf-zip-all" href="/api/courses/{{ course.id }}/files/zip" title="Alle Materialien als ZIP herunterladen" class="inline-flex items-center text-xs leading-snug px-1.5 py-0.5 border border-gray-300 rounded-md text-gray-600 bg-white hover:bg-gray-100 whitespace-nowrap{% if not has_course_files %} hidden{% endif %}">⬇️ ZIP</a>
+      {% if cf_edit %}
+      <button type="button" id="cf-new-folder" title="Neuen Ordner anlegen" class="inline-flex items-center text-xs leading-snug px-1.5 py-0.5 border border-gray-300 rounded-md text-gray-600 bg-white hover:bg-gray-100 whitespace-nowrap">＋ 📁</button>
+      <button type="button" id="cf-upload-btn" title="Dateien oder Ordner hochladen — alternativ per Drag &amp; Drop" class="inline-flex items-center text-xs leading-snug px-1.5 py-0.5 border border-gray-300 rounded-md text-gray-600 bg-white hover:bg-gray-100 whitespace-nowrap">📤 ▾</button>
+      <input type="file" id="cf-input-files" multiple class="hidden">
+      <input type="file" id="cf-input-dir" webkitdirectory class="hidden">
+      {% endif %}
+    </div>
+  </div>
+  <div id="cf-progress" class="hidden text-sm text-gray-500 mb-2"></div>
+  <div id="cf-tree" class="text-sm"></div>
+  {# Gemeinsames Kontext-Menü (⋮ an Zeilen, 📤 in der Kopfzeile), per JS am Button positioniert #}
+  <div id="cf-menu" class="hidden fixed z-50 bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-sm whitespace-nowrap"></div>
+  {% if cf_edit %}
+  <p class="text-xs text-gray-400 mt-3">Dateien oder ganze Ordner hierher ziehen zum Hochladen · Einträge per Ziehen verschieben/umsortieren · max. 200 MB je Datei</p>
+  {% endif %}
 </div>
 {% endblock %}
 
@@ -78,6 +107,325 @@
       } catch (e) { /* Quiet-Update: Fehler ignorieren */ }
     });
   })();
+</script>
+<script>
+// ─── Zusatzmaterialien: Baum, Upload (auch Ordner), Drag & Drop ───
+(() => {
+  const CAN_EDIT = {{ (is_tutor or is_admin) | tojson }};
+  const API = `/api/courses/${courseId}/files`;
+  const card = document.getElementById('cf-card');
+  const tree = document.getElementById('cf-tree');
+  const progress = document.getElementById('cf-progress');
+  const OPEN_KEY = `cf-open-${courseId}`;
+  let nodes = [];
+  let open = new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]'));
+  let dragId = null;      // interner Drag (Verschieben)
+  let uploadTarget = null; // Ziel-Ordner für die Datei-Auswahl (null = oberste Ebene)
+  const inFiles = document.getElementById('cf-input-files');
+  const inDir = document.getElementById('cf-input-dir');
+  const pick = (input, targetId) => { uploadTarget = targetId; input.click(); };
+
+  // ── Kontext-Menü: items = [label, href | fn] oder null (Trenner) ──
+  const menu = document.getElementById('cf-menu');
+  const MI = 'flex w-full items-center gap-2 text-left px-3 py-1.5 hover:bg-gray-100';
+  let menuKey = null;
+  const closeMenu = () => { menu.classList.add('hidden'); menuKey = null; };
+  function openMenu(btn, key, items) {
+    const again = menuKey === key;
+    closeMenu();
+    if (again) return;  // zweiter Klick auf denselben Button schließt
+    menuKey = key;
+    menu.innerHTML = items.map((it, i) => !it ? '<div class="my-1 border-t border-gray-100"></div>'
+      : typeof it[1] === 'string' ? `<a href="${it[1]}" class="${MI}">${it[0]}</a>`
+      : `<button type="button" data-i="${i}" class="${MI}">${it[0]}</button>`).join('');
+    menu.onclick = (e) => {
+      const b = e.target.closest('[data-i]');
+      if (b) items[b.dataset.i][1]();
+    };
+    menu.classList.remove('hidden');
+    const r = btn.getBoundingClientRect();
+    const up = r.bottom + menu.offsetHeight + 8 > window.innerHeight;  // unten kein Platz → nach oben
+    menu.style.top = (up ? r.top - menu.offsetHeight - 4 : r.bottom + 4) + 'px';
+    menu.style.right = (document.documentElement.clientWidth - r.right) + 'px';
+  }
+  document.addEventListener('click', closeMenu);
+  window.addEventListener('scroll', closeMenu, true);
+
+  const kids = (pid) => nodes.filter((n) => n.parent_id === pid);
+  const byId = (id) => nodes.find((n) => n.id === id);
+  const saveOpen = () => localStorage.setItem(OPEN_KEY, JSON.stringify([...open]));
+  const fmtSize = (b) => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+  const countFiles = (id) => kids(id).reduce((s, n) => s + (n.is_folder ? countFiles(n.id) : 1), 0);
+  const inSubtree = (rootId, id) => { for (let n = byId(id); n; n = byId(n.parent_id)) if (n.id === rootId) return true; return false; };
+
+  function fileIcon(name) {
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    const map = [
+      ['📕', 'pdf'], ['📊', 'ppt pptx key odp'], ['📝', 'doc docx odt rtf txt md tex'],
+      ['📈', 'xls xlsx ods csv'], ['🗜️', 'zip tar gz tgz 7z rar'], ['🖼️', 'png jpg jpeg gif webp svg bmp'],
+      ['🎬', 'mp4 webm mov avi mkv'], ['🎵', 'mp3 wav ogg m4a flac'], ['💻', 'py ipynb js ts java c cpp h r m jl sh html css json'],
+    ];
+    const hit = map.find(([, exts]) => exts.split(' ').includes(ext));
+    return hit ? hit[0] : '📄';
+  }
+
+  // Menü-Einträge einer Zeile (Download für alle, Rest nur Tutor/Prof)
+  function rowItems(n) {
+    const items = [n.is_folder ? ['⬇️ Als ZIP herunterladen', `${API}/zip?folder_id=${n.id}`]
+      : ['⬇️ Herunterladen', `${n.url}?download=1`]];
+    if (!CAN_EDIT) return items;
+    items.push(null);
+    if (n.is_folder) {
+      items.push(['📁 Unterordner anlegen …', async () => {
+        const name = prompt('Name des neuen Unterordners:');
+        if (name && name.trim() && await api('POST', API + '/folders', { name, parent_id: n.id })) {
+          open.add(n.id); saveOpen(); load();
+        }
+      }]);
+      items.push(['📄 Dateien hochladen …', () => pick(inFiles, n.id)]);
+      items.push(['📂 Ordner hochladen …', () => pick(inDir, n.id)], null);
+    }
+    items.push(['✏️ Umbenennen …', async () => {
+      const name = prompt('Neuer Name:', n.name);
+      if (name && name.trim() && name !== n.name && await api('PATCH', `${API}/${n.id}`, { name })) load();
+    }]);
+    items.push(['<span class="text-red-600">🗑️ Löschen</span>', async () => {
+      const what = n.is_folder ? `Ordner „${n.name}“ inkl. ${countFiles(n.id)} Dateien` : `„${n.name}“`;
+      if (confirm(`${what} wirklich löschen?`) && await api('DELETE', `${API}/${n.id}`)) load();
+    }]);
+    return items;
+  }
+
+  function row(n, depth) {
+    const pad = `padding-left:${0.25 + depth * 1.25}rem`;
+    const actions = `
+      <button type="button" data-act="menu" class="p-1 rounded hover:bg-gray-200 text-gray-400 hover:text-gray-600 shrink-0" title="Aktionen">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+      </button>`;
+    if (n.is_folder) {
+      const isOpen = open.has(n.id);
+      const cnt = countFiles(n.id);
+      let html = `
+      <div class="cf-row group flex items-center gap-2 py-1.5 pr-2 rounded-lg hover:bg-gray-50 cursor-pointer select-none" style="${pad}" data-id="${n.id}" data-act="toggle"${CAN_EDIT ? ' draggable="true"' : ''}>
+        <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform ${isOpen ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        <span class="shrink-0">${isOpen ? '📂' : '📁'}</span>
+        <span class="flex-1 min-w-0 truncate font-medium text-gray-800">${escapeHtml(n.name)}</span>
+        <span class="text-xs text-gray-400 shrink-0">${cnt} ${cnt === 1 ? 'Datei' : 'Dateien'}</span>
+        ${actions}
+      </div>`;
+      if (isOpen) {
+        const ch = kids(n.id);
+        html += ch.length ? ch.map((c) => row(c, depth + 1)).join('')
+          : `<div class="py-1 text-xs text-gray-400 italic" style="padding-left:${1.75 + (depth + 1) * 1.25}rem">leer</div>`;
+      }
+      return html;
+    }
+    const date = n.created_at ? new Date(n.created_at).toLocaleDateString('de-DE') : '';
+    return `
+      <div class="cf-row group flex items-center gap-2 py-1.5 pr-2 rounded-lg hover:bg-gray-50" style="${pad}" data-id="${n.id}"${CAN_EDIT ? ' draggable="true"' : ''}>
+        <span class="w-4 shrink-0"></span>
+        <span class="shrink-0">${fileIcon(n.name)}</span>
+        <a href="${n.url}" target="_blank" rel="noopener" draggable="false" class="flex-1 min-w-0 truncate text-blue-600 hover:underline" title="${escapeHtml(n.name)}">${escapeHtml(n.name)}</a>
+        <span class="text-xs text-gray-400 shrink-0 hidden sm:inline">${fmtSize(n.size)} · ${date}</span>
+        ${actions}
+      </div>`;
+  }
+
+  function render() {
+    const hasFiles = nodes.some((n) => !n.is_folder);
+    if (!CAN_EDIT) card.classList.toggle('hidden', !hasFiles);
+    document.getElementById('cf-zip-all').classList.toggle('hidden', !hasFiles);
+    tree.innerHTML = nodes.length ? kids(null).map((n) => row(n, 0)).join('')
+      : '<p class="text-gray-400 text-center py-6">Noch keine Materialien. Dateien oder Ordner hierher ziehen oder hochladen.</p>';
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(API, { credentials: 'same-origin' });
+      if (res.ok) { nodes = await res.json(); render(); }
+    } catch (e) { console.warn('[course-files]', e); }
+  }
+
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showToast(err.detail || 'Aktion fehlgeschlagen.', 'error');
+      return null;
+    }
+    return res.json();
+  }
+
+  // ── Upload (sequentiell, eine Datei je Request, mit Fortschritt) ──
+  function uploadOne(item, parentId, label) {
+    return new Promise((resolve) => {
+      const fd = new FormData();
+      fd.append('file', item.file);
+      fd.append('path', item.path);
+      if (parentId != null) fd.append('parent_id', parentId);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', API + '/upload');
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) progress.textContent = `${label} (${Math.round(e.loaded / e.total * 100)} %)`;
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) return resolve(true);
+        let msg = `Upload von „${item.path}“ fehlgeschlagen.`;
+        try { msg = JSON.parse(xhr.responseText).detail || msg; } catch (e) { /* kein JSON */ }
+        showToast(msg, 'error');
+        resolve(false);
+      };
+      xhr.onerror = () => { showToast(`Upload von „${item.path}“ fehlgeschlagen.`, 'error'); resolve(false); };
+      xhr.send(fd);
+    });
+  }
+
+  async function upload(items, parentId) {
+    if (!items.length) return;
+    progress.classList.remove('hidden');
+    let ok = 0;
+    for (let i = 0; i < items.length; i++) {
+      if (await uploadOne(items[i], parentId, `Lade hoch ${i + 1}/${items.length}: ${items[i].path}`)) ok++;
+    }
+    progress.classList.add('hidden');
+    if (parentId != null) { open.add(parentId); saveOpen(); }
+    if (ok) showToast(`${ok} ${ok === 1 ? 'Datei' : 'Dateien'} hochgeladen.`, 'success');
+    load();
+  }
+
+  // Dateien + Ordner aus einem Drop einsammeln (Ordner rekursiv, Pfad relativ)
+  async function collect(dt) {
+    const entries = [...dt.items].filter((i) => i.kind === 'file')
+      .map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry());  // synchron, vor dem ersten await
+    if (!entries.some(Boolean)) return [...dt.files].map((f) => ({ file: f, path: f.name }));
+    const out = [];
+    async function walk(entry, prefix) {
+      if (entry.isFile) {
+        const f = await new Promise((res, rej) => entry.file(res, rej));
+        out.push({ file: f, path: prefix + f.name });
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        let batch;
+        do {
+          batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+          for (const e of batch) await walk(e, prefix + entry.name + '/');
+        } while (batch.length);
+      }
+    }
+    for (const e of entries) if (e) await walk(e, '');
+    return out;
+  }
+
+  // ── Klicks: Ordner auf-/zuklappen, Aktionen ──
+  tree.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;  // Links (Öffnen/Download) nicht als Ordner-Toggle werten
+    const el = e.target.closest('[data-act]');
+    const rowEl = e.target.closest('.cf-row');
+    if (!el || !rowEl) return;
+    const n = byId(Number(rowEl.dataset.id));
+    if (!n) return;
+    const act = el.dataset.act;
+    if (act === 'toggle') {
+      open.has(n.id) ? open.delete(n.id) : open.add(n.id);
+      saveOpen();
+      render();
+    } else if (act === 'menu') {
+      e.stopPropagation();  // sonst schließt der Dokument-Klick das Menü sofort
+      openMenu(el, 'row' + n.id, rowItems(n));
+    }
+  });
+
+  if (CAN_EDIT) {
+    document.getElementById('cf-upload-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      openMenu(e.currentTarget, 'upload', [
+        ['📄 Dateien hochladen …', () => pick(inFiles, null)],
+        ['📂 Ordner hochladen … (inkl. Struktur)', () => pick(inDir, null)],
+      ]);
+    });
+    inFiles.addEventListener('change', () => {
+      upload([...inFiles.files].map((f) => ({ file: f, path: f.name })), uploadTarget);
+      inFiles.value = '';
+    });
+    inDir.addEventListener('change', () => {
+      upload([...inDir.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name })), uploadTarget);
+      inDir.value = '';
+    });
+    document.getElementById('cf-new-folder').addEventListener('click', async () => {
+      const name = prompt('Name des neuen Ordners:');
+      if (name && name.trim() && await api('POST', API + '/folders', { name, parent_id: null })) load();
+    });
+
+    // ── Drag & Drop: intern verschieben, extern hochladen ──
+    let marked = null;
+    const clearMark = () => {
+      if (marked) marked.classList.remove('cf-before', 'cf-after', 'cf-into');
+      card.classList.remove('cf-drop-root');
+      marked = null;
+    };
+    // Drop-Ziel aus Mausposition: {mode: before|after|into|root, node}
+    function dropTarget(e) {
+      const rowEl = e.target.closest('.cf-row');
+      if (!rowEl) return { mode: 'root', node: null };
+      const node = byId(Number(rowEl.dataset.id));
+      const r = rowEl.getBoundingClientRect();
+      const y = (e.clientY - r.top) / r.height;
+      const mode = node.is_folder ? (y < 0.25 ? 'before' : y > 0.75 ? 'after' : 'into') : (y < 0.5 ? 'before' : 'after');
+      return { mode, node, rowEl };
+    }
+    const isFileDrag = (e) => [...(e.dataTransfer.types || [])].includes('Files');
+
+    tree.addEventListener('dragstart', (e) => {
+      const rowEl = e.target.closest('.cf-row');
+      if (!rowEl) return;
+      dragId = Number(rowEl.dataset.id);
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(dragId));
+    });
+    tree.addEventListener('dragend', () => { dragId = null; clearMark(); });
+
+    card.addEventListener('dragover', (e) => {
+      if (dragId == null && !isFileDrag(e)) return;
+      const t = dropTarget(e);
+      // Ordner nicht in sich selbst / seine Unterordner ziehen
+      if (dragId != null && t.node && inSubtree(dragId, t.node.id)) { clearMark(); return; }
+      e.preventDefault();
+      e.dataTransfer.dropEffect = dragId != null ? 'move' : 'copy';
+      clearMark();
+      if (t.mode === 'root') card.classList.add('cf-drop-root');
+      else { marked = t.rowEl; marked.classList.add('cf-' + t.mode); }
+    });
+    card.addEventListener('dragleave', (e) => { if (!card.contains(e.relatedTarget)) clearMark(); });
+
+    card.addEventListener('drop', async (e) => {
+      if (dragId == null && !isFileDrag(e)) return;
+      e.preventDefault();
+      const t = dropTarget(e);
+      clearMark();
+      const parentId = t.mode === 'root' ? null : t.mode === 'into' ? t.node.id : t.node.parent_id;
+      if (dragId == null) {  // extern: Dateien/Ordner hochladen
+        upload(await collect(e.dataTransfer), parentId);
+        return;
+      }
+      const id = dragId;
+      dragId = null;
+      if (t.node && inSubtree(id, t.node.id)) return;
+      const ids = kids(parentId).map((n) => n.id).filter((i) => i !== id);
+      let pos = ids.length;
+      if (t.mode === 'before' || t.mode === 'after') pos = ids.indexOf(t.node.id) + (t.mode === 'after' ? 1 : 0);
+      ids.splice(pos, 0, id);
+      if (parentId != null) { open.add(parentId); saveOpen(); }
+      if (await api('PUT', API + '/arrange', { parent_id: parentId, ids })) load();
+    });
+  }
+
+  load();
+  aicampusWatchContent(courseId, (data) => { if (data.entity_type === 'course_files') load(); });
+})();
 </script>
 <script>
 (() => {
@@ -232,6 +580,11 @@
         ${points}
       </div>`;
     },
+    files: (f) => `
+      <a href="${escapeHtml(f.url)}" target="_blank" rel="noopener" class="${LINK_CARD}">
+        ${f.path ? `<div class="text-xs text-gray-400 truncate">📁 ${hl(f.path)}</div>` : ''}
+        <div class="font-semibold text-blue-600 mt-0.5 truncate">📄 ${hl(f.name)}</div>
+      </a>`,
     members: (m) => {
       const ROLES = { PROF: 'Prof', TUTOR: 'Tutor', STUDENT: 'Student' };
       const avatar = m.avatar
@@ -257,7 +610,7 @@
   };
   const GROUPS = [
     ['script', '📖 Skript'], ['equations', '∑ Formeln'], ['slides', '📽️ Folien'],
-    ['tasks', '📝 Aufgaben'], ['members', '👥 Mitglieder'],
+    ['tasks', '📝 Aufgaben'], ['files', '📁 Materialien'], ['members', '👥 Mitglieder'],
   ];
 
   function render(data) {
