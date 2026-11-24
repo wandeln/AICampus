@@ -15,40 +15,41 @@
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   const DEBOUNCE_MS = 700; // MCP-Edit-Serien → ein Refetch
-  const timers = new Map();  // "type:id" → Debounce-Timer
-  const pending = new Map(); // "type:id" → Event (Tab war hidden)
-  const handlers = [];
+  // Timer/Pending PRO Handler (mehrere Watcher pro Seite, z. B. Skript +
+  // content-qa.js) — geteilt würde der zweite den Timer des ersten löschen.
+  const handlers = [];  // { courseId, onEvent, timers, pending }
 
-  function schedule(data, onEvent) {
+  function run(h, data) {
+    try {
+      h.onEvent(data);
+    } catch (e) {
+      console.error("[content-live] Handler-Fehler:", e);
+    }
+  }
+
+  function schedule(h, data) {
     const key = data.entity_type + ":" + data.entity_id;
-    clearTimeout(timers.get(key));
-    timers.set(key, setTimeout(() => {
-      timers.delete(key);
-      if (document.hidden) {
-        pending.set(key, data); // Refetch erst, wenn der Tab wieder sichtbar ist
-        return;
-      }
-      try {
-        onEvent(data);
-      } catch (e) {
-        console.error("[content-live] Handler-Fehler:", e);
-      }
+    clearTimeout(h.timers.get(key));
+    h.timers.set(key, setTimeout(() => {
+      h.timers.delete(key);
+      if (document.hidden) h.pending.set(key, data); // erst, wenn der Tab wieder sichtbar ist
+      else run(h, data);
     }, DEBOUNCE_MS));
   }
 
   // Tab wieder sichtbar → währenddessen eingegangene Events nachholen
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden || !pending.size) return;
-    const events = [...pending.values()];
-    pending.clear();
-    for (const data of events) {
-      const h = handlers.find((h) => h.courseId === data.course_id);
-      if (h) h.onEvent(data);
+    if (document.hidden) return;
+    for (const h of handlers) {
+      const events = [...h.pending.values()];
+      h.pending.clear();
+      for (const data of events) run(h, data);
     }
   });
 
   window.aicampusWatchContent = function (courseId, onEvent) {
-    handlers.push({ courseId, onEvent });
+    const h = { courseId, onEvent, timers: new Map(), pending: new Map() };
+    handlers.push(h);
     try {
       const es = window.aicampusStream();   // geteilter EventSource (base.html); in Iframes null
       if (!es) return;
@@ -68,7 +69,7 @@
         if (data.origin_media) {
           (window.aicampusMediaBusts = window.aicampusMediaBusts || {})[data.origin_media] = Date.now();
         }
-        schedule(data, onEvent);
+        schedule(h, data);
       });
     } catch { /* EventSource unsupported → kein Live-Update */ }
   };
