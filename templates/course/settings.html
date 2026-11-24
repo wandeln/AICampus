@@ -256,13 +256,14 @@
     <!-- Skript-Fragen -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <h3 class="font-semibold text-gray-800">Skript-Fragen</h3>
-        <span class="text-xs text-gray-400">Fragen der Studierenden im Skript (nur dieser Kurs)</span>
+        <h3 class="font-semibold text-gray-800">Skript- &amp; Folien-Fragen</h3>
+        <span class="text-xs text-gray-400">Fragen im Skript und in der Präsentation (nur dieser Kurs)</span>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-sq-kpi-questions" class="text-xl font-bold text-gray-900">–</div>
           <div class="text-xs text-gray-500 mt-1">Fragen (Fenster)</div>
+          <div class="text-[11px] text-gray-400"><span id="ca-sq-kpi-slides">0</span> davon zu Folien</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-sq-kpi-students" class="text-xl font-bold text-gray-900">–</div>
@@ -283,7 +284,7 @@
           <div class="h-56 relative"><canvas id="ca-sq-daily-chart"></canvas></div>
         </div>
         <div>
-          <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Kapitel</h4>
+          <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Kapitel / Folien</h4>
           <div id="ca-sq-top-sections" class="overflow-x-auto"></div>
         </div>
       </div>
@@ -800,25 +801,32 @@
     document.getElementById('ca-sq-kpi-students').textContent = sq.students ?? 0;
     document.getElementById('ca-sq-kpi-llm').textContent = sq.llm_answers ?? 0;
     document.getElementById('ca-sq-kpi-errors').textContent = sq.errors ?? 0;
+    document.getElementById('ca-sq-kpi-slides').textContent = sq.slide_questions ?? 0;
     if (caSqDailyChart) caSqDailyChart.destroy();
     caSqDailyChart = new Chart(document.getElementById('ca-sq-daily-chart'), {
       type: 'bar',
       data: {
         labels: (sq.daily || []).map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Fragen',
-          data: (sq.daily || []).map(d => d.count),
+          label: 'Skript',
+          data: (sq.daily || []).map(d => d.script ?? d.count),
           backgroundColor: 'rgba(99, 102, 241, 0.55)',
           hoverBackgroundColor: 'rgba(99, 102, 241, 0.8)',
+          borderRadius: 2,
+        }, {
+          label: 'Folien',
+          data: (sq.daily || []).map(d => d.slides ?? 0),
+          backgroundColor: 'rgba(245, 158, 11, 0.55)',
+          hoverBackgroundColor: 'rgba(245, 158, 11, 0.8)',
           borderRadius: 2,
         }],
       },
       options: {
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12 } } },
         scales: {
-          y: { beginAtZero: true, ticks: { stepSize: 1 } },
-          x: { grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } },
+          x: { stacked: true, grid: { display: false } },
         },
       },
     });
@@ -828,9 +836,9 @@
     } else {
       const sqTotal = sq.top_sections.reduce((s, r) => s + r.count, 0);
       sqTopEl.innerHTML = `<table class="w-full border-collapse">
-        <tr class="bg-gray-100">${['Kapitel', 'Fragen', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        <tr class="bg-gray-100">${['Kapitel / Folien', 'Fragen', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
         ${sq.top_sections.map(r => `<tr class="hover:bg-gray-50 border-t">
-          <td class="py-2 px-3 text-sm font-medium">${caEsc(r.title)}</td>
+          <td class="py-2 px-3 text-sm font-medium" title="${r.kind === 'slides' ? 'Folien' : 'Skript'}">${r.kind === 'slides' ? '🖼' : '📖'} ${caEsc(r.title)}</td>
           <td class="py-2 px-3 text-sm text-center">${r.count} <span class="text-gray-400 text-xs">(${sqTotal ? Math.round(r.count / sqTotal * 100) : 0}%)</span></td>
           <td class="py-2 px-3 text-sm text-center">${r.students}</td>
         </tr>`).join('')}

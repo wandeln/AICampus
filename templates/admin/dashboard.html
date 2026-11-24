@@ -307,13 +307,14 @@
         <!-- Skript-Fragen -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <h3 class="font-semibold text-gray-800">Skript-Fragen</h3>
-            <span class="text-xs text-gray-400">Fragen der Studierenden im Skript</span>
+            <h3 class="font-semibold text-gray-800">Skript- &amp; Folien-Fragen</h3>
+            <span class="text-xs text-gray-400">Fragen im Skript und in der Präsentation</span>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sq-kpi-questions" class="text-xl font-bold text-gray-900">–</div>
               <div class="text-xs text-gray-500 mt-1">Fragen (Fenster)</div>
+              <div class="text-[11px] text-gray-400"><span id="sq-kpi-slides">0</span> davon zu Folien</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sq-kpi-students" class="text-xl font-bold text-gray-900">–</div>
@@ -334,8 +335,47 @@
               <div class="h-56 relative"><canvas id="sq-daily-chart"></canvas></div>
             </div>
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Kapitel</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Kapitel / Folien</h4>
               <div id="sq-top-sections" class="overflow-x-auto"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Private Notizen / Markierungen (nur Zahlen, keine Inhalte) -->
+        <div class="card p-4 mb-4">
+          <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <h3 class="font-semibold text-gray-800">Private Notizen &amp; Markierungen</h3>
+            <span class="text-xs text-gray-400">Skript und Präsentation — nur Anzahlen, Inhalte bleiben privat</span>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="sn-kpi-notes" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">Neue Notizen (Fenster)</div>
+              <div class="text-[11px] text-gray-400"><span id="sn-kpi-slides">0</span> davon zu Folien</div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="sn-kpi-users" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">Nutzer:innen (Fenster)</div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="sn-kpi-text" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">Mit Text</div>
+              <div class="text-[11px] text-gray-400"><span id="sn-kpi-marks">0</span> reine Markierungen</div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="sn-kpi-total" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">Notizen gesamt</div>
+              <div class="text-[11px] text-gray-400">von <span id="sn-kpi-total-users">0</span> Nutzer:innen</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">Neue Notizen pro Tag</h4>
+              <div class="h-56 relative"><canvas id="sn-daily-chart"></canvas></div>
+            </div>
+            <div>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Kurse</h4>
+              <div id="sn-top-courses" class="overflow-x-auto"></div>
             </div>
           </div>
         </div>
@@ -2294,6 +2334,7 @@
   let analyticsFbScatterChart = null;
   let analyticsHintDailyChart = null;
   let analyticsSqDailyChart = null;
+  let analyticsSnDailyChart = null;
   let analyticsDmDailyChart = null;
   let analyticsDmSizesChart = null;
   let analyticsSelectedUser = null;
@@ -2334,7 +2375,7 @@
   async function loadAnalytics() {
     const days = document.getElementById('analytics-days').value || '30';
     const courseId = document.getElementById('analytics-course').value;
-    const [ov, pages, courses, users, mcp, mcpRecent, dm, fb, hint, sqData, hw] = await Promise.all([
+    const [ov, pages, courses, users, mcp, mcpRecent, dm, fb, hint, sqData, hw, snData] = await Promise.all([
       fetch(`/api/admin/analytics/overview?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/top-pages?days=${days}${courseId ? `&course_id=${courseId}` : ''}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/top-courses?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
@@ -2346,6 +2387,7 @@
       fetch(`/api/admin/analytics/hints?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/script-questions?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/handwriting?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
+      fetch(`/api/admin/analytics/script-notes?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
     ]);
 
     // KPIs
@@ -2679,25 +2721,32 @@
     document.getElementById('sq-kpi-students').textContent = sq.students ?? 0;
     document.getElementById('sq-kpi-llm').textContent = sq.llm_answers ?? 0;
     document.getElementById('sq-kpi-errors').textContent = sq.errors ?? 0;
+    document.getElementById('sq-kpi-slides').textContent = sq.slide_questions ?? 0;
     if (analyticsSqDailyChart) analyticsSqDailyChart.destroy();
     analyticsSqDailyChart = new Chart(document.getElementById('sq-daily-chart'), {
       type: 'bar',
       data: {
         labels: (sq.daily || []).map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Fragen',
-          data: (sq.daily || []).map(d => d.count),
+          label: 'Skript',
+          data: (sq.daily || []).map(d => d.script ?? d.count),
           backgroundColor: 'rgba(99, 102, 241, 0.55)',
           hoverBackgroundColor: 'rgba(99, 102, 241, 0.8)',
+          borderRadius: 2,
+        }, {
+          label: 'Folien',
+          data: (sq.daily || []).map(d => d.slides ?? 0),
+          backgroundColor: 'rgba(245, 158, 11, 0.55)',
+          hoverBackgroundColor: 'rgba(245, 158, 11, 0.8)',
           borderRadius: 2,
         }],
       },
       options: {
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12 } } },
         scales: {
-          y: { beginAtZero: true, ticks: { stepSize: 1 } },
-          x: { grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } },
+          x: { stacked: true, grid: { display: false } },
         },
       },
     });
@@ -2707,11 +2756,63 @@
     } else {
       const sqTotal = sq.top_sections.reduce((s, r) => s + r.count, 0);
       sqTopEl.innerHTML = `<table class="w-full border-collapse">
-        <tr class="bg-gray-100">${['Kapitel', 'Fragen', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        <tr class="bg-gray-100">${['Kapitel / Folien', 'Fragen', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
         ${sq.top_sections.map(r => `<tr class="hover:bg-gray-50 border-t">
-          <td class="py-2 px-3 text-sm font-medium">${escHtml(r.title)}</td>
+          <td class="py-2 px-3 text-sm font-medium" title="${r.kind === 'slides' ? 'Folien' : 'Skript'}">${r.kind === 'slides' ? '🖼' : '📖'} ${escHtml(r.title)}</td>
           <td class="py-2 px-3 text-sm text-center">${r.count} <span class="text-gray-400 text-xs">(${sqTotal ? Math.round(r.count / sqTotal * 100) : 0}%)</span></td>
           <td class="py-2 px-3 text-sm text-center">${r.students}</td>
+        </tr>`).join('')}
+      </table>`;
+    }
+
+    // Private Notizen / Markierungen
+    const sn = snData;
+    document.getElementById('sn-kpi-notes').textContent = sn.notes ?? 0;
+    document.getElementById('sn-kpi-slides').textContent = sn.slide_notes ?? 0;
+    document.getElementById('sn-kpi-users').textContent = sn.users ?? 0;
+    document.getElementById('sn-kpi-text').textContent = sn.with_text ?? 0;
+    document.getElementById('sn-kpi-marks').textContent = sn.marks_only ?? 0;
+    document.getElementById('sn-kpi-total').textContent = sn.total_notes ?? 0;
+    document.getElementById('sn-kpi-total-users').textContent = sn.total_users ?? 0;
+    if (analyticsSnDailyChart) analyticsSnDailyChart.destroy();
+    analyticsSnDailyChart = new Chart(document.getElementById('sn-daily-chart'), {
+      type: 'bar',
+      data: {
+        labels: (sn.daily || []).map(d => d.date.slice(5).replace('-', '.')),
+        datasets: [{
+          label: 'Skript',
+          data: (sn.daily || []).map(d => d.script),
+          backgroundColor: 'rgba(234, 179, 8, 0.55)',
+          hoverBackgroundColor: 'rgba(234, 179, 8, 0.8)',
+          borderRadius: 2,
+        }, {
+          label: 'Folien',
+          data: (sn.daily || []).map(d => d.slides),
+          backgroundColor: 'rgba(245, 158, 11, 0.85)',
+          hoverBackgroundColor: 'rgba(217, 119, 6, 0.9)',
+          borderRadius: 2,
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12 } } },
+        scales: {
+          y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } },
+          x: { stacked: true, grid: { display: false } },
+        },
+      },
+    });
+    const snTopEl = document.getElementById('sn-top-courses');
+    if (!sn.top_courses || !sn.top_courses.length) {
+      snTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Notizen im gewählten Zeitraum.</div>';
+    } else {
+      const snTotal = sn.top_courses.reduce((s, r) => s + r.count, 0);
+      snTopEl.innerHTML = `<table class="w-full border-collapse">
+        <tr class="bg-gray-100">${['Kurs', 'Notizen', 'Nutzer:innen'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        ${sn.top_courses.map(r => `<tr class="hover:bg-gray-50 border-t">
+          <td class="py-2 px-3 text-sm font-medium">${escHtml(r.title)}</td>
+          <td class="py-2 px-3 text-sm text-center">${r.count} <span class="text-gray-400 text-xs">(${snTotal ? Math.round(r.count / snTotal * 100) : 0}%)</span></td>
+          <td class="py-2 px-3 text-sm text-center">${r.users}</td>
         </tr>`).join('')}
       </table>`;
     }

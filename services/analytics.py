@@ -584,7 +584,8 @@ def hint_usage(days: int, course_id: Optional[int] = None) -> dict[str, Any]:
 
 
 def script_question_usage(days: int, course_id: Optional[int] = None) -> dict[str, Any]:
-    """Skript-Fragen im Fenster: KPIs, tägliche Serie, Top-Kapitel.
+    """Skript- und Folien-Fragen im Fenster: KPIs, tägliche Serie (getrennt
+    nach Skript/Folien), Top-Kapitel/Decks (kind: "script" | "slides").
 
     KI-Antworten = Responses mit source='llm'; Fehler = die Warnzeile aus
     api/script_questions._llm_initial_answer ("⚠️ Die KI konnte gerade …").
@@ -598,7 +599,8 @@ def script_question_usage(days: int, course_id: Optional[int] = None) -> dict[st
     with Session(engine) as session:
         row = session.execute(
             text(
-                "SELECT COUNT(*), COUNT(DISTINCT q.student_id) "
+                "SELECT COUNT(*), COUNT(DISTINCT q.student_id), "
+                "COALESCE(SUM(CASE WHEN q.deck_id IS NOT NULL THEN 1 ELSE 0 END), 0) "
                 "FROM script_questions q WHERE q.created_at >= :since" + course_filter
             ),
             params,
@@ -616,7 +618,9 @@ def script_question_usage(days: int, course_id: Optional[int] = None) -> dict[st
         ).first()
         daily = session.execute(
             text(
-                "SELECT date(q.created_at) AS d, COUNT(*) AS n "
+                "SELECT date(q.created_at) AS d, "
+                "SUM(CASE WHEN q.deck_id IS NULL THEN 1 ELSE 0 END), "
+                "SUM(CASE WHEN q.deck_id IS NOT NULL THEN 1 ELSE 0 END) "
                 "FROM script_questions q WHERE q.created_at >= :since" + course_filter
                 + " GROUP BY d"
             ),
@@ -624,33 +628,100 @@ def script_question_usage(days: int, course_id: Optional[int] = None) -> dict[st
         ).all()
         top = session.execute(
             text(
-                "SELECT COALESCE(s.title, 'Allgemeine Fragen'), COUNT(*) AS n, "
-                "COUNT(DISTINCT q.student_id) AS students "
+                "SELECT COALESCE(m.title, s.title, 'Allgemeine Fragen'), COUNT(*) AS n, "
+                "COUNT(DISTINCT q.student_id) AS students, q.deck_id IS NOT NULL "
                 "FROM script_questions q "
                 "LEFT JOIN course_script_sections s ON s.id = q.section_id "
+                "LEFT JOIN course_materials m ON m.id = q.deck_id "
                 "WHERE q.created_at >= :since" + course_filter + " "
-                "GROUP BY q.section_id ORDER BY n DESC LIMIT 10"
+                "GROUP BY q.deck_id, q.section_id ORDER BY n DESC LIMIT 10"
             ),
             params,
         ).all()
 
-    counts = {str(r[0]): r[1] for r in daily}
+    counts = {str(r[0]): (int(r[1] or 0), int(r[2] or 0)) for r in daily}
     today = datetime.now().date()
     out_daily = []
     for i in range(days - 1, -1, -1):
         d = today - timedelta(days=i)
-        out_daily.append({"date": d.isoformat(), "count": counts.get(d.isoformat(), 0)})
+        script_n, slides_n = counts.get(d.isoformat(), (0, 0))
+        out_daily.append({"date": d.isoformat(), "count": script_n + slides_n,
+                          "script": script_n, "slides": slides_n})
 
     return {
         "days": days,
         "questions": row[0] if row else 0,
         "students": row[1] if row else 0,
+        "slide_questions": int(row[2] or 0) if row else 0,
         "llm_answers": int(resp[0] or 0) if resp else 0,
         "errors": int(resp[1] or 0) if resp else 0,
         "daily": out_daily,
         "top_sections": [
-            {"title": r[0], "count": r[1], "students": r[2]} for r in top
+            {"title": r[0], "count": r[1], "students": r[2], "kind": "slides" if r[3] else "script"}
+            for r in top
         ],
+    }
+
+
+def script_note_usage(days: int) -> dict[str, Any]:
+    """Private Notizen/Markierungen (Skript + Folien) im Fenster — nur
+    aggregierte Zahlen, keine Inhalte (Notizen sind privat).
+
+    Reine Markierung = leerer content; Folien = deck_id gesetzt.
+    """
+    since = _since(days)
+    params: dict[str, Any] = {"since": since}
+    with Session(engine) as session:
+        row = session.execute(
+            text(
+                "SELECT COUNT(*), COUNT(DISTINCT user_id), "
+                "COALESCE(SUM(CASE WHEN content = '' THEN 1 ELSE 0 END), 0), "
+                "COALESCE(SUM(CASE WHEN deck_id IS NOT NULL THEN 1 ELSE 0 END), 0) "
+                "FROM script_notes WHERE created_at >= :since"
+            ),
+            params,
+        ).first()
+        total = session.execute(text("SELECT COUNT(*), COUNT(DISTINCT user_id) FROM script_notes")).first()
+        daily = session.execute(
+            text(
+                "SELECT date(created_at) AS d, "
+                "SUM(CASE WHEN deck_id IS NULL THEN 1 ELSE 0 END), "
+                "SUM(CASE WHEN deck_id IS NOT NULL THEN 1 ELSE 0 END) "
+                "FROM script_notes WHERE created_at >= :since GROUP BY d"
+            ),
+            params,
+        ).all()
+        top = session.execute(
+            text(
+                "SELECT c.name, COUNT(*) AS cnt, COUNT(DISTINCT sn.user_id) "
+                "FROM script_notes sn JOIN courses c ON c.id = sn.course_id "
+                "WHERE sn.created_at >= :since "
+                "GROUP BY sn.course_id ORDER BY cnt DESC LIMIT 10"
+            ),
+            params,
+        ).all()
+
+    counts = {str(r[0]): (int(r[1] or 0), int(r[2] or 0)) for r in daily}
+    today = datetime.now().date()
+    out_daily = []
+    for i in range(days - 1, -1, -1):
+        d = today - timedelta(days=i)
+        script_n, slides_n = counts.get(d.isoformat(), (0, 0))
+        out_daily.append({"date": d.isoformat(), "script": script_n, "slides": slides_n})
+
+    notes = int(row[0] or 0) if row else 0
+    marks_only = int(row[2] or 0) if row else 0
+    return {
+        "days": days,
+        "notes": notes,
+        "users": int(row[1] or 0) if row else 0,
+        "marks_only": marks_only,
+        "with_text": notes - marks_only,
+        "slide_notes": int(row[3] or 0) if row else 0,
+        "total_notes": int(total[0] or 0) if total else 0,
+        "total_users": int(total[1] or 0) if total else 0,
+        "daily": out_daily,
+        "top_courses": [{"title": r[0], "count": r[1], "users": r[2]} for r in top],
     }
 
 

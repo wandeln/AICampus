@@ -101,6 +101,15 @@ async def script_question_usage(
     return analytics.script_question_usage(days)
 
 
+@router.get("/script-notes")
+async def script_note_usage(
+    days: int = Query(30, ge=1, le=365),
+    user: User = Depends(require_global_admin()),
+):
+    """Private Notizen/Markierungen: nur aggregierte Zahlen."""
+    return analytics.script_note_usage(days)
+
+
 @router.get("/mcp")
 async def mcp_usage(
     days: int = Query(30, ge=1, le=365),
