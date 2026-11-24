@@ -209,7 +209,7 @@ body.aicampus-laser * {
     </svg>
   </button>
   <button id="qa-toggle-sq" type="button" title="Fragen ein-/ausblenden" aria-label="Fragen ein-/ausblenden"
-          class="w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xl font-bold shadow-lg flex items-center justify-center">?</button>
+          class="relative w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xl font-bold shadow-lg flex items-center justify-center">?<span class="sq-unread-badge hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 items-center justify-center rounded-full bg-red-500 text-white text-[11px] font-bold leading-none"></span></button>
 </div>
 {% endif %}
 {% endblock %}
@@ -1721,8 +1721,8 @@ aicampusOverviewNav({ get: () => aicampusCurrentReveal });
 // Textauswahl die aktuelle Folie.
 const QA_SLIDES_OFF = /print-pdf|[?&]receiver\b/.test(location.search); // PDF/Speaker-Vorschau: aus
 // Ebenen getrennt schaltbar: Fragen ('sq') und Notizen ('sn').
-// Default: an für Studierende, aus für Tutoren/Profs (stört beim Vortragen nicht)
-// pro Nutzer (Tests mit Studi- und Dozenten-Account im selben Browser)
+// Default: an für Studierende, aus für Tutoren/Profs (stört beim Vortragen nicht);
+// gespeichert pro Nutzer (Tests mit Studi- und Dozenten-Account im selben Browser)
 const qaLayerKey = (k) => "aicampus-slides-qa-" + k + "-" + courseId + "-" + USER_ID;
 const qaOn = {};
 for (const k of ["sq", "sn"]) qaOn[k] = (localStorage.getItem(qaLayerKey(k)) || (HAS_NOTES ? "off" : "on")) === "on";

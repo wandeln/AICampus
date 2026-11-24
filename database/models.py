@@ -1387,6 +1387,20 @@ class ScriptNote(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=datetime.now)
 
 
+class ScriptQASeen(SQLModel, table=True):
+    """Wann hat der/die Nutzer:in den Fragen-Dialog (Skript bzw. Deck) zuletzt
+    geöffnet? Basis für die rote Zahl am „?“-Button (geräteübergreifend).
+    deck_id None = Skript-Fragen des Kurses.
+    """
+    __tablename__ = "script_qa_seen"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    course_id: int = Field(foreign_key="courses.id", index=True)
+    deck_id: Optional[int] = Field(default=None, foreign_key="course_materials.id", index=True)
+    seen_at: datetime = Field(default_factory=datetime.now)
+
+
 # ═══════════════════════════════════════════════════════════════════
 # COURSE IMPORT (Kurs-Materialien aus einem Zip importieren, PROF/Admin)
 # ═══════════════════════════════════════════════════════════════════

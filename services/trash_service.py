@@ -21,6 +21,7 @@ from database.models import (
     MediaUsage,
     MaterialType,
     ScriptNote,
+    ScriptQASeen,
     ScriptQuestion,
     ScriptQuestionResponse,
     Task,
@@ -110,6 +111,7 @@ def hard_delete_material(session: Session, material: CourseMaterial) -> None:
         session.exec(delete(ScriptQuestionResponse).where(ScriptQuestionResponse.question_id.in_(qids)))  # type: ignore[union-attr]
         session.exec(delete(ScriptQuestion).where(ScriptQuestion.id.in_(qids)))  # type: ignore[union-attr]
     session.exec(delete(ScriptNote).where(ScriptNote.deck_id == material.id))
+    session.exec(delete(ScriptQASeen).where(ScriptQASeen.deck_id == material.id))  # type: ignore[arg-type]
 
     # Media-Usages des Materials vorher entfernen (FK nach course_materials.id)
     session.exec(delete(MediaUsage).where(MediaUsage.material_id == material.id))

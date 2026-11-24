@@ -45,6 +45,7 @@ from database.models import (
     Notification,
     PageView,
     ScriptNote,
+    ScriptQASeen,
     ScriptQuestion,
     ScriptQuestionResponse,
     Submission,
@@ -91,6 +92,8 @@ def soft_delete_user(session: Session, user: User) -> str:
         session.delete(question)
     for note in session.exec(select(ScriptNote).where(ScriptNote.user_id == user_id)).all():
         session.delete(note)
+    for seen in session.exec(select(ScriptQASeen).where(ScriptQASeen.user_id == user_id)).all():
+        session.delete(seen)
     session.flush()
 
     # 2. In anderen Kursen erstellte Tasks/Materialien/Kapitel/Medien/

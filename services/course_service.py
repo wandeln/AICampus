@@ -40,6 +40,7 @@ from database.models import (
     Notification,
     PageView,
     ScriptNote,
+    ScriptQASeen,
     ScriptQuestion,
     ScriptQuestionResponse,
     ScriptSection,
@@ -399,6 +400,8 @@ def hard_delete_course(session: Session, course: Course) -> str:
         session.delete(question)
     for note in session.exec(select(ScriptNote).where(ScriptNote.course_id == course_id)).all():
         session.delete(note)
+    for seen in session.exec(select(ScriptQASeen).where(ScriptQASeen.course_id == course_id)).all():
+        session.delete(seen)
     session.flush()
     sections = session.exec(
         select(ScriptSection).where(ScriptSection.course_id == course_id)

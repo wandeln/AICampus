@@ -1576,13 +1576,7 @@
   }
 
   aicampusWatchContent(courseId, async (data) => {
-    // Neue Antwort (menschlich oder LLM): Glocke kommt per SSE sofort —
-    // der offene Fragen-Dialog holt die Antwort jetzt auch sofort ab,
-    // statt bis zum 6-s-Poll zu warten.
-    if (data.entity_type === 'script_question') {
-      if (!sqDialog.classList.contains('hidden') && !sqPolling) await sqLoad();
-      return;
-    }
+    // Fragen (script_question*): behandelt content-qa.js (qaInit)
     if (data.entity_type === 'reference' || data.entity_type === 'task') {
       await refreshCourseRefMap();
       await sqRerenderCitations();

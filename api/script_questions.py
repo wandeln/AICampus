@@ -46,6 +46,7 @@ from database.models import (
     CourseRole,
     GlobalUserRole,
     MaterialType,
+    ScriptQASeen,
     ScriptQuestion,
     ScriptQuestionResponse,
     ScriptSection,
@@ -526,6 +527,7 @@ def load_questions_payload(
                     "source": r.source,
                     "content": r.content,
                     "created_at": utc_iso(r.created_at),
+                    "is_mine": r.user_id is not None and r.user_id == viewer.id,
                     "name": r_name,
                     "role": r_role,
                     "avatar": r_avatar,
@@ -576,6 +578,46 @@ async def list_script_questions(
     if deck_id is not None:
         check_deck(session, viewer, course_id, deck_id)
     return load_questions_payload(session, course_id, viewer, deck_id)
+
+
+@router.post("/courses/{course_id}/script-questions/seen")
+async def mark_script_questions_seen(
+    course_id: int,
+    deck_id: Optional[int] = None,
+    init: bool = False,
+    session: Session = Depends(get_session),
+    viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
+):
+    """Gelesen-Zeitpunkt für den Fragen-Dialog (Skript bzw. Deck) setzen.
+
+    ``init=true``: nur anlegen, falls noch keiner existiert (erster Besuch →
+    nichts gilt als neu) und den gespeicherten Zeitpunkt zurückgeben.
+    Basis für die rote Zahl am „?“-Button; gezählt wird im Frontend.
+    """
+    viewer, _ = viewer_and_course
+    if deck_id is not None:
+        check_deck(session, viewer, course_id, deck_id)
+    row = session.exec(
+        select(ScriptQASeen)
+        .where(ScriptQASeen.user_id == viewer.id)
+        .where(ScriptQASeen.course_id == course_id)
+        .where(ScriptQASeen.deck_id == deck_id if deck_id is not None else ScriptQASeen.deck_id.is_(None))  # type: ignore[union-attr]
+    ).first()
+    if row is None:
+        row = ScriptQASeen(user_id=viewer.id, course_id=course_id, deck_id=deck_id)  # type: ignore[arg-type]
+    elif not init:
+        row.seen_at = datetime.now()
+    else:
+        return {"seen_at": utc_iso(row.seen_at)}
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    # Live: eigene andere Tabs/Geräte setzen die Zahl sofort zurück
+    notifications.push_to_user(viewer.id, {  # type: ignore[arg-type]
+        "event": "content_updated", "course_id": course_id,
+        "entity_type": "script_question_seen", "entity_id": deck_id or 0,
+    })
+    return {"seen_at": utc_iso(row.seen_at)}
 
 
 @router.post("/courses/{course_id}/script-questions", status_code=201)
@@ -642,6 +684,8 @@ async def create_script_question(
     # KI-Antwort im Hintergrund (s. _llm_initial_answer) — erscheint per
     # Polling im Fragen-Dialog, der POST gibt sofort zurück.
     _spawn_llm_task(_llm_initial_answer(question_id=q.id))  # type: ignore[arg-type]
+    # Live: andere offene Seiten (Zahl am „?“-Button, Dialoge) laden nach
+    notifications.push_content_updated(session, course_id, "script_question", q.id)  # type: ignore[arg-type]
 
     payload = load_questions_payload(session, course_id, viewer, q.deck_id)
     return next((item for item in payload if item["id"] == q.id), payload[0])
@@ -784,7 +828,9 @@ async def delete_script_question(
         select(ScriptQuestionResponse).where(ScriptQuestionResponse.question_id == q.id)
     ).all():
         session.delete(r)
+    course_id, qid = q.course_id, q.id
     session.delete(q)
     session.commit()
+    notifications.push_content_updated(session, course_id, "script_question", qid)  # type: ignore[arg-type]
 
     return {"message": "Frage gelöscht."}

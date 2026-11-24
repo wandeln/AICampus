@@ -57,6 +57,14 @@ def _push(user_id: int, payload: dict[str, Any]) -> None:
             logger.warning("[Notifications] Queue voll (User %s) — Event verworfen.", user_id)
 
 
+def push_to_user(user_id: int, payload: dict[str, Any]) -> None:
+    """Live-Event (SSE) nur an die offenen Streams eines Users."""
+    try:
+        _push(user_id, payload)
+    except Exception:
+        logger.exception("[Notifications] Live-Event (User %s) fehlgeschlagen.", user_id)
+
+
 def notify_read(user_id: int) -> None:
     """Live-Event „gelesen" → Glocke (Badge/Liste) sofort neu laden.
 

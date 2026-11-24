@@ -85,7 +85,7 @@
   <!-- Fragen-Button -->
   <button id="script-question-fab" type="button" onmousedown="event.preventDefault()"
           class="relative z-10 {{ qa_fab_size }} rounded-full bg-blue-600 hover:bg-blue-700 text-white {{ 'text-xl' if qa_small else 'text-2xl' }} font-bold shadow-lg transition"
-          title="{{ qa_question_title }}">?</button>
+          title="{{ qa_question_title }}">?<span class="sq-unread-badge hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 items-center justify-center rounded-full bg-red-500 text-white text-[11px] font-bold leading-none"></span></button>
   </div>
 
   <!-- Fragen-Dialog: eigene + alle Fragen, Composer mit Auswahl-Bezug, Markierungs-Modus -->

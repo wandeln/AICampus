@@ -41,6 +41,7 @@ let sqSelection = null; // { quote, quoteCtx, quoteOff, quotePos, key, ctx, labe
 let sqLoaded = false;
 let sqPolling = false;
 let sqActiveTab = 'mine'; // Aktiver Tab ('mine' | 'all') – steuert den Markierungs-Modus
+let sqSeenAt = null; // Gelesen-Zeitpunkt (ms) für die rote Zahl am „?“-Button
 let sqFilter = 'all'; // Status-Filter der Fragenliste ('all' | 'open' | 'addressed')
 
 const sqDialog = document.getElementById('sq-dialog');
@@ -100,6 +101,34 @@ async function sqLoad() {
   if (!sqTabHasDirtyInput(mineBody)) await sqRenderTab('mine');
   if (!sqTabHasDirtyInput(allBody)) await sqRenderTab('all');
   sqApplyMarks();
+  sqUpdateBadge();
+}
+
+// ─── Ungelesen-Zahl am „?“-Button ─────────────────────────────
+// Neu = Fragen anderer (ohne Antworten) seit dem letzten Öffnen des Dialogs
+// (Zeitpunkt in der DB → geräteübergreifend). Bei offenem Dialog keine Zahl.
+async function sqMarkSeen(init = false) {
+  const q = QA_CFG.listQuery || '';
+  try {
+    const res = await fetch(`/api/courses/${courseId}/script-questions/seen${q}${init ? (q ? '&' : '?') + 'init=true' : ''}`,
+      { method: 'POST', credentials: 'same-origin' });
+    if (res.ok) sqSeenAt = Date.parse((await res.json()).seen_at);
+  } catch { /* kein Netz — Zahl bleibt */ }
+  sqUpdateBadge();
+}
+
+function sqUpdateBadge() {
+  let n = 0;
+  if (sqSeenAt !== null && sqDialog.classList.contains('hidden')) {
+    const isNew = (x) => !x.is_mine && Date.parse(x.created_at) > sqSeenAt;
+    n = sqData.filter(isNew).length;
+  }
+  // „?“-Button + ggf. Overview-Toggle der Präsentation (auch wenn ausgegraut)
+  document.querySelectorAll('.sq-unread-badge').forEach((badge) => {
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.classList.toggle('hidden', n === 0);
+    badge.classList.toggle('flex', n > 0);
+  });
 }
 
 // Tab nur neu rendern, wenn dort kein eingegebener Text verloren ginge
@@ -184,9 +213,10 @@ async function sqThreadEl(q) {
   const respList = el.querySelector('.sq-responses');
   for (const r of q.responses) respList.appendChild(await sqResponseEl(r));
   if (jumpable) {
-    // Klick auf Frage oder Zitat → zur markierten Stelle im Skript scrollen
-    el.querySelector('.sq-quote-block').addEventListener('click', () => sqScrollToQuestion(q));
-    el.querySelector('.sq-question-text').addEventListener('click', () => sqScrollToQuestion(q));
+    // Klick auf Frage oder Zitat → zur markierten Stelle springen
+    // (Folien: auch Fragen ohne Zitat → kein Zitat-Block vorhanden)
+    el.querySelectorAll('.sq-quote-block, .sq-question-text')
+      .forEach((x) => x.addEventListener('click', () => sqScrollToQuestion(q)));
   }
   return el;
 }
@@ -425,6 +455,7 @@ function sqOpenDialog(focusInput = false) {
   // gerenderte Bild bis zum nächsten Poll).
   sqLoaded = true;
   sqLoad();
+  sqMarkSeen();
   sqAutoReadAnswerNotifs();
   sqShowPending();
   if (focusInput) setTimeout(() => document.getElementById('sq-input').focus(), 50);
@@ -433,6 +464,7 @@ function sqOpenDialog(focusInput = false) {
 // Dialog schließen (✕, Button, Klick daneben) = Auswahl verwerfen →
 // vorläufige Markierung weg, taucht beim Wiederöffnen nicht mehr auf
 function sqCloseDialog(dlg) {
+  if (dlg === sqDialog && !dlg.classList.contains('hidden')) sqMarkSeen(); // was offen lag, ist gelesen
   dlg.classList.add('hidden');
   sqSelection = null;
   sqUpdateQuoteChip();
@@ -727,6 +759,9 @@ function sqRangeFromFull(nodes, fullStart, fullEnd) {
 function sqFindQuoteIn(root, quote, innerStart = 0, innerLen = 0) {
   const target = sqNormalize(quote);
   if (!target) return null;
+  // Beim Trimmen entfernte führende Leerzeichen (Kontext beginnt z. B. mit
+  // „ “) aus dem Inner-Offset herausrechnen — sonst verrutscht die Markierung
+  innerStart -= (quote || '').replace(/\s+/g, ' ').length - (quote || '').replace(/\s+/g, ' ').trimStart().length;
   const { nodes, norm, pos } = sqBuildTextMap(root);
 
   // Inner-Range normalisieren: ohne innerLen ist das ganze Ziel die
@@ -1045,7 +1080,7 @@ function sqFindStaleQuote(contentEl, q) {
   if (occ.length === 1) {
     return sqRangeFromFull(nodes, pos[occ[0]], pos[occ[0] + t.length - 1] + 1);
   }
-  const ctx = sqNormalize(q.quote_ctx);
+  const ctx = (q.quote_ctx || '').replace(/\s+/g, ' '); // nicht trimmen: quote_off zählt ab Kontextanfang
   const off = Math.max(0, Math.min(q.quote_off || 0, Math.max(0, ctx.length - t.length)));
   if (ctx.slice(off, off + t.length) !== t) return null; // inkonsistente Daten
   let best = null;
@@ -1363,6 +1398,7 @@ function snHighlight(id) {
 }
 
 function snOpenDialog(focusInput = false) {
+  if (!sqDialog.classList.contains('hidden')) sqMarkSeen();
   sqDialog.classList.add('hidden'); // immer nur ein Dialog offen
   snDialog.classList.remove('hidden');
   sqShowPending();
@@ -1533,12 +1569,27 @@ function qaInit() {
   snLoad();
   sqLoaded = true;
   sqLoad();
+  sqMarkSeen(true);
 
-  // Polling: nur bei offenem Dialog + sichtbarem Tab
+  // Live (SSE, content-live.js): Fragen/Antworten geändert → nachladen;
+  // in einem anderen Tab/Gerät gelesen → Zeitpunkt neu holen
+  if (window.aicampusWatchContent) aicampusWatchContent(courseId, async (data) => {
+    if (data.entity_type === 'script_question_seen') sqMarkSeen(true);
+    else if (data.entity_type === 'script_question' && !sqPolling) {
+      sqPolling = true;
+      try { await sqLoad(); } finally { sqPolling = false; }
+    }
+  });
+
+  // Polling bei sichtbarem Tab: alle 6 s bei offenem Dialog, sonst alle
+  // 5 min als Fallback, falls der SSE-Stream hängt (Zahl am „?“-Button)
+  let sqLastPoll = Date.now();
   setInterval(async () => {
-    if (sqDialog.classList.contains('hidden') || document.hidden || sqPolling) return;
+    const open = !sqDialog.classList.contains('hidden');
+    if (document.hidden || sqPolling || (!open && Date.now() - sqLastPoll < 300000)) return;
     sqPolling = true;
+    sqLastPoll = Date.now();
     try { await sqLoad(); } finally { sqPolling = false; }
-    sqAutoReadAnswerNotifs();
+    if (open) sqAutoReadAnswerNotifs();
   }, 6000);
 }
