@@ -8,7 +8,7 @@ Zusatzmaterialien (Info-Tab): Dateien + Ordner je Kurs.
   PUT    /api/courses/{cid}/files/arrange          verschieben/sortieren (PROF/TUTOR)
   DELETE /api/courses/{cid}/files/{id}             Soft Delete inkl. Unterbaum
   GET    /api/courses/{cid}/files/{id}/{name}      Download (Mitglieder; ?download=1 erzwingt Speichern)
-  GET    /api/courses/{cid}/files/zip[?folder_id=] Ordner / alle Materialien als Zip
+  GET    /api/courses/{cid}/files/zip[?folder_id=] Ordner / alle Zusatzmaterialien als Zip
 
 Plan: docs/LLM-plans/course-files.md
 """
@@ -216,11 +216,11 @@ async def download_zip(
     session: Session = Depends(get_session),
     uc: tuple[User, int] = Depends(_ANY),
 ):
-    """Ordner (folder_id) oder alle Materialien als Zip (temporär auf Disk)."""
+    """Ordner (folder_id) oder alle Zusatzmaterialien als Zip (temporär auf Disk)."""
     if folder_id is not None:
         name = _node(session, course_id, _folder_id(session, course_id, folder_id)).name
     else:
-        name = f"Materialien {session.get(Course, course_id).name}"
+        name = f"Dateien {session.get(Course, course_id).name}"
     nodes = cfs.all_nodes(session, course_id)
     d = cfs.course_dir(course_id)
     d.mkdir(parents=True, exist_ok=True)
@@ -234,7 +234,7 @@ async def download_zip(
     for f in files:
         _track_download(session, uc[0], f)
     return FileResponse(
-        tmp, media_type="application/zip", filename=f"{cfs.clean_name(name) or 'Materialien'}.zip",
+        tmp, media_type="application/zip", filename=f"{cfs.clean_name(name) or 'Dateien'}.zip",
         background=BackgroundTask(Path(tmp).unlink, missing_ok=True),
     )
 

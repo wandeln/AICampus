@@ -81,7 +81,7 @@
         <h3 class="text-sm font-semibold text-gray-700">Kurs duplizieren</h3>
         <p class="text-xs text-gray-400 mt-1 mb-3">
           Kopie dieses Kurses anlegen (z. B. für das nächste Semester):
-          Skript, Slides, Übungsaufgaben, Medien, Quellen, Zusatzmaterialien und Einstellungen
+          Skript, Slides, Übungsaufgaben, Medien, Quellen, Dateien (Info-Tab) und Einstellungen
           werden kopiert. Studierenden-Daten (Mitglieder, Einreichungen)
           bleiben im Original.
         </p>
@@ -324,7 +324,7 @@
     <!-- Zusatzmaterialien-Downloads -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <h3 class="font-semibold text-gray-800">Zusatzmaterialien-Downloads</h3>
+        <h3 class="font-semibold text-gray-800">Datei-Downloads</h3>
         <span class="text-xs text-gray-400">Dateien im Info-Tab (nur Studierende, max. 1× je 10 min gezählt)</span>
       </div>
       <div class="grid grid-cols-3 gap-3 mb-3">
@@ -369,7 +369,7 @@
         <h3 class="text-sm font-semibold text-gray-700">Kurs-Materialien exportieren</h3>
         <p class="text-xs text-gray-400 mt-1 mb-4">
           Erzeugt eine ZIP-Datei mit human-readable JSON + Dateien (Skript-Kapitel,
-          Slides, Übungsaufgaben, Medien, Quellen, Zusatzmaterialien). Die ZIP kann über „AICampus
+          Slides, Übungsaufgaben, Medien, Quellen, Dateien aus dem Info-Tab). Die ZIP kann über „AICampus
           Import" in einen anderen Kurs importiert werden.
         </p>
         <div id="export-root" class="text-sm text-gray-400">Lädt…</div>
@@ -3602,7 +3602,7 @@
       tasks:      { icon: '🧩', label: 'Übungsaufgaben' },
       media:      { icon: '🖼️', label: 'Medien' },
       references: { icon: '📚', label: 'Quellen' },
-      files:      { icon: '📁', label: 'Zusatzmaterialien' },
+      files:      { icon: '📁', label: 'Dateien (Info-Tab)' },
     };
     // media used_by-Typ → Sektions-Key (für „Nur verwendete auswählen")
     const MEDIA_KEYMAP = { task: 'tasks', slide_deck: 'slides', script_section: 'script' };

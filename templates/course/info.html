@@ -24,7 +24,7 @@
   <div class="relative">
     <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
     <input type="search" id="course-search" autocomplete="off"
-           placeholder="Finde: Skript, Formeln, Folien, Aufgaben, Materialien, Mitglieder …"
+           placeholder="Finde: Skript, Formeln, Folien, Aufgaben, Dateien, Mitglieder …"
            title="Mehrere Begriffe (leerzeichen-getrennt) werden mit UND verknüpft."
            class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm shadow-sm outline-none focus:outline-none focus:ring-0 focus:border-gray-400">
   </div>
@@ -53,11 +53,11 @@
 
 {# Zusatzmaterialien (api/course_files.py): Ordnerbaum; Studis sehen die Karte nur, wenn es Dateien gibt #}
 {% set cf_edit = is_tutor or is_admin %}
-<div id="cf-card" class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 mt-4 -mx-4 border-x-0 rounded-none sm:mx-auto sm:border-x sm:rounded-xl{% if not (cf_edit or has_course_files) %} hidden{% endif %}">
+<div id="cf-card" class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 mt-4 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-auto sm:border-t sm:border-x sm:rounded-xl{% if not (cf_edit or has_course_files) %} hidden{% endif %}">
   <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
-    <h2 class="text-lg font-semibold text-gray-800">📁 Materialien</h2>
+    <h2 class="text-lg font-semibold text-gray-800">📁 Dateien</h2>
     <div class="flex gap-1">
-      <a id="cf-zip-all" href="/api/courses/{{ course.id }}/files/zip" title="Alle Materialien als ZIP herunterladen" class="inline-flex items-center text-xs leading-snug px-1.5 py-0.5 border border-gray-300 rounded-md text-gray-600 bg-white hover:bg-gray-100 whitespace-nowrap{% if not has_course_files %} hidden{% endif %}">⬇️ ZIP</a>
+      <a id="cf-zip-all" href="/api/courses/{{ course.id }}/files/zip" title="Alle Dateien als ZIP herunterladen" class="inline-flex items-center text-xs leading-snug px-1.5 py-0.5 border border-gray-300 rounded-md text-gray-600 bg-white hover:bg-gray-100 whitespace-nowrap{% if not has_course_files %} hidden{% endif %}">⬇️ ZIP</a>
       {% if cf_edit %}
       <button type="button" id="cf-new-folder" title="Neuen Ordner anlegen" class="inline-flex items-center text-xs leading-snug px-1.5 py-0.5 border border-gray-300 rounded-md text-gray-600 bg-white hover:bg-gray-100 whitespace-nowrap">＋ 📁</button>
       <button type="button" id="cf-upload-btn" title="Dateien oder Ordner hochladen — alternativ per Drag &amp; Drop" class="inline-flex items-center text-xs leading-snug px-1.5 py-0.5 border border-gray-300 rounded-md text-gray-600 bg-white hover:bg-gray-100 whitespace-nowrap">📤 ▾</button>
@@ -236,7 +236,7 @@
     if (!CAN_EDIT) card.classList.toggle('hidden', !hasFiles);
     document.getElementById('cf-zip-all').classList.toggle('hidden', !hasFiles);
     tree.innerHTML = nodes.length ? kids(null).map((n) => row(n, 0)).join('')
-      : '<p class="text-gray-400 text-center py-6">Noch keine Materialien. Dateien oder Ordner hierher ziehen oder hochladen.</p>';
+      : '<p class="text-gray-400 text-center py-6">Noch keine Dateien. Dateien oder Ordner hierher ziehen oder hochladen.</p>';
   }
 
   async function load() {
@@ -610,7 +610,7 @@
   };
   const GROUPS = [
     ['script', '📖 Skript'], ['equations', '∑ Formeln'], ['slides', '📽️ Folien'],
-    ['tasks', '📝 Aufgaben'], ['files', '📁 Materialien'], ['members', '👥 Mitglieder'],
+    ['tasks', '📝 Aufgaben'], ['files', '📁 Dateien'], ['members', '👥 Mitglieder'],
   ];
 
   function render(data) {
