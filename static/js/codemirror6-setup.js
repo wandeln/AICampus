@@ -68,7 +68,7 @@ const RE_NEXTCOL = /^@nextcolumn(?::[0-9]+(?:\.[0-9]+)?)?/;
 const RE_ENDCOL = /^@endcolumn\b/;
 const RE_LABEL = /^\{[#.][^}\n]*\}/;
 const RE_ZOOM = /^\{zoom=\d+(?:\.\d+)?\}/;
-const RE_REF = /^@[A-Za-z_][\w-]*:[\w./()#-]+/;
+const RE_REF = /^@[A-Za-z_][\w-]*:[\p{L}\p{N}_./()#-]+/u; // u-Flag: Umlaute in Labels
 const RE_PLAIN = /^[^$`@{]+/;
 
 const DEC = {

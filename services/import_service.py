@@ -4386,7 +4386,7 @@ def _existing_section_labels(course_id: int) -> set[str]:
         for sec in s.exec(
             select(ScriptSection).where(ScriptSection.course_id == course_id)
         ).all():
-            m = re.match(r"\s*\{#sec:([a-z0-9_]+)\}", sec.content or "")
+            m = re.match(r"\s*\{#sec:([\w-]+)\}", sec.content or "")
             if m:
                 labels.add(m.group(1))
     return labels
@@ -4764,7 +4764,7 @@ async def _generate_chapter(
     # (Summaries, andere Kapitel, Folien). Fehlt es, wird ein deterministischer
     # Title-Slug-Label vorgeworfen (damit @sec:-Referenzen aufs Kapitel
     # funktionieren); used_labels hält den Slug kollisionsfrei.
-    m = re.match(r"^\s*\{#sec:([a-z0-9_]+)\}\s*", content)
+    m = re.match(r"^\s*\{#sec:([\w-]+)\}\s*", content)
     if m:
         sec_label = m.group(1)
         used_labels.add(sec_label)
@@ -4951,7 +4951,7 @@ async def run_script_job(course_id: int, import_id: int) -> None:
                 with Session(engine) as s:
                     sec = s.get(ScriptSection, c["section_id"])
                     if sec:
-                        m = re.match(r"\s*\{#sec:([a-z0-9_]+)\}", sec.content or "")
+                        m = re.match(r"\s*\{#sec:([\w-]+)\}", sec.content or "")
                         if m:
                             used_labels.add(m.group(1))
         chapter_summaries: dict[int, str] = {}
@@ -5105,7 +5105,7 @@ async def run_script_job(course_id: int, import_id: int) -> None:
 def _extract_labels(content: str) -> set[str]:
     labels: set[str] = set()
     for kind in ("fig", "eq", "code", "box"):
-        labels.update(re.findall(rf"\{{#{kind}:([a-z0-9_]+)\}}", content or ""))
+        labels.update(re.findall(rf"\{{#{kind}:([\w-]+)\}}", content or ""))
     return labels
 
 
