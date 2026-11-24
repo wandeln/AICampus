@@ -58,3 +58,6 @@ Gäste haben keinen User → Cookie `aicampus_invite=<token>` (HttpOnly, SameSit
 
 ## Tests (Anwender)
 I → Popup/QR; Link im Inkognito-Fenster/Handy öffnen; Stufenwechsel live (Notizen erscheinen/verschwinden, off → Overlay); Regenerieren → alter Link tot; Präsentation schließen/neu öffnen → gleicher Link; Bilder/Applets/Formeln beim Gast; Gast kann keine anderen Seiten/Decks öffnen.
+
+## Nachtrag: Studis über Einladungslink
+Eingeloggte Kursmitglieder werden von `/i/{token}` auf `…/present?invited=1` geleitet (kein Gast-Cookie, bleiben eingeloggt → Fragen/Notizen). Client hängt `?invited=1` an den WS → `Conn.viewer` (Gast oder eingeladener Nicht-Tutor) zählt in der Zuschauerzahl; Viewer-Option `autoFollow` (Gäste + eingeladene Studis) folgt beim Öffnen automatisch. Gast-Obergrenze (MAX_GUESTS) zählt weiterhin nur echte Gäste.

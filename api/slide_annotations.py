@@ -212,10 +212,11 @@ async def live_ws(ws: WebSocket, course_id: int, deck_id: int) -> None:
 
     await ws.accept()
     room = live.get_room(deck_id, shared)
-    if guest and live.guest_count(room) >= MAX_GUESTS:
+    if guest and sum(1 for c in room.conns if c.guest) >= MAX_GUESTS:
         await ws.close(code=4429)
         return
-    conn = live.Conn(ws, user_id, name, is_tutor, guest=bool(guest), notes=bool(guest and guest.level == "notes"))
+    conn = live.Conn(ws, user_id, name, is_tutor, guest=bool(guest), notes=bool(guest and guest.level == "notes"),
+                     invited=not is_tutor and ws.query_params.get("invited") == "1")   # Studi über Einladungslink
     live.join(room, conn)
     try:
         while not conn.dead:

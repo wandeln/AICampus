@@ -1787,7 +1787,8 @@ async def invite_link(
             "invite_invalid.html", {"request": request, "page_title": "Link ungültig"},
             status_code=404, headers=headers)
     deck = session.get(CourseMaterial, inv.deck_id)
-    resp = RedirectResponse(f"/courses/{deck.course_id}/slides/{deck.id}/present", status_code=302, headers=headers)
+    # ?invited=1: Studis zählen als Zuschauer und folgen automatisch (wie Gäste), bleiben aber eingeloggt
+    resp = RedirectResponse(f"/courses/{deck.course_id}/slides/{deck.id}/present?invited=1", status_code=302, headers=headers)
     if not slide_invite_service.is_member(session, user, deck.course_id):   # Mitglieder brauchen kein Gast-Cookie
         resp.set_cookie(slide_invite_service.COOKIE, token, max_age=slide_invite_service.COOKIE_MAX_AGE,
                         httponly=True, samesite="lax", secure=_public_base_url(request).startswith("https"))

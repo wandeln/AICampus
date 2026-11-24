@@ -251,6 +251,7 @@ body.aicampus-laser * {
   const SLIDE_THEME = {{ slides_theme | tojson }}; // aufgelöstes Theme (Seitenverhältnis …)
   const HAS_NOTES = {{ "true" if is_tutor else "false" }}; // Notes-Plugin nur für Tutoren/Profs
   const USER_ID = {{ current_user.id if current_user else 0 }};
+  const VIA_INVITE = new URLSearchParams(location.search).get("invited") === "1";   // über Einladungslink (QR) gekommen
   const IS_GUEST = {{ "true" if is_guest else "false" }}; // Externer mit Einladungslink (Studi-Ansicht ohne Account)
   // Live-Notizen aus: Diagnose (?nolive) und Speaker-View-Vorschauen (?receiver) — letztere dürfen weder
   // eine eigene Verbindung aufbauen noch die Position (Presence) des Dozenten überschreiben.
@@ -1217,7 +1218,7 @@ async function aicampusDoMount() {
     aicampusLive.setDeck(slidesEl);
     if (!aicampusLiveInited) {
       aicampusLiveInited = true;
-      aicampusLive.init({ courseId, deckId: DECK_ID, tutor: HAS_NOTES, guest: IS_GUEST, userId: USER_ID, slideW: SLIDE_W, slideH: SLIDE_H });
+      aicampusLive.init({ courseId, deckId: DECK_ID, tutor: HAS_NOTES, guest: IS_GUEST, invited: VIA_INVITE, userId: USER_ID, slideW: SLIDE_W, slideH: SLIDE_H });
     }
     if (HAS_NOTES) await aicampusLive.seedTutor("aicampus-chalkboard-" + courseId + "-" + DECK_ID);
   }
@@ -1439,6 +1440,7 @@ async function aicampusDoMount() {
       reveal, root: document.getElementById("reveal-root"), tutor: HAS_NOTES,
       deckId: DECK_ID, courseId, slideW: SLIDE_W, slideH: SLIDE_H,
       assetBoard: LIVE_BOARD_BG, board: BOARD_THEME, selfUserId: USER_ID, guest: IS_GUEST,
+      autoFollow: IS_GUEST || (VIA_INVITE && !HAS_NOTES),
     });
     if (HAS_NOTES) aicampusLiveTutorBind();
     if (IS_GUEST) aicampusGuestBind();

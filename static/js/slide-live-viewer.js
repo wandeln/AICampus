@@ -507,7 +507,7 @@
     // ── WS-Ereignisse ────────────────────────────────────────────────
     // Gast (Einladungslink): beim Öffnen automatisch dem Dozenten folgen, der zuerst live war (nur einmal)
     function autoFollow() {
-      if (!opts.guest || guestAutoFollowed || followUid != null) return;
+      if (!opts.autoFollow || guestAutoFollowed || followUid != null) return;
       const others = L.presence.filter((e) => e.uid !== opts.selfUserId);
       if (!others.length) return;
       guestAutoFollowed = true;
@@ -517,7 +517,7 @@
     }
     const onPresence = () => { autoFollow(); refreshUi(); goToFollowed(); render(); };
     on("presence", onPresence);
-    if (opts.guest && L.presence.length) onPresence();   // Presence kam schon vor der Viewer-Initialisierung
+    if (opts.autoFollow && L.presence.length) onPresence();   // Presence kam schon vor der Viewer-Initialisierung
     on("share", (shared) => {
       if (!shared && !tutor) { cache.clear(); L.unloadAll(); }
       refreshUi(); render(); ensureLoaded();

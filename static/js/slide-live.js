@@ -110,7 +110,7 @@
   function connect() {
     const proto = location.protocol === "https:" ? "wss" : "ws";
     try {
-      ws = new WebSocket(`${proto}://${location.host}/ws/courses/${cfg.courseId}/slides/${cfg.deckId}/live`);
+      ws = new WebSocket(`${proto}://${location.host}/ws/courses/${cfg.courseId}/slides/${cfg.deckId}/live${cfg.invited ? "?invited=1" : ""}`);
     } catch (e) {
       ws = null;
       return setTimeout(connect, 5000);

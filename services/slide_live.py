@@ -32,7 +32,8 @@ PING_SECONDS = 25         # hält Proxy-Idle-Timeouts offen
 class Conn:
     _next_id = 0
 
-    def __init__(self, ws: WebSocket, user_id: int, name: str, tutor: bool, guest: bool = False, notes: bool = False):
+    def __init__(self, ws: WebSocket, user_id: int, name: str, tutor: bool, guest: bool = False, notes: bool = False,
+                 invited: bool = False):
         Conn._next_id += 1
         self.id = Conn._next_id
         self.ws = ws
@@ -41,6 +42,7 @@ class Conn:
         self.tutor = tutor
         self.guest = guest                   # Gast mit Einladungslink (kein Account, read-only)
         self.notes = notes                   # Gast: Notizen freigegeben (Link-Level „notes“)
+        self.viewer = guest or invited       # zählt als Zuschauer (Gast oder Studi über Einladungslink)
         self.q: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_MAX)
         self.pres: Optional[dict] = None     # {slide, f, mode, board, active, ts}
         self.live = False                    # Dozent ist für Folgen/Laser freigegeben
@@ -163,7 +165,7 @@ def push_presence(room: Room) -> None:
 # ─── Gäste (Einladungslink) ─────────────────────────────────────────
 
 def guest_count(room: Room) -> int:
-    return sum(1 for c in room.conns if c.guest)
+    return sum(1 for c in room.conns if c.viewer)
 
 
 def push_guests(room: Room) -> None:
@@ -211,7 +213,7 @@ def join(room: Room, c: Conn) -> None:
     enqueue(c, {"type": "hello", "shared": c.notes if c.guest else room.shared, "tutor": c.tutor,
                 "uid": c.user_id, "cid": c.id, "guest": c.guest})
     enqueue(c, {"type": "presence", "tutors": presence_list(room)})
-    if c.guest:
+    if c.viewer:
         push_guests(room)
     elif c.tutor:
         enqueue(c, {"type": "guests", "n": guest_count(room)})
@@ -224,7 +226,7 @@ def leave(room: Room, c: Conn) -> None:
         c.writer.cancel()
     if c.tutor and c.live:
         push_presence(room)
-    if c.guest:
+    if c.viewer:
         push_guests(room)
     if not room.conns:
         _rooms.pop(room.deck_id, None)
