@@ -8,8 +8,10 @@
 //   - aktuelles Skript-Kapitel (data-section-id-Karte)
 //   - aktuelle Slide (Reveal-Hook, inkl. Folien-Text)
 //
-// - Nur auf /courses/{id}/…-Seiten und nur wenn der Tab sichtbar ist
-//   (Multi-Tab: letzter aktivierter Tab gewinnt — versteckte Tabs melden nie)
+// - Nur auf /courses/{id}/…-Seiten; gemeldet wird nur aus dem fokussierten
+//   Fenster/Tab (Multi-Tab/-Fenster: zuletzt aktiver Tab gewinnt — Tabs im
+//   Hintergrund oder in nebenstehenden, unfokussierten Fenstern melden nie,
+//   z. B. Folgen-Modus oder Präsentation auf dem Beamer)
 // - Fire-and-forget: Fehler still, kein UI, kein Analytics, kein Content-Log
 // - Slide-Hook (in slides_edit.html / slides_present.html NACH
 //   reveal.initialize() einrichten):
@@ -249,8 +251,16 @@
     return payload;
   }
 
+  // Aktiver Tab = sichtbar UND fokussiert (zwei Fenster nebeneinander
+  // sind beide „visible“ — erst hasFocus trennt sie).
+  function isActive() {
+    return document.visibilityState === "visible" && document.hasFocus();
+  }
+
+  // Ohne Gating — Aufrufer prüfen isActive() zum Ereignis-Zeitpunkt (sonst
+  // ginge eine Markierung verloren, wenn man direkt danach ins Chat-Fenster
+  // wechselt).
   function report() {
-    if (document.visibilityState !== "visible") return;
     fetch("/api/mcp/client-context", {
       method: "POST",
       credentials: "same-origin",
@@ -264,7 +274,7 @@
   let lastSelJson = "";
   let selTimer = null;
   document.addEventListener("selectionchange", () => {
-    if (document.visibilityState !== "visible") return;
+    if (!isActive()) return;
     clearTimeout(selTimer);
     selTimer = setTimeout(() => {
       const json = JSON.stringify(captureSelection());
@@ -274,11 +284,22 @@
     }, 300);
   });
 
-  // Tab wieder aktiviert → sofort eigenen Zustand melden (letzt-aktivierter
-  // Tab gewinnt; versteckte Tabs melden nie).
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") report();
-  });
+  // Tab/Fenster wieder aktiviert (Tab-Wechsel, Fenster-Wechsel, Zurück aus
+  // dem bfcache) → sofort eigenen Zustand melden (zuletzt aktiver gewinnt).
+  const reportIfActive = () => { if (isActive()) report(); };
+  document.addEventListener("visibilitychange", reportIfActive);
+  window.addEventListener("focus", reportIfActive);
+  window.addEventListener("pageshow", (e) => { if (e.persisted) reportIfActive(); });
+
+  // Skript: Scrollen wechselt das aktuelle Kapitel → debounced melden.
+  if (/^\/courses\/\d+\/script\/?$/.test(location.pathname)) {
+    let scrollTimer = null;
+    window.addEventListener("scroll", () => {
+      if (!isActive()) return;
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(report, 500);
+    }, { passive: true });
+  }
 
   // ── Slide-Hook (slides_edit.html / slides_present.html) ─────────────
   // aicMcpWireReveal(reveal, slidesEl): NACH reveal.initialize() aufrufen.
@@ -287,7 +308,7 @@
 
   window.aicMcpSetSlide = function (index, count) {
     slideState = count > 0 ? { index, count } : null;
-    report();
+    if (isActive()) report();
   };
 
   window.aicMcpWireReveal = function (reveal, slidesEl) {
@@ -313,5 +334,7 @@
   };
 
   // Seiten-Load → Initial-Report (Script am Ende von <body> → DOM fertig).
-  report();
+  // Nur Sichtbarkeit prüfen: frisch geladene Seite kann (Adressleiste)
+  // noch ohne Fokus sein; Hintergrund-Tabs (Mittelklick) melden nicht.
+  if (document.visibilityState === "visible") report();
 })();
