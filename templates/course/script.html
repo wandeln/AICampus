@@ -1443,6 +1443,12 @@
       return true;
     }
     const s = await res.json();
+    if (SQ_IS_TUTOR && !!card._visible !== !!s.is_visible) {
+      // Sichtbarkeit geändert (z. B. MCP) → Badge/Auge + TOC aktualisieren
+      sqSetCardVisibility(card, !!s.is_visible);
+      refreshCourseRefMap();
+      sqBuildToc();
+    }
     if (!force) {
       // Eigener Auto-Save (Server-Stand = letzter gespeicherter Stand) →
       // nichts Neues, still ignorieren — auch im Edit-Modus (sonst Toast
@@ -1469,21 +1475,8 @@
       return true;
     }
     card.setAttribute('data-section-title', s.title);
-    card._visible = !!s.is_visible;
     const titleEl = card.querySelector('.sq-title');
     if (titleEl) titleEl.innerHTML = renderCaptionMath(s.title);
-    if (SQ_IS_TUTOR) {
-      const titleWrap = card.querySelector('.sq-title-wrap');
-      const badge = card.querySelector('.sq-hidden-badge');
-      if (!s.is_visible && !badge && titleWrap) {
-        const b = document.createElement('span');
-        b.className = 'sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0';
-        b.textContent = 'versteckt';
-        titleWrap.appendChild(b);
-      } else if (s.is_visible && badge) {
-        badge.remove();
-      }
-    }
     const body = card.querySelector('.script-chapter-body');
     const md = card.querySelector('.markdown-preview');
     if (body && md && !body.classList.contains('hidden') && md.hasAttribute('data-loaded')) {

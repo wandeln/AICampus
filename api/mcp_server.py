@@ -316,7 +316,7 @@ _MCP_INSTRUCTIONS = (
         "bearbeiten: create_chapter, create_slide_deck (neue Inhalte sind per"
         " Default NICHT für Studenten sichtbar — is_visible=True zum "
         "Freischalten), edit_content (stellenweise Edits ODER kompletter "
-        "Content-Ersatz, plus Titel/Kurzfassung), reorder_content "
+        "Content-Ersatz, plus Titel/Kurzfassung/Sichtbarkeit), reorder_content "
         "(Kapitel/Decks/Aufgaben/Quellen umsortieren), edit_applet (inkl. "
         "Formatwechsel html↔svg, Titel/Beschreibung), create_applet "
         "(HTML-/SVG-Applets) und create_image "
@@ -1784,6 +1784,7 @@ async def edit_content(
     content: Optional[str] = None,
     title: Optional[str] = None,
     summary: Optional[str] = None,
+    is_visible: Optional[bool] = None,
     version_label: Optional[str] = None,
 ) -> str:
     """Bearbeitet ein Skript-Kapitel (type="script_section") oder Slide-Deck
@@ -1798,11 +1799,12 @@ async def edit_content(
     - edits: stellenweise Edits (unabhängig angewendet; fehlgeschlagene
       Edits werden als Warnung gemeldet)
     - content: KOMPLETTER neuer Inhalt (Ersatz; große Überarbeitungen)
-    … oder NUR title/summary, wenn nur Metadaten geändert werden sollen.
+    … oder NUR title/summary/is_visible, wenn nur Metadaten geändert werden sollen.
 
     title: neuer Titel (optional). summary: neue Kurzfassung (optional;
     "" leeren String = zurücksetzen). Diese interne LLM-Zusammenfassung ist
     NICHT für Studenten sichtbar (Dienlich: Konsistenz zwischen Kapiteln).
+    is_visible: für Studenten sichtbar schalten (True) / verstecken (False).
 
     Nach dem Edit wird automatisch die Version „MCP Edit“ (neuer Zustand)
     angelegt — der Zustand vorher ist die Version davor
@@ -1834,10 +1836,10 @@ async def edit_content(
         if full_rewrite and partial:
             raise McpToolError(
                 "Genau EINE Content-Änderung angeben: 'edits' (stellenweise) "
-                "ODER 'content' (kompletter Ersatz) — oder NUR title/summary."
+                "ODER 'content' (kompletter Ersatz) — oder NUR title/summary/is_visible."
             )
-        if title is None and summary is None and not (full_rewrite or partial):
-            raise McpToolError("Nichts zu ändern: 'edits', 'content', 'title' oder 'summary' angeben.")
+        if title is None and summary is None and is_visible is None and not (full_rewrite or partial):
+            raise McpToolError("Nichts zu ändern: 'edits', 'content', 'title', 'summary' oder 'is_visible' angeben.")
         if title is not None and not title.strip():
             raise McpToolError("Der Titel darf nicht leer sein.")
         if type == "script_section":
@@ -1858,14 +1860,20 @@ async def edit_content(
                 section.title = title.strip()
             if summary is not None:
                 section.summary = summary
+            vis_changed = is_visible is not None and section.is_visible != bool(is_visible)
+            if is_visible is not None:
+                section.is_visible = bool(is_visible)
             section.updated_at = datetime.now(timezone.utc)
             session.add(section)
             session.commit()
             sync_media_usages(session, course_id)
             version_note = _mcp_version_note(session, user, "script_section", int(section.id), version_label)
+            if vis_changed and version_note == _MCP_NOOP_VERSION_NOTE:  # Sichtbarkeit nicht versioniert → Live-Event selbst
+                notify.push_content_updated(session, course_id, "script_section", int(section.id))
             return _json({
                 "id": section.id,
                 "title": section.title,
+                "visible": section.is_visible,
                 "changed": (
                     "kompletter Content-Ersatz" if full_rewrite
                     else f"{applied} Edit(s) angewendet" if partial
@@ -1895,14 +1903,20 @@ async def edit_content(
             material.title = title.strip()
         if summary is not None:
             material.summary = summary
+        vis_changed = is_visible is not None and material.is_visible != bool(is_visible)
+        if is_visible is not None:
+            material.is_visible = bool(is_visible)
         material.updated_at = datetime.now(timezone.utc)
         session.add(material)
         session.commit()
         sync_media_usages(session, course_id)
         version_note = _mcp_version_note(session, user, "slide_deck", int(material.id), version_label)
+        if vis_changed and version_note == _MCP_NOOP_VERSION_NOTE:  # Sichtbarkeit nicht versioniert → Live-Event selbst
+            notify.push_content_updated(session, course_id, "slide_deck", int(material.id))
         return _json({
             "id": material.id,
             "title": material.title,
+            "visible": material.is_visible,
             "changed": (
                 "kompletter Content-Ersatz" if full_rewrite
                 else f"{len(edits)} Edit(s) angewendet" if partial

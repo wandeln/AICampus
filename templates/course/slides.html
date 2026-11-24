@@ -380,8 +380,15 @@
       const shell = document.querySelector(`[data-deck-preview="${d.id}"]`);
       if (!shell) return;
       const emptyEl = shell.querySelector(".deck-preview-empty");
-      const data = await fetch(`/api/courses/${courseId}/materials/${d.id}`, { credentials: "same-origin" })
-        .then((r) => (r.ok ? r.json() : null));
+      const res = await fetch(`/api/courses/${courseId}/materials/${d.id}`, { credentials: "same-origin" });
+      if (res.status === 404) {
+        // Deck gelöscht oder für Studierende versteckt (z. B. per MCP) → Kachel entfernen
+        shell.closest("[data-deck-id]")?.remove();
+        deckStates.delete(d.id);
+        return;
+      }
+      const data = res.ok ? await res.json() : null;
+      if (data && data.access && window.aicampusDeckAccess) aicampusDeckAccess.update(d.id, data.access);
       if (!data) {
         emptyEl.textContent = "Fehler beim Laden";
         setDeckLoading(shell, false); // Remount während Upgrade: Overlay weg

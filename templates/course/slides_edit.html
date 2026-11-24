@@ -1466,6 +1466,7 @@
     const res = await fetch(`/api/courses/${courseId}/materials/${material.id}`, { credentials: "same-origin" });
     if (!res.ok) return;
     const m = await res.json();
+    if (m.access && window.aicampusDeckAccess) aicampusDeckAccess.update(material.id, m.access);
     if (!force) {
       const base = av.getBaseline();
       if (base && (m.title || "").trim() === (base.title || "").trim() &&

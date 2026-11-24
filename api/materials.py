@@ -140,6 +140,9 @@ async def get_material(
         # Folien-IDs für Live-Notizen (Reihenfolge = Blatt-Folien); gleicht den
         # Folien-Index bei geändertem Inhalt zuerst ab. Atomar zum Content.
         d["slide_uids"] = slide_index_service.get_slide_uids(session, material)
+        if is_tutor:  # Zugriffsstufe (Auge-Icon) für Live-Updates
+            d["access"] = ("hidden" if not material.is_visible else
+                           "notes" if slide_index_service.is_shared(session, material.id) else "visible")
     return d
 
 

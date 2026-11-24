@@ -109,7 +109,14 @@
     });
   }
   document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
-  window.aicampusDeckAccess = { init, paint, LEVELS };
+  // Live-Update (z. B. MCP): Stufe aller Zugriffs-Buttons eines Decks setzen
+  function update(deckId, level) {
+    document.querySelectorAll(`[data-deck-access][data-deck="${deckId}"]:not([data-kind="invite"])`).forEach((btn) => {
+      btn.dataset.level = level;
+      paint(btn);
+    });
+  }
+  window.aicampusDeckAccess = { init, paint, update, LEVELS };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => init(document));
   else init(document);
 })();
