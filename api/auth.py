@@ -14,10 +14,8 @@ from database.base import get_session
 from database.models import User, GlobalUserRole, UserCreate
 from services.auth_service import (
     authenticate_user, create_access_token, hash_password,
-    get_current_user,
+    get_current_user, set_auth_cookie,
 )
-
-from config import DEBUG
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +46,12 @@ async def login(
     
     if not username or not password:
         raise HTTPException(400, "Username und Password erforderlich.")
-    
+
+    from services import login_guard
+    wait = login_guard.retry_after(request, username)
+    if wait:
+        raise HTTPException(429, f"Zu viele Fehlversuche. Bitte in {wait // 60 + 1} Minuten erneut versuchen.")
+
     # LDAP-Setting via Resolver (global_settings > course_settings > .env)
     from services.settings_resolver import get_effective_ldap_config
     ldap_cfg = get_effective_ldap_config(session)
@@ -62,7 +65,8 @@ async def login(
         ldap_bind_pw=ldap_cfg["ldap_bind_pw"],
         ldap_user_search=ldap_cfg["ldap_user_search"],
     )
-    
+
+    login_guard.record(request, username, success=bool(user))
     if not user:
         raise HTTPException(
             status_code=401,
@@ -76,15 +80,7 @@ async def login(
     }
     token = create_access_token(token_data)
     
-    response.set_cookie(
-        key="access_token",
-        value=token,
-        httponly=not DEBUG,
-        secure=not DEBUG,
-        samesite="lax",
-        max_age=8 * 3600,
-        path="/",
-    )
+    set_auth_cookie(response, token)
     
     # Rolle anzeigen: Admin bleibt "Admin", User zeigt generisch "User"
     display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"

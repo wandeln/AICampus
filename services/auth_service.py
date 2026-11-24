@@ -8,14 +8,15 @@ Unterstützt zwei Auth-Modi:
 JWT-Tokens werden in httpOnly-Cookies gespeichert.
 """
 
-from datetime import datetime, timedelta
+import time
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import Depends, HTTPException, status, Request
 from sqlmodel import Session, select
 
 from config import (
-    SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES,
+    SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES, DEBUG,
     LDAP_SERVER, LDAP_BASE_DN, LDAP_USER_SEARCH,
     LDAP_BIND_DN, LDAP_BIND_PW,
 )
@@ -74,10 +75,37 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     # pyjwt >= 2.0: 'sub' must be str
     if "sub" in to_encode and not isinstance(to_encode["sub"], str):
         to_encode["sub"] = str(to_encode["sub"])
-    expire = datetime.now() + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
     to_encode.update({"exp": expire})
     import jwt
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def set_auth_cookie(response, token: str) -> None:
+    """Session-Cookie setzen (Laufzeit = Token-Laufzeit)."""
+    response.set_cookie(
+        key="access_token", value=token,
+        httponly=not DEBUG, secure=not DEBUG, samesite="lax",
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60, path="/",
+    )
+
+
+SESSION_REFRESH_AFTER_S = 3600  # Sliding Session: Token höchstens 1×/h erneuern
+
+
+def refreshed_token(token: str) -> Optional[str]:
+    """Sliding Session: neues Token, wenn das gültige Token älter als 1 h ist.
+
+    Nur normale Session-Tokens (sub + username) — Spezial-Tokens
+    (z. B. Preview-Tickets mit 'pv') werden nie verlängert.
+    """
+    payload = decode_access_token(token)
+    if not payload or not payload.get("sub") or set(payload) - {"sub", "username", "exp"}:
+        return None
+    age = ACCESS_TOKEN_EXPIRE_MINUTES * 60 - (payload["exp"] - time.time())
+    if age < SESSION_REFRESH_AFTER_S:
+        return None
+    return create_access_token({"sub": payload["sub"], "username": payload.get("username")})
 
 
 def decode_access_token(token: str) -> Optional[dict]:

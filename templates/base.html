@@ -41,6 +41,29 @@
       }
       return window._aicampusEs;
     };
+    {% if current_user %}
+    // Session abgelaufen: Die API antwortet fetch-Requests mit 401 (statt 302 → Login-HTML).
+    // Zentral für ALLE Poller: einmalig Stream schließen und zum Login — die Seite wird
+    // verlassen, damit enden sämtliche Poll-Timer (sonst pollen tote Tabs endlos weiter).
+    (function () {
+      const origFetch = window.fetch;
+      let lost = false;
+      window.fetch = async function (input, init) {
+        const res = await origFetch.apply(this, arguments);
+        if (res.status === 401 && !lost) {
+          const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+          if (url.origin === location.origin && url.pathname.startsWith("/api/")) {
+            lost = true;
+            if (window._aicampusEs) window._aicampusEs.close();
+            let w = window;
+            try { w = window.top; void w.location.pathname; } catch { w = window; }
+            w.location.replace("/login?next=" + encodeURIComponent(w.location.pathname + w.location.search));
+          }
+        }
+        return res;
+      };
+    })();
+    {% endif %}
   </script>
   <script src="{{ asset('vendor/htmx.min.js') }}"></script>
 

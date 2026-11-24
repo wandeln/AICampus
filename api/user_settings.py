@@ -103,7 +103,7 @@ async def update_settings(
 
         if not verify_password(data.current_password, user.password_hash):
             raise HTTPException(
-                401,
+                400,
                 "Das aktuelle Password ist falsch.",
             )
 

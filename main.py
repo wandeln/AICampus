@@ -36,7 +36,7 @@ from jinja2 import TemplateNotFound
 from markupsafe import Markup
 from sqlmodel import Session, func, select
 
-from config import BASE_DIR, DEBUG, LLM_TIMEOUT, PREVIEW_BASE_DOMAIN, PUBLIC_DOMAIN, VAPID_PUBLIC_KEY, push_enabled
+from config import BASE_DIR, LLM_TIMEOUT, PREVIEW_BASE_DOMAIN, PUBLIC_DOMAIN, VAPID_PUBLIC_KEY, push_enabled
 from database.base import create_db_and_tables, engine, get_session, migrate_schema
 from database.soft_delete import SOFT_DELETE_BYPASS
 from database.models import (
@@ -361,6 +361,25 @@ async def _no_store_for_html(request: Request, call_next):
 
 
 @app.middleware("http")
+async def _sliding_session(request: Request, call_next):
+    """Sliding Session: echte Aktivität (Seitenaufruf oder schreibender
+    Request) verlängert das Login (Token-Erneuerung max. 1×/h, s.
+    auth_service.refreshed_token). GET-Polling zählt bewusst NICHT —
+    ein vergessener Tab am Pool-PC läuft nach 8 h Inaktivität aus."""
+    response = await call_next(request)
+    token = request.cookies.get("access_token")
+    active = request.method not in ("GET", "HEAD", "OPTIONS") or "text/html" in request.headers.get("accept", "")
+    if token and active and response.status_code < 400 and not any(
+        c.startswith("access_token=") for c in response.headers.getlist("set-cookie")
+    ):
+        from services.auth_service import refreshed_token, set_auth_cookie
+        new_token = refreshed_token(token)
+        if new_token:
+            set_auth_cookie(response, new_token)
+    return response
+
+
+@app.middleware("http")
 async def _noindex_api_docs(request: Request, call_next):
     """Swagger/ReDoc/OpenAPI vor dem Index schützen.
 
@@ -525,6 +544,12 @@ async def http_exception_handler(request: Request, exc: HTTPException):
             from fastapi.responses import JSONResponse
             return JSONResponse(status_code=exc.status_code,
                                 content={"detail": exc.detail})
+        # fetch/XHR auf die API: echtes 401 statt 302 → /login. Sonst folgt
+        # fetch dem Redirect, bekommt Login-HTML mit 200 und Poll-Timer
+        # laufen endlos weiter (base.html: fetch-Wrapper reagiert auf 401).
+        if request.url.path.startswith("/api/") and "text/html" not in request.headers.get("accept", ""):
+            from fastapi.responses import JSONResponse
+            return JSONResponse(status_code=401, content={"detail": exc.detail})
         # Ziel-URL merken, damit es nach dem Login zurückgeht
         # (Login/Signup selbst und API-Calls ausgenommen).
         next_url = ""
@@ -1117,6 +1142,11 @@ async def _do_login(
     if not username or not password:
         return None, "Username und Password erforderlich.", 400
 
+    from services import login_guard
+    wait = login_guard.retry_after(request, username)
+    if wait:
+        return None, f"Zu viele Fehlversuche. Bitte in {wait // 60 + 1} Minuten erneut versuchen.", 429
+
     from services.settings_resolver import get_effective_ldap_config
     from services.auth_service import authenticate_user, create_access_token
 
@@ -1132,6 +1162,7 @@ async def _do_login(
         ldap_user_search=ldap_cfg["ldap_user_search"],
     )
 
+    login_guard.record(request, username, success=bool(user))
     if not user:
         return None, "Ungültiger Username oder Password.", 401
 
@@ -1193,11 +1224,8 @@ async def login_submit(
         redirect_to = "/"
 
     response = RedirectResponse(url=redirect_to, status_code=303)
-    response.set_cookie(
-        key="access_token", value=token,
-        httponly=not DEBUG, secure=not DEBUG, samesite="lax",
-        max_age=8 * 3600, path="/",
-    )
+    from services.auth_service import set_auth_cookie
+    set_auth_cookie(response, token)
     return response
 
 
@@ -1316,11 +1344,8 @@ async def signup_submit(
         redirect_to = "/"
 
     response = RedirectResponse(url=redirect_to, status_code=303)
-    response.set_cookie(
-        key="access_token", value=token,
-        httponly=not DEBUG, secure=not DEBUG, samesite="lax",
-        max_age=8 * 3600, path="/",
-    )
+    from services.auth_service import set_auth_cookie
+    set_auth_cookie(response, token)
     return response
 
 
