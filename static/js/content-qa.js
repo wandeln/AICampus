@@ -929,6 +929,11 @@ const SQ_INLINE_TAGS = new Set([
   'SVG', 'TIME', 'U', 'VAR', 'VIDEO',
 ]);
 
+// Container, in denen Text-Node nur Formatierungs-Whitespace sind.
+const SQ_STRUCT_TAGS = new Set([
+  'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'COLGROUP', 'UL', 'OL', 'DL',
+]);
+
 // Inline-Element als Ganzes umwrappen? Nur wenn es komplett im Bereich
 // liegt oder keinen markierbaren Text enthält (img, br, svg, …). Teilweise
 // abgedeckte Elemente mit Text (em, strong, a, …) werden betreten → nur
@@ -981,6 +986,10 @@ function sqWrapRange(root, start, end, qid, kind = 'sq') {
       if (R.intersectsNode(n)) {
         // n überlappt den Mark-Bereich
         if (n.nodeType === Node.TEXT_NODE) {
+          // Whitespace direkt in Tabellen-/Listen-Struktur (zwischen
+          // <tr>/<td>/<li>) nie wrappen — ein <mark> dort erzeugt eine
+          // anonyme Tabellenzelle (→ "neue Zellen") bzw. kaputtes Layout.
+          if (SQ_STRUCT_TAGS.has(n.parentNode.nodeName)) { n = walker.nextNode(); continue; }
           const len = n.nodeValue.length;
           const a = R.startContainer === n ? R.startOffset : 0;
           const b = R.endContainer === n ? R.endOffset : len;
