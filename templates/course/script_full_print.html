@@ -1,0 +1,117 @@
+{% extends "course/script_print.html" %}
+
+{# ─────────────────────────────────────────────────────────────────────
+   Ganzes Skript als PDF: Inhaltsverzeichnis + alle Kapitel (jedes auf
+   neuer Seite). Nutzt die Print-Seite des Kapitel-Exports und ersetzt
+   nur den Render-Block. Kontext von main.script_full_print_page:
+   wie script_print.html + chapters [{id,title,num}] (rollenabhängig:
+   Studierende nur sichtbare), show_toc.
+   ───────────────────────────────────────────────────────────────────── #}
+
+{% block extra_head %}
+{{ super() }}
+<style>
+  .sfp-toc h2 { font-size: 1.15rem; font-weight: 700; color: #111827; margin: 1.25rem 0 0.4rem; }
+  .sfp-toc a { color: inherit; text-decoration: none; }
+  .sfp-toc .sfp-ch { font-weight: 600; color: #374151; margin-top: 0.35rem; }
+  .sfp-toc .sfp-row { font-size: 0.9rem; color: #6b7280; }
+  .sfp-chapter { break-before: page; page-break-before: always; }
+  @media screen { .sfp-chapter { margin-top: 3rem; padding-top: 2rem; border-top: 1px dashed #d1d5db; } }
+  /* Laufkopf pro Kapitel: Named Pages — die Kapitel-Seiten übernehmen alle
+     Margin-Box-Styles der Basis-@page (Cascade), nur der Text ändert sich. */
+  @media print {
+    {% for c in chapters %}
+    @page ch{{ c.id }} { @top-left { content: {{ c.header | css_string }}; } }
+    #chapter-{{ c.id }} { page: ch{{ c.id }}; }
+    {% endfor %}
+  }
+</style>
+{% endblock %}
+
+{% block spr_render %}
+      const CHAPTERS = {{ chapters | tojson }};
+      document.getElementById('spr-title').textContent = {{ course.name | tojson }};
+      const el = (tag, cls, html) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (html != null) n.innerHTML = html;
+        return n;
+      };
+
+      {% if show_toc %}
+      // Inhaltsverzeichnis aus der Refmap (serverseitig rollenabhängig)
+      const refMap = await getCourseRefMap();
+      if (refMap && refMap.chapters) {
+        const toc = el('div', 'sfp-toc');
+        sprContent.appendChild(toc);
+        const ctx = { refMap, citedRefs: null, hrefFor: (l) => '#ref-' + l,
+          xrefFor: (k, l) => xrefTextHtml(k, l, refMap.labels, refMap.hiddenLabels) };
+        const link = (href, prefix, title, cls, pad) => {
+          const d = el('div', cls);
+          if (pad) d.style.paddingLeft = pad;
+          const a = el('a');
+          if (href) a.href = href;
+          a.textContent = prefix;
+          if (title) a.insertAdjacentHTML('beforeend', renderCaptionRef(title, ctx));
+          d.appendChild(a);
+          toc.appendChild(d);
+        };
+        toc.appendChild(el('h2', null, 'Inhaltsverzeichnis'));
+        for (const c of CHAPTERS) {
+          const ch = refMap.chapters[c.id];
+          if (!ch) continue;
+          link('#chapter-' + c.id, 'Kapitel ' + ch.num + ' — ', ch.title, 'sfp-ch');
+          for (const s of (ch.sections || [])) {
+            link('#' + s.anchor, s.num + ' ', s.title, 'sfp-row', (s.level - 1) * 1.25 + 'rem');
+          }
+        }
+        const lists = [
+          ['Abbildungen', refMap.figures, 'Abb.', 'fig'],
+          ['Codes', refMap.codes, 'Code', 'code'],
+          ['Tabellen', refMap.tables, 'Tab.', 'tab'],
+        ];
+        for (const [head, items, pre, kind] of lists) {
+          if (!items || !items.length) continue;
+          toc.appendChild(el('h2', null, head));
+          for (const it of items) {
+            const href = it.label != null ? '#' + kind + ':' + encodeURIComponent(it.label) : null;
+            link(href, pre + ' ' + it.num + (it.caption ? ': ' : ''), it.caption, 'sfp-row');
+          }
+        }
+      }
+      {% endif %}
+
+      // Kapitel: parallel laden, der Reihe nach rendern (1:1 wie im Skript-Tab)
+      const datas = await Promise.all(CHAPTERS.map((c) =>
+        fetch(`/api/script-sections/${c.id}`, { credentials: 'same-origin' })
+          .then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+      for (let i = 0; i < CHAPTERS.length; i++) {
+        const c = CHAPTERS[i];
+        const wrap = el('section', 'sfp-chapter');
+        wrap.id = 'chapter-' + c.id;
+        if (i === 0 && !sprContent.firstChild) wrap.className = '';  // kein Leerblatt vorne
+        const h = el('h1', 'spr-chapter-title',
+          '<span class="spr-chapter-num">Kap. ' + c.num + '</span>' + renderCaptionMath(c.title));
+        const body = el('div');
+        wrap.append(h, body);
+        sprContent.appendChild(wrap);
+        if (!datas[i]) { body.textContent = 'Fehler beim Laden des Kapitels.'; continue; }
+        await renderMarkdown(datas[i].content || '', body, { sectionId: c.id, bibliography: true });
+      }
+
+      // Skript-Links (/courses/{cid}/script#anker, /courses/{cid}/script/{sid})
+      // → In-PDF-Anker, wenn das Ziel in diesem Dokument liegt
+      const scriptPath = '/courses/' + courseId + '/script';
+      sprContent.querySelectorAll('a[href]').forEach((a) => {
+        const u = new URL(a.getAttribute('href'), location.href);
+        if (u.origin !== location.origin) return;
+        let target = null;
+        if (u.pathname === scriptPath && u.hash) target = decodeURIComponent(u.hash.slice(1));
+        const m = u.pathname.match(/^\/courses\/\d+\/script\/(\d+)$/);
+        if (m && u.pathname.startsWith(scriptPath + '/')) target = u.hash ? decodeURIComponent(u.hash.slice(1)) : 'chapter-' + m[1];
+        if (target && document.getElementById(target)) {
+          a.setAttribute('href', '#' + target);
+          a.removeAttribute('target');
+        }
+      });
+{% endblock %}

@@ -1560,6 +1560,63 @@ async def script_page(
     return _render_script_page(session, user, request, course_id)
 
 
+@app.get("/courses/{course_id}/script/print")
+async def script_full_print_page(
+    course_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """PDF-Export des ganzen Skripts (Inhaltsverzeichnis + alle Kapitel).
+    Studierende: nur sichtbare Kapitel, TOC nur wenn freigeschaltet."""
+    course = session.get(Course, course_id)
+    if not course:
+        raise HTTPException(404, "Kurs nicht gefunden.")
+    membership = session.exec(
+        select(UserCourse)
+        .where(UserCourse.user_id == user.id)
+        .where(UserCourse.course_id == course_id)
+    ).first()
+    is_admin = user.role == GlobalUserRole.ADMIN
+    if not membership and not is_admin:
+        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+    role = membership.role_in_course if membership else None
+    is_tutor = is_admin or role in (CourseRole.PROF, CourseRole.TUTOR)
+
+    q = select(ScriptSection).where(ScriptSection.course_id == course_id)
+    if not is_tutor:
+        q = q.where(ScriptSection.is_visible == True)
+    sections = session.exec(q.order_by(ScriptSection.display_order.asc())).all()  # type: ignore[attr-defined]
+
+    ctx = {
+        "request": request,
+        "page_title": f"{course.name} - Skript",
+        "current_user": _user_ctx(user, role.value if role else "ADMIN"),
+        "courses": _get_user_courses(user, session),
+        "selected_course_id": course_id,
+        "is_admin": is_admin,
+        "course": {
+            "id": course.id,
+            "name": course.name,
+            "description": course.description,
+            "short_info": course.short_info,
+        },
+        # Laufkopf/Toolbar-Titel (Vorlage script_print.html)
+        # Default-Laufkopf (Titel/Inhaltsverzeichnis); Kapitel-Seiten bekommen
+        # per Named Page ihren eigenen (script_full_print.html)
+        "section": {"id": 0, "title": "Skript", "header": "Inhaltsverzeichnis"},
+        "chapter_num": None,
+        "back_url": f"/courses/{course_id}/script",
+        "chapters": [
+            {"id": s.id, "title": s.title, "num": i, "header": f"Kap. {i} · {s.title}"}
+            for i, s in enumerate(sections, 1)
+        ],
+        "show_toc": is_tutor or bool(course.toc_visible),
+        "is_tutor": is_tutor,
+    }
+    return templates.TemplateResponse("course/script_full_print.html", ctx)
+
+
 @app.get("/courses/{course_id}/script/{section_id}")
 async def script_section_page(
     course_id: int,
