@@ -1629,6 +1629,8 @@ Design (HTML-Applets werden rahmenlos mit transparentem Hintergrund eingebettet)
 - Kompakte Typografie (12–14 px); responsiv 100 % Breite, muss auch in
   ~300x150 px gut aussehen (ResizeObserver bzw. resize-Listener, KEINE festen
   Pixelmaße für das Root-Layout).
+- Die Startgröße kann 0×0 sein: Zeichnen/Animieren erst, wenn Breite und
+  Höhe > 0 sind (sonst im nächsten Frame bzw. per ResizeObserver erneut).
 - Höhe ist inhaltsgetrieben (KEIN 100vh/vh oder min-height am Root); Canvas-/3D-/
   Chart-Bereiche bekommen eine feste Pixelhöhe (300–450 px), statische SVGs
   ihre Höhe über das Seitenverhältnis (viewBox).

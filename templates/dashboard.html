@@ -80,7 +80,8 @@
 
       <!-- Teaser-Medium (Kurs-Einstellungen): mobil oben, ab md links -->
       {{ course_teaser(teaser_by_course.get(course.id),
-                       "w-full aspect-video md:aspect-auto md:w-72 shrink-0 overflow-hidden bg-gray-100") }}
+                       "w-full aspect-video md:aspect-auto md:w-72 shrink-0 overflow-hidden bg-gray-100",
+                       interactive=false) }}
 
       <!-- Colored accent stripe: mobil horizontal zwischen Teaser und Inhalt -->
       <div class="h-1 md:hidden shrink-0 {{ stripe_color }}"></div>
