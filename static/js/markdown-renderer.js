@@ -2822,10 +2822,19 @@ async function renderMarkdown(text, targetElement, options = {}) {
 // (die eigene Font-Änderung ändert nur die Höhe → keine Schleife).
 function _fitWidth(el) {
   el.style.removeProperty('font-size');
-  for (let i = 0; i < 4 && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1; i++) {
-    const fs = Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth * 100) / 100;
+  // Schritt mind. 1 % (Glyphenbreiten runden → Mini-Schritte wirkungslos)
+  for (let i = 0; i < 6 && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1; i++) {
+    const fs = Math.floor(parseFloat(getComputedStyle(el).fontSize) * Math.min(el.clientWidth / el.scrollWidth, 0.99) * 100) / 100;
     el.style.setProperty('font-size', fs + 'px', 'important');
   }
+  if (el.nodeName !== 'PRE') aicampusClipResidual(el);
+}
+// Formel mit zoom=auto passt (bis auf ≤1px Rest): x-Scroll abschalten. KaTeX-
+// Boxen ragen oft subpixel über (scrollWidth rundet das weg) → sonst bleibt
+// eine Scrollbar für einen Bruchteil eines Pixels stehen. Auch von slides.js.
+function aicampusClipResidual(el) {
+  if (el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1) el.style.setProperty('overflow-x', 'hidden', 'important');
+  else el.style.removeProperty('overflow-x');
 }
 const _widthFitObserver = typeof ResizeObserver !== 'undefined'
   ? new ResizeObserver((entries) => entries.forEach((e) => {
@@ -2835,6 +2844,16 @@ const _widthFitObserver = typeof ResizeObserver !== 'undefined'
       _fitWidth(e.target);
     }))
   : null;
+// KaTeX-/Code-Webfonts laden oft erst NACH dem ersten Fit (vom Rendering
+// angefordert) → andere Glyphenbreiten, aber gleiche Box-Breite → der
+// ResizeObserver feuert nicht. Daher nach jedem Font-Load alle neu fitten.
+if (_widthFitObserver && document.fonts && document.fonts.addEventListener) {
+  document.fonts.addEventListener('loadingdone', () => {
+    document.querySelectorAll('.markdown-preview :is(pre, .katex-display)').forEach((el) => {
+      if (el.__fitW !== undefined) _fitWidth(el);
+    });
+  });
+}
 
 // (sourceLines) Zeilen-Marker vor jedes Top-Level-Block einfügen:
 // marked-Tokens haben keine Zeilen-Info (kein token.map in v14), sind aber

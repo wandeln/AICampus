@@ -568,7 +568,7 @@ function _slideFitAvailable(section, title) {
  *  fest → x-Scroll. Im PRINT wird
  *  trotzdem geshrinkt (dort kann man nicht scrollen).
  *
- *  Messen (_wideCodeEl): Präsentation → das <pre> scrollt (slides.css: das
+ *  Messen (_widthRatio): Präsentation → das <pre> scrollt (slides.css: das
  *  <code> ist max-content breit), Print → das blockige <code> läuft über.
  *
  *  Rückgabe: true, wenn sich ein Font geändert hat (→ Aufrufer fitet die
@@ -587,14 +587,13 @@ function _codeFontOrig(pre) {
   return pre.dataset.fsOrig;
 }
 
-/** Überlaufendes Element (pre ODER code) eines zu breiten Code-Blocks,
- *  sonst null. */
-function _wideCodeEl(pre) {
-  const code = pre.querySelector("code");
-  for (const el of [pre, code]) {
-    if (el && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) return el;
+/** Breiten-Verhältnis Box/Inhalt (< 1 = zu breit, sonst 1): Code → pre
+ *  ODER code läuft über, Formel → die .katex-display selbst. */
+function _widthRatio(el) {
+  for (const e of el.nodeName === "PRE" ? [el, el.querySelector("code")] : [el]) {
+    if (e && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1) return e.clientWidth / e.scrollWidth;
   }
-  return null;
+  return 1;
 }
 
 function _shrinkWideCodeIn(section) {
@@ -613,17 +612,22 @@ function _shrinkWideCodeIn(section) {
     el.style.removeProperty("--code-cap");
     // Rückgabe „geändert“ statt „geshrinkt“: die Fit-Runden enden, sobald
     // der Zustand stabil ist (kein unnötiger zweiter Y-Fit).
-    const done = () => { if (el.style.getPropertyValue("font-size") !== prev) shrank = true; };
+    const done = () => {
+      if (el.nodeName !== "PRE" && !orig) aicampusClipResidual(el);
+      if (el.style.getPropertyValue("font-size") !== prev) shrank = true;
+    };
     if (orig && !print) return done(); // fester Zoom → x-Scroll gewollt
-    if (!_wideCodeEl(el)) return done();
+    if (_widthRatio(el) >= 1) return done();
     // Breiten-Limit (px) iterativ bestimmen (max. 4×): nicht alles skaliert
     // mit dem Font (px-Padding, y-Scrollbar) → ein einzelner Verhältnis-
     // Schritt lässt Rest-Überlauf.
     const scale = parseFloat(getComputedStyle(section).getPropertyValue("--slides-body-scale")) || 1;
     const base = parseFloat(getComputedStyle(el).fontSize);
     let fs = base;
-    for (let i = 0, w; i < 4 && (w = _wideCodeEl(el)); i++) {
-      fs = Math.floor(fs * (w.clientWidth / w.scrollWidth) * 100) / 100;
+    // Schritt mind. 1 %: Glyphenbreiten runden (Hinting, KaTeX-px-Teile) →
+    // winzige Schritte ändern die Breite u. U. gar nicht (Rest-Scroll 1px).
+    for (let i = 0, r; i < 6 && (r = _widthRatio(el)) < 1; i++) {
+      fs = Math.floor(fs * Math.min(r, 0.99) * 100) / 100;
       el.style.setProperty("font-size", fs + "px", "important");
     }
     // Font = min(natürliche Größe × Folien-Skala, Breiten-Limit): das Limit
@@ -651,7 +655,7 @@ function _hasWideCodeIn(section) {
   const print = document.documentElement.classList.contains("print-pdf");
   for (const pre of section.querySelectorAll(WIDTH_FIT_SEL)) {
     if (_codeFontOrig(pre) && !print) continue; // fester Zoom → x-Scroll gewollt
-    if (_wideCodeEl(pre)) return true;
+    if (_widthRatio(pre) < 1) return true;
   }
   return false;
 }
