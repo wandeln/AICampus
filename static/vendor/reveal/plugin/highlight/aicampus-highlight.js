@@ -199,60 +199,42 @@ const AicampusHighlight = {
 	scrollHighlightedLineIntoView: function( block, scrollState, skipAnimation ) {
 
 		cancelAnimationFrame( scrollState.animationFrameID );
-
-		// Match the scroll position of the currently visible
-		// code block
-		if( scrollState.currentBlock ) {
-			block.scrollTop = scrollState.currentBlock.scrollTop;
-		}
-
-		// Remember the current code block so that we can match its
-		// scroll position when showing/hiding fragments
 		scrollState.currentBlock = block;
 
-		var highlightBounds = this.getHighlightedLineBounds( block )
-		var viewportHeight = block.offsetHeight;
+		// AICampus-Abweichung: scrollbar ist das <pre> (slides.css:
+		// max-height + overflow am pre; die Fragment-Clones sind absolute
+		// Kinder und scrollen MIT) — nicht das <code> wie im Original.
+		// Positionen per getBoundingClientRect, geteilt durch den Reveal-
+		// Skalierungsfaktor (transform/zoom) → scrollTop-Einheiten.
+		var box = block && block.parentNode;
+		var lines = block ? block.querySelectorAll( '.highlight-line' ) : [];
+		if( !box || lines.length === 0 ) return;
+		var viewportHeight = box.clientHeight;
+		if( box.scrollHeight <= viewportHeight ) return;
+		var boxRect = box.getBoundingClientRect();
+		var scale = box.offsetHeight ? boxRect.height / box.offsetHeight : 0;
+		if( !scale ) return;
+		var startTop = box.scrollTop;
+		var top = ( lines[0].getBoundingClientRect().top - boxRect.top ) / scale + startTop;
+		var bottom = ( lines[ lines.length - 1 ].getBoundingClientRect().bottom - boxRect.top ) / scale + startTop;
 
-		// Subtract padding from the viewport height
-		var blockStyles = getComputedStyle( block );
-		viewportHeight -= parseInt( blockStyles.paddingTop ) + parseInt( blockStyles.paddingBottom );
+		// Scroll position which centers all highlights (within bounds)
+		var targetTop = top + ( Math.min( bottom - top, viewportHeight ) - viewportHeight ) / 2;
+		targetTop = Math.max( Math.min( targetTop, box.scrollHeight - viewportHeight ), 0 );
 
-		// Scroll position which centers all highlights
-		var startTop = block.scrollTop;
-		var targetTop = highlightBounds.top + ( Math.min( highlightBounds.bottom - highlightBounds.top, viewportHeight ) - viewportHeight ) / 2;
-
-		// Account for offsets in position applied to the
-		// <table> that holds our lines of code
-		var lineTable = block.querySelector( '.hljs-ln' );
-		if( lineTable ) targetTop += lineTable.offsetTop - parseInt( blockStyles.paddingTop );
-
-		// Make sure the scroll target is within bounds
-		targetTop = Math.max( Math.min( targetTop, block.scrollHeight - viewportHeight ), 0 );
-
-		if( skipAnimation === true || startTop === targetTop ) {
-			block.scrollTop = targetTop;
+		if( skipAnimation === true || Math.abs( startTop - targetTop ) < 1 ) {
+			box.scrollTop = targetTop;
+			return;
 		}
-		else {
-
-			// Don't attempt to scroll if there is no overflow
-			if( block.scrollHeight <= viewportHeight ) return;
-
-			var time = 0;
-			var animate = function() {
-				time = Math.min( time + 0.02, 1 );
-
-				// Update our eased scroll position
-				block.scrollTop = startTop + ( targetTop - startTop ) * AicampusHighlight.easeInOutQuart( time );
-
-				// Keep animating unless we've reached the end
-				if( time < 1 ) {
-					scrollState.animationFrameID = requestAnimationFrame( animate );
-				}
-			};
-
-			animate();
-
-		}
+		var time = 0;
+		var animate = function() {
+			time = Math.min( time + 0.02, 1 );
+			box.scrollTop = startTop + ( targetTop - startTop ) * AicampusHighlight.easeInOutQuart( time );
+			if( time < 1 ) {
+				scrollState.animationFrameID = requestAnimationFrame( animate );
+			}
+		};
+		animate();
 
 	},
 

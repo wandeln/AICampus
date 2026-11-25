@@ -333,7 +333,7 @@
   margin-top: 0.5rem !important;
   border: 1px solid #3a3f4b !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
-  font-size: 0.825rem !important;
+  font-size: 0.85rem !important;
   font-weight: 400 !important;
 }
 
@@ -343,6 +343,8 @@
   color: inherit !important;
   border: none !important;
   display: block !important;
+  /* Fontgröße kommt vom <pre> ({.zoom}, Breiten-Auto-Fit _fitCodeWidth) */
+  font-size: inherit !important;
   font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace !important;
   white-space: pre !important;
   line-height: 1.6 !important;
@@ -1109,8 +1111,51 @@
   scrollbar-width: thin;
   border-radius: 0.5rem;
   max-width: 100% !important;
-  overflow-x: hidden !important;
+  overflow-x: auto !important;
   white-space: pre;
+}
+
+/* Code-Blöcke (Skript + Slides): das <pre> ist der EINZIGE Scroll-
+   Container (x UND y). Das <code> scrollt nicht selbst (overflow visible,
+   Breite = Inhalt) → die x-Leiste sitzt immer am sichtbaren unteren Rand,
+   x- und y-Leiste sind dieselbe Scrollbar. Die Per-Line-Reveal-Clones
+   (absolut, reveal.css width:100%) bekommen dieselbe Breite wie die
+   Basis. Zeilennummern (hljs-ln, Slides: Reveal-Highlight-Plugin, Skript:
+   markdown-renderer.js) bleiben per sticky beim x-Scrollen stehen
+   (opaker Hintergrund = hljs-Theme, z-index über positionierten Kindern
+   wie KaTeX); das linke Padding wandert vom <code> in die Nummern-Zelle,
+   sonst springen die Nummern beim Scrollen. Nicht im Slide-PDF-Export
+   (dort kein internes Scrollen). */
+html:not(.print-pdf) .markdown-preview pre code {
+  overflow: visible !important;
+  width: max-content !important;
+  min-width: 100% !important;
+  box-sizing: border-box;
+}
+html:not(.print-pdf) .markdown-preview pre code:has(> .hljs-ln) {
+  padding-left: 0 !important;
+}
+.markdown-preview .hljs-ln td {
+  padding: 0;
+  border: 0;
+}
+.markdown-preview .hljs-ln-numbers {
+  padding-right: 0.75em !important;
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+  user-select: none;
+}
+html:not(.print-pdf) .markdown-preview .hljs-ln-numbers {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #282c34;
+  padding-left: 0.75em !important;
+  /* opak (reveal.css: opacity .6 → Code schimmerte durch); Dimmung per
+     Farbe (≈ 60 % von #abb2bf auf #282c34) */
+  opacity: 1 !important;
+  color: #7a808b !important;
 }
 
 .cm-scroller::-webkit-scrollbar,

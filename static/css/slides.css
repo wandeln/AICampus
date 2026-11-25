@@ -699,6 +699,22 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   overflow: auto !important;
 }
 
+/* {.height=auto}: keine 9em-Default-Cap (volle Höhe, der Auto-Fit
+   verkleinert die Folie). html-Präfix: Spezifität > Cap-Regel oben. Passt
+   die Folie selbst auf Minimal-Skala nicht, setzt slides.js
+   (fitSlideSection) eine Inline-Cap, die diese Regel schlägt. */
+html :is(.reveal .slides, .slides-canvas) .markdown-preview pre.aicampus-code-hauto {
+  max-height: none !important;
+}
+
+/* Scrolling/Zeilennummern: gemeinsame Regeln mit dem Skript in main.css
+   (".markdown-preview pre" = einziger Scroll-Container). Slides: der
+   Scrollbar-Gutter gehört zum <pre> (nicht zum dunklen <code>) → das
+   <pre> selbst dunkel, sonst schimmert dort der Folienhintergrund durch. */
+html:not(.print-pdf) :is(.reveal .slides, .slides-canvas) .markdown-preview pre {
+  background: #282c34;
+}
+
 /* PDF-Export: Vertikale Cap weg — Code muss im PDF vollständig stehen
    bleiben (internes Scrollen ist dort nicht bedienbar). Horizontal: Cap
    BLEIBT (Code-Figuren max-width:100%, s. unten) + overflow:hidden als

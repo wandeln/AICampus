@@ -891,8 +891,12 @@ function fitPxExpr(px) {
 //   [caption]        Code-Caption (NUR in Kombination mit {#code:label};
 //                    ohne Label bleibt die Zeile Code-Text, damit z. B.
 //                    ```python [1,2,3] weiter ein Code-Array ist)
-//   {.zoom=X}        Schriftgröße ×X
+//   {.zoom=X}        Schriftgröße ×X (fest: zu breiter Code scrollt in x)
+//   {.zoom=auto}     Default: ×1, zu breiter Code wird automatisch
+//                    verkleinert, bis er in die Breite passt
 //   {.height=Y}      Max-Höhe Y px (Suffix ∅ oder "px", wie Applets)
+//   {.height=auto}   volle Höhe (Slides: keine 9em-Default-Cap — der
+//                    Auto-Fit verkleinert die Folie)
 // (Zoom/Height: führender Punkt optional, wie bei Applets; wirken in
 // Slides UND Skript — Inline-Styles am <pre>, kein Kontext-CSS nötig.)
 // Unbekanntes Token oder Duplikat → null (Fallback: 1. Zeile = Code-Text,
@@ -955,9 +959,13 @@ function parseFenceHead(head) {
       if (!cap) return null;
       out.caption = cap;
       matchedAny = true;
-    } else if ((m = tok.match(/^\{\.?zoom=([\d.]+)\}$/))) {
+    } else if ((m = tok.match(/^\{\.?zoom=([\d.]+|auto)\}$/))) {
       if (out.zoom !== null) return null; // Duplikat
-      out.zoom = parseFloat(m[1]);
+      out.zoom = m[1] === 'auto' ? 'auto' : parseFloat(m[1]);
+      matchedAny = true;
+    } else if ((m = tok.match(/^\{\.?height=auto\}$/))) {
+      if (out.height !== null) return null; // Duplikat
+      out.height = 'auto';
       matchedAny = true;
     } else if ((m = tok.match(/^\{\.?height=([\d.]+)([a-z]*)\}$/))) {
       if (m[2] !== '' && m[2] !== 'px') return null; // Suffix: ∅ oder "px"
@@ -1913,12 +1921,13 @@ async function renderMarkdown(text, targetElement, options = {}) {
     if (codeBody === undefined) codeBody = safe;
     const escaped = codeBody.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\$\$/g, '$$$$$$$$');
     const langAttr = language ? ` class="language-${language}"` : '';
-    // {#aaid} ohne {#lines}: bares data-line-numbers → das Reveal-Highlight-
-    // Plugin baut die hljs-ln-Tabelle OHNE Highlight-Schritte — die
-    // .hljs-ln-code-Zellen braucht das native AutoAnimate zum Zeilen-Matching.
+    // Slides ohne {#lines}: bares data-line-numbers → das Reveal-Highlight-
+    // Plugin baut die hljs-ln-Tabelle (Zeilennummern) OHNE Highlight-
+    // Schritte (auch nötig für {#aaid}: die .hljs-ln-code-Zellen braucht
+    // das native AutoAnimate zum Zeilen-Matching).
     const linesAttr = lineNumbers
       ? ` data-line-numbers="${escapeHtml(lineNumbers.trim())}"`
-      : (blockAaid ? ' data-line-numbers' : '');
+      : (slideMode || blockAaid ? ' data-line-numbers' : '');
     const aaidAttr = blockAaid ? ` data-id="${blockAaid}"` : '';
     // {.zoom=X} → font-size in em (Text bleibt scharf; das Theme-Padding
     // 1em am code skaliert proportional mit), {.height=Y} → max-height +
@@ -1928,7 +1937,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
     // Ansicht/Thumbnails: pre font-size 0.825rem) schlagen — Inline-
     // !important gewinnt gegen Stylesheet-!important.
     let preStyle = '';
-    if (codeZoom !== null) {
+    // {.zoom=auto} = Default (kein Inline-Font → Breiten-Auto-Fit greift:
+    // slides.js _shrinkWideCodeIn bzw. Skript _fitCodeWidth).
+    if (codeZoom !== null && codeZoom !== 'auto') {
       preStyle += `font-size:${codeZoom}em !important;`;
       // --tz: Default-Max-Höhe (9em, slides.css) wird durch den Zoom-Faktor
       // geteilt → sichtbare Default-Höhe identisch zum zoomlosen Default
@@ -1937,9 +1948,13 @@ async function renderMarkdown(text, targetElement, options = {}) {
     }
     // {.height}: mit dem Auto-Fit skalierbar (fitPxExpr, s. o.) — im
     // Skript Fallback 1 → px unverändert.
-    if (codeHeight !== null) preStyle += `max-height:${fitPxExpr(codeHeight)} !important;overflow:auto !important;`;
+    // {.height=auto}: Klasse statt Inline-Style — slides.css hebt damit die
+    // 9em-Default-Cap auf, slides.js setzt im Notfall (Folie passt selbst
+    // auf Minimal-Skala nicht) eine Inline-Cap (s. fitSlideSection).
+    if (codeHeight !== null && codeHeight !== 'auto') preStyle += `max-height:${fitPxExpr(codeHeight)} !important;overflow:auto !important;`;
     const preStyleAttr = preStyle ? ` style="${preStyle}"` : '';
-    let blockHtml = `<pre${aaidAttr}${preStyleAttr}><code${langAttr}${linesAttr}>${escaped}</code></pre>`;
+    const preClassAttr = codeHeight === 'auto' ? ' class="aicampus-code-hauto"' : '';
+    let blockHtml = `<pre${aaidAttr}${preClassAttr}${preStyleAttr}><code${langAttr}${linesAttr}>${escaped}</code></pre>`;
     // {#code:label} und/oder [caption] → Code-Figur mit Caption
     // ("Code N: caption"), wie bei Abbildungen.
     if (codeLabel !== null || codeCaption !== null) {
@@ -2770,9 +2785,41 @@ async function renderMarkdown(text, targetElement, options = {}) {
   if (slideMode) _applyFragmentMarkers(targetElement);
   // Code-LaTeX (z. B. Pseudo-Code): im Skript direkt auf der finalen DOM
   // anwenden; in Slides erst NACH Reveal's Highlight-Pass (s. aicampusWireCodeMath).
-  if (!slideMode) applyCodeMath(targetElement);
+  // Skript: Zeilennummern + Breiten-Auto-Fit wie in den Slides (dort
+  // übernimmt das Reveal-Highlight-Plugin bzw. slides.js). Vor
+  // applyCodeMath: lineNumbersBlock baut innerHTML neu.
+  if (!slideMode) {
+    targetElement.querySelectorAll('.markdown-preview pre > code.hljs').forEach((code) => {
+      if (typeof hljs !== 'undefined' && typeof hljs.lineNumbersBlock === 'function' && code.textContent.trim()) {
+        hljs.lineNumbersBlock(code, { singleLine: true });
+      }
+      if (_codeFitObserver && !code.parentNode.style.getPropertyValue('--tz')) _codeFitObserver.observe(code.parentNode);
+    });
+    applyCodeMath(targetElement);
+  }
   if (sourceLines) _applySrcLineMarkers(targetElement);
 }
+
+// {.zoom=auto} im Skript: zu breiten Code (das <pre> scrollt, das <code>
+// ist max-content breit) per Fontgröße verkleinern, bis er passt. Der
+// ResizeObserver feuert auch, wenn ein eingeklapptes Kapitel sichtbar wird
+// (0 → Breite) und bei Fenster-Resize; nur Breitenänderungen zählen
+// (die eigene Font-Änderung ändert nur die Höhe → keine Schleife).
+function _fitCodeWidth(pre) {
+  pre.style.removeProperty('font-size');
+  for (let i = 0; i < 4 && pre.clientWidth > 0 && pre.scrollWidth > pre.clientWidth + 1; i++) {
+    const fs = Math.floor(parseFloat(getComputedStyle(pre).fontSize) * pre.clientWidth / pre.scrollWidth * 100) / 100;
+    pre.style.setProperty('font-size', fs + 'px', 'important');
+  }
+}
+const _codeFitObserver = typeof ResizeObserver !== 'undefined'
+  ? new ResizeObserver((entries) => entries.forEach((e) => {
+      const w = Math.round(e.contentRect.width);
+      if (e.target.__codeFitW === w) return;
+      e.target.__codeFitW = w;
+      _fitCodeWidth(e.target);
+    }))
+  : null;
 
 // (sourceLines) Zeilen-Marker vor jedes Top-Level-Block einfügen:
 // marked-Tokens haben keine Zeilen-Info (kein token.map in v14), sind aber
@@ -3659,8 +3706,22 @@ function applyCodeMath(root) {
 // darf erst NACH dem Highlight-Pass gesetzt werden: "ready" hooken (feuert
 // nach Plugin-Init). Der Quelltext (inkl. $-Paaren) ist zu dem Zeitpunkt
 // unverändert (hljs ändert nur die Spans).
+// Danach Folien mit Code neu fiten: der initiale Auto-Fit (fitSlides) lief
+// VOR reveal.initialize() — ohne die Zeilennummern-Spalte (baut erst das
+// Highlight-Plugin) und ohne Code-LaTeX → der Breiten-Shrink ({.zoom=auto})
+// war zu knapp, es blieb Rest-x-Scroll.
 function aicampusWireCodeMath(reveal) {
-  reveal.on('ready', () => applyCodeMath(reveal.getRevealElement()));
+  reveal.on('ready', () => {
+    const root = reveal.getRevealElement();
+    applyCodeMath(root);
+    if (typeof aicampusRefitSlideOf === 'function') {
+      const seen = new Set();
+      root.querySelectorAll('.slides section pre').forEach((pre) => {
+        const sec = pre.closest('section');
+        if (!seen.has(sec)) { seen.add(sec); aicampusRefitSlideOf(pre); }
+      });
+    }
+  });
 }
 
 // ─── LaTeX-Fragmente (\fragment{…} bzw. \htmlClass{fragment…}) ───────────

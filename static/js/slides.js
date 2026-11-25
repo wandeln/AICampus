@@ -562,12 +562,36 @@ function _slideFitAvailable(section, title) {
  *  (--slides-body-scale) skaliert em-Größen, px bleibt davon unberührt →
  *  ein danach wachsende Y-Skala erzeugt keinen erneuten Überlauf.
  *
- *  Messen: der Text steht im <code>-Kind, das display:block ist (hljs) —
- *  der Überlauf taucht NUR in code.scrollWidth auf (pre.scrollWidth bleibt
- *  clientWidth). → Die Breite am blockigen code messen.
+ *  Nur bei {.zoom=auto} (Default): ein explizites {.zoom=X} (Inline-Font vom
+ *  Renderer) bleibt in der Präsentation fest → x-Scroll. Im PRINT wird
+ *  trotzdem geshrinkt (dort kann man nicht scrollen).
+ *
+ *  Messen (_wideCodeEl): Präsentation → das <pre> scrollt (slides.css: das
+ *  <code> ist max-content breit), Print → das blockige <code> läuft über.
  *
  *  Rückgabe: true, wenn etwas geshrinkt wurde (→ Aufrufer fitet die Y-Skala
  *  neu, die Box ist kürzer geworden). */
+/** Ursprüngliche Inline-Fontgröße des <pre> (vom Renderer, z. B. {.zoom})
+ *  — beim ersten Aufruf gemerkt (samt --tz), bevor ein Shrink sie
+ *  überschreibt. */
+function _codeFontOrig(pre) {
+  if (pre.dataset.fsOrig === undefined) {
+    pre.dataset.fsOrig = pre.style.getPropertyValue("font-size");
+    pre.dataset.tzOrig = pre.style.getPropertyValue("--tz");
+  }
+  return pre.dataset.fsOrig;
+}
+
+/** Überlaufendes Element (pre ODER code) eines zu breiten Code-Blocks,
+ *  sonst null. */
+function _wideCodeEl(pre) {
+  const code = pre.querySelector("code");
+  for (const el of [pre, code]) {
+    if (el && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) return el;
+  }
+  return null;
+}
+
 function _shrinkWideCodeIn(section) {
   let shrank = false;
   section.querySelectorAll("pre").forEach((pre) => {
@@ -575,12 +599,29 @@ function _shrinkWideCodeIn(section) {
     // vorheriger Shrink (ggf. mit Fallback-Font, bevor der KaTeX-Webfont im
     // Layout aktiv war — die Fallback-Glyphen sind ~2× breiter) wäre sonst
     // eine Einweg-Entscheidung, die den Code im Endfont zu klein lässt.
-    pre.style.removeProperty("font-size");
-    const code = pre.querySelector("code");
-    const el = code && getComputedStyle(code).display === "block" ? code : pre;
-    if (el.clientWidth <= 0 || el.scrollWidth <= el.clientWidth + 1) return;
-    const fs = parseFloat(getComputedStyle(pre).fontSize) * (el.clientWidth / el.scrollWidth);
-    pre.style.setProperty("font-size", fs.toFixed(2) + "px", "important");
+    // Basis = Renderer-Inline-Font ({.zoom=X} → "Xem"), NICHT leer: sonst
+    // ginge der Zoom verloren, während --tz (Höhen-Cap 9em/X) bleibt →
+    // Box-Höhe umgekehrt proportional zum Zoom.
+    const orig = _codeFontOrig(pre);
+    const tzOrig = pre.dataset.tzOrig;
+    if (orig) pre.style.setProperty("font-size", orig, "important");
+    else pre.style.removeProperty("font-size");
+    if (tzOrig) pre.style.setProperty("--tz", tzOrig);
+    else pre.style.removeProperty("--tz");
+    if (orig && !document.documentElement.classList.contains("print-pdf")) return; // fester Zoom
+    if (!_wideCodeEl(pre)) return;
+    // Iterativ (max. 4×): nicht alles skaliert mit dem Font (px-Padding,
+    // y-Scrollbar) → ein einzelner Verhältnis-Schritt lässt Rest-Überlauf.
+    const base = parseFloat(getComputedStyle(pre).fontSize);
+    let fs = base;
+    for (let i = 0, el; i < 4 && (el = _wideCodeEl(pre)); i++) {
+      fs = Math.floor(fs * (el.clientWidth / el.scrollWidth) * 100) / 100;
+      pre.style.setProperty("font-size", fs + "px", "important");
+    }
+    // Höhen-Cap (9em / --tz, slides.css) am UNGESHRINKTEN Font halten:
+    // --tz um den Shrink-Faktor erweitern → gleiche Box-Höhe wie ohne
+    // Shrink (bzw. wie {.zoom=1}), nur die Schrift wird kleiner.
+    pre.style.setProperty("--tz", String((parseFloat(tzOrig) || 1) * fs / base));
     shrank = true;
   });
   return shrank;
@@ -590,10 +631,10 @@ function _shrinkWideCodeIn(section) {
  *  (Billige X-Check für den Fit-Cache-Fast-Path — pro <pre> ein gezwungenes
  *  Layout, nur Folien mit Code sind betroffen.) */
 function _hasWideCodeIn(section) {
+  const print = document.documentElement.classList.contains("print-pdf");
   for (const pre of section.querySelectorAll("pre")) {
-    const code = pre.querySelector("code");
-    const el = code && getComputedStyle(code).display === "block" ? code : pre;
-    if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) return true;
+    if (_codeFontOrig(pre) && !print) continue; // fester Zoom → x-Scroll gewollt
+    if (_wideCodeEl(pre)) return true;
   }
   return false;
 }
@@ -712,10 +753,13 @@ function fitSlideSection(section, W, H) {
     // Fonts → Shrink muss neu berechnet werden (voller Fit).
     if (cached && cached.mode === mode && cached.w === W && cached.h === H &&
         fits(cached.scale) && !_hasWideCodeIn(section) &&
-        ![...section.querySelectorAll("pre")].some(p => p.style.getPropertyValue("font-size") !== "")) {
+        ![...section.querySelectorAll("pre")].some(p => p.style.getPropertyValue("font-size") !== _codeFontOrig(p))) {
       section.__aicampusFit = { mode, w: W, h: H, avail: Math.round(avail), epoch: slideFitFontEpoch, scale: cached.scale };
       return;
     }
+    // {.height=auto}: Notfall-Cap eines früheren Fits zurücksetzen (s. u.)
+    const autoPres = [...section.querySelectorAll("pre.aicampus-code-hauto")];
+    autoPres.forEach((p) => p.style.removeProperty("max-height"));
     for (let round = 0; round < 3; round++) {
       const shrank = _shrinkWideCodeIn(section);
       const h1 = (section.style.setProperty("--slides-body-scale", "1"), body.scrollHeight);
@@ -763,6 +807,18 @@ function fitSlideSection(section, W, H) {
         }
       }
       if (!shrank) break;
+    }
+    // {.height=auto}-Code passt selbst auf Minimal-Skala nicht: die
+    // größten Auto-Blöcke bekommen die Resthöhe als Cap (scrollen in y)
+    // statt über den Folienrand zu ragen. Nicht im Print (kein Scrollen).
+    if (best === null && mode === 0 && autoPres.length) {
+      section.style.setProperty("--slides-body-scale", String(SLIDE_FIT_MIN));
+      autoPres.sort((a, b) => b.offsetHeight - a.offsetHeight);
+      for (const p of autoPres) {
+        const over = body.scrollHeight - avail;
+        if (over <= 0.5) break;
+        p.style.setProperty("max-height", Math.max(p.offsetHeight - over, 60) + "px", "important");
+      }
     }
   } finally {
     body.style.flex = flexSave;
