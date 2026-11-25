@@ -53,7 +53,7 @@
 
 {# Zusatzmaterialien (api/course_files.py): Ordnerbaum; Studis sehen die Karte nur, wenn es Dateien gibt #}
 {% set cf_edit = is_tutor or is_admin %}
-<div id="cf-card" class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 mt-4 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-auto sm:border-t sm:border-x sm:rounded-xl{% if not (cf_edit or has_course_files) %} hidden{% endif %}">
+<div id="cf-card" class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 sm:mt-4 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-auto sm:border-t sm:border-x sm:rounded-xl{% if not (cf_edit or has_course_files) %} hidden{% endif %}">
   <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
     <h2 class="text-lg font-semibold text-gray-800">📁 Dateien</h2>
     <div class="flex gap-1">
