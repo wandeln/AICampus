@@ -29,6 +29,7 @@ MARKDOWN_MANUAL = """\
     NICHT „![Abb. 3: Verteilungsfunktion](/media/…)“.
   - Gleichungen: keine Nummer als Text nach der $$…$$-Zeile (z. B. „(3)“).
 - Math: $...$ (inline) und $$...$$ (Display), KaTeX-Syntax.
+  Zu breite Display-Formeln werden automatisch auf die verfügbare Breite verkleinert ({zoom=auto}, Default). Optional {zoom=1.5} ganz am Ende (nach $$…$$ und ggf. {#eq:…}/{#fragment}/{#aaid:…}) = feste Formelgröße ×1.5 (zu breit → horizontales Scrollen).
   NUR STANDARD-KATEX: keine LaTeX-Pakete, keine \\newcommand/\\def oder sonstigen eigenen Makros —
   im Quelltext definierte Makros müssen an JEDEM Vorkommen durch ihre Definition ersetzt/ausexpandiert
   werden (z. B. \\newcommand{\\R}{\\mathbb{R}} → \\mathbb{R}). Nicht von KaTeX unterstützte Kommandos

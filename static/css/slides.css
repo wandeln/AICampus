@@ -695,7 +695,9 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
    Regel. @box:code bleibt nahtlos ausgenommen (:not). Die Per-Line-
    Reveal-Clones sind absolute Kinder → sie scrollen MIT dem <pre>. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview pre:not(.aicampus-callbox-code pre) {
-  max-height: calc(9em / var(--tz, 1)) !important;
+  /* --code-cap: vom Breiten-Shrink (slides.js) gesetzt → Cap am
+     ungeshrinkten Font, Box-Höhe bleibt gleich */
+  max-height: var(--code-cap, calc(9em / var(--tz, 1))) !important;
   overflow: auto !important;
 }
 

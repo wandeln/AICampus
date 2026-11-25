@@ -551,8 +551,9 @@ function _slideFitAvailable(section, title) {
   return avail;
 }
 
-/** Code-Blöcke in der Folie, deren längste Zeile breiter als die Box ist,
- *  per Fontgröße verkleinern — bis die Zeile ohne X-Scroll/Clip passt.
+/** Code-Blöcke (und Display-Formeln, .katex-display) in der Folie, deren
+ *  längste Zeile breiter als die Box ist, per Fontgröße verkleinern — bis
+ *  die Zeile ohne X-Scroll/Clip passt.
  *  Gilt für PRESENT und PRINT identisch: so bleibt die Code-Ansicht in
  *  beiden Modi pixelgleich (Chalkboard-Notationen aus der Präsentation
  *  übertragen 1:1 in den Print) und die Presentation verliert den
@@ -562,15 +563,19 @@ function _slideFitAvailable(section, title) {
  *  (--slides-body-scale) skaliert em-Größen, px bleibt davon unberührt →
  *  ein danach wachsende Y-Skala erzeugt keinen erneuten Überlauf.
  *
- *  Nur bei {.zoom=auto} (Default): ein explizites {.zoom=X} (Inline-Font vom
- *  Renderer) bleibt in der Präsentation fest → x-Scroll. Im PRINT wird
+ *  Nur bei {.zoom=auto} (Default): ein explizites {.zoom=X} bzw. bei
+ *  Formeln {zoom=X} (Inline-Font vom Renderer) bleibt in der Präsentation
+ *  fest → x-Scroll. Im PRINT wird
  *  trotzdem geshrinkt (dort kann man nicht scrollen).
  *
  *  Messen (_wideCodeEl): Präsentation → das <pre> scrollt (slides.css: das
  *  <code> ist max-content breit), Print → das blockige <code> läuft über.
  *
- *  Rückgabe: true, wenn etwas geshrinkt wurde (→ Aufrufer fitet die Y-Skala
- *  neu, die Box ist kürzer geworden). */
+ *  Rückgabe: true, wenn sich ein Font geändert hat (→ Aufrufer fitet die
+ *  Y-Skala neu). */
+/** Selektor der Breiten-Fit-Elemente (s. _shrinkWideCodeIn). */
+const WIDTH_FIT_SEL = "pre, .katex-display";
+
 /** Ursprüngliche Inline-Fontgröße des <pre> (vom Renderer, z. B. {.zoom})
  *  — beim ersten Aufruf gemerkt (samt --tz), bevor ein Shrink sie
  *  überschreibt. */
@@ -594,35 +599,47 @@ function _wideCodeEl(pre) {
 
 function _shrinkWideCodeIn(section) {
   let shrank = false;
-  section.querySelectorAll("pre").forEach((pre) => {
-    // Immer vom URSPRÜNGLICHEN CSS-Font neu berechnen (idempotent): ein
+  const print = document.documentElement.classList.contains("print-pdf");
+  section.querySelectorAll(WIDTH_FIT_SEL).forEach((el) => {
+    // Immer vom URSPRÜNGLICHEN Font neu berechnen (idempotent): ein
     // vorheriger Shrink (ggf. mit Fallback-Font, bevor der KaTeX-Webfont im
     // Layout aktiv war — die Fallback-Glyphen sind ~2× breiter) wäre sonst
-    // eine Einweg-Entscheidung, die den Code im Endfont zu klein lässt.
-    // Basis = Renderer-Inline-Font ({.zoom=X} → "Xem"), NICHT leer: sonst
-    // ginge der Zoom verloren, während --tz (Höhen-Cap 9em/X) bleibt →
-    // Box-Höhe umgekehrt proportional zum Zoom.
-    const orig = _codeFontOrig(pre);
-    const tzOrig = pre.dataset.tzOrig;
-    if (orig) pre.style.setProperty("font-size", orig, "important");
-    else pre.style.removeProperty("font-size");
-    if (tzOrig) pre.style.setProperty("--tz", tzOrig);
-    else pre.style.removeProperty("--tz");
-    if (orig && !document.documentElement.classList.contains("print-pdf")) return; // fester Zoom
-    if (!_wideCodeEl(pre)) return;
-    // Iterativ (max. 4×): nicht alles skaliert mit dem Font (px-Padding,
-    // y-Scrollbar) → ein einzelner Verhältnis-Schritt lässt Rest-Überlauf.
-    const base = parseFloat(getComputedStyle(pre).fontSize);
+    // eine Einweg-Entscheidung. Basis = Renderer-Inline-Font ({.zoom=X} →
+    // "Xem"), NICHT leer: sonst ginge der Zoom verloren.
+    const orig = _codeFontOrig(el);
+    const prev = el.style.getPropertyValue("font-size");
+    if (orig) el.style.setProperty("font-size", orig, "important");
+    else el.style.removeProperty("font-size");
+    el.style.removeProperty("--code-cap");
+    // Rückgabe „geändert“ statt „geshrinkt“: die Fit-Runden enden, sobald
+    // der Zustand stabil ist (kein unnötiger zweiter Y-Fit).
+    const done = () => { if (el.style.getPropertyValue("font-size") !== prev) shrank = true; };
+    if (orig && !print) return done(); // fester Zoom → x-Scroll gewollt
+    if (!_wideCodeEl(el)) return done();
+    // Breiten-Limit (px) iterativ bestimmen (max. 4×): nicht alles skaliert
+    // mit dem Font (px-Padding, y-Scrollbar) → ein einzelner Verhältnis-
+    // Schritt lässt Rest-Überlauf.
+    const scale = parseFloat(getComputedStyle(section).getPropertyValue("--slides-body-scale")) || 1;
+    const base = parseFloat(getComputedStyle(el).fontSize);
     let fs = base;
-    for (let i = 0, el; i < 4 && (el = _wideCodeEl(pre)); i++) {
-      fs = Math.floor(fs * (el.clientWidth / el.scrollWidth) * 100) / 100;
-      pre.style.setProperty("font-size", fs + "px", "important");
+    for (let i = 0, w; i < 4 && (w = _wideCodeEl(el)); i++) {
+      fs = Math.floor(fs * (w.clientWidth / w.scrollWidth) * 100) / 100;
+      el.style.setProperty("font-size", fs + "px", "important");
     }
-    // Höhen-Cap (9em / --tz, slides.css) am UNGESHRINKTEN Font halten:
-    // --tz um den Shrink-Faktor erweitern → gleiche Box-Höhe wie ohne
-    // Shrink (bzw. wie {.zoom=1}), nur die Schrift wird kleiner.
-    pre.style.setProperty("--tz", String((parseFloat(tzOrig) || 1) * fs / base));
-    shrank = true;
+    // Font = min(natürliche Größe × Folien-Skala, Breiten-Limit): das Limit
+    // hängt nicht von der Y-Skala ab (Spaltenbreite fix) → der Y-Fit danach
+    // macht nichts unnötig klein (bei kleiner Skala greift die natürliche
+    // Größe) und nutzt frei gewordenen Platz. Stabil ohne Schleife.
+    const nat1 = base / scale;
+    el.style.setProperty("font-size",
+      `min(calc(${nat1.toFixed(3)}px * var(--slides-body-scale, 1)), ${fs}px)`, "important");
+    // Höhen-Cap (9em / --tz, slides.css) am UNGESHRINKTEN Font halten →
+    // gleiche Box-Höhe wie ohne Shrink (bzw. wie {.zoom=1}).
+    if (el.nodeName === "PRE") {
+      const tz = parseFloat(el.dataset.tzOrig) || 1;
+      el.style.setProperty("--code-cap", `calc(${(9 * nat1 / tz).toFixed(3)}px * var(--slides-body-scale, 1))`);
+    }
+    done();
   });
   return shrank;
 }
@@ -632,7 +649,7 @@ function _shrinkWideCodeIn(section) {
  *  Layout, nur Folien mit Code sind betroffen.) */
 function _hasWideCodeIn(section) {
   const print = document.documentElement.classList.contains("print-pdf");
-  for (const pre of section.querySelectorAll("pre")) {
+  for (const pre of section.querySelectorAll(WIDTH_FIT_SEL)) {
     if (_codeFontOrig(pre) && !print) continue; // fester Zoom → x-Scroll gewollt
     if (_wideCodeEl(pre)) return true;
   }
@@ -753,7 +770,7 @@ function fitSlideSection(section, W, H) {
     // Fonts → Shrink muss neu berechnet werden (voller Fit).
     if (cached && cached.mode === mode && cached.w === W && cached.h === H &&
         fits(cached.scale) && !_hasWideCodeIn(section) &&
-        ![...section.querySelectorAll("pre")].some(p => p.style.getPropertyValue("font-size") !== _codeFontOrig(p))) {
+        ![...section.querySelectorAll(WIDTH_FIT_SEL)].some(p => p.style.getPropertyValue("font-size") !== _codeFontOrig(p))) {
       section.__aicampusFit = { mode, w: W, h: H, avail: Math.round(avail), epoch: slideFitFontEpoch, scale: cached.scale };
       return;
     }
@@ -808,20 +825,30 @@ function fitSlideSection(section, W, H) {
       }
       if (!shrank) break;
     }
-    // {.height=auto}-Code passt selbst auf Minimal-Skala nicht: analog zu
-    // {.zoom=auto} die Code-Schrift der größten Auto-Blöcke weiter
-    // verkleinern, bis die Folie passt (kein y-Scroll, auch im Print).
-    // Iterativ: nicht alles skaliert mit dem Font (px-Padding).
-    if (best === null && autoPres.length) {
+    // Folie passt selbst auf Minimal-Skala nicht: die „frei skalierbaren“
+    // Elemente — {.height=auto}-Code und Display-Formeln ohne festen Zoom —
+    // GLEICHMÄSSIG weiter verkleinern (Faktor aus ihrer Gesamthöhe inkl.
+    // Margins), bis die Folie passt (kein y-Overflow, auch im Print).
+    // Iterativ: nicht alles skaliert mit dem Font (px-Padding, Text).
+    const shrinkable = [
+      ...autoPres,
+      ...[...section.querySelectorAll(".katex-display")].filter((k) => !_codeFontOrig(k)),
+    ];
+    if (best === null && shrinkable.length) {
       section.style.setProperty("--slides-body-scale", String(SLIDE_FIT_MIN));
-      autoPres.sort((a, b) => b.offsetHeight - a.offsetHeight);
-      for (const p of autoPres) {
-        for (let i = 0; i < 4; i++) {
-          const over = body.scrollHeight - avail;
-          if (over <= 0.5) break;
-          const h = p.offsetHeight;
-          const fs = parseFloat(getComputedStyle(p).fontSize) * Math.max(h - over, 1) / h;
-          p.style.setProperty("font-size", Math.floor(fs * 100) / 100 + "px", "important");
+      for (let i = 0; i < 4; i++) {
+        const over = body.scrollHeight - avail;
+        if (over <= 0.5) break;
+        let total = 0;
+        for (const el of shrinkable) {
+          const cs = getComputedStyle(el);
+          total += el.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
+        }
+        if (total <= 0) break;
+        const f = Math.max(total - over, 1) / total;
+        for (const el of shrinkable) {
+          const fs = parseFloat(getComputedStyle(el).fontSize) * f;
+          el.style.setProperty("font-size", Math.floor(fs * 100) / 100 + "px", "important");
         }
       }
     }

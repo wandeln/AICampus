@@ -1690,6 +1690,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
   const latexBlocks = [];
   const latexLabels = [];
   const latexAaids = [];
+  const latexZooms = [];
   const eqLabelNumbers = {};
   const eqFallbackBase = chapterRef ? (chapterRef.maxEq || 0) : 0;
   let eqFallbackCount = 0;
@@ -1698,9 +1699,12 @@ async function renderMarkdown(text, targetElement, options = {}) {
   let slideEqCount = 0;
   const latexFragments = [];
   processed = _trackedReplace(processed, lines,
-    /\$\$([\s\S]*?)\$\$(?:\s*\{#eq:([\p{L}0-9_-]+)\})?(?:\s*\{#([Ff])ragment(?::([\p{L}0-9_-]+))?\})?(?:\s*\{#aaid:([\p{L}0-9_-]+)\})?/gu,
-    (match, latex, label, fchar, id, aaid) => {
+    /\$\$([\s\S]*?)\$\$(?:\s*\{#eq:([\p{L}0-9_-]+)\})?(?:\s*\{#([Ff])ragment(?::([\p{L}0-9_-]+))?\})?(?:\s*\{#aaid:([\p{L}0-9_-]+)\})?(?:\s*\{\.?zoom=([\d.]+|auto)\})?/gu,
+    (match, latex, label, fchar, id, aaid, zoom) => {
       latexBlocks.push(latex.trim());
+      // {zoom=X} (am Ende): feste Formel-Größe ×X (zu breit → x-Scroll);
+      // auto/ohne = Default: zu breite Formel wird verkleinert (wie Code).
+      latexZooms.push(zoom && zoom !== 'auto' ? parseFloat(zoom) : null);
       if (label && !(label in eqLabelNumbers)) {
         const g = globalLabels['eq:' + label];
         if (g && g.kind === 'eq') {
@@ -1938,7 +1942,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     // !important gewinnt gegen Stylesheet-!important.
     let preStyle = '';
     // {.zoom=auto} = Default (kein Inline-Font → Breiten-Auto-Fit greift:
-    // slides.js _shrinkWideCodeIn bzw. Skript _fitCodeWidth).
+    // slides.js _shrinkWideCodeIn bzw. Skript _fitWidth).
     if (codeZoom !== null && codeZoom !== 'auto') {
       preStyle += `font-size:${codeZoom}em !important;`;
       // --tz: Default-Max-Höhe (9em, slides.css) wird durch den Zoom-Faktor
@@ -2114,7 +2118,11 @@ async function renderMarkdown(text, targetElement, options = {}) {
   //    verlinkt zur Gleichung im Skript; slide-eigene Labels zeigen (S1), …
   latexBlocks.forEach((latex, idx) => {
     const mx = _mathXrefsToLatex(latex);
-    const rendered = _injectMathRefKeys(renderLatexBlock(mx.latex), mx.refs);
+    let rendered = _injectMathRefKeys(renderLatexBlock(mx.latex), mx.refs);
+    if (latexZooms[idx]) {
+      rendered = rendered.replace('<span class="katex-display"',
+        `<span class="katex-display" style="font-size:${latexZooms[idx]}em !important"`);
+    }
     const label = latexLabels[idx];
     const frag = latexFragments[idx];
     const aaid = latexAaids[idx];
@@ -2793,31 +2801,38 @@ async function renderMarkdown(text, targetElement, options = {}) {
       if (typeof hljs !== 'undefined' && typeof hljs.lineNumbersBlock === 'function' && code.textContent.trim()) {
         hljs.lineNumbersBlock(code, { singleLine: true });
       }
-      if (_codeFitObserver && !code.parentNode.style.getPropertyValue('--tz')) _codeFitObserver.observe(code.parentNode);
     });
     applyCodeMath(targetElement);
+    // Breiten-Auto-Fit (zoom=auto): Code-Blöcke + Display-Formeln ohne
+    // festen Zoom (= ohne Inline-Font vom Renderer)
+    if (_widthFitObserver) {
+      targetElement.querySelectorAll('.markdown-preview :is(pre, .katex-display)').forEach((el) => {
+        if (!el.style.getPropertyValue('font-size')) _widthFitObserver.observe(el);
+      });
+    }
   }
   if (sourceLines) _applySrcLineMarkers(targetElement);
 }
 
-// {.zoom=auto} im Skript: zu breiten Code (das <pre> scrollt, das <code>
-// ist max-content breit) per Fontgröße verkleinern, bis er passt. Der
+// {zoom=auto} im Skript: zu breiten Code (das <pre> scrollt, das <code>
+// ist max-content breit) bzw. zu breite Display-Formeln (.katex-display,
+// overflow-x) per Fontgröße verkleinern, bis sie passen. Der
 // ResizeObserver feuert auch, wenn ein eingeklapptes Kapitel sichtbar wird
 // (0 → Breite) und bei Fenster-Resize; nur Breitenänderungen zählen
 // (die eigene Font-Änderung ändert nur die Höhe → keine Schleife).
-function _fitCodeWidth(pre) {
-  pre.style.removeProperty('font-size');
-  for (let i = 0; i < 4 && pre.clientWidth > 0 && pre.scrollWidth > pre.clientWidth + 1; i++) {
-    const fs = Math.floor(parseFloat(getComputedStyle(pre).fontSize) * pre.clientWidth / pre.scrollWidth * 100) / 100;
-    pre.style.setProperty('font-size', fs + 'px', 'important');
+function _fitWidth(el) {
+  el.style.removeProperty('font-size');
+  for (let i = 0; i < 4 && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1; i++) {
+    const fs = Math.floor(parseFloat(getComputedStyle(el).fontSize) * el.clientWidth / el.scrollWidth * 100) / 100;
+    el.style.setProperty('font-size', fs + 'px', 'important');
   }
 }
-const _codeFitObserver = typeof ResizeObserver !== 'undefined'
+const _widthFitObserver = typeof ResizeObserver !== 'undefined'
   ? new ResizeObserver((entries) => entries.forEach((e) => {
       const w = Math.round(e.contentRect.width);
-      if (e.target.__codeFitW === w) return;
-      e.target.__codeFitW = w;
-      _fitCodeWidth(e.target);
+      if (e.target.__fitW === w) return;
+      e.target.__fitW = w;
+      _fitWidth(e.target);
     }))
   : null;
 
