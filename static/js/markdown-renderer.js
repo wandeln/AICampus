@@ -1949,8 +1949,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
     // {.height}: mit dem Auto-Fit skalierbar (fitPxExpr, s. o.) — im
     // Skript Fallback 1 → px unverändert.
     // {.height=auto}: Klasse statt Inline-Style — slides.css hebt damit die
-    // 9em-Default-Cap auf, slides.js setzt im Notfall (Folie passt selbst
-    // auf Minimal-Skala nicht) eine Inline-Cap (s. fitSlideSection).
+    // 9em-Default-Cap auf, slides.js verkleinert im Notfall (Folie passt
+    // selbst auf Minimal-Skala nicht) die Code-Schrift (s. fitSlideSection).
     if (codeHeight !== null && codeHeight !== 'auto') preStyle += `max-height:${fitPxExpr(codeHeight)} !important;overflow:auto !important;`;
     const preStyleAttr = preStyle ? ` style="${preStyle}"` : '';
     const preClassAttr = codeHeight === 'auto' ? ' class="aicampus-code-hauto"' : '';

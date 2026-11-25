@@ -378,7 +378,7 @@
                 <li>{% raw %}<code>{#lines:1,3-5}</code>{% endraw %} → Zeilen hervorheben (werden automatisch ins Bild gescrollt), <code>|</code> = weiterer Schritt; Zeilennummern erscheinen immer</li>
                 <li>{% raw %}<code>{#aaid:label}</code>{% endraw %} → Auto-Animate-ID (gleiche Label auf zwei Folien → Zeilen animieren ineinander)</li>
                 <li>{% raw %}<code>{.zoom=auto}</code>{% endraw %} (Default) → zu breiter Code wird automatisch verkleinert; {% raw %}<code>{.zoom=1.5}</code>{% endraw %} → feste Schriftgröße (zu breiter Code scrollt horizontal)</li>
-                <li>{% raw %}<code>{.height=300}</code>{% endraw %} → Max-Höhe in px + internes Scrollen (ohne <code>{.height}</code> gilt dieselbe Default-Höhe wie bei Applets); {% raw %}<code>{.height=auto}</code>{% endraw %} → volle Höhe, die Folie wird bei Bedarf verkleinert</li>
+                <li>{% raw %}<code>{.height=300}</code>{% endraw %} → Max-Höhe in px + internes Scrollen (ohne <code>{.height}</code> gilt dieselbe Default-Höhe wie bei Applets); {% raw %}<code>{.height=auto}</code>{% endraw %} → volle Höhe ohne Scrollen, die Folie (notfalls die Code-Schrift) wird bei Bedarf verkleinert</li>
                 <li>{% raw %}<code>{#code:label}</code>[caption]{% endraw %} → nummerierter Code-Block („Code N: caption“, Nummer klickbar, falls das Label auch im Skript vorkommt) + Eintrag in der „Codes“-Tabelle des Skript-IV</li>
                 <li><code>@startbox:code … @endbox</code> → dunkle Code-Box mit „Code“-Kopf</li>
               </ul>

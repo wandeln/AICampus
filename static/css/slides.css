@@ -701,10 +701,13 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
 
 /* {.height=auto}: keine 9em-Default-Cap (volle Höhe, der Auto-Fit
    verkleinert die Folie). html-Präfix: Spezifität > Cap-Regel oben. Passt
-   die Folie selbst auf Minimal-Skala nicht, setzt slides.js
-   (fitSlideSection) eine Inline-Cap, die diese Regel schlägt. */
+   die Folie selbst auf Minimal-Skala nicht, verkleinert slides.js
+   (fitSlideSection) die Code-Schrift weiter (analog {.zoom=auto}). */
 html :is(.reveal .slides, .slides-canvas) .markdown-preview pre.aicampus-code-hauto {
   max-height: none !important;
+  /* volle Höhe → nie y-Scroll (sonst Subpixel-Rest bei px-Fontgrößen
+     aus dem Shrink); x-Scroll bleibt möglich (overflow-x: auto oben) */
+  overflow-y: hidden !important;
 }
 
 /* Scrolling/Zeilennummern: gemeinsame Regeln mit dem Skript in main.css

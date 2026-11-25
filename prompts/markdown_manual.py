@@ -200,7 +200,7 @@ SLIDES_MARKDOWN_MANUAL = MARKDOWN_MANUAL + """\
   Zeilennummern werden immer angezeigt. Zeilen hervorheben + schrittweise wechseln (sparsam): {#lines:1,3-5} direkt nach der Sprache auf der öffnenden Zeile → diese Zeilen werden hervorgehoben (und automatisch ins Bild gescrollt), "|" = weiterer Schritt (z. B. ```python {#lines:1|2-3}).
   Tokens direkt nach der Sprache auf der öffnenden Zeile (Reihenfolge frei, auch ohne Leerzeichen): {#lines:…}, {#aaid:…} (Auto-Animate-ID), {.zoom=…}, {.height=…}, {#code:label}[caption] (nummerierter Code-Block „Code N: caption“, Nummer klickbar, falls das Label auch im Skript vorkommt).
   {.zoom=auto} (Default, muss nicht angegeben werden): zu breiter Code wird automatisch verkleinert, bis er passt. {.zoom=1.5} = feste Schriftgröße ×1.5 (zu breiter Code scrollt dann horizontal).
-  {.height=300} = Max-Höhe in px + internes Scrollen. Ohne Angabe gilt eine Default-Max-Höhe (wie bei Applets, längerer Code scrollt). {.height=auto} = volle Höhe ohne Scrollen — passt die Folie dann nicht, wird sie automatisch verkleinert (nur für Code, der auf die Folie passen soll; bei sehr langem Code lieber kürzen oder auf mehrere Folien verteilen).
+  {.height=300} = Max-Höhe in px + internes Scrollen. Ohne Angabe gilt eine Default-Max-Höhe (wie bei Applets, längerer Code scrollt). {.height=auto} = volle Höhe ohne Scrollen — passt die Folie dann nicht, wird sie (und notfalls die Code-Schrift) automatisch verkleinert (bei sehr langem Code lieber kürzen oder auf mehrere Folien verteilen).
 - Hervorheben: @startbox:highlight … @endbox → transparenter, geblurter Bereich in der Primärfarbe (z. B. für Titel auf Deckslides); @boxcolor:<farbe> als erste Zeile einer Folie → Boxfarbe übersteuern (Hex, rgb()/rgba(), CSS-Farbname).
 """
 

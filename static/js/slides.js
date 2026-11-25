@@ -757,9 +757,9 @@ function fitSlideSection(section, W, H) {
       section.__aicampusFit = { mode, w: W, h: H, avail: Math.round(avail), epoch: slideFitFontEpoch, scale: cached.scale };
       return;
     }
-    // {.height=auto}: Notfall-Cap eines früheren Fits zurücksetzen (s. u.)
+    // {.height=auto}-Blöcke (Höhen-Shrink s. u.; ein früherer Shrink wird
+    // von _shrinkWideCodeIn auf den Original-Font zurückgesetzt)
     const autoPres = [...section.querySelectorAll("pre.aicampus-code-hauto")];
-    autoPres.forEach((p) => p.style.removeProperty("max-height"));
     for (let round = 0; round < 3; round++) {
       const shrank = _shrinkWideCodeIn(section);
       const h1 = (section.style.setProperty("--slides-body-scale", "1"), body.scrollHeight);
@@ -808,16 +808,21 @@ function fitSlideSection(section, W, H) {
       }
       if (!shrank) break;
     }
-    // {.height=auto}-Code passt selbst auf Minimal-Skala nicht: die
-    // größten Auto-Blöcke bekommen die Resthöhe als Cap (scrollen in y)
-    // statt über den Folienrand zu ragen. Nicht im Print (kein Scrollen).
-    if (best === null && mode === 0 && autoPres.length) {
+    // {.height=auto}-Code passt selbst auf Minimal-Skala nicht: analog zu
+    // {.zoom=auto} die Code-Schrift der größten Auto-Blöcke weiter
+    // verkleinern, bis die Folie passt (kein y-Scroll, auch im Print).
+    // Iterativ: nicht alles skaliert mit dem Font (px-Padding).
+    if (best === null && autoPres.length) {
       section.style.setProperty("--slides-body-scale", String(SLIDE_FIT_MIN));
       autoPres.sort((a, b) => b.offsetHeight - a.offsetHeight);
       for (const p of autoPres) {
-        const over = body.scrollHeight - avail;
-        if (over <= 0.5) break;
-        p.style.setProperty("max-height", Math.max(p.offsetHeight - over, 60) + "px", "important");
+        for (let i = 0; i < 4; i++) {
+          const over = body.scrollHeight - avail;
+          if (over <= 0.5) break;
+          const h = p.offsetHeight;
+          const fs = parseFloat(getComputedStyle(p).fontSize) * Math.max(h - over, 1) / h;
+          p.style.setProperty("font-size", Math.floor(fs * 100) / 100 + "px", "important");
+        }
       }
     }
   } finally {
