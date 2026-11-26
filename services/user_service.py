@@ -32,6 +32,7 @@ from database.models import (
     Feedback,
     ForumChannelReadState,
     ForumMessage,
+    HandwritingConversion,
     HintExchange,
     ImageSpec,
     LLMDebugEntry,
@@ -49,6 +50,7 @@ from database.models import (
     ScriptQuestion,
     ScriptQuestionResponse,
     Submission,
+    TaskDraft,
     User,
     UserCourse,
     WorkspaceRun,
@@ -125,6 +127,9 @@ def soft_delete_user(session: Session, user: User) -> str:
         select(WorkspaceRun).where(WorkspaceRun.student_id == user_id)
     ).all():
         session.delete(run)
+    # Handschrift-Protokoll (FK auf eigene Einreichungen), Entwürfe
+    session.exec(delete(HandwritingConversion).where(HandwritingConversion.user_id == user_id))
+    session.exec(delete(TaskDraft).where(TaskDraft.user_id == user_id))
     session.flush()
 
     # 6. Eigene Einreichungen (inkl. Feedback + Snapshot-Ordner auf Disc)
@@ -221,7 +226,7 @@ def soft_delete_user(session: Session, user: User) -> str:
     user.deleted_at = datetime.now()
     user.username = f"geloescht_{user_id}"
     user.name = "Gelöschter Account"
-    user.email = None
+    user.email = ""  # Spalte ist in Bestands-DBs NOT NULL (Modell: Optional)
     user.password_hash = None
     user.ldap_dn = None
     user.avatar = None
