@@ -493,7 +493,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-evenly;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.75rem 1rem;
 }
 
@@ -510,7 +510,12 @@
   max-width: 100%;
 }
 
+/* Caption bestimmt die Item-Breite NICHT mit (width:0 → zählt nicht in die
+   Intrinsic-Breite), sondern bricht auf Medienbreite um — sonst schieben
+   lange Teil-Captions die Subfiguren untereinander. */
 .aicampus-subfig-item figcaption {
+  width: 0;
+  min-width: 100%;
   margin-top: 0.35rem;
   font-size: 0.875rem;
   color: #6b7280;
