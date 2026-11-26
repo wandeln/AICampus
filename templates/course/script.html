@@ -1004,7 +1004,7 @@
     // verschachtelte Anker sind ungültig): xrefTextHtml zeigt dieselbe
     // Anzeige wie im Dokument (Gl. N / Abb. N / Kap. N / Lock-Marker / ❓).
     const capCtx = {
-      refMap, citedRefs: null,
+      refMap, citedRefs: null, plainLinks: true,
       hrefFor: (label) => '#ref-' + label,
       xrefFor: (kind, label) => xrefTextHtml(kind, label, refMap.labels, refMap.hiddenLabels),
     };
@@ -1091,7 +1091,7 @@
       for (const c of codeList) {
         const crow = document.createElement('div');
         crow.className = 'py-0.5 text-sm';
-        crow.appendChild(tocCaptionLink('#code:' + encodeURIComponent(c.label), 'Code ' + c.num, c.caption, 'text-gray-500 hover:text-blue-600 hover:underline'));
+        crow.appendChild(tocCaptionLink('#code:' + encodeURIComponent(c.label), 'Code ' + c.num, c.caption, 'text-gray-500 hover:text-blue-600 hover:underline', { plainLinks: true }));
         body.appendChild(crow);
       }
     }
@@ -1109,7 +1109,7 @@
       for (const t of tabList) {
         const trow = document.createElement('div');
         trow.className = 'py-0.5 text-sm';
-        trow.appendChild(tocCaptionLink('#tab:' + encodeURIComponent(t.label), 'Tab. ' + t.num, t.caption, 'text-gray-500 hover:text-blue-600 hover:underline'));
+        trow.appendChild(tocCaptionLink('#tab:' + encodeURIComponent(t.label), 'Tab. ' + t.num, t.caption, 'text-gray-500 hover:text-blue-600 hover:underline', { plainLinks: true }));
         body.appendChild(trow);
       }
     }

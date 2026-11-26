@@ -60,7 +60,8 @@ MARKDOWN_MANUAL = """\
   a), b), c), … versehen; gelabelte Inners sind per @fig:label referenzierbar → „Abb. N a)“
   (a/b/… = Position im Komplex), das äußere {#fig:label} nach dem schließenden ) ist in dem Fall optional):
   ![Gesamt-Caption](![Caption 1](/media/…){height=300}{#fig:teil1} ![Caption 2](/media/…){height=300}){#fig:label}
-- Captions (Abbildung/Code/Tabelle) dürfen inline-Math ($...$) enthalten; auch in Code-Blöcken
+- Captions (Abbildung/Code/Tabelle/Box) dürfen inline-Math ($...$) und Inline-Markdown enthalten
+  (**fett**, *kursiv*, `code`, ~~durchgestrichen~~, Links [Text](URL) z. B. für Bildquellen); auch in Code-Blöcken
   (z. B. Pseudo-Code) werden $...$-Paare als Formel gerendert. Abbildungs-Captions (Alt-Text) dürfen
   zusätzlich Zitationen @cite:key / @citet:key / @citep:key enthalten (werden wie im Fließtext gerendert).
 - Labels (snake_case, klein, eindeutig im gesamten Kurs):

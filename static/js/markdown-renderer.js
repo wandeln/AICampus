@@ -1322,7 +1322,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
         headTitle = escapeHtml(info.title);
       }
       if (caption !== null && caption.trim() !== '') {
-        headTitle += ': ' + renderCaptionMath(caption.trim());
+        headTitle += ': ' + renderCaptionRef(caption.trim());
       }
       // Titel (Text + Nummer + ggf. inline-Mathe/Links) als EIN Span: der
       // Kopf ist display:flex — ohne Wrapper wären Text und Formel separate
@@ -1998,7 +1998,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
       }
       const capParts = [];
       if (numHtml) capParts.push(numHtml);
-      if (codeCaption) capParts.push(renderCaptionMath(codeCaption));
+      if (codeCaption) capParts.push(renderCaptionRef(codeCaption));
       const idAttr = codeLabel !== null ? ` id="code:${codeLabel}"` : '';
       blockHtml = `<figure class="aicampus-code-figure"${idAttr}>${blockHtml}` +
         `<figcaption>${capParts.join(': ')}</figcaption></figure>`;
@@ -2042,7 +2042,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const zoomAttr = t.zoom != null ? ` style="--tab-zoom: ${t.zoom}"` : '';
     const figHtml =
       `<figure id="tab:${t.label}" class="aicampus-table-figure"${zoomAttr}>${tableHtml}` +
-      `<figcaption>${numHtml}${t.caption ? `: ${renderCaptionMath(t.caption)}` : ''}</figcaption></figure>`;
+      `<figcaption>${numHtml}${t.caption ? `: ${renderCaptionRef(t.caption)}` : ''}</figcaption></figure>`;
     html = html.replace(`%%TAB_${idx}%%`, figHtml.replace(/\$/g, '$$$$'));
   });
 
@@ -2766,7 +2766,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
         }
         const capParts = [];
         if (numHtml) capParts.push(numHtml);
-        if (b.caption) capParts.push(renderCaptionMath(b.caption));
+        if (b.caption) capParts.push(renderCaptionRef(b.caption));
         const idAttr = b.label !== null ? ` id="code:${b.label}"` : '';
         blockHtml = `<figure class="aicampus-code-figure"${idAttr}>${blockHtml}` +
           `<figcaption>${capParts.join(': ')}</figcaption></figure>`;
@@ -3520,42 +3520,57 @@ function renderCaptionMath(text) {
   return out + escapeHtml(text.slice(last));
 }
 
-// Caption-Text rendern: inline-Math ($...$) + Zitationen (@cite / @citet /
-// @citep) + Querverweise (@fig:/@eq:/@code:/@box:/@tab:/@sec: — und das
-// Legacy-Alias @kap:), alles wie im Fließtext (Auflösungsreihenfolge s.
-// resolveXrefHtml in renderMarkdown). Box-/Code-/Tabellen-Captions bleiben
-// Math-only (dort kein ctx → keine Refs).
+// Caption-Text rendern (ALLE Captions: Figur/Code/Tabelle/Box + TOC):
+// Inline-Markdown (`code`, $…$-Math, [Text](URL), **fett**, *kursiv* /
+// _kursiv_, ~~durchgestrichen~~) + mit ctx zusätzlich Zitationen (@cite /
+// @citet / @citep) und Querverweise (@fig:/@eq:/@code:/@box:/@tab:/@sec:
+// — und das Legacy-Alias @kap:), wie im Fließtext (s. resolveXrefHtml).
+// Code/Math/Links/Refs werden zuerst durch Platzhalter ersetzt, damit die
+// Emphasis-Regexe weder KaTeX-HTML noch URLs anfassen (und *a $x$ b* geht).
 // ctx = captionCtx aus renderMarkdown: { refMap, citedRefs, hrefFor,
-// xrefFor }; null/undefined → Math-only wie renderCaptionMath. Zitierte
-// Quellen landen in ctx.citedRefs → Quellenverzeichnis (bzw. auto-Quellen-
-// Folie in Slides, die den rohen Markdown-Alt-Text selbst scannt).
+// xrefFor, plainLinks }; ohne ctx keine Refs (Box-/Code-/Tabellen-
+// Captions). Zitierte Quellen landen in ctx.citedRefs → Quellenverzeichnis
+// (bzw. auto-Quellen-Folie in Slides, die den rohen Alt-Text selbst scannt).
 // xrefFor(kind, label) rendert den Xref-HTML; fehlt es, bleibt der Token
-// als escaped Text stehen.
+// als escaped Text stehen. Links: nur http(s)/mailto/relativ; mit
+// ctx.plainLinks (TOC-Zeilen sind selbst ein <a>) nur der Text — analog zu
+// den Xrefs (xrefTextHtml).
 function renderCaptionRef(text, ctx) {
   if (text == null) return '';
   text = String(text);
-  if (!ctx) return renderCaptionMath(text);
-  const refs = (ctx.refMap && ctx.refMap.references) || {};
-  const re = /@(citep|citet|cite|fig|eq|code|box|tab|sec|kap):([\p{L}0-9_-]+)/gu;
-  let out = '';
-  let last = 0;
-  let m;
-  while ((m = re.exec(text)) !== null) {
-    out += renderCaptionMath(text.slice(last, m.index));
-    const kind = m[1];
-    const label = m[2];
-    if (kind === 'cite' || kind === 'citet' || kind === 'citep') {
-      const r = refs[label];
-      if (r && ctx.citedRefs) ctx.citedRefs.push(r);
-      out += _citeHtml(kind, label, r, ctx.hrefFor ? ctx.hrefFor(label) : '#', '');
-    } else if (typeof ctx.xrefFor === 'function') {
-      out += ctx.xrefFor(kind, label);
-    } else {
-      out += escapeHtml('@' + kind + ':' + label);
-    }
-    last = m.index + m[0].length;
+  const parts = [];
+  const ph = (html) => '\u0000' + (parts.push(html) - 1) + '\u0000';
+  const restore = (str) => str.replace(/\u0000(\d+)\u0000/g, (_, i) => restore(parts[+i]));
+  const md = (str) => _captionInlineMd(escapeHtml(str));
+  const refs = (ctx && ctx.refMap && ctx.refMap.references) || {};
+  text = text
+    .replace(/`([^`\n]+)`/g, (_, c) => ph(`<code>${escapeHtml(c)}</code>`))
+    .replace(/\$([^$\n]+?)\$/g, (_, l) => ph(renderLatexInline(l.trim())))
+    .replace(/\[([^\[\]\n]+)\]\(([^()\s]+)\)/g, (_, lt, href) =>
+      ph(!(ctx && ctx.plainLinks) && /^(https?:|mailto:|\/|#)/i.test(href)
+        ? `<a href="${escapeHtml(href)}">${md(lt)}</a>`
+        : md(lt)));
+  if (ctx) {
+    text = text.replace(/@(citep|citet|cite|fig|eq|code|box|tab|sec|kap):([\p{L}0-9_-]+)/gu, (all, kind, label) => {
+      if (kind === 'cite' || kind === 'citet' || kind === 'citep') {
+        const r = refs[label];
+        if (r && ctx.citedRefs) ctx.citedRefs.push(r);
+        return ph(_citeHtml(kind, label, r, ctx.hrefFor ? ctx.hrefFor(label) : '#', ''));
+      }
+      return ph(typeof ctx.xrefFor === 'function' ? ctx.xrefFor(kind, label) : escapeHtml(all));
+    });
   }
-  return out + renderCaptionMath(text.slice(last));
+  return restore(md(text));
+}
+
+// Emphasis auf bereits HTML-escaptem Caption-Text (s. renderCaptionRef).
+// _kursiv_ nur an Wortgrenzen (snake_case bleibt literal).
+function _captionInlineMd(s) {
+  return s
+    .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<strong>$1</strong>')
+    .replace(/~~(?=\S)(.+?)(?<=\S)~~/g, '<del>$1</del>')
+    .replace(/\*(?=\S)([^*]+?)(?<=\S)\*/g, '<em>$1</em>')
+    .replace(/(^|[^\p{L}0-9_])_(?=\S)([^_]+?)(?<=\S)_(?![\p{L}0-9_])/gu, '$1<em>$2</em>');
 }
 
 // Xref als TEXT (ohne Link) gegen die globale Ref-Map auflösen — für

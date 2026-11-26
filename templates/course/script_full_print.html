@@ -44,7 +44,7 @@
       if (refMap && refMap.chapters) {
         const toc = el('div', 'sfp-toc');
         sprContent.appendChild(toc);
-        const ctx = { refMap, citedRefs: null, hrefFor: (l) => '#ref-' + l,
+        const ctx = { refMap, citedRefs: null, plainLinks: true, hrefFor: (l) => '#ref-' + l,
           xrefFor: (k, l) => xrefTextHtml(k, l, refMap.labels, refMap.hiddenLabels) };
         const link = (href, prefix, title, cls, pad) => {
           const d = el('div', cls);
