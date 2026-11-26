@@ -953,6 +953,17 @@ async def login_page(request: Request):
     return templates.TemplateResponse("login.html", {"request": request, "next_url": next_url})
 
 
+def _oidc_login_ctx() -> dict:
+    """Login-Button-Infos für login.html (Jinja-Global, auch bei Fehler-Rendern)."""
+    from services import oidc_service
+    with Session(engine) as s:
+        cfg = oidc_service.get_config(s)
+    return {"enabled": cfg["enabled"], "label": cfg.get("label", "")}
+
+
+templates.env.globals["oidc_login"] = _oidc_login_ctx
+
+
 @app.get("/about")
 async def about_page(request: Request, session: Session = Depends(get_session)):
     """Öffentliche About-Seite — Pitch für Dozierende, Verwaltung & Studierende.
@@ -1226,6 +1237,89 @@ async def login_submit(
     response = RedirectResponse(url=redirect_to, status_code=303)
     from services.auth_service import set_auth_cookie
     set_auth_cookie(response, token)
+    return response
+
+
+# ─── OIDC (Shibboleth) ─────────────────────────────────────────────
+_OIDC_FLOW_COOKIE = "oidc_flow"
+
+
+def _safe_next(next_url: str) -> str:
+    """Nur relative Ziele (kein Open Redirect, auch nicht //host)."""
+    return next_url if next_url.startswith("/") and not next_url.startswith("//") else "/"
+
+
+def _login_error(request: Request, msg: str, status: int = 400):
+    return templates.TemplateResponse(
+        "login.html", {"request": request, "error": msg}, status_code=status)
+
+
+@app.get("/auth/oidc/login")
+async def oidc_login(request: Request, session: Session = Depends(get_session)):
+    """Startet den OIDC-Login (Redirect zum Identity-Provider)."""
+    import jwt as pyjwt
+    from services import oidc_service
+    from services.auth_service import SECRET_KEY, ALGORITHM
+    from services.auth_service import DEBUG as _AUTH_DEBUG
+
+    cfg = oidc_service.get_config(session)
+    if not cfg["enabled"]:
+        return _login_error(request, "Login mit Uni-ID ist nicht aktiviert.", 404)
+    try:
+        meta = await oidc_service.discover(cfg["discovery_url"])
+    except Exception as e:
+        logger.warning("[OIDC] Discovery fehlgeschlagen: %s", e)
+        return _login_error(request, "Identity-Provider derzeit nicht erreichbar.", 502)
+
+    flow = oidc_service.new_flow()
+    flow["next"] = _safe_next(request.query_params.get("next", ""))
+    redirect_uri = _public_base_url(request).rstrip("/") + oidc_service.CALLBACK_PATH
+    response = RedirectResponse(
+        oidc_service.authorization_url(meta, cfg, flow, redirect_uri), status_code=302)
+    # Flow-Daten signiert im Cookie (10 min) — kein Server-State nötig
+    flow["exp"] = int(datetime.now().timestamp()) + 600
+    response.set_cookie(
+        _OIDC_FLOW_COOKIE, pyjwt.encode({**flow, "typ": "oidc_flow"}, SECRET_KEY, algorithm=ALGORITHM),
+        max_age=600, httponly=True, secure=not _AUTH_DEBUG, samesite="lax", path="/auth/oidc",
+    )
+    return response
+
+
+@app.get("/auth/oidc/callback")
+async def oidc_callback(request: Request, session: Session = Depends(get_session)):
+    """Rückkehr vom Identity-Provider: Code tauschen, User anlegen/finden, einloggen."""
+    import jwt as pyjwt
+    from services import oidc_service
+    from services.auth_service import SECRET_KEY, ALGORITHM, create_access_token, set_auth_cookie
+
+    params = request.query_params
+    if params.get("error"):
+        logger.info("[OIDC] IdP-Fehler: %s %s", params.get("error"), params.get("error_description"))
+        return _login_error(request, "Anmeldung mit Uni-ID abgebrochen.")
+    try:
+        flow = pyjwt.decode(request.cookies.get(_OIDC_FLOW_COOKIE, ""), SECRET_KEY, algorithms=[ALGORITHM])
+        if flow.get("typ") != "oidc_flow" or flow.get("state") != params.get("state"):
+            raise ValueError("state")
+    except Exception:
+        return _login_error(request, "Anmeldung abgelaufen — bitte erneut versuchen.")
+
+    cfg = oidc_service.get_config(session)
+    if not cfg["enabled"]:
+        return _login_error(request, "Login mit Uni-ID ist nicht aktiviert.", 404)
+    redirect_uri = _public_base_url(request).rstrip("/") + oidc_service.CALLBACK_PATH
+    try:
+        meta = await oidc_service.discover(cfg["discovery_url"])
+        claims = await oidc_service.exchange_code(meta, cfg, flow, params.get("code", ""), redirect_uri)
+        user = oidc_service.get_or_create_user(session, cfg, claims)
+    except oidc_service.OIDCError as e:
+        return _login_error(request, str(e), 403)
+    except Exception as e:
+        logger.exception("[OIDC] Callback fehlgeschlagen: %s", e)
+        return _login_error(request, "Anmeldung mit Uni-ID fehlgeschlagen.", 502)
+
+    response = RedirectResponse(_safe_next(flow.get("next", "")), status_code=303)
+    set_auth_cookie(response, create_access_token({"sub": user.id, "username": user.username}))
+    response.delete_cookie(_OIDC_FLOW_COOKIE, path="/auth/oidc")
     return response
 
 

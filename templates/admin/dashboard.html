@@ -21,6 +21,9 @@
       <button onclick="showSection('ldap')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="ldap">
         🔐 LDAP-Einrichtung
       </button>
+      <button onclick="showSection('oidc')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="oidc">
+        🎓 OIDC-Einrichtung (Shibboleth)
+      </button>
       <button onclick="showSection('llm')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="llm">
         🤖 LLM-Konfiguration
       </button>
@@ -721,6 +724,52 @@
           </div>
       </div>
 
+      <!-- ═══ OIDC (Shibboleth) ═══ -->
+      <div id="section-oidc" class="admin-section hidden">
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">OIDC-Einrichtung (Shibboleth)</h2>
+        <div class="card space-y-3">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="setting-oidc-enabled" class="w-4 h-4 text-blue-600">
+            <span class="text-sm font-medium text-gray-700">Login per OIDC aktivieren (Button auf der Login-Seite)</span>
+          </label>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Redirect-URI (beim Identity-Provider eintragen lassen)</label>
+            <input type="text" id="oidc-redirect-uri" readonly onclick="this.select()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono bg-gray-50">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Discovery-URL</label>
+            <input type="text" id="setting-oidc-discovery" placeholder="https://idp.uni-bonn.de/.well-known/openid-configuration" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Client-ID</label>
+            <input type="text" id="setting-oidc-client-id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Client-Secret</label>
+            <input type="password" id="setting-oidc-secret" autocomplete="new-password" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <p class="text-xs text-gray-400 mt-0.5" id="oidc-secret-hint">Leer lassen, um das bestehende Secret zu behalten.</p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Scopes (optional)</label>
+            <input type="text" id="setting-oidc-scopes" placeholder="openid profile email" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Erlaubte Affiliations (optional)</label>
+            <input type="text" id="setting-oidc-affiliations" placeholder="student, employee, faculty" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
+            <p class="text-xs text-gray-400 mt-0.5">Kommagetrennt (eduPersonAffiliation). Leer = alle Accounts des IdP dürfen sich anmelden.</p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Button-Beschriftung (optional)</label>
+            <input type="text" id="setting-oidc-label" placeholder="Mit Uni-ID anmelden" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+          </div>
+          <div class="flex gap-3">
+            <button onclick="testOidc()" id="oidc-test-btn" class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition">🧪 Discovery testen</button>
+            <button onclick="saveOidcSettings()" class="text-sm bg-green-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 transition">💾 OIDC-Einstellungen speichern</button>
+          </div>
+          <div id="oidc-test-result" class="hidden text-sm p-2 rounded-lg"></div>
+        </div>
+      </div>
+
       <!-- ═══ COMPUTE / WORKSPACE ═══ -->
       <div id="section-compute" class="admin-section hidden">
         <h2 class="text-xl font-semibold text-gray-800 mb-4">Compute / Workspace</h2>
@@ -916,7 +965,7 @@
 
     // Beim Aufruf der Settings-Sektionen (früher „Systemeinstellungen“):
     // Settings vom Server laden (betrifft LLM, LDAP + Compute gemeinsam)
-    if (section === 'llm' || section === 'ldap' || section === 'compute') loadSettings();
+    if (section === 'llm' || section === 'ldap' || section === 'oidc' || section === 'compute') loadSettings();
     // Beim Aufruf des Compute-Bereichs: Engine-Status aktualisieren
     if (section === 'compute') refreshEngineStatus();
     // Beim Aufruf des LLM-Debug-Logs: Log vom Server laden
@@ -1207,6 +1256,17 @@
       document.getElementById('setting-ldap-bind').value = data.ldap_bind_dn || '';
       document.getElementById('setting-ldap-search-filter').value = data.ldap_user_search || '(sAMAccountName={username})';
       // Password-Feld NICHT befuellen (Sicherheit)
+
+      // OIDC-Fields befuellen (Secret NICHT)
+      document.getElementById('setting-oidc-enabled').checked = data.use_oidc || false;
+      document.getElementById('setting-oidc-discovery').value = data.oidc_discovery_url || '';
+      document.getElementById('setting-oidc-client-id').value = data.oidc_client_id || '';
+      document.getElementById('setting-oidc-secret').value = '';
+      document.getElementById('setting-oidc-secret').placeholder = data.oidc_secret_set ? '•••••• (gesetzt)' : 'noch nicht gesetzt';
+      document.getElementById('setting-oidc-scopes').value = data.oidc_scopes || '';
+      document.getElementById('setting-oidc-affiliations').value = data.oidc_allowed_affiliations || '';
+      document.getElementById('setting-oidc-label').value = data.oidc_button_label || '';
+      document.getElementById('oidc-redirect-uri').value = location.origin + '/auth/oidc/callback';
 
       // LDAP-Felder ein/ausblenden
       document.getElementById('ldap-fields').classList.toggle('hidden', !data.use_ldap);
@@ -1862,6 +1922,70 @@
       showToast('LDAP-Einstellungen gespeichert!', 'success');
     } catch (err) {
       showToast(`Fehler: ${err.message}`, 'error');
+    }
+  }
+
+  // ─── OIDC Settings ───────────────────────────────────────────
+  async function saveOidcSettings() {
+    const val = id => document.getElementById(id).value.trim();
+    const settings = {
+      use_oidc: document.getElementById('setting-oidc-enabled').checked,
+      oidc_discovery_url: val('setting-oidc-discovery'),
+      oidc_client_id: val('setting-oidc-client-id'),
+      oidc_scopes: val('setting-oidc-scopes'),
+      oidc_allowed_affiliations: val('setting-oidc-affiliations'),
+      oidc_button_label: val('setting-oidc-label'),
+    };
+    if (settings.use_oidc && (!settings.oidc_discovery_url || !settings.oidc_client_id)) {
+      showToast('Zum Aktivieren Discovery-URL und Client-ID angeben.', 'error');
+      return;
+    }
+    const secret = val('setting-oidc-secret');
+    if (secret) settings.oidc_client_secret = secret;
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings), credentials: 'same-origin',
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        showToast(data.detail || 'Fehler beim Speichern.', 'error');
+        return;
+      }
+      showToast('OIDC-Einstellungen gespeichert!', 'success');
+      loadSettings();
+    } catch (err) {
+      showToast(`Fehler: ${err.message}`, 'error');
+    }
+  }
+
+  async function testOidc() {
+    const result = document.getElementById('oidc-test-result');
+    const btn = document.getElementById('oidc-test-btn');
+    result.className = 'text-sm p-2 rounded-lg bg-blue-50 text-blue-600';
+    result.textContent = '⏳ Discovery wird abgerufen...';
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/admin/oidc/test', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ discovery_url: document.getElementById('setting-oidc-discovery').value.trim() }),
+        credentials: 'same-origin',
+      });
+      const data = await res.json();
+      if (data.success) {
+        result.className = 'text-sm p-2 rounded-lg bg-green-50 text-green-700 break-words';
+        result.textContent = `✅ ${data.detail}` +
+          (data.scopes.length ? ` · Scopes: ${data.scopes.join(', ')}` : '') +
+          (data.claims.length ? ` · Claims: ${data.claims.join(', ')}` : '');
+      } else {
+        result.className = 'text-sm p-2 rounded-lg bg-red-50 text-red-700';
+        result.textContent = `❌ ${data.error || 'Fehler'}`;
+      }
+    } catch (err) {
+      result.className = 'text-sm p-2 rounded-lg bg-red-50 text-red-700';
+      result.textContent = `❌ ${err.message}`;
+    } finally {
+      btn.disabled = false;
     }
   }
 

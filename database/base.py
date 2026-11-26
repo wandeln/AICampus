@@ -139,6 +139,14 @@ def migrate_schema():
             "llm_image_api_url": "VARCHAR",
             "llm_image_api_key": "VARCHAR",
             "llm_image_model": "VARCHAR",
+            # OIDC (Shibboleth-Login)
+            "use_oidc": "BOOLEAN DEFAULT 0",
+            "oidc_discovery_url": "VARCHAR",
+            "oidc_client_id": "VARCHAR",
+            "oidc_client_secret": "VARCHAR",
+            "oidc_scopes": "VARCHAR",
+            "oidc_allowed_affiliations": "VARCHAR",
+            "oidc_button_label": "VARCHAR",
             # Compute/Workspaces (per-Student-Docker-Container)
             "compute_enabled": "BOOLEAN DEFAULT 0",
             "compute_agents": "VARCHAR",  # JSON-Liste [{name,url,key,gpu}]

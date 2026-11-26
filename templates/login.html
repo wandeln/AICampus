@@ -54,6 +54,18 @@
         </button>
       </form>
 
+      {% set oidc = oidc_login() %}
+      {% if oidc.enabled %}
+      <!-- Login über Shibboleth (OIDC) — eigener Weg, unabhängig vom Passwort-Login -->
+      <div class="flex items-center gap-3 my-4 text-xs text-gray-400">
+        <div class="flex-1 border-t border-gray-200"></div>oder<div class="flex-1 border-t border-gray-200"></div>
+      </div>
+      <a href="/auth/oidc/login{% if next_url is defined and next_url %}?next={{ next_url | urlencode }}{% endif %}"
+         class="block w-full text-center border border-blue-600 text-blue-700 py-2 rounded-lg hover:bg-blue-50 transition font-medium">
+        🎓 {{ oidc.label }}
+      </a>
+      {% endif %}
+
       <!-- Fehlermeldung (vom Server gerendert) -->
       {% if error is defined and error %}
       <div class="mt-4 bg-red-50 border border-red-200 rounded-lg px-4 py-2 text-red-700 text-sm text-center">

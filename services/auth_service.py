@@ -186,7 +186,15 @@ async def authenticate_user(
             logger.warning(f"[Auth] User '{username}' nicht in DB gefunden.")
             return None
 
-    # 2. Auth-Modus waehlen
+    # 2. Reine SSO-Konten (OIDC, ohne Passwort/LDAP-DN): kein Passwort-Login —
+    #    sonst könnte ein gleichnamiger LDAP-Account das Konto übernehmen.
+    if not user.password_hash and not user.ldap_dn:
+        from services.oidc_service import has_identity
+        if has_identity(session, user.id):
+            logger.warning(f"[Auth] Passwort-Login für SSO-Konto '{username}' abgelehnt.")
+            return None
+
+    # 3. Auth-Modus waehlen
     if use_ldap and not user.password_hash:
         # LDAP-User (kein DB-Password) -> nur LDAP
         user_dn = try_ldap_auth(

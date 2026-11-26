@@ -478,6 +478,14 @@ async def get_global_settings(
         "ldap_base_dn": gs.ldap_base_dn,
         "ldap_bind_dn": gs.ldap_bind_dn,
         "ldap_user_search": gs.ldap_user_search,
+        # OIDC (Secret wird nicht ausgegeben, nur ob gesetzt)
+        "use_oidc": bool(gs.use_oidc),
+        "oidc_discovery_url": gs.oidc_discovery_url,
+        "oidc_client_id": gs.oidc_client_id,
+        "oidc_secret_set": bool(gs.oidc_client_secret),
+        "oidc_scopes": gs.oidc_scopes,
+        "oidc_allowed_affiliations": gs.oidc_allowed_affiliations,
+        "oidc_button_label": gs.oidc_button_label,
         # Compute/Workspace
         "compute_enabled": bool(gs.compute_enabled),
         "compute_agents": gs.compute_agents or "",
@@ -503,7 +511,8 @@ async def update_global_settings(
     # Nur nicht-None und nicht-leere Werte updaten
     update_data = data.model_dump(exclude_none=True)
     # Empty string fuer ldap_bindpw ausschliessen (bestehendes PW beibehalten)
-    update_data = {k: v for k, v in update_data.items() if not (k == "ldap_bind_pw" and v == "")}
+    update_data = {k: v for k, v in update_data.items()
+                   if not (k in ("ldap_bind_pw", "oidc_client_secret") and v == "")}
     for key, value in update_data.items():
         setattr(gs, key, value)
 
@@ -888,6 +897,33 @@ async def llm_debug_entry_detail(
     if entry is None:
         raise HTTPException(404, "Eintrag nicht gefunden (ggf. älter als 7 Tage oder purged).")
     return entry
+
+
+class OidcTestRequest(BaseModel):
+    discovery_url: Optional[str] = None
+
+
+@router.post("/oidc/test")
+async def test_oidc(
+    data: OidcTestRequest,
+    session: Session = Depends(get_session),
+    current_user: User = Depends(require_global_admin()),
+):
+    """Prüft die Discovery-URL (Provider-Metadaten abrufbar + vollständig)."""
+    from services import oidc_service
+    url = (data.discovery_url or "").strip() or oidc_service.get_config(session).get("discovery_url", "")
+    if not url:
+        return {"success": False, "error": "Discovery-URL fehlt."}
+    try:
+        meta = await oidc_service.discover(url, force=True)
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+    return {
+        "success": True,
+        "detail": f"Issuer: {meta['issuer']}",
+        "scopes": meta.get("scopes_supported") or [],
+        "claims": meta.get("claims_supported") or [],
+    }
 
 
 class LdapTestRequest(BaseModel):

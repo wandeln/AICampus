@@ -53,6 +53,7 @@ from database.models import (
     TaskDraft,
     User,
     UserCourse,
+    UserIdentity,
     WorkspaceRun,
 )
 from services import import_service, media_service
@@ -127,9 +128,10 @@ def soft_delete_user(session: Session, user: User) -> str:
         select(WorkspaceRun).where(WorkspaceRun.student_id == user_id)
     ).all():
         session.delete(run)
-    # Handschrift-Protokoll (FK auf eigene Einreichungen), Entwürfe
+    # Handschrift-Protokoll (FK auf eigene Einreichungen), Entwürfe, Login-Identitäten
     session.exec(delete(HandwritingConversion).where(HandwritingConversion.user_id == user_id))
     session.exec(delete(TaskDraft).where(TaskDraft.user_id == user_id))
+    session.exec(delete(UserIdentity).where(UserIdentity.user_id == user_id))
     session.flush()
 
     # 6. Eigene Einreichungen (inkl. Feedback + Snapshot-Ordner auf Disc)

@@ -95,6 +95,24 @@ class User(UserBase, table=True):
     feedback_given: List["Feedback"] = Relationship(back_populates="giver")
 
 
+class UserIdentity(SQLModel, table=True):
+    """Externe Login-Identität (z.B. OIDC/Shibboleth) → AICampus-User.
+
+    Zuordnung NUR über (provider, subject), nie über den Username — Uni-ID und
+    LDAP-/AICampus-Namen können kollidieren, ohne dieselbe Person zu sein.
+    Mehrere Identitäten pro User möglich (später: Konto-Verknüpfung, SAML).
+    """
+
+    __tablename__ = "user_identities"
+    __table_args__ = (UniqueConstraint("provider", "subject", name="uq_identity_provider_subject"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    provider: str = Field(max_length=255)     # Issuer-URL des IdP (OIDC "iss")
+    subject: str = Field(max_length=255)      # stabiler "sub"-Claim des IdP
+    created_at: datetime = Field(default_factory=datetime.now)
+
+
 class AvatarHistoryEntry(SQLModel, table=True):
     """Version eines Profilbilds (Verlauf) — erlaubt, Änderungen rückgängig zu machen.
 
@@ -904,6 +922,14 @@ class GlobalSettings(SQLModel, table=True):
     ldap_bind_dn: Optional[str] = None
     ldap_bind_pw: Optional[str] = None
     ldap_user_search: Optional[str] = None
+    # OIDC (Shibboleth der Uni via OpenID Connect) — Login-Button auf /login
+    use_oidc: bool = Field(default=False)
+    oidc_discovery_url: Optional[str] = None   # …/.well-known/openid-configuration
+    oidc_client_id: Optional[str] = None
+    oidc_client_secret: Optional[str] = None
+    oidc_scopes: Optional[str] = None          # leer = "openid profile email"
+    oidc_allowed_affiliations: Optional[str] = None  # kommagetrennt, leer = alle
+    oidc_button_label: Optional[str] = None    # leer = "Mit Uni-ID anmelden"
     # Compute/Workspaces: Anbindung an Compute-Agents (per-Student-Docker-Container)
     compute_enabled: bool = Field(default=False)
     # JSON-Liste: [{"name": ..., "url": ..., "key": ..., "gpu": true/false}]
@@ -930,6 +956,13 @@ class GlobalSettingsUpdate(SQLModel):
     ldap_bind_dn: Optional[str] = None
     ldap_bind_pw: Optional[str] = None
     ldap_user_search: Optional[str] = None
+    use_oidc: Optional[bool] = None
+    oidc_discovery_url: Optional[str] = None
+    oidc_client_id: Optional[str] = None
+    oidc_client_secret: Optional[str] = None
+    oidc_scopes: Optional[str] = None
+    oidc_allowed_affiliations: Optional[str] = None
+    oidc_button_label: Optional[str] = None
     compute_enabled: Optional[bool] = None
     compute_agents: Optional[str] = None
     compute_idle_timeout: Optional[int] = None
