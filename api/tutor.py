@@ -216,13 +216,23 @@ async def create_task(
     user, _ = user_and_course
     body = await request.json()
 
-    # Bestimme naechsten display_order-Wert (am Ende der Liste)
+    # Position: Default am Ende der Liste. after_task_id (Tutor-Liste mit
+    # aktivem Filter): direkt hinter dieser Aufgabe; 0 = ganz am Anfang.
     existing_tasks = session.exec(
         select(Task)
         .where(Task.course_id == course_id)
         .order_by(Task.display_order.desc())  # type: ignore[attr-defined]
     ).all()
     next_order = existing_tasks[0].display_order + 1 if existing_tasks else 0
+    # Unbekannte/fremde ID (z. B. inzwischen gelöscht) → Default (Ende).
+    after_id = str(body.get("after_task_id") or "")
+    after = next((t for t in existing_tasks if str(t.id) == after_id), None)
+    if after or (after_id == "0" and existing_tasks):
+        next_order = after.display_order + 1 if after else existing_tasks[-1].display_order
+        for other in existing_tasks:
+            if other.display_order >= next_order:
+                other.display_order += 1
+                session.add(other)
 
     model_solution = body.get("model_solution")
     # model_solution kann None sein (optional)

@@ -385,7 +385,8 @@
       const res = await fetch(`/api/courses/${courseId}/tasks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(p),
+        // ?after_task_id= (Tutor-Liste mit aktivem Filter): Einfüge-Position
+        body: JSON.stringify({ ...p, after_task_id: new URLSearchParams(location.search).get("after_task_id") ?? undefined }),
         credentials: "same-origin",
       });
       const data = await res.json().catch(() => ({}));

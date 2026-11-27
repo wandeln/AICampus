@@ -3,10 +3,6 @@
 {% block extra_head %}
 <!-- SortableJS (MIT) — Drag-and-Drop -->
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
-<style>
-  /* Drag-Handle bei aktivem Filter ausblenden (Reorder mit Teilliste wäre falsch) */
-  #task-list.filtering .cursor-grab { display: none; }
-</style>
 {% endblock %}
 
 {% block course_content %}
@@ -47,7 +43,6 @@
         </button>
       </div>
     </div>
-    <p id="filter-active-hint" class="hidden text-xs text-gray-500 mt-3">ℹ️ Mit aktivem Filter ist die Drag-and-Drop-Reihenfolge-Anpassung deaktiviert — Filter löschen zum Umordnen.</p>
   </div>
 
   {# Aufgabe-Liste + Empty-State (Markup zentral in
@@ -64,7 +59,7 @@
 
   <!-- Neue Aufgabe (zentriert unter der Liste) -->
   <div class="mt-6 sm:mt-6 text-center">
-    <a href="/courses/{{ course.id }}/tasks/new"
+    <a id="new-task-link" href="/courses/{{ course.id }}/tasks/new"
        class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition text-sm">
       ✏️ Neue Aufgabe
     </a>
@@ -193,10 +188,6 @@
       if (show) visibleCount++;
     }
     const active = isFilterActive();
-    // Drag & Drop nur ohne Filter (sonst würde nur die Teilliste umsortiert)
-    if (sortableInstance) sortableInstance.option('disabled', active);
-    taskListEl.classList.toggle('filtering', active);
-    document.getElementById('filter-active-hint').classList.toggle('hidden', !active);
     document.getElementById('filter-no-results').classList.toggle('hidden', !(active && visibleCount === 0));
     markActiveChallenge();
     // Für den nächsten Live-Reload merken
@@ -233,7 +224,19 @@
     initFilterToggle(document.getElementById('filter-toggle-btn'), document.getElementById('filter-panel'));
   });
 
-  // ─── Drag-and-Drop Reihenfolge (Filter deaktiviert sie per option('disabled')) ───
+  // ─── Drag-and-Drop Reihenfolge ───
+  // Mit aktivem Filter liegen ausgeblendete Zeilen dazwischen: die gezogene
+  // Aufgabe landet direkt hinter ihrer sichtbaren Vorgängerin (ganz oben:
+  // direkt vor der sichtbaren Nachfolgerin).
+  function isShown(el) { return el && !el.classList.contains('hidden'); }
+  function snapToVisibleNeighbor(item) {
+    let prev = item.previousElementSibling;
+    while (prev && !isShown(prev)) prev = prev.previousElementSibling;
+    if (prev) { prev.after(item); return; }
+    let next = item.nextElementSibling;
+    while (next && !isShown(next)) next = next.nextElementSibling;
+    if (next) next.before(item);
+  }
   function initSortable() {
     if (sortableInstance) { sortableInstance.destroy(); sortableInstance = null; }
     const taskList = document.getElementById('task-list');
@@ -245,7 +248,8 @@
       ghostClass: 'bg-blue-50',
       chosenClass: 'shadow-lg',
       dragClass: 'shadow-xl',
-      onEnd: async function() {
+      onEnd: async function(evt) {
+        snapToVisibleNeighbor(evt.item);
         const newOrder = [];
         taskList.querySelectorAll('[data-task-id]').forEach((row, idx) => {
           newOrder.push({
@@ -279,6 +283,15 @@
   }
 
   document.addEventListener('DOMContentLoaded', initSortable);
+
+  // Neue Aufgabe mit aktivem Filter: hinter der letzten gefilterten Aufgabe
+  // einfügen (keine Treffer → ganz am Anfang).
+  document.getElementById('new-task-link').addEventListener('click', (e) => {
+    if (!isFilterActive() || !taskListEl) return;
+    const shown = [...taskListEl.querySelectorAll('[data-task-id]')].filter(isShown);
+    const after = shown.length ? shown[shown.length - 1].dataset.taskId : '0';
+    e.currentTarget.href = '/courses/' + courseId + '/tasks/new?after_task_id=' + after;
+  });
 
   // ─── Quiet-Live-Update: Aufgabe geändert (Titel, Punkte, ...) →
   // servergerendertes List-Fragment einbinden, statt Page-Reload.
