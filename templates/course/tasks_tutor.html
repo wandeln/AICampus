@@ -491,12 +491,40 @@
      return parts.join(' · ');
    }
 
+   // Drag & Drop der Challenges (Reihenfolge = Anzeige auch bei Studenten)
+   Sortable.create(challengesListEl, {
+     handle: '[data-ch-drag]',
+     animation: 150,
+     ghostClass: 'bg-blue-50',
+     onEnd: async (evt) => {
+       if (evt.oldIndex === evt.newIndex) return;
+       const ids = [...challengesListEl.querySelectorAll('[data-ch-id]')].map(el => parseInt(el.dataset.chId));
+       const res = await fetch('/api/courses/' + courseId + '/challenges/reorder', {
+         method: 'PATCH',
+         credentials: 'same-origin',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify({ challenge_ids: ids }),
+       }).catch(() => null);
+       if (!res || !res.ok) {
+         const d = res ? await res.json().catch(() => ({})) : {};
+         showToast(d.detail || 'Fehler beim Verschieben.', 'error');
+         loadChallenges();
+         return;
+       }
+       showToast('Reihenfolge aktualisiert.', 'success');
+     },
+   });
+
    function challengeItem(ch) {
      const div = document.createElement('div');
      div.dataset.chId = ch.id;
      div.className = 'flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer border border-gray-200 bg-white hover:border-indigo-300 transition';
      const count = ch.matched_count || 0;
      div.innerHTML =
+       '<span data-ch-drag class="shrink-0 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none -ml-1" title="Ziehen zur Reihenfolge ändern">' +
+         '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">' +
+         '<circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/>' +
+         '<circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>' +
        '<span class="flex-1 min-w-0 truncate text-sm font-medium text-gray-800">' + escapeHtml(ch.name) + '</span>' +
        '<span class="hidden md:inline text-xs text-gray-400 truncate max-w-[35%]">' + escapeHtml(challengeFilterSummary(ch)) + '</span>' +
        '<span class="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full ' +
@@ -507,6 +535,7 @@
          '<button data-del class="text-red-500 hover:text-red-700 text-sm px-1.5 py-0.5 rounded hover:bg-red-100" title="Löschen">🗑️</button>' +
        '</span>';
      div.addEventListener('click', () => applyChallenge(ch));
+     div.querySelector('[data-ch-drag]').addEventListener('click', (e) => e.stopPropagation());
      div.querySelector('[data-edit]').addEventListener('click', (e) => {
        e.stopPropagation();
        openChallengeForm(ch);

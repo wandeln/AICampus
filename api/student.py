@@ -1200,7 +1200,7 @@ async def get_my_points(
     challenges = session.exec(
         select(Challenge)
         .where(Challenge.course_id == course_id)  # type: ignore[arg-type]
-        .order_by(Challenge.name.collate("NOCASE"))  # type: ignore[union-attr]
+        .order_by(Challenge.display_order, Challenge.name.collate("NOCASE"))  # type: ignore[union-attr]
     ).all()
     for ch in challenges:
         ch_tasks = [t for t in all_tasks if task_matches_challenge(t, ch.filter_text, ch.type_filter)]

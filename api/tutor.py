@@ -641,7 +641,7 @@ def list_challenges(
     challenges = session.exec(
         select(Challenge)
         .where(Challenge.course_id == course_id)  # type: ignore[arg-type]
-        .order_by(Challenge.name.collate("NOCASE"))  # type: ignore[union-attr]
+        .order_by(Challenge.display_order, Challenge.name.collate("NOCASE"))  # type: ignore[union-attr]
     ).all()
     all_tasks = _visible_course_tasks(session, course_id)
     return {"challenges": [_challenge_payload(c, all_tasks) for c in challenges]}
@@ -659,12 +659,38 @@ async def create_challenge(
     if not session.get(Course, course_id):
         raise HTTPException(404, "Kurs nicht gefunden.")
     data = _validate_challenge_payload(await request.json(), session, course_id)
-    ch = Challenge(course_id=course_id, **data)
+    last = session.exec(
+        select(Challenge.display_order)
+        .where(Challenge.course_id == course_id)  # type: ignore[arg-type]
+        .order_by(Challenge.display_order.desc())  # type: ignore[attr-defined]
+    ).first()
+    ch = Challenge(course_id=course_id, display_order=(last + 1) if last is not None else 0, **data)
     session.add(ch)
     session.commit()
     session.refresh(ch)
     notifications.push_content_updated(session, course_id, "challenge", ch.id)
     return {"message": "Challenge erstellt.", "challenge": _challenge_payload(ch, _visible_course_tasks(session, course_id))}
+
+
+@router.patch("/courses/{course_id}/challenges/reorder")
+async def reorder_challenges(
+    course_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
+):
+    """Reihenfolge der Challenges setzen (Body: {challenge_ids: [...]})."""
+    _, _ = user_and_course
+    ids = (await request.json()).get("challenge_ids") or []
+    for idx, cid in enumerate(ids):
+        ch = session.get(Challenge, cid)
+        if not ch or ch.course_id != course_id:
+            raise HTTPException(400, f"Challenge {cid} gehört nicht zu diesem Kurs.")
+        ch.display_order = idx
+        session.add(ch)
+    session.commit()
+    notifications.push_content_updated(session, course_id, "challenge", 0)
+    return {"message": "Challenge-Reihenfolge aktualisiert."}
 
 
 @router.patch("/courses/{course_id}/challenges/{challenge_id}")

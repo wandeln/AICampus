@@ -320,6 +320,7 @@ class Challenge(SQLModel, table=True):
     name: str = Field(max_length=100)
     filter_text: str = Field(default="")
     type_filter: str = Field(default="", max_length=100)
+    display_order: int = Field(default=0)  # Reihenfolge (Drag & Drop; Gleichstand → Name)
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
 
@@ -331,6 +332,7 @@ class ChallengeRead(SQLModel):
     name: str
     filter_text: str
     type_filter: str
+    display_order: int
     created_at: datetime
     updated_at: datetime
 
