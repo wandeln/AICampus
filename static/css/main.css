@@ -604,6 +604,14 @@
   text-decoration: underline !important;
 }
 
+/* Links IN Formeln (KaTeX-\href, z. B. @eq: im \underbrace-Subskript):
+   KaTeX legt unsichtbare, positionierte vlist-/pstrut-Spans über den Text,
+   die Klicks/Hover abfangen → Link nach oben holen. */
+.katex a {
+  position: relative;
+  z-index: 1;
+}
+
 .aicampus-xref-broken {
   color: #dc2626;
 }

@@ -2046,123 +2046,6 @@ async function renderMarkdown(text, targetElement, options = {}) {
     html = html.replace(`%%TAB_${idx}%%`, figHtml.replace(/\$/g, '$$$$'));
   });
 
-  // Xref-/Zitations-Tokens IN Formeln (@eq:/@cite:/@citet:/@citep:) →
-  // KaTeX-\href-Links (aufrecht, klickbar) — erst hier, im Restore, denn
-  // eqLabelNumbers/Ref-Maps sind zu Extraktionszeit (1g/1h) noch unvollständig
-  // (Vorwärtsreferenzen!). Auflösung spiegelt den Fließtext (6b): eq lokal
-  // (nur Skript) → Skript-Ref-Map → Slide-Ref-Map; Zitationen = kursweite
-  // Nummer + dieselbe href-Regel wie 6b. Zitierte Einträge landen zusätzlich
-  // in citedRefs (→ Quellenliste / auto-Quellen-Folie). IM MATH-MODUS wird
-  // das Link in \text{…} verpackt (gültiges aufrechtes Atom, auch in
-  // aligned/\frac); in KaTeX-Textmodi (\text/\mbox/\textrm/…) erbt das nackte
-  // \href die umgebende Schrift. Unbekannte Labels → Literal
-  // "? kind:label" (kein KaTeX-Error). refs = [{url, key?}] für
-  // _injectMathRefKeys (key = Zitations-Schlüssel → data-refkey).
-  const _mathXrefsToLatex = (latex) => {
-    const refs = [];
-    const out = latex.replace(
-      /@(eq|citep|citet|cite):([\p{L}0-9_-]+)/gu,
-      (m, kind, label, offset) => {
-        const cid = (refMap && refMap.courseId) || '';
-        const wrap = (s) => (_mathXrefInText(latex, offset) ? s : `\\text{${s}}`);
-        if (kind === 'eq') {
-          let url = null;
-          let text = null;
-          if (!slideMode && eqLabelNumbers[label]) {
-            url = '#eq:' + label;
-            text = 'Gl. ' + eqLabelNumbers[label];
-          } else {
-            const g = globalLabels['eq:' + label];
-            const sl = slidesLabels['eq:' + label];
-            if (g && g.kind === 'eq') {
-              url = '/courses/' + cid + '/script#eq:' + label;
-              text = 'Gl. ' + g.num;
-            } else if (sl && sl.kind === 'eq') {
-              const scid = (slidesRefMap && slidesRefMap.courseId) || cid;
-              url = `/courses/${scid}/slides/${sl.deckId}/present#/${sl.h}/${sl.v}`;
-              text = 'Gl. S' + sl.num;
-            }
-          }
-          if (url) {
-            refs.push({ url });
-            return wrap(`\\href{${url}}{${_texSafeText(text)}}`);
-          }
-        } else {
-          const r = ((refMap && refMap.references) || {})[label];
-          if (r) {
-            citedRefs.push(r);
-            const a0 = (r.authors && r.authors.length)
-              ? r.authors[0] + (r.authors.length > 3 ? ' et al.' : '')
-              : '';
-            const y = r.year || '';
-            const text = kind === 'cite'
-              ? '[' + r.num + ']'
-              : kind === 'citet'
-                ? a0 + (y ? ' (' + y + ')' : '')
-                : '(' + a0 + (y ? ', ' + y : '') + ')';
-            const url = options.bibliography || slideMode
-              ? '#' + refAnchorId(label)
-              : `/courses/${cid}/references#ref-${label}`;
-            refs.push({ url, key: label });
-            return wrap(`\\href{${url}}{${_texSafeText(text)}}`);
-          }
-        }
-        return wrap('? ' + _texSafeText(kind + ':' + label));
-      },
-    );
-    return { latex: out, refs };
-  };
-
-  // 5. Restore LaTeX blocks (labeled ones as numbered equation "(N)")
-  //    Slide-Mode: Nummer eines im Skript vorhandenen Labels ist klickbar und
-  //    verlinkt zur Gleichung im Skript; slide-eigene Labels zeigen (S1), …
-  latexBlocks.forEach((latex, idx) => {
-    const mx = _mathXrefsToLatex(latex);
-    let rendered = _injectMathRefKeys(renderLatexBlock(mx.latex), mx.refs);
-    if (latexZooms[idx]) {
-      rendered = rendered.replace('<span class="katex-display"',
-        `<span class="katex-display" style="font-size:${latexZooms[idx]}em !important"`);
-    }
-    const label = latexLabels[idx];
-    const frag = latexFragments[idx];
-    const aaid = latexAaids[idx];
-    const fragAttrs = frag
-      ? ` data-frag="${frag.type}"${frag.id ? ` data-frag-id="${frag.id}"` : ''}`
-      : '';
-    // Auto-Animate-Element-ID (Reveal 4.6: data-id, s. {#aaid:…})
-    const aaidAttr = aaid ? ` data-id="${aaid}"` : '';
-    if (label) {
-      const num = eqLabelNumbers[label];
-      const g = globalLabels['eq:' + label];
-      let numHtml;
-      if (slideMode && g && g.kind === 'eq') {
-        const cid = (refMap && refMap.courseId) || _getCourseId() || '';
-        numHtml =
-          `<a class="aicampus-eq-num aicampus-eq-num-link" href="/courses/${cid}/script#eq:${label}"` +
-          ` title="Zur Gleichung im Skript">(${num})</a>`;
-      } else {
-        numHtml = `<span class="aicampus-eq-num">(${num})</span>`;
-      }
-      const wrapped =
-        `<div id="eq:${label}" class="aicampus-equation"${fragAttrs}${aaidAttr}>${rendered}${numHtml}</div>`;
-      html = html.replace(`%%LATEX_BLOCK_${idx}%%`, wrapped.replace(/\$/g, '$$$$'));
-    } else if (frag || aaid) {
-      // Unlabeled + Fragment: Katex' <span class="katex-display"> in ein
-      // fragmentierbares Block-Element verpacken (wird beim innerHTML-Parse
-      // aus dem umgebenden <p> gehoistet, wie beim labeled Fall). Die
-      // Reveal-Klasse + Index vergibt _applyFragmentMarkers (slideMode).
-      html = html.replace(`%%LATEX_BLOCK_${idx}%%`, `<div${fragAttrs}${aaidAttr}>${rendered}</div>`.replace(/\$/g, '$$$$'));
-    } else {
-      html = html.replace(`%%LATEX_BLOCK_${idx}%%`, rendered.replace(/\$/g, '$$$$'));
-    }
-  });
-
-  // 6. Restore inline LaTeX (inkl. in-Formel-Xrefs, s. _mathXrefsToLatex)
-  latexInlines.forEach((latex, idx) => {
-    const mx = _mathXrefsToLatex(latex);
-    html = html.replace(`%%LATEX_INLINE_${idx}%%`, _injectMathRefKeys(renderLatexInline(mx.latex), mx.refs));
-  });
-
   // 6a0. Heading-Nummerierung (h2–h6) + {#sec:label}-Anker — VOR den
   //      Figuren (6a), damit Figuren-Captions (renderCaptionRef) lokale
   //      @sec:-Nummern (secLabelNumbers) auflösen können; der Rest der
@@ -2245,7 +2128,10 @@ async function renderMarkdown(text, targetElement, options = {}) {
   // html.replace(ph, refHtml) ein Escape-Level isst ($$ → $); Captions geben
   // '$', weil die figHtml-Ebene (6a: figHtml.replace(/\$/g, '$$$$')) dasselbe
   // Niveau übernimmt.
-  const resolveXrefHtml = (kindRaw, label, tipDollarEsc) => {
+  // resolveXref liefert die Daten {kind, href, text, tipPreview, html?}
+  // (auch für Links IN Formeln, s. _mathXrefsToLatex); html = fertiger
+  // Lock-/❓-Marker, wenn es keinen Link gibt.
+  const resolveXref = (kindRaw, label) => {
     const kind = kindRaw === 'kap' ? 'sec' : kindRaw;
     const local =
       kind === 'fig' ? figLabelNumbers[label]
@@ -2261,12 +2147,6 @@ async function renderMarkdown(text, targetElement, options = {}) {
       (g && g.kind === kind && g.preview) ||
       (sl && sl.kind === kind && sl.preview) ||
       null;
-    const tipAttr = tipPreview
-      ? ` data-xref-tip="${JSON.stringify({ k: kind, p: tipPreview })
-          .replace(/&/g, '&amp;')
-          .replace(/"/g, '&quot;')
-          .replace(/\$/g, () => tipDollarEsc)}"`
-      : '';
     let kindText;
     if (kind === 'box') {
       const boxType =
@@ -2277,25 +2157,29 @@ async function renderMarkdown(text, targetElement, options = {}) {
     } else {
       kindText = kind === 'fig' ? 'Abb.' : kind === 'eq' ? 'Gl.' : kind === 'code' ? 'Code' : kind === 'tab' ? 'Tab.' : 'Abs.';
     }
-    let refHtml;
+    const res = { kind, href: null, text: null, tipPreview };
     const useLocalAnchor = kind === 'sec' || !slideMode;
     const figInner = kind === 'fig' && useLocalAnchor ? figInnerLocal[label] : null;
     if (useLocalAnchor && figInner && figInner.num != null) {
       // Subfigure-Inner: „Abb. N a)“ = Komplex-Nummer + Letter, In-Page-Anker.
-      refHtml = `<a href="#fig:${label}" class="aicampus-xref"${tipAttr}>Abb. ${figInner.num} ${figInner.letter})</a>`;
+      res.href = `#fig:${label}`;
+      res.text = `Abb. ${figInner.num} ${figInner.letter})`;
     } else if (useLocalAnchor && local) {
-      refHtml = `<a href="#${kind}:${label}" class="aicampus-xref"${tipAttr}>${kindText} ${local}</a>`;
+      res.href = `#${kind}:${label}`;
+      res.text = `${kindText} ${local}`;
     } else if (g && g.kind === kind) {
       const cid = (refMap && refMap.courseId) || '';
       const text = g.chapter ? 'Kap.' : kindText;
       const anchor = g.chapter ? `chapter-${g.sectionId}` : `${kind}:${label}`;
       const subSuffix = kind === 'fig' && g.sub ? ` ${g.sub})` : '';
-      refHtml = `<a href="/courses/${cid}/script#${anchor}" class="aicampus-xref"${tipAttr}>${text} ${g.num}${subSuffix}</a>`;
+      res.href = `/courses/${cid}/script#${anchor}`;
+      res.text = `${text} ${g.num}${subSuffix}`;
     } else if (sl && sl.kind === kind) {
       // Slide-eigenes Objekt (kein Skript-Label): Link auf die Folie.
       const cid = (slidesRefMap && slidesRefMap.courseId) || (refMap && refMap.courseId) || '';
       const subSuffix = kind === 'fig' && sl.sub ? ` ${sl.sub})` : '';
-      refHtml = `<a href="/courses/${cid}/slides/${sl.deckId}/present#/${sl.h}/${sl.v}" class="aicampus-xref"${tipAttr}>${kindText} S${sl.num}${subSuffix}</a>`;
+      res.href = `/courses/${cid}/slides/${sl.deckId}/present#/${sl.h}/${sl.v}`;
+      res.text = `${kindText} S${sl.num}${subSuffix}`;
     } else if (slideMode && (local || (kind === 'fig' && figInnerLocal[label]))) {
       // Im aktuellen Slide definiert, aber noch nicht in der Refmap
       // (z. B. im Editor gerade erst angelegt und ungespeichert): Nummer
@@ -2306,9 +2190,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
       const num = inner && inner.num != null ? inner.num : local;
       const subSuffix = inner && inner.letter ? ` ${inner.letter})` : '';
       const href = slidePos ? `#/${slidePos.h}/${slidePos.v}` : null;
-      refHtml = href
-        ? `<a href="${href}" class="aicampus-xref"${tipAttr}>${kindText} ${num}${subSuffix}</a>`
-        : `<span class="aicampus-xref"${tipAttr}>${kindText} ${num}${subSuffix}</span>`;
+      res.href = href;
+      res.text = `${kindText} ${num}${subSuffix}`;
     } else {
       // Label existiert, liegt aber in einem für diese Rolle NICHT
       // freigeschalteten Kapitel (hiddenLabels): kein ❓-Fehler, sondern
@@ -2316,15 +2199,136 @@ async function renderMarkdown(text, targetElement, options = {}) {
       // Hover: „Inhalt noch nicht freigegeben“).
       const hl = (refMap && refMap.hiddenLabels) || {};
       const h = hl[kind + ':' + label];
-      refHtml = h !== undefined
-        ? `<span class="aicampus-xref-locked" title="Inhalt noch nicht freigegeben">${xrefLockedText(kind, h)} ${XREF_LOCKED_EYE}</span>`
-        : `<span class="aicampus-xref-broken" title="Label unbekannt — zugehöriges Objekt fehlt">❓ ${kindRaw}:${label}</span>`;
+      if (h !== undefined) {
+        res.text = xrefLockedText(kind, h);
+        res.html = `<span class="aicampus-xref-locked" title="Inhalt noch nicht freigegeben">${res.text} ${XREF_LOCKED_EYE}</span>`;
+      } else {
+        res.html = `<span class="aicampus-xref-broken" title="Label unbekannt — zugehöriges Objekt fehlt">❓ ${kindRaw}:${label}</span>`;
+      }
     }
-    return refHtml;
+    return res;
+  };
+  const resolveXrefHtml = (kindRaw, label, tipDollarEsc) => {
+    const x = resolveXref(kindRaw, label);
+    if (x.html) return x.html;
+    const tipAttr = x.tipPreview
+      ? ` data-xref-tip="${JSON.stringify({ k: x.kind, p: x.tipPreview })
+          .replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;')
+          .replace(/\$/g, () => tipDollarEsc)}"`
+      : '';
+    return x.href
+      ? `<a href="${x.href}" class="aicampus-xref"${tipAttr}>${x.text}</a>`
+      : `<span class="aicampus-xref"${tipAttr}>${x.text}</span>`;
   };
   // Caption-Pfad (Figuren-Captions + TOC): $-Escape übernimmt die
   // figHtml-Ebene (s. oben) → hier nur ein $-Niveau.
   captionCtx.xrefFor = (kind, label) => resolveXrefHtml(kind, label, '$');
+
+  // Xref-/Zitations-Tokens IN Formeln (alle Fließtext-Arten außer
+  // @task:/@bibentry:) → KaTeX-\href-Links (aufrecht, klickbar) — erst hier,
+  // im Restore (nach 6a0 + resolveXref), denn Label-Nummern/Ref-Maps sind zu
+  // Extraktionszeit (1g/1h) noch unvollständig (Vorwärtsreferenzen!).
+  // Auflösung = resolveXref (identisch zum Fließtext 6b); Zitationen =
+  // kursweite Nummer + dieselbe href-Regel wie 6b. Zitierte Einträge landen zusätzlich
+  // in citedRefs (→ Quellenliste / auto-Quellen-Folie). IM MATH-MODUS wird
+  // das Link in \text{…} verpackt (gültiges aufrechtes Atom, auch in
+  // aligned/\frac); in KaTeX-Textmodi (\text/\mbox/\textrm/…) erbt das nackte
+  // \href die umgebende Schrift. Unbekannte Labels → Literal
+  // "? kind:label" (kein KaTeX-Error). refs = [{url, key?, tip?}] für
+  // _injectMathRefKeys (key = Zitations-Schlüssel → data-refkey,
+  // tip = Hover-Vorschau {k, p} wie im Fließtext → data-xref-tip).
+  const _mathXrefsToLatex = (latex) => {
+    const refs = [];
+    const out = latex.replace(
+      /@(fig|eq|sec|kap|code|box|tab|citep|citet|cite):([\p{L}0-9_-]+)/gu,
+      (m, kind, label, offset) => {
+        const wrap = (s) => (_mathXrefInText(latex, offset) ? s : `\\text{${s}}`);
+        if (kind === 'cite' || kind === 'citet' || kind === 'citep') {
+          const r = ((refMap && refMap.references) || {})[label];
+          if (!r) return wrap('? ' + _texSafeText(kind + ':' + label));
+          citedRefs.push(r);
+          const a0 = (r.authors && r.authors.length)
+            ? r.authors[0] + (r.authors.length > 3 ? ' et al.' : '')
+            : '';
+          const y = r.year || '';
+          const text = kind === 'cite'
+            ? '[' + r.num + ']'
+            : kind === 'citet'
+              ? a0 + (y ? ' (' + y + ')' : '')
+              : '(' + a0 + (y ? ', ' + y : '') + ')';
+          const cid = (refMap && refMap.courseId) || '';
+          const url = options.bibliography || slideMode
+            ? '#' + refAnchorId(label)
+            : `/courses/${cid}/references#ref-${label}`;
+          const p = r.entry || r.title;
+          refs.push({ url, key: label, tip: p ? { k: kind, p } : null });
+          return wrap(`\\href{${url}}{${_texSafeText(text)}}`);
+        }
+        // fig/eq/sec/kap/code/box/tab: dieselbe Auflösung wie im Fließtext.
+        const x = resolveXref(kind, label);
+        if (x.href) {
+          refs.push({ url: x.href, tip: x.tipPreview ? { k: x.kind, p: x.tipPreview } : null });
+          return wrap(`\\href{${x.href}}{${_texSafeText(x.text)}}`);
+        }
+        return wrap(_texSafeText(x.text || ('? ' + kind + ':' + label)));
+      },
+    );
+    return { latex: out, refs };
+  };
+
+  // 5. Restore LaTeX blocks (labeled ones as numbered equation "(N)")
+  //    Slide-Mode: Nummer eines im Skript vorhandenen Labels ist klickbar und
+  //    verlinkt zur Gleichung im Skript; slide-eigene Labels zeigen (S1), …
+  latexBlocks.forEach((latex, idx) => {
+    const mx = _mathXrefsToLatex(latex);
+    let rendered = _injectMathRefKeys(renderLatexBlock(mx.latex), mx.refs);
+    if (latexZooms[idx]) {
+      rendered = rendered.replace('<span class="katex-display"',
+        `<span class="katex-display" style="font-size:${latexZooms[idx]}em !important"`);
+    }
+    const label = latexLabels[idx];
+    const frag = latexFragments[idx];
+    const aaid = latexAaids[idx];
+    const fragAttrs = frag
+      ? ` data-frag="${frag.type}"${frag.id ? ` data-frag-id="${frag.id}"` : ''}`
+      : '';
+    // Auto-Animate-Element-ID (Reveal 4.6: data-id, s. {#aaid:…})
+    const aaidAttr = aaid ? ` data-id="${aaid}"` : '';
+    if (label) {
+      const num = eqLabelNumbers[label];
+      const g = globalLabels['eq:' + label];
+      let numHtml;
+      if (slideMode && g && g.kind === 'eq') {
+        const cid = (refMap && refMap.courseId) || _getCourseId() || '';
+        numHtml =
+          `<a class="aicampus-eq-num aicampus-eq-num-link" href="/courses/${cid}/script#eq:${label}"` +
+          ` title="Zur Gleichung im Skript">(${num})</a>`;
+      } else {
+        numHtml = `<span class="aicampus-eq-num">(${num})</span>`;
+      }
+      const wrapped =
+        `<div id="eq:${label}" class="aicampus-equation"${fragAttrs}${aaidAttr}>${rendered}${numHtml}</div>`;
+      html = html.replace(`%%LATEX_BLOCK_${idx}%%`, wrapped.replace(/\$/g, '$$$$'));
+    } else if (frag || aaid) {
+      // Unlabeled + Fragment: Katex' <span class="katex-display"> in ein
+      // fragmentierbares Block-Element verpacken (wird beim innerHTML-Parse
+      // aus dem umgebenden <p> gehoistet, wie beim labeled Fall). Die
+      // Reveal-Klasse + Index vergibt _applyFragmentMarkers (slideMode).
+      html = html.replace(`%%LATEX_BLOCK_${idx}%%`, `<div${fragAttrs}${aaidAttr}>${rendered}</div>`.replace(/\$/g, '$$$$'));
+    } else {
+      html = html.replace(`%%LATEX_BLOCK_${idx}%%`, rendered.replace(/\$/g, '$$$$'));
+    }
+  });
+
+  // 6. Restore inline LaTeX (inkl. in-Formel-Xrefs, s. _mathXrefsToLatex)
+  latexInlines.forEach((latex, idx) => {
+    const mx = _mathXrefsToLatex(latex);
+    // Callback-Replace: $ in KaTeX-HTML/Tip-JSON bleibt literal.
+    const rendered = _injectMathRefKeys(renderLatexInline(mx.latex), mx.refs);
+    html = html.replace(`%%LATEX_INLINE_${idx}%%`, () => rendered);
+  });
+
 
   // 6a. Restore numbered figures (.html-Medien als interaktives Iframe)
   //     {.height=X} (px, Max-Höhe) / {.zoom=X} wirken in Slides UND Skript.
@@ -3422,15 +3426,29 @@ function _mathXrefInText(latex, pos) {
   return false;
 }
 
-// data-refkey in ALLE \href-Anker des KaTeX-HTMLs injizieren (derselbe
-// URL kann zweimal in einer Formel vorkommen → alle Vorkommen). Nötig nur
-// bei Zitationen (slides.js: Klick → auto-Quellen-Folie + flash); eq-Links
-// navigieren über den plain href.
+// Xref-Attribute in ALLE \href-Anker des KaTeX-HTMLs injizieren (derselbe
+// URL kann mehrfach in einer Formel vorkommen → alle Vorkommen, je URL nur
+// einmal): class="aicampus-xref" (Stil + Hover-Vorschau wie im Fließtext),
+// data-xref-tip (Vorschau) und bei Zitationen data-refkey (slides.js:
+// Klick → auto-Quellen-Folie + flash).
 function _injectMathRefKeys(texHtml, refs) {
   let out = texHtml;
+  const done = new Set();
   for (const r of refs) {
-    if (!r.key) continue;
-    out = out.split(`href="${r.url}"`).join(`href="${r.url}" data-refkey="${r.key}"`);
+    if (done.has(r.url)) continue;
+    done.add(r.url);
+    let attrs = '';
+    if (r.key) attrs += ` data-refkey="${r.key}"`;
+    if (r.tip) {
+      attrs += ` data-xref-tip="${JSON.stringify(r.tip).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`;
+    }
+    // KaTeX setzt ggf. schon class (z. B. "mtight" in Sub-/Superskripten)
+    // VOR href → mergen, sonst ignoriert der Browser die zweite class.
+    const esc = r.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(
+      new RegExp(`<a(?: class="([^"]*)")? href="${esc}"`, 'g'),
+      (m, cls) => `<a class="${cls ? cls + ' ' : ''}aicampus-xref" href="${r.url}"${attrs}`,
+    );
   }
   return out;
 }
@@ -3811,7 +3829,7 @@ const KATEX_FRAG_TRUST_RE = new RegExp('^' + KATEX_FRAG_CLASS + '( ' + KATEX_FRA
 // In-Page-Anker (#eq:, #ref-…) und kursinterne Routen. Alles andere
 // (z. B. LLM-generiertes \href) bleibt untrusted.
 const KATEX_HREF_TRUST_RE =
-  /^(?:#eq:[\p{L}0-9_-]+|#ref-[\p{L}0-9_-]+|\/courses\/[\w-]+\/(?:script#eq:[\p{L}0-9_-]+|references#ref-[\p{L}0-9_-]+|slides\/[\w-]+\/present#\/\d+\/\d+))$/u;
+  /^(?:#(?:eq|fig|code|box|tab|sec):[\p{L}0-9_-]+|#ref-[\p{L}0-9_-]+|#\/\d+\/\d+|\/courses\/[\w-]+\/(?:script#(?:(?:eq|fig|code|box|tab|sec):[\p{L}0-9_-]+|chapter-\d+)|references#ref-[\p{L}0-9_-]+|slides\/[\w-]+\/present#\/\d+\/\d+))$/u;
 function _katexTrust(ctx) {
   if (!ctx) return false;
   if (ctx.command === '\\htmlClass') return KATEX_FRAG_TRUST_RE.test(String(ctx.class || ''));
