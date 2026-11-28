@@ -994,6 +994,10 @@ function sqWrapRange(root, start, end, qid, kind = 'sq') {
           const a = R.startContainer === n ? R.startOffset : 0;
           const b = R.endContainer === n ? R.endOffset : len;
           decisions.push({ node: n, a, b });
+        } else if (n.matches('.aicampus-eq-num')) {
+          // Gleichungsnummer nie mit-markieren: sie muss Flex-Geschwister
+          // der Formel bleiben (sonst rutscht sie unter die Formel)
+          collected.add(n);
         } else if (n.matches(SQ_ATOMIC_SELECTOR) || (SQ_INLINE_TAGS.has(n.tagName.toUpperCase()) && sqWrapWhole(n, R))) {
           decisions.push({ elem: n });
           collected.add(n);

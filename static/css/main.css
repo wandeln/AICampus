@@ -582,6 +582,14 @@
   min-width: 0;
 }
 
+/* Markierte Formel (Notiz/Frage, content-qa.js): das <mark> um
+   .katex-display ist dann das Flex-Item → übernimmt dessen Rolle (volle
+   Restbreite, schrumpfbar); Hervorhebung nur der Formel s. content_qa.html. */
+.aicampus-equation > mark {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .aicampus-equation .aicampus-eq-num {
   flex: 0 0 auto;
   margin-left: 0.75rem;

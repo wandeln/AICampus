@@ -23,9 +23,19 @@
   mark.sq-mark:hover { background: #bfdbfe; }
   mark.sn-mark { background: #fef08a; }
   mark.sn-mark:hover { background: #fde047; }
-  /* Blockinhalt im Mark (z. B. Display-Formel): Mark wird Block, damit
-     der Hintergrund die ganze Formel überdeckt */
-  mark.sq-mark:has(> .katex-display), mark.sn-mark:has(> .katex-display) { display: block; border-radius: 6px; }
+  /* Display-Formel im Mark: Mark bleibt unsichtbarer Block in voller
+     Breite (Layout/Scrollverhalten wie unmarkiert); hervorgehoben wird
+     nur die zentrierte Formel selbst (.katex als inline-block) */
+  mark.sq-mark:has(> .katex-display), mark.sn-mark:has(> .katex-display) { display: block; background: transparent; }
+  /* line-height:0 + vertical-align:top: keine Zeilen-/Unterlängen-Höhe
+     um den inline-block → vertikaler Abstand wie unmarkiert (.katex setzt
+     intern eigene line-height) */
+  mark.sq-mark > .katex-display, mark.sn-mark > .katex-display { line-height: 0; }
+  mark.sq-mark > .katex-display > .katex, mark.sn-mark > .katex-display > .katex { display: inline-block; vertical-align: top; border-radius: 6px; }
+  mark.sq-mark > .katex-display > .katex { background: #dbeafe; }
+  mark.sq-mark:hover > .katex-display > .katex { background: #bfdbfe; }
+  mark.sn-mark > .katex-display > .katex { background: #fef08a; }
+  mark.sn-mark:hover > .katex-display > .katex { background: #fde047; }
   /* Etwas Luft, wenn per scrollIntoView (block: 'start') hingescrollt wird */
   mark.sq-mark, mark.sn-mark { scroll-margin-top: 1.5rem; }
   .sq-thread, .sn-item { scroll-margin-top: 0.5rem; }
