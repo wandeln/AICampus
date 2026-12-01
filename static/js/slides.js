@@ -714,6 +714,17 @@ function fitSlideSection(section, W, H) {
     Math.abs(section.clientWidth - W) <= 1;
   const setImp = (p, v) => section.style.setProperty(p, v, "important");
   const mode = document.documentElement.classList.contains("print-pdf") ? 1 : 0;
+  // „--“-Unterfolie: ist der Stack-Container display:none (vor initialize(),
+  // außerhalb der viewDistance), hilft display:block an der Unterfolie
+  // nicht — alles misst 0 → falsche Skala. Container für die Messung
+  // ebenfalls (unsichtbar) einblenden; Restore im finally.
+  const stack = section.parentElement && section.parentElement.tagName === "SECTION" &&
+    getComputedStyle(section.parentElement).display === "none" ? section.parentElement : null;
+  const stackPrevStyle = stack ? stack.getAttribute("style") : null;
+  if (stack) {
+    stack.style.setProperty("display", "block", "important");
+    stack.style.setProperty("visibility", "hidden", "important");
+  }
   if (!inPlace) {
     setImp("display", "block");
     setImp("visibility", "hidden");
@@ -860,6 +871,10 @@ function fitSlideSection(section, W, H) {
     body.style.flex = flexSave;
     if (prevStyle !== null) section.setAttribute("style", prevStyle);
     else section.removeAttribute("style");
+    if (stack) {
+      if (stackPrevStyle !== null) stack.setAttribute("style", stackPrevStyle);
+      else stack.removeAttribute("style");
+    }
   }
   // Style-Write nur bei geänderter Skala (sonst: Reflow → Applet-Relayout
   // → neue Höhen-Message → Refit-Schleife).
