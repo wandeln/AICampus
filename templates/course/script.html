@@ -373,35 +373,39 @@
     sqSetSideButtons(card);
   }
 
-  // Auge + Bin (Tutoren): rechts oben im Kapitel-Body, nicht sticky
-  function sqSetSideButtons(card) {
+  // PDF (nur außerhalb des Edit-Modus) links, Auge + Bin (Tutoren) rechts
+  // oben im Kapitel-Body, nicht sticky. Tutoren: unsichtbarer Platzhalter in
+  // Breite des schwebenden „Bearbeiten“ → PDF steht direkt rechts daneben.
+  function sqSetSideButtons(card, withPdf) {
     const side = card.querySelector('.sq-toolbar-side');
-    if (!side || !SQ_IS_TUTOR) return;
+    if (!side) return;
+    // PDF-Export: eigenständige Print-Seite (Kapitel 1:1, Applets dort
+    // interaktiv einstellbar, Export clientseitig via window.print()).
+    const editSpacer = SQ_IS_TUTOR
+      ? '<span class="invisible px-3 py-1.5 text-sm font-medium" aria-hidden="true">✏️ Bearbeiten</span>'
+      : '';
+    const pdfBtn = withPdf
+      ? editSpacer + '<a href="/courses/' + courseId + '/script/' + card.getAttribute('data-section-id') + '/print" target="_blank" rel="noopener" class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition" title="Kapitel als PDF herunterladen">⬇️ PDF</a>'
+      : '';
+    if (!SQ_IS_TUTOR) { side.innerHTML = pdfBtn; return; }
     const visible = !!card._visible;
-    side.innerHTML =
+    side.innerHTML = pdfBtn + '<span class="flex-1"></span>' +
       '<button type="button" class="sq-vis-btn p-1.5 rounded hover:bg-gray-100 transition ' + (visible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300') + '" title="' + (visible ? 'Kapitel verstecken' : 'Kapitel freischalten') + '">' + sqEyeIcon(visible) + '</button>' +
       '<button type="button" class="sq-del-btn text-red-500 hover:text-red-700 transition p-1.5 rounded hover:bg-red-50 text-sm" title="Kapitel löschen">🗑️</button>';
     side.querySelector('.sq-vis-btn').addEventListener('click', () => sqToggleVisibility(card));
     side.querySelector('.sq-del-btn').addEventListener('click', () => sqDeleteSection(card));
   }
 
-  // Toolbar im Normalmodus (Studenten: nur PDF; Tutoren: Bearbeiten / PDF / Auge / Bin)
+  // Normalmodus: Bearbeiten schwebend (Tutoren); PDF/Auge/Bin im Body
   function sqSetNormalToolbar(card) {
     const toolbar = card.querySelector('.sq-toolbar');
     if (!toolbar) return;
-    // PDF-Export: eigenständige Print-Seite (Kapitel 1:1, Applets dort
-    // interaktiv einstellbar, Export clientseitig via window.print()).
-    const pdfBtn =
-      '<a href="/courses/' + courseId + '/script/' + card.getAttribute('data-section-id') + '/print" target="_blank" rel="noopener" class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition" title="Kapitel als PDF herunterladen">⬇️ PDF</a>';
     if (SQ_IS_TUTOR) {
       toolbar.innerHTML =
-        '<button type="button" class="sq-edit-btn bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✏️ Bearbeiten</button>' +
-        pdfBtn;
+        '<button type="button" class="sq-edit-btn bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✏️ Bearbeiten</button>';
       toolbar.querySelector('.sq-edit-btn').addEventListener('click', () => sqEnterEditMode(card));
-      sqSetSideButtons(card);
-    } else {
-      toolbar.innerHTML = pdfBtn;
     }
+    sqSetSideButtons(card, true);
   }
 
   // Bearbeiten: Markdown-Vorschau wird durch das Formular ersetzt
@@ -1392,7 +1396,7 @@
     body.className = "script-chapter-body hidden px-6 pt-2 pb-6 border-t border-gray-100";
     // Platzhalter-Zeile unter der schwebenden Toolbar; rechts Auge/Löschen
     const side = document.createElement("div");
-    side.className = "sq-toolbar-side flex items-center justify-end gap-2 min-h-[2rem] mb-2";
+    side.className = "sq-toolbar-side flex items-center gap-2 min-h-[2rem] mb-2";
     body.appendChild(side);
     // Toolbar für ALLE Rollen (Studenten: nur PDF-Button; Tutoren: + Bearbeiten …).
     // Sitzt mit dem Header im Sticky-Wrapper → beim Lesen immer erreichbar.
