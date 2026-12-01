@@ -39,31 +39,26 @@
         </p>
 
         <p class="block text-sm font-medium text-gray-600 mt-5 mb-2">
-          Kurse, die {{ client_name or "das Tool" }} erreichen darf
+          Zugriff von {{ client_name or "dem Tool" }} pro Kurs
         </p>
         <div class="space-y-2 max-h-60 overflow-y-auto border border-gray-200 rounded-lg p-3">
           {% for c in courses %}
-          <label class="flex items-center gap-2 text-sm text-gray-700">
-            <input type="checkbox" name="course" value="{{ c.id }}" checked>
-            <span>{{ c.name }}{% if c.short_info %} <span class="text-gray-400 text-xs">({{ c.short_info }})</span>{% endif %}</span>
+          <label class="flex items-center justify-between gap-3 text-sm text-gray-700">
+            <span class="min-w-0">{{ c.name }}{% if c.short_info %} <span class="text-gray-400 text-xs">({{ c.short_info }})</span>{% endif %}</span>
+            <select name="access_{{ c.id }}" class="shrink-0 border border-gray-300 rounded-lg px-2 py-1 text-sm">
+              <option value="none">Kein Zugriff</option>
+              <option value="read" selected>Lesezugriff</option>
+              {% if c.role_in_course in ("PROF", "TUTOR") %}<option value="write">Schreibzugriff</option>{% endif %}
+            </select>
           </label>
           {% else %}
           <p class="text-sm text-gray-400">Du bist aktuell Mitglied in keinem Kurs.</p>
           {% endfor %}
         </div>
-
-        {% if can_write %}
-        <label class="flex items-start gap-2 mt-4 text-sm text-gray-700">
-          <input type="checkbox" name="allow_write" value="1" class="mt-0.5">
-          <span>
-            <strong>Schreibzugriff erlauben</strong>
-            <span class="block text-xs text-gray-500 mt-0.5">
-              Erlaubt dem Tool, Inhalte zu bearbeiten bzw. Applets zu generieren —
-              wirksam nur in Kursen, in denen du Tutor:in oder Professor:in bist.
-            </span>
-          </span>
-        </label>
-        {% endif %}
+        <p class="text-xs text-gray-500 mt-2">
+          Schreibzugriff (Inhalte bearbeiten, Applets generieren) gibt es nur in Kursen,
+          in denen du Tutor:in oder Professor:in bist.
+        </p>
 
         <div class="flex gap-3 mt-6">
           <button type="submit" formaction="/mcp/oauth/deny"

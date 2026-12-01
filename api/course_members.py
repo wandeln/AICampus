@@ -23,7 +23,7 @@ from database.models import (
     User,
     UserCourse,
 )
-from services import course_service
+from services import course_service, mcp_token_service
 from services.auth_service import get_current_user
 from services.timeutil import utc_iso
 
@@ -133,6 +133,8 @@ async def add_members_to_course(
         added.append({"user_id": uid, "username": target_user.username})
 
     session.commit()
+    for a in added:
+        mcp_token_service.sync_user_access(session, a["user_id"])  # Rollen-Downgrade → MCP-Write runter
 
     return {
         "message": f"{len(added)} Mitglieder hinzugefügt.",
@@ -188,6 +190,7 @@ async def remove_member_from_course(
 
     session.delete(membership)
     session.commit()
+    mcp_token_service.sync_user_access(session, user_id)  # MCP-Zugriff auf den Kurs entfernen
     return {"message": "Mitglied entfernt."}
 
 
@@ -225,6 +228,8 @@ async def update_member_role(
     membership.role_in_course = role_in_course
     session.add(membership)
     session.commit()
+    mcp_token_service.sync_user_access(session, user_id)  # Rollen-Downgrade → MCP-Write runter
+    session.refresh(membership)
 
     return {
         "message": "Rolle geändert.",

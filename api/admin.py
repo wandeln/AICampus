@@ -28,7 +28,7 @@ from database.models import (
     User,
     UserCourse,
 )
-from services import course_service, user_service
+from services import course_service, mcp_token_service, user_service
 from services.timeutil import utc_iso
 from services.auth_service import hash_password, require_global_admin
 from services.llm_service import get_llm_debug_entry, get_llm_debug_log
@@ -280,6 +280,7 @@ async def update_user(
     
     session.add(user)
     session.commit()
+    mcp_token_service.sync_user_access(session, user.id)  # Admin entzogen → MCP-Write runter
     session.refresh(user)
     
     return {
@@ -388,6 +389,8 @@ async def add_members_to_course(
         added.append({"user_id": uid, "username": user.username})
     
     session.commit()
+    for a in added:
+        mcp_token_service.sync_user_access(session, a["user_id"])  # Rollen-Downgrade → MCP-Write runter
     
     return {
         "message": f"{len(added)} Mitglieder hinzugefügt.",
@@ -437,6 +440,7 @@ async def remove_member_from_course(
     
     session.delete(membership)
     session.commit()
+    mcp_token_service.sync_user_access(session, user_id)  # MCP-Zugriff auf den Kurs entfernen
     return {"message": "Mitglied entfernt."}
 
 

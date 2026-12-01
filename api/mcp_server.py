@@ -16,8 +16,8 @@ Datenschutz (bewusste Tool-Whitelist, keine generischen Read-Tools):
   reorder_content / edit_content / edit_applet / create_applet / edit_task / Versions-Tools;
   edit_course nur Prof):
   nur Tutor/Prof +
-  Write-Schalter des Tokens (PAT: allow_write, OAuth: Consent-Entscheidung
-  bzw. Grant-Update in den Settings — gilt auch für Admins). Versionierung:
+  Schreibzugriff für den Kurs (McpTokenCourse/McpOAuthGrantCourse.access,
+  Einstellungen → MCP bzw. Consent — gilt auch für Admins). Versionierung:
   neues Element → Initial-Version „Erstellt“; jedes MCP-Edit → Version
   „MCP Edit“ (neuer Zustand) — der Zustand vorher bleibt in der Version
   davor erhalten (Rückgängig: list_versions + restore_version)
@@ -66,7 +66,6 @@ from database.models import (
     MaterialType,
     McpClientContext,
     McpToken,
-    McpTokenCourse,
     ScriptSection,
     Task,
     TaskType,
@@ -157,10 +156,9 @@ def _auth(
     Rolle egal (STUDENT) und wird nicht geprüft. Global-Admin zählt wie
     PROF (analog require_course_access) — die Token-Allowlist gilt trotzdem.
 
-    Token-Typen: PAT (`aic_…`) und OAuth (Consent-Flow). Die
-    Kurs-Allowlist kommt jeweils aus der eigenen Tabelle (McpTokenCourse
-    bzw. McpOAuthGrantCourse); beide Token-Typen haben einen Write-Schalter
-    (PAT: allow_write in den User-Settings, OAuth: Consent-Entscheidung).
+    Token-Typen: PAT (`aic_…`) und OAuth (Consent-Flow). Der Zugriff pro
+    Kurs ('read'/'write') kommt aus McpTokenCourse bzw. McpOAuthGrantCourse
+    (Einstellungen → MCP); Write braucht zusätzlich die Rolle Tutor/Prof.
     """
     raw = _bearer_token(ctx)
     if not raw:
@@ -172,14 +170,11 @@ def _auth(
         token = mcp_token_service.verify_token(session, raw)
         if not token:
             raise McpToolError("Token ist ungültig, unbekannt oder abgelaufen.")
-        allowed = {tc.course_id for tc in token.courses}
-        allow_write = token.allow_write is not False  # PAT: Write-Schalter (Einstellungen → MCP)
     else:
         token = mcp_oauth_service.lookup_access(session, raw)
         if not token:
             raise McpToolError("Token ist ungültig, unbekannt oder abgelaufen.")
-        allowed = set(mcp_oauth_service.grant_course_ids(session, token.user_id, token.client_id))
-        allow_write = token.allow_write
+    access = _token_access(session, token)
     user = session.get(User, token.user_id)
     if not user:
         raise McpToolError("Der Token-Besitzer existiert nicht mehr.")
@@ -207,17 +202,17 @@ def _auth(
             "deine verfügbaren Kurse zu sehen."
         )
 
-    if course_id not in allowed:
+    if course_id not in access:
         raise McpToolError(
             f"Kurs {course_id} ist für dieses Token nicht freigegeben. "
             "Prüfe list_courses für deine Kurse und gib den Kurs ggf. unter "
             "Einstellungen → MCP frei."
         )
 
-    if write and not allow_write:
+    if write and access[course_id] != "write":
         raise McpToolError(
-            "Dieses Tool erfordert Schreibzugriff — der wurde für diesen "
-            "Client beim MCP-Zugriff nicht erteilt (Einstellungen → MCP)."
+            "Dieses Tool erfordert Schreibzugriff — der ist für diesen "
+            "Client in diesem Kurs nicht erteilt (Einstellungen → MCP)."
         )
 
     if user.role == GlobalUserRole.ADMIN:
@@ -237,6 +232,13 @@ def _auth(
             "(Studenten haben nur Lesezugriff)."
         )
     return user, token, role
+
+
+def _token_access(session: Session, token) -> dict[int, str]:
+    """{course_id: 'read'|'write'} des Tokens (PAT oder OAuth)."""
+    if isinstance(token, McpToken):
+        return {tc.course_id: tc.access for tc in token.courses}
+    return mcp_oauth_service.grant_access(session, token.user_id, token.client_id)
 
 
 def _is_tutor(role: CourseRole) -> bool:
@@ -439,12 +441,9 @@ async def list_courses(ctx: Context) -> str:
     Erst aufrufen, um das course_id für alle anderen Tools zu ermitteln."""
     with Session(engine) as session:
         user, token, _ = _auth(ctx, session, None, tool_name="list_courses")
-        if isinstance(token, McpToken):
-            allowed_ids = sorted(tc.course_id for tc in token.courses)
-        else:
-            allowed_ids = mcp_oauth_service.grant_course_ids(session, user.id, token.client_id)
+        access = _token_access(session, token)
         courses = []
-        for cid in allowed_ids:
+        for cid in sorted(access):
             course = session.get(Course, cid)
             if not course:
                 continue
@@ -464,6 +463,7 @@ async def list_courses(ctx: Context) -> str:
                 "name": course.name,
                 "short_info": course.short_info,
                 "role": ROLE_LABELS[role],
+                "can_write": access[cid] == "write" and _is_tutor(role),
             })
         return _json({
             "courses": courses,
@@ -597,8 +597,7 @@ async def get_user_focus(ctx: Context) -> str:
                 "access": "denied",
                 "note": note,
             })
-        allow_write = (token.allow_write is not False) if isinstance(token, McpToken) else bool(token.allow_write)
-        can_write = bool(allow_write and _is_tutor(role))
+        can_write = _token_access(session, token).get(course_id) == "write" and _is_tutor(role)
         result = {
             "focus": page,
             "course_id": course_id,

@@ -14,13 +14,13 @@ Drei Bausteine:
 import json
 import logging
 from datetime import datetime
-from typing import List, Optional
+from typing import Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from mcp.server.auth.provider import (
@@ -74,8 +74,7 @@ class AICampusAuthCode(AuthorizationCode):
     explizit erlaubt).
     """
 
-    course_ids: list[int] = []
-    allow_write: bool = False
+    course_access: dict[int, str] = {}  # {course_id: 'read'|'write'}
 
 
 def _client_from_row(row: McpOAuthClient) -> OAuthClientInformationFull:
@@ -170,8 +169,7 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
                 redirect_uri_provided_explicitly=row.redirect_uri_explicit,
                 resource=None,
                 subject=str(row.user_id),
-                course_ids=json.loads(row.course_ids),
-                allow_write=row.allow_write,
+                course_access=mcp_oauth_service.code_access(row),
             )
 
     async def exchange_authorization_code(self, client: OAuthClientInformationFull, code: AICampusAuthCode) -> OAuthToken:
@@ -194,10 +192,10 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
             # Replay: altes Paar lebt weiter (delete_existing=False), damit es
             # egal ist, welchen der beiden Responses der Client speichert.
             _, access_raw, refresh_raw = mcp_oauth_service.issue_token_pair(
-                session, row.client_id, user_id, row.allow_write,
+                session, row.client_id, user_id,
                 delete_existing=not replay,
             )
-            mcp_oauth_service.set_grant_courses(session, user_id, row.client_id, code.course_ids)
+            mcp_oauth_service.set_grant_access(session, user_id, row.client_id, code.course_access)
             mcp_oauth_service.consume_code(session, row)
         logger.info("[MCP-OAuth] Tokens für Client %s / User %s erteilt.",
                     client.client_id, user_id)
@@ -304,7 +302,6 @@ def _consent_context(
     session: Session,
     client_name: Optional[str],
     code_raw: str,
-    can_write: bool,
     error: Optional[str],
 ) -> dict:
     """Template-Kontext (Format wie die Seiten in main.py)."""
@@ -345,7 +342,6 @@ def _consent_context(
         "is_admin": is_admin,
         "client_name": client_name,
         "code": code_raw,
-        "can_write": can_write,
         "error": error,
     }
 
@@ -358,7 +354,7 @@ async def consent_page(request: Request, session: str = ""):
         if not row:
             return templates.TemplateResponse(
                 "mcp_oauth_consent.html",
-                _consent_context(request, None, db, None, session, False,
+                _consent_context(request, None, db, None, session,
                                  "Der Link ist ungültig oder abgelaufen. Bitte verbinde dich mit dem Tool erneut."),
             )
         user = _user_from_cookie(request, db)
@@ -369,18 +365,12 @@ async def consent_page(request: Request, session: str = ""):
         if row.user_id is not None and row.user_id != user.id:
             return templates.TemplateResponse(
                 "mcp_oauth_consent.html",
-                _consent_context(request, user, db, client_name, session, False,
+                _consent_context(request, user, db, client_name, session,
                                  "Dieser Link wurde von einem anderen Nutzer bestätigt."),
             )
-        can_write = user.role.value == "ADMIN" or any(
-            m.role_in_course.value in ("PROF", "TUTOR")
-            for m in db.exec(
-                select(UserCourse).where(UserCourse.user_id == user.id)
-            ).all()
-        )
         return templates.TemplateResponse(
             "mcp_oauth_consent.html",
-            _consent_context(request, user, db, client_name, session, can_write, None),
+            _consent_context(request, user, db, client_name, session, None),
         )
 
 
@@ -388,8 +378,6 @@ async def consent_page(request: Request, session: str = ""):
 async def consent_submit(
     request: Request,
     session: str = Form(...),
-    course: List[int] = Form(default=[]),
-    allow_write: Optional[str] = Form(default=None),
 ):
     """Consent bestätigen → Code zurück an den Client (302 mit code+state)."""
     with Session(engine) as db:
@@ -398,17 +386,22 @@ async def consent_submit(
         if not row or not user or (row.user_id is not None and row.user_id != user.id):
             return _login_redirect(session) if not user else _consent_error(request, session, "Ungültiger oder abgelaufener Link.")
 
-        mine = {
-            m.course_id
-            for m in db.exec(select(UserCourse).where(UserCourse.user_id == user.id)).all()
+        form = await request.form()
+        requested = {
+            int(k[len("access_"):]): str(v)
+            for k, v in form.items()
+            if k.startswith("access_") and k[len("access_"):].isdigit()
         }
-        valid = [cid for cid in sorted(set(course)) if cid in mine]
-        if not valid:
-            return _consent_error(request, session, "Bitte wähle mindestens einen deiner Kurse aus.")
+        try:
+            access = mcp_token_service.validate_access(db, user, requested)
+        except ValueError as e:
+            return _consent_error(request, session, str(e))
+        if not access:
+            return _consent_error(request, session, "Bitte gib mindestens einen Kurs frei.")
 
-        mcp_oauth_service.confirm_code(db, row, user.id, valid, allow_write == "1")  # type: ignore[arg-type]
-        logger.info("[MCP-OAuth] User '%s' hat %s für Kurse %s zugelassen (Write: %s).",
-                    user.username, row.client_id, valid, allow_write == "1")
+        mcp_oauth_service.confirm_code(db, row, user.id, access)  # type: ignore[arg-type]
+        logger.info("[MCP-OAuth] User '%s' hat %s zugelassen (Zugriff: %s).",
+                    user.username, row.client_id, access)
         # URL vor dem Session-Ende bauen (ORM-Objekt danach detached).
         redirect_url = construct_redirect_uri(row.redirect_uri, code=session, state=row.state)
     return RedirectResponse(redirect_url, status_code=302)
@@ -439,7 +432,7 @@ def _consent_error(request: Request, code_raw: str, message: str):
         ctx = _consent_context(
             request, user, db,
             client_row.client_name if client_row else None,
-            code_raw, False, message,
+            code_raw, message,
         )
     return templates.TemplateResponse("mcp_oauth_consent.html", ctx)
 
@@ -450,15 +443,7 @@ router = APIRouter(prefix="/api/mcp-oauth", tags=["MCP"])
 
 
 class GrantUpdate(BaseModel):
-    course_ids: list[int] = Field(min_length=1)
-    allow_write: bool
-
-
-def _my_course_ids(session: Session, user: User) -> set[int]:
-    return {
-        m.course_id
-        for m in session.exec(select(UserCourse).where(UserCourse.user_id == user.id)).all()
-    }
+    access: dict[int, str]  # {course_id: 'none'|'read'|'write'} — ersetzt alle; leer = pausiert
 
 
 @router.get("/")
@@ -466,7 +451,7 @@ async def list_grants(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Alle MCP-OAuth-Clients des Users (pro Client: Kurse + Write)."""
+    """Alle MCP-OAuth-Clients des Users (pro Client: Zugriff pro Kurs)."""
     return {"grants": mcp_oauth_service.grants_for_user(session, user.id)}  # type: ignore[arg-type]
 
 
@@ -477,20 +462,20 @@ async def update_grant(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurse/Write eines Clients ändern (ersetzt die Allowlist)."""
+    """Zugriff pro Kurs eines Clients ändern (Autosave der UI, ersetzt alle)."""
     if not session.exec(
         select(McpOAuthToken)
         .where(McpOAuthToken.user_id == user.id)
         .where(McpOAuthToken.client_id == client_id)
     ).first():
         raise HTTPException(404, "Keine Verbindung zu diesem Client vorhanden.")
-    mine = _my_course_ids(session, user)
-    if not set(data.course_ids) <= mine:
-        raise HTTPException(400, "Alle ausgewählten Kurse müssen deine eigenen Kurse sein.")
-    mcp_oauth_service.set_grant_courses(session, user.id, client_id, data.course_ids)  # type: ignore[arg-type]
-    mcp_oauth_service.set_allow_write(session, user.id, client_id, data.allow_write)  # type: ignore[arg-type]
-    logger.info("[MCP-OAuth] User '%s' hat Grant %s aktualisiert (Kurse: %s, Write: %s).",
-                user.username, client_id, data.course_ids, data.allow_write)
+    try:
+        access = mcp_token_service.validate_access(session, user, data.access)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    mcp_oauth_service.set_grant_access(session, user.id, client_id, access)  # type: ignore[arg-type]
+    logger.info("[MCP-OAuth] User '%s' hat Grant %s aktualisiert (Zugriff: %s).",
+                user.username, client_id, access)
     return {"message": "Zugriff wurde aktualisiert."}
 
 

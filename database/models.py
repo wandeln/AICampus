@@ -1663,8 +1663,8 @@ class McpToken(SQLModel, table=True):
     Kurs-Allowlist (McpTokenCourse); die Rolle wird pro Request live aus
     UserCourse abgeleitet (s. services/mcp_token_service.py).
 
-    allow_write = Write-Schalter (Einstellungen → MCP): ohne ihn sind die
-    MCP-Write-Tools gesperrt; die Kurs-Rolle (Tutor/Prof) begrenzt zusätzlich.
+    Zugriff pro Kurs: McpTokenCourse.access ('read'/'write'). allow_write ist
+    LEGACY (vor 2026-12 globaler Write-Schalter) und wird nicht mehr genutzt.
     """
 
     __tablename__ = "mcp_tokens"
@@ -1684,8 +1684,9 @@ class McpToken(SQLModel, table=True):
 class McpTokenCourse(SQLModel, table=True):
     """Allowlist-Eintrag: welchen Kurs dieses Token adressieren darf.
 
-    Zugriffs-Check = Allowlist-Row ODER Kurs-Mitgliedschaft (beides muss
-    gelten) — s. api/mcp_server.py.
+    access = 'read' | 'write' (keine Zeile = kein Zugriff). 'write' nur mit
+    Tutor-/Prof-Rolle; bei Rollen-Downgrade → 'read' (mcp_token_service.sync_user_access).
+    Zugriffs-Check = Allowlist-Row UND Kurs-Mitgliedschaft — s. api/mcp_server.py.
     """
 
     __tablename__ = "mcp_token_courses"
@@ -1693,6 +1694,7 @@ class McpTokenCourse(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     token_id: int = Field(foreign_key="mcp_tokens.id", index=True)
     course_id: int = Field(foreign_key="courses.id", index=True)
+    access: str = Field(default="read", max_length=10)  # 'read' | 'write'
 
     token: McpToken = Relationship(back_populates="courses")
 
@@ -1728,7 +1730,8 @@ class McpOAuthCode(SQLModel, table=True):
     Gespeichert wird nur der SHA-256-Hash — der Klartext-Code wandert
     einmalig in den Redirect an den Client. user_id bleibt NULL, bis der
     User die Consent-Seite bestätigt; ein Code ohne Consent ist nicht
-    einlösbar. course_ids/allow_write = Consent-Entscheidung (Scope).
+    einlösbar. course_ids = Consent-Entscheidung als JSON {course_id: 'read'|'write'}
+    (alt: JSON-Liste + allow_write — beim Einlösen noch toleriert).
     """
 
     __tablename__ = "mcp_oauth_codes"
@@ -1741,8 +1744,8 @@ class McpOAuthCode(SQLModel, table=True):
     redirect_uri: str  # URL des Clients, an die der Code zurückgeht
     redirect_uri_explicit: bool = False  # True → Token-Request muss sie übergeben
     state: Optional[str] = Field(default=None, max_length=512)  # wird unverändert zurückgegeben
-    course_ids: str = "[]"  # JSON-Liste: Consent-Entscheidung, welche Kurse
-    allow_write: bool = False  # Consent-Entscheidung: Schreibzugriff?
+    course_ids: str = "{}"  # JSON {course_id: 'read'|'write'} (Consent-Entscheidung)
+    allow_write: bool = False  # LEGACY (vor per-Kurs-Zugriff)
     expires_at: datetime
     used_at: Optional[datetime] = Field(default=None)
 
@@ -1754,8 +1757,8 @@ class McpOAuthToken(SQLModel, table=True):
     90 Tagen; der Refresh wird bei jedem Einsatz rotiert (neuer Hash auf
     derselben Zeile, der Alte ist sofort ungültig). Es existiert genau EIN
     gültiges Paar pro User+Client (ältere werden beim nächsten Consent
-    gelöscht). allow_write = Schalter des Grants — Änderungen in den
-    Einstellungen werden auf die Zeile übertragen (s. Service).
+    gelöscht). allow_write ist LEGACY — Zugriff steht pro Kurs in
+    McpOAuthGrantCourse.access.
     """
 
     __tablename__ = "mcp_oauth_tokens"
@@ -1781,7 +1784,7 @@ class McpOAuthGrantCourse(SQLModel, table=True):
     """Pro-Client Kurs-Allowlist (OAuth): welche Kurse dieser Client erreicht.
 
     Setzt sich die Consent-Seite; in den User-Settings nachträglich
-    editierbar (replace-all). Analog McpTokenCourse für die PAT-Tokens.
+    editierbar. Analog McpTokenCourse (inkl. access 'read'/'write').
     """
 
     __tablename__ = "mcp_oauth_grant_courses"
@@ -1790,6 +1793,7 @@ class McpOAuthGrantCourse(SQLModel, table=True):
     user_id: int = Field(foreign_key="users.id", index=True)
     client_id: str = Field(max_length=100, index=True)
     course_id: int = Field(foreign_key="courses.id", index=True)
+    access: str = Field(default="read", max_length=10)  # 'read' | 'write'
 
 
 class McpEvent(SQLModel, table=True):

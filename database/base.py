@@ -264,6 +264,9 @@ def migrate_schema():
         "mcp_tokens": {
             "allow_write": "BOOLEAN DEFAULT 1",  # PAT-Write-Schalter (Einstellungen → MCP)
         },
+        # Zugriff pro Kurs ('read'/'write'); NULL = noch nicht migriert (s. _migrate_mcp_course_access)
+        "mcp_token_courses": {"access": "VARCHAR(10)"},
+        "mcp_oauth_grant_courses": {"access": "VARCHAR(10)"},
         "mcp_oauth_tokens": {
             # Replay-Toleranz für Refresh-Rotation (ChatGPT-400s, s. McpOAuthToken)
             "prev_refresh_hash": "VARCHAR(64)",
@@ -392,9 +395,40 @@ def migrate_schema():
                             f"ALTER TABLE {table} RENAME COLUMN {old_name} TO {new_name}"
                         )
 
+        _migrate_mcp_course_access(conn)
+
     # Eigene Connection: PRAGMA foreign_keys greift nur außerhalb einer
     # Transaktion (s. Funktion).
     _migrate_courses_autoincrement()
+
+
+# Write zählt nur, wenn der User im Kurs Tutor/Prof (oder global Admin) ist.
+_MCP_CAN_WRITE_SQL = (
+    "(EXISTS (SELECT 1 FROM users u WHERE u.id = {uid} AND u.role = 'ADMIN')"
+    " OR EXISTS (SELECT 1 FROM user_courses uc WHERE uc.user_id = {uid}"
+    " AND uc.course_id = {tbl}.course_id AND uc.role_in_course IN ('PROF', 'TUTOR')))"
+)
+
+
+def _migrate_mcp_course_access(conn) -> None:
+    """Einmalig (idempotent, nur Zeilen mit access IS NULL): alter globaler
+    Write-Schalter → Zugriff pro Kurs. 'write' nur dort, wo heute tatsächlich
+    geschrieben werden konnte (Schalter an UND Tutor/Prof/Admin), sonst 'read'.
+    """
+    tok_uid = "(SELECT t.user_id FROM mcp_tokens t WHERE t.id = mcp_token_courses.token_id)"
+    conn.exec_driver_sql(
+        "UPDATE mcp_token_courses SET access = CASE WHEN"
+        " COALESCE((SELECT t.allow_write FROM mcp_tokens t WHERE t.id = mcp_token_courses.token_id), TRUE)"
+        " AND " + _MCP_CAN_WRITE_SQL.format(uid=tok_uid, tbl="mcp_token_courses") +
+        " THEN 'write' ELSE 'read' END WHERE access IS NULL"
+    )
+    conn.exec_driver_sql(
+        "UPDATE mcp_oauth_grant_courses SET access = CASE WHEN"
+        " EXISTS (SELECT 1 FROM mcp_oauth_tokens o WHERE o.user_id = mcp_oauth_grant_courses.user_id"
+        " AND o.client_id = mcp_oauth_grant_courses.client_id AND o.allow_write)"
+        " AND " + _MCP_CAN_WRITE_SQL.format(uid="mcp_oauth_grant_courses.user_id", tbl="mcp_oauth_grant_courses") +
+        " THEN 'write' ELSE 'read' END WHERE access IS NULL"
+    )
 
 
 def _migrate_courses_autoincrement() -> None:

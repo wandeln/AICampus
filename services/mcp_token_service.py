@@ -15,7 +15,17 @@ from typing import Optional, Tuple
 
 from sqlmodel import Session, select
 
-from database.models import McpToken
+from database.models import (
+    CourseRole,
+    GlobalUserRole,
+    McpOAuthGrantCourse,
+    McpToken,
+    McpTokenCourse,
+    User,
+    UserCourse,
+)
+
+ACCESS_LEVELS = ("none", "read", "write")
 
 
 def generate_token() -> Tuple[str, str]:
@@ -56,3 +66,58 @@ def verify_token(session: Session, raw: str) -> Optional[McpToken]:
         session.add(token)
         session.commit()
     return token
+
+
+# ─── Zugriff pro Kurs (PAT + OAuth gemeinsam) ─────────────────────
+
+def writable_courses(session: Session, user: User) -> dict[int, bool]:
+    """Eigene Kurse → darf der User dort Schreibzugriff vergeben (Tutor/Prof/Admin)?"""
+    admin = user.role == GlobalUserRole.ADMIN
+    return {
+        m.course_id: admin or m.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
+        for m in session.exec(select(UserCourse).where(UserCourse.user_id == user.id)).all()
+    }
+
+
+def validate_access(session: Session, user: User, access: dict[int, str]) -> dict[int, str]:
+    """{course_id: 'none'|'read'|'write'} prüfen → {course_id: 'read'|'write'}.
+
+    ValueError bei fremdem Kurs, unbekannter Stufe oder 'write' ohne Tutor/Prof-Rolle.
+    """
+    mine = writable_courses(session, user)
+    out: dict[int, str] = {}
+    for cid, level in access.items():
+        if level not in ACCESS_LEVELS:
+            raise ValueError(f"Unbekannte Zugriffsstufe '{level}'.")
+        if level == "none":
+            continue
+        if cid not in mine:
+            raise ValueError("Alle Kurse müssen deine eigenen Kurse sein.")
+        if level == "write" and not mine[cid]:
+            raise ValueError("Schreibzugriff gibt es nur in Kursen, in denen du Tutor oder Prof bist.")
+        out[cid] = level
+    return out
+
+
+def sync_user_access(session: Session, user_id: int) -> None:
+    """MCP-Zugriffe an die aktuellen Rollen anpassen (nach Rollen-/Mitgliedschafts-
+    Änderungen aufrufen): 'write' ohne Tutor/Prof → 'read'; kein Mitglied mehr →
+    Eintrag löschen. Committet.
+    """
+    user = session.get(User, user_id)
+    if not user:
+        return
+    mine = writable_courses(session, user)
+    admin = user.role == GlobalUserRole.ADMIN
+    rows = list(session.exec(
+        select(McpTokenCourse).join(McpToken).where(McpToken.user_id == user_id)
+    ).all()) + list(session.exec(
+        select(McpOAuthGrantCourse).where(McpOAuthGrantCourse.user_id == user_id)
+    ).all())
+    for row in rows:
+        if row.course_id not in mine and not admin:
+            session.delete(row)
+        elif row.access == "write" and not (admin or mine.get(row.course_id)):
+            row.access = "read"
+            session.add(row)
+    session.commit()

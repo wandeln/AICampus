@@ -10,12 +10,11 @@ import hashlib
 import json
 import secrets
 from datetime import datetime, timedelta
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from sqlmodel import Session, select
 
 from database.models import (
-    Course,
     McpOAuthClient,
     McpOAuthCode,
     McpOAuthGrantCourse,
@@ -148,13 +147,12 @@ def confirm_code(
     session: Session,
     row: McpOAuthCode,
     user_id: int,
-    course_ids: List[int],
-    allow_write: bool,
+    access: Dict[int, str],
 ):
-    """Consent-Entscheidung auf den Code schreiben (erst jetzt einlösbar)."""
+    """Consent-Entscheidung ({course_id: 'read'|'write'}) auf den Code schreiben
+    (erst jetzt einlösbar)."""
     row.user_id = user_id
-    row.course_ids = json.dumps(sorted(set(course_ids)))
-    row.allow_write = allow_write
+    row.course_ids = json.dumps({str(cid): level for cid, level in sorted(access.items())})
     session.add(row)
     session.commit()
 
@@ -170,14 +168,13 @@ def consume_code(session: Session, row: McpOAuthCode):
 # ─── Token-Paare ──────────────────────────────────────────────────
 
 def issue_token_pair(
-    session: Session, client_id: str, user_id: int, allow_write: bool,
+    session: Session, client_id: str, user_id: int,
     delete_existing: bool = True,
 ) -> Tuple[McpOAuthToken, str, str]:
     """Neues Access+Refresh-Paar → (row, access_raw, refresh_raw).
 
     Standard: es existiert genau EIN gültiges Paar pro User+Client — ältere
-    Paare werden gelöscht (sonst könnten veraltete allow_write-Snapshots
-    neben dem aktuellen weiterleben). Bei Code-Replay (delete_existing=False)
+    Paare werden gelöscht. Bei Code-Replay (delete_existing=False)
     überlebt das alte Paar bis zum natürlichen Ablauf — egal welches der
     beiden Token-Responses der Client behält, eines bleibt gültig."""
     if delete_existing:
@@ -195,7 +192,6 @@ def issue_token_pair(
         refresh_hash=r_hash,
         client_id=client_id,
         user_id=user_id,
-        allow_write=allow_write,
         access_expires_at=datetime.now() + ACCESS_TTL,
         refresh_expires_at=datetime.now() + REFRESH_TTL,
     )
@@ -270,10 +266,19 @@ def lookup_any(session: Session, raw: str) -> Optional[McpOAuthToken]:
     return session.exec(select(McpOAuthToken).where(McpOAuthToken.refresh_hash == h)).first()
 
 
-# ─── Grants (pro-Client Kurs-Allowlist + Write-Schalter) ──────────
+# ─── Grants (pro-Client Zugriff pro Kurs) ─────────────────────────
 
-def set_grant_courses(session: Session, user_id: int, client_id: str, course_ids: List[int]):
-    """Allowlist ersetzen (replace-all, analog McpTokenCourse-Update)."""
+def code_access(row: McpOAuthCode) -> Dict[int, str]:
+    """Consent-Entscheidung des Codes → {course_id: access}.
+    Legacy-Codes (JSON-Liste aus der Zeit vor per-Kurs-Zugriff) → 'read'."""
+    data = json.loads(row.course_ids or "{}")
+    if isinstance(data, list):
+        return {int(cid): "read" for cid in data}
+    return {int(cid): level for cid, level in data.items()}
+
+
+def set_grant_access(session: Session, user_id: int, client_id: str, access: Dict[int, str]):
+    """Kurs-Zugriffe ersetzen (replace-all; leer = pausiert)."""
     for row in session.exec(
         select(McpOAuthGrantCourse)
         .where(McpOAuthGrantCourse.user_id == user_id)
@@ -281,30 +286,20 @@ def set_grant_courses(session: Session, user_id: int, client_id: str, course_ids
     ).all():
         session.delete(row)
     session.flush()
-    for cid in sorted(set(course_ids)):
-        session.add(McpOAuthGrantCourse(user_id=user_id, client_id=client_id, course_id=cid))
+    for cid, level in sorted(access.items()):
+        session.add(McpOAuthGrantCourse(user_id=user_id, client_id=client_id, course_id=cid, access=level))
     session.commit()
 
 
-def set_allow_write(session: Session, user_id: int, client_id: str, allow_write: bool):
-    """Write-Schalter auf alle Token-Paare des User+Client übertragen."""
-    for row in session.exec(
-        select(McpOAuthToken)
-        .where(McpOAuthToken.user_id == user_id)
-        .where(McpOAuthToken.client_id == client_id)
-    ).all():
-        row.allow_write = allow_write
-        session.add(row)
-    session.commit()
-
-
-def grant_course_ids(session: Session, user_id: int, client_id: str) -> List[int]:
-    rows = session.exec(
-        select(McpOAuthGrantCourse.course_id)
-        .where(McpOAuthGrantCourse.user_id == user_id)
-        .where(McpOAuthGrantCourse.client_id == client_id)
-    ).all()
-    return sorted(rows)
+def grant_access(session: Session, user_id: int, client_id: str) -> Dict[int, str]:
+    return {
+        g.course_id: g.access
+        for g in session.exec(
+            select(McpOAuthGrantCourse)
+            .where(McpOAuthGrantCourse.user_id == user_id)
+            .where(McpOAuthGrantCourse.client_id == client_id)
+        ).all()
+    }
 
 
 def revoke_grant(session: Session, user_id: int, client_id: str):
@@ -325,36 +320,24 @@ def revoke_grant(session: Session, user_id: int, client_id: str):
 
 
 def grants_for_user(session: Session, user_id: int) -> List[dict]:
-    """Alle Grants des Users, aggregiert pro Client (für die Settings-UI)."""
-    clients: dict[str, dict] = {}
-
-    for g in session.exec(
-        select(McpOAuthGrantCourse).where(McpOAuthGrantCourse.user_id == user_id)
-    ).all():
-        entry = clients.setdefault(g.client_id, {"course_ids": set(), "last_used": None, "allow_write": False})
-        entry["course_ids"].add(g.course_id)
-
+    """Alle verbundenen Clients des Users (für die Settings-UI). Nur Clients mit
+    Token-Paar — pausierte Clients (keine Kurse) bleiben so sichtbar."""
+    clients: dict[str, Optional[datetime]] = {}
     for t in session.exec(
         select(McpOAuthToken).where(McpOAuthToken.user_id == user_id)
     ).all():
-        entry = clients.setdefault(t.client_id, {"course_ids": set(), "last_used": None, "allow_write": False})
-        entry["allow_write"] = entry["allow_write"] or t.allow_write
-        if t.last_used_at and (entry["last_used"] is None or t.last_used_at > entry["last_used"]):
-            entry["last_used"] = t.last_used_at
+        last = clients.get(t.client_id)
+        if t.last_used_at and (last is None or t.last_used_at > last):
+            last = t.last_used_at
+        clients[t.client_id] = last
 
     out = []
-    for client_id, e in sorted(clients.items()):
+    for client_id, last in sorted(clients.items()):
         crow = get_client_row(session, client_id)
-        courses = []
-        for cid in sorted(e["course_ids"]):
-            course = session.get(Course, cid)
-            if course:
-                courses.append({"id": course.id, "name": course.name, "short_info": course.short_info})
         out.append({
             "client_id": client_id,
             "name": (crow.client_name if crow and crow.client_name else client_id),
-            "courses": courses,
-            "allow_write": e["allow_write"],
-            "last_used_at": utc_iso(e["last_used"]),
+            "access": grant_access(session, user_id, client_id),
+            "last_used_at": utc_iso(last),
         })
     return out
