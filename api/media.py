@@ -1025,9 +1025,11 @@ async def delete_media(
     media_type = media.media_type
 
     trash_service.soft_delete(session, media)
-    # Teaser-Verweis auflösen, wenn dieses Medium der Kurs-Teaser war
+    # Teaser-Verweis auflösen, wenn dieses Medium der Kurs-Teaser war.
+    # media_id aus dem Path: `media` ist nach dem Commit expired, ein Refresh
+    # scheitert am Soft-Delete-Filter (ObjectDeletedError → 500).
     course = session.get(Course, course_id)
-    if course and course.teaser_media_id == media.id:
+    if course and course.teaser_media_id == media_id:
         course.teaser_media_id = None
         session.add(course)
         session.commit()
