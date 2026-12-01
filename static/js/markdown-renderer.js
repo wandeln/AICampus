@@ -4514,6 +4514,23 @@ function createMdSplitView(containerId, options = {}) {
       if (!modes.preview) { modes.preview = true; apply(); }
       else editor.renderPreview();
     },
+    // Preview + Editor an Quellzeile `line` scrollen; `offset` = wie weit
+    // (px) der Block bereits über die Pane-Oberkante hinausgescrollt ist
+    // (z. B. Leseposition aus der Leseansicht beim Wechsel in den Edit-Modus).
+    scrollToSrcLine(line, offset = 0) {
+      if (modes.preview) {
+        let target = null;
+        for (const el of previewPane.querySelectorAll('[data-src-line]')) {
+          if (+el.dataset.srcLine > line) break;
+          target = el;
+        }
+        if (target) {
+          previewPane.scrollTop += target.getBoundingClientRect().top
+            - previewPane.getBoundingClientRect().top + offset;
+        }
+      }
+      if (editor.cm) editor.cm.scrollToLineTop(Math.min(line, editor.cm.lastLine()));
+    },
     panes, previewPane, editorPane, divider, grip, toggleGroup: group,
   });
 }
