@@ -20,8 +20,8 @@
 // Neue Sprachen: Bare-Specifier hier importieren + Eintrag ins Importmap.
 
 // ── CM6-Core (via Importmap, pinned) ────────────────────────────────
-import { EditorState, Compartment, StateField, RangeSetBuilder } from "@codemirror/state";
-import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter } from "@codemirror/view";
+import { EditorState, EditorSelection, Compartment, StateField, RangeSetBuilder } from "@codemirror/state";
+import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, crosshairCursor } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentMore, indentLess } from "@codemirror/commands";
 import { closeBrackets, closeBracketsKeymap, autocompletion, completeFromList } from "@codemirror/autocomplete";
 import { search, searchKeymap, gotoLine } from "@codemirror/search";
@@ -608,6 +608,52 @@ function themeFor(theme) {
   return syntaxHighlighting(lightHighlight);
 }
 
+// Markdown: "$" bei aktiver Auswahl umschließt sie mit $…$ (Auswahl bleibt
+// auf dem Inhalt → zweites "$" ergibt $$…$$). Ohne Auswahl: normales Tippen.
+const dollarWrap = EditorView.inputHandler.of((view, from, to, text) => {
+  if (text !== "$" || view.state.readOnly) return false;
+  const { state } = view;
+  if (state.selection.ranges.every((r) => r.empty)) return false;
+  view.dispatch(state.update(state.changeByRange((r) => r.empty
+    ? { changes: { from: r.from, insert: "$" }, range: EditorSelection.cursor(r.from + 1) }
+    : {
+        changes: [{ from: r.from, insert: "$" }, { from: r.to, insert: "$" }],
+        range: EditorSelection.range(r.anchor + 1, r.head + 1),
+      }), { scrollIntoView: true, userEvent: "input.type" }));
+  return true;
+});
+
+// Gegenstück: Strg/Cmd+$ entfernt eine Ebene $ um die Auswahl — egal ob
+// die $ außerhalb ($[Text]$) oder innerhalb ([$Text$]) der Auswahl liegen.
+function dollarUnwrap(view) {
+  const { state } = view;
+  if (state.readOnly) return false;
+  const doc = state.doc;
+  let changed = false;
+  const tr = state.changeByRange((r) => {
+    if (doc.sliceString(r.from - 1, r.from) === "$" && doc.sliceString(r.to, r.to + 1) === "$") {
+      changed = true;
+      return {
+        changes: [{ from: r.from - 1, to: r.from }, { from: r.to, to: r.to + 1 }],
+        range: EditorSelection.range(r.anchor - 1, r.head - 1),
+      };
+    }
+    if (r.to - r.from >= 2 && doc.sliceString(r.from, r.from + 1) === "$" && doc.sliceString(r.to - 1, r.to) === "$") {
+      changed = true;
+      const fwd = r.head >= r.anchor;
+      return {
+        changes: [{ from: r.from, to: r.from + 1 }, { from: r.to - 1, to: r.to }],
+        range: fwd ? EditorSelection.range(r.from, r.to - 2) : EditorSelection.range(r.to - 2, r.from),
+      };
+    }
+    return { range: r };
+  });
+  if (!changed) return false;
+  view.dispatch(state.update(tr, { scrollIntoView: true, userEvent: "delete" }));
+  return true;
+}
+const dollarKeymap = keymap.of([{ key: "Mod-$", run: dollarUnwrap }]);
+
 // ── Fassade: CM5-kompatible Editor-API auf CM6 ───────────────────────
 class CM6Editor {
   constructor(ta, cfg = {}, wrapper) {
@@ -660,6 +706,13 @@ class CM6Editor {
       lineNumbers(),
       highlightActiveLine(),
       highlightActiveLineGutter(),
+      // Multi-Cursor: Strg/Cmd+Klick, Strg+D (nächstes Vorkommen),
+      // Alt+Ziehen (Rechteck-Auswahl). drawSelection() ist nötig, damit
+      // mehrere Cursor/Auswahlen überhaupt gezeichnet werden.
+      EditorState.allowMultipleSelections.of(true),
+      drawSelection(),
+      rectangularSelection(),
+      crosshairCursor(),
       history(),              // → Ctrl-Z / Ctrl-Shift-Z funktioniert schrittweise
       keymapExt(historyKeymap),
       keymapExt(defaultKeymap),
@@ -686,6 +739,7 @@ class CM6Editor {
     exts.push(this._readOnlyComp.of(EditorState.readOnly.of(this._readOnly)));
     const lang = languageFor(mode);
     if (lang) exts.push(lang);
+    if (["markdown", "gfm", "aicampus-markdown"].includes(modeName(mode))) exts.push(dollarWrap, dollarKeymap);
     const theme = themeFor(cfg.theme);
     if (theme) exts.push(theme);
     return exts;
