@@ -817,6 +817,10 @@ window.addEventListener('message', (event) => {
       // Klasse .aicampus-applet-fill und slides.css streckt sie per
       // flex:1 (:has()-gegatest). Kein Refit: die Fill-Änderung berührt
       // nicht die (neutralisierte) Fit-Messung.
+      // Flex-Basis = gemeldete Inhaltshöhe (mit der Body-Skala): der Auto-Fit
+      // reserviert dem Applet so mind. seine natürliche Höhe (statt nur der
+      // 150-px-Mindesthöhe), freier Platz kommt per flex-grow obendrauf.
+      // Basis geändert → Refit (der Fit misst die Basis mit).
       const fig = f.closest("figure");
       if (inSlides && d.fillsBox && !maxH && fig) {
         f.__appletHApplied = true; // Print: doPrint wartet darauf
@@ -825,7 +829,12 @@ window.addEventListener('message', (event) => {
         const zwrap = f.parentElement && f.parentElement.classList.contains("aicampus-applet-zoom")
           ? f.parentElement : null;
         if (zwrap) zwrap.style.height = "";
+        const item = zwrap || f;
+        const prevBasis = item.style.flexBasis;
+        const bh = Math.round(Math.min(Math.max(d.height + 8, APPLET_MIN_H / zoom), APPLET_MAX_H / zoom) * (zwrap ? zoom : 1));
+        item.style.flexBasis = `calc(${bh}px * var(--slides-body-scale, 1))`;
         if (f.__appletSettled) f.__appletHLocked = true;
+        if (prevBasis !== item.style.flexBasis && window.aicampusRefitSlideOf) window.aicampusRefitSlideOf(f);
         return;
       }
       let srcH = d.height;

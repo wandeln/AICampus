@@ -647,9 +647,16 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
    Message-Handler in markdown-renderer.js zur Laufzeit (nur für
    fillsBox-Applets ohne {.height}) → :has() hält die Regel auf sie
    beschränkt. Der Auto-Fit misst neutralisiert (fitSlideSection:
-   body flex:0 0 auto) → die gefüllte Höhe ändert nicht die Fit-Messung
-   → kein Feedback-Loop. */
-:is(.reveal .slides, .slides-canvas) .aicampus-slide-body :is(> .aicampus-applet-fill, .aicampus-col > .aicampus-applet-fill) {
+   body flex:0 0 auto) → gemessen wird nur die flex-basis (gemeldete
+   Inhaltshöhe), nicht die gefüllte Höhe → kein Feedback-Loop. */
+/* (Kein „:is(> …)“: relative Selektoren sind in :is() ungültig → der
+   Body-Zweig wurde verworfen, die Figure füllte/schrumpfte nie.)
+   Basis: Figure auto (= Caption + Iframe-Basis), Iframe 0 bis der
+   Message-Handler die gemeldete Inhaltshöhe als Inline-flex-basis setzt —
+   NICHT die Iframe-Default-Höhe (420 px), sonst misst der Auto-Fit das
+   Applet mit 420 px und skaliert die Folie unnötig klein. */
+:is(.reveal .slides, .slides-canvas) .aicampus-slide-body > .aicampus-applet-fill,
+:is(.reveal .slides, .slides-canvas) .aicampus-slide-body .aicampus-col > .aicampus-applet-fill {
   flex: 1 1 auto;
   min-height: 150px;
   display: flex;
@@ -667,7 +674,7 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   min-height: 0;
 }
 :is(.reveal .slides, .slides-canvas) .aicampus-applet-fill > :is(iframe.aicampus-applet, .aicampus-applet-zoom) {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
 }
 :is(.reveal .slides, .slides-canvas) .aicampus-applet-fill > .aicampus-applet-zoom {
