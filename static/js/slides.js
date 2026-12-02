@@ -577,12 +577,11 @@ function _slideFitAvailable(section, title) {
 const WIDTH_FIT_SEL = "pre, .katex-display";
 
 /** Ursprüngliche Inline-Fontgröße des <pre> (vom Renderer, z. B. {.zoom})
- *  — beim ersten Aufruf gemerkt (samt --tz), bevor ein Shrink sie
+ *  — beim ersten Aufruf gemerkt, bevor ein Shrink sie
  *  überschreibt. */
 function _codeFontOrig(pre) {
   if (pre.dataset.fsOrig === undefined) {
     pre.dataset.fsOrig = pre.style.getPropertyValue("font-size");
-    pre.dataset.tzOrig = pre.style.getPropertyValue("--tz");
   }
   return pre.dataset.fsOrig;
 }
@@ -609,7 +608,6 @@ function _shrinkWideCodeIn(section) {
     const prev = el.style.getPropertyValue("font-size");
     if (orig) el.style.setProperty("font-size", orig, "important");
     else el.style.removeProperty("font-size");
-    el.style.removeProperty("--code-cap");
     // Rückgabe „geändert“ statt „geshrinkt“: die Fit-Runden enden, sobald
     // der Zustand stabil ist (kein unnötiger zweiter Y-Fit).
     const done = () => {
@@ -637,12 +635,6 @@ function _shrinkWideCodeIn(section) {
     const nat1 = base / scale;
     el.style.setProperty("font-size",
       `min(calc(${nat1.toFixed(3)}px * var(--slides-body-scale, 1)), ${fs}px)`, "important");
-    // Höhen-Cap (9em / --tz, slides.css) am UNGESHRINKTEN Font halten →
-    // gleiche Box-Höhe wie ohne Shrink (bzw. wie {.zoom=1}).
-    if (el.nodeName === "PRE") {
-      const tz = parseFloat(el.dataset.tzOrig) || 1;
-      el.style.setProperty("--code-cap", `calc(${(9 * nat1 / tz).toFixed(3)}px * var(--slides-body-scale, 1))`);
-    }
     done();
   });
   return shrank;

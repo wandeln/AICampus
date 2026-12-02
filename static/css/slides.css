@@ -694,23 +694,16 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   padding: 0.5em 1em 0.7em !important;
 }
 
-/* Code-Default-Höhe = Applet-Default (9em): ohne explizite {.height} wird
-   ein längerer Block intern geschnitten + scrollbar (wie Applets).
-   Gezoomt ({.zoom=X}) teilt --tz die Cap, damit die sichtbare Höhe dem
-   zoomlosen Default entspricht (wie bei gezoomten Applets). Explizites
-   {.height} setzt inline max-height !important → gewinnt gegen diese
-   Regel. @box:code bleibt nahtlos ausgenommen (:not). Die Per-Line-
-   Reveal-Clones sind absolute Kinder → sie scrollen MIT dem <pre>. */
-:is(.reveal .slides, .slides-canvas) .markdown-preview pre:not(.aicampus-callbox-code pre) {
-  /* --code-cap: vom Breiten-Shrink (slides.js) gesetzt → Cap am
-     ungeshrinkten Font, Box-Höhe bleibt gleich */
-  max-height: var(--code-cap, calc(9em / var(--tz, 1))) !important;
-  overflow: auto !important;
+/* Code-Padding in echten Slides: reveal.css gibt 20px (links 0 wegen
+   Zeilennummern, main.css) → oben/unten/rechts auf 10px reduziert. */
+.reveal .slides .markdown-preview pre code {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  padding-right: 10px;
 }
 
-/* {.height=auto}: keine 9em-Default-Cap (volle Höhe, der Auto-Fit
-   verkleinert die Folie). html-Präfix: Spezifität > Cap-Regel oben. Passt
-   die Folie selbst auf Minimal-Skala nicht, verkleinert slides.js
+/* {.height=auto} (Slides-Default, Klasse vom Renderer): volle Höhe, der
+   Auto-Fit verkleinert die Folie. Passt die Folie selbst auf Minimal-Skala nicht, verkleinert slides.js
    (fitSlideSection) die Code-Schrift weiter (analog {.zoom=auto}). */
 html :is(.reveal .slides, .slides-canvas) .markdown-preview pre.aicampus-code-hauto {
   max-height: none !important;

@@ -904,8 +904,8 @@ function fitPxExpr(px) {
 //   {.zoom=auto}     Default: ×1, zu breiter Code wird automatisch
 //                    verkleinert, bis er in die Breite passt
 //   {.height=Y}      Max-Höhe Y px (Suffix ∅ oder "px", wie Applets)
-//   {.height=auto}   volle Höhe (Slides: keine 9em-Default-Cap — der
-//                    Auto-Fit verkleinert die Folie)
+//   {.height=auto}   volle Höhe (Default; Slides: der Auto-Fit
+//                    verkleinert die Folie)
 // (Zoom/Height: führender Punkt optional, wie bei Applets; wirken in
 // Slides UND Skript — Inline-Styles am <pre>, kein Kontext-CSS nötig.)
 // Unbekanntes Token oder Duplikat → null (Fallback: 1. Zeile = Code-Text,
@@ -1954,19 +1954,15 @@ async function renderMarkdown(text, targetElement, options = {}) {
     // slides.js _shrinkWideCodeIn bzw. Skript _fitWidth).
     if (codeZoom !== null && codeZoom !== 'auto') {
       preStyle += `font-size:${codeZoom}em !important;`;
-      // --tz: Default-Max-Höhe (9em, slides.css) wird durch den Zoom-Faktor
-      // geteilt → sichtbare Default-Höhe identisch zum zoomlosen Default
-      // (exakt wie bei gezoomten Applets, s. dort).
-      preStyle += `--tz:${codeZoom};`;
     }
     // {.height}: mit dem Auto-Fit skalierbar (fitPxExpr, s. o.) — im
     // Skript Fallback 1 → px unverändert.
-    // {.height=auto}: Klasse statt Inline-Style — slides.css hebt damit die
-    // 9em-Default-Cap auf, slides.js verkleinert im Notfall (Folie passt
+    // {.height=auto} (in Slides auch Default): Klasse statt Inline-Style —
+    // slides.css: volle Höhe, slides.js verkleinert im Notfall (Folie passt
     // selbst auf Minimal-Skala nicht) die Code-Schrift (s. fitSlideSection).
     if (codeHeight !== null && codeHeight !== 'auto') preStyle += `max-height:${fitPxExpr(codeHeight)} !important;overflow:auto !important;`;
     const preStyleAttr = preStyle ? ` style="${preStyle}"` : '';
-    const preClassAttr = codeHeight === 'auto' ? ' class="aicampus-code-hauto"' : '';
+    const preClassAttr = (codeHeight === 'auto' || (codeHeight === null && slideMode)) ? ' class="aicampus-code-hauto"' : '';
     let blockHtml = `<pre${aaidAttr}${preClassAttr}${preStyleAttr}><code${langAttr}${linesAttr}>${escaped}</code></pre>`;
     // {#code:label} und/oder [caption] → Code-Figur mit Caption
     // ("Code N: caption"), wie bei Abbildungen.
