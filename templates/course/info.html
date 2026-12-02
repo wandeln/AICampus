@@ -31,7 +31,7 @@
   <div id="course-search-results" class="hidden mt-3 space-y-4"></div>
 </div>
 
-<div id="course-info" data-sig="{{ [teaser, course.description] | tojson | forceescape }}">
+<div id="course-info" data-teaser-id="{{ teaser.id if teaser else '' }}" data-sig="{{ [teaser, course.description] | tojson | forceescape }}">
 {% if teaser or course.description %}
 <div class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-auto sm:border-t sm:border-x sm:rounded-xl">
   {{ course_teaser(teaser, "mx-auto w-fit max-w-full overflow-hidden rounded-lg" ~ (" mb-5" if course.description else ""), "natural") }}
@@ -90,7 +90,11 @@
     };
     renderDescription();
     aicampusWatchContent(courseId, async (data) => {
-      if (data.entity_type !== 'course') return;
+      // Kurs-Einstellungen ODER Inhalt des Teaser-Mediums geändert (gleiche URL → Cache-Bust)
+      const tid = document.getElementById('course-info')?.dataset.teaserId;
+      const mediaChanged = !!tid && ['applet', 'image', 'media'].includes(data.entity_type)
+        && String(data.entity_id) === tid;
+      if (data.entity_type !== 'course' && !mediaChanged) return;
       try {
         const res = await fetch(location.pathname, { credentials: 'same-origin' });
         if (!res.ok) return;
@@ -100,7 +104,9 @@
           if (n && o) o.textContent = n.textContent;
         }
         const n = doc.getElementById('course-info'), o = document.getElementById('course-info');
-        if (n && o && n.dataset.sig !== o.dataset.sig) {  // unverändert → kein Flackern (Teaser)
+        if (n && o && (mediaChanged || n.dataset.sig !== o.dataset.sig)) {  // unverändert → kein Flackern (Teaser)
+          if (mediaChanged) n.querySelectorAll('iframe[src], video[src], img[src]').forEach(
+            el => el.setAttribute('src', el.getAttribute('src') + '?v=' + Date.now()));
           o.replaceWith(n);
           renderDescription();
         }

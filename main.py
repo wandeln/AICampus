@@ -617,6 +617,7 @@ def _course_teaser(session: Session, course: Course) -> dict | None:
     if not m or m.deleted_at:
         return None
     return {
+        "id": m.id,
         "url": media_service.media_url(m),
         "mime_type": m.mime_type,
         "media_type": m.media_type,
