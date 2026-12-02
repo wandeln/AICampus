@@ -34,7 +34,7 @@
 <div id="course-info" data-teaser-id="{{ teaser.id if teaser else '' }}" data-sig="{{ [teaser, course.description] | tojson | forceescape }}">
 {% if teaser or course.description %}
 <div class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-auto sm:border-t sm:border-x sm:rounded-xl">
-  {{ course_teaser(teaser, "mx-auto w-fit max-w-full overflow-hidden rounded-lg" ~ (" mb-5" if course.description else ""), "natural") }}
+  {{ course_teaser(teaser, "mx-auto " ~ ("w-full max-w-xl" if teaser and teaser.mime_type == "image/svg+xml" else "w-fit max-w-full") ~ " overflow-hidden rounded-lg" ~ (" mb-5" if course.description else ""), "natural") }}
   {% if course.description %}
   <div id="course-description" class="markdown-preview"></div>
   {% endif %}

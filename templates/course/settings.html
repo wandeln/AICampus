@@ -915,10 +915,11 @@
     if (!m) { box.innerHTML = ''; return; }
     if (m.mime_type && m.mime_type.startsWith('video/')) {
       box.innerHTML = `<video src="${m.url}" muted loop playsinline autoplay class="${frame}"></video>`;
-    } else if (m.media_type === 'applet') {
+    } else if (m.media_type === 'applet' && m.mime_type !== 'image/svg+xml') {
       box.innerHTML = `<iframe src="${m.url}" sandbox="allow-scripts" title="Teaser-Vorschau" class="w-full aspect-video border rounded-lg bg-white"></iframe>`;
     } else {
-      box.innerHTML = `<img src="${m.url}" alt="" class="${frame}">`;
+      const fit = m.mime_type === 'image/svg+xml' ? 'object-contain' : 'object-cover';
+      box.innerHTML = `<img src="${m.url}" alt="" class="${frame.replace('object-cover', fit)}">`;
     }
   }
 
@@ -933,6 +934,7 @@
       const items = Array.isArray(payload) ? payload : (payload.items || []);
       for (const m of items) {
         const icon = m.mime_type && m.mime_type.startsWith('video/') ? '▶'
+          : m.mime_type === 'image/svg+xml' ? '📐'
           : m.media_type === 'applet' ? '⚙️' : '🖼';
         const opt = document.createElement('option');
         opt.value = m.id;
