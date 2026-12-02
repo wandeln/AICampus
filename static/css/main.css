@@ -766,6 +766,15 @@
 .aicampus-col {
   min-width: 0;
 }
+/* Schmale Fenster (Handy): Spalten untereinander — nicht in Folien
+   (feste Canvas-Größe, wird als Ganzes skaliert). !important schlägt
+   die Inline-Spaltengewichte. */
+@media (max-width: 640px) {
+  .aicampus-cols:not(:is(.reveal .slides, .slides-canvas) *) {
+    grid-template-columns: 1fr !important;
+    gap: 1em;
+  }
+}
 
 /* Applet-Iframes: interaktive HTML-Medien (.html) in Skript & Aufgaben
    (werden von markdown-renderer.js als Iframe gerendert, sandboxed) */
