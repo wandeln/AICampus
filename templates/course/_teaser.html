@@ -7,7 +7,8 @@
    interactive=false: Applet nicht klickbar (Klick geht an umgebenden Link).
    Rendering: Video stumm loopend, HTML-Applet im Sandbox-Iframe (wie im
    Skript), alles andere (Raster, SVG) als <img>. SVG: volle Wrapper-Breite +
-   object-contain (viewBox-only-SVGs haben keine eigene Größe), nie zuschneiden.
+   object-contain (viewBox-only-SVGs haben keine eigene Größe), nie zuschneiden;
+   bei fit=cover (Dashboard-Kacheln, Join) wie alle Medien zugeschnitten (object-cover).
    ───────────────────────────────────────────────────────────────────── #}
 {% macro course_teaser(teaser, wrapper_class="w-full aspect-video overflow-hidden bg-gray-100", fit="cover", interactive=true) %}
 {% if teaser %}
@@ -20,7 +21,7 @@
           class="block {{ 'w-[35.5rem] max-w-full aspect-video' if fit == 'natural' else 'w-full h-full' }} border-0 bg-white{{ '' if interactive else ' pointer-events-none' }}"></iframe>
   {% else %}
   {% set svg = teaser.mime_type == "image/svg+xml" %}
-  <img src="{{ teaser.url }}" alt="" class="block {{ ('w-full max-h-80 object-contain' if svg else 'max-w-full max-h-80 w-auto') if fit == 'natural' else ('w-full h-full ' ~ ('object-contain' if svg else 'object-cover')) }}">
+  <img src="{{ teaser.url }}" alt="" class="block {{ ('w-full max-h-80 object-contain' if svg else 'max-w-full max-h-80 w-auto') if fit == 'natural' else 'w-full h-full object-cover' }}">
   {% endif %}
 </div>
 {% endif %}
