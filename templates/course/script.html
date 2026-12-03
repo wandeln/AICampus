@@ -110,6 +110,7 @@
 {% block extra_scripts %}
 <script src="{{ asset('js/content-live.js') }}"></script>
 <script src="{{ asset('js/content-qa.js') }}"></script>
+<script src="{{ asset('js/download-menu.js') }}"></script>
 <script>
   // Gemeinsame Ansicht für alle Rollen; Tutor/PROF/Admin zusätzlich mit
   // Bearbeitung (Drag-Handle, Toolbar, Inline-Formular, neues Kapitel).
@@ -385,8 +386,7 @@
       ? '<span class="invisible px-3 py-1.5 text-sm font-medium" aria-hidden="true">✏️ Bearbeiten</span>'
       : '';
     const pdfBtn = withPdf
-      ? editSpacer + '<a href="/courses/' + courseId + '/script/' + card.getAttribute('data-section-id') + '/print" target="_blank" rel="noopener" class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition" title="Kapitel als PDF herunterladen">⬇️ PDF</a>' +
-        '<a href="/courses/' + courseId + '/script/' + card.getAttribute('data-section-id') + '/html" target="_blank" rel="noopener" class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition" title="Kapitel als HTML (ZIP, offline öffnbar, Applets interaktiv) herunterladen">⬇️ HTML</a>'
+      ? editSpacer + '<button type="button" data-download-menu data-pdf="/courses/' + courseId + '/script/' + card.getAttribute('data-section-id') + '/print" data-html="/courses/' + courseId + '/script/' + card.getAttribute('data-section-id') + '/html" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 transition" title="Kapitel herunterladen (PDF / HTML)">⬇️</button>'
       : '';
     if (!SQ_IS_TUTOR) { side.innerHTML = pdfBtn; return; }
     const visible = !!card._visible;
@@ -1025,8 +1025,7 @@
       '<div class="script-toc-body hidden px-6 pb-5 border-t border-gray-100">' +
       // Toolbar: PDF (ganzes Skript, alle Rollen) + Auge (nur Tutor/Prof)
       '<div class="sq-toolbar flex items-center gap-2 pt-4 pb-2">' +
-        '<a href="/courses/' + courseId + '/script/print" target="_blank" rel="noopener" class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition" title="Ganzes Skript (Inhaltsverzeichnis + Kapitel) als PDF herunterladen">⬇️ PDF</a>' +
-        '<a href="/courses/' + courseId + '/script/html" target="_blank" rel="noopener" class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition" title="Ganzes Skript als HTML (ZIP, offline öffnbar, Applets interaktiv) herunterladen">⬇️ HTML</a>' +
+        '<button type="button" data-download-menu data-pdf="/courses/' + courseId + '/script/print" data-html="/courses/' + courseId + '/script/html" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 transition" title="Ganzes Skript herunterladen (PDF / HTML)">⬇️</button>' +
         '<span class="flex-1"></span>' +
         (SQ_IS_TUTOR
           ? '<button type="button" class="sq-toc-eye p-1.5 rounded hover:bg-gray-100 transition ' + (tocVisible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300') + '" title="' + (tocVisible ? 'Inhaltsverzeichnis für Studierende verstecken' : 'Inhaltsverzeichnis für Studierende einblenden') + '">' + sqEyeIcon(tocVisible) + '</button>'
