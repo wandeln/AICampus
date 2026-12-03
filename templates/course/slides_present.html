@@ -88,7 +88,7 @@ body.aicampus-laser * {
   <a id="invite-qr-link" href="#" onclick="aicampusInvite(); return false;" title="Einladungslink (QR) anzeigen (I)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:inline-block;vertical-align:-3px"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1v1h-1z"/></svg> Invite</a>
   <a id="edit-deck-link" href="/courses/{{ course.id }}/slides/{{ deck.id }}" title="Slide-Deck bearbeiten (E)">✏️ Edit</a>
   {% endif %}
-  {% if not is_guest %}<a id="pdf-link" href="/courses/{{ course.id }}/slides/{{ deck.id }}/present?print-pdf" target="_blank" title="Als PDF öffnen">⬇️ PDF</a>{% endif %}
+  {% if not is_guest %}<a id="pdf-link" href="#" data-download-menu data-pdf="/courses/{{ course.id }}/slides/{{ deck.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ deck.id }}/html" title="Herunterladen (PDF / HTML)">⬇️</a>{% endif %}
   <button id="fullscreen-btn" title="Vollbild (F)">⛶</button>
 </div>
 <div class="present-shell" id="present-shell">
@@ -223,6 +223,11 @@ body.aicampus-laser * {
 <script src="{{ asset('js/slide-live.js') }}"></script>
 <script src="{{ asset('js/slide-live-viewer.js') }}"></script>
 <script src="{{ asset('js/slide-notes-print.js') }}"></script>
+<script src="{{ asset('js/download-menu.js') }}"></script>
+{% if export_html %}
+<script src="{{ asset('js/html-export.js') }}"></script>
+<script src="{{ asset('js/slides-html-export.js') }}"></script>
+{% endif %}
 {% if qa_member %}<script src="{{ asset('js/content-qa.js') }}"></script>{% endif %}
 <script src="{{ asset('vendor/reveal/reveal.js') }}"></script>
 {# Highlight-Plugin (RevealHighlight): global in base.html geladen #}
@@ -247,13 +252,17 @@ body.aicampus-laser * {
   const FOOTER_TEXT = {{ slides_footer_text | tojson }};
   const FOOTER_ENABLED = {{ "true" if slides_theme.footer else "false" }};
   const SLIDE_THEME = {{ slides_theme | tojson }}; // aufgelöstes Theme (Seitenverhältnis …)
-  const HAS_NOTES = {{ "true" if is_tutor else "false" }}; // Notes-Plugin nur für Tutoren/Profs
+  // HTML-Export (/html): Deck wie Präsentation mounten, dann einfrieren + ZIP
+  // (static/js/slides-html-export.js) — ohne Live/Chalkboard/Q&A.
+  const EXPORT_HTML = {{ "true" if export_html else "false" }};
+  const REVEAL_BASE_CLASS = document.getElementById("reveal-root")?.className || "reveal";
+  const HAS_NOTES = {{ "true" if is_tutor and not export_html else "false" }}; // Notes-Plugin nur für Tutoren/Profs
   const USER_ID = {{ current_user.id if current_user else 0 }};
   const VIA_INVITE = new URLSearchParams(location.search).get("invited") === "1";   // über Einladungslink (QR) gekommen
   const IS_GUEST = {{ "true" if is_guest else "false" }}; // Externer mit Einladungslink (Studi-Ansicht ohne Account)
   // Live-Notizen aus: Diagnose (?nolive) und Speaker-View-Vorschauen (?receiver) — letztere dürfen weder
   // eine eigene Verbindung aufbauen noch die Position (Presence) des Dozenten überschreiben.
-  const LIVE_OFF = /[?&](nolive|receiver)\b/.test(location.search);
+  const LIVE_OFF = EXPORT_HTML || /[?&](nolive|receiver)\b/.test(location.search);
   const BOARD_THEME = {{ slides_theme.board | tojson }}; // "whiteboard" | "chalkboard"
   const LIVE_BOARD_BG = {{ asset('vendor/reveal/plugin/chalkboard/img/' ~ ('whiteboard' if slides_theme.board == 'whiteboard' else 'blackboard') ~ '.png') | tojson }};
 </script>
@@ -1528,6 +1537,17 @@ async function aicampusDoMount() {
   reveal.on("overviewshown", () => { setOverviewUI(true); aicampusLaser?.leaveDrawing(); });
   reveal.on("overviewhidden", () => setOverviewUI(false));
 
+  if (!isLive && EXPORT_HTML) {
+    aicampusSlidesHtmlExport({
+      courseId, deckId: DECK_ID, slidesEl, slideW: SLIDE_W, slideH: SLIDE_H,
+      filename: {{ (course.name ~ ' - ' ~ deck.title) | tojson }},
+      revealClass: REVEAL_BASE_CLASS,
+      speakerNotes: {{ "true" if is_tutor else "false" }},
+      withNotes: /[?&]withnotes=1/.test(window.location.search),
+      board: BOARD_THEME, boardBg: LIVE_BOARD_BG,
+    });
+  }
+
   // PDF-Export: Reveal legt mit ?print-pdf das Druck-Layout an und feuert
   // "pdf-ready", ruft window.print() aber nicht selbst auf → hier auslösen.
   // Nur Initial-Mount (Live-Remounts sind nie Print-Szenarien).
@@ -1719,7 +1739,7 @@ aicampusOverviewNav({ get: () => aicampusCurrentReveal });
 // Markierungen werden deckweit gesucht → robust gegen Umsortieren.
 // Neue Fragen/Notizen merken sich die Folie (uid + Position) — ohne
 // Textauswahl die aktuelle Folie.
-const QA_SLIDES_OFF = /print-pdf|[?&]receiver\b/.test(location.search); // PDF/Speaker-Vorschau: aus
+const QA_SLIDES_OFF = EXPORT_HTML || /print-pdf|[?&]receiver\b/.test(location.search); // PDF/Speaker-Vorschau: aus
 // Ebenen getrennt schaltbar: Fragen ('sq') und Notizen ('sn').
 // Default: an für Studierende, aus für Tutoren/Profs (stört beim Vortragen nicht);
 // gespeichert pro Nutzer (Tests mit Studi- und Dozenten-Account im selben Browser)

@@ -11,6 +11,8 @@ relative Pfade umgeschrieben → `index.html` lässt sich offline (file://)
 Siehe docs/LLM-plans/html-export.md.
 """
 
+import base64
+import mimetypes
 import posixpath
 import re
 import tempfile
@@ -32,6 +34,12 @@ _ABS_RE = re.compile(
 )
 # Relative url(...) in CSS-Dateien (z. B. katex.min.css → fonts/KaTeX_….woff2)
 _CSS_REL_RE = re.compile(r"""url\(\s*['"]?(?!data:|https?:|/|#)([^'")?#\s]+)""")
+# url(...) in CSS-Custom-Properties (z. B. --slides-logo): relative URLs löst der
+# Browser relativ zum NUTZENDEN Stylesheet auf (static/css/slides.css) → als
+# data:-URL einbetten (ortsunabhängig).
+_VAR_URL_RE = re.compile(
+    r"""(--[\w-]+\s*:[^;{}"]*?url\(\s*(?:["']|&quot;)?)(/(?:static|media)/[^"'()\s<>?#&]+)(?:\?[^"'()\s<>#&]*)?"""
+)
 _MEDIA_RE = re.compile(r"/media/(\d+)/([A-Za-z0-9._\-]+)\Z")
 
 _TEXT_EXT = {".css", ".html", ".htm", ".svg", ".js", ".json"}
@@ -83,8 +91,19 @@ class _Packer:
                 self._add(*src)
         return text
 
+    def _inline_var_urls(self, text: str) -> str:
+        def repl(m: re.Match) -> str:
+            src = self._source(m.group(2))
+            if not src:
+                return m.group(0)
+            mime = mimetypes.guess_type(src[1].name)[0] or "application/octet-stream"
+            return m.group(1) + f"data:{mime};base64," + base64.b64encode(src[1].read_bytes()).decode()
+
+        return _VAR_URL_RE.sub(repl, text)
+
     def rewrite(self, text: str, from_zpath: str) -> str:
         """Absolute Asset-URLs → relativ zu from_zpath; Dateien einsammeln."""
+        text = self._inline_var_urls(text)
         start = posixpath.dirname(from_zpath) or "."
 
         def repl(m: re.Match) -> str:

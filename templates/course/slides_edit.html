@@ -41,6 +41,7 @@
 <script src="{{ asset('js/slides.js') }}"></script>
 <script src="{{ asset('js/slide-overview-nav.js') }}"></script>
 <script src="{{ asset('js/slide-notes-print.js') }}"></script>
+<script src="{{ asset('js/download-menu.js') }}"></script>
 <script src="{{ asset('js/deck-access-menu.js') }}"></script>
 {# Highlight-Plugin (RevealHighlight): global in base.html geladen #}
 {% endblock %}
@@ -102,10 +103,10 @@
           </button>
         </div>
       </div>
-      <a href="/courses/{{ course.id }}/slides/{{ material.id }}/present?print-pdf" target="_blank"
-         class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 text-gray-600 hover:bg-gray-50 transition">
-        ⬇️ PDF
-      </a>
+      <button type="button" data-download-menu
+         data-pdf="/courses/{{ course.id }}/slides/{{ material.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ material.id }}/html"
+         class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 text-gray-600 hover:bg-gray-50 transition"
+         title="Herunterladen (PDF / HTML)">⬇️</button>
       {% if is_tutor or is_admin %}
       <button type="button" data-deck-access data-course="{{ course.id }}" data-deck="{{ material.id }}" data-level="{{ material.access }}"
               class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-gray-50 transition inline-flex items-center gap-1.5"></button>

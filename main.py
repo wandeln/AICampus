@@ -1978,6 +1978,7 @@ async def invite_link(
 
 
 @app.get("/courses/{course_id}/slides/{deck_id}/present")
+@app.get("/courses/{course_id}/slides/{deck_id}/html")  # HTML-ZIP-Export (gleiche Seite)
 async def slides_present_page(
     course_id: int,
     deck_id: int,
@@ -1987,6 +1988,9 @@ async def slides_present_page(
 ):
     """Präsentation (Reveal.js) / PDF-Export (mit ?print-pdf). Gäste mit Einladungslink: Studi-Ansicht."""
     guest = slide_invite_service.guest_for(request, session, user, course_id, deck_id)
+    export_html = request.url.path.endswith("/html")
+    if export_html and guest:
+        raise HTTPException(404, "Slide-Deck nicht gefunden.")  # Gäste: kein Export
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, "Kurs nicht gefunden.")
@@ -2033,6 +2037,7 @@ async def slides_present_page(
         },
         "is_tutor": is_tutor,
         "qa_member": qa_member,
+        "export_html": export_html,
     }
     ctx.update(_slides_theme_ctx(session, course_id))
     return templates.TemplateResponse("course/slides_present.html", ctx)

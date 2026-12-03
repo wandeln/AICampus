@@ -125,9 +125,9 @@
     box.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:sans-serif";
     const card = document.createElement("div");
     card.style.cssText = "background:#fff;color:#111;border-radius:12px;padding:20px 24px;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.4)";
-    card.innerHTML = '<div style="font-weight:600;font-size:17px;margin-bottom:8px">Notizen mitdrucken?</div>'
+    card.innerHTML = '<div style="font-weight:600;font-size:17px;margin-bottom:8px">Notizen mit exportieren?</div>'
       + '<div style="font-size:14px;color:#444;margin-bottom:16px">Dieses Deck enthält Notizen'
-      + (info.board ? ' (Whiteboard-Seiten werden hinten an das PDF angehängt)' : '') + '.</div>';
+      + (info.board ? ' (Whiteboard-Seiten werden hinten angehängt)' : '') + '.</div>';
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:8px;justify-content:flex-end";
     const btn = (txt, primary, fn) => {
@@ -142,7 +142,7 @@
     row.append(
       btn("Abbrechen", false, () => {}),
       btn("Ohne Notizen", false, () => open(url)),
-      btn("Mit Notizen", true, () => open(url + "&withnotes=1")),
+      btn("Mit Notizen", true, () => open(url + (url.includes("?") ? "&" : "?") + "withnotes=1")),
     );
     card.appendChild(row);
     box.appendChild(card);
@@ -153,12 +153,13 @@
   document.addEventListener("click", async (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const a = e.target.closest && e.target.closest("a[href]");
-    const m = a && a.getAttribute("href").match(/^\/courses\/(\d+)\/slides\/(\d+)\/present\?print-pdf$/);
+    // PDF (?print-pdf) und HTML-Export (/html, static/js/slides-html-export.js)
+    const m = a && a.getAttribute("href").match(/^\/courses\/(\d+)\/slides\/(\d+)\/(?:present\?print-pdf|html)$/);
     if (!m) return;
     e.preventDefault();
     const info = await probe(m[1], m[2]);
     if (info) ask(a.href, info); else open(a.href);
   });
 
-  window.aicampusNotesPrint = { probe, apply };
+  window.aicampusNotesPrint = { probe, apply, load, paint, drawGrid, hasInk, WB };
 })();

@@ -4,6 +4,8 @@
 //
 //   aicampusHtmlExport({ courseId, root, filename, head, body, files })
 //     root     – Element, das (geklont) den Body bildet
+//     prepare  – optional (clone) => void: Klon nachbearbeiten
+//     wrap     – optional (html) => html: Klon-HTML einbetten
 //     head     – zusätzliches HTML für <head> (z. B. Scripts)
 //     body     – zusätzliches HTML ans Body-Ende (z. B. Reveal-Init)
 //     files    – {name.js: "inhalt"} zusätzliche Dateien im ZIP
@@ -31,7 +33,27 @@
 
   function cleanClone(root) {
     const c = root.cloneNode(true);
+    // Canvas-Pixel werden nicht mitgeklont → als Bild einfrieren
+    const orig = root.querySelectorAll("canvas");
+    c.querySelectorAll("canvas").forEach((cv, i) => {
+      try {
+        const img = document.createElement("img");
+        img.src = orig[i].toDataURL("image/png");
+        img.className = cv.className;
+        img.style.cssText = cv.style.cssText;
+        if (!img.style.width) img.style.width = orig[i].offsetWidth + "px";
+        if (!img.style.height) img.style.height = orig[i].offsetHeight + "px";
+        cv.replaceWith(img);
+      } catch (e) { /* getainted Canvas: bleibt leer */ }
+    });
     c.querySelectorAll("script, [data-export-skip]").forEach((n) => n.remove());
+    // Eigene Applets: Sandbox ohne allow-same-origin = Origin "null" → Chrome
+    // verbietet unter file:// das Nachladen lokaler Dateien (KaTeX-CSS/Fonts,
+    // Vendor-Libs: „Not allowed to load local resource“). Offline-Export der
+    // eigenen Inhalte → gleiche Origin erlauben.
+    c.querySelectorAll('iframe[src^="/media/"][sandbox]').forEach((f) => {
+      f.setAttribute("sandbox", "allow-scripts allow-same-origin");
+    });
     // Links ins Kurs-System (Aufgaben, andere Kapitel, …) → absolute Online-URL;
     // In-Page-Anker und Assets (/static, /media → ZIP) bleiben.
     c.querySelectorAll("a[href]").forEach((a) => {
@@ -44,6 +66,8 @@
 
   window.aicampusHtmlExport = async function (opts) {
     const clone = cleanClone(opts.root);
+    if (opts.prepare) await opts.prepare(clone);
+    const inner = opts.wrap ? opts.wrap(clone.outerHTML) : clone.outerHTML;
     const html =
       "<!DOCTYPE html>\n" +
       `<html lang="de" class="${esc(document.documentElement.className)}">\n<head>\n` +
@@ -51,7 +75,7 @@
       `<title>${esc(opts.filename)}</title>\n` +
       styles() + (opts.head || "") +
       `</head>\n<body class="${esc(document.body.className)}">\n` +
-      clone.outerHTML + "\n" + (opts.body || "") +
+      inner + "\n" + (opts.body || "") +
       "\n</body>\n</html>\n";
 
     const r = await fetch(`/api/courses/${opts.courseId}/html-export`, {
