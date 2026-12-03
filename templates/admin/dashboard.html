@@ -3032,7 +3032,8 @@
         : '<span class="text-gray-400">(gelöschter User)</span>';
       const tool = `<span class="font-mono text-xs">${escHtml(v.tool_name)}</span>`
         + (v.is_write ? ' <span class="text-xs text-blue-600">write</span>' : '')
-        + (v.ok ? '' : ' <span class="text-xs text-red-500 font-semibold">Fehler</span>');
+        + (v.ok ? '' : ' <span class="text-xs text-red-500 font-semibold">Fehler</span>')
+        + (v.error ? `<div class="text-xs text-red-500 whitespace-normal max-w-md">${escHtml(v.error)}</div>` : '');
       return `<tr class="hover:bg-gray-50 border-t">
         <td class="py-2 px-3 text-sm whitespace-nowrap">${when}</td>
         <td class="py-2 px-3 text-sm">${who}</td>

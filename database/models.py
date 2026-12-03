@@ -1815,6 +1815,7 @@ class McpEvent(SQLModel, table=True):
     client: Optional[str] = Field(default=None, max_length=100)  # PAT-Token-Name oder OAuth-Client-Name
     is_write: bool = Field(default=False)
     ok: bool = Field(default=True)
+    error: Optional[str] = Field(default=None, max_length=500)  # Fehlermeldung (gekürzt), nur bei ok=False
     created_at: datetime = Field(default_factory=datetime.now, index=True)
 
 

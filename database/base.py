@@ -178,6 +178,9 @@ def migrate_schema():
             "slide_h": "INTEGER DEFAULT 0",
             "slide_v": "INTEGER DEFAULT 0",
         },
+        "mcp_events": {
+            "error": "VARCHAR(500)",  # Fehlermeldung fehlgeschlagener Tool-Calls (Analytics)
+        },
         "user_courses": {
             "annotation": "TEXT",  # Freie Anmerkung je Mitglied (z.B. Übungsgruppe)
         },

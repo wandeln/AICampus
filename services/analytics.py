@@ -758,6 +758,7 @@ def record_mcp_event(
     client: Optional[str],
     is_write: bool,
     ok: bool,
+    error: Optional[str] = None,
 ) -> None:
     """MCP-Tool-Call (wird von api/mcp_server.py aufgerufen).
 
@@ -772,6 +773,7 @@ def record_mcp_event(
                 client=client,
                 is_write=is_write,
                 ok=ok,
+                error=error,
                 created_at=datetime.now(),
             ))
             session.commit()
@@ -944,7 +946,7 @@ def mcp_recent(limit: int = 100) -> list[dict[str, Any]]:
     """Neueste MCP-Tool-Calls (Wer-Wann-Was), inkl. User-/Kursname."""
     sql = (
         "SELECT me.created_at, u.username, u.name, me.client, me.tool_name, "
-        "me.is_write, me.ok, c.name AS course_name "
+        "me.is_write, me.ok, c.name AS course_name, me.error "
         "FROM mcp_events me "
         "LEFT JOIN users u ON u.id = me.user_id "
         "LEFT JOIN courses c ON c.id = me.course_id "
@@ -963,6 +965,7 @@ def mcp_recent(limit: int = 100) -> list[dict[str, Any]]:
             "is_write": bool(r[5]),
             "ok": bool(r[6]),
             "course_name": r[7],
+            "error": r[8],
         })
     return out
 

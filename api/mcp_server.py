@@ -50,7 +50,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.utilities.types import Image
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import TextContent
-from sqlmodel import Session, func, select
+from sqlmodel import Session, col, func, select
 
 from api.mcp_oauth import AICampusAuthProvider
 from config import PUBLIC_DOMAIN, UPLOAD_MAX_FILE_BYTES
@@ -282,6 +282,28 @@ def _resolve(session: Session, model, course_id: int, ref: Union[int, str], labe
     raise McpToolError(f"Titel '{ref}' ist mehrdeutig: {names}. Bitte per ID aufrufen.")
 
 
+def _resolve_media(session: Session, course_id: int, ref: Union[int, str], label: str) -> CourseMedia:
+    """Wie _resolve, akzeptiert aber zusätzlich die Medien-URL aus dem
+    Markdown (/media/55/<hash>.png, auch absolut) oder den Dateinamen."""
+    if isinstance(ref, str) and not ref.strip().isdigit():
+        name = ref.strip().split("?", 1)[0].split("#", 1)[0].rstrip("/").rsplit("/", 1)[-1]
+        if "." in name:
+            m = session.exec(
+                select(CourseMedia)
+                .where(CourseMedia.course_id == course_id)
+                .where(col(CourseMedia.file_path).endswith("/" + name))
+            ).first()
+            if m:
+                return m
+    try:
+        return _resolve(session, CourseMedia, course_id, ref, label)
+    except McpToolError as e:
+        raise McpToolError(
+            f"{e} Medien suchen: list_media(course_id, query=…) — "
+            "IDs nicht raten; ref darf auch die Medien-URL (/media/…/<datei>) sein."
+        ) from None
+
+
 def _ref_match(text: str, query: str) -> bool:
     return query.lower() in (text or "").lower()
 
@@ -385,7 +407,7 @@ _MCP_CALL: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
 )
 
 
-def _record_call(ok: bool) -> None:
+def _record_call(ok: bool, error: Optional[str] = None) -> None:
     info = _MCP_CALL.get()
     if not info:
         return  # u. a. Auth-Fehler ohne identifizierbaren User
@@ -397,6 +419,7 @@ def _record_call(ok: bool) -> None:
             client=info["client"],
             is_write=info["is_write"],
             ok=ok,
+            error=error[:500] if error else None,
         )
     except Exception:
         logger.exception("[MCP] Nutzungs-Tracking fehlgeschlagen")
@@ -409,8 +432,10 @@ def mcp_tool(fn):
     async def wrapper(*args, **kwargs):
         try:
             result = await fn(*args, **kwargs)
-        except Exception:
-            _record_call(False)
+        except Exception as e:
+            # McpToolError = erwartete Meldung; sonst Typ voranstellen (Crash)
+            msg = str(e) if isinstance(e, McpToolError) else f"{type(e).__name__}: {e}"
+            _record_call(False, msg)
             raise
         _record_call(True)
         return result
@@ -1304,15 +1329,25 @@ async def import_bibtex(course_id: int, bibtex: str, ctx: Context,
 
 
 @mcp_tool
-async def list_media(course_id: int, ctx: Context, kind: Optional[str] = None, limit: int = 50) -> str:
+async def list_media(
+    course_id: int,
+    ctx: Context,
+    kind: Optional[str] = None,
+    query: Optional[str] = None,
+    offset: int = 0,
+    limit: int = 50,
+) -> str:
     """Alle Medien (Bilder + Videos + Applets) des Kurses — mit FERTIGER
     Markdown-Referenz zum Einbinden in Skript/Folien:
 
         ![<Titel>](<url>)   (Applets zusätzlich: {height=X} / {zoom=X})
 
     kind (optional): "image" (nur Bilder) | "applet" (nur Applets);
-    weggelassen = alles. description = Kurzbeschreibung, was das Medium
-    zeigt. Bild-Inhalt ansehen: read_image. Neues Bild: create_image.
+    weggelassen = alles. query (optional): Teilstring-Suche in Titel,
+    Beschreibung und Dateiname (case-insensitive). offset/limit: Blättern
+    (max. 200 pro Aufruf; "total" = Anzahl Treffer). description =
+    Kurzbeschreibung, was das Medium zeigt. Bild-Inhalt ansehen: read_image
+    (nimmt auch die URL aus dem Skript). Neues Bild: create_image.
     Syntax/Einbettungsregeln: markdown_manual("script"|"slides")."""
     with Session(engine) as session:
         _user, _token, _role = _auth(ctx, session, course_id, tool_name="list_media")
@@ -1325,11 +1360,19 @@ async def list_media(course_id: int, ctx: Context, kind: Optional[str] = None, l
             select(CourseMedia).where(CourseMedia.course_id == course_id)
         ).all()
         rows = [m for m in rows if kind is None or m.media_type == kind]
+        if query and query.strip():
+            q = query.strip()
+            rows = [
+                m for m in rows
+                if _ref_match(m.title, q) or _ref_match(m.llm_description, q)
+                or _ref_match(m.file_path, q)
+            ]
         # Bilder zuerst, dann Applets, jeweils in Anlegereihenfolge.
         rows.sort(key=lambda m: (m.media_type != "image", m.created_at))
         lim = max(1, min(int(limit), 200))
+        off = max(0, int(offset))
         entries = []
-        for m in rows[:lim]:
+        for m in rows[off:off + lim]:
             url = media_service.media_url(m)
             entries.append({
                 "id": m.id,
@@ -1343,6 +1386,10 @@ async def list_media(course_id: int, ctx: Context, kind: Optional[str] = None, l
             "course": course.name,
             "media": entries,
             "total": len(rows),
+            "offset": off,
+            "more": (
+                f"Weitere Treffer: offset={off + lim}" if off + lim < len(rows) else None
+            ),
             "hint": (
                 "Zum Einbinden den 'reference'-Wert in den Inhalt kopieren "
                 "(Größe/Zoom: {height=X} / {zoom=X} danach). Bild ansehen: "
@@ -1560,12 +1607,14 @@ async def _fetch_image_bytes(url_str: str, max_bytes: int = media_service.MAX_UP
 async def read_image(course_id: int, ref: Union[int, str], ctx: Context) -> list[TextContent | Image]:
     """Zeigt ein Bild-Medium des Kurses (das BILD selbst + Metadaten).
 
-    ref = Medium-ID (aus list_media) oder exakter Titel. Liefert das Bild
+    ref = Medium-ID (aus list_media), exakter Titel oder die Medien-URL aus
+    dem Skript/den Folien (/media/<course_id>/<datei>). Unbekannte ID?
+    → list_media(course_id, kind="image", query=…). Liefert das Bild
     zum Betrachten/Verstehen plus Metadaten (Titel, Beschreibung und die
     fertige Markdown-Referenz zum Einbinden in Skript/Folien)."""
     with Session(engine) as session:
         _user, _token, _role = _auth(ctx, session, course_id, tool_name="read_image")
-        media = _resolve(session, CourseMedia, course_id, ref, "Bild")
+        media = _resolve_media(session, course_id, ref, "Bild")
         if media.media_type != "image":
             raise McpToolError(f"Medium '{media.title}' ist kein Bild (für Applets: read_applet).")
         path = media_service.resolve_media_path(course_id, media.file_path.rsplit("/", 1)[-1])
@@ -1712,7 +1761,7 @@ def _resolve_editable(session: Session, course_id: int, ref: Union[int, str], ty
             raise McpToolError("Dieses Material ist kein Slide-Deck (MCP-Edits: nur Slide-Decks).")
         return m
     if type == "applet":
-        m = _resolve(session, CourseMedia, course_id, ref, "Applet")
+        m = _resolve_media(session, course_id, ref, "Applet")
         if m.media_type != "applet":
             raise McpToolError("Dieses Medium ist kein Applet.")
         return m
@@ -1758,7 +1807,7 @@ async def read_applet(course_id: int, ref: Union[int, str], ctx: Context) -> str
         _user, _token, role = _auth(ctx, session, course_id, tool_name="read_applet")
         if not _is_tutor(role):
             raise McpToolError("Applet-Quellen sind nur mit der Rolle Tutor oder Professor lesbar.")
-        media = _resolve(session, CourseMedia, course_id, ref, "Applet")
+        media = _resolve_media(session, course_id, ref, "Applet")
         if media.media_type != "applet":
             raise McpToolError(f"Medium '{media.title}' ist kein Applet.")
         path = media_service.MEDIA_DIR / media.file_path
@@ -1976,7 +2025,7 @@ async def edit_applet(
             raise McpToolError("Nichts zu ändern: 'media', 'media_edits', 'title', 'description' oder 'format' angeben.")
         if title is not None and not title.strip():
             raise McpToolError("Der Titel darf nicht leer sein.")
-        applet = _resolve(session, CourseMedia, course_id, ref, "Applet")
+        applet = _resolve_media(session, course_id, ref, "Applet")
         if applet.media_type != "applet":
             raise McpToolError(f"Medium '{applet.title}' ist kein Applet.")
         parts = []
