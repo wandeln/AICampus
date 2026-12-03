@@ -208,6 +208,7 @@
 
       overviewData = data;
       renderTable(data);
+      updateSortIndicators();
       applyOverviewFilter();
 
     } catch (err) {
@@ -513,6 +514,13 @@
   // ─── Filter (client-seitig: nur Zeilen/Spalten ausblenden, kein Request) ───
   // (Match-Logik: task-filter.js, dieselbe Semantik wie serverseitig)
 
+  // Initiale Filter + Sortierung aus der URL (z. B. Rückweg vom Submission-Review)
+  const _initParams = new URLSearchParams(location.search);
+  document.getElementById('filter-input').value = _initParams.get('filter_text') || '';
+  document.getElementById('annotation-filter').value = _initParams.get('annotation_filter') || '';
+  const _initTypes = (_initParams.get('type_filter') || '').split(',').filter(Boolean);
+  if (_initTypes.length) document.getElementById('filter-panel').classList.remove('hidden');
+
   // Facetten-Chips: Typ (Multi-Select, innerhalb OR).
   const chipApi = initFilterChips(document.getElementById('filter-chips'), [
     { id: 'type', label: 'Typ', multi: true, values: [
@@ -522,7 +530,7 @@
       { value: 'workspace', label: 'Workspace' },
       { value: 'extern', label: 'Extern' },
     ]},
-  ], applyOverviewFilter);
+  ], applyOverviewFilter, { type: _initTypes });
 
   // ─── Challenges (benannte Aufgaben-Filter; Klick = Filter übernehmen) ────
   const CHALLENGE_TYPE_LABELS = { text: 'Text', mc: 'MC', upload: 'Upload', workspace: 'Workspace', extern: 'Extern' };
@@ -665,6 +673,7 @@
     if (sortState) applySort();
 
     markActiveChallenge();
+    syncUrl();
   }
 
   // ─── Filter Events ──────────────────────────────────────────
@@ -706,7 +715,28 @@
   // sortState: null = noch nie sortiert, sonst { key, dir }.
   // Klick: Default-Richtung; erneuter Klick = auf-/absteigend umschalten.
   // Textspalten (name/username/annotation) aufsteigend, Zahlen absteigend.
-  let sortState = null;
+  let sortState = _initParams.get('sort')
+    ? { key: _initParams.get('sort'), dir: _initParams.get('sort_dir') === 'desc' ? 'desc' : 'asc' }
+    : null;
+
+  // Aktuelle Filter (+ optional Sortierung) als Query-String — für die URL
+  // (Zurück-Button) und die Review-Links.
+  function overviewQs(withSort) {
+    const p = new URLSearchParams();
+    const ft = document.getElementById('filter-input').value.trim();
+    const tf = chipApi.get().type.join(',');
+    const af = document.getElementById('annotation-filter').value.trim();
+    if (ft) p.set('filter_text', ft);
+    if (tf) p.set('type_filter', tf);
+    if (af) p.set('annotation_filter', af);
+    if (withSort && sortState) { p.set('sort', sortState.key); p.set('sort_dir', sortState.dir); }
+    const qs = p.toString();
+    return qs ? '?' + qs : '';
+  }
+
+  function syncUrl() {
+    history.replaceState(null, '', location.pathname + overviewQs(true));
+  }
 
   function defaultSortDir(key) {
     return (key === 'name' || key === 'username' || key === 'annotation') ? 'asc' : 'desc';
@@ -764,6 +794,7 @@
     }
     updateSortIndicators();
     applySort();
+    syncUrl();
   }
 
   document.getElementById('table-header').addEventListener('click', (e) => {
@@ -783,30 +814,13 @@
   document.getElementById('table-body').addEventListener('click', (e) => {
     const a = e.target.closest('a[data-review-link]');
     if (!a) return;
-    const p = new URLSearchParams();
-    const ft = document.getElementById('filter-input').value.trim();
-    const tf = chipApi.get().type.join(',');
-    const af = document.getElementById('annotation-filter').value.trim();
-    if (ft) p.set('filter_text', ft);
-    if (tf) p.set('type_filter', tf);
-    if (af) p.set('annotation_filter', af);
-    if (sortState) { p.set('sort', sortState.key); p.set('sort_dir', sortState.dir); }
-    const qs = p.toString();
-    a.href = a.pathname + (qs ? '?' + qs : '');
+    a.href = a.pathname + overviewQs(true);
   });
 
   // Live-Dashboard-Link: aktuelle Filter als Query-Parameter mitschicken,
   // damit der Link (z. B. für die Slides) die Auswahl enthält.
   document.getElementById('live-dashboard-link').addEventListener('click', (e) => {
-    const p = new URLSearchParams();
-    const ft = document.getElementById('filter-input').value.trim();
-    const tf = chipApi.get().type.join(',');
-    const af = document.getElementById('annotation-filter').value.trim();
-    if (ft) p.set('filter_text', ft);
-    if (tf) p.set('type_filter', tf);
-    if (af) p.set('annotation_filter', af);
-    const qs = p.toString();
-    e.currentTarget.href = '/courses/' + courseId + '/live' + (qs ? '?' + qs : '');
+    e.currentTarget.href = '/courses/' + courseId + '/live' + overviewQs(false);
   });
 
   // ─── Excel Export ───────────────────────────────────────────

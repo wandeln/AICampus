@@ -354,6 +354,10 @@
     return s ? '?' + s : '';
   }
 
+  // „Übersicht"-Tab: übernommene Filter/Sortierung zurück an die Punktetabelle
+  var overviewTab = document.querySelector('#course-tab-bar a[href="/courses/' + courseId + '/overview"]');
+  if (overviewTab) overviewTab.href += currentReviewQs();
+
   function appliedSortLabel() {
     if (!reviewState.sortKey) return '';
     var dir = reviewState.sortDir === 'desc' ? 'absteigend' : 'aufsteigend';
