@@ -719,10 +719,31 @@
         emptyBox.innerHTML = '📝 Keine Einreichung vorhanden — diese Bewertung wurde manuell vom Tutor/Prof vergeben.';
         solSection.appendChild(emptyBox);
       } else {
+        // Preview (Default) ↔ Raw-Text (zum Herauskopieren, z. B. LaTeX)
+        var solWrap = document.createElement('div');
+        solWrap.className = 'relative';
         var solContainer = document.createElement('div');
         solContainer.className = 'solution-container';
         renderMarkdown(sub.solution, solContainer);
-        solSection.appendChild(solContainer);
+        var solRaw = document.createElement('pre');
+        solRaw.className = 'hidden whitespace-pre-wrap break-words text-sm font-mono bg-gray-50 border border-gray-200 rounded-lg p-3 pr-16';
+        solRaw.textContent = sub.solution || '';
+        // Mindesthöhe, damit der Button bei kurzer/leerer Lösung in der Box bleibt
+        solContainer.style.minHeight = solRaw.style.minHeight = '2.75rem';
+        var rawBtn = document.createElement('button');
+        rawBtn.type = 'button';
+        rawBtn.className = 'absolute top-2 right-2 z-10 text-xs px-2 py-0.5 rounded border border-gray-300 bg-white/90 text-gray-600 hover:bg-gray-100';
+        rawBtn.textContent = 'Raw';
+        rawBtn.title = 'Zwischen gerenderter Vorschau und Rohtext umschalten';
+        rawBtn.addEventListener('click', function() {
+          var showRaw = solRaw.classList.toggle('hidden') === false;
+          solContainer.classList.toggle('hidden', showRaw);
+          rawBtn.textContent = showRaw ? 'Preview' : 'Raw';
+        });
+        solWrap.appendChild(rawBtn);
+        solWrap.appendChild(solContainer);
+        solWrap.appendChild(solRaw);
+        solSection.appendChild(solWrap);
       }
       card.appendChild(solSection);
 
