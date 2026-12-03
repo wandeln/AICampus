@@ -88,7 +88,7 @@ from services.slides_service import (
     slide_count,
 )
 
-from api import admin, agent_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
+from api import admin, agent_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, html_export, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
 
 
 def _calculate_percentile(my_score: float, other_scores: list[float]) -> int:
@@ -445,6 +445,7 @@ app.include_router(course_members.router)
 app.include_router(course_search.router)  # /api/courses/{id}/search (Info-Tab-Suche)
 app.include_router(course_files_api.router)  # /api/courses/{id}/files/… (Zusatzmaterialien, Info-Tab)
 app.include_router(course_transfer.router)  # /api/courses/{id}/transfer/… (Export/Import)
+app.include_router(html_export.router)  # /api/courses/{id}/html-export (HTML-ZIP-Export)
 app.include_router(student.router)
 app.include_router(review_workspace.router)  # /api/review/… (Review-Workspace)
 app.include_router(media_api.router)
@@ -1656,6 +1657,7 @@ async def script_page(
 
 
 @app.get("/courses/{course_id}/script/print")
+@app.get("/courses/{course_id}/script/html")  # HTML-ZIP-Export (gleiche Seite)
 async def script_full_print_page(
     course_id: int,
     request: Request,
@@ -1708,6 +1710,7 @@ async def script_full_print_page(
         ],
         "show_toc": is_tutor or bool(course.toc_visible),
         "is_tutor": is_tutor,
+        "export_html": request.url.path.endswith("/html"),
     }
     return templates.TemplateResponse("course/script_full_print.html", ctx)
 
@@ -1732,6 +1735,7 @@ async def script_section_page(
 
 
 @app.get("/courses/{course_id}/script/{section_id}/print")
+@app.get("/courses/{course_id}/script/{section_id}/html")  # HTML-ZIP-Export (gleiche Seite)
 async def script_section_print_page(
     course_id: int,
     section_id: int,
@@ -1799,6 +1803,7 @@ async def script_section_print_page(
         "chapter_num": chapter_num,
         "is_tutor": is_tutor,
     }
+    ctx["export_html"] = request.url.path.endswith("/html")
     return templates.TemplateResponse("course/script_print.html", ctx)
 
 

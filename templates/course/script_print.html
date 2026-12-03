@@ -208,9 +208,9 @@
 <div class="spr-toolbar">
   <a href="{{ back_url or '/courses/%d/script#chapter-%d' % (course.id, section.id) }}">{{ back_label or '← Zum Skript' }}</a>
   <span class="spr-title">{{ section.title }}</span>
-  <span class="spr-hint" id="spr-hint">Applets vor dem Export einstellen</span>
+  {% if not export_html %}<span class="spr-hint" id="spr-hint">Applets vor dem Export einstellen</span>{% endif %}
   <span class="spr-status" id="spr-status">Wird geladen…</span>
-  <button type="button" id="spr-export" disabled>⬇️ Als PDF herunterladen</button>
+  <button type="button" id="spr-export" disabled>{% if export_html %}⬇️ Als HTML (ZIP) herunterladen{% else %}⬇️ Als PDF herunterladen{% endif %}</button>
 </div>
 <div class="spr-page">
   <h1 class="spr-chapter-title"><span class="spr-chapter-num">{% if chapter_num %}Kap. {{ chapter_num }}{% endif %}</span><span id="spr-title"></span></h1>
@@ -219,6 +219,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{% if export_html %}<script src="{{ asset('js/html-export.js') }}"></script>{% endif %}
 <script>
   // Global für den Markdown-Renderer (Refmap/Xrefs brauchen den Kurs).
   const courseId = {{ course.id }};
@@ -228,6 +229,8 @@
   const sprContent = document.getElementById('spr-content');
   const sprStatus = document.getElementById('spr-status');
   const sprExport = document.getElementById('spr-export');
+  // /html statt /print: HTML-ZIP-Export (Applets bleiben live, kein Einfrieren)
+  const EXPORT_HTML = {{ 'true' if export_html else 'false' }};
 
   // ─── Laden + 1:1-Rendering wie im Skript-Tab (buildSectionCard) ───
   async function sprInit() {
@@ -249,15 +252,29 @@
       const hint = document.getElementById('spr-hint');
       if (!iframes.length && hint) hint.style.display = 'none';
       await Promise.all(iframes.map(sprWaitIframeLoad));
+      // HTML-Export friert die Iframe-Höhen ein → auf die Höhenmeldung der
+      // eigenen Applets warten (kommt erst nach Webfonts + Stabilisierung,
+      // bis ~4 s; markdown-renderer.js setzt dann f.__appletHApplied).
+      if (EXPORT_HTML) await sprWaitAppletHeights(iframes.filter((f) => !/^https?:\/\//i.test(f.getAttribute('src') || '')));
       await new Promise((res) => setTimeout(res, 600));
 
       sprStatus.textContent = '';
       sprExport.disabled = false;
+      if (EXPORT_HTML) sprExportHtml();  // direkt herunterladen (Button = erneut)
     } catch (e) {
       console.error('[script-print] Laden fehlgeschlagen:', e);
       sprContent.textContent = 'Fehler beim Laden des Kapitels: ' + (e && e.message ? e.message : e);
       sprStatus.textContent = '';
     }
+  }
+
+  function sprWaitAppletHeights(iframes) {
+    const t0 = Date.now();
+    return new Promise((res) => {
+      const iv = setInterval(() => {
+        if (iframes.every((f) => f.__appletHApplied) || Date.now() - t0 > 8000) { clearInterval(iv); res(); }
+      }, 200);
+    });
   }
 
   // Iframe-Laden abwarten. Sandbox-Applets (opaque Origin) sind nicht von
@@ -279,6 +296,7 @@
 
   // ─── Export: Applets/Videos einfrieren, dann window.print() ───
   sprExport.addEventListener('click', async () => {
+    if (EXPORT_HTML) return sprExportHtml();
     sprExport.disabled = true;
     sprStatus.textContent = 'Applets werden eingefroren…';
     try {
@@ -300,6 +318,19 @@
     sprStatus.textContent = '';
     sprExport.disabled = false;
   });
+
+  // HTML-Export: Snapshot der Seite → ZIP (static/js/html-export.js)
+  async function sprExportHtml() {
+    sprExport.disabled = true;
+    sprStatus.textContent = 'ZIP wird erstellt…';
+    try {
+      await aicampusHtmlExport({ courseId, root: document.querySelector('.spr-page'), filename: document.title });
+      sprStatus.textContent = '✓ Heruntergeladen';
+    } catch (e) {
+      sprStatus.textContent = 'Fehler: ' + (e && e.message ? e.message : e);
+    }
+    sprExport.disabled = false;
+  }
 
   // Druckspezifisches Problem: main.css deckelt Bilder mit max-height:40vh
   // ab — im Print ist der Viewport die Seitenhöhe (≈ 448 px statt z. B.
