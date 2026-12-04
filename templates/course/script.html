@@ -1074,15 +1074,20 @@
 
   async function sqBuildToc() {
     const container = document.getElementById('script-reading');
-    const old = container.querySelector('.script-toc-card');
+    const refMap = await getCourseRefMap();
+    // Refmap nicht da (z. B. Fetch-Fehler) → alte Karte (Skeleton) bleibt stehen
+    if (!refMap || !refMap.chapters) return;
+    // Alte Karte(n) ERST NACH dem await suchen: parallele Rebuilds (z.B. mehrere
+    // Live-Updates kurz hintereinander) würden sonst beide dieselbe alte Karte
+    // entfernen und je eine neue einfügen → doppeltes Inhaltsverzeichnis.
+    // Ab hier läuft alles synchron bis zum prepend.
+    const olds = container.querySelectorAll('.script-toc-card');
+    const old = olds[0] || null;
     // Aufgeklappt/Zuklappt-Zustand über Rebuilds erhalten (TOC soll sich bei
     // Updates nicht neu aufklappen, z.B. nach TOC-Auge oder Reorder)
     const oldBody = old ? old.querySelector('.script-toc-body') : null;
     // Initialer Load (keine Vorgänger-Karte): TOC eingeklappt; Rebuilds halten den Zustand
     const wasCollapsed = oldBody ? oldBody.classList.contains('hidden') : true;
-    const refMap = await getCourseRefMap();
-    // Refmap nicht da (z. B. Fetch-Fehler) → alte Karte (Skeleton) bleibt stehen
-    if (!refMap || !refMap.chapters) return;
     // TOC-Sichtbarkeit für Studierende (Backend-Flag; robust gegen alte Caches ohne Feld)
     const tocVisible = refMap.tocVisible !== false;
     // Display-Reihenfolge aus chapterOrder — Object.keys(refMap.chapters) geht
@@ -1093,10 +1098,10 @@
     // Student: bei verstecktem TOC gar keine TOC-Karte (Tutor/Prof sieht es
     // immer); keine Kapitel → ebenfalls keine Karte
     if ((!SQ_IS_TUTOR && !tocVisible) || !ids.length) {
-      if (old) old.remove();
+      olds.forEach((c) => c.remove());
       return;
     }
-    if (old) old.remove();
+    olds.forEach((c) => c.remove());
     const card = document.createElement('div');
     card.className = 'script-toc-card bg-white border border-gray-200 shadow-sm -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl overflow-clip';
     card.innerHTML = sqTocCardHtml(tocVisible);
