@@ -324,7 +324,9 @@
     sprExport.disabled = true;
     sprStatus.textContent = 'ZIP wird erstellt…';
     try {
-      await aicampusHtmlExport({ courseId, root: document.querySelector('.spr-page'), filename: document.title });
+      // Optionale Hooks (ganzes Skript: Kapitel/TOC als Klapp-Karten)
+      await aicampusHtmlExport({ courseId, root: document.querySelector('.spr-page'), filename: document.title,
+        prepare: window.sprExportPrepare, body: window.sprExportBody });
       sprStatus.textContent = '✓ Heruntergeladen';
     } catch (e) {
       sprStatus.textContent = 'Fehler: ' + (e && e.message ? e.message : e);
