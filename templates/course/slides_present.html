@@ -162,7 +162,8 @@ body.aicampus-laser * {
       <button type="button" data-action="undo"><kbd>Strg</kbd><kbd>Z</kbd><span>Zug zurücknehmen</span></button>
       <button type="button" data-action="redo"><kbd>Strg</kbd><kbd>Y</kbd><span>Zug wiederholen</span></button>
       {% endif %}
-      <button type="button" data-key="79"><kbd>O</kbd><span>Overview</span></button>
+      <button type="button" data-key="79"><kbd>O</kbd><kbd>Esc</kbd><span>Overview</span></button>
+      <button type="button" data-key="71"><kbd>G</kbd><span>Zu Folie springen</span></button>
       {% if qa_member %}
       <button type="button" data-key="77"><kbd>M</kbd><span>Fragen &amp; Notizen ein/aus</span></button>
       {% endif %}
@@ -1334,6 +1335,9 @@ async function aicampusDoMount() {
     // F = Seiten-Vollbild (togglePageFullscreen) statt Reveal-Viewport:
     // nur so bleiben Toolbar + Shortcuts-Panel im Vollbild sichtbar.
     // (User-defined Bindings haben Vorrang vor Reveal's System-Bindings.)
+    // Kein Reveal-Hilfe-Overlay auf „?“ — eigene Shortcut-Liste (s. #present-shortcuts),
+    // und „?“ muss in der Fragen-Eingabe tippbar bleiben.
+    help: false,
     keyboard: {
       70: togglePageFullscreen,
       // V ist bei Reveal zusätzlich ein Alias für Pause/Break (B) → entfernen:
