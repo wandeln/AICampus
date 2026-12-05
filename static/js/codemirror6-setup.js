@@ -20,10 +20,10 @@
 // Neue Sprachen: Bare-Specifier hier importieren + Eintrag ins Importmap.
 
 // ── CM6-Core (via Importmap, pinned) ────────────────────────────────
-import { EditorState, EditorSelection, Compartment, StateField, RangeSetBuilder } from "@codemirror/state";
+import { EditorState, EditorSelection, Compartment, StateField, RangeSetBuilder, Prec } from "@codemirror/state";
 import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, crosshairCursor } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentMore, indentLess } from "@codemirror/commands";
-import { closeBrackets, closeBracketsKeymap, autocompletion, completeFromList } from "@codemirror/autocomplete";
+import { closeBrackets, closeBracketsKeymap, autocompletion, completeFromList, snippetCompletion, acceptCompletion, completionStatus, selectedCompletionIndex, setSelectedCompletion } from "@codemirror/autocomplete";
 import { search, searchKeymap, gotoLine } from "@codemirror/search";
 import { StreamLanguage, bracketMatching, indentOnInput, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
@@ -544,6 +544,134 @@ const aicampusCompletion = (context) => {
   return null;
 };
 
+// ── LaTeX in Formeln: \begin{…}→\end{…} + Befehls-Completion ─────────
+// Nur innerhalb von $…$ / $$…$$ (nie in Code-Blöcken/Inline-Code).
+// Rückgabe: "display" ($$…$$), "inline" ($…$) oder false.
+function inMath(state, pos) {
+  let fence = false, display = false;
+  const last = state.doc.lineAt(pos).number;
+  for (let n = 1; n <= last; n++) {
+    const line = state.doc.line(n);
+    if (FENCE_OPEN.test(line.text)) { fence = !fence; continue; }
+    if (fence) continue;
+    const end = n === last ? pos - line.from : line.length;
+    let inline = false, code = false;
+    for (let i = 0; i < end; i++) {
+      const c = line.text[i];
+      if (c === "\\") { i++; continue; }
+      if (c === "`" && !display && !inline) { code = !code; continue; }
+      if (code || c !== "$") continue;
+      if (line.text[i + 1] === "$" && !inline) { display = !display; i++; }
+      else if (!display) inline = !inline;
+    }
+    if (n === last) return display ? "display" : inline ? "inline" : false;
+  }
+  return false;
+}
+
+// KaTeX-Umgebungen (args: Pflicht-Argument direkt hinter \begin{…})
+const LATEX_ENVS = [
+  "aligned", "align", "align*", "gathered", "gather", "gather*", "split",
+  "equation", "equation*", "cases", "rcases", "dcases",
+  "matrix", "pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix", "smallmatrix",
+  ["array", "{cc}"], "CD",
+];
+// Nur im Display-Modus ($$…$$) erlaubt (KaTeX-Fehler in $…$)
+const DISPLAY_ONLY_ENVS = new Set(["align", "align*", "gather", "gather*", "split", "equation", "equation*", "CD"]);
+
+// Passendes \end{env} folgt schon (vor dem nächsten \begin{env}, innerhalb
+// der Formel = bis zum nächsten $)? → kein zweites \end einfügen.
+function hasEndAfter(state, pos, env) {
+  let text = state.sliceDoc(pos, pos + 5000);
+  const dollar = text.indexOf("$");
+  if (dollar >= 0) text = text.slice(0, dollar);
+  const end = text.indexOf("\\end{" + env + "}");
+  const begin = text.indexOf("\\begin{" + env + "}");
+  return end >= 0 && (begin < 0 || end < begin);
+}
+
+// Ersetzt [from,to) durch "env}" (+ args) und – falls noch nicht da –
+// \end{env}: in $$…$$ mit eingerückter Leerzeile (Cursor dort), in $…$
+// einzeilig (Zeilenumbrüche sind dort nicht möglich).
+function insertEnv(view, from, to, env, args = "", inline = false, userEvent = "input.complete") {
+  const { state } = view;
+  if (state.sliceDoc(to, to + 1) === "}") to++; // closeBrackets-"}"
+  const indent = /^\s*/.exec(state.doc.lineAt(from).text)[0];
+  let insert = env + "}" + args, cursor = from + insert.length;
+  if (hasEndAfter(state, to, env)) {
+    // \end ist schon da → nur "env}" einsetzen
+  } else if (inline) {
+    insert += "  \\end{" + env + "}";
+    cursor += 1;
+  } else {
+    cursor += 1 + indent.length + 2;
+    insert += "\n" + indent + "  \n" + indent + "\\end{" + env + "}";
+  }
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: cursor }, scrollIntoView: true, userEvent });
+}
+
+// Manuell getipptes "}" nach \begin{env} → \end{env} ergänzen.
+const latexEnvClose = Prec.high(EditorView.inputHandler.of((view, from, to, text) => {
+  if (text !== "}" || from !== to || view.state.readOnly) return false;
+  const line = view.state.doc.lineAt(from);
+  const m = /\\begin\{([A-Za-z]+\*?)$/.exec(view.state.sliceDoc(line.from, from));
+  const math = m && inMath(view.state, from);
+  if (!math) return false;
+  insertEnv(view, from - m[1].length, from, m[1], "", math === "inline", "input.type");
+  return true;
+}));
+
+// Gängige KaTeX-Befehle; ${} = Tab-Felder.
+const LATEX_SNIPPETS = {
+  frac: "{${}}{${}}${}", dfrac: "{${}}{${}}${}", sqrt: "{${}}${}", binom: "{${}}{${}}${}",
+  text: "{${}}${}", mathrm: "{${}}${}", mathbf: "{${}}${}", mathbb: "{${}}${}",
+  mathcal: "{${}}${}", operatorname: "{${}}${}", hat: "{${}}${}", bar: "{${}}${}",
+  vec: "{${}}${}", tilde: "{${}}${}", dot: "{${}}${}", overline: "{${}}${}",
+  underline: "{${}}${}", underbrace: "{${}}_{${}}${}", left: "( ${} \\right)${}",
+};
+const LATEX_WORDS = (
+  "alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda " +
+  "mu nu xi pi rho sigma tau phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi " +
+  "Sigma Phi Psi Omega sum prod int iint oint lim infty partial nabla cdot cdots ldots " +
+  "vdots ddots times div pm mp leq geq neq approx equiv sim propto in notin subset " +
+  "subseteq supset supseteq cup cap setminus emptyset forall exists neg land lor to " +
+  "rightarrow leftarrow Rightarrow Leftarrow Leftrightarrow mapsto implies iff log ln " +
+  "exp sin cos tan det max min sup inf quad qquad langle rangle lfloor rfloor lceil " +
+  "rceil ell circ star mid perp parallel top"
+).split(" ");
+const LATEX_OPTIONS = [
+  { label: "\\begin", type: "keyword", detail: "Umgebung", apply: "\\begin{" },
+  ...Object.entries(LATEX_SNIPPETS).map(([n, tpl]) =>
+    snippetCompletion("\\" + n + tpl, { label: "\\" + n, type: "function" })),
+  ...LATEX_WORDS.map((n) => ({ label: "\\" + n, type: "constant" })),
+];
+
+const latexCompletion = (context) => {
+  const before = context.state.sliceDoc(Math.max(0, context.pos - 60), context.pos);
+  const env = /\\begin\{([A-Za-z]*\*?)$/.exec(before);
+  const cmd = env ? null : /\\[A-Za-z]+$/.exec(before);
+  const math = (env || cmd) && inMath(context.state, context.pos);
+  if (!math) return null;
+  if (cmd) return { from: context.pos - cmd[0].length, options: LATEX_OPTIONS, validFor: /^\\[A-Za-z]*$/ };
+  return {
+    from: context.pos - env[1].length,
+    validFor: /^[A-Za-z]*\*?$/,
+    options: LATEX_ENVS.map((e) => (Array.isArray(e) ? e : [e, ""]))
+      .filter(([name]) => math === "display" || !DISPLAY_ONLY_ENVS.has(name))
+      .map(([name, args]) => ({ label: name, type: "keyword", detail: "Umgebung",
+        apply: (view, c, from, to) => insertEnv(view, from, to, name, args, math === "inline") })),
+  };
+};
+
+// Tab übernimmt den (ersten bzw. markierten) Vorschlag. Prec.highest:
+// auch innerhalb aktiver Snippet-Felder (deren Tab springt sonst weiter).
+const tabAcceptCompletion = Prec.highest(keymap.of([{ key: "Tab", run: (view) => {
+  if (completionStatus(view.state) !== "active") return false;
+  if (selectedCompletionIndex(view.state) == null || selectedCompletionIndex(view.state) < 0)
+    view.dispatch({ effects: setSelectedCompletion(0) });
+  return acceptCompletion(view);
+} }]));
+
 // autocompletion()-Config je Mode (Default: die vom Sprache-Paket
 // mitgelieferten Quellen — z. B. globalThis für JS, Keywords für SQL).
 function autocompletionFor(mode) {
@@ -553,10 +681,13 @@ function autocompletionFor(mode) {
     case "markdown":
       ensureCourseRefData(); // Fire-and-forget, einmal pro Seite gecacht
       return autocompletion({
-        override: [aicampusCompletion],
-        // Nach Auswahl von "fig:" / "startbox:" etc. direkt mit der
-        // nächsten Stufe (Labels/Box-Typen) weitervervollständigen.
-        activateOnCompletion: (c) => c.label.endsWith(":"),
+        override: [aicampusCompletion, latexCompletion],
+        // Nach Auswahl von "fig:" / "startbox:" / "\begin" direkt mit der
+        // nächsten Stufe (Labels/Box-Typen/Umgebungen) weitervervollständigen.
+        activateOnCompletion: (c) => c.label.endsWith(":") || c.label === "\\begin",
+        // Nichts vorausgewählt: Enter bleibt Zeilenumbruch (sonst würde
+        // z. B. "\in"+Enter zu "\int"). Übernehmen: Tab oder Pfeil+Enter.
+        selectOnOpen: false,
       });
     case "python":
       return autocompletion({ override: [completeFromList(PYTHON_KEYWORDS)] });
@@ -739,7 +870,9 @@ class CM6Editor {
     exts.push(this._readOnlyComp.of(EditorState.readOnly.of(this._readOnly)));
     const lang = languageFor(mode);
     if (lang) exts.push(lang);
-    if (["markdown", "gfm", "aicampus-markdown"].includes(modeName(mode))) exts.push(dollarWrap, dollarKeymap);
+    if (["markdown", "gfm", "aicampus-markdown"].includes(modeName(mode))) {
+      exts.push(dollarWrap, dollarKeymap, latexEnvClose, tabAcceptCompletion);
+    }
     const theme = themeFor(cfg.theme);
     if (theme) exts.push(theme);
     return exts;
