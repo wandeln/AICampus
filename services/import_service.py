@@ -513,6 +513,7 @@ def get_llm_config(course_id: int, timeout: int) -> dict:
     cfg["timeout"] = timeout
     if cfg.get("api_url_public"):
         cfg["api_url"] = cfg["api_url_public"]
+        cfg["is_public"] = True
         if cfg.get("api_key_public"):
             cfg["api_key"] = cfg["api_key_public"]
         if cfg.get("model_public"):

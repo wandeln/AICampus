@@ -2218,6 +2218,7 @@ class LLMService:
         public["api_url"] = config["api_url_public"]
         public["api_key"] = config.get("api_key_public") or config.get("api_key") or self.api_key
         public["model"] = config.get("model_public") or config.get("model") or self.model
+        public["is_public"] = True  # explizit markiert (fürs Debug-Log)
         return public
 
     def _get_client(self, config: Optional[dict] = None) -> AsyncOpenAI:
@@ -2237,17 +2238,13 @@ class LLMService:
     def _effective_endpoint(self, config: Optional[dict]) -> tuple[str, str, bool]:
         """Liefert (url, model, is_public) des effektiven Endpoints für einen Call.
 
-        is_public ist True, wenn die effektive URL der konfigurierten
-        api_url_public entspricht (z. B. nach _public_config()). Bei identischen
-        URLs bleibt es privat (unklar).
+        is_public ist nur True, wenn die Config explizit per _public_config()
+        (bzw. Import-Config) auf den Public Endpoint umgestellt wurde — nicht per
+        URL-Vergleich (bei identischen URLs wären sonst alle Calls „public“).
         """
         url = (config.get("api_url") if config else None) or self.api_url
         model = (config.get("model") if config else None) or self.model
-        is_public = False
-        if config:
-            public_url = config.get("api_url_public")
-            if public_url:
-                is_public = public_url.rstrip("/") == url.rstrip("/")
+        is_public = bool(config and config.get("is_public"))
         return url, model, is_public
 
     @staticmethod
