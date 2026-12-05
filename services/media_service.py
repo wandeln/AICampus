@@ -771,6 +771,46 @@ def all_media_for_course(session: Session, course_id: int) -> list[dict]:
     ]
 
 
+def student_media_context(session: Session, course_id: int) -> str:
+    """Prompt-Block mit einbettbaren Medien für studentische LLM-Antworten
+    (Aufgaben-Hinweise, Skript-Fragen) — inkl. Einbettungs-Regeln.
+
+    Nur Medien, die Studierende bereits sehen: referenziert in sichtbaren
+    Skript-Kapiteln, Slide-Decks oder Aufgaben (soft-gelöschte Zeilen filtert
+    database/soft_delete.py global). Keine HTML-Applets (Iframe im Chat zu klein).
+    Leerer String, wenn es keine solchen Medien gibt.
+    """
+    pattern = _reference_pattern(course_id)
+    used: set[str] = set()
+    for model in (ScriptSection, CourseMaterial):
+        for content in session.exec(
+            select(model.content).where(model.course_id == course_id, model.is_visible == True)  # noqa: E712
+        ).all():
+            used.update(pattern.findall(content or ""))
+    for desc in session.exec(
+        select(Task.description).where(Task.course_id == course_id, Task.is_visible == True)  # noqa: E712
+    ).all():
+        used.update(pattern.findall(desc or ""))
+
+    lines = []
+    for m in session.exec(select(CourseMedia).where(CourseMedia.course_id == course_id)).all():
+        fname = m.file_path.rsplit("/", 1)[-1]
+        if fname not in used or fname.lower().endswith((".html", ".htm")):
+            continue
+        desc = " ".join((m.llm_description or "").split())  # einzeilig (Listenformat)
+        lines.append(f"- {m.title}{' — ' + desc if desc else ''} | ![{m.title}]({media_url(m)})")
+    if not lines:
+        return ""
+    return (
+        "MEDIEN DES KURSES (für Studierende sichtbar; Titel — Beschreibung | Einbindung-Snippet):\n"
+        + "\n".join(lines)
+        + "\nMEDIEN EINBINDEN:"
+        + "\n- Nur wenn ein Medium die Antwort wirklich verbessert, bette es als Markdown-Bild ein: ![Kurze Beschreibung](/media/…) — mit exakt einem Pfad aus der obigen Liste (Bilder, SVG und Videos gehen gleich). Erfinde KEINE anderen Pfade und hänge KEIN {#fig:…}-Label an."
+        + "\n- In der Regel höchstens 1 Medium pro Antwort (maximal 2)."
+        + "\n- Schreibe einen /media/…-Pfad NIEMALS als Text, Link oder in Backticks — im Fließtext nennst du ein Medium nur bei seinem Titel bzw. verweist per @fig:label auf eine Skript-Abbildung."
+    )
+
+
 def unused_media_for_script(session: Session, course_id: int) -> list[dict]:
     """Sichtbare Medien, die in keinem Skript-Kapitel referenziert sind.
 

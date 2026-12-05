@@ -24,6 +24,8 @@ __QUOTE_CONTEXT__
 KAPITEL DES SKRIPTS (Übersicht für Querverweise):
 __CHAPTER_INDEX__
 
+__MEDIA_CONTEXT__
+
 VORHERIGE FRAGEN DIESER STUDENTIN / DIESSES STUDENTEN (Kontext):
 __QUESTION_HISTORY__
 
@@ -55,6 +57,8 @@ __QUOTE_CONTEXT__
 
 KAPITEL DES SKRIPTS (Übersicht für Querverweise):
 __CHAPTER_INDEX__
+
+__MEDIA_CONTEXT__
 
 DIALOG BISHER (chronologisch, oben = ursprüngliche Frage):
 __THREAD_TEXT__

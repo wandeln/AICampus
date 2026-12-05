@@ -44,7 +44,7 @@ from services.import_service import spawn_job
 from services.timeutil import deadline_expired, deadline_iso, parse_deadline, utc_iso
 from services.mc_service import McValidationError, grade_mc, mc_report_summary, parse_mc_data
 from services.llm_service import LLMService
-from services.media_service import all_media_for_course
+from services.media_service import student_media_context
 from services.settings_resolver import get_effective_llm_config
 from services.task_filter import multi_keyword_matches, parse_type_filter, task_matches_challenge
 from services.workspace_service import (
@@ -1522,18 +1522,7 @@ async def request_hint(
         except McValidationError:
             pass
 
-    course_media = all_media_for_course(session, task.course_id)
-    media_context = ""
-    if course_media:
-        lines = [
-            f"- {m['title']}{' — ' + m['description'] if m['description'] else ''} | ![{m['title']}]({m['url']})"
-            for m in course_media
-        ]
-        media_context = (
-            "MEDIEN DES KURSES (Titel — Beschreibung | Einbindung-Snippet):\n"
-            + "\n".join(lines)
-            + "\nEin inhaltlich passendes Medium aus dieser Liste DARFST du im Hinweis einbinden (max. 1) — verwende dafür exakt den angegebenen /media/-Pfad. Erfinde KEINE anderen Medien-Pfade."
-        )
+    media_context = student_media_context(session, task.course_id)
 
     # Workspace: aktueller Code für den Hinweis. DB-Teile VOR dem Rollback
     # sammeln (Agent-Auswahl + Access-Filter) — die langsamen Agent-Reads

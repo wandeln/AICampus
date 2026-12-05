@@ -1497,6 +1497,7 @@ class LLMService:
         chapter_index: str,
         question_history: str,
         student_question: str,
+        media_context: str = "",
         config: Optional[dict] = None,
     ):
         """Beantwortet eine Studenten-Frage zum Skript (Freitext, kein JSON).
@@ -1517,6 +1518,7 @@ class LLMService:
             section_context=section_context,
             quote_context=quote_context,
             chapter_index=chapter_index,
+            media_context=media_context,
             question_history=question_history,
             student_question=student_question,
         )
@@ -1539,6 +1541,7 @@ class LLMService:
         author_name: str,
         author_role: str,
         new_message: str,
+        media_context: str = "",
         config: Optional[dict] = None,
     ):
         """Prüft, ob eine neue menschliche Nachricht in einem Skript-Fragen-Thread
@@ -1558,6 +1561,7 @@ class LLMService:
             section_context=section_context,
             quote_context=quote_context,
             chapter_index=chapter_index,
+            media_context=media_context,
             thread_text=thread_text,
             author_name=author_name,
             author_role=author_role,
