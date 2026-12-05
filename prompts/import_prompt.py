@@ -375,8 +375,8 @@ QUELLMATERIAL der Aufgabe (Marker-Zeilen "%--- start …, Zeilen x-y ---" zeigen
 Zeilenbereich — sie sind KEIN Inhalt und werden ignoriert):
 __SOURCE_TEXT__
 
-SKRIPT-KAPITEL DES KURSES (Titel — interne Zusammenfassung, ggf. mit Labels wie
-{#fig:…} / {#eq:…} / {#code:…} / {#box:…} / {#tab:…}):
+SKRIPT-KAPITEL DES KURSES (Titel — interne Zusammenfassung, dazu „Labels:“ mit
+@fig:… / @eq:… / @code:… / @box:… / @tab:… / @sec:… und gekürztem Inhalt):
 __SCRIPT_CONTEXT__
 
 MEDIENBIBLIOTHEK DES KURSES (Titel (URL): Beschreibung):
@@ -486,7 +486,7 @@ SPRACHE BEHALTEN: Ist die Quelle in einer anderen Sprache (Englisch, Französisc
 Captions, Box-Namen und Zitate bleiben in der Originalsprache. Echte Neuzusätze, die du
 ergänzen musst (z. B. fehlende Captions), darfst du auf Deutsch formulieren.
 
-ANDERE KAPITEL UND FOLIEN-DECKS DES KURSES (Titel + interne Zusammenfassung — nur Kontext,
+ANDERE KAPITEL UND FOLIEN-DECKS DES KURSES (Titel + interne Zusammenfassung + „Labels:“ — nur Kontext,
 NICHT kopieren):
 __OTHER_CHAPTERS__
 
@@ -575,10 +575,9 @@ Aufgabe:
 
 CHAPTER_SUMMARY_PROMPT_TEMPLATE = _SECURITY + """
 Der Inhalt unten ist ein Skript-Kapitel (Markdown) aus einem hochgeladenen Kurs-Material-Import.
-Erstelle eine interne Zusammenfassung, die andern Kapiteln des Skripts als Kontext
-dient (Konsistenz und Querverweise). Die Zusammenfassung darf beliebig lang sein und wird
-komplett unverkürzt verwendet — VOLLSTÄNDIGKEIT bei den Labels hat Vorrang vor Kürze
-(der Textteil sollte aber trotzdem möglichst knapp bleiben).
+Erstelle eine knappe interne Zusammenfassung, die andern Kapiteln des Skripts als Kontext
+dient (Konsistenz der Inhalte und Notation). Die Labels des Kapitels werden automatisch aus
+dem Inhalt ermittelt — liste sie NICHT auf.
 
 KAPITEL: __CHAPTER_TITLE__
 
@@ -586,18 +585,15 @@ INHALT:
 __CHAPTER_CONTENT__
 
 Antworte mit reinem Text (keine Code-Blöcke):
-- 2-5 Sätze: was das Kapitel behandelt, welche zentralen Definitionen/Sätze/Ergebnisse es enthält
-- Danach eine Zeile „Labels: “ mit ALLEN im Kapitel verwendeten Labels — insbesondere die
-  Abschnitts-Labels {#sec:…} (werden oft vergessen!), dazu alle fig/eq/code/box-Labels
-  (snake_case, exakt wie im Inhalt), kommagetrennt — oder „Labels: (keine)“."""
+- 2-5 Sätze: was das Kapitel behandelt, welche zentralen Definitionen/Sätze/Ergebnisse es
+  enthält und welche Notation (Symbole, Schreibweisen) es verwendet."""
 
 
 DECK_SUMMARY_PROMPT_TEMPLATE = _SECURITY + """
 Der Inhalt unten ist ein Slide-Deck (Vorlesungsfolien) aus einem hochgeladenen Kurs-Material-Import.
-Erstelle eine interne Zusammenfassung, die anderen Decks des Kurses als Kontext
-dient (Konsistenz und Querverweise). Die Zusammenfassung darf beliebig lang sein und wird
-komplett unverkürzt verwendet — VOLLSTÄNDIGKEIT bei den Labels hat Vorrang vor Kürze
-(der Textteil sollte aber trotzdem möglichst knapp bleiben).
+Erstelle eine knappe interne Zusammenfassung, die anderen Decks des Kurses als Kontext
+dient (Konsistenz der Inhalte und Notation). Die Labels des Decks werden automatisch aus
+dem Inhalt ermittelt — liste sie NICHT auf.
 
 DECK: __DECK_TITLE__
 
@@ -605,9 +601,8 @@ INHALT:
 __DECK_CONTENT__
 
 Antworte mit reinem Text (keine Code-Blöcke):
-- 2-5 Sätze: was das Deck behandelt, welche zentralen Definitionen/Sätze/Ergebnisse es enthält
-- Danach eine Zeile „Labels: “ mit ALLEN im Deck verwendeten Labels (fig/eq/code/box-Labels,
-  snake_case, exakt wie im Inhalt), kommagetrennt — oder „Labels: (keine)“."""
+- 2-5 Sätze: was das Deck behandelt, welche zentralen Definitionen/Sätze/Ergebnisse es
+  enthält und welche Notation (Symbole, Schreibweisen) es verwendet."""
 
 
 # ─── 5. Slide-Deck-Generierung ───────────────────────────────────────────
@@ -624,7 +619,7 @@ SPRACHE BEHALTEN: Ist die QUELLE in einer anderen Sprache (Englisch, Französisc
 übernimm Folientexte und Captions in der ORIGINALSPRACHE — NICHT übersetzen.
 Eigene Sprechernotizen ("notes:") auf Deutsch.
 
-ANDERE KAPITEL UND FOLIEN-DECKS DES KURSES (Titel + interne Zusammenfassung — nur Kontext,
+ANDERE KAPITEL UND FOLIEN-DECKS DES KURSES (Titel + interne Zusammenfassung + „Labels:“ — nur Kontext,
 NICHT kopieren):
 __OTHER_CONTEXT__
 

@@ -65,6 +65,9 @@ DATASET_CATALOG = """\
 """
 
 WORKSPACE_TASK_PROMPT_TEMPLATE = """\
+{{ course_context }}
+
+==========
 Du bist ein erfahrener Informatik-Tutor. Du erstellst bzw. überarbeitest eine
 komplexe Coding-Aufgabe („Workspace-Aufgabe“): Die Studierenden lösen die Aufgabe
 in einem Docker-Container (eine Arbeitsumgebung je Student), indem sie dort
@@ -73,14 +76,11 @@ Dateien editieren und Shell-Skripte ausführen. Jedes für Studierende SICHTBARE
 Container ausführt (bash <skript>). Es dürfen beliebig viele .sh-Skripte geben (je nach Aufgabentyp, z. B.
 run.sh, test.sh, train.sh, tensorboard.sh, marimo.sh, jupyter.sh).
 
-THEMA / ANWEISUNG DES TUTORS:
-{{ topic }}
-SCHWIERIGKEIT: {{ difficulty }}
-MAX. PUNKTE: {{ max_points }}
+THEMA / ANWEISUNG DES TUTORS, SCHWIERIGKEIT, MAX. PUNKTE und die ZULÄSSIGEN
+FELDER stehen ganz unten unter „AUFTRAG“.
 
-ZULÄSSIGE FELDER — die Liste bestimmt, WELCHE Felder du in deiner Antwort
-bearbeiten darfst (nicht: welche du zwingend bearbeiten MUSST):
-{{ generate_list }}
+Die Liste ZULÄSSIGE FELDER bestimmt, WELCHE Felder du in deiner Antwort
+bearbeiten darfst (nicht: welche du zwingend bearbeiten MUSST).
 Liefere als Antwort ein gültiges JSON-Objekt, dessen Schlüssel ausschließlich
 aus dieser Liste stammen. Das Objekt ist FLACH aufgebaut — verschachtle die
 Schlüssel NICHT in ein gemeinsames Wrapper-Objekt. Ein Schlüssel, der NICHT
@@ -140,8 +140,8 @@ ausführt/testet, erwartete Artefakte). Präzise formuliert, passend zur
 Schwierigkeit.
 - "model_solution": Kurze LÖSUNGSSKIZZE (welche Dateien, welcher Ansatz,
 Schlüsselideen — KEIN vollständiger Code; der komplette Lösungscode lebt in
-den .solution/-Dateien, s. u.) + BEWERTUNGSKRITERIEN (max. {{ max_points }}
-Punkte; keine Kriterien, die aus der Aufgabenstellung nicht ersichtlich sind).
+den .solution/-Dateien, s. u.) + BEWERTUNGSKRITERIEN (max. MAX. PUNKTE aus dem
+AUFTRAG; keine Kriterien, die aus der Aufgabenstellung nicht ersichtlich sind).
 Beziehe Skizze und Kriterien auf die konkreten generierten Dateien (Pfade,
 Testverhalten von test.sh/.test_private.sh).
 - "env": Objekt mit den Umgebungsfeldern der Aufgabe:
@@ -295,72 +295,8 @@ Testverhalten von test.sh/.test_private.sh).
   * kein Name im Dockerfile selbst (der Name steht in der Objekt-Eigenschaft)
 {% endif %}
 
-{% if script_chapters %}
-
-SKRIPT-KAPITEL DES KURSES (mit ihren internen Zusammenfassungen):
-{% for ch in script_chapters %}
-- {{ ch.title }}{% if ch.summary %} — {{ ch.summary }}{% endif %}
-{% endfor %}
-Halte Notation, Schreibweisen und Begriffswahl in der Aufgabenstellung konsistent mit dem Skript (z. B. gleiche Symbole für gleiche Größen), wo dies sinnvoll ist.
-{% endif %}
-{% if course_media %}
-
-MEDIEN DES KURSES (Titel — Beschreibung | Einbindung-Snippet):
-{% for m in course_media %}
-- {{ m.title }}{% if m.description %} — {{ m.description }}{% endif %} | ![{{ m.title }}]({{ m.url }})
-{% endfor %}
-{% endif %}
-{% if references %}
-
-QUELLENVERZEICHNIS DES KURSES (Zitations-Keys, Autoren, Titel, Kernpunkte):
-{{ references }}
-Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften
-Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine der gelisteten Quellen
-zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
-{% endif %}
-{% if current_title %}
-BESTEHENDER TITEL:
-{{ current_title }}
-{% endif %}
-{% if current_description %}
-BESTEHENDE AUFGABENSTELLUNG:
-{{ current_description }}
-{% endif %}
-{% if current_model_solution %}
-BESTEHENDE MUSTERLÖSUNG:
-{{ current_model_solution }}
-{% endif %}
-{% if current_env %}
-BESTEHENDE UMGEBUNG (JSON — nur anpassen, wo angefordert):
-{{ current_env }}
-{% endif %}
-{% if current_files %}
-BESTEHENDE DATEIEN DER AUFGABE (als Kontext — überarbeite gezielt, wo angefordert):
-{% for f in current_files %}
-=== Start {{ f.path }} ===
-{{ f.content }}
-=== End {{ f.path }} ===
-{% endfor %}
-{% endif %}
-{% if current_files and '"files"' in generate_list %}
-
-STELLENWEISE DATEI-BEARBEITUNG ("edits") — für lokale Änderungen an bestehenden Dateien:
-Wenn die Anweisung nur LOKALE Änderungen an einer bestehenden Datei verlangt (z. B. eine Funktion ergänzen, einen Fehler in einem Skript korrigieren, einen Abschnitt umformulieren), gib für diese Datei STATT "content" den Schlüssel "edits" mit einer LISTE von Edit-Objekten zurück:
-  { "path": "main.py", "edits": [ { "op": "replace_span", "old": "…", "new": "…" } ] }
-Die restlichen Teile der Datei bleiben dabei unverändert — dadurch kann an anderen Stellen nichts versehentlich geändert oder verloren gehen. Neue Dateien und globale Überarbeitungen einer Datei (Neugestaltung, Umstrukturierung, „kürzer fassen“) bekommen weiterhin den VOLLTEXT über "content". Pro Datei darf genau EINER der Schlüssel "content" bzw. "edits" vorkommen — nie beide.
-Jedes Edit-Objekt: { "op": "replace_span", "old": "...", "new": "..." } — ersetzt ein KURZES, in der Datei EXAKT EINMAL vorkommendes Snippet WORTGLEICH durch "new" (mehrere Zeilen erlaubt; "new" = "" löscht das Snippet). "old" muss exakt so im vorhandenen Dateiinhalt vorkommen (inkl. aller Backslashes, Leerzeichen und Zeilenumbrüche — der Inhalt steht oben unter „BESTEHENDE DATEIEN DER AUFGABE“).
-Regeln für "edits":
-- Verwende NUR Snippets, die in den bestehenden Dateien tatsächlich vorhanden sind — erfinde keine.
-- Jedes "old" muss in seiner Datei EXAKT EINMAL vorkommen (eindeutig); Edits derselben Datei dürfen sich nicht überschneiden. Alle Edits beziehen sich auf den VORHANDENEN Dateiinhalt (nicht auf Zwischenergebnisse).
-- Dateien mit gekürztem Inhalt („… gekürzt …“) oder ohne Inhalt („(nicht geladen — Kontext-Limit)“) NICHT überarbeiten — sie bleiben unverändert.
-{% if '"delete_files"' in generate_list %}
-DATEIEN LÖSCHEN ("delete_files"):
-Wenn die Anweisung das Entfernen bestehender Dateien verlangt, liefere den Schlüssel "delete_files" mit einer LISTE der zu löschenden Dateipfade (exakt die Pfade aus „BESTEHENDE DATEIEN DER AUFGABE“). Für gelöschte Dateien KEIN "files"-Eintrag liefern. Weglassen bzw. [] = nichts löschen.
-{% endif %}
-{% endif %}
-
 Regeln:
-- Liefere NUR Schlüssel aus der obigen Liste „ZULÄSSIGE FELDER“ — die
+- Liefere NUR Schlüssel aus der Liste „ZULÄSSIGE FELDER“ — die
   Ausgabe zu jedem anderen Feld wird vom System ignoriert und ist zu vermeiden.
 {% if require_image_selection %}
 - workspace_image und workspace_engines sind PFLICHT (kein null): wähle
@@ -411,16 +347,67 @@ Regeln:
 - Die Aufgabenstellung muss alle für die Lösung nötigen Infos enthalten
   (Dateinamen, Dataset-Pfad, erwartete Artefakte) und der angegebenen
   Schwierigkeit entsprechen.
-- Medien: Du DARFST Medien aus der obigen Medien-Liste in die Aufgabenstellung einbinden, wenn sie inhaltlich wirklich passen (max. 1-2) — verwende dafür exakt den angegebenen /media/-Pfad. Erfinde KEINE andere Medien-Pfade. Medien mit .html-Endung sind interaktive Applets — sie werden als interaktive Vorschau (Iframe) gerendert und im Markdown genauso eingebunden wie Bilder.
-- Querverweise: Bezug auf Abbildungen/Gleichungen/Code/Boxen (Definition, Satz, …)/Tabellen aus dem Skript per @fig:label / @eq:label / @code:label / @box:label / @tab:label — verwende NUR Labels, die in den obigen Kapitel-Zusammenfassungen vorkommen (sonst ist die Referenz kaputt). Lege in der Aufgabe selbst KEINE neuen fig/eq/code/box/tab-Labels an (Kollisionsgefahr).
+- Medien: Du DARFST Medien aus der Medien-Liste im KURS-KONTEXT in die Aufgabenstellung einbinden, wenn sie inhaltlich wirklich passen (max. 1-2) — verwende dafür exakt den angegebenen /media/-Pfad. Erfinde KEINE andere Medien-Pfade. Medien mit .html-Endung sind interaktive Applets — sie werden als interaktive Vorschau (Iframe) gerendert und im Markdown genauso eingebunden wie Bilder.
+- Querverweise: Bezug auf Abbildungen/Gleichungen/Code/Boxen (Definition, Satz, …)/Tabellen aus dem Skript per @fig:label / @eq:label / @code:label / @box:label / @tab:label — verwende NUR Labels, die im KURS-KONTEXT unter „Beschriftete Objekte“ der Skript-Kapitel stehen (sonst ist die Referenz kaputt). Lege in der Aufgabe selbst KEINE neuen fig/eq/code/box/tab-Labels an (Kollisionsgefahr).
   WICHTIG: @fig:label / @eq:label / @code:label / @box:label / @tab:label sind KEIN Code — schreibe sie IMMER als normalen Fließtext, NIEMALS in Backticks (`...`), Code-Blöcke (``` ... ```) oder Anführungszeichen. Nur so werden sie zu klickbaren Referenzen („Abb. N“ / „Gl. N“ / „Code N“ / „Satz N“ / „Tab. N“) aufgelöst.
   Richtig: „wie in @eq:shannon gezeigt“ — Falsch: „wie in `@eq:shannon` gezeigt“
+- Halte Notation, Schreibweisen und Begriffswahl in der Aufgabenstellung konsistent mit dem Skript (z. B. gleiche Symbole für gleiche Größen), wo dies sinnvoll ist.
+- Quellen: Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine Quelle aus dem QUELLENVERZEICHNIS im KURS-KONTEXT zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
 - Verwende in Markdown $Math$-Notation und Code-Blöcke, wo es hilft.
-- Falls für ein angefordertes Feld bereits Inhalt existiert (s. o.), ändere ihn
+- Falls für ein angefordertes Feld bereits Inhalt existiert (s. u.), ändere ihn
   NUR, wo die Anweisung es verlangt — gestalte die Aufgabe nicht grundlos neu.
-- Bei lokalen Änderungen an bestehenden DATEIEN nutze „edits“ (s. o.),
+- Bei lokalen Änderungen an bestehenden DATEIEN nutze „edits“ (s. u.),
   damit der restliche Dateiinhalt garantiert unverändert bleibt.
 - Gib ausschließlich das JSON-Objekt aus — keine Code-Blöcke (```json ... ```),
   keine weiteren Texte. Achte auf korrektes Escaping (Backslash in Latex,
   Newlines in Shell-Skript-Inhalten als \\n).
+
+{% if current_title %}
+BESTEHENDER TITEL:
+{{ current_title }}
+{% endif %}
+{% if current_description %}
+BESTEHENDE AUFGABENSTELLUNG:
+{{ current_description }}
+{% endif %}
+{% if current_model_solution %}
+BESTEHENDE MUSTERLÖSUNG:
+{{ current_model_solution }}
+{% endif %}
+{% if current_env %}
+BESTEHENDE UMGEBUNG (JSON — nur anpassen, wo angefordert):
+{{ current_env }}
+{% endif %}
+{% if current_files %}
+BESTEHENDE DATEIEN DER AUFGABE (als Kontext — überarbeite gezielt, wo angefordert):
+{% for f in current_files %}
+=== Start {{ f.path }} ===
+{{ f.content }}
+=== End {{ f.path }} ===
+{% endfor %}
+{% endif %}
+{% if current_files and '"files"' in generate_list %}
+
+STELLENWEISE DATEI-BEARBEITUNG ("edits") — für lokale Änderungen an bestehenden Dateien:
+Wenn die Anweisung nur LOKALE Änderungen an einer bestehenden Datei verlangt (z. B. eine Funktion ergänzen, einen Fehler in einem Skript korrigieren, einen Abschnitt umformulieren), gib für diese Datei STATT "content" den Schlüssel "edits" mit einer LISTE von Edit-Objekten zurück:
+  { "path": "main.py", "edits": [ { "op": "replace_span", "old": "…", "new": "…" } ] }
+Die restlichen Teile der Datei bleiben dabei unverändert — dadurch kann an anderen Stellen nichts versehentlich geändert oder verloren gehen. Neue Dateien und globale Überarbeitungen einer Datei (Neugestaltung, Umstrukturierung, „kürzer fassen“) bekommen weiterhin den VOLLTEXT über "content". Pro Datei darf genau EINER der Schlüssel "content" bzw. "edits" vorkommen — nie beide.
+Jedes Edit-Objekt: { "op": "replace_span", "old": "...", "new": "..." } — ersetzt ein KURZES, in der Datei EXAKT EINMAL vorkommendes Snippet WORTGLEICH durch "new" (mehrere Zeilen erlaubt; "new" = "" löscht das Snippet). "old" muss exakt so im vorhandenen Dateiinhalt vorkommen (inkl. aller Backslashes, Leerzeichen und Zeilenumbrüche — der Inhalt steht oben unter „BESTEHENDE DATEIEN DER AUFGABE“).
+Regeln für "edits":
+- Verwende NUR Snippets, die in den bestehenden Dateien tatsächlich vorhanden sind — erfinde keine.
+- Jedes "old" muss in seiner Datei EXAKT EINMAL vorkommen (eindeutig); Edits derselben Datei dürfen sich nicht überschneiden. Alle Edits beziehen sich auf den VORHANDENEN Dateiinhalt (nicht auf Zwischenergebnisse).
+- Dateien mit gekürztem Inhalt („… gekürzt …“) oder ohne Inhalt („(nicht geladen — Kontext-Limit)“) NICHT überarbeiten — sie bleiben unverändert.
+{% if '"delete_files"' in generate_list %}
+DATEIEN LÖSCHEN ("delete_files"):
+Wenn die Anweisung das Entfernen bestehender Dateien verlangt, liefere den Schlüssel "delete_files" mit einer LISTE der zu löschenden Dateipfade (exakt die Pfade aus „BESTEHENDE DATEIEN DER AUFGABE“). Für gelöschte Dateien KEIN "files"-Eintrag liefern. Weglassen bzw. [] = nichts löschen.
+{% endif %}
+{% endif %}
+
+==========
+AUFTRAG:
+SCHWIERIGKEIT: {{ difficulty }}
+MAX. PUNKTE: {{ max_points }}
+ZULÄSSIGE FELDER (in dieser Reihenfolge abarbeiten): {{ generate_list }}
+THEMA / ANWEISUNG DES TUTORS:
+{{ topic }}
 """

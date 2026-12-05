@@ -87,6 +87,7 @@ from database.models import (
 from services import bibtex as bib
 from services import media_service, version_service
 from services.media_service import sanitize_svg
+from services.llm_context import summary_with_labels
 from services.llm_service import LLMService, SLIDES_MAX_TOKENS
 from services.mc_service import McValidationError, mc_total_points, validate_mc_data
 from services.references_service import build_references_text
@@ -4623,7 +4624,7 @@ def _deck_summary_lines(course_id: int, exclude_ids: Optional[set[int]] = None) 
         for mat in mats:
             if mat.id in exclude:
                 continue
-            summ = (mat.summary or "").strip()
+            summ = summary_with_labels(mat.summary or "", mat.content or "")
             if summ:
                 lines.append(f"- {mat.title}: {summ}")
     return lines
@@ -4639,7 +4640,7 @@ def _deck_other_context(snap: dict, course_id: int, current_material_id: Optiona
             if not c.get("section_id"):
                 continue
             sec = s.get(ScriptSection, c["section_id"])
-            summ = (sec.summary or "").strip() if sec else ""
+            summ = summary_with_labels(sec.summary or "", sec.content or "") if sec else ""
             chapter_lines.append(f"- {c['title']}: {summ or _plan_digest(c, snap['file_map'])}")
     return (
         "FOLIEN-DECKS:\n" + ("\n".join(deck_lines) or "(keine)") + "\n\n"
@@ -4961,8 +4962,8 @@ async def run_script_job(course_id: int, import_id: int) -> None:
             if c.get("section_id"):
                 with Session(engine) as s:
                     sec = s.get(ScriptSection, c["section_id"])
-                    if sec and sec.summary:
-                        chapter_summaries[i] = sec.summary
+                    if sec and (sec.summary or sec.content):
+                        chapter_summaries[i] = summary_with_labels(sec.summary or "", sec.content or "")
         # Folien-Decks des Kurses (Summary) + Medien-Kurzbeschreibungen für den Kontext
         deck_context = "\n".join(_deck_summary_lines(course_id))
         media_descs = await asyncio.to_thread(_media_descriptions, snap)
@@ -5070,7 +5071,8 @@ async def run_script_job(course_id: int, import_id: int) -> None:
                     course_id, snap["created_by"], ch["title"], content, idx,
                     ch.get("section_id"), summary,
                 )
-                chapter_summaries[idx] = summary or _plan_digest(ch, snap["file_map"])
+                chapter_summaries[idx] = summary_with_labels(
+                    summary or _plan_digest(ch, snap["file_map"]), content)
                 update_plan_chapter(import_id, idx, {
                     "script_status": "done", "script_error": None, "section_id": section_id,
                     # Generiert → Checkbox deaktivieren (erneutes Anhaken = Neu-Generierung)
@@ -5565,7 +5567,10 @@ def _script_chapter_context(course_id: int) -> str:
             .where(ScriptSection.course_id == course_id)
             .order_by(ScriptSection.display_order.asc(), ScriptSection.id.asc())  # type: ignore[attr-defined]
         ).all()
-        lines = [f"- {x.title}: {x.summary}" for x in secs[:30] if (x.summary or "").strip()]
+        lines = [
+            f"- {x.title}: {summ}" for x in secs
+            if (summ := summary_with_labels(x.summary or "", x.content or ""))
+        ]
         return "\n".join(lines) if lines else "(noch keine Skript-Kapitel mit Zusammenfassung)"
 
 

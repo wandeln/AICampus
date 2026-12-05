@@ -27,7 +27,7 @@ from database.base import engine, get_session
 from database.models import (
     Challenge,
     Notification,
-    User, Task, Submission, Feedback, HintExchange, ScriptSection,
+    User, Task, Submission, Feedback, HintExchange,
     TaskDraft, TaskType, SubmissionStatus, FeedbackSource,
     Course, UserCourse, CourseRole, WorkspaceRun, GlobalUserRole,
     HandwritingConversion,
@@ -44,7 +44,7 @@ from services.import_service import spawn_job
 from services.timeutil import deadline_expired, deadline_iso, parse_deadline, utc_iso
 from services.mc_service import McValidationError, grade_mc, mc_report_summary, parse_mc_data
 from services.llm_service import LLMService
-from services.media_service import student_media_context
+from services.llm_context import student_course_context
 from services.settings_resolver import get_effective_llm_config
 from services.task_filter import multi_keyword_matches, parse_type_filter, task_matches_challenge
 from services.workspace_service import (
@@ -1459,29 +1459,10 @@ async def request_hint(
     # Resolve effektive LLM-Config
     llm_cfg = get_effective_llm_config(session)
 
-    # Skript-Kontext für konsistente Notation & Querverweise im Hinweis.
-    # NUR sichtbare Kapitel: der Student sieht genau diese — Labels aus
-    # versteckten Kapiteln wären kaputte Referenzen (❓) im Hinweis.
-    script_chapters = [
-        (s.title, (s.summary or "").strip())
-        for s in session.exec(
-            select(ScriptSection)
-            .where(ScriptSection.course_id == task.course_id)
-            .where(ScriptSection.is_visible)
-            .order_by(ScriptSection.display_order.asc())  # type: ignore[union-attr]
-        ).all()
-        if (s.summary or "").strip()
-    ][:20]
-    script_context = ""
-    if script_chapters:
-        lines = [f"- {t} — {s}" for t, s in script_chapters]
-        script_context = (
-            "SKRIPT-KAPITEL DES KURSES (mit ihren internen Zusammenfassungen):\n"
-            + "\n".join(lines)
-            + "\nHalte die Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript, wo dies sinnvoll ist."
-            + "\nQuerverweise: Auf Abbildungen/Gleichungen aus dem Skript verweist du im Hinweis per @fig:label bzw. @eq:label — verwende NUR Labels, die in den obigen Zusammenfassungen vorkommen (sonst ist die Referenz kaputt). Lege KEINE neuen fig/eq-Labels an."
-            + "\nWICHTIG: @fig:label / @eq:label sind KEIN Code — schreibe sie IMMER als normalen Fließtext, NIEMALS in Backticks (`...`), Code-Blöcke (``` ... ```) oder Anführungszeichen. Nur so werden sie zu klickbaren Referenzen aufgelöst. Richtig: „wie in @eq:shannon gezeigt“ — Falsch: „wie in `@eq:shannon` gezeigt“."
-        )
+    # Kursweit identischer KURS-KONTEXT (sichtbare Kapitel inkl. Label-Index +
+    # sichtbare Medien) GANZ VORNE im Prompt → KV-Cache-Wiederverwendung
+    # über Aufgaben/Studierende/Skript-Fragen (s. services/llm_context.py).
+    course_context = student_course_context(session, task.course_id)
 
     # Multiple-Choice: Die Auswahlfragen stehen NICHT in der
     # Aufgabenstellung (sondern in mc_data) — ohne Kontext wuerde das LLM
@@ -1521,8 +1502,6 @@ async def request_hint(
             mc_model_solution = "Korrekte Antworten:\n" + "\n".join(sol_lines)
         except McValidationError:
             pass
-
-    media_context = student_media_context(session, task.course_id)
 
     # Workspace: aktueller Code für den Hinweis. DB-Teile VOR dem Rollback
     # sammeln (Agent-Auswahl + Access-Filter) — die langsamen Agent-Reads
@@ -1578,8 +1557,7 @@ async def request_hint(
         previous_submissions=prev_submissions_text,
         hint_history=hint_history_text,
         student_question=hint_request.question,
-        script_context=script_context,
-        media_context=media_context,
+        course_context=course_context,
         mc_context=mc_context,
         workspace_files=ws_files_context,
         config=llm_cfg,

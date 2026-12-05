@@ -16,12 +16,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlmodel import Session, select
 
 from api.script import (
-    _chapter_label,
     _get_membership,
     _scan_box_labels,
     _scan_code_labels,
     _scan_figures,
-    _scan_headings,
     _scan_labels,
     _scan_previews,
     _scan_tables,
@@ -36,14 +34,13 @@ from database.models import (
     GlobalUserRole,
     MaterialType,
     ScriptSection,
-    Task,
     User,
     UserCourse,
 )
 from services import media_service, slide_invite_service
 from services.auth_service import get_current_user, get_optional_user, require_course_access
 from services.llm_service import LLMService
-from services.references_service import build_references_text
+from services.llm_context import tutor_course_context
 from services.settings_resolver import get_effective_llm_config
 from services.slides_service import (
     SlideError,
@@ -189,53 +186,20 @@ async def ai_generate_slide_deck(
     if not course:
         raise HTTPException(404, "Kurs nicht gefunden.")
 
-    # Skript-Kapitel mit INHALT — das LLM baut die Folien daraus. Content pro
-    # Kapitel wird gekürzt (Kontextgröße), max. 20 Kapitel. Die vorhandenen
-    # Labels sind wichtig: gleiche Objekte → gleiche Labels → gleiche Nummer
-    # wie im Skript + klickbarer Link zum Skript.
-    chapters = []
-    for s in session.exec(
-        select(ScriptSection)
-        .where(ScriptSection.course_id == course_id)
-        .order_by(ScriptSection.display_order.asc())  # type: ignore[attr-defined]
-    ).all()[:20]:
-        figs, eqs = _scan_labels(s.content)
-        code_labels = [l for l, _cap in _scan_code_labels(s.content)]
-        box_labels = [f"@box:{l} ({t})" for l, t in _scan_box_labels(s.content)]
-        tab_labels = [l for _cap, l in _scan_tables(s.content)]
-        sec_labels = [h["label"] for h in _scan_headings(s.content) if h["label"]]
-        ch_label = _chapter_label(s.content)
-        if ch_label and ch_label in sec_labels:
-            sec_labels.remove(ch_label)
-            sec_labels.insert(0, ch_label + " (Kapitel-Label)")
-        chapters.append(
-            {
-                "title": s.title,
-                "labels":
-                    [f"@fig:{l}" for l in figs]
-                    + [f"@eq:{l}" for l in eqs]
-                    + [f"@code:{l}" for l in code_labels]
-                    + box_labels
-                    + [f"@tab:{l}" for l in tab_labels]
-                    + [f"@sec:{l}" for l in sec_labels],
-                "content": (s.content or "")[:4000],
-            }
-        )
+    # Kursweiter KURS-KONTEXT (alle Kapitel inkl. Label-Index, Medien, Aufgaben,
+    # Quellen) — ganz vorne im Prompt, für alle Tutor-Flows des Kurses gleich
+    # (KV-Cache-Wiederverwendung, s. services/llm_context.py).
+    course_context = tutor_course_context(session, course_id)
 
-    # Alle Medien des Kurses — Medien dürfen in Skript UND Slides vorkommen,
-    # daher nicht nur die skript-unabhängigen übergeben (ggf. einbinden bzw.
-    # mit demselben @fig:-Label wie im Skript wiederverwenden).
-    course_media = media_service.all_media_for_course(session, course_id)
-
-    # Übungsaufgaben des Kurses (ID + Titel) — ggf. per @task:{id} im Deck
-    # einbindbar (max. 1–2, eigene Folie „Übung“).
-    course_tasks = [
-        {"id": t.id, "title": t.title}
-        for t in session.exec(
-            select(Task)
-            .where(Task.course_id == course_id)
-            .order_by(Task.display_order.asc())  # type: ignore[attr-defined]
-        ).all()
+    # Skript-Kapitel mit (gekürztem) INHALT — das LLM baut die Folien daraus
+    # (max. 20 Kapitel; die Labels stehen im KURS-KONTEXT).
+    chapters = [
+        {"title": s.title, "content": (s.content or "")[:4000]}
+        for s in session.exec(
+            select(ScriptSection)
+            .where(ScriptSection.course_id == course_id)
+            .order_by(ScriptSection.display_order.asc(), ScriptSection.id.asc())  # type: ignore[attr-defined]
+        ).all()[:20]
     ]
 
     try:
@@ -257,7 +221,6 @@ async def ai_generate_slide_deck(
         else current_content
     )
     llm_cfg = get_effective_llm_config(session, course_id)
-    references = build_references_text(session, course_id)
 
     # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
     # Session sie die gesamte Generierung; s. database/base.py). Der
@@ -272,9 +235,7 @@ async def ai_generate_slide_deck(
         current_title=current_title,
         current_content=llm_content,
         chapters=chapters,
-        course_media=course_media,
-        course_tasks=course_tasks,
-        references=references,
+        course_context=course_context,
         config=llm_cfg,
     )
     if not result.get("success"):

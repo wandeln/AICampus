@@ -766,7 +766,7 @@ def all_media_for_course(session: Session, course_id: int) -> list[dict]:
             "url": media_url(m),
         }
         for m in session.exec(
-            select(CourseMedia).where(CourseMedia.course_id == course_id)
+            select(CourseMedia).where(CourseMedia.course_id == course_id).order_by(CourseMedia.id)
         ).all()
     ]
 
@@ -793,7 +793,7 @@ def student_media_context(session: Session, course_id: int) -> str:
         used.update(pattern.findall(desc or ""))
 
     lines = []
-    for m in session.exec(select(CourseMedia).where(CourseMedia.course_id == course_id)).all():
+    for m in session.exec(select(CourseMedia).where(CourseMedia.course_id == course_id).order_by(CourseMedia.id)).all():
         fname = m.file_path.rsplit("/", 1)[-1]
         if fname not in used or fname.lower().endswith((".html", ".htm")):
             continue

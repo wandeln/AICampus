@@ -48,6 +48,7 @@ from prompts.markdown_manual import (
 )
 from prompts.mc_task_prompt import MC_TASK_PROMPT_TEMPLATE
 from prompts.hint_prompt import SOCRATIC_HINT_PROMPT_TEMPLATE
+from services.llm_context import STUDENT_SYSTEM_PROMPT
 from prompts.script_question_prompt import SCRIPT_FOLLOW_UP_PROMPT_TEMPLATE, SCRIPT_QUESTION_PROMPT_TEMPLATE
 from prompts.report_prompt import COURSE_REPORT_PROMPT_TEMPLATE, STUDENT_REPORT_PROMPT_TEMPLATE
 from prompts.applet_prompt import APPLET_PROMPT_TEMPLATE
@@ -505,9 +506,7 @@ class LLMService:
         current_description: str = "",
         current_model_solution: str = "",
         current_text_template: str = "",
-        script_chapters: Optional[list[dict]] = None,
-        course_media: Optional[list[dict]] = None,
-        references: str = "",
+        course_context: str = "",
         config: Optional[dict] = None,
     ):
         """Generiert/ändert die angeforderten Felder einer Text-Aufgabe via LLM.
@@ -537,6 +536,7 @@ class LLMService:
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
 
         prompt = Template(UNIFIED_TASK_PROMPT_TEMPLATE).render(
+            course_context=course_context,
             task_type_description=task_type_description,
             topic=topic,
             difficulty=difficulty,
@@ -546,9 +546,6 @@ class LLMService:
             current_description=current_description,
             current_model_solution=current_model_solution,
             current_text_template=current_text_template,
-            script_chapters=script_chapters or [],
-            course_media=course_media or [],
-            references=references,
         )
 
         return await self._call_with_json(
@@ -565,9 +562,7 @@ class LLMService:
         current_description: str = "",
         current_model_solution: str = "",
         current_questions: str = "",
-        script_chapters: Optional[list[dict]] = None,
-        course_media: Optional[list[dict]] = None,
-        references: str = "",
+        course_context: str = "",
         config: Optional[dict] = None,
     ):
         """Generiert/ändert die angeforderten Felder einer MC-AUFGABE in
@@ -595,6 +590,7 @@ class LLMService:
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
 
         prompt = Template(MC_TASK_PROMPT_TEMPLATE).render(
+            course_context=course_context,
             topic=topic or "(Kein Thema angegeben — überarbeite die Aufgabe sinnvoll.)",
             difficulty=difficulty,
             max_points=max_points,
@@ -604,9 +600,6 @@ class LLMService:
             current_description=current_description,
             current_model_solution=current_model_solution,
             current_questions=current_questions,
-            script_chapters=script_chapters or [],
-            course_media=course_media or [],
-            references=references,
         )
 
         return await self._call_with_json(
@@ -626,10 +619,8 @@ class LLMService:
         current_files: Optional[list[dict]] = None,
         engines: Optional[list[dict]] = None,
         image_specs: Optional[list[dict]] = None,
-        script_chapters: Optional[list[dict]] = None,
-        course_media: Optional[list[dict]] = None,
-        references: str = "",
         require_image_selection: bool = True,
+        course_context: str = "",
         config: Optional[dict] = None,
     ):
         """Generiert/ändert die angeforderten Felder einer Workspace-Aufgabe
@@ -664,6 +655,7 @@ class LLMService:
         )
 
         prompt = Template(WORKSPACE_TASK_PROMPT_TEMPLATE).render(
+            course_context=course_context,
             topic=topic or "(Kein Thema angegeben — überarbeite die Aufgabe sinnvoll.)",
             difficulty=difficulty,
             max_points=max_points,
@@ -676,9 +668,6 @@ class LLMService:
             current_model_solution=current_model_solution,
             current_env=_json.dumps(current_env or {}, ensure_ascii=False, indent=2),
             current_files=current_files or [],
-            script_chapters=script_chapters or [],
-            course_media=course_media or [],
-            references=references,
             require_image_selection=require_image_selection,
         )
 
@@ -746,10 +735,7 @@ class LLMService:
         generate_fields: list[str],
         current_title: str = "",
         current_content: str = "",
-        other_chapters: Optional[list[dict]] = None,
-        unused_media: Optional[list[dict]] = None,
-        course_tasks: Optional[list[dict]] = None,
-        references: str = "",
+        course_context: str = "",
         config: Optional[dict] = None,
     ):
         """Generiert/ändert die angeforderten Felder eines Skript-Kapitels via LLM.
@@ -757,13 +743,8 @@ class LLMService:
         topic: Vereinheitlichtes Feld aus der UI (Thema des Kapitels und/oder
         konkrete Änderungswünsche).
         generate_fields: Untermenge von ["title", "content", "summary"].
-        other_chapters: [{title, summary}] der anderen Kapitel (Konsistenz).
-        unused_media: [{title, description, url}] — noch nicht im Skript
-        verwendete Medien (ggf. einbindbar).
-        course_tasks: [{id, title}] — Übungsaufgaben des Kurses (ggf. per
-        @task:{id} im Kapitel einbindbar → Aufgaben-Box für Studenten).
-        references: Kurs-Quellenverzeichnis als Text (Zitations-Keys) — leer,
-        wenn der Kurs kein Quellenverzeichnis hat.
+        course_context: kursweiter KURS-KONTEXT (services/llm_context.tutor_course_context:
+        Kapitel + Label-Index, Medien, Aufgaben, Quellen) — ganz vorne im Prompt.
         Das LLM liefert JSON mit einer Untermenge der angeforderten Schlüssel —
         weggelassene Schlüssel = das Feld bleibt unverändert (leeres Feld im
         Response, Frontend behält den vorhandenen Wert). Für lokale Änderungen
@@ -777,13 +758,10 @@ class LLMService:
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
 
         prompt = Template(SCRIPT_SECTION_PROMPT_TEMPLATE).render(
+            course_context=course_context,
             course_name=course_name,
             topic=topic or "(Kein Thema angegeben — überarbeite das Kapitel sinnvoll.)",
             generate_list=generate_list,
-            other_chapters=other_chapters or [],
-            unused_media=unused_media or [],
-            course_tasks=course_tasks or [],
-            references=references,
             current_title=current_title,
             current_content=current_content,
             markdown_manual=SCRIPT_MARKDOWN_MANUAL,
@@ -803,9 +781,7 @@ class LLMService:
         current_title: str = "",
         current_content: str = "",
         chapters: Optional[list[dict]] = None,
-        course_media: Optional[list[dict]] = None,
-        course_tasks: Optional[list[dict]] = None,
-        references: str = "",
+        course_context: str = "",
         config: Optional[dict] = None,
     ):
         """Generiert/ändert ein Slide-Deck (Vorlesungsfolien) via LLM.
@@ -815,16 +791,9 @@ class LLMService:
         minutes: Dauer der Präsentation in Minuten → das LLM plant die
         Folienanzahl entsprechend (Richtwert 1,5–2 min/Folie).
         generate_fields: Untermenge von ["title", "content", "summary"].
-        chapters: [{title, labels, content}] der Skript-Kapitel (Inhalt als
-        Folien-Basis; labels für Label-Konsistenz — gleiche Objekte dürfen
-        dieselben Labels verwenden → gleiche Nummer + Link zum Skript).
-        course_media: [{title, description, url}] — alle Medien des Kurses
-        (ggf. einbinden; auch solche, die bereits im Skript vorkommen —
-        Medien dürfen in Skript UND Slides verwendet werden).
-        course_tasks: [{id, title}] — Übungsaufgaben des Kurses (ggf. per
-        @task:{id} im Deck einbindbar → Aufgaben-Box).
-        references: Kurs-Quellenverzeichnis als Text (Zitations-Keys) — leer,
-        wenn der Kurs kein Quellenverzeichnis hat.
+        chapters: [{title, content}] der Skript-Kapitel (gekürzter Inhalt als
+        Folien-Basis; die Labels stehen im course_context).
+        course_context: kursweiter KURS-KONTEXT (services/llm_context.tutor_course_context).
         current_content: bestehendes Deck — für die Folien-Referenz in
         „content_edits“ mit expliziten Nummern („%% Folie N %%“) vorliegen
         (s. slides_service.numbered_slide_content); die Marker sind KEIN
@@ -842,14 +811,12 @@ class LLMService:
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
 
         prompt = Template(SLIDES_PROMPT_TEMPLATE).render(
+            course_context=course_context,
             course_name=course_name,
             topic=topic or "(Kein Thema angegeben — erstelle ein sinnvolles Deck bzw. überarbeite das bestehende Deck.)",
             minutes=minutes,
             generate_list=generate_list,
             chapters=chapters or [],
-            course_media=course_media or [],
-            course_tasks=course_tasks or [],
-            references=references,
             current_title=current_title,
             current_content=current_content,
             markdown_manual=SLIDES_MARKDOWN_MANUAL,
@@ -936,8 +903,7 @@ class LLMService:
         previous_submissions: str,
         hint_history: str,
         student_question: str,
-        script_context: str = "",
-        media_context: str = "",
+        course_context: str = "",
         mc_context: str = "",
         workspace_files: str = "",
         custom_prompt: Optional[str] = None,
@@ -961,13 +927,15 @@ class LLMService:
             previous_submissions=previous_submissions or "(Keine vorherigen Abgaben)",
             hint_history=hint_history or "(Dies ist die erste Frage)",
             student_question=student_question,
-            script_context=script_context,
-            media_context=media_context,
+            course_context=course_context,
             mc_context=mc_context,
             workspace_files=workspace_files,
         )
 
-        return await self._call_with_json(prompt, response_format={"type": "json_object"}, config=config)
+        return await self._call_with_json(
+            prompt, response_format={"type": "json_object"}, config=config,
+            system_prompt=STUDENT_SYSTEM_PROMPT,
+        )
 
     async def convert_image_to_latex(
         self,
@@ -1494,10 +1462,9 @@ class LLMService:
         course_name: str,
         section_context: str,
         quote_context: str,
-        chapter_index: str,
         question_history: str,
         student_question: str,
-        media_context: str = "",
+        course_context: str = "",
         config: Optional[dict] = None,
     ):
         """Beantwortet eine Studenten-Frage zum Skript (Freitext, kein JSON).
@@ -1505,8 +1472,7 @@ class LLMService:
         section_context: Markdown-Inhalt des zitierten Kapitels (ggf. gekürzt)
             oder Hinweis, dass die Frage allgemein ist.
         quote_context: Textauswahl des Studenten oder Hinweis, dass keine da ist.
-        chapter_index: Titel (+ Zusammenfassung) der sichtbaren Kapitel —
-            für konsistente Querverweise (@fig:/@eq:).
+        course_context: KURS-KONTEXT (services/llm_context.student_course_context).
         question_history: Die letzten Fragen des Studenten (Kontext).
 
         Returns:
@@ -1517,13 +1483,12 @@ class LLMService:
             course_name=course_name,
             section_context=section_context,
             quote_context=quote_context,
-            chapter_index=chapter_index,
-            media_context=media_context,
+            course_context=course_context,
             question_history=question_history,
             student_question=student_question,
         )
 
-        result = await self._call_plain(prompt, config=config)
+        result = await self._call_plain(prompt, config=config, system_prompt=STUDENT_SYSTEM_PROMPT)
 
         # Passe das Return-Format an: "text" statt "model_solution"
         if result["success"]:
@@ -1536,12 +1501,11 @@ class LLMService:
         course_name: str,
         section_context: str,
         quote_context: str,
-        chapter_index: str,
         thread_text: str,
         author_name: str,
         author_role: str,
         new_message: str,
-        media_context: str = "",
+        course_context: str = "",
         config: Optional[dict] = None,
     ):
         """Prüft, ob eine neue menschliche Nachricht in einem Skript-Fragen-Thread
@@ -1560,8 +1524,7 @@ class LLMService:
             course_name=course_name,
             section_context=section_context,
             quote_context=quote_context,
-            chapter_index=chapter_index,
-            media_context=media_context,
+            course_context=course_context,
             thread_text=thread_text,
             author_name=author_name,
             author_role=author_role,
@@ -1569,7 +1532,8 @@ class LLMService:
         )
 
         result = await self._call_with_json(
-            prompt, response_format={"type": "json_object"}, config=config
+            prompt, response_format={"type": "json_object"}, config=config,
+            system_prompt=STUDENT_SYSTEM_PROMPT,
         )
 
         # Daten normalisieren (respond=bool, answer=str, ggf. leer)
@@ -1946,7 +1910,7 @@ class LLMService:
 
     # ── Private call methods ───────────────────────────────────
 
-    async def _call_plain(self, prompt: str, config: Optional[dict] = None, max_tokens: Optional[int] = None):
+    async def _call_plain(self, prompt: str, config: Optional[dict] = None, max_tokens: Optional[int] = None, system_prompt: Optional[str] = None):
         """Einfacher LLM-Aufruf ohne JSON-Parser — gibt rohen Text zurück.
 
         Gestreamt: Bei Timeout oder Fehler bleibt die bis dahin eingetroffene
@@ -1963,7 +1927,7 @@ class LLMService:
         timeout = config.get("timeout", self.timeout) if config else self.timeout
         url, model, is_public = self._effective_endpoint(config)
         label = _debug_caller_label()
-        system_prompt = "Du bist ein hilfsbereiter Tutor."
+        system_prompt = system_prompt or "Du bist ein hilfsbereiter Tutor."
         total_ms = 0
         last_content = ""
         last_thinking = ""
@@ -2093,7 +2057,7 @@ class LLMService:
             "raw_response": last_content,
         }
 
-    async def _call_with_json(self, prompt: str, response_format: Optional[dict] = None, config: Optional[dict] = None, max_tokens: Optional[int] = None, images: Optional[list[str]] = None):
+    async def _call_with_json(self, prompt: str, response_format: Optional[dict] = None, config: Optional[dict] = None, max_tokens: Optional[int] = None, images: Optional[list[str]] = None, system_prompt: Optional[str] = None):
         """
         Generischer LLM-Aufruf mit JSON-Response-Format.
 
@@ -2116,7 +2080,8 @@ class LLMService:
         timeout = config.get("timeout", self.timeout) if config else self.timeout
         url, model, is_public = self._effective_endpoint(config)
         label = _debug_caller_label()
-        system_prompt = "Du bist ein hilfsbereiter Tutor. Antworte NUR mit gueltigem JSON."
+        # system_prompt: optional einheitlich (Prefix-Caching, s. services/llm_context.py)
+        system_prompt = system_prompt or "Du bist ein hilfsbereiter Tutor. Antworte NUR mit gueltigem JSON."
         total_ms = 0
         last_content = ""
         last_thinking = ""

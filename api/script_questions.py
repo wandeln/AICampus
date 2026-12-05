@@ -59,6 +59,7 @@ from services.llm_service import LLMService
 from services.settings_resolver import get_effective_llm_config
 from services.timeutil import utc_iso
 from api.script import _check_member
+from services.llm_context import student_course_context
 from services.slides_service import _split_slides, _split_vertical
 
 router = APIRouter(prefix="/api", tags=["Skript-Fragen"])
@@ -167,23 +168,6 @@ def _avatar_url(user: Optional[User]) -> Optional[str]:
     return media_service.avatar_url(user.avatar) if user else None
 
 
-def _chapter_index_text(session: Session, course_id: int) -> str:
-    """Titel (+ Zusammenfassung) der sichtbaren Kapitel — für Querverweise."""
-    sections = session.exec(
-        select(ScriptSection)
-        .where(ScriptSection.course_id == course_id)
-        .where(ScriptSection.is_visible == True)  # noqa: E712
-        .order_by(ScriptSection.display_order.asc())  # type: ignore[union-attr]
-    ).all()[:20]
-    if not sections:
-        return "(Keine sichtbaren Kapitel.)"
-    lines = [
-        f"- {s.title}" + (f" — {s.summary.strip()}" if (s.summary or "").strip() else "")
-        for s in sections
-    ]
-    return "\n".join(lines)
-
-
 # ─── KI-Antworten (Hintergrund-Tasks) ─────────────────────────────
 # Sowohl die Erst-Antwort auf eine neue Frage als auch die Folgefrage-Prüfung
 # laufen losgelöst vom Request: Die POST-Endpoints geben sofort zurück, die
@@ -209,8 +193,8 @@ def _spawn_llm_task(coro) -> None:
     t.add_done_callback(_llm_task_done)
 
 
-def _llm_context(session: Session, q: ScriptQuestion) -> tuple[str, dict, str, str, str, str]:
-    """LLM-Kontext für eine Frage: (Kursname, Config, Kapitel, Zitat, Kapitel-Index, Medien)."""
+def _llm_context(session: Session, q: ScriptQuestion) -> tuple[str, dict, str, str, str]:
+    """LLM-Kontext für eine Frage: (Kursname, Config, Kapitel, Zitat, KURS-KONTEXT)."""
     course = session.get(Course, q.course_id)
     course_name = course.name if course else "Kurs"
     config = get_effective_llm_config(session, q.course_id)
@@ -226,9 +210,8 @@ def _llm_context(session: Session, q: ScriptQuestion) -> tuple[str, dict, str, s
     else:
         section_context = "(Kein Kapitel ausgewählt — die Frage ist allgemein zum Skript.)"
     quote_context = f"„{q.quote}“" if q.quote else "(Keine Textauswahl — die Frage ist keiner konkreten Stelle zugeordnet.)"
-    chapter_index = _chapter_index_text(session, q.course_id)
-    media_context = media_service.student_media_context(session, q.course_id)
-    return course_name, config, section_context, quote_context, chapter_index, media_context
+    course_context = student_course_context(session, q.course_id)
+    return course_name, config, section_context, quote_context, course_context
 
 
 async def _llm_initial_answer(question_id: int) -> None:
@@ -243,7 +226,7 @@ async def _llm_initial_answer(question_id: int) -> None:
             q = session.get(ScriptQuestion, question_id)
             if q is None:
                 return  # Frage wurde inzwischen gelöscht
-            course_name, config, section_context, quote_context, chapter_index, media_context = _llm_context(session, q)
+            course_name, config, section_context, quote_context, course_context = _llm_context(session, q)
             question_text = q.question
             # Eigene letzte Fragen als Kontext für das LLM
             history = session.exec(
@@ -261,8 +244,7 @@ async def _llm_initial_answer(question_id: int) -> None:
             course_name=course_name,
             section_context=section_context,
             quote_context=quote_context,
-            chapter_index=chapter_index,
-            media_context=media_context,
+            course_context=course_context,
             question_history=history_text,
             student_question=question_text,
             config=config,
@@ -330,7 +312,7 @@ async def _llm_followup_check(
                 return  # Frage/Autor:in wurde inzwischen gelöscht
             author_role = _role_in_course(session, author, q.course_id) or "STUDENT"
             author_name = author.name
-            course_name, config, section_context, quote_context, chapter_index, media_context = _llm_context(session, q)
+            course_name, config, section_context, quote_context, course_context = _llm_context(session, q)
 
             # Verlauf bis kurz vor der neuen Nachricht (die wird per ID
             # ausgeschlossen und kommt als „NEUE NACHRICHT“ in den Prompt)
@@ -346,8 +328,7 @@ async def _llm_followup_check(
             course_name=course_name,
             section_context=section_context,
             quote_context=quote_context,
-            chapter_index=chapter_index,
-            media_context=media_context,
+            course_context=course_context,
             thread_text=thread_text,
             author_name=author_name,
             author_role=author_role,

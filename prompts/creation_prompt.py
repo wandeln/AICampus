@@ -14,16 +14,15 @@ SOLUTION_PROMPT_TEMPLATE.
 """
 
 UNIFIED_TASK_PROMPT_TEMPLATE = """\
+{{ course_context }}
+
+==========
 Du bist ein erfahrener Tutor. Du sollst eine Übungsaufgabe erstellen bzw.
-bestehende Felder einer Aufgabe ändern/verbessern.
+bestehende Felder einer Aufgabe ändern/verbessern. AUFGABENTYP, THEMA,
+SCHWIERIGKEIT, MAX. PUNKTE und die ZULÄSSIGEN FELDER stehen ganz unten unter „AUFTRAG“.
 
-AUFGABENTYP: {{ task_type_description }}
-THEMA: {{ topic }}
-SCHWIERIGKEIT: {{ difficulty }}
-
-ZULÄSSIGE FELDER — die Liste bestimmt, WELCHE Felder du in deiner Antwort
-bearbeiten darfst (nicht: welche du zwingend bearbeiten MUSST):
-{{ generate_list }}
+Die Liste ZULÄSSIGE FELDER bestimmt, WELCHE Felder du in deiner Antwort
+bearbeiten darfst (nicht: welche du zwingend bearbeiten MUSST).
 Liefere als Antwort ein gültiges JSON-Objekt, dessen Schlüssel ausschließlich
 aus dieser Liste stammen. Ein Schlüssel, der NICHT auf der Liste steht, wird
 vom System IGNORIERT — produziere keine solchen Schlüssel. Ein Feld, das du
@@ -38,61 +37,52 @@ Mögliche Schlüssel und deren Bedeutung:
 Keine zusätzlichen Texte, keine Code-Blöcke (```json ... ```).
 Achte dabei auf korrektes Escaping von special Characters. In Latex-Umgebungen muss insbesondere der Backslash escaped werden (z.B. $\\text{...}$ oder $$A \\rightarrow B$$). Dollar-Zeichen außerhalb von Code-Blöcken, die kein Latex triggern sollen können mit Backslash \\$ escaped werden.
 
-{% if script_chapters %}
-
-SKRIPT-KAPITEL DES KURSES (mit ihren internen Zusammenfassungen):
-{% for ch in script_chapters %}
-- {{ ch.title }}{% if ch.summary %} — {{ ch.summary }}{% endif %}
-{% endfor %}
-Halte die Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript (z.B. gleiche Symbole für gleiche Größen), wo dies sinnvoll ist.
-{% endif %}
-{% if course_media %}
-
-MEDIEN DES KURSES (Titel — Beschreibung | Einbindung-Snippet):
-{% for m in course_media %}
-- {{ m.title }}{% if m.description %} — {{ m.description }}{% endif %} | ![{{ m.title }}]({{ m.url }})
-{% endfor %}
-{% endif %}
-{% if references %}
-
-QUELLENVERZEICHNIS DES KURSES (Zitations-Keys, Autoren, Titel, Kernpunkte):
-{{ references }}
-Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften
-Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine der gelisteten Quellen
-zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
-{% endif %}
-{% if current_title %}
-BESTEHENDER TITEL:
-{{ current_title }}
-{% endif %}
-{% if current_description %}
-BESTEHENDE AUFGABENSTELLUNG:
-{{ current_description }}
-{% endif %}
-{% if current_model_solution %}
-BESTEHENDE MUSTERLÖSUNG:
-{{ current_model_solution }}
-{% endif %}
-{% if current_text_template %}
-BESTEHENDE TEXT-VORLAGE:
-{{ current_text_template }}
-{% endif %}
-
 Regeln:
-- Liefere NUR Schlüssel aus der obigen Liste „ZULÄSSIGE FELDER“ — die Ausgabe zu jedem anderen Feld wird vom System ignoriert und ist zu vermeiden.
-- Falls für ein angefordertes Feld bereits ein Inhalt existiert (s. o.), überarbeite/verbessere ihn — halte am Thema fest und gestalte die Aufgabe nicht grundlos neu.
+- Liefere NUR Schlüssel aus der Liste „ZULÄSSIGE FELDER“ — die Ausgabe zu jedem anderen Feld wird vom System ignoriert und ist zu vermeiden.
+- Falls für ein angefordertes Feld bereits ein Inhalt existiert (s. u.), überarbeite/verbessere ihn — halte am Thema fest und gestalte die Aufgabe nicht grundlos neu.
 - Falls kein Inhalt existiert, erstelle das Feld neu passend zum Thema.
 - Die Felder müssen zueinander passen: Die Musterlösung muss die (ggf. neu formulierte) Aufgabenstellung vollständig lösen.
 - Die Aufgabenstellung muss präzise formuliert sein und der angegebenen Schwierigkeit entsprechen.
+- Halte die Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript (z.B. gleiche Symbole für gleiche Größen), wo dies sinnvoll ist.
 - Bei Text-Aufgaben: Verwende Markdown-Formatierung (**fett**, *kursiv*, Listen, $Math$, $$Display-Math$$) für bessere Lesbarkeit.
 - Bei Text-Aufgaben mit text_template: Das Gerüst ist der Startinhalt der Studierenden-Antwort (z. B. Lückentext mit markierten Lücken oder Tabelle mit leeren Zellen — Markdown-Tabellen). Die Musterlösung MUSS die vollständig ausgefüllte Vorlage zeigen. Erfinde KEIN text_template, wenn die Aufgabe keinen klaren Nutzen durch ein Gerüst hat (freie Textantwort) — dann den Schlüssel weglassen.
 - Die Aufgabenstellung muss eine Text-Vorlage, falls vorhanden, erwähnen (z. B. „Trage deine Werte in die Tabelle ein“).
 - Wenn Graphen zur Beschreibung benötigt werden: Verwende Mermaid (```mermaid ... ```) in Markdown.
-- Medien: Du DARFST Medien aus der obigen Medien-Liste in die Aufgabenstellung einbinden, wenn sie inhaltlich wirklich passen (max. 1-2) — verwende dafür exakt den angegebenen /media/-Pfad. Erfinde KEINE andere Medien-Pfade. Medien mit .html-Endung sind interaktive Applets — sie werden als interaktive Vorschau (Iframe) gerendert und im Markdown genauso eingebunden wie Bilder.
-- Querverweise: Bezug auf Abbildungen/Gleichungen/Code/Boxen (Definition, Satz, …)/Tabellen aus dem Skript per @fig:label / @eq:label / @code:label / @box:label / @tab:label — verwende NUR Labels, die in den obigen Kapitel-Zusammenfassungen vorkommen (sonst ist die Referenz kaputt). Lege in der Aufgabe selbst KEINE neuen fig/eq/code/box/tab-Labels an (Kollisionsgefahr).
+- Medien: Du DARFST Medien aus der Medien-Liste im KURS-KONTEXT in die Aufgabenstellung einbinden, wenn sie inhaltlich wirklich passen (max. 1-2) — verwende dafür exakt den angegebenen /media/-Pfad. Erfinde KEINE andere Medien-Pfade. Medien mit .html-Endung sind interaktive Applets — sie werden als interaktive Vorschau (Iframe) gerendert und im Markdown genauso eingebunden wie Bilder.
+- Querverweise: Bezug auf Abbildungen/Gleichungen/Code/Boxen (Definition, Satz, …)/Tabellen aus dem Skript per @fig:label / @eq:label / @code:label / @box:label / @tab:label — verwende NUR Labels, die im KURS-KONTEXT unter „Beschriftete Objekte“ der Skript-Kapitel stehen (sonst ist die Referenz kaputt). Lege in der Aufgabe selbst KEINE neuen fig/eq/code/box/tab-Labels an (Kollisionsgefahr).
   WICHTIG: @fig:label / @eq:label / @code:label / @box:label / @tab:label sind KEIN Code — schreibe sie IMMER als normalen Fließtext, NIEMALS in Backticks (`...`), Code-Blöcke (``` ... ```) oder Anführungszeichen. Nur so werden sie zu klickbaren Referenzen („Abb. N“ / „Gl. N“ / „Code N“ / „Satz N“ / „Tab. N“) aufgelöst.
   Richtig: „wie in @eq:shannon gezeigt“ — Falsch: „wie in `@eq:shannon` gezeigt“
+- Quellen: Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine Quelle aus dem QUELLENVERZEICHNIS im KURS-KONTEXT zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
 - Musterlösung: knapp und präzise. Die direkte Antwort/Erläuterung. Falls es mehrere korrekte Lösungen geben kann, gehe kurz darauf ein.
-- Bitte gib in der Musterlösung auch Bewertungskriterien an um eine faire Bewertung zu ermöglichen. Es können maximal {{ max_points }} Punkte erzielt werden.
+- Bitte gib in der Musterlösung auch Bewertungskriterien an um eine faire Bewertung zu ermöglichen. Es können maximal so viele Punkte erzielt werden, wie unten unter MAX. PUNKTE angegeben.
 - Die Bewertungskriterien sollten (abgesehen von standard good practice) keine Punkte enthalten, die aus der Aufgabenstellung nicht ersichtlich sind.
+{% if current_title %}
+
+BESTEHENDER TITEL:
+{{ current_title }}
+{% endif %}
+{% if current_description %}
+
+BESTEHENDE AUFGABENSTELLUNG:
+{{ current_description }}
+{% endif %}
+{% if current_model_solution %}
+
+BESTEHENDE MUSTERLÖSUNG:
+{{ current_model_solution }}
+{% endif %}
+{% if current_text_template %}
+
+BESTEHENDE TEXT-VORLAGE:
+{{ current_text_template }}
+{% endif %}
+
+==========
+AUFTRAG:
+AUFGABENTYP: {{ task_type_description }}
+SCHWIERIGKEIT: {{ difficulty }}
+MAX. PUNKTE: {{ max_points }}
+ZULÄSSIGE FELDER: {{ generate_list }}
+THEMA / ANWEISUNG DES TUTORS:
+{{ topic }}
 """

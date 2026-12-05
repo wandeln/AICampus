@@ -2,9 +2,11 @@
 Prompt-Template für die LLM-gestützte Generierung/Änderung von
 Slide-Decks (Vorlesungsfolien) eines Kurses.
 
-Das LLM erhält: Thema/Anweisung, die Dauer der Präsentation, die
-Skript-Kapitel des Kurses (inkl. Inhalt — daraus werden die Folien gebaut)
-sowie deren vorhandene fig/eq/code/box/sec-Labels (damit das LLM dieselben Labels
+Das LLM erhält: ganz vorne den kursweiten KURS-KONTEXT
+(services/llm_context.tutor_course_context — KV-Cache-freundlich: Kapitel mit
+Label-Index, Medien, Aufgaben, Quellen), dann Regeln, die Skript-Kapitel mit
+(gekürztem) Inhalt, das bestehende Deck und ganz am Ende Thema/Anweisung und
+Dauer. Über den Label-Index kennt es die vorhandenen fig/eq/code/box/sec-Labels (damit das LLM dieselben Labels
 für dieselben Objekte wiederverwendet → gleiche Nummerierung wie im Skript
 + Verlinkung der Folien-Nummer zum Skript), die Medien des Kurses
 (Skript- und Folien-Medien dürfen sich überlappen) und die Übungsaufgaben.
@@ -19,17 +21,15 @@ prompts/markdown_manual.py ({{ markdown_manual }} = SLIDES_MARKDOWN_MANUAL,
 """
 
 SLIDES_PROMPT_TEMPLATE = """\
+{{ course_context }}
+
+==========
 Du bist ein erfahrener Professor. Du sollst ein Slide-Deck (Vorlesungsfolien) für eine Präsentation erstellen bzw. das bestehende Deck ändern/verbessern.
+KURS, THEMA / ANWEISUNG DES TUTORS, DAUER und die ZULÄSSIGEN FELDER stehen ganz unten unter „AUFTRAG“.
 
-KURS: {{ course_name }}
-THEMA / ANWEISUNG DES TUTORS:
-{{ topic }}
+Plane die Anzahl der Folien passend zur DAUER (Richtwert: 1,5–2 Minuten pro Inhaltsfolie): zuerst eine Titelfolie (mit der Direktive "layout: center"), dann ggf. kurze Folien mit Abschnitts-Überschrift, danach die Inhaltsfolien und zum Abschluss eine Zusammenfassungsfolie.
 
-Dauer der Präsentation: ca. {{ minutes }} Minuten.
-Plane die Anzahl der Folien entsprechend (Richtwert: 1,5–2 Minuten pro Inhaltsfolie): zuerst eine Titelfolie (mit der Direktive "layout: center"), dann ggf. kurze Folien mit Abschnitts-Überschrift, danach die Inhaltsfolien und zum Abschluss eine Zusammenfassungsfolie.
-
-ZULÄSSIGE FELDER — gib als Antwort ein gültiges JSON-Objekt. Erlaubt sind NUR diese Schlüssel — jeder andere Schlüssel wird vom System IGNORIERT:
-{{ generate_list }}
+ZULÄSSIGE FELDER — gib als Antwort ein gültiges JSON-Objekt. Erlaubt sind NUR die unter „AUFTRAG“ genannten Schlüssel — jeder andere Schlüssel wird vom System IGNORIERT.
 Jeder Schlüssel der Liste ist OPTIONAL: Wenn die Anweisung ein Feld inhaltlich NICHT betrifft und das Feld bereits einen Inhalt hat, lass den Schlüssel einfach WEG — der vorhandene Wert bleibt dann unverändert. Wenn das Feld geändert werden soll, liefere den aktualisierten Wert. Für Felder OHNE vorhandenen Inhalt ist der Schlüssel PFLICHT.
 {% if current_content and '"content"' in generate_list %}
 Außerdem: Bei rein lokalen Änderungen an vorhandenem Inhalt darf der Schlüssel "content" durch "content_edits" ersetzt werden (Format siehe unten, „Stellenweise Bearbeitung“).
@@ -41,7 +41,7 @@ Mögliche Schlüssel und deren Bedeutung:
 {% if current_content and '"content"' in generate_list %}
 - "content_edits": NUR als Alternative zu "content" (nie beide zusammen in einer Antwort), wenn die Anweisung nur lokale Änderungen am vorhandenen Inhalt verlangt — eine Liste stellenweiser Edit-Objekte (Format siehe unten, „Stellenweise Bearbeitung“)
 {% endif %}
-- "summary": Interne Zusammenfassung des Decks in 2-5 Sätzen: zentrale Inhalte, verwendete Notation, wichtige Definitionen/Sätze. Nimm AUCH alle wichtigen fig/eq/code/box-Labels des Decks mit auf — schreibe sie als Referenz mit @-Präfix, so wie im Fließtext (z. B. „Hauptformel: @eq:meister; Verteilungsdiagramm: @fig:entropie; Algorithmus: @code:sort; Satz: @box:pythagoras“), damit andere Decks darauf referenzieren können! Sie dient NUR der internen Konsistenz zwischen den Decks und wird den Studenten NICHT angezeigt.
+- "summary": Interne Zusammenfassung des Decks in 2-5 Sätzen: zentrale Inhalte, verwendete Notation, wichtige Definitionen/Sätze. KEINE Label-Liste — die Labels des Decks werden automatisch aus dem Inhalt ermittelt. Sie dient NUR der internen Konsistenz zwischen den Decks und wird den Studenten NICHT angezeigt.
 
 Keine weiteren Schlüssel, keine zusätzlichen Texte, keine Code-Blöcke (```json ... ```).
 Achte dabei auf korrektes Escaping von special Characters. In Latex-Umgebungen muss insbesondere der Backslash escaped werden (z.B. $$A \\rightarrow B$$). Dollar-Zeichen außerhalb von Code-Blöcken, die kein Latex triggern sollen, können mit Backslash \\$ escaped werden.
@@ -50,43 +50,27 @@ FORMAT DES SLIDE-DECKS ("content") — strikt einhalten, sonst wird das Deck abg
 {{ markdown_manual }}
 
 Medien (aus der Medienbibliothek des Kurses):
-- Du DARFST Medien aus der obigen Liste einbinden (s. o. „Medien“) — verwende dafür exakt den angegebenen /media/-Pfad: ![Titel](/media/…). Erfinde KEINE anderen Medien-Pfade.
-- Medien, die auch im Skript vorkommen (s. o. Kapitel), darfst du in den Folien wiederverwenden — referenziere sie dabei mit demselben @fig:-Label wie im Skript.
+- Du DARFST Medien aus der Medien-Liste im KURS-KONTEXT einbinden — verwende dafür exakt den angegebenen /media/-Pfad: ![Titel](/media/…). Erfinde KEINE anderen Medien-Pfade.
+- Medien, die auch im Skript vorkommen (Vermerk „bereits im Skript verwendet“), darfst du in den Folien wiederverwenden — referenziere sie dabei mit demselben @fig:-Label wie im Skript.
 - Ein eingebundenes Medium IMMER auch im Fließtext per @fig:-Label referenzieren (nicht nur einbinden, sondern z. B. „wie in @fig:baum dargestellt“), damit die Abbildung nummeriert und verlinkt wird.
 
 Übungsaufgaben (optional):
-- Du KANNST passende Übungsaufgaben aus der obigen Liste einbinden (z.B. eine eigene Folie „Übung“ nach der passenden Erklärung oder am Deckende) — max. 1–2 im ganzen Deck. Schreibe dafür @task:{id} als EIGENE ZEILE (dann wird eine Aufgaben-Box gerendert). Verwende NUR IDs aus der obigen Liste — andere IDs erscheinen als kaputte Referenz (❓).
+- Du KANNST passende Übungsaufgaben aus der Liste ÜBUNGSAUFGABEN im KURS-KONTEXT einbinden (z.B. eine eigene Folie „Übung“ nach der passenden Erklärung oder am Deckende) — max. 1–2 im ganzen Deck. Schreibe dafür @task:{id} als EIGENE ZEILE (dann wird eine Aufgaben-Box gerendert). Verwende NUR IDs aus dieser Liste — andere IDs erscheinen als kaputte Referenz (❓).
 - WICHTIG: @task:{id} ist KEIN Code — als normalen Fließtext schreiben, NIEMALS in Backticks (`...`) oder Code-Blöcke (``` ... ```) setzen, sonst wird die Aufgabenbox NICHT gerendert. Richtig: „Übe das mit @task:5“ — Falsch: „Übe das mit `@task:5`“.
 
+Regeln:
+- Das Deck ist reine Vorlesungsfolien: KEINE kompletten Übungsaufgaben-Formulierungen im Folientext (nur Referenzen @task:{id}, s. o.).
+- Das Deck soll für sich allein verständlich sein (Titelfolie mit Kursnamen, kurze Einordnung), darf aber auf das Skript verweisen (z.B. „Details im Skript, Abs. @sec:…“).
+- Halte die Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript, wo dies sinnvoll ist (gleiche Symbole für gleiche Größen).
+- Die „summary“ ist wie die anderen Felder OPTIONAL: aktualisiere sie nur, wenn die Anweisung sie direkt betrifft oder wenn die Änderung zentrale Inhalte, Notation oder Definitionen/Sätze betrifft — bei kleinen, lokalen Änderungen weglassen (der vorhandene Wert bleibt).
+- Quellen: Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine Quelle aus dem QUELLENVERZEICHNIS im KURS-KONTEXT zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
+
 {% if chapters %}
-SKRIPT-KAPITEL DIESER KURSES (Inhalt — daraus baust du die Folien; „Labels“ = bereits im Skript vergebene Labels):
+SKRIPT-KAPITEL MIT INHALT (gekürzt — daraus baust du die Folien; ihre Labels stehen im KURS-KONTEXT unter „Beschriftete Objekte“ — dieselben Objekte mit DEMSELBEN Label referenzieren/wiederverwenden):
 {% for ch in chapters %}
 ### {{ ch.title }}
-{% if ch.labels %}Labels: {{ ch.labels | join(", ") }}{% endif %}
 {{ ch.content }}
 {% endfor %}
-{% endif %}
-{% if course_media %}
-
-MEDIEN DES KURSES (Titel — Beschreibung | Einbindung-Snippet):
-{% for m in course_media %}
-- {{ m.title }}{% if m.description %} — {{ m.description }}{% endif %} | ![{{ m.title }}]({{ m.url }})
-{% endfor %}
-{% endif %}
-{% if course_tasks %}
-
-ÜBUNGSAUFGABEN DES KURSES (ID — Titel):
-{% for t in course_tasks %}
-- {{ t.id }} — {{ t.title }}
-{% endfor %}
-{% endif %}
-{% if references %}
-
-QUELLENVERZEICHNIS DES KURSES (Zitations-Keys, Autoren, Titel, Kernpunkte):
-{{ references }}
-Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften
-Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine der gelisteten Quellen
-zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
 {% endif %}
 {% if current_title %}
 
@@ -112,10 +96,11 @@ In der Antwort darf genau EINER der Schlüssel "content" bzw. "content_edits" vo
 {{ edits_spec }}
 {% endif %}
 
-Regeln:
-- Das Deck ist reine Vorlesungsfolien: KEINE kompletten Übungsaufgaben-Formulierungen im Folientext (nur Referenzen @task:{id}, s. o.).
-- Das Deck soll für sich allein verständlich sein (Titelfolie mit Kursnamen, kurze Einordnung), darf aber auf das Skript verweisen (z.B. „Details im Skript, Abs. @sec:…“).
-- Halte die Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript, wo dies sinnvoll ist (gleiche Symbole für gleiche Größen).
-- Alle wichtigen Labels müssen in der Zusammenfassung ("summary") vorkommen, damit sie später referenziert werden können. Erfinde aber auch keine Labels, die nicht im Inhalt vorkommen.
-- Die „summary“ ist wie die anderen Felder OPTIONAL: aktualisiere sie nur, wenn die Anweisung sie direkt betrifft oder wenn die Änderung zentrale Inhalte, Notation, Definitionen/Sätze oder fig/eq/code/box-Labels betrifft, die sie enthält — bei kleinen, lokalen Änderungen weglassen (der vorhandene Wert bleibt).
+==========
+AUFTRAG:
+KURS: {{ course_name }}
+DAUER DER PRÄSENTATION: ca. {{ minutes }} Minuten
+ZULÄSSIGE FELDER: {{ generate_list }}
+THEMA / ANWEISUNG DES TUTORS:
+{{ topic }}
 """

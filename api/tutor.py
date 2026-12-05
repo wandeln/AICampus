@@ -36,7 +36,6 @@ from database.models import (
     GlobalUserRole,
     HintExchange,
     MediaUsage,
-    ScriptSection,
     Submission,
     SubmissionStatus,
     Task,
@@ -67,10 +66,10 @@ from services.mc_service import (
     tutor_view as _mc_tutor_view,
     validate_mc_data as _mc_validate,
 )
-from services.media_service import all_media_for_course, sync_media_usages
+from services.media_service import sync_media_usages
+from services.llm_context import tutor_course_context
 from services import upload_service
 from config import UPLOAD_MAX_FILE_BYTES
-from services.references_service import build_references_text
 from services.settings_resolver import get_effective_compute_config, get_effective_llm_config
 from services.task_release import solution_release_value
 from services.task_filter import multi_keyword_matches, parse_type_filter, task_matches_challenge
@@ -1773,19 +1772,9 @@ async def ai_generate_task(
     }
     latency_ms = 0
 
-    # Kontext für konsistente Notation & Querverweise: Skript-Kapitel
-    # (nur mit Zusammenfassung, da Labels dort drinstecken) + alle Medien.
-    script_chapters = [
-        {"title": s.title, "summary": (s.summary or "").strip()}
-        for s in session.exec(
-            select(ScriptSection)
-            .where(ScriptSection.course_id == course_id)
-            .order_by(ScriptSection.display_order.asc())  # type: ignore[union-attr]
-        ).all()
-        if (s.summary or "").strip()
-    ][:20]
-    course_media = all_media_for_course(session, course_id)
-    references = build_references_text(session, course_id)
+    # Kursweiter KURS-KONTEXT ganz vorne im Prompt — für alle Tutor-Flows des
+    # Kurses gleich (KV-Cache-Wiederverwendung, s. services/llm_context.py).
+    course_context = tutor_course_context(session, course_id)
 
     if task_type in ("text", "upload", "extern"):
         # ── Text-/Upload-/Extern-Aufgabe: Titel/Aufgabenstellung/Musterlösung ──
@@ -1813,9 +1802,7 @@ async def ai_generate_task(
             current_description=current_description,
             current_model_solution=current_solution,
             current_text_template=current_text_template,
-            script_chapters=script_chapters,
-            course_media=course_media,
-            references=references,
+            course_context=course_context,
             config=llm_cfg,
         )
 
@@ -1880,9 +1867,7 @@ async def ai_generate_task(
             current_description=current_description,
             current_model_solution=current_solution,
             current_questions=current_questions,
-            script_chapters=script_chapters,
-            course_media=course_media,
-            references=references,
+            course_context=course_context,
             config=llm_cfg,
         )
 
@@ -2035,9 +2020,7 @@ async def ai_generate_task(
             current_files=current_files or None,
             engines=ws_engines,
             image_specs=ws_specs,
-            script_chapters=script_chapters,
-            course_media=course_media,
-            references=references,
+            course_context=course_context,
             require_image_selection=require_image_selection,
             config=llm_cfg,
         )

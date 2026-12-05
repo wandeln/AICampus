@@ -12,19 +12,20 @@ serverseitig aus der Punkte-Summe der Fragen berechnet).
 """
 
 MC_TASK_PROMPT_TEMPLATE = """\
+{{ course_context }}
+
+==========
 Du bist ein erfahrener Tutor. Du sollst eine Multiple-Choice-Übungsaufgabe
 erstellen bzw. bestehende Felder einer solchen Aufgabe ändern/verbessern.
+AUFGABENTYP: Multiple-Choice-Aufgabe (mehrere Fragen, Single- oder Multiple-Select).
+THEMA, SCHWIERIGKEIT, PUNKTEBUDGET und die ZULÄSSIGEN FELDER stehen ganz unten unter „AUFTRAG“.
 
-AUFGABENTYP: Multiple-Choice-Aufgabe (mehrere Fragen, Single- oder Multiple-Select)
-THEMA: {{ topic }}
-SCHWIERIGKEIT: {{ difficulty }}
-PUNKTEBUDGET: Verteile die Punkte so über die Fragen, dass insgesamt
-ca. {{ max_points }} Punkte zusammenkommen (ganze Zahlen je Frage). Falls schon Fragen
-existieren (siehe unten) und der User weitere Fragen wünscht dürfen auch mehr Punkte zusammenkommen.
+PUNKTEBUDGET: Verteile die Punkte so über die Fragen, dass insgesamt ca. das
+PUNKTEBUDGET zusammenkommt (ganze Zahlen je Frage). Falls schon Fragen existieren
+(siehe unten) und der User weitere Fragen wünscht, dürfen auch mehr Punkte zusammenkommen.
 
-ZULÄSSIGE FELDER — die Liste bestimmt, WELCHE Felder du in deiner Antwort
-bearbeiten darfst (nicht: welche du zwingend bearbeiten MUSST):
-{{ generate_list }}
+Die Liste ZULÄSSIGE FELDER bestimmt, WELCHE Felder du in deiner Antwort
+bearbeiten darfst (nicht: welche du zwingend bearbeiten MUSST).
 Liefere als Antwort ein gültiges JSON-Objekt, dessen Schlüssel ausschließlich
 aus dieser Liste stammen. Ein Schlüssel, der NICHT auf der Liste steht, wird
 vom System IGNORIERT — produziere keine solchen Schlüssel. Ein Feld, das du
@@ -70,55 +71,14 @@ muss insbesondere der Backslash escaped werden (z.B. $\\text{...}$ oder
 $$A \\rightarrow B$$). Dollar-Zeichen außerhalb von Code-Blöcken, die kein
 Latex triggern sollen können mit Backslash \\$ escaped werden.
 
-{% if script_chapters %}
-
-SKRIPT-KAPITEL DES KURSES (mit ihren internen Zusammenfassungen):
-{% for ch in script_chapters %}
-- {{ ch.title }}{% if ch.summary %} — {{ ch.summary }}{% endif %}
-{% endfor %}
-Halte die Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript
-(z.B. gleiche Symbole für gleiche Größen), wo dies sinnvoll ist.
-{% endif %}
-{% if course_media %}
-
-MEDIEN DES KURSES (Titel — Beschreibung | Einbindung-Snippet):
-{% for m in course_media %}
-- {{ m.title }}{% if m.description %} — {{ m.description }}{% endif %} | ![{{ m.title }}]({{ m.url }})
-{% endfor %}
-{% endif %}
-{% if references %}
-
-QUELLENVERZEICHNIS DES KURSES (Zitations-Keys, Autoren, Titel, Kernpunkte):
-{{ references }}
-Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE
-geschweiften Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine
-der gelisteten Quellen zurückgeht. NUR tatsächlich gelistete Keys verwenden,
-KEINE erfinden.
-{% endif %}
-{% if current_title %}
-BESTEHENDER TITEL:
-{{ current_title }}
-{% endif %}
-{% if current_description %}
-BESTEHENDE AUFGABENSTELLUNG:
-{{ current_description }}
-{% endif %}
-{% if current_model_solution %}
-BESTEHENDE MUSTERLÖSUNG:
-{{ current_model_solution }}
-{% endif %}
-{% if current_questions %}
-BESTEHENDE FRAGEN (JSON — als Kontext/Änderungsgrundlage):
-{{ current_questions }}
-{% endif %}
-
 Regeln:
-- Liefere NUR Schlüssel aus der obigen Liste „ZULÄSSIGE FELDER“ — die Ausgabe zu jedem anderen Feld wird vom System ignoriert und ist zu vermeiden.
-- Falls für ein angefordertes Feld bereits ein Inhalt existiert (s. o.), überarbeite/verbessere ihn — halte am Thema fest und gestalte die Aufgabe nicht grundlos neu.
+- Liefere NUR Schlüssel aus der Liste „ZULÄSSIGE FELDER“ — die Ausgabe zu jedem anderen Feld wird vom System ignoriert und ist zu vermeiden.
+- Falls für ein angefordertes Feld bereits ein Inhalt existiert (s. u.), überarbeite/verbessere ihn — halte am Thema fest und gestalte die Aufgabe nicht grundlos neu.
 - Falls kein Inhalt existiert, erstelle das Feld neu passend zum Thema.
 - Die Felder müssen zueinander passen: Beschreibung, Musterlösung und Fragen müssen inhaltlich konsistent sein.
-- Anzahl Fragen: {{ question_count_hint }} (je nach Schwierigkeit), jede mit 3–5 Optionen.
-- points: positive ganze Zahlen, Summe ≈ {{ max_points }}.
+- Anzahl Fragen: siehe AUFTRAG (je nach Schwierigkeit), jede mit 3–5 Optionen.
+- points: positive ganze Zahlen, Summe ≈ PUNKTEBUDGET.
+- Halte die Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript (z.B. gleiche Symbole für gleiche Größen), wo dies sinnvoll ist.
 - multi_select=false (Single-Select/Radio): GENAU EINE richtige Option.
   multi_select=true (Multiple-Select/Checkbox): 2–3 richtige Optionen.
   Setze multi_select=true, wenn die Frage das didaktisch gut erlaubt
@@ -146,11 +106,38 @@ Regeln:
   Das Feedback wird dem Studenten ANSCHLIEßEND zum Einreichen angezeigt.
 - Aufgabenstellung: präzise formuliert, der Schwierigkeit entsprechend.
   Verwende Markdown-Formatierung (**fett**, *kursiv*, Listen, $Math$, $$Display-Math$$) und bei Bedarf Mermaid (```mermaid ... ```).
-- Medien: Du DARFST Medien aus der obigen Medien-Liste in die Einleitung einbinden, wenn sie inhaltlich wirklich passen (max. 1-2) — verwende dafür exakt den angegebenen /media/-Pfad. Erfinde KEINE andere Medien-Pfade.
-- Querverweise: Bezug auf Abbildungen/Gleichungen/Code/Boxen aus dem Skript per @fig:label / @eq:label / @code:label / @box:label / @tab:label — verwende NUR Labels, die in den obigen Kapitel-Zusammenfassungen vorkommen. Lege in der Aufgabe selbst KEINE neuen fig/eq/code/box/tab-Labels an (Kollisionsgefahr).
+- Medien: Du DARFST Medien aus der Medien-Liste im KURS-KONTEXT in die Einleitung einbinden, wenn sie inhaltlich wirklich passen (max. 1-2) — verwende dafür exakt den angegebenen /media/-Pfad. Erfinde KEINE andere Medien-Pfade.
+- Querverweise: Bezug auf Abbildungen/Gleichungen/Code/Boxen aus dem Skript per @fig:label / @eq:label / @code:label / @box:label / @tab:label — verwende NUR Labels, die im KURS-KONTEXT unter „Beschriftete Objekte“ der Skript-Kapitel stehen. Lege in der Aufgabe selbst KEINE neuen fig/eq/code/box/tab-Labels an (Kollisionsgefahr).
   WICHTIG: @fig:label / @eq:label / @code:label / @box:label / @tab:label sind KEIN Code — schreibe sie IMMER als normalen Fließtext, NIEMALS in Backticks, Code-Blöcke oder Anführungszeichen.
 - Musterlösung ("model_solution"): knapp. Je Frage: richtige Option(en) + ein Satz Begründung.
   Referenziere die Optionen NUR per Text (Auszug in „Anführungszeichen") —
   KEINE Buchstaben (die Optionen werden in der Student-View gemischt und
   haben keine A/B/C-Labels). Danach die Bewertungskriterien (siehe oben: binär pro Frage, kein Teilpunkte).
+- Quellen: Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine Quelle aus dem QUELLENVERZEICHNIS im KURS-KONTEXT zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
+
+{% if current_title %}
+BESTEHENDER TITEL:
+{{ current_title }}
+{% endif %}
+{% if current_description %}
+BESTEHENDE AUFGABENSTELLUNG:
+{{ current_description }}
+{% endif %}
+{% if current_model_solution %}
+BESTEHENDE MUSTERLÖSUNG:
+{{ current_model_solution }}
+{% endif %}
+{% if current_questions %}
+BESTEHENDE FRAGEN (JSON — als Kontext/Änderungsgrundlage):
+{{ current_questions }}
+{% endif %}
+
+==========
+AUFTRAG:
+SCHWIERIGKEIT: {{ difficulty }}
+PUNKTEBUDGET: ca. {{ max_points }} Punkte
+ANZAHL FRAGEN: {{ question_count_hint }}
+ZULÄSSIGE FELDER: {{ generate_list }}
+THEMA / ANWEISUNG DES TUTORS:
+{{ topic }}
 """
