@@ -1100,14 +1100,22 @@ async function renderMarkdown(text, targetElement, options = {}) {
     head = head.trim();
     let mLabel = null;
     let mCaption = null;
+    let mZoom = null;
+    let mHeight = null;
     if (head) {
       let valid = true;
       let last = 0;
-      const tokRe = /\{#code:([\p{L}0-9_-]+)\}|\[([^\]]*)\]/gu;
+      const tokRe = /\{#code:([\p{L}0-9_-]+)\}|\[([^\]]*)\]|\{\.?zoom=([\d.]+)\}|\{\.?height=(auto|[\d.]+(?:px)?)\}/gu;
       let tm;
       while ((tm = tokRe.exec(head)) !== null) {
         if (head.slice(last, tm.index).trim()) { valid = false; break; }
-        if (tm[1] !== undefined) {
+        if (tm[3] !== undefined) {
+          if (mZoom !== null || !(parseFloat(tm[3]) > 0)) { valid = false; break; }
+          mZoom = parseFloat(tm[3]);
+        } else if (tm[4] !== undefined) {
+          if (mHeight !== null) { valid = false; break; }
+          mHeight = tm[4] === 'auto' ? 'auto' : parseFloat(tm[4]);
+        } else if (tm[1] !== undefined) {
           if (mLabel !== null) { valid = false; break; }
           mLabel = tm[1];
         } else {
@@ -1121,7 +1129,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
       if (valid && head.slice(last).trim()) valid = false;
       if (!valid) return match; // unbekanntes Token → 1b rendert als Code-Block
     }
-    mermaidBlocks.push({ diagram: diagram.trim(), label: mLabel, caption: mCaption });
+    mermaidBlocks.push({ diagram: diagram.trim(), label: mLabel, caption: mCaption, zoom: mZoom, height: mHeight });
     return `%%MERmaid_BLOCK_${mermaidBlocks.length - 1}%%`;
   });
 
@@ -2732,7 +2740,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
   //     in einer Figure mit Anker code:label.
   if (mermaidBlocks.length > 0) {
     const renderedDiagrams = await Promise.all(mermaidBlocks.map((b) => {
-      return renderMermaid(b.diagram);
+      return renderMermaid(b.diagram, b.zoom, b.height);
     }));
     renderedDiagrams.forEach((svg, idx) => {
       const b = mermaidBlocks[idx];
@@ -3922,7 +3930,9 @@ function sanitizeFlowchartLabels(text) {
     });
 }
 
-async function renderMermaid(diagramText) {
+// zoom: Breite ×X (Slides: auch die Default-Höhenkappe ×X, s. slides.css);
+// height: Max-Höhe in px (mit Slide-Auto-Fit skaliert) oder 'auto' (keine Kappe).
+async function renderMermaid(diagramText, zoom = null, height = null) {
   if (typeof mermaid === 'undefined') {
     return `<pre class="text-orange-500 bg-orange-50 p-2 rounded">Mermaid not loaded</pre>`;
   }
@@ -3956,9 +3966,13 @@ async function renderMermaid(diagramText) {
     const viewBox = svgEl?.getAttribute('viewBox');
     const parts = viewBox?.split(/\s+/);
     const svgWidth = parts && parts.length >= 3 ? parseFloat(parts[2]) : 800;
-    svgEl?.setAttribute('width', `${Math.round(svgWidth)}px`);
+    svgEl?.setAttribute('width', `${Math.round(svgWidth * (zoom || 1))}px`);
     svgEl?.removeAttribute('height');
-    svgEl?.setAttribute('style', 'max-width:100%;height:auto;display:block');
+    let style = 'max-width:100%;height:auto;display:block';
+    if (zoom) style += `;--mmd-zoom:${zoom}`;
+    if (height === 'auto') style += ';max-height:none !important';
+    else if (height != null) style += `;max-height:${fitPxExpr(height)} !important`;
+    svgEl?.setAttribute('style', style);
     return `<div class="mermaid-diagram flex justify-center">${temp.innerHTML}</div>`;
   } catch (e) {
     // Fallback-Räumaktion: Mermaids Zieldiv ("d" + id) sollte durch

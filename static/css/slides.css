@@ -950,7 +950,7 @@ html.print-pdf .reveal .slides .markdown-preview pre {
 :is(.reveal .slides, .slides-canvas) .markdown-preview .mermaid-diagram svg {
   max-width: 100% !important;
   height: auto !important;
-  max-height: 8em !important;
+  max-height: calc(8em * var(--mmd-zoom, 1)) !important;
 }
 
 /* ─── Kacheln (Deck-Übersicht + Design-Vorschau) ─────────────────

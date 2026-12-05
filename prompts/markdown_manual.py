@@ -135,7 +135,8 @@ MARKDOWN_MANUAL = """\
   A["$$b\\text{: Koeffizienten von } b \\text{ in der Basis } \\{e_1,\\ldots,e_m\\}$$"].
   Label/Caption wie bei Code-Blöcken auf der öffnenden Zeile: ```mermaid {#code:label}[Caption]
   → wird als „Code N: Caption“ unter dem Diagramm gerendert (beschrifte wichtige Diagramme,
-  auf die im Text Bezug genommen wird).
+  auf die im Text Bezug genommen wird). Optional {.zoom=X} (Größe ×X) und/oder {.height=Y} (Max-Höhe
+  Y px; {.height=auto} = ohne Höhenkappe), z. B. ```mermaid {#code:label}[Caption]{.zoom=1.5}
 """
 
 SCRIPT_MARKDOWN_MANUAL = MARKDOWN_MANUAL + """\
