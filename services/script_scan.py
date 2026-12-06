@@ -205,6 +205,8 @@ def _preview_plain(text: str, limit: int = _PREVIEW_LIMIT) -> str:
     t = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r" [\1] ", t)
     t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t)
     t = re.sub(r"^\s{0,3}#{1,6}\s+", "", t, flags=re.MULTILINE)
+    # Label-Marker ({#eq:x}, {#fig:x}, …) sind im Rendering unsichtbar → raus.
+    t = re.sub(r"[ \t]*\{#(?:eq|fig|tab|sec|code|box):[^}\n]*\}", "", t)
     parts: list[str] = []
     last = 0
     for m in _MATH_SPAN_RE.finditer(t):
