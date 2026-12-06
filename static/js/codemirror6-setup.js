@@ -23,7 +23,7 @@
 import { EditorState, EditorSelection, Compartment, StateField, RangeSetBuilder, Prec } from "@codemirror/state";
 import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, crosshairCursor } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentMore, indentLess } from "@codemirror/commands";
-import { closeBrackets, closeBracketsKeymap, autocompletion, completeFromList, snippetCompletion, acceptCompletion, completionStatus, selectedCompletionIndex, setSelectedCompletion } from "@codemirror/autocomplete";
+import { closeBrackets, closeBracketsKeymap, autocompletion, completeFromList, snippet, insertCompletionText, acceptCompletion, completionStatus, selectedCompletionIndex, setSelectedCompletion } from "@codemirror/autocomplete";
 import { search, searchKeymap, gotoLine } from "@codemirror/search";
 import { StreamLanguage, bracketMatching, indentOnInput, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
@@ -590,36 +590,68 @@ function hasEndAfter(state, pos, env) {
   return end >= 0 && (begin < 0 || end < begin);
 }
 
-// Ersetzt [from,to) durch "env}" (+ args) und – falls noch nicht da –
-// \end{env}: in $$…$$ mit eingerückter Leerzeile (Cursor dort), in $…$
+// Für JEDEN Cursor (Multi-Cursor): "\begin{präfix" vor dem Cursor durch
+// "\begin{env}" (+ args) ersetzen und – falls noch nicht da – \end{env}
+// ergänzen: in $$…$$ mit eingerückter Leerzeile (Cursor dort), in $…$
 // einzeilig (Zeilenumbrüche sind dort nicht möglich).
-function insertEnv(view, from, to, env, args = "", inline = false, userEvent = "input.complete") {
+// env=null (manuell getipptes "}"): jeweils den getippten Namen nehmen;
+// Cursor ohne \begin{…} bekommen dann ein normales "}".
+// Rückgabe false, wenn an keinem Cursor ein \begin{…} steht.
+function insertEnv(view, env, args = "") {
   const { state } = view;
-  if (state.sliceDoc(to, to + 1) === "}") to++; // closeBrackets-"}"
-  const indent = /^\s*/.exec(state.doc.lineAt(from).text)[0];
-  let insert = env + "}" + args, cursor = from + insert.length;
-  if (hasEndAfter(state, to, env)) {
-    // \end ist schon da → nur "env}" einsetzen
-  } else if (inline) {
-    insert += "  \\end{" + env + "}";
-    cursor += 1;
-  } else {
-    cursor += 1 + indent.length + 2;
-    insert += "\n" + indent + "  \n" + indent + "\\end{" + env + "}";
-  }
-  view.dispatch({ changes: { from, to, insert }, selection: { anchor: cursor }, scrollIntoView: true, userEvent });
+  const typed = !env;
+  let hit = false;
+  const tr = state.changeByRange((r) => {
+    const line = state.doc.lineAt(r.from);
+    const m = /\\begin\{([A-Za-z]*\*?)$/.exec(state.sliceDoc(line.from, r.from));
+    const name = env || (m && m[1]);
+    const math = r.empty && m && name && inMath(state, r.from);
+    if (!math) {
+      if (!typed) return { range: r };
+      if (r.empty && state.sliceDoc(r.from, r.from + 1) === "}") return { range: EditorSelection.cursor(r.from + 1) };
+      return { changes: { from: r.from, to: r.to, insert: "}" }, range: EditorSelection.cursor(r.from + 1) };
+    }
+    hit = true;
+    const from = r.from - m[1].length;
+    let to = r.from;
+    if (state.sliceDoc(to, to + 1) === "}") to++; // closeBrackets-"}"
+    const indent = /^\s*/.exec(line.text)[0];
+    let insert = name + "}" + args, cursor = from + insert.length;
+    if (hasEndAfter(state, to, name)) {
+      // \end ist schon da → nur "env}" einsetzen
+    } else if (math === "inline") {
+      insert += "  \\end{" + name + "}";
+      cursor += 1;
+    } else {
+      cursor += 1 + indent.length + 2;
+      insert += "\n" + indent + "  \n" + indent + "\\end{" + name + "}";
+    }
+    return { changes: { from, to, insert }, range: EditorSelection.cursor(cursor) };
+  });
+  if (!hit) return false;
+  view.dispatch(state.update(tr, { scrollIntoView: true, userEvent: typed ? "input.type" : "input.complete" }));
+  return true;
 }
 
 // Manuell getipptes "}" nach \begin{env} → \end{env} ergänzen.
-const latexEnvClose = Prec.high(EditorView.inputHandler.of((view, from, to, text) => {
-  if (text !== "}" || from !== to || view.state.readOnly) return false;
-  const line = view.state.doc.lineAt(from);
-  const m = /\\begin\{([A-Za-z]+\*?)$/.exec(view.state.sliceDoc(line.from, from));
-  const math = m && inMath(view.state, from);
-  if (!math) return false;
-  insertEnv(view, from - m[1].length, from, m[1], "", math === "inline", "input.type");
-  return true;
-}));
+const latexEnvClose = Prec.high(EditorView.inputHandler.of((view, from, to, text) =>
+  text === "}" && !view.state.readOnly && insertEnv(view, null)));
+
+// Snippet mit Tab-Feldern; CM-Snippets können nur EINEN Cursor → bei
+// Multi-Cursor den Text ohne Felder an allen Cursorn einfügen (Cursor
+// jeweils ins erste Feld).
+function latexSnippet(tpl) {
+  const snip = snippet(tpl);
+  const plain = tpl.replace(/\$\{\}/g, "");
+  const back = plain.length - tpl.indexOf("${}");
+  return (view, c, from, to) => {
+    if (view.state.selection.ranges.length === 1) return snip(view, c, from, to);
+    const spec = insertCompletionText(view.state, plain, from, to);
+    spec.selection = EditorSelection.create(
+      spec.selection.ranges.map((r) => EditorSelection.cursor(r.head - back)), spec.selection.mainIndex);
+    view.dispatch(spec);
+  };
+}
 
 // Gängige KaTeX-Befehle; ${} = Tab-Felder.
 const LATEX_SNIPPETS = {
@@ -642,7 +674,7 @@ const LATEX_WORDS = (
 const LATEX_OPTIONS = [
   { label: "\\begin", type: "keyword", detail: "Umgebung", apply: "\\begin{" },
   ...Object.entries(LATEX_SNIPPETS).map(([n, tpl]) =>
-    snippetCompletion("\\" + n + tpl, { label: "\\" + n, type: "function" })),
+    ({ label: "\\" + n, type: "function", apply: latexSnippet("\\" + n + tpl) })),
   ...LATEX_WORDS.map((n) => ({ label: "\\" + n, type: "constant" })),
 ];
 
@@ -659,7 +691,7 @@ const latexCompletion = (context) => {
     options: LATEX_ENVS.map((e) => (Array.isArray(e) ? e : [e, ""]))
       .filter(([name]) => math === "display" || !DISPLAY_ONLY_ENVS.has(name))
       .map(([name, args]) => ({ label: name, type: "keyword", detail: "Umgebung",
-        apply: (view, c, from, to) => insertEnv(view, from, to, name, args, math === "inline") })),
+        apply: (view) => insertEnv(view, name, args) })),
   };
 };
 
