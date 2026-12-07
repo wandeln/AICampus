@@ -19,10 +19,15 @@
   @media screen { .sfp-chapter { margin-top: 3rem; padding-top: 2rem; border-top: 1px dashed #d1d5db; } }
   /* HTML-Export: TOC + Kapitel als Klapp-Karten (Optik wie Skript-Tab).
      Karten-Innenbreite = 178 mm wie beim Rendern → Applet-Höhen passen. */
+  body.script-print-mode:has(> .sfp-export) { background: #f9fafb; }  /* = bg-gray-50 wie auf AICampus */
   .spr-page.sfp-export { width: calc(178mm + 3rem + 2px); padding: 0.5rem 0 2rem; background: none; box-shadow: none; }
   .sfp-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(0,0,0,.05); margin-top: 1rem; overflow: clip; }
   .sfp-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; padding: 1rem 1.5rem; transition: background .15s; }
   .sfp-card > summary::-webkit-details-marker { display: none; }
+  /* Header sticky + Milchglas wie .sq-chapter-header im Skript-Tab
+     (overflow: clip an der Karte bricht sticky nicht) */
+  .sfp-card > summary { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.8);
+    backdrop-filter: blur(10px); box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
   .sfp-card > summary:hover { background: #f9fafb; }
   .sfp-card-chip { width: 3rem; flex-shrink: 0; text-align: center; padding: 0.125rem 0; border-radius: 0.25rem; font-size: 10px; font-weight: 700; background: #f3f4f6; color: #9ca3af; }
   .sfp-card-icon { width: 3rem; flex-shrink: 0; text-align: center; font-size: 1.25rem; }
