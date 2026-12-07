@@ -620,14 +620,15 @@
         if (!content.trim() || confirm('Kein Titel eingegeben – das Kapitel bleibt ungespeichert. Verwerfen?')) {
           if (card._av) { card._av.destroy(); card._av = null; }
           card.remove();
-        }
+        } else if (finishBtn) finishBtn.disabled = false;
         return;
       }
       location.reload(); // Reihenfolge/IDs neu laden
       return;
     }
     if (!res.ok) {
-      showToast('Das letzte Auto-Save ist noch nicht abgeschlossen – bitte kurz warten.', 'warning');
+      showToast('Das letzte Auto-Save ist noch nicht abgeschlossen – bitte kurz warten und erneut auf „Fertig“ klicken.', 'warning');
+      if (finishBtn) finishBtn.disabled = false;
       return;
     }
     // Nummern/TOC haben sich ggf. geändert → Refmap neu laden (wird vom
