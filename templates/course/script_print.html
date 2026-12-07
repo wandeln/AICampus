@@ -33,14 +33,19 @@
      Breite/Padding müssen auf Screen und im Print identisch sein. */
   body.script-print-mode main { max-width: none; padding: 0; }
 
+  /* Immer volle A4-Breite (KEIN max-width:100%): Applet-Layout, Code-
+     Autoskalierung und eingefrorene Bildgrößen werden auf dem Screen
+     gemessen → schmaleres Fenster hieße verzerrte Applets/zu kleiner Code
+     im Druck. Schmales Fenster (Mobil): nur optisch herauszoomen
+     (--spr-zoom per JS, sprFit) — Layout-Breite bleibt A4. */
   .spr-page {
     width: 210mm;
-    max-width: 100%;
     margin: 1.5rem auto;
     padding: 18mm 16mm;
     background: #fff;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   }
+  @media screen { .spr-page { zoom: var(--spr-zoom, 1); } }
 
   /* ─── Toolbar (wird im Print ausgeblendet) ─── */
   .spr-toolbar {
@@ -304,6 +309,7 @@
     if (EXPORT_HTML) return sprExportHtml();
     sprExport.disabled = true;
     sprStatus.textContent = 'Applets werden eingefroren…';
+    sprFit(1);  // Einfrieren/Messen ohne Mobil-Zoom → volle Auflösung
     try {
       const jobs = [
         ...sprContent.querySelectorAll('iframe.aicampus-applet').map(sprFreezeApplet),
@@ -320,6 +326,7 @@
       sprStatus.textContent = 'Fehler beim Einfrieren — Druck trotzdem gestartet';
     }
     window.print();
+    sprFit();
     sprStatus.textContent = '';
     sprExport.disabled = false;
   });
@@ -494,6 +501,15 @@
     div.innerHTML = '<div>🎬 Video — im Browser abspielen</div>';
     return div;
   }
+
+  // Mobil: A4-Seite herauszoomen, damit sie ganz ins Fenster passt
+  // (210 mm = 793,7 px + 16 px Rand). Druck nutzt kein Zoom (@media screen).
+  function sprFit(z) {
+    z = z || Math.min(1, document.documentElement.clientWidth / 810);
+    document.documentElement.style.setProperty('--spr-zoom', z);
+  }
+  sprFit();
+  window.addEventListener('resize', () => sprFit());
 
   sprInit();
 </script>
