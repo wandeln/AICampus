@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/icons.html" import chevron %}
+{% from "partials/icons.html" import chevron, download_icon %}
 
 {% set code_editor = true %}
 
@@ -59,7 +59,8 @@
 
     <h1 class="text-2xl font-bold text-gray-900 mt-3">{{ task.title }}</h1>
 
-    <div class="flex gap-2 mt-3">
+    {# Chips: umbrechen statt überlaufen (mobil); einzelne Chips bleiben einzeilig #}
+    <div class="flex flex-wrap gap-2 mt-3 whitespace-nowrap">
       <span class="px-2 py-0.5 rounded text-xs font-medium
         {% if task.task_type == 'workspace' %}bg-indigo-100 text-indigo-700
         {% elif task.task_type == 'mc' %}bg-emerald-100 text-emerald-700
@@ -82,8 +83,8 @@
       </span>
       {% endif %}
       <a href="/courses/{{ course.id }}/tasks/{{ task.id }}/print" target="_blank" rel="noopener"
-         class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600 hover:bg-gray-200 transition"
-         title="Aufgabe als PDF herunterladen (Aufgabenstellung, letzte Lösung, Feedback, ggf. Musterlösung)">⬇️ PDF</a>
+         class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600 hover:bg-gray-200 transition inline-flex items-center gap-1"
+         title="Aufgabe als PDF herunterladen (Aufgabenstellung, letzte Lösung, Feedback, ggf. Musterlösung)">{{ download_icon('h-3.5 w-3.5') }}PDF</a>
     </div>
   </div>
 

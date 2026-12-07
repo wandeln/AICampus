@@ -1,4 +1,5 @@
 {% extends "course/base.html" %}
+{% from "partials/icons.html" import trash_icon, copy_icon %}
 
 {# ─────────────────────────────────────────────────────────────────────
    Kurs-Tab "Medien": Medienbibliothek (nur PROF/Admin).
@@ -394,15 +395,15 @@
     const actions = document.createElement("div");
     actions.className = "flex gap-2 px-4 pb-3";
     const dupBtn = (m.media_type === "applet" || m.media_type === "image")
-      ? `<button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-600 hover:bg-gray-50 transition"
-               data-dup="${m.id}" title="Duplizieren">📋</button>`
+      ? `<button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition"
+               data-dup="${m.id}" title="Duplizieren">{{ copy_icon('h-4 w-4') }}</button>`
       : "";
     actions.innerHTML = `
       <button type="button" class="flex-1 text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-600 hover:bg-gray-50 transition"
               data-edit="${m.id}">✏️ Bearbeiten</button>
       ${dupBtn}
-      <button type="button" class="text-xs border border-red-200 rounded-lg px-2 py-1.5 text-red-600 hover:bg-red-50 transition"
-              data-del="${m.id}">🗑️</button>`;
+      <button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
+              data-del="${m.id}" title="Löschen">{{ trash_icon('h-4 w-4') }}</button>`;
 
     card.appendChild(preview);
     card.appendChild(body);

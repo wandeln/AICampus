@@ -1,4 +1,4 @@
-{% from "partials/icons.html" import chevron %}<!DOCTYPE html>
+{% from "partials/icons.html" import chevron, eye_paths, trash_icon %}<!DOCTYPE html>
 <html lang="de">
 <head>
   <meta charset="UTF-8">
@@ -7,6 +7,8 @@
   <meta name="theme-color" content="#1d4ed8">
   <!-- Favicon (eigene Plattform-Icon) -->
   <link rel="icon" type="image/png" href="{{ asset('aicampus_icon.png') }}">
+  {# Gemeinsame Icons für static/js (Quelle: partials/icons.html) #}
+  <script>window.AICAMPUS_ICONS = { eye: {{ eye_paths() | tojson }}, eyeOff: {{ eye_paths(true) | tojson }}, trash: {{ trash_icon() | tojson }} };</script>
   <title>AICampus{% block title %} - {{ page_title or "Übungsaufgaben" }}{% endblock %}</title>
 
   {# ─── SEO ────────────────────────────────────────────────────────

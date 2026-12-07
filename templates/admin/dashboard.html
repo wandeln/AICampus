@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "partials/icons.html" import trash_icon, copy_icon %}
 
 {% block content %}
 <div class="max-w-6xl mx-auto">
@@ -74,12 +75,12 @@
                       data-course-id="{{ course.id }}"
                       data-course-name="{{ course.name | e }}"
                        data-course-short-info="{{ course.short_info | e }}"
-                      class="text-blue-500 hover:text-blue-700 text-sm transition" title="Kurs duplizieren">
-                📋
+                      class="text-gray-400 hover:text-blue-600 text-sm transition" title="Kurs duplizieren">
+                {{ copy_icon('h-4 w-4') }}
               </button>
               <button onclick="deleteCourse({{ course.id }}, '{{ course.name }}')"
-                      class="text-red-500 hover:text-red-700 text-sm transition" title="Kurs in den Papierkorb legen">
-                🗑️
+                      class="text-gray-400 hover:text-red-600 text-sm transition" title="Kurs in den Papierkorb legen">
+                {{ trash_icon('h-4 w-4') }}
               </button>
               {% endif %}
             </div>
@@ -150,7 +151,7 @@
                           class="text-blue-600 hover:text-blue-800 text-sm mr-2">✏️</button>
                   {% if user.id != current_user.id %}
                   <button onclick="deleteUser({{ user.id }}, '{{ user.username }}')"
-                          class="text-red-500 hover:text-red-700 text-sm">🗑️</button>
+                          class="text-gray-400 hover:text-red-600 text-sm" title="Nutzer löschen">{{ trash_icon('h-4 w-4') }}</button>
                   {% endif %}
                   {% endif %}
                 </td>
@@ -1810,7 +1811,7 @@
         (img.spec_name ? '<span class="text-[10px] px-1 rounded bg-indigo-50 text-indigo-600" title="Spec-Name">spec: ' + escHtml(img.spec_name) + '</span>' : '') +
         status +
         '<span class="text-gray-400 ml-auto">' + escHtml(img.size || '') + '</span>' +
-        '<button class="eng-imgs-del text-red-500 hover:text-red-700 px-1" title="Image von der Engine löschen (macht Speicher frei)">🗑</button>';
+        '<button class="eng-imgs-del text-gray-400 hover:text-red-600 px-1" title="Image von der Engine löschen (macht Speicher frei)">{{ trash_icon('h-4 w-4') }}</button>';
       row.querySelector('.eng-imgs-del').onclick = async () => {
         const doDelete = async (force) => {
           const res = await fetch('/api/admin/compute/engines/' + encodeURIComponent(computeEngines[i].name) + '/images', {

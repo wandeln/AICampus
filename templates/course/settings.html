@@ -1,4 +1,5 @@
 {% extends "course/base.html" %}
+{% from "partials/icons.html" import trash_icon %}
 {% set code_editor = true %}
 
 {% block course_content %}
@@ -1564,7 +1565,7 @@
           (img.spec_name ? '<span class="text-[10px] px-1 rounded bg-indigo-50 text-indigo-600" title="Spec-Name">spec: ' + escHtml(img.spec_name) + '</span>' : '') +
           status +
           '<span class="text-gray-400 ml-auto">' + escHtml(img.size || '') + '</span>' +
-          (canDelete ? '<button class="eng-imgs-del text-red-500 hover:text-red-700 px-1" title="Image von der Engine löschen (macht Speicher frei)">🗑</button>' : '');
+          (canDelete ? '<button class="eng-imgs-del text-gray-400 hover:text-red-600 px-1" title="Image von der Engine löschen (macht Speicher frei)">{{ trash_icon('h-4 w-4') }}</button>' : '');
         if (canDelete) {
           row.querySelector('.eng-imgs-del').onclick = async () => {
             const doDelete = async (force) => {
@@ -2175,7 +2176,7 @@
           : '';
         const delBtn = st.has_active
           ? ''
-          : `<button data-act="file-del" data-path="${esc(m.path)}" class="text-gray-300 hover:text-red-600 text-xs" title="Datei aus der Stage entfernen">🗑</button>`;
+          : `<button data-act="file-del" data-path="${esc(m.path)}" class="text-gray-300 hover:text-red-600 text-xs" title="Datei aus der Stage entfernen">{{ trash_icon('h-3.5 w-3.5') }}</button>`;
         return `<div class="flex items-center gap-2 px-3 py-1.5">
           <span class="text-xs text-gray-700 truncate flex-1" title="${esc(m.path)}">${esc(m.path)}</span>
           ${pdfInfo}

@@ -1,4 +1,5 @@
 {% extends "course/base.html" %}
+{% from "partials/icons.html" import download_icon, eye_icon, trash_icon %}
 
 {# ─────────────────────────────────────────────────────────────────────
    Kurs-Tab "Folien" – Slide-Deck-Seite.
@@ -66,9 +67,9 @@
       <p class="text-sm text-gray-500 mt-1 flex items-center gap-1.5">
         <span class="inline-flex" style="color: {% if material.is_visible %}#9ca3af{% else %}#d1d5db{% endif %}">
           {% if material.is_visible %}
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          {{ eye_icon(false, 'h-4 w-4') }}
           {% else %}
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a16.54 16.54 0 0 1 4.1-5.79"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.55 18.55 0 0 1-2.06 3.28"></path><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+          {{ eye_icon(true, 'h-4 w-4') }}
           {% endif %}
         </span>
         {% if material.access == 'notes' %}Für alle Kursteilnehmenden sichtbar, mit Notizen{% elif material.is_visible %}Für alle Kursteilnehmenden sichtbar, ohne Notizen{% else %}Versteckt (nur Tutor/PROF){% endif %}
@@ -105,16 +106,16 @@
       </div>
       <button type="button" data-download-menu
          data-pdf="/courses/{{ course.id }}/slides/{{ material.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ material.id }}/html"
-         class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 text-gray-600 hover:bg-gray-50 transition"
-         title="Herunterladen (PDF / HTML)">⬇️</button>
+         class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition inline-flex items-center gap-1.5"
+         title="Herunterladen (PDF / HTML)">{{ download_icon() }}</button>
       {% if is_tutor or is_admin %}
       <button type="button" data-deck-access data-course="{{ course.id }}" data-deck="{{ material.id }}" data-level="{{ material.access }}"
               class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-gray-50 transition inline-flex items-center gap-1.5"></button>
       {% endif %}
       {% if is_prof or is_admin %}
       <button onclick="deleteMaterial()" title="Slide-Deck löschen"
-              class="text-sm border border-red-200 bg-red-50 rounded-lg px-3 py-1.5 text-red-600 hover:bg-red-50 transition">
-        🗑️
+              class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 transition">
+        {{ trash_icon('h-4 w-4') }}
       </button>
       {% endif %}
     </div>

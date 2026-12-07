@@ -1388,7 +1388,7 @@ async function snItemEl(n) {
       <span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-semibold text-gray-500 min-w-0 truncate">${sqEscapeHtml(QA_CFG.itemLabel(n) || 'Allgemein')}</span>
       <span class="text-[11px] text-gray-400 ml-auto shrink-0">${sqTimeLabel(n.created_at)}</span>
       <button type="button" class="sn-edit opacity-0 group-hover:opacity-100 text-gray-400 hover:text-gray-700 transition text-sm leading-none shrink-0" title="Notiz bearbeiten">✏️</button>
-      <button type="button" class="sn-delete opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition text-sm leading-none shrink-0" title="Notiz löschen">🗑</button>
+      <button type="button" class="sn-delete opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition text-sm leading-none shrink-0" title="Notiz löschen">${(window.AICAMPUS_ICONS || {}).trash || "🗑"}</button>
     </div>
     ${n.quote ? `<div class="sn-jump mt-2 bg-yellow-50 border-l-4 border-yellow-300 rounded-r-lg px-2.5 py-1.5 text-xs text-gray-600 break-words hover:bg-yellow-100 transition${jumpAttr}">📖 „${sqEscapeHtml(n.quote)}“</div>` : ''}
     <div class="sn-content markdown-preview mt-1.5 text-sm text-gray-800 break-words${n.content && jumpable ? ' sn-jump' + jumpAttr : ''}"></div>

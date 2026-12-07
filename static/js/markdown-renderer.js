@@ -447,7 +447,8 @@ const CALLOUT_TYPES = {
 // Querverweise auf Labels, die existieren aber in einem Kapitel liegen, das
 // für die aktuelle Rolle noch nicht freigeschaltet ist (script-refmap
 // hiddenLabels) — „Kap. 👁“/„Abb. 👁“, ohne Link, title beim Hovern.
-const XREF_LOCKED_EYE = '<svg xmlns="http://www.w3.org/2000/svg" class="aicampus-xref-locked-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a16.54 16.54 0 0 1 4.1-5.79"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.55 18.55 0 0 1-2.06 3.28"></path><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+const XREF_LOCKED_EYE = '<svg xmlns="http://www.w3.org/2000/svg" class="aicampus-xref-locked-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+  + ((window.AICAMPUS_ICONS || {}).eyeOff || '') + '</svg>';  // Pfade: partials/icons.html (eye_paths)
 
 // Lock-Text für hiddenLabels (s. XREF_LOCKED_EYE): Box-Typ-Titel (CALLOUT_
 // TYPES), Kapitel-Label → „Kap.“, sonst der Kind-Präfix-Text.

@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────
-// Download-Button (⬇️) mit kleinem Menü: PDF oder HTML (ZIP).
-//   <button data-download-menu data-pdf="/…/print" data-html="/…/html">⬇️</button>
+// Download-Button (Icon: partials/icons.html download_icon) mit kleinem Menü: PDF oder HTML (ZIP).
+//   <button data-download-menu data-pdf="/…/print" data-html="/…/html">…</button>
 // Öffnet die gewählte Export-Seite in einem neuen Tab. Optik wie das
 // Zugriffs-Menü der Slides (deck-access-menu.js). Event-Delegation →
 // funktioniert auch für dynamisch erzeugte Buttons.

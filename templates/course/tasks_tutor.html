@@ -1,4 +1,5 @@
 {% extends "course/base.html" %}
+{% from "partials/icons.html" import eye_icon, trash_icon %}
 
 {% block extra_head %}
 <!-- SortableJS (MIT) — Drag-and-Drop -->
@@ -402,8 +403,8 @@
 
     // ─── Visibility Toggle ────────────────────────────────────────
     const EYE_ICONS = {
-      visible: '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
-      hidden: '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a16.54 16.54 0 0 1 4.1-5.79"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.55 18.55 0 0 1-2.06 3.28"></path><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>',
+      visible: {{ eye_icon(false, 'h-5 w-5') | tojson }},
+      hidden: {{ eye_icon(true, 'h-5 w-5') | tojson }},
     };
 
     function applyVisibilityToRow(row, isNowVisible) {
@@ -545,7 +546,7 @@
          count + (count === 1 ? ' Aufgabe' : ' Aufgaben') + '</span>' +
        '<span class="shrink-0 flex items-center gap-1">' +
          '<button data-edit class="text-blue-500 hover:text-blue-700 text-sm px-1.5 py-0.5 rounded hover:bg-blue-100" title="Bearbeiten">✏️</button>' +
-         '<button data-del class="text-red-500 hover:text-red-700 text-sm px-1.5 py-0.5 rounded hover:bg-red-100" title="Löschen">🗑️</button>' +
+         '<button data-del class="text-gray-400 hover:text-red-600 text-sm px-1.5 py-0.5 rounded hover:bg-red-50" title="Löschen">{{ trash_icon('h-4 w-4') }}</button>' +
        '</span>';
      div.addEventListener('click', () => applyChallenge(ch));
      div.querySelector('[data-ch-drag]').addEventListener('click', (e) => e.stopPropagation());

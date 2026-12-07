@@ -253,7 +253,7 @@
       let html = '<div class="px-3 py-2 border-b border-gray-100 bg-gray-50 flex items-center justify-between gap-2">' +
         '<span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Versions-History</span>' +
         (unlabeledCount > 0
-          ? '<button type="button" data-act="bulk-delete-unlabeled" class="text-gray-400 hover:text-red-600 text-sm px-1.5 py-0.5 rounded hover:bg-red-50 transition" title="Alle Versionen ohne eigenen Namen löschen (die aktuelle Version bleibt erhalten)">🗑️</button>'
+          ? '<button type="button" data-act="bulk-delete-unlabeled" class="text-gray-400 hover:text-red-600 text-sm px-1.5 py-0.5 rounded hover:bg-red-50 transition" title="Alle Versionen ohne eigenen Namen löschen (die aktuelle Version bleibt erhalten)">' + ((window.AICAMPUS_ICONS || {}).trash || '🗑') + '</button>'
           : '') +
         '</div>';
       html += '<div class="av-list overflow-y-auto" style="max-height:360px">';

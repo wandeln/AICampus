@@ -495,7 +495,7 @@
         (img.spec_name ? '<span class="text-[10px] px-1 rounded bg-indigo-50 text-indigo-600" title="Spec-Name">spec: ' + _esc(img.spec_name) + "</span>" : "") +
         status +
         '<span class="text-gray-400 ml-auto">' + _esc(img.size || "") + "</span>" +
-        '<button class="imodal-imgdel text-red-500 hover:text-red-700 px-1" title="Image löschen">🗑</button>' +
+        '<button class="imodal-imgdel text-gray-400 hover:text-red-600 px-1" title="Image löschen">' + ((window.AICAMPUS_ICONS || {}).trash || '🗑') + '</button>' +
         "</div>" + log;
       row.querySelector(".imodal-imgdel").onclick = async () => {
         const doDelete = (force) =>

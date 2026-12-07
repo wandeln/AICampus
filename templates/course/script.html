@@ -1,4 +1,5 @@
 {% extends "course/base.html" %}
+{% from "partials/icons.html" import download_icon, eye_icon, trash_icon %}
 
 {% block extra_head %}
 {% if is_tutor or is_admin %}
@@ -131,9 +132,14 @@
   }
 
   // Auge-Icons für die Sichtbarkeits-Buttons (Toolbar)
-  const SQ_EYE_OPEN = '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
-  const SQ_EYE_SLASH = '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a16.54 16.54 0 0 1 4.1-5.79"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.55 18.55 0 0 1-2.06 3.28"></path><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+  const SQ_EYE_OPEN = {{ eye_icon(false, 'h-5 w-5') | tojson }};
+  const SQ_EYE_SLASH = {{ eye_icon(true, 'h-5 w-5') | tojson }};
   function sqEyeIcon(visible) { return visible ? SQ_EYE_OPEN : SQ_EYE_SLASH; }
+  // Download-Button (Menü PDF / HTML, download-menu.js) im Stil des Auges
+  const SQ_DL_ICON = {{ download_icon('h-5 w-5') | tojson }};
+  function sqDownloadBtn(base, title) {
+    return '<button type="button" data-download-menu data-pdf="' + base + '/print" data-html="' + base + '/html" class="p-1.5 rounded hover:bg-gray-100 transition text-gray-400 hover:text-blue-600" title="' + title + '">' + SQ_DL_ICON + '</button>';
+  }
 
   // ─── Tutor: Drag-and-Drop Reihenfolge (Handle in der Karten-Headline) ───
   // Wird nach loadScript() aufgerufen, wenn die Karten im DOM stehen.
@@ -374,25 +380,19 @@
     sqSetSideButtons(card);
   }
 
-  // PDF (nur außerhalb des Edit-Modus) links, Auge + Bin (Tutoren) rechts
-  // oben im Kapitel-Body, nicht sticky. Tutoren: unsichtbarer Platzhalter in
-  // Breite des schwebenden „Bearbeiten“ → PDF steht direkt rechts daneben.
+  // Download (nur außerhalb des Edit-Modus) + Auge + Bin (Tutoren) rechts
+  // oben im Kapitel-Body, nicht sticky. Download steht links neben dem Auge.
   function sqSetSideButtons(card, withPdf) {
     const side = card.querySelector('.sq-toolbar-side');
     if (!side) return;
-    // PDF-Export: eigenständige Print-Seite (Kapitel 1:1, Applets dort
-    // interaktiv einstellbar, Export clientseitig via window.print()).
-    const editSpacer = SQ_IS_TUTOR
-      ? '<span class="invisible px-3 py-1.5 text-sm font-medium" aria-hidden="true">✏️ Bearbeiten</span>'
+    const dlBtn = withPdf
+      ? sqDownloadBtn('/courses/' + courseId + '/script/' + card.getAttribute('data-section-id'), 'Kapitel herunterladen (PDF / HTML)')
       : '';
-    const pdfBtn = withPdf
-      ? editSpacer + '<button type="button" data-download-menu data-pdf="/courses/' + courseId + '/script/' + card.getAttribute('data-section-id') + '/print" data-html="/courses/' + courseId + '/script/' + card.getAttribute('data-section-id') + '/html" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 transition" title="Kapitel herunterladen (PDF / HTML)">⬇️</button>'
-      : '';
-    if (!SQ_IS_TUTOR) { side.innerHTML = pdfBtn; return; }
+    if (!SQ_IS_TUTOR) { side.innerHTML = '<span class="flex-1"></span>' + dlBtn; return; }
     const visible = !!card._visible;
-    side.innerHTML = pdfBtn + '<span class="flex-1"></span>' +
+    side.innerHTML = '<span class="flex-1"></span>' + dlBtn +
       '<button type="button" class="sq-vis-btn p-1.5 rounded hover:bg-gray-100 transition ' + (visible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300') + '" title="' + (visible ? 'Kapitel verstecken' : 'Kapitel freischalten') + '">' + sqEyeIcon(visible) + '</button>' +
-      '<button type="button" class="sq-del-btn text-red-500 hover:text-red-700 transition p-1.5 rounded hover:bg-red-50 text-sm" title="Kapitel löschen">🗑️</button>';
+      '<button type="button" class="sq-del-btn text-gray-400 hover:text-red-600 transition p-1.5 rounded hover:bg-red-50 text-sm" title="Kapitel löschen">{{ trash_icon('h-5 w-5') }}</button>';
     side.querySelector('.sq-vis-btn').addEventListener('click', () => sqToggleVisibility(card));
     side.querySelector('.sq-del-btn').addEventListener('click', () => sqDeleteSection(card));
   }
@@ -1024,10 +1024,10 @@
       '<svg class="sq-toc-chevron h-5 w-5 text-gray-400 flex-shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
       '</button>' +
       '<div class="script-toc-body hidden px-6 pb-5 border-t border-gray-100">' +
-      // Toolbar: PDF (ganzes Skript, alle Rollen) + Auge (nur Tutor/Prof)
+      // Toolbar rechts: Download (ganzes Skript, alle Rollen) + Auge (nur Tutor/Prof)
       '<div class="sq-toolbar flex items-center gap-2 pt-4 pb-2">' +
-        '<button type="button" data-download-menu data-pdf="/courses/' + courseId + '/script/print" data-html="/courses/' + courseId + '/script/html" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 transition" title="Ganzes Skript herunterladen (PDF / HTML)">⬇️</button>' +
         '<span class="flex-1"></span>' +
+        sqDownloadBtn('/courses/' + courseId + '/script', 'Ganzes Skript herunterladen (PDF / HTML)') +
         (SQ_IS_TUTOR
           ? '<button type="button" class="sq-toc-eye p-1.5 rounded hover:bg-gray-100 transition ' + (tocVisible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300') + '" title="' + (tocVisible ? 'Inhaltsverzeichnis für Studierende verstecken' : 'Inhaltsverzeichnis für Studierende einblenden') + '">' + sqEyeIcon(tocVisible) + '</button>'
           : '') +

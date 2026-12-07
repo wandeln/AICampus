@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/icons.html" import chevron %}
+{% from "partials/icons.html" import chevron, download_icon %}
 
 {# ─────────────────────────────────────────────────────────────────────
    Slide-Deck-Präsentation (Reveal.js) + PDF-Export (?print-pdf).
@@ -88,7 +88,7 @@ body.aicampus-laser * {
   <a id="invite-qr-link" href="#" onclick="aicampusInvite(); return false;" title="Einladungslink (QR) anzeigen (I)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:inline-block;vertical-align:-3px"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1v1h-1z"/></svg> Invite</a>
   <a id="edit-deck-link" href="/courses/{{ course.id }}/slides/{{ deck.id }}" title="Slide-Deck bearbeiten (E)">✏️ Edit</a>
   {% endif %}
-  {% if not is_guest %}<a id="pdf-link" href="#" data-download-menu data-pdf="/courses/{{ course.id }}/slides/{{ deck.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ deck.id }}/html" title="Herunterladen (PDF / HTML)">⬇️</a>{% endif %}
+  {% if not is_guest %}<a id="pdf-link" href="#" data-download-menu data-pdf="/courses/{{ course.id }}/slides/{{ deck.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ deck.id }}/html" title="Herunterladen (PDF / HTML)">{{ download_icon('h-4 w-4 inline-block align-middle') }}</a>{% endif %}
   <button id="fullscreen-btn" title="Vollbild (F)">⛶</button>
 </div>
 <div class="present-shell" id="present-shell">

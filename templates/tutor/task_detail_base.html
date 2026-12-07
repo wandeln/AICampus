@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/icons.html" import chevron %}
+{% from "partials/icons.html" import chevron, eye_icon %}
 
 {% set code_editor = true %}
 
@@ -62,9 +62,9 @@
                 class="ml-auto text-gray-400 hover:text-blue-600 transition text-lg p-1.5 rounded hover:bg-gray-100"
                 title="{% if task and task.is_visible %}Aufgabe verstecken{% else %}Aufgabe freischalten{% endif %}">
           {% if task and task.is_visible %}
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          {{ eye_icon(false, 'h-5 w-5') }}
           {% else %}
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a16.54 16.54 0 0 1 4.1-5.79"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.55 18.55 0 0 1-2.06 3.28"></path><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+          {{ eye_icon(true, 'h-5 w-5') }}
           {% endif %}
         </button>
         <a id="student-view-link" href="/courses/{{ course.id }}/tasks/{{ task.id if task else '' }}?as_student=1"
@@ -977,8 +977,8 @@
   }
 
   // ─── Visibility-Toggle (Header) ─────────────────────────────
-  const EYE_ON = '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
-  const EYE_OFF = '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a16.54 16.54 0 0 1 4.1-5.79"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.55 18.55 0 0 1-2.06 3.28"></path><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+  const EYE_ON = {{ eye_icon(false, 'h-5 w-5') | tojson }};
+  const EYE_OFF = {{ eye_icon(true, 'h-5 w-5') | tojson }};
   function setVisibilityToggle(visible) {
     const btn = document.getElementById("visibility-btn");
     if (!btn) return;
