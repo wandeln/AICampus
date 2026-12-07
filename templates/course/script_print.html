@@ -130,30 +130,35 @@
          serverseitig; Filter css_string (main.py) erzeugt CSS-Strings.
          Die Top-Boxen teilen sich eine Reihe über die Spaltenbreite
          (16-194 mm): links/rechts ~50/50, center der Rest. Alle drei sind
-         9,5 mm hoch (10,5-20 mm), der Text sitzt oben (vertical-align:top),
-         und jede Box malt ihren Linien-Anteil (0,5 pt #d1d5db) bei
-         16,3 mm — zusammen eine durchgehende Linie. (Borders rendert
+         18 mm hoch (2-20 mm), der Text sitzt UNTEN (vertical-align:bottom,
+         padding-bottom 5,5 mm → endet bei 14,5 mm) — mehrzeilige Köpfe
+         wachsen so nach oben statt in die Linie. Jede Box malt ihren
+         Linien-Anteil (0,5 pt #d1d5db) bei ~16,3 mm — zusammen eine
+         durchgehende Linie. (Borders rendert
          Chromium in Margin-Boxen NICHT, Background schon — und der wird
          dank print-color-adjust:exact am html sogar ohne „Hintergründe“
          im Druckdialog ausgegeben.) */
       @top-left {
         content: {{ section.header | css_string }};
         font-size: 8pt;
-        height: 9.5mm;
-        vertical-align: top;
-        background: linear-gradient(#d1d5db, #d1d5db) 0 5.8mm / 100% 0.5pt no-repeat;
+        height: 12.5mm;
+        padding-bottom: 5.5mm;
+        vertical-align: bottom;
+        background: linear-gradient(#d1d5db, #d1d5db) 0 calc(100% - 3.7mm) / 100% 0.5pt no-repeat;
       }
       @top-center {
         content: " ";
-        height: 9.5mm;
-        background: linear-gradient(#d1d5db, #d1d5db) 0 5.8mm / 100% 0.5pt no-repeat;
+        height: 12.5mm;
+        padding-bottom: 5.5mm;
+        background: linear-gradient(#d1d5db, #d1d5db) 0 calc(100% - 3.7mm) / 100% 0.5pt no-repeat;
       }
       @top-right {
         content: {{ course.name | css_string }};
         font-size: 8pt;
-        height: 9.5mm;
-        vertical-align: top;
-        background: linear-gradient(#d1d5db, #d1d5db) 0 5.8mm / 100% 0.5pt no-repeat;
+        height: 12.5mm;
+        padding-bottom: 5.5mm;
+        vertical-align: bottom;
+        background: linear-gradient(#d1d5db, #d1d5db) 0 calc(100% - 3.7mm) / 100% 0.5pt no-repeat;
       }
     }
     /* Margin-Boxen vererben vom Wurzelelement → print-color-adjust am html
