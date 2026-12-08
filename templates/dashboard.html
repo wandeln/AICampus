@@ -11,6 +11,8 @@
   @keyframes platinumShine { 0%,100%{box-shadow:0 0 8px rgba(125,211,252,0.5);} 50%{box-shadow:0 0 16px rgba(125,211,252,0.8);} }
   @keyframes medalGrow { from { height: 0; } }
   .medal-bar { animation: medalGrow 0.6s ease-out; }
+  @keyframes greetIn { from { opacity: 0; transform: translateY(6px); } }
+  .greeting { animation: greetIn 0.9s ease-out 0.15s both; }
 </style>
 {% endblock %}
 
@@ -21,14 +23,12 @@
   <div class="mb-8">
     <div class="flex items-start justify-between">
       <div>
-        <h1 class="text-3xl font-bold text-gray-800">Willkommen, {{ current_user.name }}!</h1>
-        <p class="text-gray-500 mt-1">Hier überblickst du deine Kurse und deinen Fortschritt.</p>
+        {# Zufällige Begrüßung ({} = Name), sanft eingeblendet #}
+        {% set greeting = ["Hallo, {}!", "Hi, {}!", "Hey, {}!", "Willkommen, {}!", "Willkommen zurück, {}!",
+                           "Schön, dass du da bist, {}!", "Schön, dich zu sehen, {}!", "Moin, {}!", "Servus, {}!",
+                           "Grüß dich, {}!", "Auf geht's, {}!"] | random %}
+        <h1 class="greeting text-3xl font-bold text-gray-800">{{ greeting | replace("{}", current_user.name) }}</h1>
       </div>
-      {% if is_admin %}
-      <button onclick="showCreateCourseModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition">
-        + Neuer Kurs
-      </button>
-      {% endif %}
     </div>
   </div>
 
@@ -87,6 +87,13 @@
   {% endif %}
 
   <div id="dash-panel-kurse">
+  {% if is_admin %}
+  <div class="flex justify-end mb-4">
+    <button onclick="showCreateCourseModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition">
+      + Neuer Kurs
+    </button>
+  </div>
+  {% endif %}
   <!-- Course Cards with inline stats:
        immer eine Karte pro Reihe; ab md (768 px, also auch Handy-Landscape)
        Teaser links, Inhalt rechts (Karte wird breiter + flacher) -->
