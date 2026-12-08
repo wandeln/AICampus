@@ -32,9 +32,20 @@
     </div>
   </div>
 
+  <!-- Reiter: Kurse | Dashboard (nur Studis mit Punkten) | Kalender — per Hash (#dashboard, #kalender) -->
+  {% set has_stats = stats_by_course and stats_by_course|length > 0 %}
+  {% if courses %}
+  {# gleiche sticky Leiste wie in den Kursen; Umschalten per Hash (Script unten) #}
+  {% set tabs = [{"key": "kurse", "icon": "📚", "label": "Kurse", "url": "#kurse", "active": true}]
+     + ([{"key": "dashboard", "icon": "📊", "label": "Dashboard", "url": "#dashboard", "active": false}] if has_stats else [])
+     + [{"key": "kalender", "icon": "📅", "label": "Kalender", "url": "#kalender", "active": false}] %}
+  {% include "course/_tabs.html" %}
+  <div id="dash-panel-kalender" class="hidden bg-white rounded-xl shadow-md border border-gray-200 p-4 sm:p-5 mb-8"></div>
+  {% endif %}
+
   <!-- Gesamtkennzahlen (nur für Studenten — basiert auf stats_by_course) -->
-  {% if stats_by_course and stats_by_course|length > 0 %}
-  <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
+  {% if has_stats %}
+  <div id="dash-panel-dashboard" class="hidden grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
     <div class="bg-white rounded-xl shadow-lg border border-gray-200 text-center p-5 flex flex-col items-center justify-center">
       <div class="text-2xl font-bold text-blue-600">{{ courses|length }}</div>
       <div class="text-xs text-gray-500 mt-1">Aktive Kurse</div>
@@ -62,6 +73,7 @@
   </div>
   {% endif %}
 
+  <div id="dash-panel-kurse">
   <!-- Course Cards with inline stats:
        immer eine Karte pro Reihe; ab md (768 px, also auch Handy-Landscape)
        Teaser links, Inhalt rechts (Karte wird breiter + flacher) -->
@@ -131,6 +143,8 @@
     </a>
     {% endfor %}
   </div>
+
+  </div>{# /dash-panel-kurse #}
 
   {% if not courses %}
   <div class="text-center py-12 text-gray-400">
@@ -212,6 +226,35 @@
       showToast(`Fehler: ${err.message}`, 'error');
     }
   }
+</script>
+{% endif %}
+{% if courses %}
+<script src="{{ asset('js/calendar.js') }}"></script>
+<script>
+  (() => {
+    const tabs = document.querySelectorAll('#course-tab-bar nav a');
+    const names = [...tabs].map((a) => a.getAttribute('href').slice(1));
+    const ON = ['border-blue-600', 'text-blue-700'];
+    const OFF = ['border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300'];
+    let mounted = false;
+    const show = () => {
+      const h = location.hash.slice(1);
+      const tab = names.includes(h) ? h : 'kurse';
+      tabs.forEach((a, i) => {
+        const on = names[i] === tab;
+        a.classList.remove(...(on ? OFF : ON)); a.classList.add(...(on ? ON : OFF));
+      });
+      names.forEach((n) => document.getElementById(`dash-panel-${n}`)?.classList.toggle('hidden', n !== tab));
+      // Nutzungs-Tracking (Hash-Wechsel erreicht den Server nicht)
+      if (tab !== 'kurse') { try { navigator.sendBeacon(`/api/analytics/home-tab?tab=${tab}`); } catch (e) { /* unkritisch */ } }
+      if (tab === 'kalender' && !mounted) {
+        mounted = true;
+        mountCalendar(document.getElementById('dash-panel-kalender'), { courseId: null, canEdit: false, courses: {{ courses | tojson }} });
+      }
+    };
+    window.addEventListener('hashchange', show);
+    show();
+  })();
 </script>
 {% endif %}
 {% endblock %}

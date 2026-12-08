@@ -42,6 +42,7 @@ from database.models import (
     McpOAuthGrantCourse,
     McpOAuthToken,
     McpToken,
+    CalendarFeedToken,
     McpTokenCourse,
     Notification,
     PageView,
@@ -158,6 +159,10 @@ def soft_delete_user(session: Session, user: User) -> str:
         if imp.course_id is not None:  # laut Schema NOT NULL — defensiv
             staging_dirs.append(import_service.staging_dir(imp.course_id, imp.job_id))
         session.delete(imp)
+
+    # 8b. ICS-Abo-Token
+    for row in session.exec(select(CalendarFeedToken).where(CalendarFeedToken.user_id == user_id)).all():
+        session.delete(row)
 
     # 9. MCP-Tokens (Allowlist-Zeilen vor den Tokens)
     mcp_token_ids = [

@@ -77,6 +77,7 @@ from services.mc_service import (
 from services import image_spec_service
 from services import slide_index_service, slide_invite_service
 from services import upload_service
+from services import calendar_service
 from services.task_filter import multi_keyword_matches, parse_type_filter
 from services import trash_service
 from services.workspace_service import workspace_service, prune_backup_loop
@@ -88,7 +89,7 @@ from services.slides_service import (
     slide_count,
 )
 
-from api import admin, agent_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, html_export, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
+from api import admin, agent_api, calendar as calendar_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, html_export, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
 
 
 def _calculate_percentile(my_score: float, other_scores: list[float]) -> int:
@@ -443,6 +444,7 @@ app.include_router(image_specs.router)
 app.include_router(tutor.router)
 app.include_router(course_members.router)
 app.include_router(course_search.router)  # /api/courses/{id}/search (Info-Tab-Suche)
+app.include_router(calendar_api.router)  # /api/courses/{id}/events, /api/calendar/…, /calendar/{token}.ics
 app.include_router(course_files_api.router)  # /api/courses/{id}/files/… (Zusatzmaterialien, Info-Tab)
 app.include_router(course_transfer.router)  # /api/courses/{id}/transfer/… (Export/Import)
 app.include_router(html_export.router)  # /api/courses/{id}/html-export (HTML-ZIP-Export)
@@ -1481,6 +1483,8 @@ async def course_info_page(
     ctx["has_course_files"] = session.exec(
         select(CourseFile.id).where(CourseFile.course_id == course_id)
     ).first() is not None
+    ctx["has_events"] = calendar_service.has_visible_events(session, user, course_id)
+    ctx["calendar_groups"] = calendar_service.course_groups(session, course_id) if (ctx["is_tutor"] or ctx["is_admin"]) else []
     return templates.TemplateResponse("course/info.html", ctx)
 
 
@@ -1805,6 +1809,18 @@ async def script_section_print_page(
     }
     ctx["export_html"] = request.url.path.endswith("/html")
     return templates.TemplateResponse("course/script_print.html", ctx)
+
+
+@app.post("/api/analytics/home-tab")
+async def track_home_tab_view(
+    tab: str,
+    user: User = Depends(get_current_user),
+):
+    """Beacon: Reiter der Startseite (Dashboard/Kalender) geöffnet — Hash-Navigation,
+    erreicht den Server sonst nicht."""
+    if tab in ("dashboard", "kalender"):
+        analytics.record_page_view(user.id, f"/#{tab}")
+    return {"ok": True}
 
 
 @app.post("/api/analytics/script-section")

@@ -66,6 +66,10 @@ DEDUP_SECONDS = 30
 # (Regex, page_key, Gruppe der Kurs-ID oder None)
 _PAGE_RULES: list[tuple[re.Pattern, str, Optional[int]]] = [
     (re.compile(r"^/$"), "home", None),
+    # Startseiten-Reiter (Hash-Navigation → Beacon /api/analytics/home-tab)
+    (re.compile(r"^/#dashboard$"), "home_dashboard", None),
+    (re.compile(r"^/#kalender$"), "home_calendar", None),
+    (re.compile(r"^/courses/(\d+)/info$"), "info", 1),
     (re.compile(r"^/courses/(\d+)$"), "course", 1),
     (re.compile(r"^/courses/(\d+)/tasks$"), "tasks", 1),
     (re.compile(r"^/courses/(\d+)/tasks/new$"), "task_new", 1),

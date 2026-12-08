@@ -8,7 +8,7 @@
   <!-- Favicon (eigene Plattform-Icon) -->
   <link rel="icon" type="image/png" href="{{ asset('aicampus_icon.png') }}">
   {# Gemeinsame Icons für static/js (Quelle: partials/icons.html) #}
-  <script>window.AICAMPUS_ICONS = { eye: {{ eye_paths() | tojson }}, eyeOff: {{ eye_paths(true) | tojson }}, trash: {{ trash_icon() | tojson }} };</script>
+  <script>window.AICAMPUS_ICONS = { eye: {{ eye_paths() | tojson }}, eyeOff: {{ eye_paths(true) | tojson }}, trash: {{ trash_icon() | tojson }}, chevronLeft: {{ chevron('left', 'h-4 w-4') | tojson }}, chevronRight: {{ chevron('right', 'h-4 w-4') | tojson }} };</script>
   <title>AICampus{% block title %} - {{ page_title or "Übungsaufgaben" }}{% endblock %}</title>
 
   {# ─── SEO ────────────────────────────────────────────────────────

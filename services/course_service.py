@@ -17,6 +17,7 @@ from sqlmodel import Session, select
 
 from config import MEDIA_DIR, SUBMISSION_DIR, VERSION_SNAPSHOT_DIR
 from database.models import (
+    CourseEvent,
     ContentVersion,
     Course,
     CourseInvite,
@@ -554,7 +555,7 @@ def hard_delete_course(session: Session, course: Course) -> str:
     import_service.delete_import(course_id)
 
     # 8b. MCP-Allowlisten + Tracking + Benachrichtigungen (Kurs-/Studierenden-Daten)
-    for model in (McpEvent, McpTokenCourse, McpOAuthGrantCourse, Notification, PageView):
+    for model in (McpEvent, McpTokenCourse, McpOAuthGrantCourse, Notification, PageView, CourseEvent):
         for row in session.exec(select(model).where(model.course_id == course_id)).all():
             session.delete(row)
     for spec in session.exec(

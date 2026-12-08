@@ -9,7 +9,7 @@ Alle Tabellen von AICampus. Jede Tabelle hat:
 Das hält die API sauber und typisiert.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional, List
 from enum import Enum
 from sqlalchemy import Column, Integer, JSON, UniqueConstraint
@@ -1943,3 +1943,40 @@ class CourseFileDownload(SQLModel, table=True):
     file_id: int = Field(index=True)
     user_id: int = Field(index=True)
     created_at: datetime = Field(default_factory=datetime.now, index=True)
+
+
+# ═══════════════════════════════════════════════════════════════════
+# KALENDER (Termine je Kurs, s. docs/LLM-plans/course-calendar.md)
+# ═══════════════════════════════════════════════════════════════════
+
+class CourseEvent(SQLModel, table=True):
+    """Kurs-Termin. Zeiten = naive UTC. Ganztägig: start/end = Mitternacht
+    (Campus-Zone), Ende exklusiv. repeat_until: wöchentlich bis inkl. Datum
+    (Instanzen werden beim Lesen expandiert, s. services/calendar_service.py).
+    group_filter: wie Annotations-Filter der Punkteübersicht (leer = alle)."""
+    __tablename__ = "course_events"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    course_id: int = Field(foreign_key="courses.id", index=True)
+    title: str = Field(max_length=200)
+    start_at: datetime = Field(index=True)
+    end_at: datetime
+    all_day: bool = Field(default=False)
+    repeat_until: Optional[date] = Field(default=None)
+    location: Optional[str] = Field(default=None, max_length=200)
+    group_filter: Optional[str] = Field(default=None, max_length=200)
+    color: Optional[str] = Field(default=None, max_length=20)
+    description: Optional[str] = Field(default=None, max_length=5000)
+    created_by: Optional[int] = Field(default=None)  # ohne FK: User-Purge lässt Termine stehen
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
+
+
+class CalendarFeedToken(SQLModel, table=True):
+    """Geheimer Token für das ICS-Abo (/calendar/{token}.ics) — einer je User."""
+    __tablename__ = "calendar_feed_tokens"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", unique=True, index=True)
+    token: str = Field(max_length=64, unique=True, index=True)
+    created_at: datetime = Field(default_factory=datetime.now)

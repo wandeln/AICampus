@@ -13,7 +13,8 @@ Datenschutz (bewusste Tool-Whitelist, keine generischen Read-Tools):
 - Rolle STUDENT: nur `is_visible=True`-Content; Aufgaben ohne
   Musterlösung und ohne MC-Richtigkeitsflags (mc_service.student_view)
 - Write-Tools (create_chapter / create_slide_deck / create_task /
-  reorder_content / edit_content / edit_applet / create_applet / edit_task / Versions-Tools;
+  reorder_content / edit_content / edit_applet / create_applet / edit_task / Versions-Tools /
+  create_event / edit_event / delete_event;
   edit_course nur Prof):
   nur Tutor/Prof +
   Schreibzugriff für den Kurs (McpTokenCourse/McpOAuthGrantCourse.access,
@@ -35,7 +36,7 @@ import logging
 import re
 import socket
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Union
 from urllib.parse import unquote
 
@@ -53,9 +54,10 @@ from mcp_types import TextContent
 from sqlmodel import Session, col, func, select
 
 from api.mcp_oauth import AICampusAuthProvider
-from config import PUBLIC_DOMAIN, UPLOAD_MAX_FILE_BYTES
+from config import CAMPUS_TIMEZONE, PUBLIC_DOMAIN, UPLOAD_MAX_FILE_BYTES
 from database.base import engine
 from database.models import (
+    CourseEvent,
     ContentVersion,
     Course,
     CourseMaterial,
@@ -79,6 +81,7 @@ from prompts.markdown_manual import (
     SLIDES_MARKDOWN_MANUAL,
 )
 from services import analytics
+from services import calendar_service
 from services import bibtex as bib
 from services import mcp_oauth_service
 from services import mcp_token_service
@@ -356,6 +359,9 @@ _MCP_INSTRUCTIONS = (
         "MC-Fragen-Ersatz); Upload-Aufgaben: Template-/Musterlösungs-Datei "
         "setzen mit set_upload_task_file (Text, data:-URL oder URL) und lesen "
         "mit read_upload_task_file (Tutor/Prof). "
+        "Kurs-Kalender: list_events (alle), create_event / edit_event / "
+        "delete_event (Tutor/Prof; wöchentliche Serien per repeat_until, "
+        "Gruppenfilter, Farben). "
         "Quellen-Bibliothek: create_reference / edit_reference (einzelne) und "
         "import_bibtex (mehrere auf einmal aus BibTeX) — zitierbar mit "
         "@cite:shannon1948 (key der Quelle, OHNE Klammern; Liste: list_references). "
@@ -3060,6 +3066,115 @@ async def restore_version(
             "new_version_id": result["id"],
             "note": "Der wiederhergestellte Zustand ist jetzt die aktuelle (neueste) Version.",
         })
+
+
+# ─── Kalender (s. docs/LLM-plans/course-calendar.md) ──────────────
+
+def _cal_event(session: Session, course_id: int, event_id: int) -> CourseEvent:
+    ev = session.get(CourseEvent, event_id)
+    if not ev or ev.course_id != course_id:
+        raise McpToolError(f"Termin {event_id} nicht gefunden (IDs: list_events).")
+    return ev
+
+
+@mcp_tool
+async def list_events(course_id: int, ctx: Context, start: Optional[str] = None,
+                      end: Optional[str] = None) -> str:
+    """Termine des Kurs-Kalenders im Zeitraum [start, end) (ISO-Datum/-Zeit;
+    Default: heute −30 Tage bis +180 Tage). Wiederholte Termine erscheinen
+    als einzelne Instanzen (gleiche id, occurrence = Wochen-Index; Änderungen
+    wirken immer auf die ganze Serie). Studierende sehen nur Termine ohne
+    bzw. mit passendem Gruppenfilter."""
+    with Session(engine) as session:
+        user, _token, _role = _auth(ctx, session, course_id, tool_name="list_events")
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        try:
+            s = calendar_service.parse_dt(start) if start else now - timedelta(days=30)
+            e = calendar_service.parse_dt(end) if end else now + timedelta(days=180)
+            events = calendar_service.list_events(session, user, [course_id], s, e)
+        except calendar_service.CalendarError as ex:
+            raise McpToolError(str(ex))
+        for d in events:
+            d.pop("course_name", None)
+        return _json({"timezone": CAMPUS_TIMEZONE, "events": events})
+
+
+@mcp_tool
+async def create_event(
+    course_id: int, title: str, start: str, ctx: Context,
+    end: Optional[str] = None, all_day: bool = False,
+    repeat_until: Optional[str] = None, location: Optional[str] = None,
+    group_filter: Optional[str] = None, color: Optional[str] = None,
+    description: Optional[str] = None,
+) -> str:
+    """Legt einen Termin im Kurs-Kalender an (Write, Tutor/Prof). Ohne end:
+    1 Stunde (bzw. 1 Tag bei all_day).
+    Zeiten: ISO ohne Zone = Campus-Zone (Europe/Berlin), z. B.
+    '2026-10-12T10:15'; ganztägig (all_day=True): start/end als Datum
+    'YYYY-MM-DD', end inklusiv. repeat_until: wöchentliche Wiederholung bis
+    inkl. Datum (keine Ausnahmen — Ausfälle über getrennte Serien abbilden).
+    group_filter: Freitext wie der Annotations-Filter der Punkteübersicht
+    (z. B. 'Gruppe 2'; leer = alle Studierenden). color: blue (Vorlesung),
+    green (Übung), orange (Praktikum), red (Klausur), gray (Sonstiges),
+    purple, teal, pink. description: Markdown."""
+    with Session(engine) as session:
+        user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_event")
+        data = {"title": title, "start": start, "end": end, "all_day": all_day,
+                "repeat_until": repeat_until, "location": location,
+                "group_filter": group_filter, "color": color, "description": description}
+        try:
+            ev = calendar_service.create(session, user, course_id, data)
+        except calendar_service.CalendarError as ex:
+            raise McpToolError(str(ex))
+        return _json(calendar_service.event_dict(ev))
+
+
+@mcp_tool
+async def edit_event(
+    course_id: int, event_id: int, ctx: Context,
+    title: Optional[str] = None, start: Optional[str] = None, end: Optional[str] = None,
+    all_day: Optional[bool] = None, repeat_until: Optional[str] = None,
+    location: Optional[str] = None, group_filter: Optional[str] = None,
+    color: Optional[str] = None, description: Optional[str] = None,
+) -> str:
+    """Ändert einen Termin bzw. die ganze Serie (Write, Tutor/Prof). Nur
+    übergebene Felder werden geändert; leerer String '' löscht ein optionales
+    Feld (z. B. repeat_until='' beendet die Wiederholung, group_filter='' =
+    für alle).
+    Zeiten: ISO ohne Zone = Campus-Zone (Europe/Berlin), z. B.
+    '2026-10-12T10:15'; ganztägig (all_day=True): start/end als Datum
+    'YYYY-MM-DD', end inklusiv. repeat_until: wöchentliche Wiederholung bis
+    inkl. Datum (keine Ausnahmen — Ausfälle über getrennte Serien abbilden).
+    group_filter: Freitext wie der Annotations-Filter der Punkteübersicht
+    (z. B. 'Gruppe 2'; leer = alle Studierenden). color: blue (Vorlesung),
+    green (Übung), orange (Praktikum), red (Klausur), gray (Sonstiges),
+    purple, teal, pink. description: Markdown."""
+    with Session(engine) as session:
+        _auth(ctx, session, course_id, write=True, tool_name="edit_event")
+        ev = _cal_event(session, course_id, event_id)
+        args = {"title": title, "start": start, "end": end, "all_day": all_day,
+                "repeat_until": repeat_until, "location": location,
+                "group_filter": group_filter, "color": color, "description": description}
+        data = {k: v for k, v in args.items() if v is not None}
+        try:
+            ev = calendar_service.update(session, ev, data)
+        except calendar_service.CalendarError as ex:
+            session.rollback()
+            raise McpToolError(str(ex))
+        return _json(calendar_service.event_dict(ev))
+
+
+@mcp_tool
+async def delete_event(course_id: int, event_id: int, ctx: Context) -> str:
+    """Löscht einen Termin bzw. die ganze Serie (Write, Tutor/Prof)."""
+    with Session(engine) as session:
+        _auth(ctx, session, course_id, write=True, tool_name="delete_event")
+        ev = _cal_event(session, course_id, event_id)
+        title = ev.title
+        session.delete(ev)
+        session.commit()
+        return _json({"deleted": event_id, "title": title})
+
 
 
 # ─── Mount-App (stateless Streamable HTTP + OAuth) ─────────────
