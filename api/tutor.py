@@ -73,7 +73,7 @@ from config import UPLOAD_MAX_FILE_BYTES
 from services.settings_resolver import get_effective_compute_config, get_effective_llm_config
 from services.task_release import solution_release_value
 from services.task_filter import multi_keyword_matches, parse_type_filter, task_matches_challenge
-from services.timeutil import deadline_from_local, deadline_iso, utc_iso
+from services.timeutil import deadline_expired, deadline_from_local, deadline_iso, utc_iso
 from services.workspace_presets import (
     IMAGE_SELECTION_FIELDS,
     validate_workspace_generation,
@@ -628,12 +628,12 @@ def _visible_course_tasks(session: Session, course_id: int) -> list[Task]:
 
 
 def _challenge_payload(ch: Challenge, all_tasks: list[Task]) -> dict:
-    matched_count = sum(
-        1 for t in all_tasks if task_matches_challenge(t, ch.filter_text, ch.type_filter)
-    )
+    matched = [t for t in all_tasks if task_matches_challenge(t, ch.filter_text, ch.type_filter)]
     return {
         **ChallengeRead.model_validate(ch).model_dump(mode="json"),
-        "matched_count": matched_count,
+        "matched_count": len(matched),
+        # Abgeschlossen: Deadline aller matchenden Aufgaben verstrichen
+        "completed": bool(matched) and all(deadline_expired(t.deadline) for t in matched),
     }
 
 

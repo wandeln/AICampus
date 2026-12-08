@@ -1218,6 +1218,14 @@ async def get_my_points(
         ch_percentile = round((ch_below + 0.5 * ch_equal) / len(ch_other_scores) * 100) if ch_other_scores else 100
         ch_all = ch_other_scores + [ch_total]
         ch_avg = round(sum(ch_all) / len(ch_all), 1)
+        # Abgeschlossen: jede Aufgabe hat Deadline verstrichen, alle Versuche
+        # verbraucht oder volle Punktzahl (→ Client: eingeklappte Sektion)
+        ch_completed = all(
+            deadline_expired(t.deadline)
+            or (t.max_attempts is not None and pair_count.get((user.id, t.id), 0) >= t.max_attempts)
+            or _points_for(user.id, t.id) >= t.max_points
+            for t in ch_tasks
+        )
         challenges_out.append({
             "id": ch.id,
             "name": ch.name,
@@ -1226,6 +1234,7 @@ async def get_my_points(
             "percentage": round(ch_total / ch_max * 100, 1) if ch_max else 0,
             "course_percentile": ch_percentile,
             "group_avg": ch_avg,
+            "completed": ch_completed,
             # Client: Klick auf die Challenge setzt diesen Filter (Suche + Typ)
             "filter_text": ch.filter_text or "",
             "type_filter": ch.type_filter or "",
