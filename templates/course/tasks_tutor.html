@@ -20,7 +20,7 @@
       <div id="challenges-done" class="hidden mt-3">
         <button id="challenges-done-btn" type="button" aria-expanded="false"
                 class="w-full flex items-center justify-between px-1 text-xs font-semibold text-gray-500 hover:text-gray-700 transition">
-          <span>Abgeschlossene Challenges (<span id="challenges-done-count">0</span>)</span>
+          <span>Erledigte Challenges (<span id="challenges-done-count">0</span>)</span>
           <svg class="h-4 w-4 text-gray-400 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div id="challenges-done-list" class="hidden mt-2 space-y-1.5"></div>
@@ -482,7 +482,7 @@
    const challengesDoneListEl = document.getElementById('challenges-done-list');
    const challengesDoneBtn = document.getElementById('challenges-done-btn');
    let challengesData = [];
-   // Abgeschlossene Challenges (alle Deadlines vorbei): Default eingeklappt
+   // Erledigte Challenges (alle Deadlines vorbei): Default eingeklappt
    let doneOpen = false, doneTouched = false;
    function setDoneOpen(open) {
      doneOpen = open;
@@ -532,7 +532,7 @@
    }
 
    // Drag & Drop der Challenges (Reihenfolge = Anzeige auch bei Studenten).
-   // Aktive und abgeschlossene werden getrennt sortiert; die Gesamtreihenfolge
+   // Aktive und erledigte werden getrennt sortiert; die Gesamtreihenfolge
    // bleibt verschränkt: die neu sortierte Liste füllt die Plätze, die ihre
    // Elemente in der bisherigen Gesamtreihenfolge belegten.
    function sortableChallenges(listEl) { Sortable.create(listEl, {
@@ -636,7 +636,7 @@
 
    // Zeile hervorheben, deren Filter genau dem aktuellen Seiten-Filter entspricht.
    function markActiveChallenge() {
-     // Filter einer abgeschlossenen Challenge aktiv → Sektion einmalig aufklappen
+     // Filter einer erledigten Challenge aktiv → Sektion einmalig aufklappen
      if (!doneTouched && !doneOpen && challengesData.some(ch => ch.completed && isChallengeActive(ch))) setDoneOpen(true);
      for (const ch of challengesData) {
        const el = document.querySelector('[data-ch-id="' + ch.id + '"]');

@@ -304,13 +304,13 @@
     };
     const running = challenges.filter(c => !c.completed);
     const done = challenges.filter(c => c.completed);
-    // Filter einer abgeschlossenen Challenge aktiv → Sektion einmalig aufklappen
+    // Filter einer erledigten Challenge aktiv → Sektion einmalig aufklappen
     if (!completedTouched && done.some(isChallengeActive)) completedOpen = true;
     const doneHtml = done.length === 0 ? '' : `
           <div>
             <button type="button" onclick="toggleCompletedChallenges(this)" aria-expanded="${completedOpen}"
                     class="w-full flex items-center justify-between text-xs font-semibold text-gray-500 hover:text-gray-700 transition">
-              <span>Abgeschlossene Challenges (${done.length})</span>
+              <span>Erledigte Challenges (${done.length})</span>
               <svg class="h-4 w-4 text-gray-400 transition-transform ${completedOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="${completedOpen ? '' : 'hidden'} mt-3 space-y-3">
@@ -341,7 +341,7 @@
     btn.querySelector('svg').classList.toggle('rotate-180', challengesOpen);
   }
 
-  // Abgeschlossene Challenges: Default eingeklappt.
+  // Erledigte Challenges: Default eingeklappt.
   let completedOpen = false;
   let completedTouched = false;
   function toggleCompletedChallenges(btn) {
