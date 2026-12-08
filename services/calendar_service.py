@@ -21,6 +21,7 @@ import config
 from database.models import (
     CalendarFeedToken, Course, CourseEvent, CourseRole, GlobalUserRole, User, UserCourse,
 )
+from services import notifications
 from services.task_filter import multi_keyword_matches
 from services.timeutil import utc_iso
 
@@ -200,6 +201,11 @@ def has_visible_events(session: Session, user: User, course_id: int) -> bool:
 
 # ─── Schreiben ───────────────────────────────────────────────────────
 
+def _changed(session: Session, course_id: int, event_id: int) -> None:
+    """Live-Update (SSE): offene Kalender laden still nach (static/js/calendar.js)."""
+    notifications.push_content_updated(session, course_id, "calendar", event_id or 0)
+
+
 _FIELDS = ("title", "start", "end", "all_day", "repeat_until", "location",
            "group_filter", "color", "description")
 
@@ -278,6 +284,7 @@ def create(session: Session, user: User, course_id: int, data: dict,
     session.add(ev)
     session.commit()
     session.refresh(ev)
+    _changed(session, course_id, ev.id)
     return ev
 
 
@@ -287,7 +294,63 @@ def update(session: Session, ev: CourseEvent, data: dict, tz_name: Optional[str]
     session.add(ev)
     session.commit()
     session.refresh(ev)
+    _changed(session, ev.course_id, ev.id)
     return ev
+
+
+def delete(session: Session, ev: CourseEvent, occurrence: int = 0, scope: str = "all") -> str:
+    course_id, event_id = ev.course_id, ev.id
+    msg = _delete(session, ev, occurrence, scope)
+    _changed(session, course_id, event_id)
+    return msg
+
+
+def _delete(session: Session, ev: CourseEvent, occurrence: int, scope: str) -> str:
+    """Löschen. Serien: scope 'all' | 'following' (ab Instanz) | 'one' (nur Instanz).
+
+    Ohne Ausnahme-Tabelle: 'following' kürzt repeat_until, 'one' teilt die
+    Serie in zwei Zeilen (vor / nach der Instanz). Liefert eine kurze Meldung."""
+    if scope not in ("all", "following", "one"):
+        raise CalendarError("scope muss 'all', 'following' oder 'one' sein.")
+    if not ev.repeat_until or scope == "all" or (scope == "following" and occurrence <= 0):
+        session.delete(ev)
+        session.commit()
+        return "Termin gelöscht." if not ev.repeat_until else "Ganze Serie gelöscht."
+    ls, le = _to_local(ev.start_at), _to_local(ev.end_at)
+    dur = le - ls
+    k = max(0, int(occurrence))
+    if (ls + timedelta(weeks=k)).date() > ev.repeat_until:
+        raise CalendarError(f"Termin-Instanz {k} existiert in dieser Serie nicht.")
+
+    def _norm(e: CourseEvent) -> None:  # Serie mit nur einem Termin → Einzeltermin
+        if e.repeat_until and e.repeat_until <= _to_local(e.start_at).date():
+            e.repeat_until = None
+
+    last = (ls + timedelta(weeks=k - 1)).date() if k > 0 else None
+    has_next = (ls + timedelta(weeks=k + 1)).date() <= ev.repeat_until
+    if scope == "one" and has_next:
+        if k == 0:  # erste Instanz: Serie beginnt eine Woche später
+            ev.start_at = _to_utc(ls + timedelta(weeks=1))
+            ev.end_at = _to_utc(ls + timedelta(weeks=1) + dur)
+            _norm(ev)
+            session.add(ev)
+            session.commit()
+            return "Termin gelöscht (Serie läuft weiter)."
+        rest = CourseEvent(**ev.model_dump(exclude={"id", "created_at", "updated_at"}))
+        rest.start_at = _to_utc(ls + timedelta(weeks=k + 1))
+        rest.end_at = _to_utc(ls + timedelta(weeks=k + 1) + dur)
+        _norm(rest)
+        session.add(rest)
+    if last is None:  # 'one' auf einziger/letzter Instanz bei k=0
+        session.delete(ev)
+        session.commit()
+        return "Termin gelöscht."
+    ev.repeat_until = last
+    ev.updated_at = datetime.now()
+    _norm(ev)
+    session.add(ev)
+    session.commit()
+    return "Termin gelöscht." if scope == "one" else "Dieser und alle folgenden Termine gelöscht."
 
 
 # ─── ICS-Feed ────────────────────────────────────────────────────────

@@ -4,7 +4,7 @@ Kurs-Kalender (Info-Tab + Dashboard-Reiter + ICS-Abo).
   GET    /api/courses/{cid}/events?start=&end=        Instanzen im Zeitraum (Mitglieder)
   POST   /api/courses/{cid}/events                    anlegen   (PROF/TUTOR)
   PUT    /api/courses/{cid}/events/{id}               ändern    (PROF/TUTOR, ganze Serie)
-  DELETE /api/courses/{cid}/events/{id}               löschen   (PROF/TUTOR, ganze Serie)
+  DELETE /api/courses/{cid}/events/{id}[?occurrence=&scope=]  löschen (PROF/TUTOR; Serie: all|following|one)
   GET    /api/calendar/events?start=&end=[&courses=]  alle eigenen Kurse (Dashboard/Overlay)
   GET    /api/calendar/feed-token                     ICS-Token (wird bei Bedarf angelegt)
   POST   /api/calendar/feed-token                     ICS-Token neu generieren
@@ -102,13 +102,16 @@ async def update_event(
 
 @router.delete("/api/courses/{course_id}/events/{event_id}")
 async def delete_event(
-    course_id: int, event_id: int,
+    course_id: int, event_id: int, occurrence: int = 0, scope: str = "all",
     session: Session = Depends(get_session),
     uc: tuple[User, int] = Depends(_EDIT),
 ):
-    session.delete(_event(session, course_id, event_id))
-    session.commit()
-    return {"ok": True}
+    """Serien: scope=all | following | one (bezogen auf ?occurrence=k)."""
+    try:
+        msg = cal.delete(session, _event(session, course_id, event_id), occurrence, scope)
+    except cal.CalendarError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "message": msg}
 
 
 @router.get("/api/calendar/events")

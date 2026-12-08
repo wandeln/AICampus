@@ -3140,7 +3140,11 @@ async def edit_event(
     """Ändert einen Termin bzw. die ganze Serie (Write, Tutor/Prof). Nur
     übergebene Felder werden geändert; leerer String '' löscht ein optionales
     Feld (z. B. repeat_until='' beendet die Wiederholung, group_filter='' =
-    für alle).
+    für alle). Eine einzelne Instanz einer Serie lässt sich NICHT separat
+    ändern — stattdessen delete_event(scope='one', occurrence=k) und den
+    geänderten Termin per create_event als Einzeltermin anlegen. Achtung:
+    nach scope='one'-Löschungen besteht eine Serie aus mehreren Einträgen
+    (ids) — in list_events prüfen und ggf. alle Teile bearbeiten.
     Zeiten: ISO ohne Zone = Campus-Zone (Europe/Berlin), z. B.
     '2026-10-12T10:15'; ganztägig (all_day=True): start/end als Datum
     'YYYY-MM-DD', end inklusiv. repeat_until: wöchentliche Wiederholung bis
@@ -3165,15 +3169,22 @@ async def edit_event(
 
 
 @mcp_tool
-async def delete_event(course_id: int, event_id: int, ctx: Context) -> str:
-    """Löscht einen Termin bzw. die ganze Serie (Write, Tutor/Prof)."""
+async def delete_event(course_id: int, event_id: int, ctx: Context,
+                       scope: str = "all", occurrence: int = 0) -> str:
+    """Löscht einen Termin (Write, Tutor/Prof). Bei Serien: scope='all'
+    (ganze Serie, Default), 'following' (Instanz `occurrence` und alle
+    folgenden) oder 'one' (nur Instanz `occurrence`; die Serie wird dafür
+    ggf. in zwei Serien geteilt → neue id, s. list_events). occurrence =
+    Wochen-Index aus list_events."""
     with Session(engine) as session:
         _auth(ctx, session, course_id, write=True, tool_name="delete_event")
         ev = _cal_event(session, course_id, event_id)
         title = ev.title
-        session.delete(ev)
-        session.commit()
-        return _json({"deleted": event_id, "title": title})
+        try:
+            msg = calendar_service.delete(session, ev, occurrence, scope)
+        except calendar_service.CalendarError as ex:
+            raise McpToolError(str(ex))
+        return _json({"event_id": event_id, "title": title, "result": msg})
 
 
 

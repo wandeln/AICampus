@@ -46,7 +46,7 @@
     const st = document.createElement('style');
     st.id = 'cal-style';
     st.textContent = `
-      .cal-btn { display:inline-flex; align-items:center; gap:4px; font-size:.8rem; line-height:1.25rem; padding:2px 8px; border:1px solid #d1d5db; border-radius:6px; background:#fff; color:#374151; white-space:nowrap; }
+      .cal-btn { display:inline-flex; align-items:center; justify-content:center; min-height:26px; gap:4px; font-size:.8rem; line-height:1.25rem; padding:2px 8px; border:1px solid #d1d5db; border-radius:6px; background:#fff; color:#374151; white-space:nowrap; }
       .cal-btn:hover { background:#f3f4f6; }
       .cal-btn.active { background:#1f2937; color:#fff; border-color:#1f2937; }
       .cal-scroll { overflow-x:auto; }
@@ -162,7 +162,9 @@
           <input type="checkbox" class="cal-ov" ${st.overlay ? 'checked' : ''}> Termine meiner anderen Kurse blass einblenden</label>` : '';
         optsBar.querySelector('.cal-ov')?.addEventListener('change', (e) => { st.overlay = e.target.checked; save(); load(); });
       } else {
-        optsBar.innerHTML = opts.courses.map((c) => `
+        // Nur Kurse mit Terminen im angezeigten Zeitraum
+        const present = new Set(st.events.map((x) => x.course_id));
+        optsBar.innerHTML = opts.courses.filter((c) => present.has(c.id)).map((c) => `
           <button class="cal-btn cal-cf" data-cid="${c.id}" style="${st.hidden.has(c.id) ? 'opacity:.45;text-decoration:line-through' : ''}">
             <i style="width:8px;height:8px;border-radius:9999px;display:inline-block;background:${courseColor(c.id)}"></i>${esc(c.name)}</button>`).join('');
         optsBar.querySelectorAll('.cal-cf').forEach((b) => b.addEventListener('click', () => {
@@ -202,6 +204,7 @@
         if (seq !== loadSeq) return;
         st.events = evs.map((x) => norm(x, opts));
         opts.onEmpty?.(st.events.some((x) => !x.ghost));
+        if (!opts.courseId) renderOpts();
       } catch (err) {
         body.innerHTML = `<p class="text-sm text-red-600">${esc(err.message)}</p>`;
         return;
@@ -211,12 +214,14 @@
 
     const visible = () => st.events.filter((x) => opts.courseId || !st.hidden.has(x.course_id));
 
+    // Dashboard + blasse Fremdkurs-Termine: Kursfarbe außen (Rand), Terminfarbe als Innen-Streifen
+    const striped = (ev) => ev.ghost || !opts.courseId;
     function evStyle(ev) {
       const c = color(ev.color);
-      return `background:${c.bg};border-left-color:${c.bd};color:${c.fg};--cc:${courseColor(ev.course_id)};`;
+      const [outer, inner] = striped(ev) ? [courseColor(ev.course_id), c.bd] : [c.bd, c.bd];
+      return `background:${c.bg};border-left-color:${outer};color:${c.fg};--cc:${inner};`;
     }
-    // Kursfarbe als Innen-Streifen: Dashboard + blasse Fremdkurs-Termine
-    const evClass = (ev) => (ev.ghost ? ' cal-ghost cal-stripe' : '') + (!opts.courseId ? ' cal-stripe' : '');
+    const evClass = (ev) => (ev.ghost ? ' cal-ghost' : '') + (striped(ev) ? ' cal-stripe' : '');
     const evLabel = (ev) => esc(ev.title) + (ev.ghost || !opts.courseId ? ` <span class="opacity-70">· ${esc(ev.course_name || '')}</span>` : '');
 
     // Liegt die Instanz (auch) an Tag d? (ganztägig: Tages-Keys, sonst Zeit)
@@ -390,20 +395,42 @@
         </div>
         ${ev.description ? '<div class="cal-desc markdown-preview text-sm mt-3 border-t pt-3"></div>' : ''}
         ${editable ? `<div class="flex justify-end gap-2 mt-4">
-          <button class="px-3 py-1.5 text-sm text-red-600 border border-red-200 rounded-md hover:bg-red-50" data-del>Löschen</button>
+          ${ev.repeat_until ? `<div class="relative inline-flex">
+            <button class="px-3 py-1.5 text-sm text-red-600 border border-red-200 rounded-l-md hover:bg-red-50" data-del="one" title="Nur diesen Termin der Serie löschen">Löschen</button>
+            <button class="px-1.5 text-red-600 border border-l-0 border-red-200 rounded-r-md hover:bg-red-50" data-delmenu title="Weitere Lösch-Optionen" aria-haspopup="true">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <div class="hidden fixed w-64 bg-white border border-gray-200 rounded-lg shadow-lg py-1" style="z-index:70" data-menu>
+              <button class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-red-50" data-del="one">Nur diesen Termin</button>
+              <button class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-red-50" data-del="following">Diesen und alle folgenden Termine</button>
+              <button class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-red-50" data-del="all">Alle Termine der Serie</button>
+            </div></div>`
+          : '<button class="px-3 py-1.5 text-sm text-red-600 border border-red-200 rounded-md hover:bg-red-50" data-del="all">Löschen</button>'}
           <button class="px-3 py-1.5 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700" data-edit>Bearbeiten</button></div>` : ''}`);
       m.querySelector('[data-x]').onclick = () => m.remove();
       const desc = m.querySelector('.cal-desc');
       if (desc) (window.renderMarkdown ? window.renderMarkdown(ev.description, desc) : (desc.textContent = ev.description));
       if (!editable) return;
       m.querySelector('[data-edit]').onclick = () => { m.remove(); openEditor(ev); };
-      m.querySelector('[data-del]').onclick = async () => {
-        if (!confirm(ev.repeat_until ? 'Ganze Terminserie löschen?' : 'Termin löschen?')) return;
+      const del = async (scope) => {
         try {
-          await api(`/api/courses/${opts.courseId}/events/${ev.id}`, { method: 'DELETE' });
+          await api(`/api/courses/${opts.courseId}/events/${ev.id}?occurrence=${ev.occurrence}&scope=${scope}`, { method: 'DELETE' });
           m.remove(); load();
         } catch (err) { toast(err.message, 'error'); }
       };
+      const ASK = { one: ev.repeat_until ? 'Diesen Termin der Serie löschen?' : 'Termin löschen?',
+                    following: 'Diesen und alle folgenden Termine löschen?', all: ev.repeat_until ? 'Alle Termine der Serie löschen?' : 'Termin löschen?' };
+      m.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { if (confirm(ASK[b.dataset.del])) del(b.dataset.del); }));
+      const menu = m.querySelector('[data-menu]');
+      // fixed + am Button ausgerichtet: sonst schneidet das scrollbare Modal das Menü ab
+      m.querySelector('[data-delmenu]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const r = e.currentTarget.parentElement.getBoundingClientRect();
+        menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 264))}px`;
+        menu.style.bottom = `${window.innerHeight - r.top + 4}px`;
+        menu.classList.toggle('hidden');
+      });
+      m.firstElementChild.addEventListener('scroll', () => menu?.classList.add('hidden'));
+      m.addEventListener('click', (e) => { if (menu && !e.target.closest('[data-delmenu]')) menu.classList.add('hidden'); });
     }
 
     function openEditor(ev, defaults = {}) {
@@ -555,6 +582,16 @@
       }
       load();
     });
+
+    // Live-Update (content-live.js): Änderungen via MCP/anderen Tab → still nachladen
+    if (window.aicampusWatchContent) {
+      const ids = new Set([opts.courseId, ...opts.courses.map((c) => c.id)].filter(Boolean));
+      ids.forEach((cid) => window.aicampusWatchContent(cid, (d) => {
+        if (d.entity_type !== 'calendar') return;
+        if (opts.courseId && cid !== opts.courseId && !st.overlay) return;
+        load();
+      }));
+    }
 
     renderOpts();
     load();
