@@ -534,13 +534,20 @@
           abonnieren. Er enthält die Termine (inkl. Gruppenfilter) der gewählten Kurse und aktualisiert sich automatisch.
           Der Link ist geheim — nicht weitergeben.</p>
         <label class="!flex items-center gap-1 cursor-pointer mt-3"><input type="checkbox" name="all" checked> <b>Alle meine Kurse</b> <span class="text-gray-400">(auch künftige)</span></label>
-        <div class="cal-fc pl-5">${opts.courses.map((c) => `<label class="!flex items-center gap-1 cursor-pointer !my-0.5"><input type="checkbox" value="${c.id}" checked> ${esc(c.name)}</label>`).join('')}</div>
+        <div class="cal-fc pl-5 overflow-y-auto" style="max-height:11rem">${opts.courses.map((c) => `<label class="!flex items-center gap-1 cursor-pointer !my-0.5"><input type="checkbox" value="${c.id}" checked> ${esc(c.name)}</label>`).join('')}</div>
         <label>Abo-Link</label>
         <div class="flex gap-1"><input type="text" name="url" readonly class="font-mono !text-xs"><button class="cal-btn" data-copy>Kopieren</button></div>
+        <label>Direkt hinzufügen</label>
+        <div class="flex gap-1 flex-wrap">
+          <a class="cal-btn" target="_blank" rel="noopener" data-app="google">Google Kalender</a>
+          <a class="cal-btn" target="_blank" rel="noopener" data-app="o365">Outlook (Uni/Microsoft 365)</a>
+          <a class="cal-btn" target="_blank" rel="noopener" data-app="outlook">Outlook.com</a>
+          <a class="cal-btn" data-app="webcal" title="Öffnet die Standard-Kalender-App (z. B. Apple Kalender, Outlook-Desktop) — nur, wenn das Betriebssystem eine dafür registriert hat">Kalender-App (webcal)</a>
+        </div>
+        <p class="text-xs text-gray-400 mt-1">Andere Apps (z. B. Thunderbird, Android): Link kopieren und dort als Internet-/Netzwerk-Kalender abonnieren.</p>
         <div class="flex items-center justify-between gap-2 mt-4 flex-wrap">
           <button class="text-xs text-red-600 hover:underline" data-regen title="Alle bisherigen Abo-Links werden ungültig">Neuen Link erzeugen</button>
           <span class="flex gap-2">
-            <a class="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50" data-webcal>In Kalender-App öffnen</a>
             <button class="px-3 py-1.5 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700" data-x>Fertig</button>
           </span>
         </div>`);
@@ -551,7 +558,14 @@
         const ids = boxes.filter((b) => b.checked).map((b) => b.value);
         const url = `${location.origin}/calendar/${token}.ics${all.checked ? '' : `?courses=${ids.join(',')}`}`;
         m.querySelector('[name=url]').value = url;
-        m.querySelector('[data-webcal]').href = url.replace(/^https?:/, 'webcal:');
+        const webcal = url.replace(/^https?:/, 'webcal:'), enc = encodeURIComponent;
+        const links = {
+          google: `https://calendar.google.com/calendar/r?cid=${enc(webcal)}`,
+          o365: `https://outlook.office.com/calendar/0/addfromweb?url=${enc(url)}&name=AICampus`,
+          outlook: `https://outlook.live.com/calendar/0/addfromweb?url=${enc(url)}&name=AICampus`,
+          webcal,
+        };
+        m.querySelectorAll('[data-app]').forEach((a) => (a.href = links[a.dataset.app]));
       };
       all.onchange = upd; boxes.forEach((b) => (b.onchange = upd)); upd();
       m.querySelector('[data-x]').onclick = () => m.remove();

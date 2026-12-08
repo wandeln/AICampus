@@ -142,7 +142,7 @@ async def regenerate_feed_token(
     return {"token": cal.feed_token(session, user, regenerate=True)}
 
 
-@router.get("/calendar/{token}.ics")
+@router.api_route("/calendar/{token}.ics", methods=["GET", "HEAD"])  # HEAD: manche Kalender-Clients prüfen vorab
 async def ics_feed(
     token: str, request: Request, courses: Optional[str] = None,
     session: Session = Depends(get_session),
