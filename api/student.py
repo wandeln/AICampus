@@ -1058,59 +1058,17 @@ def _filter_status(tasks: list[Task], session: Session, user_id: int, status_fil
     return result
 
 
-@router.get("/courses/{course_id}/my-points")
-async def get_my_points(
-    course_id: int,
-    request: Request,
-    session: Session = Depends(get_session),
-    user: User = Depends(get_current_user),
-):
-    """Punkteübersicht und Aufgabenliste für alle (gefilterten) Aufgaben im Kurs."""
-    membership = session.exec(
-        select(UserCourse)
-        .where(UserCourse.user_id == user.id)
-        .where(UserCourse.course_id == course_id)
-    ).first()
-
-    if not membership:
-        raise HTTPException(403, "Kein Zugriff.")
-
-    course = session.get(Course, course_id)
-    if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
-
-    # Filter aus Query-Parametern
-    filter_text = request.query_params.get("filter_text", "").strip()
-    type_filter = request.query_params.get("type_filter", "").strip()
-    status_filter = request.query_params.get("status", "").strip()
-
-    all_tasks = session.exec(
-        select(Task)
-        .where(Task.course_id == course_id)
-        .where(Task.is_visible == True)
-        .order_by(Task.display_order.asc())  # type: ignore[attr-defined]
-    ).all()
-    tasks = all_tasks
-
-    if filter_text:
-        tasks = [t for t in tasks if multi_keyword_matches(t.title, filter_text)]
-    type_values = parse_type_filter(type_filter)
-    if type_values:
-        tasks = [t for t in tasks if t.task_type.value in type_values]
-    if status_filter:
-        tasks = _filter_status(tasks, session, user.id, status_filter)
-
-    # Batched: alle Einreichungen (gefilterte Aufgaben x alle Kurs-Studenten)
-    # in 2 Queries statt einer pro (Student x Aufgabe) — deckt die eigene
-    # Aufgabenliste UND das Kurs-Perzentil ab.
+def _course_points(session: Session, course_id: int, user_id: int, all_tasks) -> tuple:
+    """Batched: alle Einreichungen (Kurs-Aufgaben x alle Kurs-Studenten) in
+    2 Queries. → (student_members, pair_count, pair_latest, fb_by_sub, points_for(sid, tid))."""
     student_members = session.exec(
         select(UserCourse)
         .where(UserCourse.course_id == course_id)
         .where(UserCourse.role_in_course == CourseRole.STUDENT)
     ).all()
     student_ids = [m.user_id for m in student_members]
-    if user.id not in student_ids:
-        student_ids.append(user.id)
+    if user_id not in student_ids:
+        student_ids.append(user_id)
     # ALLLE sichtbaren Tasks (nicht nur die gefilterten): die Challenges
     # haben eigene Tasks-Mengen, unabhängig vom Seiten-Filter.
     task_ids = [t.id for t in all_tasks]
@@ -1156,6 +1114,105 @@ async def get_my_points(
                 lp = max(lp, fb.points_earned)
         return hp if ov else lp
 
+    return student_members, pair_count, pair_latest, fb_by_sub, _points_for
+
+
+def _course_challenges(session: Session, course_id: int, user_id: int, all_tasks,
+                       student_members, pair_count, _points_for) -> list[dict]:
+    """Challenges (benannte Filter — eigene Tasks-Menge aus all_tasks,
+    dieselben Statistik-Formeln wie my-points; s. docs/LLM-plans/challenges.md)."""
+    challenges_out = []
+    challenges = session.exec(
+        select(Challenge)
+        .where(Challenge.course_id == course_id)  # type: ignore[arg-type]
+        .order_by(Challenge.display_order, Challenge.name.collate("NOCASE"))  # type: ignore[union-attr]
+    ).all()
+    for ch in challenges:
+        ch_tasks = [t for t in all_tasks if task_matches_challenge(t, ch.filter_text, ch.type_filter)]
+        if not ch_tasks:
+            continue  # keine matchenden Tasks → für Studenten unsichtbar
+        ch_max = sum(t.max_points for t in ch_tasks)
+        ch_total = sum(_points_for(user_id, t.id) for t in ch_tasks)
+        ch_other_scores = [
+            sum(_points_for(m.user_id, t.id) for t in ch_tasks)
+            for m in student_members
+            if m.user_id != user_id
+        ]
+        ch_below = sum(1 for s in ch_other_scores if s < ch_total)
+        ch_equal = sum(1 for s in ch_other_scores if s == ch_total)
+        ch_percentile = round((ch_below + 0.5 * ch_equal) / len(ch_other_scores) * 100) if ch_other_scores else 100
+        ch_all = ch_other_scores + [ch_total]
+        ch_avg = round(sum(ch_all) / len(ch_all), 1)
+        # Abgeschlossen: jede Aufgabe hat Deadline verstrichen, alle Versuche
+        # verbraucht oder volle Punktzahl (→ Client: eingeklappte Sektion)
+        ch_completed = all(
+            deadline_expired(t.deadline)
+            or (t.max_attempts is not None and pair_count.get((user_id, t.id), 0) >= t.max_attempts)
+            or _points_for(user_id, t.id) >= t.max_points
+            for t in ch_tasks
+        )
+        challenges_out.append({
+            "id": ch.id,
+            "name": ch.name,
+            "total_points": round(ch_total, 1),
+            "max_points": ch_max,
+            "percentage": round(ch_total / ch_max * 100, 1) if ch_max else 0,
+            "course_percentile": ch_percentile,
+            "group_avg": ch_avg,
+            "completed": ch_completed,
+            # Client: Klick auf die Challenge setzt diesen Filter (Suche + Typ)
+            "filter_text": ch.filter_text or "",
+            "type_filter": ch.type_filter or "",
+        })
+
+    return challenges_out
+
+
+@router.get("/courses/{course_id}/my-points")
+async def get_my_points(
+    course_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Punkteübersicht und Aufgabenliste für alle (gefilterten) Aufgaben im Kurs."""
+    membership = session.exec(
+        select(UserCourse)
+        .where(UserCourse.user_id == user.id)
+        .where(UserCourse.course_id == course_id)
+    ).first()
+
+    if not membership:
+        raise HTTPException(403, "Kein Zugriff.")
+
+    course = session.get(Course, course_id)
+    if not course:
+        raise HTTPException(404, "Kurs nicht gefunden.")
+
+    # Filter aus Query-Parametern
+    filter_text = request.query_params.get("filter_text", "").strip()
+    type_filter = request.query_params.get("type_filter", "").strip()
+    status_filter = request.query_params.get("status", "").strip()
+
+    all_tasks = session.exec(
+        select(Task)
+        .where(Task.course_id == course_id)
+        .where(Task.is_visible == True)
+        .order_by(Task.display_order.asc())  # type: ignore[attr-defined]
+    ).all()
+    tasks = all_tasks
+
+    if filter_text:
+        tasks = [t for t in tasks if multi_keyword_matches(t.title, filter_text)]
+    type_values = parse_type_filter(type_filter)
+    if type_values:
+        tasks = [t for t in tasks if t.task_type.value in type_values]
+    if status_filter:
+        tasks = _filter_status(tasks, session, user.id, status_filter)
+
+    student_members, pair_count, pair_latest, fb_by_sub, _points_for = _course_points(
+        session, course_id, user.id, all_tasks)
+
     task_list = []
     total_points = 0.0
     max_points = 0
@@ -1194,51 +1251,8 @@ async def get_my_points(
     all_scores = other_total_scores + [total_points]
     group_avg = round(sum(all_scores) / len(all_scores), 1)
 
-    # Challenges (benannte Filter — eigene Tasks-Menge aus all_tasks,
-    # dieselben Statistik-Formeln wie oben; s. docs/LLM-plans/challenges.md)
-    challenges_out = []
-    challenges = session.exec(
-        select(Challenge)
-        .where(Challenge.course_id == course_id)  # type: ignore[arg-type]
-        .order_by(Challenge.display_order, Challenge.name.collate("NOCASE"))  # type: ignore[union-attr]
-    ).all()
-    for ch in challenges:
-        ch_tasks = [t for t in all_tasks if task_matches_challenge(t, ch.filter_text, ch.type_filter)]
-        if not ch_tasks:
-            continue  # keine matchenden Tasks → für Studenten unsichtbar
-        ch_max = sum(t.max_points for t in ch_tasks)
-        ch_total = sum(_points_for(user.id, t.id) for t in ch_tasks)
-        ch_other_scores = [
-            sum(_points_for(m.user_id, t.id) for t in ch_tasks)
-            for m in student_members
-            if m.user_id != user.id
-        ]
-        ch_below = sum(1 for s in ch_other_scores if s < ch_total)
-        ch_equal = sum(1 for s in ch_other_scores if s == ch_total)
-        ch_percentile = round((ch_below + 0.5 * ch_equal) / len(ch_other_scores) * 100) if ch_other_scores else 100
-        ch_all = ch_other_scores + [ch_total]
-        ch_avg = round(sum(ch_all) / len(ch_all), 1)
-        # Abgeschlossen: jede Aufgabe hat Deadline verstrichen, alle Versuche
-        # verbraucht oder volle Punktzahl (→ Client: eingeklappte Sektion)
-        ch_completed = all(
-            deadline_expired(t.deadline)
-            or (t.max_attempts is not None and pair_count.get((user.id, t.id), 0) >= t.max_attempts)
-            or _points_for(user.id, t.id) >= t.max_points
-            for t in ch_tasks
-        )
-        challenges_out.append({
-            "id": ch.id,
-            "name": ch.name,
-            "total_points": round(ch_total, 1),
-            "max_points": ch_max,
-            "percentage": round(ch_total / ch_max * 100, 1) if ch_max else 0,
-            "course_percentile": ch_percentile,
-            "group_avg": ch_avg,
-            "completed": ch_completed,
-            # Client: Klick auf die Challenge setzt diesen Filter (Suche + Typ)
-            "filter_text": ch.filter_text or "",
-            "type_filter": ch.type_filter or "",
-        })
+    challenges_out = _course_challenges(
+        session, course_id, user.id, all_tasks, student_members, pair_count, _points_for)
 
     return {
         "total_points": round(total_points, 1),
@@ -1249,6 +1263,36 @@ async def get_my_points(
         "tasks": task_list,
         "challenges": challenges_out,
     }
+
+
+@router.get("/my-challenges")
+def get_my_challenges(
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Challenges aller Kurse, in denen der User Student ist (Dashboard)."""
+    memberships = session.exec(
+        select(UserCourse)
+        .where(UserCourse.user_id == user.id)
+        .where(UserCourse.role_in_course == CourseRole.STUDENT)
+        .order_by(UserCourse.id.desc())  # type: ignore[union-attr]  # wie Dashboard-Kurskarten
+    ).all()
+    out = []
+    for m in memberships:
+        course = session.get(Course, m.course_id)
+        if not course or not session.exec(
+            select(Challenge.id).where(Challenge.course_id == m.course_id)  # type: ignore[arg-type]
+        ).first():
+            continue  # ohne Challenges keine Punkte-Queries
+        all_tasks = session.exec(
+            select(Task)
+            .where(Task.course_id == m.course_id)
+            .where(Task.is_visible == True)  # noqa: E712
+        ).all()
+        members, pair_count, _pl, _fb, points_for = _course_points(session, m.course_id, user.id, all_tasks)
+        for ch in _course_challenges(session, m.course_id, user.id, all_tasks, members, pair_count, points_for):
+            out.append({**ch, "course_id": course.id, "course_name": course.name})
+    return {"challenges": out}
 
 
 # =================================================================

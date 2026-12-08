@@ -110,6 +110,7 @@
 {% block extra_scripts %}
   <script src="{{ asset('js/content-live.js') }}"></script>
   <script src="{{ asset('js/task-filter.js') }}"></script>
+  <script src="{{ asset('js/challenge-card.js') }}"></script>
   <script>
     // ─── Filter Helpers ─────────────────────────────────────────
     // Facetten-Chips: Status (Bearbeitet / Nicht bearbeitet, Single-Select)
@@ -271,37 +272,12 @@
     const challenges = data.challenges || [];
     challengesData = challenges;
     if (challenges.length === 0) return '';
-    const item = c => {
-      const pct = c.percentage || 0;
-      let barColor = "bg-gray-300";
-      if (pct >= 80) barColor = "bg-green-500";
-      else if (pct >= 50) barColor = "bg-yellow-500";
-      else if (pct > 0) barColor = "bg-orange-500";
-      let ptsColor = "text-gray-500";
-      if (c.max_points > 0) {
-        if (pct >= 80) ptsColor = "text-green-600";
-        else if (pct >= 50) ptsColor = "text-yellow-600";
-        else if (c.total_points > 0) ptsColor = "text-orange-600";
-        else ptsColor = "text-red-600";
-      }
-      const active = isChallengeActive(c);
-      return `
+    const item = c => `
         <div onclick="applyChallenge(${c.id})"
              title="Klick: Filter anwenden (Suche + Typ) — erneut klicken hebt ihn auf"
-             class="${active ? 'border-indigo-300 bg-indigo-50 ' : 'border-transparent hover:border-indigo-200 '}border rounded-lg px-2 py-1 -mx-2 cursor-pointer transition">
-          <div class="flex items-center justify-between text-sm">
-            <span class="font-semibold text-gray-700">${c.name}</span>
-            <span class="font-bold ${ptsColor}">${c.total_points} / ${c.max_points} <span class="text-xs font-normal text-gray-400">(${pct}%)</span></span>
-          </div>
-          <div class="mt-1 bg-gray-200 rounded-full h-2.5">
-            <div class="${barColor} h-2.5 rounded-full transition-all" style="width: ${pct}%; max-width:100%"></div>
-          </div>
-          <div class="flex justify-between text-xs text-gray-500 mt-1">
-            <span><span class="text-gray-400">Kurs-Ø: </span><span class="font-medium">${c.group_avg} / ${c.max_points}</span></span>
-            <span><span class="text-gray-400">Perzentil: </span><span class="font-medium">${c.course_percentile}%</span></span>
-          </div>
+             class="${isChallengeActive(c) ? 'border-indigo-300 bg-indigo-50 ' : 'border-transparent hover:border-indigo-200 '}border rounded-lg px-2 py-1 -mx-2 cursor-pointer transition">
+          ${challengeCardBody(c)}
         </div>`;
-    };
     const running = challenges.filter(c => !c.completed);
     const done = challenges.filter(c => c.completed);
     // Filter einer erledigten Challenge aktiv → Sektion einmalig aufklappen
@@ -619,7 +595,14 @@
   });
 
   // ─── Initial Load ───────────────────────────────────────────
-  loadData();
+  // ?challenge=<id> (Link vom Dashboard): nach dem ersten Laden deren Filter setzen
+  const initChallengeId = parseInt(new URLSearchParams(location.search).get('challenge'));
+  loadData().then(() => {
+    if (!initChallengeId) return;
+    history.replaceState(null, '', location.pathname + location.hash);
+    const ch = challengesData.find(c => c.id === initChallengeId);
+    if (ch && !isChallengeActive(ch)) applyChallenge(initChallengeId);
+  });
 
   // ─── Live-Update (MCP): Aufgabe extern bearbeitet → Liste neu laden ──
   // Mit aktuellem Filter re-rendern (kein Page-Reload).
