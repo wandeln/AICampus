@@ -170,10 +170,15 @@
     <div class="container mx-auto px-4 py-1 flex items-center justify-between">
 
       <!-- Logo / Home -->
-      <a href="/" class="text-xl font-bold flex items-center gap-2 hover:opacity-90 transition mr-2 py-1">
-        <img src="{{ asset('aicampus_icon_bg_white.png') }}" alt="AICampus" class="h-9 w-9 rounded-full">
-        <span class="hidden sm:inline">AICampus</span>
-        <span class="sm:hidden">AICampus</span>
+      {# Brand-Text: beim Scrollen auf Kursseiten wird "AICampus" nach oben
+         raus- und der Kurstitel von unten reingeschoben (JS unten,
+         CSS .nav-brand-swap in main.css). #}
+      <a href="/" class="text-xl font-bold flex items-center gap-2 hover:opacity-90 transition mr-2 py-1 min-w-0">
+        <img src="{{ asset('aicampus_icon_bg_white.png') }}" alt="AICampus" class="h-9 w-9 rounded-full shrink-0">
+        <span class="nav-brand-swap">
+          <span>AICampus</span>
+          <span id="nav-course-title" aria-hidden="true"></span>
+        </span>
       </a>
 
       {# Desktop Navigation: nur noch das Account-Menü (Avatar-Klick).
@@ -183,7 +188,7 @@
       {% if current_user %}
       {# Rechts-Gruppe (Glocke + Account + Burger): justify-between verteile
          sonst jeden Flex-Kind einzeln und die Glocke wäre zentriert. #}
-      <div class="flex items-center gap-1 sm:gap-2">
+      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
       <!-- Benachrichtigungen: Glocke + Ungelesen-Badge (pollt /api/notifications) -->
       <div class="relative flex items-center h-12" id="notif-wrap">
         <button
@@ -935,5 +940,19 @@
   </script>
 
   {% block extra_scripts %}{% endblock %}
+  <script>
+    // Kurstitel in der Navbar, sobald #course-name hinter der Navbar verschwindet.
+    (function () {
+      const h1 = document.getElementById('course-name');
+      const nav = document.querySelector('nav.sticky');
+      const slot = document.getElementById('nav-course-title');
+      if (!h1 || !nav || !slot) return;
+      slot.textContent = h1.textContent.trim();
+      new IntersectionObserver(([e]) => {
+        nav.classList.toggle('nav-show-course',
+          !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top);
+      }, { rootMargin: `-${nav.offsetHeight}px 0px 0px 0px` }).observe(h1);
+    })();
+  </script>
 </body>
 </html>
