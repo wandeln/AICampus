@@ -24,7 +24,6 @@
   const PRESETS = [['blue', 'Vorlesung'], ['green', 'Übung'], ['orange', 'Praktikum'],
                    ['red', 'Klausur'], ['gray', 'Sonstiges'], ['purple', ''], ['teal', ''], ['pink', '']];
   // Kursfarben (Dashboard-Streifen) — kräftig, gut unterscheidbar
-  const COURSE_COLORS = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#db2777', '#ca8a04', '#4b5563'];
   const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
   const HOUR_PX = 40;
   const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -64,6 +63,8 @@
       .cal-ev:hover { filter:brightness(.97); z-index:2; }
       .cal-chip { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-radius:4px; border-left:3px solid; padding:0 4px; margin-bottom:2px; font-size:.7rem; line-height:1.1rem; cursor:pointer; }
       .cal-ghost { opacity:.4; }
+      .cal-ev, .cal-chip, .cal-cf { transition:opacity .15s; }
+      .cal-dim { opacity:.2 !important; }
       .cal-now { position:absolute; left:0; right:0; height:2px; background:#ef4444; z-index:3; pointer-events:none; }
       .cal-month { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); border-top:1px solid #e5e7eb; border-left:1px solid #e5e7eb; }
       .cal-month > div { border-right:1px solid #e5e7eb; border-bottom:1px solid #e5e7eb; min-height:84px; padding:2px; min-width:0; }
@@ -72,7 +73,6 @@
       .cal-month .dnum { font-size:.7rem; color:#6b7280; padding:0 2px; }
       .cal-month .today .dnum { color:#fff; background:#2563eb; border-radius:9999px; padding:0 6px; }
       .cal-more { font-size:.7rem; color:#2563eb; cursor:pointer; padding:0 4px; }
-      .cal-stripe { box-shadow: inset 3px 0 0 var(--cc); }
       .cal-modal { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:60; display:flex; align-items:center; justify-content:center; padding:12px; }
       .cal-modal > div { background:#fff; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.2); width:100%; max-width:30rem; max-height:90vh; overflow:auto; padding:20px; }
       .cal-modal label { display:block; font-size:.75rem; color:#4b5563; margin:10px 0 2px; }
@@ -125,14 +125,10 @@
       anchor: new Date(),
       overlay: !!saved.overlay,
       past: false,
-      hidden: new Set(saved.hidden || []),  // Dashboard: ausgeblendete Kurse
+      sel: new Set(),  // Dashboard: angeklickte Kurse (Rest blass)
       events: [],
     };
-    const save = () => localStorage.setItem(store, JSON.stringify({ view: st.view, overlay: st.overlay, hidden: [...st.hidden] }));
-    const courseColor = (cid) => {
-      const i = opts.courses.findIndex((c) => c.id === cid);
-      return COURSE_COLORS[(i < 0 ? cid : i) % COURSE_COLORS.length];
-    };
+    const save = () => localStorage.setItem(store, JSON.stringify({ view: st.view, overlay: st.overlay }));
 
     el.innerHTML = `
       <div class="flex items-center gap-1 flex-wrap mb-2">
@@ -164,13 +160,14 @@
       } else {
         // Nur Kurse mit Terminen im angezeigten Zeitraum
         const present = new Set(st.events.map((x) => x.course_id));
+        st.sel.forEach((cid) => { if (!present.has(Number(cid))) st.sel.delete(cid); });  // kein unsichtbarer Filter
         optsBar.innerHTML = opts.courses.filter((c) => present.has(c.id)).map((c) => `
-          <button class="cal-btn cal-cf" data-cid="${c.id}" style="${st.hidden.has(c.id) ? 'opacity:.45;text-decoration:line-through' : ''}">
-            <i style="width:8px;height:8px;border-radius:9999px;display:inline-block;background:${courseColor(c.id)}"></i>${esc(c.name)}</button>`).join('');
+          <button class="cal-btn cal-cf${st.sel.has(String(c.id)) ? ' active' : ''}" data-cid="${c.id}">${esc(c.name)}</button>`).join('');
         optsBar.querySelectorAll('.cal-cf').forEach((b) => b.addEventListener('click', () => {
-          const cid = Number(b.dataset.cid);
-          st.hidden.has(cid) ? st.hidden.delete(cid) : st.hidden.add(cid);
-          save(); renderOpts(); render();
+          const cid = b.dataset.cid;
+          st.sel.has(cid) ? st.sel.delete(cid) : st.sel.add(cid);
+          b.classList.toggle('active', st.sel.has(cid));
+          dim();
         }));
       }
     }
@@ -212,16 +209,22 @@
       render();
     }
 
-    const visible = () => st.events.filter((x) => opts.courseId || !st.hidden.has(x.course_id));
+    const visible = () => st.events;
 
-    // Dashboard + blasse Fremdkurs-Termine: Kursfarbe außen (Rand), Terminfarbe als Innen-Streifen
-    const striped = (ev) => ev.ghost || !opts.courseId;
+    // Dashboard: angeklickte Kurse + Kurs unter der Maus kräftig, Rest blass (nichts davon → alles normal)
+    let hl = null;
+    function dim() {
+      if (opts.courseId) return;
+      const strong = new Set(st.sel);
+      if (hl) strong.add(hl);
+      el.querySelectorAll('[data-cid]').forEach((x) => x.classList.toggle('cal-dim', strong.size > 0 && !strong.has(x.dataset.cid)));
+    }
+
     function evStyle(ev) {
       const c = color(ev.color);
-      const [outer, inner] = striped(ev) ? [courseColor(ev.course_id), c.bd] : [c.bd, c.bd];
-      return `background:${c.bg};border-left-color:${outer};color:${c.fg};--cc:${inner};`;
+      return `background:${c.bg};border-left-color:${c.bd};color:${c.fg};`;
     }
-    const evClass = (ev) => (ev.ghost ? ' cal-ghost' : '') + (striped(ev) ? ' cal-stripe' : '');
+    const evClass = (ev) => (ev.ghost ? ' cal-ghost' : '');
     const evLabel = (ev) => esc(ev.title) + (ev.ghost || !opts.courseId ? ` <span class="opacity-70">· ${esc(ev.course_name || '')}</span>` : '');
 
     // Liegt die Instanz (auch) an Tag d? (ganztägig: Tages-Keys, sonst Zeit)
@@ -246,6 +249,7 @@
         renderList();
       }
       el.querySelectorAll('[data-a=prev],[data-a=next],[data-a=today]').forEach((b) => b.classList.toggle('hidden', st.view === 'list'));
+      dim();
     }
 
     function renderWeek(s) {
@@ -279,7 +283,7 @@
           cluster.push(sg); end = Math.max(end, sg.top + sg.h);
         }
         if (cluster.length) flush();
-        const items = segs.map((sg) => `<div class="cal-ev${evClass(sg.ev)}" data-i="${evs.indexOf(sg.ev)}"
+        const items = segs.map((sg) => `<div class="cal-ev${evClass(sg.ev)}" data-cid="${sg.ev.course_id}" data-i="${evs.indexOf(sg.ev)}"
             style="${evStyle(sg.ev)}top:${sg.top}px;height:${sg.h - 1}px;left:calc(${(sg.col / sg.n) * 100}% + 1px);width:calc(${100 / sg.n}% - 2px)"
             title="${esc(sg.ev.title)}"><b>${hm(sg.ev.s)}</b> ${evLabel(sg.ev)}${sg.ev.location ? `<div class="opacity-80">📍 ${esc(sg.ev.location)}</div>` : ''}</div>`).join('');
         let now = '';
@@ -290,7 +294,7 @@
         return `<div class="cal-col${dkey(d) === today ? ' today' : ''}" data-day="${dkey(d)}" style="height:${(h1 - h0) * HOUR_PX}px">${items}${now}</div>`;
       });
       const allday = days.map((d) => `<div>${evs.filter((ev) => ev.all_day && onDay(ev, d)).map((ev) =>
-        `<span class="cal-chip${evClass(ev)}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}" title="${esc(ev.title)}">${evLabel(ev)}</span>`).join('')}</div>`).join('');
+        `<span class="cal-chip${evClass(ev)}" data-cid="${ev.course_id}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}" title="${esc(ev.title)}">${evLabel(ev)}</span>`).join('')}</div>`).join('');
       body.innerHTML = `<div class="cal-scroll"><div class="cal-week">
         <div class="cal-whead"><div></div>${days.map((d, i) => `<div class="${dkey(d) === today ? 'today' : ''}">${DAYS[i]} ${d.getDate()}.${d.getMonth() + 1}.</div>`).join('')}</div>
         <div class="cal-allday"><div>ganzt.</div>${allday}</div>
@@ -315,7 +319,7 @@
         const list = evs.filter((ev) => onDay(ev, d)).sort((a, b) => (b.all_day - a.all_day) || (a.s - b.s));
         const max = 3;
         const chips = list.slice(0, list.length > max ? max - 1 : max).map((ev) =>
-          `<span class="cal-chip${evClass(ev)}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}" title="${esc(ev.title)}">${ev.all_day ? '' : `<b>${hm(ev.s)}</b> `}${evLabel(ev)}</span>`).join('');
+          `<span class="cal-chip${evClass(ev)}" data-cid="${ev.course_id}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}" title="${esc(ev.title)}">${ev.all_day ? '' : `<b>${hm(ev.s)}</b> `}${evLabel(ev)}</span>`).join('');
         const more = list.length > max ? `<div class="cal-more" data-day="${dkey(d)}">+${list.length - max + 1} weitere</div>` : '';
         return `<div class="cal-mc${d.getMonth() !== m ? ' other' : ''}${dkey(d) === today ? ' today' : ''}" data-day="${dkey(d)}"><span class="dnum">${d.getDate()}</span>${chips}${more}</div>`;
       });
@@ -358,7 +362,7 @@
           const k = ev.all_day ? ev.sk : dkey(ev.s);
           const head = k !== last ? `<div class="text-xs font-semibold text-gray-500 mt-3 mb-1">${fmtDate(fromKey(k), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>` : '';
           last = k;
-          return `${head}<div class="cal-chip${evClass(ev)}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}font-size:.8rem;line-height:1.3rem;padding:3px 8px;white-space:normal">
+          return `${head}<div class="cal-chip${evClass(ev)}" data-cid="${ev.course_id}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}font-size:.8rem;line-height:1.3rem;padding:3px 8px;white-space:normal">
             <span class="inline-block w-24 font-semibold">${ev.all_day ? 'ganztägig' : `${hm(ev.s)}–${hm(ev.e)}`}</span>${evLabel(ev)}
             ${ev.location ? `<span class="opacity-80"> · 📍 ${esc(ev.location)}</span>` : ''}
             ${ev.group_filter && opts.canEdit ? `<span class="opacity-80"> · 👥 ${esc(ev.group_filter)}</span>` : ''}</div>`;
@@ -579,6 +583,13 @@
         try { token = (await api('/api/calendar/feed-token', { method: 'POST' })).token; upd(); toast('Neuer Link erzeugt.', 'success'); }
         catch (err) { toast(err.message, 'error'); }
       };
+    }
+
+    // Dashboard: Hover über Kurs-Chip/Termin hebt diesen Kurs zusätzlich hervor
+    if (!opts.courseId && matchMedia('(hover: hover)').matches) {
+      const highlight = (cid) => { if (cid !== hl) { hl = cid; dim(); } };
+      el.addEventListener('mouseover', (e) => highlight(e.target.closest('[data-cid]')?.dataset.cid || null));
+      el.addEventListener('mouseleave', () => highlight(null));
     }
 
     el.addEventListener('click', (e) => {
