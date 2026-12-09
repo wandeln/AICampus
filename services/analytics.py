@@ -202,7 +202,11 @@ def prune_old(days: Optional[int] = RETENTION_DAYS) -> None:
                 text("DELETE FROM mcp_events WHERE created_at < :cutoff"),
                 {"cutoff": cutoff},
             )
-            deleted = (result.rowcount or 0) + (mcp.rowcount or 0)
+            hw = conn.execute(
+                text("DELETE FROM handwriting_conversions WHERE created_at < :cutoff"),
+                {"cutoff": cutoff},
+            )
+            deleted = (result.rowcount or 0) + (mcp.rowcount or 0) + (hw.rowcount or 0)
         if deleted:
             logger.info(f"Analytics: {deleted} Tracking-Einträge älter als {days} Tage gelöscht.")
     except Exception:
