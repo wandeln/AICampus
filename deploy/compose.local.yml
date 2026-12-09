@@ -44,6 +44,13 @@ services:
     depends_on:
       - compute-agent
     restart: unless-stopped
+    # Container-Logs begrenzen (enthalten u. a. Benutzernamen): max. 5 × 50 MB,
+    # Docker rotiert selbst — die aktuelle Datei bleibt immer erhalten
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
 
   compute-agent:
     build:

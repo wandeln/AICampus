@@ -136,7 +136,10 @@ async def lifespan(app: FastAPI):
         migrate_script_sections()
         migrate_forum_channels()
         import_service.mark_interrupted_on_startup()  # aktive Import-Jobs → 'interrupted'
-        analytics.prune_old()  # Page-View-Bereinigung (No-Op, solange RETENTION_DAYS=None)
+        analytics.prune_old()  # Page-View-Bereinigung (24 Monate)
+        # Tägliche Aufbewahrungsfristen (Page-Views, Papierkorb nach 90 Tagen)
+        from services.retention import retention_loop
+        threading.Thread(target=retention_loop, daemon=True).start()
         # Sleep-Backup-Retention (30 Tage nach letzter Aktivität)
         threading.Thread(target=prune_backup_loop, daemon=True).start()
 

@@ -49,4 +49,7 @@ sqlite3 "$PROJECT_DIR/data/aicampus.db" ".backup '$CONSISTENT_DB'"
 # 4. Retention: 14 daily + 4 weekly (~35 Tage)
 "$RESTIC_BIN" forget --tag aicampus --keep-daily 14 --keep-weekly 4 --prune
 
+# 5. Erfolgs-Marker: Papierkorb-Purge der App läuft nur nach erfolgreichem Backup
+touch "$PROJECT_DIR/data/.backup_staging/last-success"
+
 echo "=== $(date -Is) AICampus-Backup fertig ==="

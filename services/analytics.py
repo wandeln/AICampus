@@ -52,11 +52,10 @@ def _ts_iso(ts: Any) -> str:
 
 logger = logging.getLogger(__name__)
 
-# Einträge älter als das werden beim App-Start gelöscht (RETENTION).
-# None = unbegrenzte Speicherung (Data-Basis für Learning-Analytics-
-# Publikation). Auf eine Zahl setzen, um die automatische Löschung zu
-# reaktivieren.
-RETENTION_DAYS: Optional[int] = None
+# Aufbewahrungsfrist (Löschkonzept, docs/datenschutz/): Einträge älter als
+# 24 Monate werden täglich gelöscht (services/retention.py + App-Start).
+# Learning Analytics nutzt pseudonymisierte Exporte (nur mit Einwilligung).
+RETENTION_DAYS: Optional[int] = 730
 
 # Dieselbe Seite desselben Users innerhalb des Zeitfensters zählt nur
 # einmal (schützt gegen F5-Flut).

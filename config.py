@@ -121,6 +121,11 @@ LLM_IMAGE_API_URL = os.getenv("LLM_IMAGE_API_URL", "http://localhost:8002/v1")
 LLM_IMAGE_API_KEY = os.getenv("LLM_IMAGE_API_KEY", "sk-default")
 LLM_IMAGE_MODEL = os.getenv("LLM_IMAGE_MODEL", "qwen-image-turbo")
 
+# ─── Aufbewahrungsfristen (services/retention.py) ──────────────
+# Papierkorb endgültig leeren: "off" | "dry-run" (nur protokollieren) | "on"
+TRASH_AUTO_PURGE = os.getenv("TRASH_AUTO_PURGE", "dry-run").strip().lower()
+TRASH_RETENTION_DAYS = int(os.getenv("TRASH_RETENTION_DAYS", "90"))
+
 # ─── LDAP (optional) ───────────────────────────────────────────
 LDAP_ENABLED = os.getenv("LDAP_ENABLED", "false").lower() in ("true", "1", "yes")
 LDAP_SERVER = os.getenv("LDAP_SERVER", "ldap.uni.de")
