@@ -1564,13 +1564,15 @@ a.aicampus-xref {
   padding: .75rem 0;
   margin: -.75rem 0;
 }
-.nav-brand-swap > span {
+.nav-brand-swap > * {
   grid-area: 1 / 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   transition: transform .3s ease, opacity .3s ease;
 }
-.nav-brand-swap > span + span { transform: translateY(50%); opacity: 0; }
-.nav-show-course .nav-brand-swap > span:first-child { transform: translateY(-50%); opacity: 0; }
-.nav-show-course .nav-brand-swap > span + span { transform: none; opacity: 1; }
+/* Unsichtbarer Kurstitel liegt über dem Link → Klicks durchlassen. */
+.nav-brand-swap > span { transform: translateY(50%); opacity: 0; pointer-events: none; }
+/* Ausgeblendeter "AICampus"-Link soll nicht mehr klickbar sein. */
+.nav-show-course .nav-brand-swap > a { transform: translateY(-50%); opacity: 0; pointer-events: none; }
+.nav-show-course .nav-brand-swap > span { transform: none; opacity: 1; pointer-events: auto; }

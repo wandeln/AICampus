@@ -173,13 +173,15 @@
       {# Brand-Text: beim Scrollen auf Kursseiten wird "AICampus" nach oben
          raus- und der Kurstitel von unten reingeschoben (JS unten,
          CSS .nav-brand-swap in main.css). #}
-      <a href="/" class="text-xl font-bold flex items-center gap-2 hover:opacity-90 transition mr-2 py-1 min-w-0">
-        <img src="{{ asset('aicampus_icon_bg_white.png') }}" alt="AICampus" class="h-9 w-9 rounded-full shrink-0">
+      <div class="text-xl font-bold flex items-center gap-2 mr-2 py-1 min-w-0">
+        <a href="/" class="shrink-0 hover:opacity-90 transition">
+          <img src="{{ asset('aicampus_icon_bg_white.png') }}" alt="AICampus" class="h-9 w-9 rounded-full">
+        </a>
         <span class="nav-brand-swap">
-          <span>AICampus</span>
+          <a href="/" class="hover:opacity-90">AICampus</a>
           <span id="nav-course-title" aria-hidden="true"></span>
         </span>
-      </a>
+      </div>
 
       {# Desktop Navigation: nur noch das Account-Menü (Avatar-Klick).
          Kurs-Auswahl, Admin-Konsole und Abmelden sitzen jetzt im
