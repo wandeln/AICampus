@@ -704,6 +704,11 @@
    (.tmc-sizer, task-mc.js) im selben Feld → Höhe der höchsten Frage
    reserviert, die Box selbst ist nur so hoch wie die aktuelle Frage. */
 .aicampus-taskmc:has(> .tmc) { display: grid; margin: 1.25em 0; }
+/* Am Rand des Inhalts kein Abstand (zählt sonst als Höhe → Folie kleiner) */
+.aicampus-taskmc:has(> .tmc):first-child { margin-top: 0; }
+.aicampus-taskmc:has(> .tmc):last-child { margin-bottom: 0; }
+/* Folien: Text in der Box so groß wie der Code (Folien-p sind 0.95em) */
+:is(.reveal .slides, .slides-canvas) .tmc .markdown-preview :is(p, li) { font-size: 1em !important; }
 .aicampus-taskmc > .tmc { grid-area: 1 / 1; align-self: start; }
 .tmc-sizer { visibility: hidden; pointer-events: none; }
 .tmc-sizer .tmc-pane { display: block; }
@@ -720,20 +725,30 @@
 .tmc-opts { display: flex; flex-direction: column; gap: 0.25em; }
 /* Abstände im Widget kompakter als im Fließtext: Absätze 0.4em, Code-Boxen
    (pre/Figure) 0.6em; am Rand der Aufgabenstellung/Frage 0, Optionen ganz ohne. */
-:is(.tmc-desc, .tmc-qtext) .markdown-preview > * { margin: 0.4em 0 !important; }
-:is(.tmc-desc, .tmc-qtext) .markdown-preview > :is(pre, figure) { margin: 0.6em 0 !important; }
-:is(.tmc-desc, .tmc-qtext) .markdown-preview > :first-child { margin-top: 0 !important; }
-:is(.tmc-desc, .tmc-qtext) .markdown-preview > :last-child { margin-bottom: 0 !important; }
-.tmc-opt .markdown-preview > * { margin: 0 !important; }
-.tmc-opt .markdown-preview { line-height: 1.3 !important; }
+/* Präfix :is(.reveal .slides, .slides-canvas, .tmc): matcht im Skript über
+   .tmc, hebt die Spezifität aber auf die der Folien-Regeln (slides.css,
+   z. B. „.markdown-preview p“ margin-bottom 0.55em) → gleiche Abstände
+   in Skript und Folien. */
+:is(.reveal .slides, .slides-canvas, .tmc) :is(.tmc-desc, .tmc-qtext) .markdown-preview > * { margin: 0.4em 0 !important; }
+:is(.reveal .slides, .slides-canvas, .tmc) :is(.tmc-desc, .tmc-qtext) .markdown-preview > :is(pre, figure) { margin: 0.6em 0 !important; }
+:is(.reveal .slides, .slides-canvas, .tmc) :is(.tmc-desc, .tmc-qtext) .markdown-preview > :first-child { margin-top: 0 !important; }
+:is(.reveal .slides, .slides-canvas, .tmc) :is(.tmc-desc, .tmc-qtext) .markdown-preview > :last-child { margin-bottom: 0 !important; }
+:is(.reveal .slides, .slides-canvas, .tmc) .tmc-opt .markdown-preview > * { margin: 0 !important; }
+/* Folien: Inline-Code in der Box wie im Skript (Kästchen) statt Folien-Design */
+:is(.reveal .slides, .slides-canvas) .tmc :not(pre) > code {
+  background: #f3f4f6 !important;
+  padding: 0.125em 0.375em !important;
+  border-radius: 0.25em !important;
+  border: 1px solid #e5e7eb !important;
+  color: #be185d !important;
+  font-size: 0.9em !important;
+  font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace !important;
+}
 .tmc-opt {
   display: flex; align-items: center; gap: 0.6em; flex-wrap: wrap;
   border: 1px solid #e5e7eb; border-radius: 0.5em; background: #fff;
   padding: 0.2em 0.6em;
 }
-/* Folien: Widget etwas kleiner als Fließtext (Quiz-Folien laufen sonst
-   schon bei Minimal-Skala des Auto-Fits über) */
-:is(.reveal .slides, .slides-canvas) .tmc { font-size: 0.85em; }
 .tmc-opt input { width: 1em; height: 1em; flex-shrink: 0; }
 .tmc-choice { cursor: pointer; }
 .tmc-choice:hover { background: #f9fafb; }
@@ -778,6 +793,26 @@
 }
 .tmc-dot.tmc-done { background: #93c5fd; border-color: #60a5fa; }
 .tmc-dot.tmc-on { background: #2563eb; border-color: #2563eb; }
+
+/* Folien: @task:-Boxen komplett in em — die rem-Größen (Padding, Margin,
+   Tailwind text-*) schrumpfen sonst nicht mit dem Auto-Fit mit → mehrere
+   Boxen auf einer Folie laufen über, und der Titel (em) wird winzig neben
+   der festen Meta-Zeile (rem). */
+:is(.reveal .slides, .slides-canvas) .aicampus-taskbox {
+  padding: 0.5em 0.8em;
+  margin: 0.4em 0;
+  gap: 0.6em;
+  border-radius: 0.5em;
+  text-align: left;
+}
+:is(.reveal .slides, .slides-canvas) .aicampus-taskbox-icon { font-size: 1.3em; }
+:is(.reveal .slides, .slides-canvas) .aicampus-taskbox .text-base { font-size: 1em; }
+:is(.reveal .slides, .slides-canvas) .aicampus-taskbox .text-lg { font-size: 1.1em; }
+:is(.reveal .slides, .slides-canvas) .aicampus-taskbox .text-sm { font-size: 0.75em; }
+:is(.reveal .slides, .slides-canvas) .aicampus-taskbox .text-xs { font-size: 0.6em; }
+:is(.reveal .slides, .slides-canvas) .aicampus-taskbox :is(.mt-0\.5, .mt-1) { margin-top: 0.1em; }
+:is(.reveal .slides, .slides-canvas) .aicampus-taskbox .text-sm :is(.text-xs, .badge-tier) { font-size: 0.85em; }
+:is(.reveal .slides, .slides-canvas) .aicampus-taskbox :is(.badge-tier, .px-2) { padding: 0.1em 0.5em; }
 
 /* Hinweis-/Merksatz-Boxen: @startbox:{typ} … @endbox (Renderer: markdown-renderer.js) */
 .aicampus-callbox {

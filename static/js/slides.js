@@ -518,7 +518,7 @@ async function renderSlideInto(slide, container, slidePos) {
 // Dichte Folien (großes Applet + mehrzeiliger Titel + viele Formeln)
 // brauchen deutlich kleinere Skalen, um überhaupt zu passen — Letztausgang,
 // bevor der Inhalt über die Folie ragt.
-const SLIDE_FIT_MIN = 0.45;
+const SLIDE_FIT_MIN = 0.3;
 // Bisektions-Schritte zwischen „zu groß" und „passt". Das Bracket kommt
 // aus der 2-Punkte-Schätzung (deutlich enger als die alte Grobsuche ab 1.0)
 // → 4 Schritte reichen für ~1–2% Skala-Genauigkeit. Jeder Schritt = 1
