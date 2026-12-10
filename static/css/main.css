@@ -672,6 +672,84 @@
   flex-shrink: 0;
 }
 
+/* @task_mc:{id}-Widget (static/js/task-mc.js). Größen in em → skaliert in
+   Folien mit der Folien-Schrift. Alle Fragen im selben Grid-Feld: Höhe =
+   höchste Frage, nur .tmc-on sichtbar (Folie springt beim Blättern nicht). */
+.tmc {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #10b981;
+  border-radius: 0.75em;
+  padding: 0.8em 1.1em;
+  margin: 1.25em 0;
+  text-align: left;
+}
+.tmc-head, .tmc-foot { display: flex; align-items: center; gap: 0.6em; flex-wrap: wrap; }
+.tmc-title { font-weight: 600; }
+.tmc-meta, .tmc-info, .tmc-qhead { font-size: 0.8em; color: #6b7280; }
+.tmc-meta { margin-left: auto; }
+.tmc-good { color: #16a34a; }
+.tmc-desc { margin-top: 0.5em; padding-bottom: 0.5em; border-bottom: 1px solid #e5e7eb; }
+.tmc-qs { display: grid; margin: 0.6em 0; }
+.tmc-pane { grid-area: 1 / 1; visibility: hidden; }
+.tmc-pane.tmc-on { visibility: visible; }
+.tmc-qtext { margin: 0.2em 0 0.5em; }
+.tmc-opts { display: flex; flex-direction: column; gap: 0.35em; }
+/* Abstände im Widget kompakter als im Fließtext: Absätze 0.4em, Code-Boxen
+   (pre/Figure) 0.6em; am Rand der Aufgabenstellung/Frage 0, Optionen ganz ohne. */
+:is(.tmc-desc, .tmc-qtext) .markdown-preview > * { margin: 0.4em 0 !important; }
+:is(.tmc-desc, .tmc-qtext) .markdown-preview > :is(pre, figure) { margin: 0.6em 0 !important; }
+:is(.tmc-desc, .tmc-qtext) .markdown-preview > :first-child { margin-top: 0 !important; }
+:is(.tmc-desc, .tmc-qtext) .markdown-preview > :last-child { margin-bottom: 0 !important; }
+.tmc-opt .markdown-preview > * { margin: 0 !important; }
+.tmc-opt {
+  display: flex; align-items: center; gap: 0.6em; flex-wrap: wrap;
+  border: 1px solid #e5e7eb; border-radius: 0.5em; background: #fff;
+  padding: 0.35em 0.7em;
+}
+.tmc-opt input { width: 1em; height: 1em; flex-shrink: 0; }
+.tmc-choice { cursor: pointer; }
+.tmc-choice:hover { background: #f9fafb; }
+.tmc-sel { border-color: #60a5fa; background: #eff6ff; }
+.tmc-otext, .tmc-ocol { flex: 1; min-width: 0; }
+.tmc-fb { font-size: 0.8em; margin-top: 0.15em; }
+.tmc-st-tp { border-color: #22c55e; background: #f0fdf4; }
+.tmc-st-fp { border-color: #f87171; background: #fef2f2; }
+.tmc-st-fn { border-color: #fdba74; background: #fff7ed; }
+.tmc-st-tn { opacity: 0.7; }
+.tmc-st-tp .tmc-fb { color: #15803d; }
+.tmc-st-fp .tmc-fb { color: #b91c1c; }
+.tmc-st-fn .tmc-fb { color: #c2410c; }
+.tmc-mark:empty { display: none; }
+.tmc-ok { border-color: #22c55e; background: #f0fdf4; color: #15803d; }
+.tmc-bad { border-color: #f87171; background: #fef2f2; color: #b91c1c; }
+.tmc-stat { display: none; align-items: center; gap: 0.5em; width: 38%; min-width: 8em; }
+.tmc-has-stat .tmc-stat { display: flex; }
+.tmc-bar { flex: 1; height: 0.8em; background: #e5e7eb; border-radius: 0.25em; overflow: hidden; }
+.tmc-bar i { display: block; height: 100%; background: #60a5fa; transition: width 0.4s; }
+.tmc-ok .tmc-bar i { background: #16a34a; }
+.tmc-bad .tmc-bar i { background: #dc2626; }
+.tmc-votes { font-size: 0.75em; color: #6b7280; white-space: nowrap; min-width: 5.5em; text-align: right; }
+.tmc-spacer { flex: 1; }
+.tmc-btn {
+  font-size: 0.8em; line-height: 1.2; padding: 0.3em 0.7em; border-radius: 0.5em;
+  border: 1px solid #d1d5db; background: #fff; color: #374151; cursor: pointer; text-decoration: none;
+}
+.tmc-btn:hover { background: #f3f4f6; }
+.tmc-prev, .tmc-next { display: inline-flex; align-items: center; padding: 0.25em 0.35em; }
+.tmc-prev svg, .tmc-next svg { width: 1.25em; height: 1.25em; }
+.tmc-btn:disabled { opacity: 0.5; cursor: default; }
+.tmc-btn.tmc-active { background: #dbeafe; border-color: #60a5fa; color: #1d4ed8; }
+.tmc-primary { background: #16a34a; border-color: #16a34a; color: #fff; }
+.tmc-primary:hover { background: #15803d; }
+.tmc-dots { display: inline-flex; gap: 0.3em; }
+.tmc-dot {
+  width: 0.6em; height: 0.6em; padding: 0; border-radius: 50%;
+  border: 1px solid #9ca3af; background: #fff; cursor: pointer;
+}
+.tmc-dot.tmc-done { background: #93c5fd; border-color: #60a5fa; }
+.tmc-dot.tmc-on { background: #2563eb; border-color: #2563eb; }
+
 /* Hinweis-/Merksatz-Boxen: @startbox:{typ} … @endbox (Renderer: markdown-renderer.js) */
 .aicampus-callbox {
   border: 1px solid #e2e8f0;

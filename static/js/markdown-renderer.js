@@ -1810,6 +1810,13 @@ async function renderMarkdown(text, targetElement, options = {}) {
     taskRefs.push(id);
     return `%%TASKREF_${taskRefs.length - 1}%%`;
   });
+  // @task_mc:{id} → interaktives MC-Widget (static/js/task-mc.js hydratisiert
+  // es nach dem Render; ohne JS/Druck/Export bleibt die normale Aufgaben-Box).
+  const taskMcRefs = [];
+  processed = _trackedReplace(processed, lines, /@task_mc:(\d+)/g, (match, id) => {
+    taskMcRefs.push(id);
+    return `%%TASKMC_${taskMcRefs.length - 1}%%`;
+  });
 
   // 1j2. Extract labeled tables: Pipe-Tabellen-Block + Label-Zeile
   //      {#tab:label} (optional mit [caption], optional mit {zoom=X})
@@ -2716,29 +2723,37 @@ async function renderMarkdown(text, targetElement, options = {}) {
   const refTasks = (refMap && refMap.tasks) || {};
   const hiddenRefTasks = (refMap && refMap.hiddenTasks) || {};
   const taskCid = (refMap && refMap.courseId) || '';
-  taskRefs.forEach((id, idx) => {
+  const taskBoxHtml = (id, mcHint) => {
     const t = refTasks[id];
-    let boxHtml;
     if (t && refMap && refMap.mode === 'edit') {
       // PROF/TUTOR/Admin: kompakte Box mit Link zur Aufgabenseite
-      boxHtml =
-        `<div class="aicampus-taskbox">` +
+      return `<div class="aicampus-taskbox">` +
         `<span class="aicampus-taskbox-icon" aria-hidden="true">📝</span>` +
         `<div class="flex-1 min-w-0">` +
         `<a href="/courses/${taskCid}/tasks/${t.id}" class="aicampus-xref font-semibold">${escapeHtml(t.title)}</a>` +
         `<div class="text-sm text-gray-500 mt-0.5">${t.maxPoints} Punkte · ${( { text: '📄 Text-Aufgabe', workspace: '💻 Workspace-Aufgabe', mc: '🎯 Multiple-Choice' } ) [t.taskType] || '📄 Text-Aufgabe'}</div>` +
+        (mcHint ? `<div class="text-xs text-amber-700 mt-0.5">⚠️ @task_mc: funktioniert nur mit Multiple-Choice-Aufgaben</div>` : '') +
         `</div></div>`;
-    } else if (t) {
-      // Student: freigeschaltete Aufgabe (Karte s. _taskCardHtml)
-      boxHtml = _taskCardHtml(t, taskCid, false);
-    } else if (hiddenRefTasks[id] !== undefined) {
-      // Student: Aufgabe existiert, ist aber noch nicht freigeschaltet
-      boxHtml = _taskCardHtml(hiddenRefTasks[id], taskCid, true);
-    } else {
-      boxHtml = `<span class="aicampus-xref-broken" title="Aufgabe unbekannt — existiert nicht (mehr) oder ist nicht freigeschaltet">❓ Aufgabe ${escapeHtml(id)}</span>`;
     }
-    // $ in der Ersatz-String escapen (String.replace-Backrefs), wie bei Figuren/Latex
-    html = html.replace(`%%TASKREF_${idx}%%`, boxHtml.replace(/\$/g, '$$$$$$$$'));
+    // Student: freigeschaltete Aufgabe (Karte s. _taskCardHtml)
+    if (t) return _taskCardHtml(t, taskCid, false);
+    // Student: Aufgabe existiert, ist aber noch nicht freigeschaltet
+    if (hiddenRefTasks[id] !== undefined) return _taskCardHtml(hiddenRefTasks[id], taskCid, true);
+    return `<span class="aicampus-xref-broken" title="Aufgabe unbekannt — existiert nicht (mehr) oder ist nicht freigeschaltet">❓ Aufgabe ${escapeHtml(id)}</span>`;
+  };
+  // $ in der Ersatz-String escapen (String.replace-Backrefs), wie bei Figuren/Latex
+  taskRefs.forEach((id, idx) => {
+    html = html.replace(`%%TASKREF_${idx}%%`, taskBoxHtml(id).replace(/\$/g, '$$$$$$$$'));
+  });
+  // @task_mc:{id}: MC-Aufgabe → Widget-Hülle um die normale Box (Fallback);
+  // andere Typen → normale Box (Tutor/Prof mit Hinweis).
+  taskMcRefs.forEach((id, idx) => {
+    const t = refTasks[id];
+    let boxHtml = taskBoxHtml(id, t && t.taskType !== 'mc');
+    if (t && t.taskType === 'mc') {
+      boxHtml = `<div class="aicampus-taskmc" data-task-id="${t.id}">${boxHtml}</div>`;
+    }
+    html = html.replace(`%%TASKMC_${idx}%%`, boxHtml.replace(/\$/g, '$$$$$$$$'));
   });
 
   // 7. Decode escaped dollar signs back to literal $
@@ -2862,6 +2877,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     }
   }
   if (sourceLines) _applySrcLineMarkers(targetElement);
+  if (taskMcRefs.length && window.aicampusTaskMc) window.aicampusTaskMc.hydrate(targetElement);
 }
 
 // {zoom=auto} im Skript: zu breiten Code (das <pre> scrollt, das <code>

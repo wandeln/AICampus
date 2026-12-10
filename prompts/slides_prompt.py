@@ -55,7 +55,7 @@ Medien (aus der Medienbibliothek des Kurses):
 - Ein eingebundenes Medium IMMER auch im Fließtext per @fig:-Label referenzieren (nicht nur einbinden, sondern z. B. „wie in @fig:baum dargestellt“), damit die Abbildung nummeriert und verlinkt wird.
 
 Übungsaufgaben (optional):
-- Du KANNST passende Übungsaufgaben aus der Liste ÜBUNGSAUFGABEN im KURS-KONTEXT einbinden (z.B. eine eigene Folie „Übung“ nach der passenden Erklärung oder am Deckende) — max. 1–2 im ganzen Deck. Schreibe dafür @task:{id} als EIGENE ZEILE (dann wird eine Aufgaben-Box gerendert). Verwende NUR IDs aus dieser Liste — andere IDs erscheinen als kaputte Referenz (❓).
+- Du KANNST passende Übungsaufgaben aus der Liste ÜBUNGSAUFGABEN im KURS-KONTEXT einbinden (z.B. eine eigene Folie „Übung“ nach der passenden Erklärung oder am Deckende) — max. 1–2 im ganzen Deck. Schreibe dafür @task:{id} als EIGENE ZEILE (dann wird eine Aufgaben-Box gerendert). Für Multiple-Choice-Aufgaben (Typ mc) kannst du stattdessen @task_mc:{id} als EIGENE ZEILE schreiben → interaktive Abstimmung direkt auf der Folie (eigene Folie dafür verwenden). Verwende NUR IDs aus dieser Liste — andere IDs erscheinen als kaputte Referenz (❓).
 - WICHTIG: @task:{id} ist KEIN Code — als normalen Fließtext schreiben, NIEMALS in Backticks (`...`) oder Code-Blöcke (``` ... ```) setzen, sonst wird die Aufgabenbox NICHT gerendert. Richtig: „Übe das mit @task:5“ — Falsch: „Übe das mit `@task:5`“.
 
 Regeln:

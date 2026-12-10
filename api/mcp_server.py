@@ -372,7 +372,8 @@ _MCP_INSTRUCTIONS = (
         "@sec:/@eq:/@fig:/@code:/@box:/@tab:/@cite: als normaler Fließtext "
         "(NUR tatsächlich vorhandene Labels — Inhalte vorher lesen, NIEMALS "
         "in Backticks) sowie Aufgaben aus Skript/Folien per @task:243 "
-        "(Aufgaben-ID OHNE Klammern; IDs: course_overview). "
+        "(Aufgaben-ID OHNE Klammern; IDs: course_overview; als EIGENE Zeile — "
+        "MC-Aufgaben interaktiv per @task_mc:243). "
         "Vor JEDEM Edit wird "
         "automatisch eine Version des alten Zustands angelegt — Historie: "
         "list_versions, Rückgängig: restore_version. Bevor du Inhalte anlegst"
@@ -2336,7 +2337,8 @@ async def create_chapter(
     (markdown_manual("script")). Querverweise einbauen, wo sinnvoll:
     @sec:/@eq:/@fig:/… auf bestehende Labels (vorher z. B. per
     read_script_section lesen) und passende Übungsaufgaben per @task:243
-    (Aufgaben-ID ohne Klammern; IDs: course_overview). summary = Kurzfassung
+    bzw. MC-Aufgaben interaktiv per @task_mc:243 (je eigene Zeile;
+    Aufgaben-ID ohne Klammern; IDs: course_overview). summary = Kurzfassung
     (optional, intern —
     NICHT für Studenten sichtbar). is_visible = für Studenten sichtbar
     (Default: False = Entwurf; erst bei fertigen Inhalt auf True setzen).
@@ -2393,7 +2395,8 @@ async def create_slide_deck(
     "---" (Syntax: markdown_manual("slides")); der Inhalt wird strikt
     validiert. Querverweise einbauen, wo sinnvoll: @sec:/@eq:/@fig:/… auf
     das Skript (bestehende Labels) und passende Übungsaufgaben per
-    @task:243 (Aufgaben-ID ohne Klammern; IDs: course_overview). summary /
+    @task:243 bzw. MC-Aufgaben interaktiv per @task_mc:243 (je eigene
+    Zeile; Aufgaben-ID ohne Klammern; IDs: course_overview). summary /
     is_visible wie bei
     create_chapter. version_label: optionales kurzes Label für die
     Initial-Version (Default „Erstellt")."""

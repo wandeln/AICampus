@@ -379,6 +379,7 @@ const TA_REF_TYPES = [
   { label: "box", detail: "Box (Satz, Definition, …)" },
   { label: "code", detail: "Code-Block" },
   { label: "task", detail: "Aufgabe" },
+  { label: "task_mc", detail: "MC-Aufgabe interaktiv (eigene Zeile)" },
   { label: "cite", detail: "Zitation [N]" },
   { label: "citet", detail: "Zitation „Autor (Jahr)“" },
   { label: "citep", detail: "Zitation „(Autor, Jahr)“" },
@@ -476,7 +477,7 @@ const aicampusCompletion = (context) => {
 
   // Stufe 2: "@typ:label-Präfix" (WICHTIG: u-Flag — ohne es degeneriert
   // \p{L} zu einer Literal-Charclass [p{L}] und nichts würde matchen)
-  const ref = /@([\p{L}-]+):([\p{L}0-9_.-]*)$/u.exec(before);
+  const ref = /@([\p{L}_-]+):([\p{L}0-9_.-]*)$/u.exec(before);
   if (ref) {
     const type = ref[1], prefix = ref[2];
     let options;
@@ -486,11 +487,11 @@ const aicampusCompletion = (context) => {
         .map(t => ({ label: t, type: "keyword", detail: "Box-Typ" }));
     } else if (type === "startcolumn" || type === "nextcolumn") {
       options = []; // numerische Spalten-Indizes — kein Completion
-    } else if (type === "task") {
+    } else if (type === "task" || type === "task_mc") {
       // @task:{id} → Kurs-Aufgaben (Titel aus dem script-refmap)
       const tasks = _courseRefData ? _courseRefData.tasks : {};
       options = Object.values(tasks)
-        .filter(t => String(t.id).startsWith(prefix))
+        .filter(t => String(t.id).startsWith(prefix) && (type === "task" || t.taskType === "mc"))
         .map(t => ({ label: String(t.id), type: "reference", detail: t.title || "" }));
     } else if (type === "cite" || type === "citet" || type === "citep") {
       // @cite{,t,p}:{key} → BibTeX-Keys der Kurs-Quellen
@@ -527,7 +528,7 @@ const aicampusCompletion = (context) => {
 
   // Stufe 1: "@Wort-Präfix". Vor dem @ darf keine Alphanumerik stehen,
   // sonst ist es wahrscheinlich eine E-Mail-Adresse, keine AICampus-Syntax.
-  const word = /(^|[^A-Za-z0-9])@([\p{L}-]*)$/u.exec(before);
+  const word = /(^|[^A-Za-z0-9])@([\p{L}_-]*)$/u.exec(before);
   if (word) {
     const prefix = word[2];
     const options = []
@@ -538,7 +539,7 @@ const aicampusCompletion = (context) => {
     return {
       from: context.pos - prefix.length,
       options,
-      validFor: /^[\p{L}-]*$/u,
+      validFor: /^[\p{L}_-]*$/u,
     };
   }
   return null;

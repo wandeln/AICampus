@@ -42,7 +42,7 @@ from services.compute_client import (
 from services.grading_service import GradingService
 from services.import_service import spawn_job
 from services.timeutil import deadline_expired, deadline_iso, parse_deadline, utc_iso
-from services.mc_service import McValidationError, grade_mc, mc_report_summary, parse_mc_data
+from services.mc_service import McValidationError, grade_mc, mc_report_summary, parse_mc_data, student_view
 from services.llm_service import LLMService
 from services.llm_context import student_course_context
 from services.settings_resolver import get_effective_llm_config
@@ -128,6 +128,74 @@ async def get_task_detail(
         result["upload_template"] = task.upload_template
         result["has_upload_template"] = (
             upload_service.task_upload_file(task.id, task.upload_template) is not None)
+    return result
+
+
+@router.get("/tasks/{task_id}/mc-inline")
+async def get_task_mc_inline(
+    task_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Daten für das @task_mc:-Widget in Skript/Folien.
+
+    Student: sanitisierte Fragen (geshuffelt, ohne Correct-Flags) + eigenes
+    letztes Ergebnis. Tutor/Prof/Admin: Fragen in Originalreihenfolge mit
+    Correct-Flags (Indizes passen zu live-mc-stats) — Einreichen ist dann aus.
+    """
+    task = session.get(Task, task_id)
+    if not task or task.task_type != TaskType.MC:
+        raise HTTPException(404, "Multiple-Choice-Aufgabe nicht gefunden.")
+    membership = session.exec(
+        select(UserCourse)
+        .where(UserCourse.user_id == user.id)
+        .where(UserCourse.course_id == task.course_id)
+    ).first()
+    is_tutor = user.role == GlobalUserRole.ADMIN or (
+        membership is not None
+        and membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR))
+    if not is_tutor and (membership is None or not task.is_visible):
+        raise HTTPException(404, "Aufgabe nicht gefunden oder noch nicht freigeschaltet.")
+    try:
+        mc = parse_mc_data(task.mc_data)
+    except McValidationError:
+        raise HTTPException(400, "Diese Multiple-Choice-Aufgabe ist noch nicht vollständig konfiguriert.")
+
+    result: dict = {
+        "id": task.id,
+        "course_id": task.course_id,
+        "title": task.title,
+        "description": task.description or "",
+        "max_points": task.max_points,
+        "is_tutor": is_tutor,
+    }
+    if is_tutor:
+        result["questions"] = [
+            {"question": q["question"], "points": q["points"], "multi_select": q["multi_select"],
+             "options": [{"text": o["text"], "correct": o["correct"]} for o in q["options"]]}
+            for q in mc["questions"]
+        ]
+        return result
+
+    subs = session.exec(
+        select(Submission)
+        .where(Submission.task_id == task.id)
+        .where(Submission.student_id == user.id)
+        .order_by(Submission.submitted_at.desc())  # type: ignore[attr-defined]
+    ).all()
+    last_result = None
+    if subs and subs[0].mc_result:
+        try:
+            last_result = json.loads(subs[0].mc_result)
+        except ValueError:
+            last_result = None
+    result.update({
+        "questions": student_view(mc, task_id=task.id, user_id=user.id)["questions"],
+        "attempts_used": len(subs),
+        "max_attempts": task.max_attempts,
+        "deadline_expired": deadline_expired(task.deadline),
+        "last_result": last_result,
+    })
     return result
 
 

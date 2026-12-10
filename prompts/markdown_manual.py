@@ -77,7 +77,12 @@ MARKDOWN_MANUAL = """\
   @fig:label / @eq:label / @code:label / @box:label / @tab:label / @sec:label
   → werden durch klickbare Referenzen ersetzt („Abb. N“ / „Gl. N“ / „Code N“ / „Satz N“ / „Tab. N“ / „Abs. N.M“).
   Richtig: „wie in @eq:shannon gezeigt“ — Falsch: „wie in `@eq:shannon` gezeigt“.
-  @task:ID (z. B. @task:243, ID aus der Aufgaben-Liste) rendert eine Aufgaben-Box.
+  Aufgaben (ID aus der Aufgaben-Liste) IMMER als EIGENE ZEILE (eigener Absatz), NIE mitten im Satz —
+  beide rendern eine Box über die volle Breite:
+  @task:ID (z. B. @task:243) → Aufgaben-Box (Titel als Link, Punkte, Typ; Studierende: eigener Fortschritt).
+  @task_mc:ID → interaktive Multiple-Choice-Aufgabe direkt im Text/auf der Folie (nur MC-Aufgaben):
+  eine Frage pro Ansicht, seitlich blätterbar, Einreichen + Ergebnis direkt dort; Tutoren/Profs sehen
+  dort die Live-Antwortverteilung. Passt gut auf eine eigene Folie (Abstimmung in der Vorlesung).
   @-Referenzen IMMER mit dem TATSÄCHLICHEN Label bzw. der TATSÄCHLICHEN ID und OHNE geschweifte
   Klammern schreiben: @task:243 NICHT @task:{243}, @cite:shannon1948 NICHT @cite:{key} —
   geschweifte Klammern gehören NUR zu den Label-Markern ({#fig:label}, {#eq:label}, …), nie zu @-Referenzen.
@@ -224,7 +229,7 @@ Jedes Edit-Objekt enthält einen Schlüssel "op" mit genau einem dieser Werte:
 Regeln für "content_edits":
 - Verwende NUR Headings und Snippets, die im bestehenden Inhalt tatsächlich vorhanden sind — erfinde keine.
 - Jedes "heading" bzw. "old" muss im Inhalt EXAKT EINMAL vorkommen (eindeutig); die Edits dürfen sich nicht überschneiden.
-- Bewahre vorhandene fig/eq/code/box/tab-Labels und @fig:/@eq:/@code:/@box:/@tab:/@task:-Referenzen bei, sofern die Anweisung nichts anderes verlangt.
+- Bewahre vorhandene fig/eq/code/box/tab-Labels und @fig:/@eq:/@code:/@box:/@tab:/@task:/@task_mc:-Referenzen bei, sofern die Anweisung nichts anderes verlangt.
 - Betrifft die Änderung einen Großteil des Kapitels, nutze STATTDESSEN "content" (Volltext).
 """
 

@@ -226,8 +226,8 @@ def _embedding_targets(session: Session, course_id: int, entity_type: str,
                        entity_id: int) -> tuple[list[tuple[str, int]], str | None]:
     """Inhalte, die das geänderte Element einbetten (+ Medien-Dateiname)."""
     from services import media_service
-    if entity_type == "task":       # @task:-Box (Titel/Punkte/Sichtbarkeit)
-        pat = re.compile(rf"@task:{int(entity_id)}(?!\d)")
+    if entity_type == "task":       # @task:-Box / @task_mc:-Widget (Titel/Punkte/Fragen/Sichtbarkeit)
+        pat = re.compile(rf"@task(?:_mc)?:{int(entity_id)}(?!\d)")
         return media_service.referencing_entities(session, course_id, pat, with_tasks=False), None
     if entity_type == "reference":  # Zitations-Nummern hängen an der Reihenfolge → alle Inhalte mit @cite…
         return media_service.referencing_entities(session, course_id, "@cite", with_tasks=False), None

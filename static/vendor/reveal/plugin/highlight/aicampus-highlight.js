@@ -59,13 +59,18 @@ const AicampusHighlight = {
 			return;
 		}
 
+		// Code im @task_mc:-Widget (static/js/task-mc.js) rendert der Markdown-
+		// Renderer bereits fertig (inkl. Zeilennummern) — nicht erneut anfassen,
+		// sonst geht die Nummern-Tabelle verloren (Code landet in einer Zeile).
+		const notTaskMc = block => !block.closest( '.aicampus-taskmc' );
+
 		// Read the plugin config options and provide fallbacks
 		let config = reveal.getConfig().highlight || {};
 
 		config.highlightOnLoad = typeof config.highlightOnLoad === 'boolean' ? config.highlightOnLoad : true;
 		config.escapeHTML = typeof config.escapeHTML === 'boolean' ? config.escapeHTML : true;
 
-		Array.from( reveal.getRevealElement().querySelectorAll( 'pre code' ) ).forEach( block => {
+		Array.from( reveal.getRevealElement().querySelectorAll( 'pre code' ) ).filter( notTaskMc ).forEach( block => {
 
 			block.parentNode.classList.add('code-wrapper');
 
@@ -93,7 +98,7 @@ const AicampusHighlight = {
 
 		// Run initial highlighting for all code
 		if( config.highlightOnLoad ) {
-			Array.from( reveal.getRevealElement().querySelectorAll( 'pre code' ) ).forEach( block => {
+			Array.from( reveal.getRevealElement().querySelectorAll( 'pre code' ) ).filter( notTaskMc ).forEach( block => {
 				AicampusHighlight.highlightBlock( block );
 			} );
 		}
