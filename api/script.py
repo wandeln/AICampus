@@ -486,6 +486,7 @@ async def script_refmap(
             "attemptsUsed": attempts_used,
             "maxAttempts": task.max_attempts,
             "deadline": task.deadline,
+            "visible": task.is_visible,  # Tutor/Prof: Auge zum Freischalten an der Box
         }
         if is_tutor or task.is_visible:
             tasks_map[str(task.id)] = entry

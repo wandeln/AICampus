@@ -653,6 +653,23 @@
   margin-right: 0.4em;
 }
 
+/* Tutor/Prof: Aufgabe für Studierende versteckt → geschlossenes Auge als
+   Button vor dem (ausgegrauten) Titel; Klick schaltet frei. */
+.aicampus-task-unhide {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 0.4em;
+  padding: 0.15em;
+  border: 0;
+  border-radius: 0.3em;
+  background: none;
+  color: #9ca3af;
+  cursor: pointer;
+}
+.aicampus-task-unhide:hover { color: #2563eb; background: #dbeafe; }
+.aicampus-task-unhide .aicampus-xref-locked-eye { margin: 0; width: 1em; height: 1em; }
+:is(.aicampus-taskbox-hidden, .tmc-hidden) :is(.aicampus-xref, .tmc-title) { color: #9ca3af !important; }  /* !important: Slide-Link-Farbe */
+
 /* Aufgaben-Boxen: @task:{id}-Referenzen in Skript & Aufgabenstellung */
 .aicampus-taskbox {
   display: flex;
@@ -681,9 +698,15 @@
   border-left: 4px solid #10b981;
   border-radius: 0.75em;
   padding: 0.8em 1.1em;
-  margin: 1.25em 0;
   text-align: left;
 }
+/* Wrapper = Grid: sichtbare Box + unsichtbare Kopie mit allen Fragen
+   (.tmc-sizer, task-mc.js) im selben Feld → Höhe der höchsten Frage
+   reserviert, die Box selbst ist nur so hoch wie die aktuelle Frage. */
+.aicampus-taskmc:has(> .tmc) { display: grid; margin: 1.25em 0; }
+.aicampus-taskmc > .tmc { grid-area: 1 / 1; align-self: start; }
+.tmc-sizer { visibility: hidden; pointer-events: none; }
+.tmc-sizer .tmc-pane { display: block; }
 .tmc-head, .tmc-foot { display: flex; align-items: center; gap: 0.6em; flex-wrap: wrap; }
 .tmc-title { font-weight: 600; }
 .tmc-meta, .tmc-info, .tmc-qhead { font-size: 0.8em; color: #6b7280; }
@@ -691,10 +714,10 @@
 .tmc-good { color: #16a34a; }
 .tmc-desc { margin-top: 0.5em; padding-bottom: 0.5em; border-bottom: 1px solid #e5e7eb; }
 .tmc-qs { display: grid; margin: 0.6em 0; }
-.tmc-pane { grid-area: 1 / 1; visibility: hidden; }
-.tmc-pane.tmc-on { visibility: visible; }
+.tmc-pane { grid-area: 1 / 1; display: none; }
+.tmc-pane.tmc-on { display: block; }
 .tmc-qtext { margin: 0.2em 0 0.5em; }
-.tmc-opts { display: flex; flex-direction: column; gap: 0.35em; }
+.tmc-opts { display: flex; flex-direction: column; gap: 0.25em; }
 /* Abstände im Widget kompakter als im Fließtext: Absätze 0.4em, Code-Boxen
    (pre/Figure) 0.6em; am Rand der Aufgabenstellung/Frage 0, Optionen ganz ohne. */
 :is(.tmc-desc, .tmc-qtext) .markdown-preview > * { margin: 0.4em 0 !important; }
@@ -702,11 +725,15 @@
 :is(.tmc-desc, .tmc-qtext) .markdown-preview > :first-child { margin-top: 0 !important; }
 :is(.tmc-desc, .tmc-qtext) .markdown-preview > :last-child { margin-bottom: 0 !important; }
 .tmc-opt .markdown-preview > * { margin: 0 !important; }
+.tmc-opt .markdown-preview { line-height: 1.3 !important; }
 .tmc-opt {
   display: flex; align-items: center; gap: 0.6em; flex-wrap: wrap;
   border: 1px solid #e5e7eb; border-radius: 0.5em; background: #fff;
-  padding: 0.35em 0.7em;
+  padding: 0.2em 0.6em;
 }
+/* Folien: Widget etwas kleiner als Fließtext (Quiz-Folien laufen sonst
+   schon bei Minimal-Skala des Auto-Fits über) */
+:is(.reveal .slides, .slides-canvas) .tmc { font-size: 0.85em; }
 .tmc-opt input { width: 1em; height: 1em; flex-shrink: 0; }
 .tmc-choice { cursor: pointer; }
 .tmc-choice:hover { background: #f9fafb; }

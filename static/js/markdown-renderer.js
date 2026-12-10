@@ -494,6 +494,13 @@ function xrefLockedText(kind, h) {
   return kind === 'fig' ? 'Abb.' : kind === 'eq' ? 'Gl.' : kind === 'code' ? 'Code' : kind === 'tab' ? 'Tab.' : 'Abs.';
 }
 
+// Tutor/Prof: Aufgabe für Studierende noch versteckt → geschlossenes Auge
+// als Button (Klick schaltet frei, Handler s. _bindTaskUnhide).
+function taskUnhideBtn(taskId) {
+  return `<button type="button" class="aicampus-task-unhide" data-task-id="${taskId}"` +
+    ` title="Für Studierende noch nicht sichtbar — klicken zum Freischalten">${XREF_LOCKED_EYE}</button>`;
+}
+
 // @task:{id}-Karte (Student): Layout analog zur Aufgabenübersicht (Punkte,
 // Medaille, Versuche, Deadline). locked = Aufgabe existiert, ist aber für
 // diese Rolle NICHT freigeschaltet (script-refmap hiddenTasks): geschlossenes
@@ -2727,9 +2734,11 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const t = refTasks[id];
     if (t && refMap && refMap.mode === 'edit') {
       // PROF/TUTOR/Admin: kompakte Box mit Link zur Aufgabenseite
-      return `<div class="aicampus-taskbox">` +
+      const hidden = t.visible === false;
+      return `<div class="aicampus-taskbox${hidden ? ' aicampus-taskbox-hidden' : ''}">` +
         `<span class="aicampus-taskbox-icon" aria-hidden="true">📝</span>` +
         `<div class="flex-1 min-w-0">` +
+        (hidden ? taskUnhideBtn(t.id) : '') +
         `<a href="/courses/${taskCid}/tasks/${t.id}" class="aicampus-xref font-semibold">${escapeHtml(t.title)}</a>` +
         `<div class="text-sm text-gray-500 mt-0.5">${t.maxPoints} Punkte · ${( { text: '📄 Text-Aufgabe', workspace: '💻 Workspace-Aufgabe', mc: '🎯 Multiple-Choice' } ) [t.taskType] || '📄 Text-Aufgabe'}</div>` +
         (mcHint ? `<div class="text-xs text-amber-700 mt-0.5">⚠️ @task_mc: funktioniert nur mit Multiple-Choice-Aufgaben</div>` : '') +
@@ -4757,6 +4766,44 @@ if (typeof document !== 'undefined' && document.body) {
 } else if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', _bindXrefTip);
 }
+
+// ─── Versteckte Aufgabe freischalten (Auge an @task:/@task_mc:-Boxen) ──
+// Tutor/Prof: Klick → PATCH visibility; alle Boxen dieser Aufgabe auf der
+// Seite sofort lokal umstellen (Live-Update rendert die übrigen Tabs neu).
+function _bindTaskUnhide() {
+  document.addEventListener('click', async (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('.aicampus-task-unhide') : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const id = btn.dataset.taskId;
+    const toast = (m, t) => (window.showToast ? window.showToast(m, t) : alert(m));
+    try {
+      const res = await fetch(`/api/tasks/${id}/visibility`, {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_visible: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Fehler beim Freischalten.');
+      document.querySelectorAll(`.aicampus-task-unhide[data-task-id="${id}"]`).forEach((b) => {
+        const box = b.closest('.aicampus-taskbox-hidden, .tmc-hidden');
+        if (box) box.classList.remove('aicampus-taskbox-hidden', 'tmc-hidden');
+        b.remove();
+      });
+      if (typeof invalidateCourseRefMap === 'function') invalidateCourseRefMap();
+      if (window.aicampusTaskMc) window.aicampusTaskMc.invalidate(id);
+      toast(data.message || 'Aufgabe ist jetzt sichtbar.', 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+      btn.disabled = false;
+    }
+  });
+}
+if (typeof document !== 'undefined') _bindTaskUnhide();
 
 // ─── Quellen-Deep-Links (#ref-{key}) ──────────────────────────────────
 // In-Page-Anker in der Quellenliste scrollen den Eintrag in die

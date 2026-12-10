@@ -170,6 +170,7 @@ async def get_task_mc_inline(
         "is_tutor": is_tutor,
     }
     if is_tutor:
+        result["is_visible"] = task.is_visible
         result["questions"] = [
             {"question": q["question"], "points": q["points"], "multi_select": q["multi_select"],
              "options": [{"text": o["text"], "correct": o["correct"]} for o in q["options"]]}

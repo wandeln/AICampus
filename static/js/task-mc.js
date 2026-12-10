@@ -129,10 +129,12 @@
     }
 
     // Frisches Element je Aufbau → keine gestapelten Listener/Polls
+    const hidden = d.is_tutor && d.is_visible === false;  // Auge → freischalten (markdown-renderer.js)
     const w = document.createElement("div");
-    w.className = "tmc";
+    w.className = "tmc" + (hidden ? " tmc-hidden" : "");
     w.innerHTML =
       `<div class="tmc-head"><span aria-hidden="true">🎯</span>` +
+      (hidden && typeof taskUnhideBtn === "function" ? taskUnhideBtn(d.id) : "") +
       `<a class="tmc-title aicampus-xref" href="/courses/${d.course_id}/tasks/${d.id}">${esc(d.title)}</a>` +
       `<span class="tmc-meta">${meta}</span></div>` +
       (d.description ? `<div class="tmc-desc"></div>` : "") +
@@ -162,7 +164,31 @@
 
     wire(w, el, d, st);
     update(w, d, st);
-    Promise.all(renders).then(() => refit(w));
+    Promise.all(renders).then(() => { if (w.parentElement === el) { sizer(w); refit(w); } });  // nicht, wenn inzwischen neu aufgebaut
+  }
+
+  // Unsichtbare Kopie der Box mit ALLEN Fragen gestapelt, im selben Grid-Feld
+  // wie die Box (CSS .tmc-sizer): reserviert die Höhe der höchsten Frage —
+  // die sichtbare Box ist nur so hoch wie die aktuelle Frage. Echtes Layout
+  // → skaliert mit dem Folien-Auto-Fit und wird von ihm mitgemessen.
+  function sizer(w) {
+    const el = w.parentElement;
+    if (!el) return;
+    const c = w.cloneNode(true);
+    c.classList.add("tmc-sizer");
+    c.setAttribute("aria-hidden", "true");
+    c.inert = true;
+    // keine doppelten IDs/Radio-Gruppen (ein geklontes checked-Radio mit
+    // gleichem name würde das Original abwählen), keine doppelten Applets
+    c.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    c.querySelectorAll("input[name]").forEach((n) => n.removeAttribute("name"));
+    c.querySelectorAll("iframe").forEach((f) => {
+      const d = document.createElement("div");
+      d.style.cssText = f.style.cssText;
+      f.replaceWith(d);
+    });
+    el.querySelectorAll(":scope > .tmc-sizer").forEach((n) => n.remove());
+    el.appendChild(c);
   }
 
   // ── Interaktion ────────────────────────────────────────────────────
@@ -211,9 +237,11 @@
 
   // Sichtbare Frage, Punkte, Buttons, (Tutor) Markierungen + Balken
   function update(el, d, st) {
-    const h0 = el.offsetHeight;
+    const outer = el.parentElement || el;  // Wrapper (Höhe = Box mit höchster Frage)
+    const h0 = outer.offsetHeight;
     _update(el, d, st);
-    if (el.offsetHeight !== h0) refit(el);  // z. B. Live-Balken umbrechen Optionen
+    if (!el.classList.contains("tmc-sizer")) sizer(el);  // Kopie aktuell halten (Live-Balken, Auswahl)
+    if (outer.offsetHeight !== h0) refit(el);
   }
 
   function _update(el, d, st) {
