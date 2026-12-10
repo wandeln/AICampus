@@ -1486,11 +1486,6 @@ async def get_course_overview(
 
 # ─── Live-Dashboard (anonymisiert) ────────────────────────────────────────
 
-# k-Anonymität: Matcht der Filter weniger Personen als dieser Schwellwert,
-# würden die Kennzahlen faktisch Einzeldaten einer Person offenlegen →
-# in dem Fall zeigt das Dashboard keine Werte an.
-LIVE_MIN_SAMPLES = 3
-
 LIVE_HIST_BINS = 10
 LIVE_HIST_LABELS = [f"{i * 10}–{i * 10 + 10}" for i in range(LIVE_HIST_BINS - 1)] + ["90–100"]
 
@@ -1527,8 +1522,8 @@ async def get_course_live_stats(
     )
 
     count = len(memberships)
-    if count < LIVE_MIN_SAMPLES:
-        return {"available": False, "count": count, "min_samples": LIVE_MIN_SAMPLES}
+    if count == 0:  # Filter matcht niemanden → keine Kennzahlen (Division durch 0)
+        return {"available": False, "count": 0}
 
     totals = [sum(scores[m.user_id].get(t.id, 0) for t in tasks) for m in memberships]
     passed50 = sum(1 for total in totals if max_total > 0 and total / max_total >= 0.5)
@@ -1616,8 +1611,8 @@ async def get_course_live_mc_stats(
     )
 
     count = len(memberships)
-    if count < LIVE_MIN_SAMPLES:
-        return {"available": False, "count": count, "min_samples": LIVE_MIN_SAMPLES}
+    if count == 0:  # Filter matcht niemanden → keine Kennzahlen (Division durch 0)
+        return {"available": False, "count": 0}
 
     # Letztere Einreichung je Student für diese Aufgabe (aufsteigend
     # sortiert → die jeweils letzte überschreibt die früheren).

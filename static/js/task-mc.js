@@ -116,9 +116,10 @@
     if (d.is_tutor) {
       actions =
         `<span class="tmc-info"></span>` +
+        `<input type="text" class="tmc-btn tmc-group" placeholder="Gruppe, z.B. ÜG-1" value="${esc(st.group || "")}"` +
+        ` title="Live-Statistik nach Gruppe (Annotation) filtern — leer = alle">` +
         `<button type="button" class="tmc-btn tmc-live" title="Antwortverteilung live anzeigen">📊 Live</button>` +
-        `<button type="button" class="tmc-btn tmc-reveal" title="Richtige Antworten dieser Frage zeigen">✓ Auflösen</button>` +
-        `<a class="tmc-btn" href="/courses/${d.course_id}/live/mc?task_id=${d.id}" target="_blank" title="Großes MC-Dashboard">↗</a>`;
+        `<button type="button" class="tmc-btn tmc-reveal" title="Richtige Antworten dieser Frage zeigen">✓ Auflösen</button>`;
     } else if (res) {
       actions = canSubmit ? `<button type="button" class="tmc-btn tmc-primary tmc-retry">🔄 Erneut versuchen</button>` : "";
     } else if (canSubmit) {
@@ -194,6 +195,13 @@
     w.querySelector(".tmc-live")?.addEventListener("click", () => {
       st.live = !st.live; update(w, d, st); if (st.live) poll(w, d, st);
     });
+    let groupTimer;
+    w.querySelector(".tmc-group")?.addEventListener("input", (e) => {
+      clearTimeout(groupTimer);
+      groupTimer = setTimeout(() => {
+        st.group = e.target.value.trim(); st.stats = null; update(w, d, st); loadStats(w, d, st);
+      }, 300);
+    });
     w.querySelector(".tmc-reveal")?.addEventListener("click", () => {
       st.reveal.has(st.qi) ? st.reveal.delete(st.qi) : st.reveal.add(st.qi);
       update(w, d, st);
@@ -226,13 +234,14 @@
     if (!d.is_tutor) return;
 
     el.querySelector(".tmc-live").classList.toggle("tmc-active", st.live);
+    el.classList.toggle("tmc-live-on", st.live);  // Gruppen-Dropdown nur im Live-Modus
     el.querySelector(".tmc-reveal").classList.toggle("tmc-active", st.reveal.has(st.qi));
     const stats = st.live ? st.stats : null;
     if (info) {
       info.textContent = !st.live ? "" : !stats ? "lädt …"
         : stats.error ? stats.error
         : stats.available ? `${stats.submitted}/${stats.count} eingereicht`
-        : `Statistik ab ${stats.min_samples} Teilnehmenden`;
+        : st.group ? "Keine Teilnehmenden in der Gruppe" : "Noch keine Teilnehmenden";
     }
     el.querySelectorAll(".tmc-pane").forEach((pane) => {
       const qi = +pane.dataset.qi;
@@ -262,19 +271,27 @@
     const tick = async () => {
       if (el.isConnected) el._tmcSeen = true;
       if (!st.live || (el._tmcSeen && !el.isConnected)) { el._tmcPoll = null; return; }
-      if (el.isConnected && !document.hidden && el.offsetParent !== null) {
-        try {
-          const r = await fetch(`/api/courses/${d.course_id}/live-mc-stats?task_id=${d.id}`, { credentials: "same-origin" });
-          const j = await r.json().catch(() => ({}));
-          st.stats = r.ok ? j : { error: j.detail || "Statistik nicht verfügbar" };
-        } catch (e) {
-          st.stats = { error: "Statistik nicht verfügbar" };
-        }
-        if (el.isConnected) update(el, d, st);
-      }
+      if (el.isConnected && !document.hidden && el.offsetParent !== null) await loadStats(el, d, st);
       el._tmcPoll = setTimeout(tick, POLL);
     };
     el._tmcPoll = setTimeout(tick, 0);
+  }
+
+  async function loadStats(el, d, st) {
+    const group = st.group || "";
+    const qs = new URLSearchParams({ task_id: d.id });
+    if (group) qs.set("annotation_filter", group);
+    let stats;
+    try {
+      const r = await fetch(`/api/courses/${d.course_id}/live-mc-stats?${qs}`, { credentials: "same-origin" });
+      const j = await r.json().catch(() => ({}));
+      stats = r.ok ? j : { error: j.detail || "Statistik nicht verfügbar" };
+    } catch (e) {
+      stats = { error: "Statistik nicht verfügbar" };
+    }
+    if ((st.group || "") !== group) return;  // Gruppe inzwischen gewechselt → veraltet
+    st.stats = stats;
+    if (el.isConnected) update(el, d, st);
   }
 
   async function submit(el, d, st, btn) {
