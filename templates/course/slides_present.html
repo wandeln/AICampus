@@ -1033,23 +1033,25 @@ function aicampusAskLive() {
 }
 let aicampusLiveAsked = false;
 
-// Einladungslink (Taste I, nur Dozenten): QR + Link für Externe ohne Account, Zugriffsstufe
-// (Dropdown), neuer Link, Zuschauerzahl. Siehe docs/LLM-plans/slide-invite-link-plan.md.
+// Einladungslink (Taste I, nur Dozenten): QR + Link für Externe ohne Account, Erzeugen /
+// Erneuern / Löschen (Mülleimer), Zuschauerzahl. Das Auge-Dropdown ist die Deck-Zugriffsstufe —
+// sie gilt für Studis UND Gäste. Siehe docs/LLM-plans/slide-invite-link-plan.md.
 let aicampusInviteClose = null;
 async function aicampusInvite() {
   if (aicampusInviteClose) return aicampusInviteClose();
   const L = window.aicampusLive;
   const base = `/api/courses/${courseId}/slides/${DECK_ID}/invite`;
-  const api = async (method, body) => {
-    const r = await fetch(base + (method === "POST" ? "/regenerate" : ""), {
-      method, credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body),
-    });
+  const api = async (method) => {
+    const r = await fetch(base, { method, credentials: "same-origin" });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || "Fehler.");
     return d;
   };
   let data;
-  try { data = await api("GET"); } catch (e) { aicampusToast("Einladungslink: " + e.message); return; }
+  try {
+    data = await api("GET");
+    if (!data.url) data = await api("POST");   // noch kein Link → automatisch anlegen
+  } catch (e) { aicampusToast("Einladungslink: " + e.message); return; }
 
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:sans-serif";
@@ -1058,58 +1060,74 @@ async function aicampusInvite() {
   const iconBtn = "border:0;background:none;cursor:pointer;padding:4px;display:inline-flex;color:#9ca3af";
   card.innerHTML = '<div style="display:flex;align-items:center;gap:6px;margin-bottom:12px">'
     + '<div style="font-weight:600;font-size:17px;flex:1">Zuschauer einladen</div>'
-    + `<button type="button" data-deck-access data-kind="invite" data-course="${courseId}" data-deck="${DECK_ID}" data-level="${data.level}" style="${iconBtn}"></button>`
+    + `<button type="button" data-deck-access data-no-reload data-course="${courseId}" data-deck="${DECK_ID}" data-level="${data.access}" style="${iconBtn}"></button>`
     + `<button type="button" id="inv-regen" title="Neuen Link erzeugen (der alte wird ungültig)" style="${iconBtn}">`
-    + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg></button></div>'
-    + '<div id="inv-qr" style="width:100%;aspect-ratio:1;box-sizing:border-box;padding:10px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;display:flex;align-items:center;justify-content:center;text-align:center;color:#6b7280;font-size:14px"></div>'
-    + '<div style="display:flex;gap:6px;margin-top:12px"><input id="inv-url" readonly style="flex:1;min-width:0;font-size:12px;padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;color:#374151">'
+    + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg></button>'
+    + `<button type="button" id="inv-del" title="Link löschen (ungültig, Zuschauer werden getrennt)" style="${iconBtn}">${(window.AICAMPUS_ICONS || {}).trash || "🗑"}</button></div>`
+    + '<div id="inv-qr" style="width:100%;aspect-ratio:1;box-sizing:border-box;padding:10px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;color:#6b7280;font-size:14px"></div>'
+    + '<div id="inv-row" style="display:flex;gap:6px;margin-top:12px"><input id="inv-url" readonly style="flex:1;min-width:0;font-size:12px;padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;color:#374151">'
     + '<button type="button" id="inv-copy" style="padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid #d1d5db;background:#fff">Kopieren</button></div>'
     + '<div id="inv-info" style="font-size:12px;color:#6b7280;margin-top:10px;text-align:center"></div>';
   box.appendChild(card);
   const $ = (id) => card.querySelector(id);
-  const levelBtn = $("[data-deck-access]"), qr = $("#inv-qr"), url = $("#inv-url"), info = $("#inv-info"), regen = $("#inv-regen");
+  const qr = $("#inv-qr"), url = $("#inv-url"), row = $("#inv-row"), info = $("#inv-info"), regen = $("#inv-regen"), del = $("#inv-del");
 
-  const renderGuests = () => {
+  const renderInfo = () => {
     const n = L.guests || 0;
-    info.textContent = armed ? "Nochmal klicken: der alte Link wird ungültig"
-      : data.level === "off" ? "" : n === 1 ? "1 Zuschauer verbunden" : `${n} Zuschauer verbunden`;
-    info.style.color = armed ? "#dc2626" : "#6b7280";
+    let text = "", color = "#6b7280";
+    if (data.url && data.access === "hidden") [text, color] = ["Deck ist versteckt – mit dem Link kann niemand beitreten", "#b45309"];
+    else if (data.url) text = n === 1 ? "1 Zuschauer verbunden" : `${n} Zuschauer verbunden`;
+    info.textContent = text;
+    info.style.color = color;
+    if (data.url && data.access === "hidden") {   // geschlossenes Auge davor (Pfade: partials/icons.html)
+      info.insertAdjacentHTML("afterbegin", '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
+        + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-2px;margin-right:4px">'
+        + ((window.AICAMPUS_ICONS || {}).eyeOff || "") + "</svg>");
+    }
   };
   const render = () => {
-    url.value = data.url;
+    const has = !!data.url;
+    url.style.opacity = qr.style.opacity = "1";   // Ausgrauen (verstecktes Deck) nur beim QR-Code, nie beim Button
+    regen.style.display = del.style.display = has ? "inline-flex" : "none";
+    row.style.display = has ? "flex" : "none";   // "" würde das Inline-display:flex löschen
     qr.innerHTML = "";
-    if (data.level === "off") qr.textContent = "Link ungültig – niemand kann beitreten";
-    else if (window.QRCode) {   // volle Breite des Popups (340 − 2·10 Padding − 2 Rand); bei schmalen Screens skaliert die Grafik mit
-      new QRCode(qr, { text: data.url, width: 318, height: 318, correctLevel: QRCode.CorrectLevel.M });
-      qr.querySelectorAll("img,canvas").forEach((el) => { el.style.maxWidth = "100%"; el.style.height = "auto"; });
+    if (!has) {
+      qr.innerHTML = '<div>Es gibt noch keinen Einladungslink.</div>'
+        + '<button type="button" id="inv-create" style="padding:8px 16px;border-radius:8px;font-size:14px;cursor:pointer;border:0;background:#2563eb;color:#fff">Einladungslink erstellen</button>';
+      $("#inv-create").addEventListener("click", async () => {
+        try { data = await api("POST"); render(); } catch (e) { aicampusToast("Fehler: " + e.message); }
+      });
+    } else {
+      url.value = data.url;
+      if (window.QRCode) {   // volle Breite des Popups (340 − 2·10 Padding − 2 Rand); bei schmalen Screens skaliert die Grafik mit
+        new QRCode(qr, { text: data.url, width: 318, height: 318, correctLevel: QRCode.CorrectLevel.M });
+        qr.querySelectorAll("img,canvas").forEach((el) => { el.style.maxWidth = "100%"; el.style.height = "auto"; });
+      }
+      url.style.opacity = qr.style.opacity = data.access === "hidden" ? ".4" : "1";
     }
-    url.style.opacity = qr.style.opacity = data.level === "off" ? ".4" : "1";
-    renderGuests();
+    renderInfo();
   };
-  let armed = false, armTimer = null;
   L.guests = data.guests || L.guests || 0;
   render();
   aicampusDeckAccess.init(card);
-  levelBtn.addEventListener("access-change", (e) => { data.level = e.detail.level; data.url = e.detail.data.url || data.url; render(); });
-  regen.addEventListener("click", async () => {
-    if (!armed) {
-      armed = true;
-      regen.style.color = "#dc2626";
-      armTimer = setTimeout(() => { armed = false; regen.style.color = ""; renderGuests(); }, 3000);
-      return renderGuests();
-    }
-    clearTimeout(armTimer);
-    armed = false;
-    regen.style.color = "";
-    try { data = await api("POST"); render(); aicampusToast("Neuer Link erzeugt"); } catch (e) { aicampusToast("Fehler: " + e.message); }
-  });
+  $("[data-deck-access]").addEventListener("access-change", (e) => { data.access = e.detail.level; render(); });
+  const confirmRun = async (question, method, done) => {
+    if (!confirm(question)) return;
+    try { data = await api(method); render(); aicampusToast(done); } catch (e) { aicampusToast("Fehler: " + e.message); }
+  };
+  regen.addEventListener("click", () => confirmRun(
+    "Neuen Einladungslink erzeugen?\n\nDer alte Link wird sofort ungültig, verbundene Zuschauer werden getrennt.",
+    "POST", "Neuer Link erzeugt"));
+  del.addEventListener("click", () => confirmRun(
+    "Einladungslink löschen?\n\nDer Link wird sofort ungültig, verbundene Zuschauer werden getrennt.",
+    "DELETE", "Link gelöscht"));
   $("#inv-copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(data.url); }
     catch { url.select(); document.execCommand("copy"); }
     aicampusToast("Link kopiert");
   });
   url.addEventListener("focus", () => url.select());
-  const onGuests = () => { if (box.isConnected && !armed) renderGuests(); };
+  const onGuests = () => { if (box.isConnected) renderInfo(); };
   L.on("guests", onGuests);
 
   // Esc / I / Klick daneben schließt; übrige Tasten erreichen Reveal nicht (kein Blättern hinter dem Popup)
@@ -1121,7 +1139,6 @@ async function aicampusInvite() {
   };
   aicampusInviteClose = () => {
     document.removeEventListener("keydown", onKey, true);
-    clearTimeout(armTimer);
     box.remove();
     aicampusInviteClose = null;
   };
@@ -1152,7 +1169,7 @@ function aicampusGuestBind() {
     o.firstChild.firstChild.textContent = code === 4429 ? "Zu viele Zuschauer" : "Einladungslink nicht mehr gültig";
     o.firstChild.lastChild.textContent = code === 4429
       ? "Für diese Präsentation sind gerade zu viele Zuschauer verbunden. Bitte versuche es später erneut."
-      : "Der Link wurde deaktiviert oder erneuert. Bitte frag die vortragende Person nach dem aktuellen Link.";
+      : "Der Link wurde gelöscht oder erneuert, oder das Deck ist nicht mehr freigegeben. Bitte frag die vortragende Person nach dem aktuellen Link.";
     document.body.appendChild(o);
   });
 }

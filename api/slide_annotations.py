@@ -6,8 +6,9 @@ Live-Notizen für Slide-Decks (Stift, Whiteboard, Laser).
 - GET /api/courses/{c}/slides/{d}/annotations/slide  eine Folie (Tutor; Student nur wenn freigegeben)
 - GET /api/courses/{c}/slides/{d}/annotations/state  {shared}
 - PUT /api/courses/{c}/slides/{d}/access             Zugriffsstufe hidden|visible|notes (Tutor)
-- GET/PUT /api/courses/{c}/slides/{d}/invite         Einladungslink (Taste I): url + level off|slides|notes (Tutor)
-- POST /api/courses/{c}/slides/{d}/invite/regenerate neuer Link, alter ungültig (Tutor)
+- GET/POST/DELETE /api/courses/{c}/slides/{d}/invite  Einladungslink (Taste I): lesen / erzeugen bzw.
+                                                     erneuern (alter ungültig) / löschen (Tutor).
+                                                     Gäste haben die Rechte der Studis (Deck-Zugriffsstufe).
 
 Persistenz/Abgleich: services/slide_index_service.py, Raum: services/slide_live.py.
 Siehe docs/LLM-plans/slide-annotations-live-share.md.
@@ -59,10 +60,10 @@ def _access(session: Session, user: User, course_id: int, deck_id: int) -> tuple
 # ─── REST ───────────────────────────────────────────────────────────
 
 def _notes_access(request: Request, session: Session, user: Optional[User], course_id: int, deck_id: int):
-    """(is_tutor, shared): Mitglieder wie bisher; Gäste nur mit Link-Level „notes“."""
+    """(is_tutor, shared): Gäste wie Studierende (Notizen nur, wenn freigegeben)."""
     guest = invites.guest_for(request, session, user, course_id, deck_id)
     if guest:
-        return False, guest.level == "notes"
+        return False, svc.is_shared(session, deck_id)
     _deck, is_tutor = _access(session, user, course_id, deck_id)
     return is_tutor, svc.is_shared(session, deck_id)
 
@@ -110,6 +111,8 @@ async def put_access(course_id: int, deck_id: int, body: dict, session: Session 
     shared = level == "notes"
     svc.set_shared(session, deck_id, shared, user.id)
     _apply_share(deck_id, shared)
+    if level == "hidden" and (room := live.room_if_exists(deck_id)):
+        live.close_guests(room)   # Gäste dürfen nie mehr als Studierende
     return {"level": level}
 
 
@@ -119,54 +122,54 @@ def _apply_share(deck_id: int, shared: bool) -> None:
         return
     room.shared = shared
     for c in list(room.conns):
-        if not c.guest:     # Gäste folgen dem Link-Level (apply_invite)
-            live.enqueue(c, {"type": "share", "shared": shared})
+        live.enqueue(c, {"type": "share", "shared": shared})   # Studis + Gäste
 
 
 # ─── Einladungslink (Taste I) ───────────────────────────────────────
 
-def _invite_out(request: Request, inv) -> dict:
+def _invite_out(request: Request, session: Session, deck: CourseMaterial) -> dict:
+    """url (None = kein Link), Deck-Zugriffsstufe (gilt für Studis UND Gäste), Zuschauerzahl."""
+    inv = invites.get(session, deck.id)
     scheme = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
     scheme = scheme if scheme in ("http", "https") else request.url.scheme
-    room = live.room_if_exists(inv.deck_id)
-    return {"url": f"{scheme}://{request.url.netloc}/i/{inv.token}", "level": inv.level,
+    room = live.room_if_exists(deck.id)
+    access = "hidden" if not deck.is_visible else ("notes" if svc.is_shared(session, deck.id) else "visible")
+    return {"url": f"{scheme}://{request.url.netloc}/i/{inv.token}" if inv else None, "access": access,
             "guests": live.guest_count(room) if room else 0}
 
 
-def _tutor_deck(session: Session, user: User, course_id: int, deck_id: int) -> None:
-    _deck, is_tutor = _access(session, user, course_id, deck_id)
+def _tutor_deck(session: Session, user: User, course_id: int, deck_id: int) -> CourseMaterial:
+    deck, is_tutor = _access(session, user, course_id, deck_id)
     if not is_tutor:
         raise HTTPException(403, "Nur für Tutoren.")
+    return deck
 
 
 @router.get("/api/courses/{course_id}/slides/{deck_id}/invite")
 def get_invite(course_id: int, deck_id: int, request: Request, session: Session = Depends(get_session),
                user: User = Depends(get_current_user)):
-    _tutor_deck(session, user, course_id, deck_id)
-    return _invite_out(request, invites.get_or_create(session, deck_id, user.id))
+    return _invite_out(request, session, _tutor_deck(session, user, course_id, deck_id))
 
 
-@router.put("/api/courses/{course_id}/slides/{deck_id}/invite")
-async def put_invite(course_id: int, deck_id: int, body: dict, request: Request, session: Session = Depends(get_session),
-                     user: User = Depends(get_current_user)):
-    _tutor_deck(session, user, course_id, deck_id)
-    level = body.get("level")
-    if level not in invites.LEVELS:
-        raise HTTPException(400, "Ungültige Stufe.")
-    inv = invites.set_level(session, deck_id, level, user.id)
+@router.post("/api/courses/{course_id}/slides/{deck_id}/invite")
+async def create_invite(course_id: int, deck_id: int, request: Request, session: Session = Depends(get_session),
+                        user: User = Depends(get_current_user)):
+    """Link erzeugen bzw. erneuern (alter Link sofort ungültig, Gäste werden getrennt)."""
+    deck = _tutor_deck(session, user, course_id, deck_id)
+    invites.create_or_regenerate(session, deck_id, user.id)
     if room := live.room_if_exists(deck_id):
-        live.apply_invite(room, level)
-    return _invite_out(request, inv)
+        live.close_guests(room)
+    return _invite_out(request, session, deck)
 
 
-@router.post("/api/courses/{course_id}/slides/{deck_id}/invite/regenerate")
-async def regenerate_invite(course_id: int, deck_id: int, request: Request, session: Session = Depends(get_session),
-                            user: User = Depends(get_current_user)):
-    _tutor_deck(session, user, course_id, deck_id)
-    inv = invites.regenerate(session, deck_id, user.id)
+@router.delete("/api/courses/{course_id}/slides/{deck_id}/invite")
+async def delete_invite(course_id: int, deck_id: int, request: Request, session: Session = Depends(get_session),
+                        user: User = Depends(get_current_user)):
+    deck = _tutor_deck(session, user, course_id, deck_id)
+    invites.delete(session, deck_id)
     if room := live.room_if_exists(deck_id):
-        live.apply_invite(room, inv.level, close_all=True)
-    return _invite_out(request, inv)
+        live.close_guests(room)
+    return _invite_out(request, session, deck)
 
 
 # ─── WebSocket ──────────────────────────────────────────────────────
@@ -215,7 +218,7 @@ async def live_ws(ws: WebSocket, course_id: int, deck_id: int) -> None:
     if guest and sum(1 for c in room.conns if c.guest) >= MAX_GUESTS:
         await ws.close(code=4429)
         return
-    conn = live.Conn(ws, user_id, name, is_tutor, guest=bool(guest), notes=bool(guest and guest.level == "notes"),
+    conn = live.Conn(ws, user_id, name, is_tutor, guest=bool(guest),
                      invited=not is_tutor and ws.query_params.get("invited") == "1")   # Studi über Einladungslink
     live.join(room, conn)
     try:

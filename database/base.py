@@ -7,7 +7,7 @@ Supports both SQLite (dev) and PostgreSQL (production).
 
 import re
 
-from sqlalchemy import event
+from sqlalchemy import event, inspect
 from sqlalchemy.pool import NullPool
 from sqlmodel import SQLModel, create_engine, Session
 from config import DATABASE_URL
@@ -289,6 +289,9 @@ def migrate_schema():
         # is_public (Pfad-Konvention) abgelöst durch explizite access-Klassen;
         # Migration: scripts/migrate_workspace_access.py (einmalig).
         "task_workspace_files": ["is_public"],
+        # Einladungslink (2026-12): Gast-Rechte = Studi-Rechte (Deck-Zugriffsstufe);
+        # Link aus = Zeile löschen (Links mit level 'off' werden vorher gelöscht).
+        "slide_invites": ["level"],
     }
     # Spalten-Umbenennungen (idempotent): Tabelle -> {alter Name: neuer Name}
     column_renames = {
@@ -359,6 +362,8 @@ def migrate_schema():
                         f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {col_type}"
                     )
 
+        _migrate_slide_invites_off(conn)
+
         for table, dropped in column_drops.items():
             if is_sqlite:
                 rows = conn.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()
@@ -411,6 +416,14 @@ _MCP_CAN_WRITE_SQL = (
     " OR EXISTS (SELECT 1 FROM user_courses uc WHERE uc.user_id = {uid}"
     " AND uc.course_id = {tbl}.course_id AND uc.role_in_course IN ('PROF', 'TUTOR')))"
 )
+
+
+def _migrate_slide_invites_off(conn) -> None:
+    """Einmalig vor dem Drop von slide_invites.level: Links mit level 'off'
+    waren ungültig → löschen (ohne level-Spalte gälten sie sonst als aktiv)."""
+    cols = {c["name"] for c in inspect(conn).get_columns("slide_invites")} if inspect(conn).has_table("slide_invites") else set()
+    if "level" in cols:
+        conn.exec_driver_sql("DELETE FROM slide_invites WHERE level = 'off'")
 
 
 def _migrate_mcp_course_access(conn) -> None:

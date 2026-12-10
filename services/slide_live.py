@@ -32,7 +32,7 @@ PING_SECONDS = 25         # hält Proxy-Idle-Timeouts offen
 class Conn:
     _next_id = 0
 
-    def __init__(self, ws: WebSocket, user_id: int, name: str, tutor: bool, guest: bool = False, notes: bool = False,
+    def __init__(self, ws: WebSocket, user_id: int, name: str, tutor: bool, guest: bool = False,
                  invited: bool = False):
         Conn._next_id += 1
         self.id = Conn._next_id
@@ -41,7 +41,6 @@ class Conn:
         self.name = name
         self.tutor = tutor
         self.guest = guest                   # Gast mit Einladungslink (kein Account, read-only)
-        self.notes = notes                   # Gast: Notizen freigegeben (Link-Level „notes“)
         self.viewer = guest or invited       # zählt als Zuschauer (Gast oder Studi über Einladungslink)
         self.q: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_MAX)
         self.pres: Optional[dict] = None     # {slide, f, mode, board, active, ts}
@@ -70,7 +69,7 @@ class Room:
         self.redo: dict = {}                 # gemeinsamer Redo-Puffer je Zeile (flüchtig)
 
     def visible_to(self, c: Conn, force: bool = False) -> bool:
-        return force or c.tutor or (c.notes if c.guest else self.shared)
+        return force or c.tutor or self.shared   # Gäste wie Studierende
 
 
 _rooms: dict[int, Room] = {}
@@ -191,16 +190,11 @@ def notify_content(deck_id: int, payload: dict) -> None:
     loop.call_soon_threadsafe(send)
 
 
-def apply_invite(room: Room, level: str, close_all: bool = False) -> None:
-    """Link-Level geändert bzw. Link erneuert: Gäste anpassen oder trennen."""
+def close_guests(room: Room) -> None:
+    """Link gelöscht/erneuert bzw. Deck versteckt: Gäste trennen (Client zeigt Hinweis)."""
     for c in list(room.conns):
-        if not c.guest:
-            continue
-        if close_all or level == "off":
+        if c.guest:
             asyncio.create_task(_close(c, 4403))
-            continue
-        c.notes = level == "notes"
-        enqueue(c, {"type": "share", "shared": c.notes})
 
 
 # ─── Join / Leave ───────────────────────────────────────────────────
@@ -210,7 +204,7 @@ def join(room: Room, c: Conn) -> None:
     _loop = asyncio.get_running_loop()
     room.conns.add(c)
     c.writer = asyncio.create_task(writer(c))
-    enqueue(c, {"type": "hello", "shared": c.notes if c.guest else room.shared, "tutor": c.tutor,
+    enqueue(c, {"type": "hello", "shared": room.shared, "tutor": c.tutor,
                 "uid": c.user_id, "cid": c.id, "guest": c.guest})
     enqueue(c, {"type": "presence", "tutors": presence_list(room)})
     if c.viewer:

@@ -1895,13 +1895,13 @@ class SlideAnnotationShare(SQLModel, table=True):
 class SlideInvite(SQLModel, table=True):
     """Einladungslink eines Decks für Externe ohne Account (Taste I in der Präsentation).
 
-    level: off (Link ungültig) | slides (nur Folien) | notes (Folien + Stift-/Whiteboard-/Laser-Notizen)."""
+    Zeile vorhanden = Link aktiv (Löschen = Link ungültig). Gäste haben dieselben
+    Rechte wie Studierende (Deck-Zugriffsstufe: versteckt/sichtbar/mit Notizen)."""
 
     __tablename__ = "slide_invites"
 
     deck_id: int = Field(primary_key=True)
     token: str = Field(max_length=64, unique=True, index=True)
-    level: str = Field(default="notes", max_length=10)
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
     updated_by: Optional[int] = Field(default=None)

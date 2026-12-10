@@ -2,8 +2,9 @@
 Einladungslink (QR) für Externe ohne Account — Taste I in der Präsentation.
 
 Gäste bekommen beim Öffnen von /i/{token} das Cookie ``aicampus_invite``; bei jedem
-Request wird das Token gegen ``slide_invites`` geprüft (Level-Wechsel/Regenerieren
-wirken sofort). Gäste dürfen nur das eine Deck lesen (read-only).
+Request wird das Token gegen ``slide_invites`` geprüft (Löschen/Regenerieren wirken
+sofort). Gäste dürfen nur das eine Deck lesen (read-only) und haben dieselben Rechte
+wie Studierende: Deck versteckt → kein Zugriff; Notizen nur, wenn für Studis freigegeben.
 
 Siehe docs/LLM-plans/slide-invite-link-plan.md.
 """
@@ -21,48 +22,47 @@ from database.models import (
 
 COOKIE = "aicampus_invite"
 COOKIE_MAX_AGE = 30 * 86400
-LEVELS = ("off", "slides", "notes")
 
 
 def _new_token() -> str:
     return secrets.token_urlsafe(16)
 
 
-def get_or_create(session: Session, deck_id: int, user_id: Optional[int] = None) -> SlideInvite:
+def get(session: Session, deck_id: int) -> Optional[SlideInvite]:
+    return session.get(SlideInvite, deck_id)
+
+
+def create_or_regenerate(session: Session, deck_id: int, user_id: int) -> SlideInvite:
+    """Link anlegen bzw. neues Token (alter Link sofort ungültig)."""
     inv = session.get(SlideInvite, deck_id)
     if inv is None:
         inv = SlideInvite(deck_id=deck_id, token=_new_token(), updated_by=user_id)
-        session.add(inv)
+    else:
+        inv.token, inv.updated_at, inv.updated_by = _new_token(), datetime.now(), user_id
+    session.add(inv)
+    session.commit()
+    session.refresh(inv)
+    return inv
+
+
+def delete(session: Session, deck_id: int) -> None:
+    """Link löschen (ungültig)."""
+    inv = session.get(SlideInvite, deck_id)
+    if inv is not None:
+        session.delete(inv)
         session.commit()
-        session.refresh(inv)
-    return inv
-
-
-def set_level(session: Session, deck_id: int, level: str, user_id: int) -> SlideInvite:
-    inv = get_or_create(session, deck_id, user_id)
-    inv.level, inv.updated_at, inv.updated_by = level, datetime.now(), user_id
-    session.add(inv)
-    session.commit()
-    return inv
-
-
-def regenerate(session: Session, deck_id: int, user_id: int) -> SlideInvite:
-    inv = get_or_create(session, deck_id, user_id)
-    inv.token, inv.updated_at, inv.updated_by = _new_token(), datetime.now(), user_id
-    session.add(inv)
-    session.commit()
-    return inv
 
 
 def by_token(session: Session, token: str) -> Optional[SlideInvite]:
-    """Gültige Einladung (Level ≠ off, Deck vorhanden) zum Token, sonst None."""
+    """Gültige Einladung zum Token (Deck vorhanden und für Studis sichtbar), sonst None."""
     if not token or len(token) > 64:
         return None
     inv = session.exec(select(SlideInvite).where(SlideInvite.token == token)).first()
-    if inv is None or inv.level == "off":
+    if inv is None:
         return None
     deck = session.get(CourseMaterial, inv.deck_id)
-    if deck is None or deck.deleted_at is not None or deck.material_type != MaterialType.SLIDES:
+    if (deck is None or deck.deleted_at is not None or deck.material_type != MaterialType.SLIDES
+            or not deck.is_visible):   # Gäste dürfen nie mehr als Studierende
         return None
     return inv
 
