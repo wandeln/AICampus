@@ -606,27 +606,34 @@ def _scan_references(session: Session, course_id: int) -> dict[str, list[RefEntr
     return {fname: list(bucket.values()) for fname, bucket in refs.items()}
 
 
-def referencing_entities(session: Session, course_id: int, filename: str) -> list[tuple[str, int]]:
-    """Alle Kurs-Inhalte, die eine Medium-Datei referenzieren.
+def referencing_entities(session: Session, course_id: int, match: "str | re.Pattern",
+                         with_tasks: bool = True) -> list[tuple[str, int]]:
+    """Alle Kurs-Inhalte, die etwas einbetten (Medium-Dateiname, @task:, @cite …).
 
+    match: Substring (str) oder kompiliertes Regex.
     Returns: (entity_type, entity_id)-Paare mit denselben Typen wie die
     Live-Update-Events: "task" / "slide_deck" / "script_section" — damit
-    beim Applet-Update die eingebettenden Seiten über ihre bestehenden
-    Handler updaten können.
+    bei Änderungen eingebetteter Elemente nur die betroffenen Seiten updaten.
     """
+    def hit(text: str | None) -> bool:
+        if not text:
+            return False
+        return match in text if isinstance(match, str) else match.search(text) is not None
+
     out: list[tuple[str, int]] = []
-    for t in session.exec(select(Task).where(Task.course_id == course_id)).all():
-        if t.description and filename in t.description:
-            out.append(("task", int(t.id)))
+    if with_tasks:
+        for t in session.exec(select(Task).where(Task.course_id == course_id)).all():
+            if hit(t.description):
+                out.append(("task", int(t.id)))
     for mat in session.exec(
         select(CourseMaterial).where(CourseMaterial.course_id == course_id)
     ).all():
-        if mat.material_type == MaterialType.SLIDES and mat.content and filename in mat.content:
+        if mat.material_type == MaterialType.SLIDES and hit(mat.content):
             out.append(("slide_deck", int(mat.id)))
     for s in session.exec(
         select(ScriptSection).where(ScriptSection.course_id == course_id)
     ).all():
-        if s.content and filename in s.content:
+        if hit(s.content):
             out.append(("script_section", int(s.id)))
     return out
 

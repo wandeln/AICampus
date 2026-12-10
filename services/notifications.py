@@ -14,6 +14,7 @@ darf den Hauptpfad (Forum-Post, Antwort, Grading) niemals brechen.
 import asyncio
 import json
 import logging
+import re
 import threading
 from typing import Any, Iterable, Optional
 
@@ -21,7 +22,8 @@ from sqlmodel import Session, select
 
 from config import PUSH_APP_URL, VAPID_PRIVATE_KEY, push_enabled
 from database.base import engine
-from database.models import Course, DmChatMember, ForumChannelMute, Notification, PushSubscription, User, UserCourse
+from database.models import Course, CourseMedia, DmChatMember, ForumChannelMute, Notification, PushSubscription, User, UserCourse
+from database.soft_delete import SOFT_DELETE_BYPASS
 from services.timeutil import utc_iso
 
 logger = logging.getLogger(__name__)
@@ -174,38 +176,67 @@ def push_dm_webpush(session: Session, chat_id: int, chat_title: str,
 def push_content_updated(session: Session, course_id: int, entity_type: str, entity_id: int,
                          origin_type: str | None = None,
                          origin_media: str | None = None) -> None:
-    """Live-Event (SSE): Kurs-Inhalt geändert (MCP) → offene Seiten updaten.
+    """Live-Event (SSE): Kurs-Inhalt geändert → offene Seiten updaten.
 
-    Ergänzt die Versionierung: alle Kurs-Mitglieder bekommen das Event in
-    ihren Streams (wie push_forum_message). Payload ohne Inhalt — die
-    Seite holt sich das Element über die normale API, d. h. Rechte bleiben
-    enforced (Student sieht bei unsichtbarem Inhalt schlicht nichts Neues).
+    Alle Kurs-Mitglieder bekommen das Event in ihren Streams (wie
+    push_forum_message). Payload ohne Inhalt — die Seite holt sich das
+    Element über die normale API, d. h. Rechte bleiben enforced.
 
-    origin_type: Auslöser war eine Änderung ANDERER Art (z. B. "applet" →
-    eingebettetes Applet geändert, Element-Markdown identisch) → die
-    Empfänger bypassen ihren Content-Identitäts-Check und rendern neu.
-    origin_media: Dateiname des geänderten Applets → der Renderer bustet
-    die URL beim Re-Render (?v=), sonst zeigt der Browser-Memory-Cache
-    stumm die alte Datei.
+    Eingebettete Elemente (Applet/Bild/Video, @task:, @cite): zusätzlich je
+    ein Event an genau die Inhalte, die sie einbetten (embedded=True,
+    origin_type = Typ des Auslösers, origin_media = Dateiname für den
+    Cache-Bust beim Re-Render). Nicht betroffene Seiten bleiben ruhig.
+    origin_type ohne embedded: Art der Änderung ("reorder", "visibility").
     """
     try:
-        payload = {
-            "event": "content_updated",
-            "course_id": course_id,
-            "entity_type": entity_type,
-            "entity_id": entity_id,
-        }
-        if origin_type:
-            payload["origin_type"] = origin_type
-        if origin_media:
-            payload["origin_media"] = origin_media
-        for uid in course_member_ids(session, course_id):
-            _push(uid, payload)
-        if entity_type == "slide_deck":   # Gäste (Einladungslink) bekommen es über den Deck-WebSocket
-            from services import slide_live
-            slide_live.notify_content(entity_id, payload)
+        _push_content(session, course_id, entity_type, entity_id, origin_type, origin_media)
+        if origin_type == "reorder":
+            return
+        targets, fname = _embedding_targets(session, course_id, entity_type, entity_id)
+        via = "applet" if entity_type == "applet" else (
+            "media" if entity_type in ("image", "media") else entity_type)
+        for t, i in targets:
+            _push_content(session, course_id, t, i, via, fname, embedded=True)
     except Exception:
         logger.exception("[Notifications] Content-Live-Event (Kurs %s, %s %s) fehlgeschlagen.", course_id, entity_type, entity_id)
+
+
+def _push_content(session: Session, course_id: int, entity_type: str, entity_id: int,
+                  origin_type: str | None, origin_media: str | None, embedded: bool = False) -> None:
+    payload: dict[str, Any] = {
+        "event": "content_updated",
+        "course_id": course_id,
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+    }
+    if origin_type:
+        payload["origin_type"] = origin_type
+    if origin_media:
+        payload["origin_media"] = origin_media
+    if embedded:
+        payload["embedded"] = True
+    for uid in course_member_ids(session, course_id):
+        _push(uid, payload)
+    if entity_type == "slide_deck":   # Gäste (Einladungslink) bekommen es über den Deck-WebSocket
+        from services import slide_live
+        slide_live.notify_content(entity_id, payload)
+
+
+def _embedding_targets(session: Session, course_id: int, entity_type: str,
+                       entity_id: int) -> tuple[list[tuple[str, int]], str | None]:
+    """Inhalte, die das geänderte Element einbetten (+ Medien-Dateiname)."""
+    from services import media_service
+    if entity_type == "task":       # @task:-Box (Titel/Punkte/Sichtbarkeit)
+        pat = re.compile(rf"@task:{int(entity_id)}(?!\d)")
+        return media_service.referencing_entities(session, course_id, pat, with_tasks=False), None
+    if entity_type == "reference":  # Zitations-Nummern hängen an der Reihenfolge → alle Inhalte mit @cite…
+        return media_service.referencing_entities(session, course_id, "@cite", with_tasks=False), None
+    if entity_type in ("applet", "image", "media"):
+        m = session.get(CourseMedia, entity_id, execution_options=SOFT_DELETE_BYPASS)
+        fname = ((m.file_path if m else "") or "").rsplit("/", 1)[-1]
+        if m and m.course_id == course_id and fname:
+            return media_service.referencing_entities(session, course_id, fname), fname
+    return [], None
 
 
 # ─── Helpers ────────────────────────────────────────────────────────

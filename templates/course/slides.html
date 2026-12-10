@@ -450,18 +450,24 @@
   }
   // Deck-Änderung: neu angelegt → Reload (Kachel serverseitig gerendert),
   // sonst gezieltes Remount der Kachel.
-  function slLiveDeckUpdate(deckId) { slRemountDeck(deckId, true); }
+  // Ohne Kachel (neues Deck): nur neu laden, wenn es für mich sichtbar ist
+  // (Studierende: Edits an versteckten Decks → 404 → ignorieren).
+  async function slLiveDeckUpdate(deckId) {
+    if (document.querySelector(`[data-deck-preview="${deckId}"]`)) { slRemountDeck(deckId, true); return; }
+    const res = await fetch(`/api/courses/${courseId}/materials/${deckId}`, { credentials: "same-origin" });
+    if (res.ok) location.reload();
+  }
   aicampusWatchContent(courseId, (data) => {
-    if (data.entity_type === "reference" || data.entity_type === "task") {
-      // Quelle/Aufgabe angelegt/geändert → Zitationen & Aufgaben-Boxen in
-      // allen Kacheln: Refmap neu laden + alle Kacheln stumm neu mounten.
-      refreshCourseRefMap().then(() => {
-        for (const deckId of deckStates.keys()) slRemountDeck(deckId, false);
-      });
-      return;
-    }
     if (data.entity_type !== "slide_deck") return;
     if (data.origin_type === "reorder") { slLiveReorderDecks(); return; }
+    if (data.embedded) {
+      // Eingebettete Aufgabe/Quelle/Medium geändert (Server schickt das nur
+      // an Decks, die es verwenden) → Kachel stumm neu mounten; Aufgabe/
+      // Quelle nur, wenn sich ihre Refmap-Daten geändert haben.
+      if (data.origin_type !== "task" && data.origin_type !== "reference") { slRemountDeck(data.entity_id, false); return; }
+      refreshCourseRefMapChanged().then((changed) => { if (changed) slRemountDeck(data.entity_id, false); });
+      return;
+    }
     slLiveDeckUpdate(data.entity_id);
   });
   // Decks per MCP umsortiert → Kacheln still umhängen (Reihenfolge vom Server),

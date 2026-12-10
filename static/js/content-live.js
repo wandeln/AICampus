@@ -61,6 +61,10 @@
           return; // fremdes/ungültiges Event (z. B. Glocke)
         }
         if (data.event !== "content_updated" || data.course_id !== courseId) return;
+        // Aufgabe/Quelle geändert → Refmap-Cache veraltet (lazy, kein Re-Render;
+        // neue @task:/@cite-Verweise lösen beim nächsten Render korrekt auf)
+        if ((data.entity_type === "task" || data.entity_type === "reference") &&
+            typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();
         // Eingebettetes Applet geändert → Bust-Eintrag für den Renderer:
         // beim Re-Render bekommt die Medien-URL einen ?v=-Suffix. Ohne das
         // liefert Chromes Bild-Memory-Cache (keyed pro URL) beim in-place

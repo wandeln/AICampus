@@ -324,6 +324,7 @@ if (HAS_NOTES) {
 // Aktuelle Reveal-Instanz + Mount-Schutz (Initial-Load vs. Live-Remount)
 let aicampusCurrentReveal = null;
 let aicampusDeckMounting = false;
+let aicampusDeckContent = null;   // zuletzt gemounteter Deck-Inhalt (Live-Update: unverändert → kein Remount)
 
 // Overview-Button (unten links): liest die aktuelle Instanz zur Klickzeit →
 // überlebt Live-Remounts. blur(): ein fokussierter Button würde sonst Space
@@ -1135,10 +1136,11 @@ function aicampusGuestBind() {
   if (aicampusGuestBound) return;
   aicampusGuestBound = true;
   // Deck geändert (Signal über den WebSocket; Gäste haben keinen SSE-Stream) → Remount auf der aktuellen Folie
-  let timer = null, pending = false;
-  const remount = () => { pending = false; aicampusMountDeck(); };
+  let timer = null, pending = false, force = false;
+  const remount = () => { pending = false; const f = force; force = false; aicampusMountDeck(f); };
   aicampusLive.on("content", (m) => {
     if (m.origin_media) (window.aicampusMediaBusts = window.aicampusMediaBusts || {})[m.origin_media] = Date.now();
+    if (m.embedded) force = true;   // eingebettetes Element geändert, Deck-Markdown identisch
     clearTimeout(timer);
     timer = setTimeout(() => { if (document.hidden) pending = true; else remount(); }, 700);   // Edit-Serien → ein Reload
   });
@@ -1157,18 +1159,8 @@ function aicampusGuestBind() {
 
 let aicampusLiveInited = false;
 let aicampusSlideDims = { w: 960, h: 540 }; // Folien-Config-Raum (Laser-/Stiftgröße)
-async function aicampusDoMount() {
+async function aicampusDoMount(force = false) {
   const isLive = aicampusCurrentReveal != null;
-  // Live-Notizen: ausstehende Striche vor dem Remount zum Server (der Mount
-  // seedet das Plugin danach frisch aus dem Serverstand).
-  if (isLive && HAS_NOTES) { try { await aicampusLive.flush(); } catch (e) {} }
-  // Live-Remount: Folie des Nutzers merken + alte Instanz destroyen
-  let posH = 0, posV = 0;
-  if (isLive) {
-    try { const i = aicampusCurrentReveal.getIndices(); posH = i.h || 0; posV = i.v || 0; } catch (e) {}
-    try { aicampusCurrentReveal.destroy(); } catch (e) {}
-    aicampusCurrentReveal = null;
-  }
   const shell = document.getElementById("present-shell");
 
   // Deck-Inhalt laden
@@ -1183,6 +1175,21 @@ async function aicampusDoMount() {
     if (isLive) { location.reload(); return; }
     shell.innerHTML = '<div class="present-message">Fehler beim Laden des Slide-Decks.</div>';
     return;
+  }
+  // Live-Update ohne inhaltliche Änderung (z. B. Versions-Snapshot,
+  // Sichtbarkeit) → kein Remount (sonst flackert das Deck grundlos)
+  if (isLive && !force && content === aicampusDeckContent) return;
+  aicampusDeckContent = content;
+
+  // Live-Notizen: ausstehende Striche vor dem Remount zum Server (der Mount
+  // seedet das Plugin danach frisch aus dem Serverstand).
+  if (isLive && HAS_NOTES) { try { await aicampusLive.flush(); } catch (e) {} }
+  // Live-Remount: Folie des Nutzers merken + alte Instanz destroyen
+  let posH = 0, posV = 0;
+  if (isLive) {
+    try { const i = aicampusCurrentReveal.getIndices(); posH = i.h || 0; posV = i.v || 0; } catch (e) {}
+    try { aicampusCurrentReveal.destroy(); } catch (e) {}
+    aicampusCurrentReveal = null;
   }
 
   const slides = await parseSlides(content, slideUids);
@@ -1638,11 +1645,11 @@ async function aicampusDoMount() {
   }
 }
 
-async function aicampusMountDeck() {
+async function aicampusMountDeck(force = false) {
   if (aicampusDeckMounting) return;
   aicampusDeckMounting = true;
   try {
-    await aicampusDoMount();
+    await aicampusDoMount(force);
   } catch (e) {
     // Der Mount versteckt das Deck VOR dem Section-Build; ein Fehler
     // dazwischen dürfe keine (verdeckte) Leerseite hinterlassen.
@@ -1666,16 +1673,14 @@ if (/print-pdf/.test(window.location.search)) {
 aicampusMountDeck();
 
 // ─── Live-Update (MCP): Deck extern bearbeitet → Remount auf der Folie ───
+// Nur eigenes Deck. embedded: ein eingebettetes Element (Aufgabe/Quelle/
+// Medium) wurde geändert — der Server schickt das nur an Decks, die es
+// verwenden → Refmap (Aufgaben-Boxen/Zitationen) neu laden + Remount erzwingen.
 aicampusWatchContent(courseId, async (data) => {
-  if (data.entity_type === "reference" || data.entity_type === "task") {
-    // Quelle/Aufgabe angelegt/geändert → Zitationen & Aufgaben-Boxen in der
-    // Präsentation: Refmap neu laden, dann Deck auf der aktuellen Folie
-    // neu mounten.
-    await refreshCourseRefMap();
-  } else if (data.entity_type !== "slide_deck" || data.entity_id !== DECK_ID) {
-    return;
-  }
-  aicampusMountDeck();
+  if (data.entity_type !== "slide_deck" || data.entity_id !== DECK_ID) return;
+  const viaRef = data.origin_type === "task" || data.origin_type === "reference";
+  if (data.embedded && viaRef && !(await refreshCourseRefMapChanged())) return;
+  aicampusMountDeck(!!data.embedded);
 });
 </script>
 {# Shortcuts-Panel: Ein Klick auf einen Eintrag führt aus, als wäre die Taste

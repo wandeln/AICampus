@@ -1462,6 +1462,12 @@
     // gecachte Refmap aktualisieren + Previews neu rendern, damit
     // @cite:/@task: sofort auflöst.
     if (data.entity_type === "reference" || data.entity_type === "task") {
+      // Nur, wenn der (evtl. ungespeicherte) Editor-Inhalt sie verwendet.
+      const c = contentGet();
+      const uses = data.entity_type === "task"
+        ? new RegExp("@task:" + data.entity_id + "(?!\\d)").test(c)
+        : c.includes("@cite");
+      if (!uses) return;
       // force: Inhalt ist unverändert — ohne Skip-Umgehung würde der
       // Re-Render übersprungen und @cite: bliebe ❓.
       await refreshCourseRefMap();
@@ -1470,7 +1476,9 @@
       return;
     }
     if (data.entity_type !== "slide_deck" || data.entity_id !== material.id) return;
-    const force = data.origin_type === "applet";  // Applet geändert, Markdown identisch
+    // Aufgabe/Quelle eingebettet: oben schon (Draft-basiert) behandelt
+    if (data.embedded && (data.origin_type === "task" || data.origin_type === "reference")) return;
+    const force = !!data.embedded;  // Medium geändert, Markdown identisch
     const res = await fetch(`/api/courses/${courseId}/materials/${material.id}`, { credentials: "same-origin" });
     if (!res.ok) return;
     const m = await res.json();
@@ -1483,7 +1491,7 @@
     }
     if (av.dirty) {
       showToast(force
-        ? "Eingebettetes Applet wurde aktualisiert — deine ungespeicherten Änderungen wurden beibehalten."
+        ? "Eingebettetes Medium wurde aktualisiert — deine ungespeicherten Änderungen wurden beibehalten."
         : "Dieses Deck wurde gerade extern aktualisiert — deine ungespeicherten Änderungen wurden beibehalten.", "info");
       return;
     }

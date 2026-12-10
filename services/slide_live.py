@@ -182,7 +182,7 @@ def notify_content(deck_id: int, payload: dict) -> None:
     room, loop = _rooms.get(deck_id), _loop
     if room is None or loop is None:
         return
-    msg = {"type": "content", **{k: v for k, v in payload.items() if k in ("origin_media",)}}
+    msg = {"type": "content", **{k: v for k, v in payload.items() if k in ("origin_media", "origin_type", "embedded")}}
 
     def send() -> None:
         for c in list(room.conns):

@@ -427,6 +427,8 @@ async def replace_media_file(
             session, user, "image", media.id, name="Datei ersetzt (Upload/Crop)"  # type: ignore[arg-type]
         )
         version_id = v["id"] if v else None
+    # Live-Update: Seiten, die das Medium einbetten, laden es neu (Cache-Bust).
+    notifications.push_content_updated(session, course_id, "media", media.id)
     counts = media_service.reference_counts(session, course_id)
     d = _media_to_dict(media, [], counts)
     if version_id:

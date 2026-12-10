@@ -156,6 +156,8 @@ if (typeof mermaid !== 'undefined') {
 // definiert (course/base.html bzw. direkt in task_detail/task_solve);
 // fehlt es → null.
 let _refMapPromise = null;
+let _refMapStale = false;   // Aufgabe/Quelle geändert → beim nächsten Render neu holen
+let _refMapBefore = null;   // Stand vor der Invalidierung (Basis für refreshCourseRefMapChanged)
 function _getCourseId() {
   try {
     const cid = (typeof courseId !== 'undefined') ? courseId : null;
@@ -169,6 +171,10 @@ function getCourseRefMap() {
   const cid = _getCourseId();
   if (cid === null) {
     return Promise.resolve(null); // bewusst ohne Caching → nächster Render versucht es erneut
+  }
+  if (_refMapStale) {
+    _refMapStale = false;
+    _refMapPromise = null;
   }
   if (!_refMapPromise) {
     _refMapPromise = fetch(`/api/courses/${cid}/script-refmap`, {
@@ -194,6 +200,32 @@ function getCourseRefMap() {
 function refreshCourseRefMap() {
   _refMapPromise = null;
   return getCourseRefMap();
+}
+
+// Live-Update: Aufgabe/Quelle irgendwo im Kurs geändert (content-live.js) →
+// Refmap nur als veraltet markieren, KEIN Fetch/Re-Render. Der nächste
+// Render (z. B. neu getipptes @task:, gespeichertes Deck) holt sie frisch.
+function invalidateCourseRefMap() {
+  if (!_refMapBefore) _refMapBefore = _refMapPromise;
+  _refMapStale = true;
+}
+
+// Live-Update (eingebettete Aufgabe/Quelle): Refmap neu laden; true, wenn
+// sich Aufgaben-/Quellen-Daten geändert haben (Auto-Saves ohne sichtbare
+// Änderung → kein Re-Render). Eine Änderung erzeugt ein Event pro
+// betroffenem Kapitel/Deck (fast gleichzeitig) → die teilen sich ein Ergebnis.
+let _refMapChange = null;
+function refreshCourseRefMapChanged() {
+  if (_refMapChange && Date.now() - _refMapChange.t < 1000) return _refMapChange.promise;
+  const sig = (m) => (m ? JSON.stringify([m.tasks, m.hiddenTasks, m.references]) : null);
+  const promise = (async () => {
+    const base = _refMapBefore || _refMapPromise;
+    _refMapBefore = null;
+    const before = sig(await (base || Promise.resolve(null)));
+    return sig(await refreshCourseRefMap()) !== before;
+  })();
+  _refMapChange = { t: Date.now(), promise };
+  return promise;
 }
 
 // ─── Live-Refmap beim Bearbeiten (ungespeicherter Inhalt) ──────────────────
