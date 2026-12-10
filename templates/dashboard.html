@@ -13,6 +13,7 @@
   .medal-bar { animation: medalGrow 0.6s ease-out; }
   @keyframes greetIn { from { opacity: 0; transform: translateY(6px); } }
   .greeting { animation: greetIn 0.9s ease-out 0.15s both; }
+  html[data-dash-tab="kalender"] #dash-panel-kurse, html[data-dash-tab="dashboard"] #dash-panel-kurse { display:none; }
 </style>
 {% endblock %}
 
@@ -40,6 +41,8 @@
      + ([{"key": "dashboard", "icon": "📊", "label": "Dashboard", "url": "#dashboard", "active": false}] if has_stats else [])
      + [{"key": "kalender", "icon": "📅", "label": "Kalender", "url": "#kalender", "active": false}] %}
   {% include "course/_tabs.html" %}
+  {# Aktiven Reiter sofort setzen (CSS unten), damit #kalender nicht erst die Kursliste zeigt #}
+  <script>document.documentElement.dataset.dashTab = location.hash.slice(1) || 'kurse';</script>
   <div id="dash-panel-kalender" class="hidden bg-white rounded-xl shadow-md border border-gray-200 p-4 sm:p-5 mb-8"></div>
   {% endif %}
 
@@ -113,7 +116,7 @@
       <!-- Teaser-Medium (Kurs-Einstellungen): mobil oben, ab md links -->
       {{ course_teaser(teaser_by_course.get(course.id),
                        "w-full aspect-video md:aspect-auto md:w-72 shrink-0 overflow-hidden bg-gray-100",
-                       interactive=false) }}
+                       interactive=false, defer=true) }}
 
       <!-- Colored accent stripe: mobil horizontal zwischen Teaser und Inhalt -->
       <div class="h-1 md:hidden shrink-0 {{ stripe_color }}"></div>
@@ -291,6 +294,9 @@
     const show = () => {
       const h = location.hash.slice(1);
       const tab = names.includes(h) ? h : 'kurse';
+      document.documentElement.dataset.dashTab = tab;
+      // Kurs-Teaser (Videos/Applets) erst laden, wenn der Kurse-Reiter sichtbar ist
+      if (tab === 'kurse') document.querySelectorAll('#dash-panel-kurse [data-src]').forEach((x) => { x.src = x.dataset.src; x.removeAttribute('data-src'); });
       tabs.forEach((a, i) => {
         const on = names[i] === tab;
         a.classList.remove(...(on ? OFF : ON)); a.classList.add(...(on ? ON : OFF));

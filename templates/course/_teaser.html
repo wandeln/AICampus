@@ -5,24 +5,26 @@
    fit: cover = auf Wrapper zuschneiden (Wrapper gibt Höhe vor);
    natural = Wrapper passt sich dem Medium an (max. Höhe 20rem; Applet: 16:9, Höhe folgt der Breite);
    interactive=false: Applet nicht klickbar (Klick geht an umgebenden Link).
+   defer=true: data-src statt src (Seite setzt src erst bei Bedarf, z.B. Dashboard-Reiter „Kurse“).
    Rendering: Video stumm loopend, HTML-Applet im Sandbox-Iframe (wie im
    Skript), alles andere (Raster, SVG) als <img>. SVG (natural): Wrapper volle
    Breite (nicht w-fit: viewBox-only-SVGs haben keine eigene Größe), <img> mit
    max-w/max-h + auto → Box folgt dem Seitenverhältnis (Rundung am <img>);
    bei fit=cover (Dashboard-Kacheln, Join) wie alle Medien zugeschnitten (object-cover).
    ───────────────────────────────────────────────────────────────────── #}
-{% macro course_teaser(teaser, wrapper_class="w-full aspect-video overflow-hidden bg-gray-100", fit="cover", interactive=true) %}
+{% macro course_teaser(teaser, wrapper_class="w-full aspect-video overflow-hidden bg-gray-100", fit="cover", interactive=true, defer=false) %}
+{% set src_attr = "data-src" if defer else "src" %}
 {% if teaser %}
 <div class="{{ wrapper_class }}">
   {% if teaser.mime_type.startswith("video/") %}
-  <video src="{{ teaser.url }}" muted loop playsinline autoplay
+  <video {{ src_attr }}="{{ teaser.url }}" muted loop playsinline autoplay
          class="block {{ 'max-w-full max-h-80 w-auto' if fit == 'natural' else 'w-full h-full object-cover' }}"></video>
   {% elif teaser.media_type == "applet" and teaser.mime_type != "image/svg+xml" %}
-  <iframe src="{{ teaser.url }}" sandbox="allow-scripts" title="Kurs-Teaser"
+  <iframe {{ src_attr }}="{{ teaser.url }}" sandbox="allow-scripts" title="Kurs-Teaser"
           class="block {{ 'w-[35.5rem] max-w-full aspect-video' if fit == 'natural' else 'w-full h-full' }} border-0 bg-white{{ '' if interactive else ' pointer-events-none' }}"></iframe>
   {% else %}
   {% set svg = teaser.mime_type == "image/svg+xml" %}
-  <img src="{{ teaser.url }}" alt="" class="block {{ ('mx-auto max-w-full max-h-80 rounded-lg' if svg else 'max-w-full max-h-80 w-auto') if fit == 'natural' else 'w-full h-full object-cover' }}">
+  <img {{ src_attr }}="{{ teaser.url }}" alt="" class="block {{ ('mx-auto max-w-full max-h-80 rounded-lg' if svg else 'max-w-full max-h-80 w-auto') if fit == 'natural' else 'w-full h-full object-cover' }}">
   {% endif %}
 </div>
 {% endif %}

@@ -26,6 +26,7 @@
   // Kursfarben (Dashboard-Streifen) — kräftig, gut unterscheidbar
   const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
   const HOUR_PX = 40;
+  const LIST_CHUNK = 120;  // Tage pro Nachlade-Schritt in der Liste
   const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,13 +49,16 @@
       .cal-btn { display:inline-flex; align-items:center; justify-content:center; min-height:26px; gap:4px; font-size:.8rem; line-height:1.25rem; padding:2px 8px; border:1px solid #d1d5db; border-radius:6px; background:#fff; color:#374151; white-space:nowrap; }
       .cal-btn:hover { background:#f3f4f6; }
       .cal-btn.active { background:#1f2937; color:#fff; border-color:#1f2937; }
+      select.cal-btn { cursor:pointer; padding-right:1.6rem; }
+      .cal-fab { position:absolute; right:14px; bottom:14px; z-index:6; width:40px; height:40px; border-radius:9999px; background:#111827; color:#fff; font-size:1.5rem; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,.25); }
+      .cal-fab:hover { background:#374151; }
       .cal-scroll { overflow-x:auto; }
       .cal-week { min-width:640px; }
       .cal-whead, .cal-allday { display:grid; grid-template-columns:44px repeat(7, 1fr); }
       .cal-whead > div { text-align:center; font-size:.75rem; color:#6b7280; padding:4px 0; border-bottom:1px solid #e5e7eb; }
       .cal-whead .today { color:#2563eb; font-weight:700; }
       .cal-allday > div { border-left:1px solid #f3f4f6; border-bottom:1px solid #e5e7eb; padding:2px; min-height:8px; }
-      .cal-allday > div:first-child { border-left:0; font-size:.65rem; color:#9ca3af; padding-top:4px; }
+      .cal-allday > div:first-child { border-left:0; font-size:.65rem; color:#9ca3af; padding:4px 4px 0 0; text-align:right; }
       .cal-grid { display:grid; grid-template-columns:44px repeat(7, 1fr); position:relative; }
       .cal-hours > div { height:${HOUR_PX}px; font-size:.65rem; color:#9ca3af; text-align:right; padding-right:4px; transform:translateY(-6px); }
       .cal-col { position:relative; border-left:1px solid #f3f4f6; background-image:linear-gradient(#f3f4f6 1px, transparent 1px); background-size:100% ${HOUR_PX}px; }
@@ -65,9 +69,19 @@
       .cal-ghost { opacity:.4; }
       .cal-ev, .cal-chip, .cal-cf { transition:opacity .15s; }
       .cal-dim { opacity:.2 !important; }
+      .cal-done { opacity:.55; }
+      .cal-live { display:inline-block; width:7px; height:7px; border-radius:9999px; background:#ef4444; margin-right:5px; vertical-align:middle; animation:cal-pulse 1.5s ease-in-out infinite; }
+      @keyframes cal-pulse { 50% { opacity:.3; } }
+      .cal-frame { border:1px solid #e5e7eb; border-radius:8px; overflow:hidden; }
+      .cal-wtop { position:sticky; top:0; z-index:4; background:#fff; }
+      .cal-scroll { position:relative; max-height:min(32rem, 65vh); overflow-y:auto; scrollbar-width:thin; scrollbar-color:#d1d5db transparent; }
+      .cal-scroll::-webkit-scrollbar { width:6px; height:6px; }
+      .cal-scroll::-webkit-scrollbar-track { background:transparent; }
+      .cal-scroll::-webkit-scrollbar-thumb { background:#d1d5db; border-radius:9999px; }
+      .cal-scroll::-webkit-scrollbar-thumb:hover { background:#9ca3af; }
       .cal-now { position:absolute; left:0; right:0; height:2px; background:#ef4444; z-index:3; pointer-events:none; }
-      .cal-month { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); border-top:1px solid #e5e7eb; border-left:1px solid #e5e7eb; }
-      .cal-month > div { border-right:1px solid #e5e7eb; border-bottom:1px solid #e5e7eb; min-height:84px; padding:2px; min-width:0; }
+      .cal-month { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:1px; background:#e5e7eb; }
+      .cal-month > div { background:#fff; min-height:84px; padding:2px; min-width:0; }
       .cal-month .cal-mh { min-height:0; text-align:center; font-size:.75rem; color:#6b7280; }
       .cal-month .other { background:#fafafa; }
       .cal-month .dnum { font-size:.7rem; color:#6b7280; padding:0 2px; }
@@ -124,7 +138,6 @@
       view: ['week', 'month', 'list'].includes(saved.view) ? saved.view : 'week',
       anchor: new Date(),
       overlay: !!saved.overlay,
-      past: false,
       sel: new Set(),  // Dashboard: angeklickte Kurse (Rest blass)
       events: [],
     };
@@ -137,16 +150,15 @@
         <button class="cal-btn !px-1" data-a="next" title="Weiter">${window.AICAMPUS_ICONS?.chevronRight || '›'}</button>
         <span class="cal-title text-sm font-semibold text-gray-700 mx-1"></span>
         <span class="flex-1"></span>
-        <span class="inline-flex gap-0.5">
-          <button class="cal-btn" data-v="week">Woche</button>
-          <button class="cal-btn" data-v="month">Monat</button>
-          <button class="cal-btn" data-v="list">Liste</button>
-        </span>
-        ${opts.canEdit ? '<button class="cal-btn" data-a="new" title="Neuen Termin anlegen">＋ Termin</button>' : ''}
+        <select class="cal-btn cal-view" title="Ansicht">
+          <option value="week">Woche</option><option value="month">Monat</option><option value="list">Liste</option>
+        </select>
         <button class="cal-btn" data-a="feed" title="Kalender in Outlook/Google/Handy abonnieren (ICS)">🔗 Abo</button>
       </div>
       <div class="cal-opts flex items-center gap-1 flex-wrap mb-2 text-xs text-gray-600"></div>
-      <div class="cal-body"></div>`;
+      <div class="relative"><div class="cal-body"></div>
+        ${opts.canEdit ? '<button class="cal-fab" data-a="new" title="Neuen Termin anlegen">+</button>' : ''}</div>`;
+    el.querySelector('.cal-view').addEventListener('change', (e) => { st.view = e.target.value; save(); load(); });
     const body = el.querySelector('.cal-body');
     const optsBar = el.querySelector('.cal-opts');
 
@@ -155,7 +167,7 @@
       if (opts.courseId) {
         const others = opts.courses.filter((c) => c.id !== opts.courseId).length;
         optsBar.innerHTML = others ? `<label class="inline-flex items-center gap-1 cursor-pointer select-none">
-          <input type="checkbox" class="cal-ov" ${st.overlay ? 'checked' : ''}> Termine meiner anderen Kurse blass einblenden</label>` : '';
+          <input type="checkbox" class="cal-ov" ${st.overlay ? 'checked' : ''}> Termine aller Kurse anzeigen</label>` : '';
         optsBar.querySelector('.cal-ov')?.addEventListener('change', (e) => { st.overlay = e.target.checked; save(); load(); });
       } else {
         // Nur Kurse mit Terminen im angezeigten Zeitraum
@@ -178,28 +190,37 @@
         const s = weekStart(new Date(st.anchor.getFullYear(), st.anchor.getMonth(), 1));
         return [s, addDays(s, 42)];
       }
-      const t = dayStart(new Date());
-      return st.past ? [addDays(t, -365), addDays(t, 1)] : [t, addDays(t, 365)];
+      // Liste: Fenster um heute, wächst beim Scrollen (extend); zu groß (Server max. 800 Tage) → zurücksetzen
+      if (!st.lr || (st.lr[1] - st.lr[0]) / 864e5 > 790) {
+        const t = dayStart(new Date());
+        st.lr = [addDays(t, -LIST_CHUNK / 2), addDays(t, LIST_CHUNK)];
+      }
+      return st.lr;
+    }
+
+    async function fetchRange(s, e) {
+      const q = `start=${encodeURIComponent(s.toISOString())}&end=${encodeURIComponent(e.toISOString())}`;
+      let evs;
+      if (opts.courseId) {
+        evs = await api(`/api/courses/${opts.courseId}/events?${q}`);
+        if (st.overlay) {
+          const all = await api(`/api/calendar/events?${q}`);
+          evs = evs.concat(all.filter((x) => x.course_id !== opts.courseId));
+        }
+      } else {
+        evs = await api(`/api/calendar/events?${q}`);
+      }
+      return evs.map((x) => norm(x, opts));
     }
 
     let loadSeq = 0;
     async function load() {
       const [s, e] = range();
-      const q = `start=${encodeURIComponent(s.toISOString())}&end=${encodeURIComponent(e.toISOString())}`;
       const seq = ++loadSeq;
       try {
-        let evs;
-        if (opts.courseId) {
-          evs = await api(`/api/courses/${opts.courseId}/events?${q}`);
-          if (st.overlay) {
-            const all = await api(`/api/calendar/events?${q}`);
-            evs = evs.concat(all.filter((x) => x.course_id !== opts.courseId));
-          }
-        } else {
-          evs = await api(`/api/calendar/events?${q}`);
-        }
+        const evs = await fetchRange(s, e);
         if (seq !== loadSeq) return;
-        st.events = evs.map((x) => norm(x, opts));
+        st.events = evs;
         opts.onEmpty?.(st.events.some((x) => !x.ghost));
         if (!opts.courseId) renderOpts();
       } catch (err) {
@@ -210,6 +231,34 @@
     }
 
     const visible = () => st.events;
+
+    // Liste: frühere (dir<0) bzw. spätere (dir>0) Termine nachladen
+    let extending = false;
+    const noAuto = {};  // Richtung ohne neue Termine → nur noch per Klick weiter (kein Endlos-Nachladen)
+    async function extend(dir, auto = false) {
+      if (extending || st.view !== 'list' || (auto && noAuto[dir])) return;
+      extending = true;
+      const seq = loadSeq, [a, b] = st.lr;
+      const [s, e] = dir < 0 ? [addDays(a, -LIST_CHUNK), a] : [b, addDays(b, LIST_CHUNK)];
+      try {
+        const evs = await fetchRange(s, e);
+        if (seq !== loadSeq || st.view !== 'list') return;
+        const key = (x) => `${x.id}:${x.occurrence}`, have = new Set(st.events.map(key));
+        const fresh = evs.filter((x) => !have.has(key(x)));  // Termine über der Grenze nur einmal
+        noAuto[dir] = !fresh.length;
+        st.events = st.events.concat(fresh);
+        st.lr = dir < 0 ? [s, b] : [a, e];
+        const box = body.querySelector('.cal-scroll'), h0 = box?.scrollHeight || 0;
+        if (!opts.courseId) renderOpts();
+        render();
+        const nb = body.querySelector('.cal-scroll');
+        if (dir < 0 && nb && !pinToday) nb.scrollTop += nb.scrollHeight - h0;  // Position halten beim Voranstellen
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        extending = false;
+      }
+    }
 
     // Dashboard: angeklickte Kurse + Kurs unter der Maus kräftig, Rest blass (nichts davon → alles normal)
     let hl = null;
@@ -234,7 +283,7 @@
     }
 
     function render() {
-      el.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('active', b.dataset.v === st.view));
+      el.querySelector('.cal-view').value = st.view;
       const [s, e] = range();
       const title = el.querySelector('.cal-title');
       if (st.view === 'week') {
@@ -245,10 +294,9 @@
         title.textContent = fmtDate(st.anchor, { month: 'long', year: 'numeric' });
         renderMonth(s);
       } else {
-        title.textContent = st.past ? 'Vergangene Termine' : 'Kommende Termine';
+        title.textContent = 'Termine';
         renderList();
       }
-      el.querySelectorAll('[data-a=prev],[data-a=next],[data-a=today]').forEach((b) => b.classList.toggle('hidden', st.view === 'list'));
       dim();
     }
 
@@ -256,8 +304,8 @@
       const days = [...Array(7)].map((_, i) => addDays(s, i));
       const evs = visible();
       const today = dkey(new Date());
-      // Stundenbereich: 8–20, erweitert um Termine der Woche
-      let h0 = 8, h1 = 20;
+      // Stundenbereich: 8–18, erweitert um Termine der Woche
+      let h0 = 8, h1 = 18;
       for (const ev of evs) {
         if (ev.all_day) continue;
         days.forEach((d) => {
@@ -295,11 +343,11 @@
       });
       const allday = days.map((d) => `<div>${evs.filter((ev) => ev.all_day && onDay(ev, d)).map((ev) =>
         `<span class="cal-chip${evClass(ev)}" data-cid="${ev.course_id}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}" title="${esc(ev.title)}">${evLabel(ev)}</span>`).join('')}</div>`).join('');
-      body.innerHTML = `<div class="cal-scroll"><div class="cal-week">
-        <div class="cal-whead"><div></div>${days.map((d, i) => `<div class="${dkey(d) === today ? 'today' : ''}">${DAYS[i]} ${d.getDate()}.${d.getMonth() + 1}.</div>`).join('')}</div>
-        <div class="cal-allday"><div>ganzt.</div>${allday}</div>
+      body.innerHTML = `<div class="cal-frame"><div class="cal-scroll"><div class="cal-week">
+        <div class="cal-wtop"><div class="cal-whead"><div></div>${days.map((d, i) => `<div class="${dkey(d) === today ? 'today' : ''}">${DAYS[i]} ${d.getDate()}.${d.getMonth() + 1}.</div>`).join('')}</div>
+        <div class="cal-allday"><div>ganzt.</div>${allday}</div></div>
         <div class="cal-grid" style="margin-top:6px"><div class="cal-hours">${[...Array(h1 - h0)].map((_, i) => `<div>${i ? `${h0 + i}:00` : ''}</div>`).join('')}</div>${cols.join('')}</div>
-      </div></div>`;
+      </div></div></div>`;
       bindEvents(evs);
       if (opts.canEdit) {
         body.querySelectorAll('.cal-col').forEach((col) => col.addEventListener('click', (e) => {
@@ -323,7 +371,7 @@
         const more = list.length > max ? `<div class="cal-more" data-day="${dkey(d)}">+${list.length - max + 1} weitere</div>` : '';
         return `<div class="cal-mc${d.getMonth() !== m ? ' other' : ''}${dkey(d) === today ? ' today' : ''}" data-day="${dkey(d)}"><span class="dnum">${d.getDate()}</span>${chips}${more}</div>`;
       });
-      body.innerHTML = `<div class="cal-month">${DAYS.map((d) => `<div class="cal-mh">${d}</div>`).join('')}${cells.join('')}</div>`;
+      body.innerHTML = `<div class="cal-frame"><div class="cal-month">${DAYS.map((d) => `<div class="cal-mh">${d}</div>`).join('')}${cells.join('')}</div></div>`;
       bindEvents(evs);
       body.querySelectorAll('.cal-more').forEach((x) => x.addEventListener('click', () => {
         st.anchor = fromKey(x.dataset.day); st.view = 'week'; save(); load();
@@ -350,26 +398,53 @@
     }
 
     function renderList() {
-      let evs = visible();
-      if (st.past) evs = evs.filter((ev) => ev.e <= new Date()).reverse();
-      else evs = evs.filter((ev) => ev.e > new Date());
-      const toggle = `<label class="inline-flex items-center gap-1 text-xs text-gray-600 mb-2 cursor-pointer select-none"><input type="checkbox" class="cal-past" ${st.past ? 'checked' : ''}> vergangene Termine anzeigen</label>`;
+      const now = new Date(), today = dkey(now), day = (ev) => (ev.all_day ? ev.sk : dkey(ev.s));
+      // Tage chronologisch, innerhalb des Tages: ganztägig, dann nach Uhrzeit
+      const evs = [...visible()].sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0)
+        || (b.all_day - a.all_day) || (a.s - b.s));
+      const prevTop = body.querySelector('.cal-list')?.scrollTop;  // nur aus der Liste (nicht Woche)  // Live-Update: Position halten
       if (!evs.length) {
-        body.innerHTML = toggle + '<p class="text-sm text-gray-400 py-4 text-center">Keine Termine.</p>';
+        body.innerHTML = '<div class="cal-frame"><div class="cal-scroll cal-list" style="padding:4px 10px">' + more(-1) + '<p class="text-sm text-gray-400 py-4 text-center">Keine Termine.</p>' + more(1) + '</div></div>';
       } else {
         let last = '';
-        body.innerHTML = toggle + evs.map((ev) => {
-          const k = ev.all_day ? ev.sk : dkey(ev.s);
-          const head = k !== last ? `<div class="text-xs font-semibold text-gray-500 mt-3 mb-1">${fmtDate(fromKey(k), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>` : '';
+        body.innerHTML = '<div class="cal-frame"><div class="cal-scroll cal-list" style="padding:4px 10px">' + more(-1) + evs.map((ev) => {
+          const k = day(ev);
+          const head = k !== last ? `<div class="cal-day text-xs font-semibold mb-1${last ? ' mt-3' : ''} ${k === today ? 'text-blue-600' : 'text-gray-500'}" data-day="${k}">${k === today ? 'Heute · ' : ''}${fmtDate(fromKey(k), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>` : '';
           last = k;
-          return `${head}<div class="cal-chip${evClass(ev)}" data-cid="${ev.course_id}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}font-size:.8rem;line-height:1.3rem;padding:3px 8px;white-space:normal">
-            <span class="inline-block w-24 font-semibold">${ev.all_day ? 'ganztägig' : `${hm(ev.s)}–${hm(ev.e)}`}</span>${evLabel(ev)}
+          const live = !ev.all_day && ev.s <= now && now < ev.e;
+          const done = ev.all_day ? ev.ek < today : ev.e <= now;
+          return `${head}<div class="cal-chip${evClass(ev)}${done ? ' cal-done' : ''}" data-cid="${ev.course_id}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}font-size:.8rem;line-height:1.3rem;padding:3px 8px;white-space:normal">
+            <span class="inline-block w-24 font-semibold">${live ? '<span class="cal-live" title="läuft gerade"></span>' : ''}${ev.all_day ? 'ganztägig' : `${hm(ev.s)}–${hm(ev.e)}`}</span>${evLabel(ev)}
             ${ev.location ? `<span class="opacity-80"> · 📍 ${esc(ev.location)}</span>` : ''}
             ${ev.group_filter && opts.canEdit ? `<span class="opacity-80"> · 👥 ${esc(ev.group_filter)}</span>` : ''}</div>`;
-        }).join('');
+        }).join('') + more(1) + '</div></div>';
       }
-      body.querySelector('.cal-past').addEventListener('change', (e) => { st.past = e.target.checked; load(); });
       bindEvents(evs);
+      const box = body.querySelector('.cal-scroll');
+      box.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => extend(Number(b.dataset.more))));
+      box.addEventListener('scroll', () => {
+        if (box.scrollTop < 60) extend(-1, true);
+        else if (box.scrollHeight - box.scrollTop - box.clientHeight < 60) extend(1, true);
+      });
+      // Bis zur ersten Nutzer-Interaktion auf „heute“ halten (auch wenn Nachladen die Höhe ändert)
+      if (prevTop == null) pinToday = true;
+      ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((t) => box.addEventListener(t, () => { pinToday = false; }, { passive: true }));
+      if (pinToday) scrollToday(false);
+      else box.scrollTop = prevTop;
+    }
+
+    let pinToday = false;
+    const more = (dir) => {
+      const d = dir < 0 ? st.lr[0] : addDays(st.lr[1], -1);
+      return `<button type="button" data-more="${dir}" class="block w-full text-center text-xs text-gray-400 hover:text-blue-600 py-1.5">
+        ${dir < 0 ? '↑ Frühere' : '↓ Spätere'} Termine laden (${dir < 0 ? 'vor' : 'nach'} ${fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' })})</button>`;
+    };
+
+    // Liste: zum ersten Tag ab heute scrollen
+    function scrollToday(smooth = true) {
+      const box = body.querySelector('.cal-scroll');
+      const h = [...(box?.querySelectorAll('.cal-day') || [])].find((x) => x.dataset.day >= dkey(new Date()));
+      if (box) box.scrollTo({ top: h ? Math.max(0, h.offsetTop - 4) : box.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
     }
 
     function bindEvents(evs) {
@@ -538,7 +613,7 @@
           abonnieren. Er enthält die Termine (inkl. Gruppenfilter) der gewählten Kurse und aktualisiert sich automatisch.
           Der Link ist geheim — nicht weitergeben.</p>
         <label class="!flex items-center gap-1 cursor-pointer mt-3"><input type="checkbox" name="all" checked> <b>Alle meine Kurse</b> <span class="text-gray-400">(auch künftige)</span></label>
-        <div class="cal-fc pl-5 overflow-y-auto" style="max-height:11rem">${opts.courses.map((c) => `<label class="!flex items-center gap-1 cursor-pointer !my-0.5"><input type="checkbox" value="${c.id}" checked> ${esc(c.name)}</label>`).join('')}</div>
+        <div class="cal-fc cal-scroll pl-5" style="max-height:11rem">${opts.courses.map((c) => `<label class="!flex items-center gap-1 cursor-pointer !my-0.5"><input type="checkbox" value="${c.id}" checked> ${esc(c.name)}</label>`).join('')}</div>
         <label>Abo-Link</label>
         <div class="flex gap-1"><input type="text" name="url" readonly class="font-mono !text-xs"><button class="cal-btn" data-copy>Kopieren</button></div>
         <label>Direkt hinzufügen</label>
@@ -592,13 +667,24 @@
       el.addEventListener('mouseleave', () => highlight(null));
     }
 
+    // Liste: ‹ › springt zum vorherigen/nächsten Tag
+    function scrollDay(dir) {
+      const box = body.querySelector('.cal-scroll');
+      if (!box) return;
+      pinToday = false;
+      const tops = [...box.querySelectorAll('.cal-day')].map((h) => Math.max(0, h.offsetTop - 4));
+      const y = box.scrollTop;
+      const t = dir > 0 ? tops.find((x) => x > y + 2) : tops.filter((x) => x < y - 2).pop();
+      box.scrollTo({ top: t ?? (dir > 0 ? box.scrollHeight : 0), behavior: 'smooth' });
+    }
+
     el.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-a],[data-v]');
+      const b = e.target.closest('[data-a]');
       if (!b || !el.contains(b) || body.contains(b)) return;
-      if (b.dataset.v) { st.view = b.dataset.v; save(); load(); return; }
       const a = b.dataset.a;
       if (a === 'new') return openEditor(null);
       if (a === 'feed') return openFeed();
+      if (st.view === 'list') return a === 'today' ? scrollToday() : scrollDay(a === 'next' ? 1 : -1);
       if (a === 'today') st.anchor = new Date();
       else {
         const dir = a === 'next' ? 1 : -1;
