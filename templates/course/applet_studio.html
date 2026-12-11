@@ -674,8 +674,9 @@
   const APPLET_HEIGHT_SNIPPET =
     '<script>\n' +
     '(function () {\n' +
+    '  var wm = document.querySelector(\'meta[name="aicampus-height"]\'), wish = wm ? parseFloat(wm.content) || 0 : 0;\n' +
     '  function report() {\n' +
-    '    try { parent.postMessage({ source: "aicampus-applet", height: document.body.scrollHeight }, "*"); } catch (e) {}\n' +
+    '    try { parent.postMessage({ source: "aicampus-applet", height: document.body.scrollHeight, wishH: wish }, "*"); } catch (e) {}\n' +
     '  }\n' +
     '  window.addEventListener("load", report);\n' +
     '  window.addEventListener("resize", report);\n' +

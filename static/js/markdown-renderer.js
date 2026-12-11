@@ -802,6 +802,11 @@ function youtubeEmbedSrc(src) {
 // Boilerplate wird serverseitig in jeden Applet-Versand injiziert (siehe
 // serve_media in main.py). Das Iframe passt sich an (150–600 px);
 // darüber hinaus scrollt das Applet im Iframe intern.
+// Wunschhöhe (wishH): Applets mit <meta name="aicampus-height" content="450">
+// füllen das Iframe flexibel — die Höhe wird dann NICHT gemessen, sondern
+// = min(Wunsch, {.height}/Default-Max) gesetzt (kein Feedback-Loop). Alte
+// vh-/innerHeight-Applets erkennt das injizierte Script am Mitwachsen und
+// meldet die aktuelle Höhe als (eingefrorene) Wunschhöhe.
 // Externe Websites senden keine solche Nachricht → Default-Höhe bleibt.
 const APPLET_MIN_H = 150;
 const APPLET_MAX_H = 600;
@@ -822,6 +827,8 @@ window.addEventListener('message', (event) => {
       // Höhenänderung wäre sonst eine sichtbare Body-Skala-Stufe.
       // Hintergrundfolien und Skript sind unbeeinflusst (da läuft das
       // Auto-Scale ohnehin unsichtbar).
+      const wish = typeof d.wishH === 'number' && d.wishH > 0 ? d.wishH : 0;
+      if (wish) f.__appletSettled = true; // statisch → keine Webfont-Phase nötig
       if (d.fontsReady && !f.__appletSettled) {
         const st = f.__appletStab || (f.__appletStab = { lastH: null, count: 0, t0: Date.now() });
         if (d.height === st.lastH) st.count++; else { st.lastH = d.height; st.count = 1; }
@@ -862,7 +869,7 @@ window.addEventListener('message', (event) => {
       // 150-px-Mindesthöhe), freier Platz kommt per flex-grow obendrauf.
       // Basis geändert → Refit (der Fit misst die Basis mit).
       const fig = f.closest("figure");
-      if (inSlides && d.fillsBox && !maxH && fig) {
+      if (inSlides && (d.fillsBox || wish) && !maxH && fig) {
         f.__appletHApplied = true; // Print: doPrint wartet darauf
         fig.classList.add("aicampus-applet-fill");
         f.style.height = "";
@@ -871,14 +878,14 @@ window.addEventListener('message', (event) => {
         if (zwrap) zwrap.style.height = "";
         const item = zwrap || f;
         const prevBasis = item.style.flexBasis;
-        const bh = Math.round(Math.min(Math.max(d.height + 8, APPLET_MIN_H / zoom), APPLET_MAX_H / zoom) * (zwrap ? zoom : 1));
+        const bh = Math.round(Math.min(Math.max(wish || d.height + 8, APPLET_MIN_H / zoom), APPLET_MAX_H / zoom) * (zwrap ? zoom : 1));
         item.style.flexBasis = `calc(${bh}px * var(--slides-body-scale, 1))`;
         if (f.__appletSettled) f.__appletHLocked = true;
         if (prevBasis !== item.style.flexBasis && window.aicampusRefitSlideOf) window.aicampusRefitSlideOf(f);
         return;
       }
-      let srcH = d.height;
-      if (!inSlides && !f.getAttribute('data-zoom')) srcH = Math.max(d.height, f.clientHeight || 0);
+      let srcH = wish || d.height;
+      if (!wish && !inSlides && !f.getAttribute('data-zoom')) srcH = Math.max(d.height, f.clientHeight || 0);
       // Flexibles (height:100%) Applet IN SLIDES mit explizitem {.height}:
       // die Box bis zur vorgegebenen (Max-)HÖHE FÜLLEN — {.height} bleibt
       // eine Max-Höhe (content-getriebene Applets darüber scrollen intern),
@@ -888,9 +895,9 @@ window.addEventListener('message', (event) => {
       // injiziertes Script in main.py) — eine Box-Breiten-Vergleichs-
       // Heuristik würde content-getriebene Applets nach dem ersten Refit
       // fälschlich füttern.
-      if (inSlides && maxH > 0 && d.fillsBox) srcH = maxH;
+      if (!wish && inSlides && maxH > 0 && d.fillsBox) srcH = maxH;
       let h = Math.round(
-        Math.min(Math.max(srcH + (inSlides ? 8 : 0), APPLET_MIN_H / zoom), (maxH > 0 ? maxH : APPLET_MAX_H) / zoom)
+        Math.min(Math.max(srcH + (inSlides && !wish ? 8 : 0), APPLET_MIN_H / zoom), (maxH > 0 ? maxH : APPLET_MAX_H) / zoom)
       );
       // In Slides mit dem Auto-Fit mit skalieren (--slides-body-scale,
       // inline pro Folie am <section> gesetzt, s. fitPxExpr): absolute px

@@ -41,7 +41,7 @@ MARKDOWN_MANUAL = """\
 - Medien: ![Caption](/media/…) — der Alt-Text ist die Caption (wird unter dem Medium angezeigt).
   Größe steuern direkt nach dem Snippet: {height=X} = Max-Höhe in Pixeln (Suffix `px` optional) —
   Bilder nutzen die verfügbare Breite aus, bis die Max-Höhe erreicht ist (Aspektverhältnis bleibt erhalten);
-  bei Applets gilt immer volle Breite, bei Überschreitung der Max-Höhe erscheint eine Scrollbar im Applet,
+  bei Applets gilt immer volle Breite, sie passen sich der Max-Höhe an (nur wenn der Inhalt nicht passt, scrollt das Applet),
   und {zoom=X} setzt den Zoom-Faktor des Applet-Inhalts (z. B. {zoom=1.5} = 150 %, Default: 1.0).
   Interaktive Applets/Websites: ![Titel](/media/…/datei.html) bzw. ![Titel](https://…)
   (werden als Iframe gerendert und im Markdown genauso eingebunden wie Bilder).

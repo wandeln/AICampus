@@ -99,15 +99,15 @@ Design:
   - Kompakte Typografie (12–14 px) und enge Abstände; die Gesamtgröße des Applets soll für die Einbettung in Text/Folien angemessen klein ausfallen.
 - Responsiv: 100% Breite des Containers; das Applet muss auch in kleinen Größen (ca. 300x150 px, z. B. als Karten-Vorschau) sowie in der Großansicht gut aussehen. Canvas/Chart/Three.js-Renderer dynamisch auf die Containergröße anpassen (z. B. ResizeObserver oder window-resize-Listener) — KEINE festen Pixelmaße für das Root-Layout.
 - Die Startgröße kann 0×0 sein: Zeichnen/Animieren erst, wenn Breite und Höhe > 0 sind (sonst im nächsten Frame bzw. per ResizeObserver erneut versuchen).
-- Höhe ist inhaltsgetrieben (das einbettende Iframe passt sich automatisch an den Dokument-Inhalt an): KEINE 100vh/vh-Einheiten und KEIN min-height am Root-Element. Canvas-/3D-/Chart-Bereiche bekommen stattdessen eine feste Pixelhöhe (300–450 px) bei dynamischer Breite; statische SVG-Figuren erhalten ihre Höhe über das Seitenverhältnis (viewBox).
+- Höhe (WICHTIG): Das Applet gibt im <head> seine Wunschhöhe in px an: <meta name="aicampus-height" content="450"> (typisch 300–500). Das einbettende Iframe bekommt diese Höhe, sofern Platz ist — sonst (z. B. Max-Höhe in Folien) weniger. Das Layout muss daher die TATSÄCHLICHE Iframe-Höhe ausfüllen und sich ihr anpassen: html, body { height: 100%; margin: 0 } (+ box-sizing: border-box), Root als Flex-Spalte (height: 100%), Steuerleisten mit fester Höhe (flex: none), die Visualisierung (Canvas/SVG/Chart/3D) mit flex: 1; min-height: 0 — ihre Größe per ResizeObserver vom Container übernehmen. KEINE 100vh/vh-Einheiten, KEIN window.innerHeight für Layout, KEINE festen Pixelhöhen für die Visualisierung. Nur reine Text-/Formular-Applets ohne Visualisierung dürfen ohne Meta-Tag inhaltsgetrieben (height: auto) sein. Scrollbars nur als Notlösung, wenn der Inhalt trotz Anpassung nicht passt.
 - Heller, klarer Look, gut lesbare Typografie, modern und aufgeräumt, passend zu einer Plattform im Tailwind-Stil.
 - Wichtige Elemente sollten einen eigenen Hintergrund bekommen, damit der Hintergrund des Skripts oder der Slides nicht störend durchscheint.
 - ALLE UI-Texte am besten mit ein bisschen padding und margin (trotzdem platzsparend).
 - Lehrbuch-Qualität: präzise Beschriftungen, Legenden, sinnvolle Default-Werte, flüssige Interaktion (z. B. Slider, Buttons, Hover-Tooltips; bei Three.js OrbitControls).
 - Performance: requestAnimationFrame für Animationen, keine Busy-Loops.
 - Bei Three.js: WebGLRenderer mit antialias, sinnvolle Kamera/Lichter/Scene, OrbitControls, korrekte Resize-Behandlung (Renderer-Größe + Kamera-Aspect aktualisieren).
-- Bei Chart.js: maintainAspectRatio: false und ein Container mit dynamischer Höhe.
-- Bei Plotly: Plotly.newPlot(el, traces, layout, { responsive: true }) und ein Container mit fester Pixelhöhe (300–450 px).
+- Bei Chart.js: maintainAspectRatio: false und ein flex: 1-Container (s. Höhe).
+- Bei Plotly: Plotly.newPlot(el, traces, layout, { responsive: true }) in einem flex: 1-Container (s. Höhe).
 
 Antwort:
 Antworte NUR mit einem gültigen JSON-Objekt (keine Code-Blöcke, kein zusätzlicher Text). Erlaubt sind NUR die in „ZULÄSSIGE FELDER“ aufgeführten Schlüssel — jeder andere Schlüssel wird vom System IGNORIERT:

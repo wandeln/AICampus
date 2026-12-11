@@ -1655,7 +1655,8 @@ wie Bilder eingebunden werden:
                                            oder ![](…/course_3/ab12.svg))
 
 Größe steuern direkt nach dem Snippet: {height=X} = Max-Höhe in Pixeln
-(HTML und SVG), {zoom=X} = Zoom-Faktor des Applet-Inhalts (nur HTML).
+(HTML und SVG; begrenzt die Wunschhöhe des Applets, s. u.), {zoom=X} =
+Zoom-Faktor des Applet-Inhalts (nur HTML).
 
 Format "html" — interaktives Applet, läuft in einem sandboxed Iframe
 (nur allow-scripts):
@@ -1686,9 +1687,17 @@ Design (HTML-Applets werden rahmenlos mit transparentem Hintergrund eingebettet)
   Pixelmaße für das Root-Layout).
 - Die Startgröße kann 0×0 sein: Zeichnen/Animieren erst, wenn Breite und
   Höhe > 0 sind (sonst im nächsten Frame bzw. per ResizeObserver erneut).
-- Höhe ist inhaltsgetrieben (KEIN 100vh/vh oder min-height am Root); Canvas-/3D-/
-  Chart-Bereiche bekommen eine feste Pixelhöhe (300–450 px), statische SVGs
-  ihre Höhe über das Seitenverhältnis (viewBox).
+- HÖHE (wichtig): Wunschhöhe im <head> angeben:
+  <meta name="aicampus-height" content="450">  (px, typisch 300–500).
+  Das Iframe bekommt diese Höhe, sofern Platz ist — sonst (z. B. {height=X}
+  in Folien) weniger. Das Layout muss die TATSÄCHLICHE Iframe-Höhe füllen:
+  html, body { height: 100%; margin: 0 }, Root als Flex-Spalte (height:
+  100%), Steuerleisten flex: none, Visualisierung (Canvas/SVG/Chart/3D)
+  flex: 1; min-height: 0, Größe per ResizeObserver vom Container.
+  KEIN 100vh/vh, KEIN window.innerHeight fürs Layout, KEINE feste Pixel-
+  höhe der Visualisierung. Nur reine Text-/Formular-Applets dürfen ohne
+  Meta-Tag inhaltsgetrieben (height: auto) sein. Scrollbars nur als Not-
+  lösung, wenn der Inhalt trotz Anpassung nicht passt.
 - Lehrbuch-Qualität: präzise Beschriftungen, Legenden, sinnvolle Defaults,
   flüssige Interaktion (Slider, Buttons, Hover-Tooltips; Three.js: OrbitControls).
 - Wichtige Elemente bekommen einen eigenen Hintergrund, damit der Skript-/Folien-
