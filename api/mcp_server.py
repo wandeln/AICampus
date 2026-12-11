@@ -1698,6 +1698,13 @@ Design (HTML-Applets werden rahmenlos mit transparentem Hintergrund eingebettet)
   höhe der Visualisierung. Nur reine Text-/Formular-Applets dürfen ohne
   Meta-Tag inhaltsgetrieben (height: auto) sein. Scrollbars nur als Not-
   lösung, wenn der Inhalt trotz Anpassung nicht passt.
+- MAXIMIEREN (interaktive Applets, nicht bei statischen Skizzen): die
+  Plattform stellt window.AICampus bereit — AICampus.toggleExpanded() bzw.
+  AICampus.setExpanded(true|false) legt das Applet über das ganze
+  Browserfenster und zurück (Esc geht auch). Kleinen Icon-Button anbieten
+  (z. B. oben rechts), nur wenn window.AICampus && AICampus.canExpand;
+  Zustand: AICampus.expanded bzw. window-Event "aicampus-expanded"
+  (e.detail.expanded). Layout passt sich per ResizeObserver an.
 - Lehrbuch-Qualität: präzise Beschriftungen, Legenden, sinnvolle Defaults,
   flüssige Interaktion (Slider, Buttons, Hover-Tooltips; Three.js: OrbitControls).
 - Wichtige Elemente bekommen einen eigenen Hintergrund, damit der Skript-/Folien-

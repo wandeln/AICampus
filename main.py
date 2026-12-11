@@ -2106,6 +2106,7 @@ async def applet_new_page(
     ctx["page_title"] = f"Medium erstellen — {ctx['course']['name']}"
     ctx["media"] = None
     ctx["code_editor"] = True
+    ctx["applet_api_script"] = _APPLET_API_SCRIPT
     return templates.TemplateResponse("course/applet_studio.html", ctx)
 
 
@@ -2127,6 +2128,7 @@ async def applet_edit_page(
     ctx["page_title"] = f"Medium bearbeiten — {ctx['course']['name']}"
     ctx["media"] = media
     ctx["code_editor"] = True
+    ctx["applet_api_script"] = _APPLET_API_SCRIPT
     return templates.TemplateResponse("course/applet_studio.html", ctx)
 
 
@@ -2267,14 +2269,58 @@ _APPLET_HEIGHT_SCRIPT = (
 )
 
 
+# Applet-API (window.AICampus) — im <head> injiziert, damit Applet-Code sie
+# schon beim Laden nutzen kann. Maximieren: das Applet bittet den Host, das
+# Iframe über das ganze Browserfenster zu legen (Host: markdown-renderer.js,
+# Popover/Top-Layer). Host bestätigt per {source:"aicampus-expanded"} →
+# AICampus.expanded + window-Event "aicampus-expanded". Esc → zurück.
+_APPLET_API_SCRIPT = (
+    "<script>\n"
+    "(function () {\n"
+    "  if (window.__aicampusApi) return;\n"
+    "  window.__aicampusApi = true;\n"
+    "  var A = window.AICampus = window.AICampus || {};\n"
+    "  var inFrame = window.parent !== window;\n"
+    "  A.canExpand = inFrame;\n"
+    "  A.expanded = false;\n"
+    "  A.setExpanded = function (on) {\n"
+    '    if (inFrame) try { parent.postMessage({ source: "aicampus-expand", expand: !!on }, "*"); } catch (e) {}\n'
+    "  };\n"
+    "  A.toggleExpanded = function () { A.setExpanded(!A.expanded); };\n"
+    '  window.addEventListener("message", function (e) {\n'
+    "    var d = e.data;\n"
+    '    if (!d || d.source !== "aicampus-expanded" || e.source !== window.parent) return;\n'
+    "    A.expanded = !!d.expanded;\n"
+    '    window.dispatchEvent(new CustomEvent("aicampus-expanded", { detail: { expanded: A.expanded } }));\n'
+    "  });\n"
+    '  window.addEventListener("keydown", function (e) {\n'
+    '    if (e.key === "Escape" && A.expanded) A.setExpanded(false);\n'
+    "  });\n"
+    "})();\n"
+    "</script>\n"
+)
+
+
+def _with_applet_api_script(html: str) -> str:
+    """Applet-API (window.AICampus) möglichst früh einfügen (idempotent)."""
+    if "__aicampusApi" in html:
+        return html
+    for pat in (r"<head\b[^>]*>", r"<body\b[^>]*>", r"<!doctype[^>]*>"):
+        m = re.search(pat, html, re.IGNORECASE)
+        if m:
+            return html[: m.end()] + "\n" + _APPLET_API_SCRIPT + html[m.end():]
+    return _APPLET_API_SCRIPT + html
+
+
 def _with_applet_height_script(html: str) -> str:
-    """Applet-HTML um ein Auto-Size-Boilerplate erweitern (idempotent)."""
-    if "aicampus-applet" in html:
-        return html  # Boilerplate bereits vorhanden
-    m = re.search(r"</body\s*>", html, re.IGNORECASE)
-    if m:
-        return html[: m.start()] + _APPLET_HEIGHT_SCRIPT + html[m.start():]
-    return html + _APPLET_HEIGHT_SCRIPT
+    """Applet-HTML um Auto-Size-Boilerplate + Applet-API erweitern (idempotent)."""
+    if "aicampus-applet" not in html:
+        m = re.search(r"</body\s*>", html, re.IGNORECASE)
+        if m:
+            html = html[: m.start()] + _APPLET_HEIGHT_SCRIPT + html[m.start():]
+        else:
+            html = html + _APPLET_HEIGHT_SCRIPT
+    return _with_applet_api_script(html)
 
 
 @app.get("/media/{course_id}/{filename}")

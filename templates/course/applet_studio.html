@@ -671,6 +671,7 @@
   // in serve_media, main.py; zusätzlich Konsole-Fehler-Capture für die
   // Studio-Preview): ins srcdoc injizieren, damit die Preview wie eingebettete
   // Applets mitwächst und JS-Fehler an die Eltern-Seite gemeldet werden.
+  const APPLET_API_SNIPPET = {{ applet_api_script | tojson }};
   const APPLET_HEIGHT_SNIPPET =
     '<script>\n' +
     '(function () {\n' +
@@ -777,6 +778,14 @@
       html = m
         ? html.slice(0, m.index) + APPLET_HEIGHT_SNIPPET + html.slice(m.index)
         : html + APPLET_HEIGHT_SNIPPET;
+    }
+    // Applet-API (window.AICampus, z. B. Maximieren) wie beim Server-Versand
+    // (main.py, _with_applet_api_script) möglichst früh einfügen.
+    if (html.trim() && !html.includes("__aicampusApi")) {
+      const m = html.match(/<head\b[^>]*>/i) || html.match(/<body\b[^>]*>/i) || html.match(/<!doctype[^>]*>/i);
+      html = m
+        ? html.slice(0, m.index + m[0].length) + "\n" + APPLET_API_SNIPPET + html.slice(m.index + m[0].length)
+        : APPLET_API_SNIPPET + html;
     }
     previewFrame.srcdoc = html;
   }

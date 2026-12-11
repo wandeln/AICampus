@@ -815,6 +815,7 @@ window.addEventListener('message', (event) => {
   if (!d || d.source !== 'aicampus-applet' || typeof d.height !== 'number' || !isFinite(d.height)) return;
   document.querySelectorAll('iframe.aicampus-applet').forEach((f) => {
     if (f.contentWindow === event.source) {
+      if (f.__appletExpanded) return; // maximiert: Höhe gilt erst danach wieder
       // Webfont-Phase einfrieren: Das Applet meldet HÖHEN erst, wenn seine
       // eigenen Webfonts geladen UND die Höhe 500 ms stabil sind
       // (serverseitig injiziertes Script) — frühere Fallback-/Reflow-Höhen
@@ -926,6 +927,65 @@ window.addEventListener('message', (event) => {
     }
   });
 });
+
+// ─── Applet maximieren ────────────────────────────────────────────────
+// Applets bitten per AICampus.setExpanded(true|false) (injizierte API, s.
+// main.py) darum, das ganze Browserfenster zu füllen. Das Iframe wird dazu
+// NICHT umgehängt (das würde es neu laden), sondern per Popover in den
+// Top-Layer gehoben: dort gelten weder Reveal-Transforms noch Clipping der
+// Vorfahren. Ein Platzhalter hält seinen Platz im Layout frei, damit nichts
+// verrutscht. Inline-Styles (Zoom-Transform, Höhen) werden gesichert und
+// danach wiederhergestellt.
+const APPLET_EXPANDED_STYLE = [
+  'position:fixed', 'inset:0', 'width:100vw', 'height:100dvh', 'max-width:none',
+  'max-height:none', 'min-width:0', 'min-height:0', 'margin:0', 'padding:0',
+  'border:0', 'transform:none', 'background:#fff',
+].map((d) => d + ' !important').join(';');
+
+function setAppletExpanded(f, on) {
+  on = !!on && typeof f.showPopover === 'function';
+  if (!!f.__appletExpanded !== on) {
+    if (on) {
+      const ph = document.createElement('span');
+      ph.className = 'aicampus-applet-placeholder';
+      ph.style.cssText = `display:inline-block;vertical-align:top;flex:none;width:${f.offsetWidth}px;height:${f.offsetHeight}px`;
+      f.before(ph);
+      f.__appletPlaceholder = ph;
+      f.__appletSavedStyle = f.getAttribute('style');
+      f.setAttribute('style', APPLET_EXPANDED_STYLE);
+      f.setAttribute('popover', 'manual');
+      f.showPopover();
+    } else {
+      try { f.hidePopover(); } catch (e) { /* schon geschlossen */ }
+      f.removeAttribute('popover');
+      if (f.__appletSavedStyle != null) f.setAttribute('style', f.__appletSavedStyle);
+      else f.removeAttribute('style');
+      if (f.__appletPlaceholder) f.__appletPlaceholder.remove();
+      f.__appletPlaceholder = null;
+    }
+    f.__appletExpanded = on;
+  }
+  try { f.contentWindow.postMessage({ source: 'aicampus-expanded', expanded: on }, '*'); } catch (e) { /* weg */ }
+}
+
+window.addEventListener('message', (event) => {
+  const d = event.data;
+  if (!d || d.source !== 'aicampus-expand') return;
+  document.querySelectorAll('iframe.aicampus-applet').forEach((f) => {
+    if (f.contentWindow === event.source) setAppletExpanded(f, d.expand);
+  });
+});
+
+// Esc mit Fokus AUSSERHALB des Applets (im Applet fängt es die API ab).
+// Capture-Phase: vor Reveal (Esc = Übersicht).
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const f = [...document.querySelectorAll('iframe.aicampus-applet')].find((x) => x.__appletExpanded);
+  if (!f) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  setAppletExpanded(f, false);
+}, true);
 
 // Explizite Medien-/Code-Höhen ({.height=X}, px): im Slide-Kontext mit dem
 // Auto-Fit mit skalieren (--slides-body-scale, wird von slides.js inline
