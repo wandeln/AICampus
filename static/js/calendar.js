@@ -50,7 +50,7 @@
       .cal-btn:hover { background:#f3f4f6; }
       .cal-btn.active { background:#1f2937; color:#fff; border-color:#1f2937; }
       select.cal-btn { cursor:pointer; padding-right:1.6rem; }
-      .cal-fab { position:absolute; right:14px; bottom:14px; z-index:6; width:40px; height:40px; border-radius:9999px; background:#111827; color:#fff; font-size:1.5rem; line-height:1; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,.25); }
+      .cal-fab { position:absolute; right:14px; bottom:14px; z-index:6; width:40px; height:40px; border-radius:10px; background:#111827; color:#fff; font-size:1.5rem; line-height:1; padding:0; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,.25); }
       .cal-fab:hover { background:#374151; }
       .cal-scroll { overflow-x:auto; }
       .cal-week { min-width:640px; }
@@ -157,7 +157,7 @@
       </div>
       <div class="cal-opts flex items-center gap-1 flex-wrap mb-2 text-xs text-gray-600"></div>
       <div class="relative"><div class="cal-body"></div>
-        ${opts.canEdit ? '<button class="cal-fab" data-a="new" title="Neuen Termin anlegen">+</button>' : ''}</div>`;
+        ${opts.canEdit ? `<button class="cal-fab" data-a="new" title="Neuen Termin anlegen" aria-label="Neuen Termin anlegen">${window.AICAMPUS_ICONS?.plus || '+'}</button>` : ''}</div>`;
     el.querySelector('.cal-view').addEventListener('change', (e) => { st.view = e.target.value; save(); load(); });
     const body = el.querySelector('.cal-body');
     const optsBar = el.querySelector('.cal-opts');
