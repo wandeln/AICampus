@@ -52,6 +52,7 @@ from services.llm_context import STUDENT_SYSTEM_PROMPT
 from prompts.script_question_prompt import SCRIPT_FOLLOW_UP_PROMPT_TEMPLATE, SCRIPT_QUESTION_PROMPT_TEMPLATE
 from prompts.report_prompt import COURSE_REPORT_PROMPT_TEMPLATE, STUDENT_REPORT_PROMPT_TEMPLATE
 from prompts.applet_prompt import APPLET_PROMPT_TEMPLATE
+from prompts.applet_task_prompt import APPLET_TASK_PROMPT_TEMPLATE
 from prompts.svg_prompt import SVG_PROMPT_TEMPLATE
 from prompts.import_prompt import (
     FILE_SUMMARY_PROMPT_TEMPLATE,
@@ -78,8 +79,8 @@ logger = logging.getLogger(__name__)
 # Report-Timeout ist höher, da der Prompt sehr groß sein kann
 REPORT_TIMEOUT = int(os.getenv("REPORT_TIMEOUT", "180"))
 # Applet-Generierung: komplettes HTML-Dokument → längeres Budget + mehr Tokens
-APPLET_TIMEOUT = int(os.getenv("APPLET_TIMEOUT", "240"))
-APPLET_MAX_TOKENS = int(os.getenv("APPLET_MAX_TOKENS", "16384"))
+APPLET_TIMEOUT = int(os.getenv("APPLET_TIMEOUT", "600"))
+APPLET_MAX_TOKENS = int(os.getenv("APPLET_MAX_TOKENS", "40000"))
 # Slide-Deck-Generierung: Decks können lang sein (viele Folien + Sprechernotizen)
 SLIDES_MAX_TOKENS = int(os.getenv("SLIDES_MAX_TOKENS", "16384"))
 # Fortsetzen abgeschnittener Antworten (finish_reason=length): max. Folge-Queries
@@ -508,7 +509,6 @@ class LLMService:
         current_text_template: str = "",
         course_context: str = "",
         config: Optional[dict] = None,
-        applet_info: str = "",
     ):
         """Generiert/ändert die angeforderten Felder einer Text-Aufgabe via LLM.
 
@@ -533,12 +533,6 @@ class LLMService:
                        "Vortrag oder Notenübertragung aus anderen Systemen; "
                        "Studierende geben nichts ab; der Musterlösungstext = "
                        "Bewertungskriterien)"),
-            "applet": ("Applet-Aufgabe (Studierende lösen die Aufgabe in einem "
-                       "eingebetteten interaktiven Applet, das sie selbst bewertet; "
-                       "die Aufgabenstellung bleibt möglichst KURZ (1–3 Sätze: Ziel/Kontext) — "
-                       "das Applet ist selbsterklärend und zeigt Bedienung und Bewertung selbst; "
-                       "der Musterlösungstext beschreibt einen guten Lösungsweg)"
-                       + (f". {applet_info}" if applet_info else "")),
         }.get(task_type, task_type)
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
 
@@ -557,6 +551,57 @@ class LLMService:
 
         return await self._call_with_json(
             prompt, response_format={"type": "json_object"}, config=self._public_config(config)
+        )
+
+    async def generate_applet_task_fields(
+        self,
+        topic: str,
+        difficulty: str,
+        max_points: int,
+        generate_fields: list[str],
+        current_title: str = "",
+        current_description: str = "",
+        current_model_solution: str = "",
+        current_params: str = "",
+        applet_title: str = "",
+        applet_description: str = "",
+        applet_code: str = "",
+        course_context: str = "",
+        config: Optional[dict] = None,
+    ):
+        """Generiert/ändert eine APPLET-AUFGABE in EINEM LLM-Call: Aufgabe
+        (title, description, model_solution, applet_params) UND Applet
+        (applet_title, applet_description, applet_code) — Untermenge.
+
+        applet_*: aktuell gewähltes Applet (Kontext; leer = noch kein Applet).
+        Wird der Code generiert, gelten Applet-Timeout und -Token-Budget.
+
+        Enthält keine sensitiven Studentendaten — nutzt den Public Endpoint,
+        falls konfiguriert.
+        """
+        generate_list = ", ".join(f'"{f}"' for f in generate_fields)
+        prompt = Template(APPLET_TASK_PROMPT_TEMPLATE).render(
+            course_context=course_context,
+            topic=topic or "(Kein Thema angegeben — überarbeite die Aufgabe sinnvoll.)",
+            difficulty=difficulty,
+            max_points=max_points,
+            generate_list=generate_list,
+            current_title=current_title,
+            current_description=current_description,
+            current_model_solution=current_model_solution,
+            current_params=current_params,
+            applet_title=applet_title,
+            applet_description=applet_description,
+            applet_code=applet_code,
+        )
+        cfg = dict(config or {})
+        max_tokens = None
+        if "applet_code" in generate_fields:
+            cfg["timeout"] = max(cfg.get("timeout", self.timeout), APPLET_TIMEOUT)
+            max_tokens = APPLET_MAX_TOKENS
+        return await self._call_with_json(
+            prompt, response_format={"type": "json_object"},
+            config=self._public_config(cfg), max_tokens=max_tokens,
         )
 
     async def generate_mc_task_fields(

@@ -127,7 +127,7 @@
           Fragen + Antworten + Feedback
         </label>
         {# Applet-Aufgabe (nur PROF: Medien-API): Applet-Code + Titel + Beschreibung
-           im selben Durchgang (nach den Aufgaben-Feldern, mit deren Kontext) #}
+           im selben LLM-Call wie die Aufgaben-Felder #}
         {% if tpl_type == 'applet' %}
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="Hash-Parameter der Aufgabe (z. B. level=2) — Teil der Aufgabe, nicht des Applets">
           <input type="checkbox" id="field-applet-params" checked class="rounded text-purple-600">
@@ -680,19 +680,14 @@
       files: isWorkspace && document.getElementById("field-ws-files").checked,
       questions: taskType === "mc" && document.getElementById("field-mc-questions").checked,
       applet_params: taskType === "applet" && !!document.getElementById("field-applet-params")?.checked,
+      // Applet selbst (nur PROF; im selben LLM-Call wie die Aufgabe)
+      applet_title: taskType === "applet" && !!document.getElementById("field-applet-title")?.checked,
+      applet_description: taskType === "applet" && !!document.getElementById("field-applet-desc")?.checked,
+      applet_code: taskType === "applet" && !!document.getElementById("field-applet-code")?.checked,
     };
-    // Applet-Aufgabe: Applet (Code/Titel/Beschreibung) separat übers Applet-LLM
-    // (Hook aus task_detail_applet.html) — nach den Aufgaben-Feldern.
-    const appletFields = {
-      title: !!document.getElementById("field-applet-title")?.checked,
-      description: !!document.getElementById("field-applet-desc")?.checked,
-      media: !!document.getElementById("field-applet-code")?.checked,
-    };
-    const wantApplet = taskType === "applet" && typeof window._appletAiGenerate === "function"
-      && Object.values(appletFields).some(v => v);
     const wantTaskFields = Object.values(generateFields).some(v => v);
 
-    if (!wantTaskFields && !wantApplet) {
+    if (!wantTaskFields) {
       showToast("Bitte mindestens ein Feld auswählen.", "error");
       return;
     }
@@ -711,23 +706,23 @@
     }
 
     const wantTextFields = generateFields.title || generateFields.description || generateFields.solution;
-    if ((wantTextFields || wantApplet || (taskType === "mc" && generateFields.questions))
+    if ((wantTextFields || generateFields.applet_code || (taskType === "mc" && generateFields.questions))
         && !topic && !title.trim() && !description.trim() && !modelSolution.trim()) {
       showToast("Bitte ein Thema angeben, damit das LLM die Aufgabe generieren kann.", "error");
       document.getElementById("ai-topic").focus();
       return;
     }
 
-    // Aufgabe existiert noch nicht (auch bei sauberem Formular): erst
-    // speichern (createEntity + in-place-Umstellung). Workspace: die
+    // Vorher alles speichern (Aufgabe + Applet): Der Server speichert das
+    // LLM-Ergebnis selbst (auch bei geschlossener Seite) auf diesem Stand.
+    // Neue Aufgabe: wird dabei angelegt (createEntity). Workspace: die
     // Stub-Dateien sind danach DB-Rows → stehen dem LLM als Kontext zur
     // Verfügung; zudem können Server-Anlage und Client-Auto-Save nicht
     // parallel zwei Aufgaben anlegen.
-    if (av.id == null) {
-      if (!(await flushBeforeTypeSwitch()) || av.id == null) {
-        showToast("Speichern fehlgeschlagen – bitte erneut versuchen.", "error");
-        return;
-      }
+    if (!(await flushBeforeTypeSwitch()) || av.id == null
+        || (typeof window._appletFlush === "function" && !(await window._appletFlush()))) {
+      showToast("Speichern fehlgeschlagen – bitte erneut versuchen.", "error");
+      return;
     }
 
     const progressDiv = document.getElementById("ai-generate-progress");
@@ -738,7 +733,9 @@
 
     btn.disabled = true;
     progressDiv.classList.remove("hidden");
-    statusSpan.textContent = "⏳ LLM generiert/ändert Aufgabe...";
+    statusSpan.textContent = generateFields.applet_code
+      ? "⏳ LLM generiert/ändert Aufgabe + Applet (kann einige Minuten dauern)..."
+      : "⏳ LLM generiert/ändert Aufgabe...";
 
     let elapsed = 0;
     if (aiTimerInterval) clearInterval(aiTimerInterval);
@@ -749,7 +746,7 @@
     }, 1000);
 
     try {
-      const data = !wantTaskFields ? {} : await (async () => {
+      const data = await (async () => {
       const res = await fetch(`/api/courses/{{ course.id }}/tasks/ai-generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -762,8 +759,10 @@
           description,
           model_solution: modelSolution,
           text_template: textTemplate,
+          // Applet-Aufgabe: gewähltes Applet (+ ungespeicherter Editor-Stand) als Kontext
           ...(taskType === "applet" && window._appletFields
-            ? { applet_params: ((window._appletFields().applet_src || "").split("#")[1] || "") } : {}),
+            ? { applet_src: window._appletFields().applet_src || "",
+                applet: window._appletLLMContext ? window._appletLLMContext() : null } : {}),
           generate_fields: generateFields,
           task_id: (function () {
             const el = document.querySelector('input[name="task_id"]');
@@ -815,6 +814,10 @@
         window._appletSetParams(data.applet_params);
         populated.push("Applet-Parameter");
       }
+      // Applet (Titel/Beschreibung/Code) → Applet-Editor (eigene Versionen)
+      if (taskType === "applet" && typeof window._appletAiApply === "function") {
+        populated.push(...await window._appletAiApply(data));
+      }
 
       // Workspace-Felder (Umgebung/Dateien) übernimmt das
       // Workspace-Template via Hook (task_detail_workspace.html).
@@ -828,15 +831,12 @@
         populated.push(...window._mcAiApply(data.mc_data));
       }
 
-      // LLM hat Felder befüllt → Auto-Save anstoßen (extern gesetzte
-      // Editor-Werte triggern den Change-Listener nicht zuverlässig).
-      if (wantTaskFields) av.onChange();
-
-      // Applet (mit dem frisch generierten Aufgabenkontext)
-      if (wantApplet) {
-        statusSpan.textContent = "⏳ LLM generiert/ändert das Applet (kann bis zu 2 Minuten dauern)...";
-        populated.push(...await window._appletAiGenerate(topic, appletFields));
-      }
+      // Server hat das Ergebnis schon als Version „LLM“ gespeichert → diese
+      // übernehmen; danach normaler Auto-Save (wie bei manueller Änderung,
+      // extern gesetzte Editor-Werte triggern den Change-Listener nicht
+      // zuverlässig).
+      if (data.task_version_id) av.adopt(null, data.task_version_id);
+      av.onChange();
       clearInterval(aiTimerInterval);
       progressBar.style.width = "100%";
 

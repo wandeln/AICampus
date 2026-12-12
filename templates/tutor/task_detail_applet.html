@@ -5,8 +5,8 @@
   <!-- ─── [Applet] Applet wählen/bearbeiten + Parameter + Test-Vorschau ───
        PROF/Admin: integrierter Applet-Editor (Titel/Beschreibung/Code) mit
        EIGENER Auto-Save + Versions-History (AV, entity "applet") —
-       getrennt von der Aufgabe. Das Aufgaben-LLM (oben) erzeugt per Hook
-       window._appletAiGenerate auch das Applet. Tutoren: nur Auswahl. -->
+       getrennt von der Aufgabe. Das Aufgaben-LLM (oben) erzeugt Aufgabe und
+       Applet in einem Call (Hooks _appletLLMContext/_appletAiApply). Tutoren: nur Auswahl. -->
   {% set cur_src = task.applet_src if task and task.applet_src else '' %}
   {% set cur_url = cur_src.split('#')[0] %}
   {% set cur_params = cur_src.split('#', 1)[1] if '#' in cur_src else '' %}
@@ -240,36 +240,42 @@
         return r.ok || r.id == null;
       };
 
-      // Aufgaben-LLM-Hook: Applet passend zur (frisch generierten) Aufgabe
-      window._appletAiGenerate = async (topic, fields) => {
-        const title = document.querySelector('input[name="title"]').value.trim();
-        const desc = descEditor.getValue().trim();
-        const sol = solEditor ? solEditor.getValue().trim() : "";
-        const pts = document.querySelector('input[name="max_points"]').value;
-        const p = params.value.trim().replace(/^#/, "");
-        const prompt = (topic ? topic + "\n\n" : "") +
-          "KONTEXT: Das Applet ist für eine bewertete Applet-Aufgabe (AUFGABEN-MODUS verwenden). " +
-          `Aufgabe: „${title}“ (${pts} Punkte)` + (p ? `, Applet-Parameter: #${p}` : "") +
-          (desc ? `\nAufgabenstellung:\n${desc.slice(0, 3000)}` : "") +
-          (sol ? `\nMusterlösung / Bewertung:\n${sol.slice(0, 3000)}` : "");
-        const res = await fetch(`/api/courses/${cid}/media/applet-llm`, {
-          method: "POST", credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            prompt, format: "html",
-            existing_media: codeCM.getValue(),
-            current_title: titleIn.value,
-            current_description: descIn.value,
-            generate_fields: fields,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || "Applet-LLM-Fehler.");
+      // Aufgaben-LLM (ein Call für Aufgabe + Applet): aktueller Editor-Stand
+      // als Kontext (null bei unbekanntem Applet → Server liest applet_src) …
+      window._appletLLMContext = () => editor.classList.contains("hidden") ? null
+        : { title: titleIn.value, description: descIn.value, code: codeCM.getValue() };
+      // … und generierte Applet-Felder übernehmen. Der Server hat das Applet
+      // schon gespeichert (Version „LLM“): neues Applet → auswählen + laden,
+      // sonst Werte setzen, Version übernehmen und normal auto-speichern.
+      window._appletAiApply = async (data) => {
         const changed = [];
-        if (fields.title && data.title) { titleIn.value = data.title; changed.push("Applet-Titel"); }
-        if (fields.description && data.description) { descIn.value = data.description; changed.push("Applet-Beschreibung"); }
-        if (fields.media && data.media) { codeCM.setValue(data.media); changed.push("Applet-Code"); }
-        if (changed.length) appletAV.onChange();
+        if (data.applet_title) changed.push("Applet-Titel");
+        if (data.applet_description) changed.push("Applet-Beschreibung");
+        if (data.applet_code) changed.push("Applet-Code");
+        if (data.applet_id != null && data.applet_id !== mediaId) {
+          let opt = [...sel.options].find((o) => o.dataset.id === String(data.applet_id));
+          if (!opt) {
+            opt = new Option(data.applet_title || "Applet", data.applet_url);
+            opt.dataset.id = String(data.applet_id);
+            sel.add(opt);
+          }
+          sel.value = opt.value;
+          editor.classList.remove("hidden");
+          await selectApplet(data.applet_id);
+          if (data.applet_version_id) appletAV.adopt(null, data.applet_version_id);
+        } else if (changed.length) {
+          loading = true;
+          if (data.applet_title) titleIn.value = data.applet_title;
+          if (data.applet_description) descIn.value = data.applet_description;
+          if (data.applet_code) codeCM.setValue(data.applet_code);
+          loading = false;
+          if (data.applet_version_id) appletAV.adopt(null, data.applet_version_id);
+          appletAV.onChange();
+        }
+        const opt = sel.selectedOptions[0];
+        if (opt && opt.dataset.id === String(mediaId) && titleIn.value.trim()) opt.textContent = titleIn.value.trim();
+        bust++;
+        renderPreview(true);
         return changed;
       };
     }

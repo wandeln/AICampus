@@ -67,11 +67,13 @@ from services.mc_service import (
     tutor_view as _mc_tutor_view,
     validate_mc_data as _mc_validate,
 )
+from services import media_service
 from services.media_service import sync_media_usages
 from services.llm_context import tutor_course_context
 from services import upload_service
 from services import applet_task_service
-from config import UPLOAD_MAX_FILE_BYTES
+from api.media import llm_applet_code
+from config import MEDIA_DIR, UPLOAD_MAX_FILE_BYTES
 from services.settings_resolver import get_effective_compute_config, get_effective_llm_config
 from services.task_release import solution_release_value
 from services.task_filter import multi_keyword_matches, parse_type_filter, task_matches_challenge
@@ -1792,8 +1794,12 @@ async def ai_generate_task(
                 "title": true,
                 "description": true,
                 "solution": true,
-                "text_template": true    // nur Text-Aufgaben
-            }
+                "text_template": true,   // nur Text-Aufgaben
+                "applet_params" / "applet_title" / "applet_description" / "applet_code": true
+            },
+            // nur Applet-Aufgaben: gewähltes Applet als Kontext
+            "applet_src": "/media/…/x.html#level=2",
+            "applet": {"title", "description", "code"}   // ungespeicherter Editor-Stand (PROF)
         }
     """
     body = await request.json()
@@ -1817,8 +1823,12 @@ async def ai_generate_task(
     gen_questions = bool(gen.get("questions")) and task_type == "mc"
     # Applet-Aufgabe: Hash-Parameter (#level=2 …) — Teil der Aufgabe, nicht des Applets
     gen_applet_params = bool(gen.get("applet_params")) and task_type == "applet"
+    # Applet selbst (Medium; Frontend bietet das nur PROFs an — gespeichert wird
+    # erst über die Medien-API mit PROF-Recht)
+    gen_applet = [f for f in ("applet_title", "applet_description", "applet_code")
+                  if gen.get(f) and task_type == "applet"]
 
-    if not (gen_title or gen_description or gen_solution or gen_applet_params
+    if not (gen_title or gen_description or gen_solution or gen_applet_params or gen_applet
             or gen_text_template or gen_env or gen_files or gen_questions):
         raise HTTPException(400, "Keine Felder angefordert.")
 
@@ -1842,12 +1852,13 @@ async def ai_generate_task(
         "mc_data": None,
     }
     latency_ms = 0
+    applet_ctx = None  # Applet-Aufgabe: gewähltes Medium + Parameter
 
     # Kursweiter KURS-KONTEXT ganz vorne im Prompt — für alle Tutor-Flows des
     # Kurses gleich (KV-Cache-Wiederverwendung, s. services/llm_context.py).
     course_context = tutor_course_context(session, course_id)
 
-    if task_type in ("text", "upload", "extern", "applet"):
+    if task_type in ("text", "upload", "extern"):
         # ── Text-/Upload-/Extern-Aufgabe: Titel/Aufgabenstellung/Musterlösung ──
         # (Upload/Extern: ohne text_template; der Musterlösungstext =
         # Bewertungskriterien.)
@@ -1855,24 +1866,8 @@ async def ai_generate_task(
             ("title", gen_title),
             ("description", gen_description),
             ("text_template", gen_text_template),
-            ("applet_params", gen_applet_params),
             ("model_solution", gen_solution),
         ) if active]
-
-        # Applet-Aufgabe: Titel/Beschreibung des gewählten Applets als Kontext
-        applet_info = ""
-        if task_type == "applet":
-            t = session.get(Task, body.get("task_id")) if body.get("task_id") else None
-            if t and t.course_id == course_id and t.applet_src:
-                fname, _, params = t.applet_src.split("/")[-1].partition("#")
-                if "applet_params" in body:  # aktueller (ggf. ungespeicherter) Formularwert
-                    params = str(body.get("applet_params") or "").lstrip("#")
-                m = session.exec(select(CourseMedia).where(
-                    CourseMedia.file_path == f"course_{course_id}/{fname}")).first()
-                if m:
-                    applet_info = (f"Verwendetes Applet: „{m.title}“"
-                                   + (f" — {m.llm_description}" if m.llm_description else "")
-                                   + (f" (Parameter: {params})" if params else ""))
 
         # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
         # Session sie die gesamte Generierung; s. database/base.py). Der
@@ -1880,7 +1875,6 @@ async def ai_generate_task(
         session.rollback()
 
         result = await llm_service.generate_task_fields(
-            applet_info=applet_info,
             topic=body.get("topic", ""),
             difficulty=body.get("difficulty", "mittel"),
             task_type=task_type,
@@ -1909,8 +1903,75 @@ async def ai_generate_task(
             response["text_template"] = (data.get("text_template") or "").strip()
         if gen_solution:
             response["model_solution"] = (data.get("model_solution") or "").strip()
+
+    elif task_type == "applet":
+        # ── Applet-Aufgabe: Aufgabe + Applet in EINEM Call (passen zusammen).
+        # Kontext = aktuell gewähltes Applet: ungespeicherter Editor-Stand
+        # (PROF) oder Datei des gewählten Applets (applet_src).
+        fields = [f for f, active in (
+            ("applet_code", "applet_code" in gen_applet),
+            ("applet_title", "applet_title" in gen_applet),
+            ("applet_description", "applet_description" in gen_applet),
+            ("applet_params", gen_applet_params),
+            ("model_solution", gen_solution),
+            ("description", gen_description),
+            ("title", gen_title),
+        ) if active]
+        src = str(body.get("applet_src") or "")
+        url, _, params = src.partition("#")
+        ap = body.get("applet") if isinstance(body.get("applet"), dict) else None
+        m = applet_task_service.find_applet(session, course_id, url.split("/")[-1]) if url else None
+        applet_ctx = {"media": m, "params": params}
+        if ap is not None:
+            ap_title = str(ap.get("title") or "").strip()
+            ap_desc = str(ap.get("description") or "").strip()
+            ap_code = str(ap.get("code") or "").strip()
+        else:
+            ap_title = ap_desc = ap_code = ""
+            if m:
+                ap_title, ap_desc = m.title or "", m.llm_description or ""
+                path = MEDIA_DIR / m.file_path
+                ap_code = path.read_text(encoding="utf-8") if path.is_file() else ""
+
+        # DB-Connection vor dem langen LLM-Call freigeben (s. oben)
+        session.rollback()
+
+        result = await llm_service.generate_applet_task_fields(
+            topic=body.get("topic", ""),
+            difficulty=body.get("difficulty", "mittel"),
+            max_points=body.get("max_points", 10),
+            generate_fields=fields,
+            current_title=current_title,
+            current_description=current_description,
+            current_model_solution=current_solution,
+            current_params=params,
+            applet_title=ap_title,
+            applet_description=ap_desc,
+            applet_code=ap_code,
+            course_context=course_context,
+            config=llm_cfg,
+        )
+        if not result.get("success"):
+            raise HTTPException(500, f"LLM-Fehler: {result.get('error', 'Unbekannter Fehler')}")
+        data = result.get("data") or {}
+        latency_ms = result.get("latency_ms", 0)
+
+        if gen_title:
+            response["title"] = (data.get("title") or "").strip()
+        if gen_description:
+            response["description"] = (data.get("description") or "").strip()
+        if gen_solution:
+            response["model_solution"] = (data.get("model_solution") or "").strip()
         if gen_applet_params and "applet_params" in data:
             response["applet_params"] = str(data.get("applet_params") or "").strip().lstrip("#")
+        if "applet_title" in gen_applet:
+            response["applet_title"] = (data.get("applet_title") or "").strip()
+        if "applet_description" in gen_applet:
+            response["applet_description"] = (data.get("applet_description") or "").strip()
+        if "applet_code" in gen_applet:
+            code = llm_applet_code(data.get("applet_code"), data.get("applet_code_edits"), ap_code)
+            if code is not None:
+                response["applet_code"] = code
 
     elif task_type == "mc":
         # ── MC-Aufgabe: Titel/Einleitung/Musterlösung/Fragen. Das LLM legt
@@ -2289,8 +2350,73 @@ async def ai_generate_task(
         if cleaned.get("proposed_image_spec"):
             response["proposed_image_spec"] = cleaned["proposed_image_spec"]
 
+    # Ergebnis serverseitig speichern — auch wenn die Seite inzwischen
+    # geschlossen wurde. Die offene Seite übernimmt Werte + Versions-IDs.
+    req_id = body.get("task_id")
+    saved_task = session.get(Task, req_id) if req_id else None
+    if saved_task is not None and saved_task.course_id == course_id:
+        _save_llm_task_result(session, user_and_course[0], saved_task, response, applet_ctx)
+
     response["latency_ms"] = latency_ms
     return response
+
+
+def _save_llm_task_result(session: Session, user: User, task: Task, response: dict,
+                          applet_ctx: Optional[dict]) -> None:
+    """LLM-Ergebnis der Aufgaben-Generierung direkt speichern (wie ein
+    MCP-Edit): Felder in die Aufgabe, Applet anlegen/aktualisieren, je eine
+    Version „LLM“. Versions-IDs → response (Frontend: AV.adopt)."""
+    for f in ("title", "description", "model_solution", "text_template"):
+        if response.get(f):
+            setattr(task, f, response[f])
+    if response.get("mc_data"):
+        parsed = parse_mc_data(json.dumps(response["mc_data"]))
+        task.mc_data = json.dumps(parsed, ensure_ascii=False)
+        task.max_points = mc_total_points(parsed)
+    if applet_ctx is not None:
+        media = applet_ctx["media"]
+        code = response.get("applet_code")
+        if code or response.get("applet_title") or response.get("applet_description"):
+            v = None
+            if media is None and code:
+                rel, mime, size = media_service.save_applet(task.course_id, code, "html")
+                media = CourseMedia(
+                    course_id=task.course_id,
+                    title=response.get("applet_title") or task.title,
+                    file_path=rel, media_type="applet", mime_type=mime, file_size=size,
+                    llm_description=response.get("applet_description") or None,
+                    created_by=user.id,  # type: ignore[arg-type]
+                )
+                session.add(media)
+                session.commit()
+                session.refresh(media)
+                v = version_service.mark_created(session, user, "applet", int(media.id), name="LLM")
+            elif media is not None:
+                if code:
+                    media.file_path, media.mime_type, media.file_size = \
+                        media_service.replace_applet(media.file_path, code)
+                if response.get("applet_title"):
+                    media.title = response["applet_title"]
+                if response.get("applet_description"):
+                    media.llm_description = response["applet_description"]
+                session.add(media)
+                session.commit()
+                v = version_service.snapshot_current(
+                    session, user, "applet", int(media.id), name="LLM", skip_if_same_as_latest=True)
+            if media is not None:
+                response["applet_id"] = media.id
+                response["applet_url"] = media_service.media_url(media)
+                response["applet_version_id"] = v["id"] if v else None
+        if media is not None:
+            params = response.get("applet_params", applet_ctx["params"])
+            task.applet_src = media_service.media_url(media) + (f"#{params}" if params else "")
+    task.updated_at = datetime.now(timezone.utc)
+    session.add(task)
+    session.commit()
+    sync_media_usages(session, task.course_id)
+    v = version_service.snapshot_current(
+        session, user, "task", int(task.id), name="LLM", skip_if_same_as_latest=True)
+    response["task_version_id"] = v["id"] if v else None
 
 
 # ═══════════════════════════════════════════════════════════════════

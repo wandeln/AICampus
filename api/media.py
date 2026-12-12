@@ -444,6 +444,29 @@ async def replace_media_file(
 # Einbettung über <iframe sandbox="allow-scripts"> (Medienbibliothek,
 # Skript, Aufgaben — siehe markdown-renderer.js).
 
+def llm_applet_code(code: object, edits: object, existing: str, fmt: str = "html") -> Optional[str]:
+    """Applet-Code aus einer LLM-Antwort: kompletter Code ODER stellenweise
+    Edits am bestehenden Code (replace_span) → validierter Code; None, wenn
+    das LLM den Code weggelassen hat (bestehender Code bleibt). Ohne
+    bestehenden Code ist Code Pflicht. Fehler → HTTPException."""
+    content = (code or "").strip() if isinstance(code, str) else ""
+    if not content and edits:
+        if not existing:
+            raise HTTPException(400, "LLM lieferte stellenweise Edits, aber es existiert noch kein Applet zum Editieren. Bitte erneut versuchen.")
+        content = _apply_html_edits(existing, edits)
+    if not content:
+        if not existing:
+            raise HTTPException(502, "Das LLM hat keinen Applet-Code geliefert.")
+        return None
+    if len(content.encode("utf-8")) > media_service.MAX_APPLET_BYTES:
+        raise HTTPException(502, f"Das LLM hat einen Applet-Code geliefert, der das Limit von {media_service.MAX_APPLET_BYTES // 1024} KB überschreitet. Bitte mit einer präziseren Anfrage erneut versuchen.")
+    try:
+        media_service.validate_applet_content(content, fmt)
+    except HTTPException as e:
+        raise HTTPException(502, f"Das LLM hat keinen gültigen Applet-Code geliefert: {e.detail}")
+    return content
+
+
 @router.post("/courses/{course_id}/media/applet-llm")
 async def generate_applet_llm(
     course_id: int,
@@ -542,24 +565,11 @@ async def generate_applet_llm(
     if "description" in generate_fields:
         response["description"] = (data.get("description") or "").strip()
     if "media" in generate_fields:
-        media_content = (data.get("media") or "").strip()
-        media_edits = data.get("media_edits")
-        if not media_content and media_edits:
-            if not existing_media:
-                raise HTTPException(400, "LLM lieferte stellenweise Edits („media_edits“), aber es existiert noch kein Applet zum Editieren. Bitte erneut versuchen.")
-            media_content = _apply_html_edits(existing_media, media_edits)
-            response["edits_applied"] = len(media_edits)
-        if media_content:
-            if len(media_content.encode("utf-8")) > media_service.MAX_APPLET_BYTES:
-                raise HTTPException(502, f"Das LLM hat einen Applet-Code geliefert, der das Limit von {media_service.MAX_APPLET_BYTES // 1024} KB überschreitet. Bitte mit einer präziseren Anfrage erneut versuchen.")
-            try:
-                media_service.validate_applet_content(media_content, fmt)
-            except HTTPException as e:
-                raise HTTPException(502, f"Das LLM hat keinen gültigen Applet-Code geliefert: {e.detail}")
+        media_content = llm_applet_code(data.get("media"), data.get("media_edits"), existing_media, fmt)
+        if media_content is not None:
             response["media"] = media_content
-        elif not existing_media:
-            # Neues Applet: ohne Code wäre nichts da — Code ist Pflicht.
-            raise HTTPException(502, "Das LLM hat weder „media“ noch „media_edits“ geliefert.")
+            if not (data.get("media") or "").strip():
+                response["edits_applied"] = len(data.get("media_edits") or [])
         # sonst: LLM hat den Code-Schlüssel weggelassen → Code bleibt unverändert
     return response
 

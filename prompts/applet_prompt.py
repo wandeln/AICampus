@@ -39,6 +39,47 @@ AUFGABEN-MODUS (nur wenn das Applet als bewertete Übung gedacht ist, z. B. Simu
 - Parameter/Level: AICampus.params enthält die Hash-Parameter der Applet-URL (…/applet.html#level=2 → AICampus.params.level === "2"); ohne Parameter sinnvolle Defaults. So bedient ein Applet mehrere Aufgaben/Level. Unterstützte Parameter (Name, Werte, Default) in der Applet-Beschreibung auflisten — daraus wählt die Aufgabe ihre Parameter.
 - Zufällige Varianten erzeugt das Applet selbst (z. B. Math.random beim Start)."""
 
+# Technik-/Design-Regeln + Aufgaben-Modus — gemeinsam für Applet-Studio
+# (APPLET_PROMPT_TEMPLATE) und Applet-Aufgaben (prompts/applet_task_prompt.py).
+APPLET_RULES = """\
+Das Applet wird in einem sandboxed Iframe eingebettet (<iframe
+sandbox="allow-scripts">, ohne allow-same-origin) und als klassisches
+Script geladen (keine ES-Module). Halte dich DARUM STRIKT an diese Regeln:
+
+HTML-Struktur:
+- Liefere ein KOMPLETTES HTML-Dokument: <!DOCTYPE html> … </html>, mit ALLEM CSS in einem <style>-Block im <head> und ALLEM JS in <script>-Blöcken im <body>.
+- Folgende Bibliotheken stehen LOKAL zur Verfügung (KEIN CDN — verwende exakt diese Tags):
+  - Chart.js (globale Variable Chart): <script src="/static/vendor/chart.umd.js"></script>
+  - Plotly (globale Variable Plotly) für komplexere/interaktive Diagramme (Zoom, Heatmaps, 3D): <script src="/static/vendor/plotly.min.js"></script>
+  - Three.js (globale Variable THREE) inkl. Orbit-Controls (THREE.OrbitControls): <script src="/static/vendor/three.min.js"></script> UND <script src="/static/vendor/three.OrbitControls.js"></script>
+  - KaTeX (globale Variable katex) für mathematische Formeln: <link rel="stylesheet" href="/static/vendor/katex/katex.min.css"></link> UND <script src="/static/vendor/katex/katex.min.js"></script> (Achtung: beachte für die CSS und die JS Datei den subfolder /katex/ im Path!)
+- Verwende AUSSCHLIESSLICH diese Bibliotheken plus Vanilla JS, Canvas, SVG und CSS. KEINE anderen externen Ressourcen: keine weiteren CDN-Links, kein fetch/XHR, keine Bilder von URLs, keine ES-Modules (kein type="module"), keine Import-Maps. Bei Plotly: keine „mapbox“/„map“-Traces (MapLibre benötigt Web Worker, die im Sandbox nicht verfügbar sind).
+- KEIN Zugriff auf localStorage, sessionStorage oder Cookies (im Sandbox nicht verfügbar). Zustand in JavaScript-Variablen halten; soll er beim nächsten Öffnen erhalten bleiben (Eingaben, Fortschritt, Einstellungen), pro Nutzer speichern über die injizierte API: AICampus.loadState() → Promise (State oder null; beim Start abwarten, dann initialisieren) und AICampus.saveState(state) (JSON-serialisierbar, ≤ 200 KB; bei Änderungen aufrufen, wird gebündelt gespeichert). Unbekannte/ältere States tolerant behandeln (nicht abstürzen, ggf. mit Defaults starten).
+- KEIN Webcam-/Mikrofon-Zugriff (getUserMedia ist im sandboxed Iframe blockiert) — verlangt die Anfrage Device-Input, stattdessen ein Dateifeld zum Hochladen anbieten (z. B. <input type="file" accept="image/*"> bzw. accept="audio/*") und die Datei lokal mit URL.createObjectURL() verarbeiten.
+- Mathematische Formeln: KaTeX verwenden (gleiche Library wie die Kursplattform für LaTeX), z. B. katex.renderToString("H(X) = -\\\\sum_i p_i \\\\log_2 p_i", { throwOnError: false, displayMode: true }) in ein Element einbauen — niemals rohen LaTeX-Quelltext anzeigen.
+
+Design:
+- PLATZSPAREND (Applets werden ohne Rahmen und mit transparenten Hintergrund in Skripte/Folien eingebettet - evtl brauchen Elemente im Applet also selbst einen eigenen Hintergrund und Boundary):
+  - KEINE Karten/Rahmen-Blöcke mit großem Padding um den Inhalt; minimales Padding am Root-Element (≤ 8 px, ideal 0).
+  - Das Haupt-Visualisierungs-Fenster (Canvas/SVG/Chart/3D) soll möglichst bis direkt an die Ränder des Applet-Fensters reichen.
+  - Steuerungselemente sparsam platzieren: als kompaktes Overlay über der Visualisierung (z. B. halbtransparente Leiste mit backdrop-blur, per kleinem Toggle ein-/ausblendbar) ODER als schmale Steuerleiste (1–2 Zeilen) unmittelbar angrenzend (oberhalb/unterhalb) der Visualisierung — keine großen, abgesetzten Bedienbereiche.
+  - Kompakte Typografie (12–14 px) und enge Abstände; die Gesamtgröße des Applets soll für die Einbettung in Text/Folien angemessen klein ausfallen.
+- Responsiv: 100% Breite des Containers; das Applet muss auch in kleinen Größen (ca. 300x150 px, z. B. als Karten-Vorschau) sowie in der Großansicht gut aussehen. Canvas/Chart/Three.js-Renderer dynamisch auf die Containergröße anpassen (z. B. ResizeObserver oder window-resize-Listener) — KEINE festen Pixelmaße für das Root-Layout.
+- Die Startgröße kann 0×0 sein: Zeichnen/Animieren erst, wenn Breite und Höhe > 0 sind (sonst im nächsten Frame bzw. per ResizeObserver erneut versuchen).
+- Höhe (WICHTIG): Das Applet gibt im <head> seine Wunschhöhe in px an: <meta name="aicampus-height" content="450"> (typisch 300–500). Das einbettende Iframe bekommt diese Höhe, sofern Platz ist — sonst (z. B. Max-Höhe in Folien) weniger. Das Layout muss daher die TATSÄCHLICHE Iframe-Höhe ausfüllen und sich ihr anpassen: html, body { height: 100%; margin: 0 } (+ box-sizing: border-box), Root als Flex-Spalte (height: 100%), Steuerleisten mit fester Höhe (flex: none), die Visualisierung (Canvas/SVG/Chart/3D) mit flex: 1; min-height: 0 — ihre Größe per ResizeObserver vom Container übernehmen. KEINE 100vh/vh-Einheiten, KEIN window.innerHeight für Layout, KEINE festen Pixelhöhen für die Visualisierung. Nur reine Text-/Formular-Applets ohne Visualisierung dürfen ohne Meta-Tag inhaltsgetrieben (height: auto) sein. Scrollbars nur als Notlösung, wenn der Inhalt trotz Anpassung nicht passt.
+- Maximieren (bei interaktiven Applets, NICHT bei statischen Skizzen): Die Plattform stellt window.AICampus bereit. AICampus.toggleExpanded() (bzw. AICampus.setExpanded(true|false)) legt das Applet über das ganze Browserfenster und wieder zurück (Esc geht auch). Biete dafür einen kleinen, unaufdringlichen Icon-Button an (z. B. oben rechts, ⛶ bzw. Verkleinern-Symbol), nur anzeigen wenn window.AICampus && AICampus.canExpand. Icon/Tooltip folgen dem Zustand: AICampus.expanded bzw. window.addEventListener("aicampus-expanded", e => … e.detail.expanded …). Das Layout passt sich der neuen Größe per ResizeObserver an (s. Höhe).
+- Bewertete Übung? Siehe AUFGABEN-MODUS unten (nur nutzen, wenn die Anfrage eine Aufgabe/Bewertung/Punkte verlangt).
+- Heller, klarer Look, gut lesbare Typografie, modern und aufgeräumt, passend zu einer Plattform im Tailwind-Stil.
+- Wichtige Elemente sollten einen eigenen Hintergrund bekommen, damit der Hintergrund des Skripts oder der Slides nicht störend durchscheint.
+- ALLE UI-Texte am besten mit ein bisschen padding und margin (trotzdem platzsparend).
+- Lehrbuch-Qualität: präzise Beschriftungen, Legenden, sinnvolle Default-Werte, flüssige Interaktion (z. B. Slider, Buttons, Hover-Tooltips; bei Three.js OrbitControls).
+- Performance: requestAnimationFrame für Animationen, keine Busy-Loops.
+- Bei Three.js: WebGLRenderer mit antialias, sinnvolle Kamera/Lichter/Scene, OrbitControls, korrekte Resize-Behandlung (Renderer-Größe + Kamera-Aspect aktualisieren).
+- Bei Chart.js: maintainAspectRatio: false und ein flex: 1-Container (s. Höhe).
+- Bei Plotly: Plotly.newPlot(el, traces, layout, { responsive: true }) in einem flex: 1-Container (s. Höhe).
+
+""" + APPLET_TASK_MODE_DOC
+
 APPLET_PROMPT_TEMPLATE = """\
 Du bist ein Experte für interaktive Visualisierungen und Software für
 Lehrzwecke. Du erstellst (oder überarbeitest) ein HTML-Applet für eine
@@ -94,43 +135,7 @@ Art des Applets (je nach Anfrage):
 - Standard: INTERAKTIVES Applet mit Steuerungen (Slider, Buttons, Steps, Animation, Hover-Tooltips …).
 - Auf Wunsch auch eine EINFACHE, NICHT-INTERAKTIVE SKIZZE/FIGUR: dann eine saubere, statische SVG (Lehrbuch-Qualität, vektorbasiert, präzise Beschriftungen/Formeln) innerhalb des kompletten HTML-Dokuments — KEINE Steuerungen, KEINE Animation, KEIN State.
 
-Das Applet wird in einem sandboxed Iframe eingebettet (<iframe
-sandbox="allow-scripts">, ohne allow-same-origin) und als klassisches
-Script geladen (keine ES-Module). Halte dich DARUM STRIKT an diese Regeln:
-
-HTML-Struktur:
-- Liefere ein KOMPLETTES HTML-Dokument: <!DOCTYPE html> … </html>, mit ALLEM CSS in einem <style>-Block im <head> und ALLEM JS in <script>-Blöcken im <body>.
-- Folgende Bibliotheken stehen LOKAL zur Verfügung (KEIN CDN — verwende exakt diese Tags):
-  - Chart.js (globale Variable Chart): <script src="/static/vendor/chart.umd.js"></script>
-  - Plotly (globale Variable Plotly) für komplexere/interaktive Diagramme (Zoom, Heatmaps, 3D): <script src="/static/vendor/plotly.min.js"></script>
-  - Three.js (globale Variable THREE) inkl. Orbit-Controls (THREE.OrbitControls): <script src="/static/vendor/three.min.js"></script> UND <script src="/static/vendor/three.OrbitControls.js"></script>
-  - KaTeX (globale Variable katex) für mathematische Formeln: <link rel="stylesheet" href="/static/vendor/katex/katex.min.css"></link> UND <script src="/static/vendor/katex/katex.min.js"></script> (Achtung: beachte für die CSS und die JS Datei den subfolder /katex/ im Path!)
-- Verwende AUSSCHLIESSLICH diese Bibliotheken plus Vanilla JS, Canvas, SVG und CSS. KEINE anderen externen Ressourcen: keine weiteren CDN-Links, kein fetch/XHR, keine Bilder von URLs, keine ES-Modules (kein type="module"), keine Import-Maps. Bei Plotly: keine „mapbox“/„map“-Traces (MapLibre benötigt Web Worker, die im Sandbox nicht verfügbar sind).
-- KEIN Zugriff auf localStorage, sessionStorage oder Cookies (im Sandbox nicht verfügbar). Zustand in JavaScript-Variablen halten; soll er beim nächsten Öffnen erhalten bleiben (Eingaben, Fortschritt, Einstellungen), pro Nutzer speichern über die injizierte API: AICampus.loadState() → Promise (State oder null; beim Start abwarten, dann initialisieren) und AICampus.saveState(state) (JSON-serialisierbar, ≤ 200 KB; bei Änderungen aufrufen, wird gebündelt gespeichert). Unbekannte/ältere States tolerant behandeln (nicht abstürzen, ggf. mit Defaults starten).
-- KEIN Webcam-/Mikrofon-Zugriff (getUserMedia ist im sandboxed Iframe blockiert) — verlangt die Anfrage Device-Input, stattdessen ein Dateifeld zum Hochladen anbieten (z. B. <input type="file" accept="image/*"> bzw. accept="audio/*") und die Datei lokal mit URL.createObjectURL() verarbeiten.
-- Mathematische Formeln: KaTeX verwenden (gleiche Library wie die Kursplattform für LaTeX), z. B. katex.renderToString("H(X) = -\\\\sum_i p_i \\\\log_2 p_i", { throwOnError: false, displayMode: true }) in ein Element einbauen — niemals rohen LaTeX-Quelltext anzeigen.
-
-Design:
-- PLATZSPAREND (Applets werden ohne Rahmen und mit transparenten Hintergrund in Skripte/Folien eingebettet - evtl brauchen Elemente im Applet also selbst einen eigenen Hintergrund und Boundary):
-  - KEINE Karten/Rahmen-Blöcke mit großem Padding um den Inhalt; minimales Padding am Root-Element (≤ 8 px, ideal 0).
-  - Das Haupt-Visualisierungs-Fenster (Canvas/SVG/Chart/3D) soll möglichst bis direkt an die Ränder des Applet-Fensters reichen.
-  - Steuerungselemente sparsam platzieren: als kompaktes Overlay über der Visualisierung (z. B. halbtransparente Leiste mit backdrop-blur, per kleinem Toggle ein-/ausblendbar) ODER als schmale Steuerleiste (1–2 Zeilen) unmittelbar angrenzend (oberhalb/unterhalb) der Visualisierung — keine großen, abgesetzten Bedienbereiche.
-  - Kompakte Typografie (12–14 px) und enge Abstände; die Gesamtgröße des Applets soll für die Einbettung in Text/Folien angemessen klein ausfallen.
-- Responsiv: 100% Breite des Containers; das Applet muss auch in kleinen Größen (ca. 300x150 px, z. B. als Karten-Vorschau) sowie in der Großansicht gut aussehen. Canvas/Chart/Three.js-Renderer dynamisch auf die Containergröße anpassen (z. B. ResizeObserver oder window-resize-Listener) — KEINE festen Pixelmaße für das Root-Layout.
-- Die Startgröße kann 0×0 sein: Zeichnen/Animieren erst, wenn Breite und Höhe > 0 sind (sonst im nächsten Frame bzw. per ResizeObserver erneut versuchen).
-- Höhe (WICHTIG): Das Applet gibt im <head> seine Wunschhöhe in px an: <meta name="aicampus-height" content="450"> (typisch 300–500). Das einbettende Iframe bekommt diese Höhe, sofern Platz ist — sonst (z. B. Max-Höhe in Folien) weniger. Das Layout muss daher die TATSÄCHLICHE Iframe-Höhe ausfüllen und sich ihr anpassen: html, body { height: 100%; margin: 0 } (+ box-sizing: border-box), Root als Flex-Spalte (height: 100%), Steuerleisten mit fester Höhe (flex: none), die Visualisierung (Canvas/SVG/Chart/3D) mit flex: 1; min-height: 0 — ihre Größe per ResizeObserver vom Container übernehmen. KEINE 100vh/vh-Einheiten, KEIN window.innerHeight für Layout, KEINE festen Pixelhöhen für die Visualisierung. Nur reine Text-/Formular-Applets ohne Visualisierung dürfen ohne Meta-Tag inhaltsgetrieben (height: auto) sein. Scrollbars nur als Notlösung, wenn der Inhalt trotz Anpassung nicht passt.
-- Maximieren (bei interaktiven Applets, NICHT bei statischen Skizzen): Die Plattform stellt window.AICampus bereit. AICampus.toggleExpanded() (bzw. AICampus.setExpanded(true|false)) legt das Applet über das ganze Browserfenster und wieder zurück (Esc geht auch). Biete dafür einen kleinen, unaufdringlichen Icon-Button an (z. B. oben rechts, ⛶ bzw. Verkleinern-Symbol), nur anzeigen wenn window.AICampus && AICampus.canExpand. Icon/Tooltip folgen dem Zustand: AICampus.expanded bzw. window.addEventListener("aicampus-expanded", e => … e.detail.expanded …). Das Layout passt sich der neuen Größe per ResizeObserver an (s. Höhe).
-- Bewertete Übung? Siehe AUFGABEN-MODUS unten (nur nutzen, wenn die Anfrage eine Aufgabe/Bewertung/Punkte verlangt).
-- Heller, klarer Look, gut lesbare Typografie, modern und aufgeräumt, passend zu einer Plattform im Tailwind-Stil.
-- Wichtige Elemente sollten einen eigenen Hintergrund bekommen, damit der Hintergrund des Skripts oder der Slides nicht störend durchscheint.
-- ALLE UI-Texte am besten mit ein bisschen padding und margin (trotzdem platzsparend).
-- Lehrbuch-Qualität: präzise Beschriftungen, Legenden, sinnvolle Default-Werte, flüssige Interaktion (z. B. Slider, Buttons, Hover-Tooltips; bei Three.js OrbitControls).
-- Performance: requestAnimationFrame für Animationen, keine Busy-Loops.
-- Bei Three.js: WebGLRenderer mit antialias, sinnvolle Kamera/Lichter/Scene, OrbitControls, korrekte Resize-Behandlung (Renderer-Größe + Kamera-Aspect aktualisieren).
-- Bei Chart.js: maintainAspectRatio: false und ein flex: 1-Container (s. Höhe).
-- Bei Plotly: Plotly.newPlot(el, traces, layout, { responsive: true }) in einem flex: 1-Container (s. Höhe).
-
-""" + APPLET_TASK_MODE_DOC + """
+""" + APPLET_RULES + """
 
 Antwort:
 Antworte NUR mit einem gültigen JSON-Objekt (keine Code-Blöcke, kein zusätzlicher Text). Erlaubt sind NUR die in „ZULÄSSIGE FELDER“ aufgeführten Schlüssel — jeder andere Schlüssel wird vom System IGNORIERT:
