@@ -669,7 +669,9 @@ const LATEX_WORDS = (
   "Sigma Phi Psi Omega sum prod int iint oint lim infty partial nabla cdot cdots ldots " +
   "vdots ddots times div pm mp leq geq neq approx equiv sim propto in notin subset " +
   "subseteq supset supseteq cup cap setminus emptyset forall exists neg land lor to " +
-  "rightarrow leftarrow Rightarrow Leftarrow Leftrightarrow mapsto implies iff log ln " +
+  "rightarrow leftarrow leftrightarrow Rightarrow Leftarrow Leftrightarrow longrightarrow " +
+  "longleftarrow longleftrightarrow Longrightarrow Longleftarrow Longleftrightarrow " +
+  "uparrow downarrow hookrightarrow mapsto implies iff log ln " +
   "exp sin cos tan det max min sup inf quad qquad langle rangle lfloor rfloor lceil " +
   "rceil ell circ star mid perp parallel top"
 ).split(" ");
