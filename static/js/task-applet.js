@@ -89,7 +89,6 @@
     // Ergebnis + Feedback als Popup (Box behält ihre Größe); animate: Partikel
     const popup = (animate) => window.AICampusMotivation && AICampusMotivation.show({
       points: d.last.points, maxPoints: d.max_points, feedback: d.last.feedback, animate,
-      actions: [{ label: "Schließen", primary: true }, { label: "Zur Aufgabe →", href: `/courses/${d.course_id}/tasks/${d.id}` }],
     });
     showStatus();
 

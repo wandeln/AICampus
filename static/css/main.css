@@ -1758,6 +1758,6 @@ a.aicampus-xref {
   100% { transform:scale(1) translateY(0); opacity:1; }
 }
 .motivation-canvas { position:fixed; inset:0; pointer-events:none; z-index:2147483001; }
-.badge-modal .badge-feedback { text-align:left; font-size:0.85rem; max-height:40vh; overflow:auto; margin-top:0.75rem; padding:0.6rem 0.8rem; background:#f9fafb; border:1px solid #e5e7eb; border-radius:0.75rem; }
-.badge-modal .badge-feedback[hidden] { display:none; }
+.badge-modal .badge-feedback { text-align:left; font-size:0.85rem; max-height:60vh; overflow:auto; margin-top:0; padding:0.6rem 0.8rem; background:#f9fafb; border:1px solid #e5e7eb; border-radius:0.75rem; }
+.badge-modal:not(.badge-fb-view) .badge-feedback, .badge-modal.badge-fb-view > :is(.badge-emoji, .badge-message, .badge-sub, .badge-tier-wrap) { display:none; }
 .badge-modal .badge-actions { display:flex; align-items:center; justify-content:center; gap:0.75rem; flex-wrap:wrap; margin-top:0.25rem; }

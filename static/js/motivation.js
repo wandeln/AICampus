@@ -3,7 +3,7 @@
 // Aufgabenseite (task_solve_base.html) und den Inline-Widgets
 // (@task_mc: task-mc.js, @task_applet: task-applet.js).
 //   AICampusMotivation.show({points, maxPoints, feedback, actions, animate})
-//     feedback: Markdown, im Popup angezeigt (optional)
+//     feedback: Markdown (optional) → Button „Feedback“ wechselt zur Feedback-Ansicht
 //     actions: [{label, primary, href, onClick}] (Default: „Schließen“)
 //     animate: false → ohne Partikel (z. B. Feedback erneut öffnen)
 //   AICampusMotivation.show({emoji, message, sub, actions}) — freier Inhalt
@@ -98,26 +98,38 @@
         ? `<span class="badge-tier ${t.badge}">${t.emoji} ${name.toUpperCase()}</span>` : "";
       if (t.badge && o.animate !== false) animate(t.animation);
     }
+    // Feedback: eigene Ansicht im Popup (Button „Feedback“ ↔ „Zurück“), damit es nicht zu hoch wird
     const fb = q(".badge-feedback");
-    fb.hidden = !o.feedback;
     fb.textContent = o.feedback || "";
     if (o.feedback && typeof renderMarkdown === "function") renderMarkdown(o.feedback, fb).catch(() => {});
-
+    const modal = q(".badge-modal");
     const acts = q(".badge-actions");
-    acts.replaceChildren();
-    for (const a of o.actions || [{ label: "Schließen", primary: true }]) {
-      const b = document.createElement(a.href ? "a" : "button");
-      b.className = "badge-action-btn" + (a.primary ? " badge-action-primary" : "");
-      b.textContent = a.label;
-      if (a.href) b.href = a.href; else b.type = "button";
-      b.addEventListener("click", () => { hide(); if (a.onClick) a.onClick(); });
-      acts.appendChild(b);
-    }
+    const setActions = (list) => {
+      acts.replaceChildren();
+      for (const a of list) {
+        const b = document.createElement(a.href ? "a" : "button");
+        b.className = "badge-action-btn" + (a.primary ? " badge-action-primary" : "");
+        b.textContent = a.label;
+        if (a.href) b.href = a.href; else b.type = "button";
+        b.addEventListener("click", () => { if (!a.keep) hide(); if (a.onClick) a.onClick(); });
+        acts.appendChild(b);
+      }
+      (acts.querySelector(".badge-action-primary") || acts.firstChild)?.focus({ preventScroll: true });
+    };
+    const main = o.actions || [{ label: "Schließen", primary: true }];
+    const summary = () => {
+      modal.classList.remove("badge-fb-view");
+      setActions(o.feedback ? [{ label: "📋 Feedback", keep: true, onClick: details }, ...main] : main);
+    };
+    const details = () => {
+      modal.classList.add("badge-fb-view");
+      setActions([{ label: "← Zurück", keep: true, onClick: summary }, { label: "Schließen", primary: true }]);
+    };
+    summary();
     // Emoji-Animation bei jedem Öffnen neu abspielen
     const em = q(".badge-emoji");
     em.style.animation = "none"; void em.offsetHeight; em.style.animation = "";
     overlay.classList.add("active");
-    (acts.querySelector(".badge-action-primary") || acts.firstChild)?.focus({ preventScroll: true });
     return t;
   }
 
