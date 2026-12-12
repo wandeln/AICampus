@@ -172,6 +172,7 @@
       { value: 'upload', label: 'Upload' },
       { value: 'workspace', label: 'Workspace' },
       { value: 'extern', label: 'Extern' },
+      { value: 'applet', label: 'Applet' },
     ]},
   ], applyTaskFilter, storedFilter.chips);
 
@@ -468,13 +469,14 @@
     }
 
    // ─── Challenges (benannte Aufgaben-Filter, inline) ────────────
-   const TYPE_LABELS = { text: 'Text', mc: 'MC', upload: 'Upload', workspace: 'Workspace', extern: 'Extern' };
+   const TYPE_LABELS = { text: 'Text', mc: 'MC', upload: 'Upload', workspace: 'Workspace', extern: 'Extern', applet: 'Applet' };
    const TYPE_VALUES = [
      { value: 'text', label: 'Text' },
      { value: 'mc', label: 'MC' },
      { value: 'upload', label: 'Upload' },
      { value: 'workspace', label: 'Workspace' },
      { value: 'extern', label: 'Extern' },
+      { value: 'applet', label: 'Applet' },
    ];
 
    const challengesListEl = document.getElementById('challenges-list');

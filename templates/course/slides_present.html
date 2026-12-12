@@ -1696,7 +1696,8 @@ aicampusMountDeck();
 aicampusWatchContent(courseId, async (data) => {
   if (data.entity_type !== "slide_deck" || data.entity_id !== DECK_ID) return;
   const viaRef = data.origin_type === "task" || data.origin_type === "reference";
-  if (data.embedded && viaRef && !(await refreshCourseRefMapChanged())) return;
+  // widget: @task_mc:/@task_applet:-Widget betroffen → immer neu mounten
+  if (data.embedded && viaRef && !data.widget && !(await refreshCourseRefMapChanged())) return;
   aicampusMountDeck(!!data.embedded);
 });
 </script>

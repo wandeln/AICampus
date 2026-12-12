@@ -53,6 +53,7 @@ class TaskType(str, Enum):
     MC = "mc"  # Multiple Choice (mehrere Fragen, sofortiges Feedback)
     UPLOAD = "upload"  # Datei-/Zip-Einreichung (Template + Musterlösungs-Datei)
     EXTERN = "extern"  # Externe Bewertung (keine Abgabe, kein LLM-Grading)
+    APPLET = "applet"  # Interaktives Applet bewertet selbst (Score + Feedback + State)
 
 
 
@@ -269,6 +270,9 @@ class TaskBase(SQLModel):
     # deterministisch data/upload_tasks/{task_id}/<name> (Datei wie hochgeladen).
     upload_template: Optional[str] = Field(default=None, max_length=500)      # Template-Datei (Download für Studenten)
     upload_solution_file: Optional[str] = Field(default=None, max_length=500)  # Musterlösungs-Datei (versteckt, LLM-Grading)
+    # Applet-Aufgaben (task_type=applet): Applet-Medium inkl. optionaler
+    # Parameter als Hash, z. B. "/media/3/<uuid>.html#level=2"
+    applet_src: Optional[str] = Field(default=None, max_length=500)
 
 
 class Task(TaskBase, table=True):
@@ -366,6 +370,7 @@ class TaskCreate(SQLModel):
     # Upload-Aufgaben (s. TaskBase)
     upload_template: Optional[str] = Field(default=None, max_length=500)
     upload_solution_file: Optional[str] = Field(default=None, max_length=500)
+    applet_src: Optional[str] = Field(default=None, max_length=500)
 
 
 class TaskRead(TaskBase):
@@ -398,6 +403,7 @@ class TaskUpdate(SQLModel):
     # Upload-Aufgaben (s. TaskBase)
     upload_template: Optional[str] = None
     upload_solution_file: Optional[str] = None
+    applet_src: Optional[str] = None
     workspace_assets_status: Optional[str] = None
     workspace_engines: Optional[str] = None
     workspace_image: Optional[str] = None
@@ -650,6 +656,22 @@ class CourseMedia(CourseMediaBase, table=True):
     usages: List["MediaUsage"] = Relationship(back_populates="media")
 
 
+class AppletState(SQLModel, table=True):
+    """Gespeicherter Zustand eines Applets pro User (AICampus.saveState/loadState).
+    ctx trennt Einbettungen: "task:<id>" im Aufgabenkontext, sonst der
+    Parameter-Hash des Applets ("" = ohne Parameter). Neue Tabelle → create_all."""
+    __tablename__ = "applet_states"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    media_id: int = Field(foreign_key="course_media.id", index=True)
+    ctx: str = Field(default="", max_length=300)
+    state: str = Field(default="null")  # JSON
+    updated_at: datetime = Field(default_factory=datetime.now)
+
+    __table_args__ = (UniqueConstraint("user_id", "media_id", "ctx", name="uq_applet_state"),)
+
+
 class CourseMediaRead(CourseMediaBase):
     id: int
     created_by: int
@@ -770,6 +792,7 @@ class SubmissionBase(SQLModel):
     workspace_snapshot: Optional[str] = Field(default=None, max_length=500)  # Pfad zu workspace.tar.gz (Workspace-Aufgaben)
     mc_result: Optional[str] = Field(default=None)  # MC: persistiertes Grading-Ergebnis (JSON)
     upload_file: Optional[str] = Field(default=None, max_length=500)  # Upload-Aufgaben: Original-Dateiname (data/submissions/{id}/<name>)
+    applet_result: Optional[str] = Field(default=None)  # Applet-Aufgaben: JSON {score, feedback, state}
 
 
 class Submission(SubmissionBase, table=True):

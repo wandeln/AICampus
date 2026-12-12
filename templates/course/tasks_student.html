@@ -130,6 +130,7 @@
         { value: 'upload', label: 'Upload' },
         { value: 'workspace', label: 'Workspace' },
         { value: 'extern', label: 'Extern' },
+        { value: 'applet', label: 'Applet' },
       ]},
     ], applyFilterChips);
 
@@ -370,6 +371,8 @@
         ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">📤 Upload</span>'
         : task.task_type === 'extern'
         ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-700">🔗 Extern</span>'
+        : task.task_type === 'applet'
+        ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-cyan-100 text-cyan-700">🎮 Applet</span>'
         : '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">📄 Text</span>';
 
       let medalBadge = '';

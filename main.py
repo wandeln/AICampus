@@ -77,6 +77,7 @@ from services.mc_service import (
 from services import image_spec_service
 from services import slide_index_service, slide_invite_service
 from services import upload_service
+from services import applet_task_service
 from services import calendar_service
 from services.task_filter import multi_keyword_matches, parse_type_filter
 from services import trash_service
@@ -2270,8 +2271,12 @@ _APPLET_HEIGHT_SCRIPT = (
 
 
 # Applet-API (window.AICampus) — im <head> injiziert, damit Applet-Code sie
-# schon beim Laden nutzen kann. Maximieren: das Applet bittet den Host, das
-# Iframe über das ganze Browserfenster zu legen (Host: markdown-renderer.js,
+# schon beim Laden nutzen kann. Host: static/js/applet-task.js.
+# State pro User (überall): loadState() / saveState(state) — der Host speichert
+# stellvertretend (sandboxed Iframe), ohne Host nur im Speicher.
+# Aufgaben-Modus: params (URL-Hash), task = {mode, maxPoints, attemptsLeft},
+# onTask(cb), submit({points, feedback}). Maximieren: das Applet bittet den Host,
+# das Iframe über das ganze Browserfenster zu legen (Host: markdown-renderer.js,
 # Popover/Top-Layer). Host bestätigt per {source:"aicampus-expanded"} →
 # AICampus.expanded + window-Event "aicampus-expanded". Esc → zurück.
 _APPLET_API_SCRIPT = (
@@ -2287,12 +2292,71 @@ _APPLET_API_SCRIPT = (
     '    if (inFrame) try { parent.postMessage({ source: "aicampus-expand", expand: !!on }, "*"); } catch (e) {}\n'
     "  };\n"
     "  A.toggleExpanded = function () { A.setExpanded(!A.expanded); };\n"
+    "  // Parameter aus dem URL-Hash (…/applet.html#level=2&mode=x)\n"
+    "  A.params = {};\n"
+    "  try { new URLSearchParams(location.hash.slice(1)).forEach(function (v, k) { A.params[k] = v; }); } catch (e) {}\n"
+    "  // Aufgaben-Modus (Applet-Aufgabe): Host sendet aicampus-task-init →\n"
+    "  // A.task = {mode: solve|practice|review, maxPoints, attemptsLeft}.\n"
+    "  // Ohne Aufgabe (Skript/Folien) bleibt A.task null, submit = No-op.\n"
+    "  A.task = null;\n"
+    "  var taskCbs = [], pend = {}, seq = 0, mem = null;\n"
+    "  // Callbacks erst NACH dem Parsen des Dokuments und asynchron: das Init kann\n"
+    "  // schon während des Ladens eintreffen — das Applet-Skript (inkl. Code NACH\n"
+    "  // onTask(...)) soll vorher vollständig gelaufen sein.\n"
+    "  function fire() {\n"
+    '    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", fire, { once: true }); return; }\n'
+    "    setTimeout(function () { if (A.task) taskCbs.splice(0).forEach(function (cb) { try { cb(A.task); } catch (x) { console.error(x); } }); }, 0);\n"
+    "  }\n"
+    "  A.onTask = function (cb) { taskCbs.push(cb); if (A.task) fire(); };\n"
+    "  // Anfrage an den Host → Promise (Antwort: aicampus-reply {id, …|error})\n"
+    "  function ask(msg, ms) {\n"
+    "    return new Promise(function (res, rej) {\n"
+    "      var id = msg.id = ++seq;\n"
+    "      pend[id] = [res, rej];\n"
+    '      parent.postMessage(msg, "*");\n'
+    '      if (ms) setTimeout(function () { if (pend[id]) { delete pend[id]; rej(new Error("Keine Antwort vom Host.")); } }, ms);\n'
+    "    });\n"
+    "  }\n"
+    "  // State pro User: ohne Host (direkt geöffnet, Export) nur im Speicher.\n"
+    "  A.loadState = function () {\n"
+    "    if (!inFrame) return Promise.resolve(mem);\n"
+    '    return ask({ source: "aicampus-state-load" }, 3000).then(function (d) {\n'
+    "      mem = d.state === undefined ? null : d.state; return mem;\n"
+    "    }, function () { return mem; });\n"
+    "  };\n"
+    "  A.saveState = function (s) {\n"
+    "    try { mem = s === undefined ? null : JSON.parse(JSON.stringify(s)); }\n"
+    "    catch (e) { return Promise.reject(e); }\n"
+    '    if (inFrame) try { parent.postMessage({ source: "aicampus-state-save", state: mem }, "*"); } catch (e) {}\n'
+    "    return Promise.resolve();\n"
+    "  };\n"
+    "  A.submit = function (r) {\n"
+    "    if (!A.task) return Promise.resolve(null);\n"
+    '    if (A.task.mode !== "solve") return Promise.reject(new Error("Einreichen nicht (mehr) möglich."));\n'
+    "    r = r || {};\n"
+    '    var msg = { source: "aicampus-task-submit", points: r.points, feedback: r.feedback };\n'
+    "    if (r.state !== undefined) msg.state = JSON.parse(JSON.stringify(r.state));\n"
+    "    return ask(msg).then(function (d) {\n"
+    "      A.task.mode = d.mode; A.task.attemptsLeft = d.attemptsLeft;\n"
+    "      return { points: d.points, maxPoints: d.maxPoints, attemptsLeft: d.attemptsLeft, mode: d.mode };\n"
+    "    });\n"
+    "  };\n"
     '  window.addEventListener("message", function (e) {\n'
     "    var d = e.data;\n"
-    '    if (!d || d.source !== "aicampus-expanded" || e.source !== window.parent) return;\n'
-    "    A.expanded = !!d.expanded;\n"
-    '    window.dispatchEvent(new CustomEvent("aicampus-expanded", { detail: { expanded: A.expanded } }));\n'
+    "    if (!d || e.source !== window.parent) return;\n"
+    '    if (d.source === "aicampus-expanded") {\n'
+    "      A.expanded = !!d.expanded;\n"
+    '      window.dispatchEvent(new CustomEvent("aicampus-expanded", { detail: { expanded: A.expanded } }));\n'
+    '    } else if (d.source === "aicampus-task-init" && d.task) {\n'
+    "      A.task = d.task;\n"
+    "      fire();\n"
+    '    } else if (d.source === "aicampus-reply" && pend[d.id]) {\n'
+    "      var p = pend[d.id];\n"
+    "      delete pend[d.id];\n"
+    "      if (d.error) p[1](new Error(d.error)); else p[0](d);\n"
+    "    }\n"
     "  });\n"
+    '  if (inFrame) try { parent.postMessage({ source: "aicampus-task-hello" }, "*"); } catch (e) {}\n'
     '  window.addEventListener("keydown", function (e) {\n'
     '    if (e.key === "Escape" && A.expanded) A.setExpanded(false);\n'
     "  });\n"
@@ -2699,6 +2763,19 @@ def _pick_task_template(candidates: list[str]) -> str:
     return candidates[-1]
 
 
+def _applet_options(session: Session, course_id: int) -> list[dict]:
+    """HTML-Applets des Kurses (Auswahl im Editor einer Applet-Aufgabe)."""
+    return [
+        {"id": m.id, "title": m.title, "url": media_service.media_url(m)}
+        for m in session.exec(
+            select(CourseMedia)
+            .where(CourseMedia.course_id == course_id, CourseMedia.media_type == "applet")
+            .order_by(CourseMedia.title)
+        ).all()
+        if not m.file_path.lower().endswith(".svg")
+    ]
+
+
 @app.get("/courses/{course_id}/tasks/new")
 async def new_task_page(
     course_id: int,
@@ -2728,7 +2805,7 @@ async def new_task_page(
 
     # Typ des Templates: Default „text“, per Query-Param umschaltbar (z. B. ?task_type=mc).
     # Workspace ist immer wählbar — ohne erreichbare Engine degradiert die View sauber.
-    allowed_types = ("text", "workspace", "mc", "upload", "extern")
+    allowed_types = ("text", "workspace", "mc", "upload", "extern", "applet")
     tpl_type = request.query_params.get("task_type", "text")
     if tpl_type not in allowed_types:
         tpl_type = "text"
@@ -2756,6 +2833,7 @@ async def new_task_page(
             "request": request,
             "page_title": "Neue Aufgabe",
             "tabs": tab_ctx["tabs"],
+            "applet_options": _applet_options(session, course_id) if tpl_type == "applet" else [],
             "current_user": _user_ctx(user, course_role),
             "courses": courses,
             "selected_course_id": course_id,
@@ -2833,7 +2911,7 @@ async def task_page(
     if is_tutor and not is_student_view:
         tpl_type = task.task_type.value
         override = request.query_params.get("task_type")
-        if override in ("text", "workspace", "mc", "upload", "extern"):
+        if override in ("text", "workspace", "mc", "upload", "extern", "applet"):
             tpl_type = override
         template = _pick_task_template([f"tutor/task_detail_{tpl_type}.html", "tutor/task_detail_base.html"])
     else:
@@ -2910,6 +2988,7 @@ async def task_page(
                 "workspace_snapshot": sub.workspace_snapshot is not None,
                 "upload_file": sub.upload_file,
                 "mc_result": sub.mc_result,
+                "applet_result": applet_task_service.parse_result(sub.applet_result),
                 "attempt_number": sub.attempt_number,
                 "submitted_at": sub.submitted_at,
                 "status": sub.status.value,
@@ -3043,6 +3122,8 @@ async def task_page(
                     if is_tutor else False),
                 # Anzahl der Studierenden mit Abgabe (nur Tutor) —
                 # „Alle als Zip“-Button (passt zur Ordner-Anzahl im Zip)
+                # Applet: Medium-URL inkl. #Parameter
+                "applet_src": task.applet_src,
                 "upload_submitter_count": (
                     len({s.student_id for s in task.submissions}) if is_tutor else 0),
             },
@@ -3052,6 +3133,9 @@ async def task_page(
             "draft_updated_at": draft_updated_at,
             "tabs": tab_ctx["tabs"],
             "tpl_type": tpl_type,
+            # Applet-Aufgabe (Tutor-Editor): Auswahl der HTML-Applets des Kurses
+            "applet_options": (_applet_options(session, course_id)
+                               if is_tutor and not is_student_view and tpl_type == "applet" else []),
             "code_editor": is_tutor or is_workspace,  # Tutoren + Workspace-IDE: CodeMirror
             "my_submissions": my_submissions,
             "latest_points": latest_points,
@@ -3116,7 +3200,7 @@ async def task_print_page(
         sub_data = {
             "number": sub.attempt_number,
             "submitted_at": timeutil.utc_iso(sub.submitted_at),
-            "solution": sub.solution if ttype in ("text", "upload", "workspace", "extern") else None,
+            "solution": sub.solution if ttype in ("text", "upload", "workspace", "extern", "applet") else None,
             "upload_file": sub.upload_file,
             "has_workspace": sub.workspace_snapshot is not None,
             "mc": None,
@@ -3402,7 +3486,8 @@ async def submission_review_page(
                          "workspace": "Workspace-Aufgabe",
                          "mc": "Multiple-Choice-Aufgabe",
                          "upload": "Upload-Aufgabe",
-                         "extern": "Externe Aufgabe"}.get(
+                         "extern": "Externe Aufgabe",
+                         "applet": "Applet-Aufgabe"}.get(
         task.task_type.value, task.task_type.value
     )
 

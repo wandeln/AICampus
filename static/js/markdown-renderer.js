@@ -1891,6 +1891,12 @@ async function renderMarkdown(text, targetElement, options = {}) {
     taskMcRefs.push(id);
     return `%%TASKMC_${taskMcRefs.length - 1}%%`;
   });
+  // @task_applet:{id} → Applet-Aufgabe direkt im Text (static/js/task-applet.js)
+  const taskAppletRefs = [];
+  processed = _trackedReplace(processed, lines, /@task_applet:(\d+)/g, (match, id) => {
+    taskAppletRefs.push(id);
+    return `%%TASKAPPLET_${taskAppletRefs.length - 1}%%`;
+  });
 
   // 1j2. Extract labeled tables: Pipe-Tabellen-Block + Label-Zeile
   //      {#tab:label} (optional mit [caption], optional mit {zoom=X})
@@ -2797,7 +2803,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
   const refTasks = (refMap && refMap.tasks) || {};
   const hiddenRefTasks = (refMap && refMap.hiddenTasks) || {};
   const taskCid = (refMap && refMap.courseId) || '';
-  const taskBoxHtml = (id, mcHint) => {
+  const taskBoxHtml = (id, typeHint) => {
     const t = refTasks[id];
     if (t && refMap && refMap.mode === 'edit') {
       // PROF/TUTOR/Admin: kompakte Box mit Link zur Aufgabenseite
@@ -2807,8 +2813,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
         `<div class="flex-1 min-w-0">` +
         (hidden ? taskUnhideBtn(t.id) : '') +
         `<a href="/courses/${taskCid}/tasks/${t.id}" class="aicampus-xref font-semibold">${escapeHtml(t.title)}</a>` +
-        `<div class="text-sm text-gray-500 mt-0.5">${t.maxPoints} Punkte · ${( { text: '📄 Text-Aufgabe', workspace: '💻 Workspace-Aufgabe', mc: '🎯 Multiple-Choice' } ) [t.taskType] || '📄 Text-Aufgabe'}</div>` +
-        (mcHint ? `<div class="text-xs text-amber-700 mt-0.5">⚠️ @task_mc: funktioniert nur mit Multiple-Choice-Aufgaben</div>` : '') +
+        `<div class="text-sm text-gray-500 mt-0.5">${t.maxPoints} Punkte · ${( { text: '📄 Text-Aufgabe', workspace: '💻 Workspace-Aufgabe', mc: '🎯 Multiple-Choice', applet: '🎮 Applet-Aufgabe' } ) [t.taskType] || '📄 Text-Aufgabe'}</div>` +
+        (typeHint ? `<div class="text-xs text-amber-700 mt-0.5">⚠️ ${typeHint}</div>` : '') +
         `</div></div>`;
     }
     // Student: freigeschaltete Aufgabe (Karte s. _taskCardHtml)
@@ -2825,11 +2831,20 @@ async function renderMarkdown(text, targetElement, options = {}) {
   // andere Typen → normale Box (Tutor/Prof mit Hinweis).
   taskMcRefs.forEach((id, idx) => {
     const t = refTasks[id];
-    let boxHtml = taskBoxHtml(id, t && t.taskType !== 'mc');
+    let boxHtml = taskBoxHtml(id, t && t.taskType !== 'mc' && '@task_mc: funktioniert nur mit Multiple-Choice-Aufgaben');
     if (t && t.taskType === 'mc') {
       boxHtml = `<div class="aicampus-taskmc" data-task-id="${t.id}">${boxHtml}</div>`;
     }
     html = html.replace(`%%TASKMC_${idx}%%`, boxHtml.replace(/\$/g, '$$$$$$$$'));
+  });
+  // @task_applet:{id}: analog für Applet-Aufgaben
+  taskAppletRefs.forEach((id, idx) => {
+    const t = refTasks[id];
+    let boxHtml = taskBoxHtml(id, t && t.taskType !== 'applet' && '@task_applet: funktioniert nur mit Applet-Aufgaben');
+    if (t && t.taskType === 'applet') {
+      boxHtml = `<div class="aicampus-taskapplet" data-task-id="${t.id}">${boxHtml}</div>`;
+    }
+    html = html.replace(`%%TASKAPPLET_${idx}%%`, boxHtml.replace(/\$/g, '$$$$$$$$'));
   });
 
   // 7. Decode escaped dollar signs back to literal $
@@ -2954,6 +2969,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
   }
   if (sourceLines) _applySrcLineMarkers(targetElement);
   if (taskMcRefs.length && window.aicampusTaskMc) window.aicampusTaskMc.hydrate(targetElement);
+  if (taskAppletRefs.length && window.aicampusTaskApplet) window.aicampusTaskApplet.hydrate(targetElement);
 }
 
 // {zoom=auto} im Skript: zu breiten Code (das <pre> scrollt, das <code>
@@ -4834,7 +4850,7 @@ if (typeof document !== 'undefined' && document.body) {
   document.addEventListener('DOMContentLoaded', _bindXrefTip);
 }
 
-// ─── Versteckte Aufgabe freischalten (Auge an @task:/@task_mc:-Boxen) ──
+// ─── Versteckte Aufgabe freischalten (Auge an @task:/@task_mc:/@task_applet:-Boxen) ──
 // Tutor/Prof: Klick → PATCH visibility; alle Boxen dieser Aufgabe auf der
 // Seite sofort lokal umstellen (Live-Update rendert die übrigen Tabs neu).
 function _bindTaskUnhide() {
@@ -4863,6 +4879,7 @@ function _bindTaskUnhide() {
       });
       if (typeof invalidateCourseRefMap === 'function') invalidateCourseRefMap();
       if (window.aicampusTaskMc) window.aicampusTaskMc.invalidate(id);
+      if (window.aicampusTaskApplet) window.aicampusTaskApplet.invalidate(id);
       toast(data.message || 'Aufgabe ist jetzt sichtbar.', 'success');
     } catch (err) {
       toast(err.message, 'error');

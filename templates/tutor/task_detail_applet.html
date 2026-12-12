@@ -1,0 +1,301 @@
+{% extends "tutor/task_detail_base.html" %}
+
+{% block type_section %}
+
+  <!-- ─── [Applet] Applet wählen/bearbeiten + Parameter + Test-Vorschau ───
+       PROF/Admin: integrierter Applet-Editor (Titel/Beschreibung/Code) mit
+       EIGENER Auto-Save + Versions-History (AV, entity "applet") —
+       getrennt von der Aufgabe. Das Aufgaben-LLM (oben) erzeugt per Hook
+       window._appletAiGenerate auch das Applet. Tutoren: nur Auswahl. -->
+  {% set cur_src = task.applet_src if task and task.applet_src else '' %}
+  {% set cur_url = cur_src.split('#')[0] %}
+  {% set cur_params = cur_src.split('#', 1)[1] if '#' in cur_src else '' %}
+  {% set can_edit_applet = current_user.role == "PROF" %}
+  {# Karte 1: Teil der AUFGABE (Auswahl, Parameter, Test-Vorschau) #}
+  <div id="applet-section" class="card">
+    <h2 class="font-semibold text-gray-800 mb-1">🧩 Applet-Einbindung</h2>
+    <p class="text-xs text-gray-400 mb-4">
+      Das Applet bewertet selbst: Es reicht per <code>AICampus.submit({points, feedback})</code>
+      ein (0 … Max. Punkte; der per <code>saveState</code> gespeicherte Zustand wird mit abgelegt). Die Bewertung läuft im Browser der Studierenden
+      und ist damit <span class="font-medium text-gray-500">nicht fälschungssicher</span> — gut für Übungen,
+      nicht für prüfungsrelevante Punkte.
+    </p>
+
+    <div class="grid md:grid-cols-3 gap-4">
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium text-gray-700 mb-1">Applet <span class="text-red-500">*</span></label>
+        <select id="applet-select"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+          <option value="">{{ "➕ Neues Applet" if can_edit_applet else "— Applet wählen —" }}</option>
+          {% for a in applet_options %}
+          <option value="{{ a.url }}" data-id="{{ a.id }}" {% if a.url == cur_url %}selected{% endif %}>{{ a.title }}</option>
+          {% endfor %}
+          {% if cur_url and cur_url not in applet_options | map(attribute='url') | list %}
+          <option value="{{ cur_url }}" selected>⚠️ Nicht gefunden: {{ cur_url }}</option>
+          {% endif %}
+        </select>
+        <p class="text-xs text-gray-400 mt-1">
+          {% if can_edit_applet %}
+          Bestehendes Applet wählen (Änderungen wirken überall, wo es eingebunden ist) oder
+          „➕ Neues Applet“ — es wird angelegt, sobald Titel und Code vorliegen.
+          {% else %}
+          Applets erstellt ein PROF (hier, im Media-Studio oder per MCP).
+          {% endif %}
+        </p>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Parameter (optional)</label>
+        <input id="applet-params" type="text" value="{{ cur_params }}" placeholder="z. B. level=2"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
+        <p class="text-xs text-gray-400 mt-1">Als <code>#…</code> an die Applet-URL gehängt (<code>AICampus.params</code>).</p>
+      </div>
+    </div>
+
+    <div class="mt-4">
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-sm font-medium text-gray-700">Test-Vorschau</span>
+        <button type="button" id="applet-preview-reload" class="text-xs text-blue-600 hover:underline">↻ Neu laden</button>
+      </div>
+      <div id="applet-preview" class="border border-gray-200 rounded-lg overflow-hidden">
+        <p class="text-sm text-gray-400 italic p-4">Kein Applet gewählt.</p>
+      </div>
+      <p class="text-xs text-gray-400 mt-1">Zeigt den gespeicherten Stand. Einreichungen in der Vorschau werden nur angezeigt, nicht gespeichert.</p>
+    </div>
+  </div>
+
+  {% if can_edit_applet %}
+  {# Karte 2: das APPLET selbst (Medium) — eigene Auto-Save + Versions-History #}
+  <div id="applet-editor" class="card">
+    <div class="flex items-center gap-3 mb-1">
+      <h2 class="font-semibold text-gray-800">🎮 Applet</h2>
+      <span id="av-applet-slot" class="inline-flex items-center gap-2" title="Versionen des Applets (getrennt von der Aufgabe)"></span>
+    </div>
+    <p class="text-xs text-gray-400 mb-4">
+      Das Medium selbst — eigene Versionen, Änderungen wirken überall, wo es eingebunden ist.
+    </p>
+    <div class="space-y-3">
+      <div class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Applet-Titel</label>
+          <input id="applet-title" type="text" maxlength="300"
+                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Applet-Beschreibung</label>
+          <textarea id="applet-description" rows="2" maxlength="2000"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Applet-Code (HTML)</label>
+        <div class="applet-code-wrapper" style="height: 380px"><textarea id="applet-code"></textarea></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+{% endblock %}
+
+{% block type_scripts %}
+  // ─── Applet-Aufgabe: Auswahl, Applet-Editor (eigene AV), Test-Vorschau ───
+  (function () {
+    const sel = document.getElementById("applet-select");
+    const params = document.getElementById("applet-params");
+    const preview = document.getElementById("applet-preview");
+    if (!sel || !params || !preview) return;
+    const cid = {{ course.id }};
+    let bust = 0;  // Cache-Bust: gespeicherter Code liegt unter derselben URL
+
+    function appletSrc() {
+      const p = params.value.trim().replace(/^#/, "");
+      return sel.value ? sel.value + (p ? "#" + p : "") : "";
+    }
+    let shownSrc = null;
+    function renderPreview(force) {
+      const src = appletSrc();
+      if (!force && src === shownSrc) return;
+      shownSrc = src;
+      if (!src) {
+        preview.innerHTML = '<p class="text-sm text-gray-400 italic p-4">Kein Applet gewählt.</p>';
+        return;
+      }
+      const i = src.indexOf("#");
+      const url = (i >= 0 ? src.slice(0, i) : src) + "?v=" + bust + (i >= 0 ? src.slice(i) : "");
+      AppletTask.mount(preview, url, {
+        title: "Applet-Vorschau",
+        ...AppletTask.testConfig(() => parseInt(document.querySelector('input[name="max_points"]').value, 10) || 0),
+      });
+    }
+    let t = null;
+    params.addEventListener("input", () => {
+      av.onChange();
+      clearTimeout(t);
+      t = setTimeout(() => renderPreview(), 600);
+    });
+    document.getElementById("applet-preview-reload").addEventListener("click", () => { bust++; renderPreview(true); });
+    setTimeout(() => renderPreview(), 0);  // av ist erst nach den type_scripts definiert
+
+    window._appletFields = () => ({ applet_src: appletSrc() || null });
+    // Aufgaben-LLM: generierte Parameter übernehmen
+    window._appletSetParams = (p) => {
+      params.value = String(p || "").replace(/^#/, "");
+      av.onChange();
+      renderPreview();
+    };
+
+    // ─── Applet-Editor (nur PROF/Admin) ───
+    const editor = document.getElementById("applet-editor");
+    let selectApplet = async () => {};
+    if (editor) {
+      const titleIn = document.getElementById("applet-title");
+      const descIn = document.getElementById("applet-description");
+      const codeCM = CodeMirror.fromTextArea(document.getElementById("applet-code"), {
+        mode: "htmlmixed", theme: "oneDark", lineNumbers: true, autoCloseBrackets: true,
+        indentUnit: 2, tabSize: 2, lineWrapping: true, matchBrackets: true,
+      });
+      const payload = () => ({ title: titleIn.value, media: codeCM.getValue(), llm_description: descIn.value });
+      let mediaId = null, appletAV = null, loading = false, createdUrl = null;
+
+      function buildAV() {
+        if (appletAV) appletAV.destroy();
+        document.getElementById("av-applet-slot").replaceChildren();
+        appletAV = AV.create({
+          entityType: "applet",
+          entityId: mediaId,
+          createEntity: async (p) => {
+            const res = await fetch(`/api/courses/${cid}/media/applet`, {
+              method: "POST", credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ title: p.title.trim(), llm_description: p.llm_description.trim(), media: p.media, format: "html" }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || "Fehler beim Anlegen des Applets.");
+            createdUrl = data.media && data.media.url;
+            return data.media || data;
+          },
+          getPayload: payload,
+          applyPayload: (p) => {
+            loading = true;
+            titleIn.value = p.title || "";
+            descIn.value = p.llm_description || "";
+            codeCM.setValue(p.media || "");
+            loading = false;
+          },
+          shouldSave: (p) => !!p.title.trim() && !!p.media.trim(),
+          onRestored: () => { bust++; renderPreview(true); },
+          onSaved: (info) => {
+            if (info && info.created && info.id != null && createdUrl) {
+              // Neues Applet → in die Auswahl übernehmen + der Aufgabe zuweisen
+              mediaId = info.id;
+              const opt = new Option(titleIn.value.trim() || "Applet", createdUrl);
+              opt.dataset.id = String(info.id);
+              sel.add(opt);
+              sel.value = createdUrl;
+              av.onChange();
+            } else {
+              const opt = sel.selectedOptions[0];
+              if (opt && opt.dataset.id === String(mediaId) && titleIn.value.trim()) opt.textContent = titleIn.value.trim();
+            }
+            bust++;
+            renderPreview(true);
+          },
+          hostEl: document.getElementById("av-applet-slot"),
+        });
+      }
+
+      // Applet in den Editor laden (id = null → neues Applet)
+      selectApplet = async (id) => {
+        if (appletAV) await appletAV.finish();
+        loading = true;
+        let d = { title: "", media: "", llm_description: "" };
+        if (id) {
+          const res = await fetch(`/api/courses/${cid}/media/${id}/applet`, { credentials: "same-origin" });
+          if (res.ok) d = await res.json();
+          else showToast("Applet konnte nicht geladen werden.", "error");
+        }
+        titleIn.value = d.title || "";
+        descIn.value = d.llm_description || "";
+        codeCM.setValue(d.media || "");
+        mediaId = id;
+        createdUrl = null;
+        buildAV();  // Baseline = geladener Stand
+        loading = false;
+      };
+      const onEdit = () => { if (!loading && appletAV) appletAV.onChange(); };
+      codeCM.on("change", onEdit);
+      titleIn.addEventListener("input", onEdit);
+      descIn.addEventListener("input", onEdit);
+
+      // Unbekanntes Applet („⚠️ Nicht gefunden“) → Editor ausblenden
+      const syncEditor = () => {
+        const opt = sel.selectedOptions[0];
+        editor.classList.toggle("hidden", !!(sel.value && !(opt && opt.dataset.id)));
+        return opt && opt.dataset.id ? Number(opt.dataset.id) : null;
+      };
+      selectApplet(syncEditor());
+
+      window._appletFlush = async () => {
+        if (!appletAV) return true;
+        const r = await appletAV.finish();
+        return r.ok || r.id == null;
+      };
+
+      // Aufgaben-LLM-Hook: Applet passend zur (frisch generierten) Aufgabe
+      window._appletAiGenerate = async (topic, fields) => {
+        const title = document.querySelector('input[name="title"]').value.trim();
+        const desc = descEditor.getValue().trim();
+        const sol = solEditor ? solEditor.getValue().trim() : "";
+        const pts = document.querySelector('input[name="max_points"]').value;
+        const p = params.value.trim().replace(/^#/, "");
+        const prompt = (topic ? topic + "\n\n" : "") +
+          "KONTEXT: Das Applet ist für eine bewertete Applet-Aufgabe (AUFGABEN-MODUS verwenden). " +
+          `Aufgabe: „${title}“ (${pts} Punkte)` + (p ? `, Applet-Parameter: #${p}` : "") +
+          (desc ? `\nAufgabenstellung:\n${desc.slice(0, 3000)}` : "") +
+          (sol ? `\nMusterlösung / Bewertung:\n${sol.slice(0, 3000)}` : "");
+        const res = await fetch(`/api/courses/${cid}/media/applet-llm`, {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt, format: "html",
+            existing_media: codeCM.getValue(),
+            current_title: titleIn.value,
+            current_description: descIn.value,
+            generate_fields: fields,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || "Applet-LLM-Fehler.");
+        const changed = [];
+        if (fields.title && data.title) { titleIn.value = data.title; changed.push("Applet-Titel"); }
+        if (fields.description && data.description) { descIn.value = data.description; changed.push("Applet-Beschreibung"); }
+        if (fields.media && data.media) { codeCM.setValue(data.media); changed.push("Applet-Code"); }
+        if (changed.length) appletAV.onChange();
+        return changed;
+      };
+    }
+
+    sel.addEventListener("change", async () => {
+      av.onChange();
+      const opt = sel.selectedOptions[0];
+      if (editor) {
+        editor.classList.toggle("hidden", !!(sel.value && !(opt && opt.dataset.id)));
+        await selectApplet(opt && opt.dataset.id ? Number(opt.dataset.id) : null);
+      }
+      renderPreview();
+    });
+
+    window._appletApplyEnv = (p) => {
+      const src = p.applet_src || "";
+      const i = src.indexOf("#");
+      const url = i >= 0 ? src.slice(0, i) : src;
+      const changedApplet = sel.value !== url;
+      sel.value = url;
+      params.value = i >= 0 ? src.slice(i + 1) : "";
+      if (editor && changedApplet) {
+        const opt = sel.selectedOptions[0];
+        selectApplet(opt && opt.dataset.id ? Number(opt.dataset.id) : null);
+      }
+      renderPreview();
+    };
+  })();
+{% endblock %}

@@ -52,6 +52,7 @@ from database.models import (
     ScriptQuestionResponse,
     Submission,
     TaskDraft,
+    AppletState,
     User,
     UserCourse,
     UserIdentity,
@@ -132,6 +133,7 @@ def soft_delete_user(session: Session, user: User) -> str:
     # Handschrift-Protokoll (FK auf eigene Einreichungen), Entwürfe, Login-Identitäten
     session.exec(delete(HandwritingConversion).where(HandwritingConversion.user_id == user_id))
     session.exec(delete(TaskDraft).where(TaskDraft.user_id == user_id))
+    session.exec(delete(AppletState).where(AppletState.user_id == user_id))
     session.exec(delete(UserIdentity).where(UserIdentity.user_id == user_id))
     session.flush()
 

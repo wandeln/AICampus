@@ -14,6 +14,7 @@ from datetime import datetime
 from sqlmodel import Session, delete, select
 
 from database.models import (
+    AppletState,
     ContentVersion,
     Course,
     CourseMaterial,
@@ -74,6 +75,7 @@ def hard_delete_task(session: Session, task: Task) -> None:
 
     # Media-Usages der Aufgabe vorher entfernen (FK nach tasks.id)
     session.exec(delete(MediaUsage).where(MediaUsage.task_id == task.id))
+    session.exec(delete(AppletState).where(AppletState.ctx == f"task:{task.id}"))
 
     for sub in task.submissions:
         upload_service.cleanup_submission(sub.id, sub.upload_file)
@@ -162,6 +164,7 @@ def hard_delete_media(session: Session, media: CourseMedia) -> None:
         )
     for u in session.exec(select(MediaUsage).where(MediaUsage.media_id == media.id)).all():
         session.delete(u)
+    session.exec(delete(AppletState).where(AppletState.media_id == media.id))
     session.delete(media)
     # Teaser-Verweis auflösen, wenn dieses Medium der Kurs-Teaser war
     course = session.get(Course, course_id)

@@ -213,12 +213,14 @@ def migrate_schema():
             # Upload-Aufgaben: Original-Dateinamen (Datei unter data/upload_tasks/{task_id}/)
             "upload_template": "VARCHAR",  # Template-Datei (Download für Studenten)
             "upload_solution_file": "VARCHAR",  # Musterlösungs-Datei (versteckt, LLM-Grading)
+            "applet_src": "VARCHAR",  # Applet-Aufgabe: /media/…/x.html#params
             "deleted_at": "DATETIME",  # Soft Delete (null = aktiv)
         },
         "submissions": {
             "workspace_snapshot": "VARCHAR",  # Pfad zu workspace.tar.gz
             "mc_result": "TEXT",  # MC: persistiertes Grading-Ergebnis (JSON)
             "upload_file": "VARCHAR",  # Upload-Aufgabe: Original-Dateiname (submissions/{id}/<name>)
+            "applet_result": "TEXT",  # Applet-Aufgabe: JSON {score, feedback, state}
         },
         "task_workspace_files": {
             "sort_order": "INTEGER",  # manuelle Dateireihenfolge je Ordner (NULL = alphabetisch)

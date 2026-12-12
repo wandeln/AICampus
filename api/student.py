@@ -42,6 +42,7 @@ from services.compute_client import (
 from services.grading_service import GradingService
 from services.import_service import spawn_job
 from services.timeutil import deadline_expired, deadline_iso, parse_deadline, utc_iso
+from services import applet_task_service
 from services.mc_service import McValidationError, grade_mc, mc_report_summary, parse_mc_data, student_view
 from services.llm_service import LLMService
 from services.llm_context import student_course_context
@@ -131,6 +132,108 @@ async def get_task_detail(
     return result
 
 
+def _inline_access(session: Session, user: User, task: Task) -> bool:
+    """Zugriff für Inline-Widgets (@task_mc:/@task_applet:) prüfen → is_tutor."""
+    membership = session.exec(
+        select(UserCourse)
+        .where(UserCourse.user_id == user.id)
+        .where(UserCourse.course_id == task.course_id)
+    ).first()
+    is_tutor = user.role == GlobalUserRole.ADMIN or (
+        membership is not None
+        and membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR))
+    if not is_tutor and (membership is None or not task.is_visible):
+        raise HTTPException(404, "Aufgabe nicht gefunden oder noch nicht freigeschaltet.")
+    return is_tutor
+
+
+@router.get("/tasks/{task_id}/applet-inline")
+async def get_task_applet_inline(
+    task_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Daten für das @task_applet:-Widget in Skript/Folien.
+
+    Tutor/Prof/Admin: Test-Modus (Einreichungen werden nicht gespeichert).
+    Student: Versuche/Deadline + Punkte/Feedback der letzten Einreichung.
+    """
+    task = session.get(Task, task_id)
+    if not task or task.task_type != TaskType.APPLET:
+        raise HTTPException(404, "Applet-Aufgabe nicht gefunden.")
+    is_tutor = _inline_access(session, user, task)
+    result: dict = {
+        "id": task.id,
+        "course_id": task.course_id,
+        "title": task.title,
+        "description": task.description or "",
+        "max_points": task.max_points,
+        "applet_src": task.applet_src or "",
+        "is_tutor": is_tutor,
+    }
+    if is_tutor:
+        result["is_visible"] = task.is_visible
+        return result
+    subs = session.exec(
+        select(Submission)
+        .where(Submission.task_id == task.id)
+        .where(Submission.student_id == user.id)
+        .order_by(Submission.submitted_at.desc())  # type: ignore[attr-defined]
+    ).all()
+    last = None
+    if subs:
+        fb = session.exec(
+            select(Feedback).where(Feedback.submission_id == subs[0].id)
+            .order_by(Feedback.created_at.desc())  # type: ignore[attr-defined]
+        ).first()
+        if fb:
+            last = {"points": fb.points_earned, "feedback": fb.comment}
+    result.update({
+        "attempts_used": len(subs),
+        "max_attempts": task.max_attempts,
+        "deadline_expired": deadline_expired(task.deadline),
+        "last": last,
+    })
+    return result
+
+
+# ─── Applet-State pro User (AICampus.loadState / saveState) ──────────
+# Host (static/js/applet-task.js) lädt/speichert stellvertretend fürs
+# sandboxed Applet. ctx: "task:<id>" oder Parameter-Hash (s. AppletState).
+
+def _applet_state_media(session: Session, user: User, course_id: int, fname: str):
+    if user.role != GlobalUserRole.ADMIN and not _check_course_access(session, user, course_id):
+        raise HTTPException(403, "Kein Zugriff auf diesen Kurs.")
+    media = applet_task_service.find_applet(session, course_id, fname)
+    if not media:
+        raise HTTPException(404, "Applet nicht gefunden.")
+    return media
+
+
+@router.get("/courses/{course_id}/applet-state/{fname}")
+async def get_applet_state(
+    course_id: int, fname: str, ctx: str = "",
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    media = _applet_state_media(session, user, course_id, fname)
+    return {"state": applet_task_service.load_state(session, user.id, media.id, ctx[:300])}
+
+
+@router.put("/courses/{course_id}/applet-state/{fname}")
+async def put_applet_state(
+    course_id: int, fname: str, body: dict, ctx: str = "",
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    media = _applet_state_media(session, user, course_id, fname)
+    try:
+        applet_task_service.save_state(session, user.id, media.id, ctx[:300], body.get("state"))
+    except applet_task_service.AppletTaskError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
 @router.get("/tasks/{task_id}/mc-inline")
 async def get_task_mc_inline(
     task_id: int,
@@ -146,16 +249,7 @@ async def get_task_mc_inline(
     task = session.get(Task, task_id)
     if not task or task.task_type != TaskType.MC:
         raise HTTPException(404, "Multiple-Choice-Aufgabe nicht gefunden.")
-    membership = session.exec(
-        select(UserCourse)
-        .where(UserCourse.user_id == user.id)
-        .where(UserCourse.course_id == task.course_id)
-    ).first()
-    is_tutor = user.role == GlobalUserRole.ADMIN or (
-        membership is not None
-        and membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR))
-    if not is_tutor and (membership is None or not task.is_visible):
-        raise HTTPException(404, "Aufgabe nicht gefunden oder noch nicht freigeschaltet.")
+    is_tutor = _inline_access(session, user, task)
     try:
         mc = parse_mc_data(task.mc_data)
     except McValidationError:
@@ -378,6 +472,37 @@ async def submit_solution(
         response = _build_graded_result(submission, task, user, session)
         response["mc_result"] = mc_result
         return response
+
+    # Applet: das Applet hat selbst bewertet (points, feedback; state vom Host) →
+    # synchron speichern wie MC (kein LLM). Im Browser bewertet → fälschbar
+    # (Übungscharakter, s. services/applet_task_service.py).
+    if task.task_type.value == "applet":
+        try:
+            points, result = applet_task_service.grade(body.get("applet_result"), task.max_points)
+        except applet_task_service.AppletTaskError as e:
+            raise HTTPException(400, str(e))
+        submission = Submission(
+            task_id=task.id,
+            student_id=user.id,
+            solution=f"Applet-Ergebnis: {points:g} / {task.max_points} Punkte",
+            applet_result=json.dumps(result, ensure_ascii=False),
+            attempt_number=len(existing_subs) + 1,
+            solve_time_seconds=body.get("solve_time_seconds", 0.0),
+            status=SubmissionStatus.GRADED,
+        )
+        session.add(submission)
+        session.commit()
+        session.refresh(submission)
+        assert submission.id is not None
+        session.add(Feedback(
+            submission_id=submission.id,
+            source=FeedbackSource.LLM,
+            points_earned=points,
+            comment=result["feedback"],
+        ))
+        session.commit()
+        session.refresh(submission)
+        return _build_graded_result(submission, task, user, session)
 
     # Create submission (status bleibt PENDING)
     submission = Submission(

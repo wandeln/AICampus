@@ -66,9 +66,10 @@
         {% elif task.task_type == 'mc' %}bg-emerald-100 text-emerald-700
         {% elif task.task_type == 'upload' %}bg-amber-100 text-amber-700
         {% elif task.task_type == 'extern' %}bg-rose-100 text-rose-700
+        {% elif task.task_type == 'applet' %}bg-cyan-100 text-cyan-700
         {% else %}bg-gray-100 text-gray-600
         {% endif %}" style="align-content: center;">
-        {{ '💻 Workspace' if task.task_type == 'workspace' else '🎯 Multiple Choice' if task.task_type == 'mc' else '📤 Upload' if task.task_type == 'upload' else '🔗 Extern' if task.task_type == 'extern' else '📄 Text' }}
+        {{ '💻 Workspace' if task.task_type == 'workspace' else '🎯 Multiple Choice' if task.task_type == 'mc' else '📤 Upload' if task.task_type == 'upload' else '🔗 Extern' if task.task_type == 'extern' else '🎮 Applet' if task.task_type == 'applet' else '📄 Text' }}
       </span>
       <span class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600">
         {{ latest_points }} /  {{ task.max_points }} Punkte
@@ -369,6 +370,11 @@
                 {% else %}
                 <p class="text-gray-400 text-sm italic">Keine Datei erhalten.</p>
                 {% endif %}
+              {% elif task.task_type == 'applet' %}
+                <!-- Applet: Abgabe direkt im Review-Modus (state der Einreichung) -->
+                <div class="applet-result">
+                  <template type="application/json">{{ (sub.applet_result.state if sub.applet_result else None) | tojson }}</template>
+                </div>
               {% else %}
                 {% if task.task_type == 'mc' and sub.mc_result %}
                 <!-- MC: farbcodierte Ergebnis-Karte (tp/fp/fn/tn), dieselbe
@@ -393,7 +399,7 @@
                   <div class="flex items-center justify-between mb-2">
                     <div class="flex items-center gap-2">
                       {% if fb.source == 'llm' %}
-                      <span class="text-sm font-semibold">{% if task.task_type == 'mc' %}🎯 Auto-Bewertung{% else %}🤖 LLM{% endif %}</span>
+                      <span class="text-sm font-semibold">{% if task.task_type == 'mc' %}🎯 Auto-Bewertung{% elif task.task_type == 'applet' %}🎮 Applet-Bewertung{% else %}🤖 LLM{% endif %}</span>
                       {% else %}
                       {# Giver: Avatar/Name → Steckbrief, Sprechblase → DM-Chat
                          (wie auf der Mitglieder-Seite) #}
@@ -438,24 +444,6 @@
     </div>
   </div>
 
-  <!-- Badge motivation overlay -->
-  <div id="badge-overlay" class="badge-overlay">
-    <div class="badge-modal">
-      <span class="badge-emoji" id="badge-emoji"></span>
-      <div class="badge-message" id="badge-message"></div>
-      <div class="badge-sub" id="badge-sub"></div>
-      <div id="badge-tier-container"></div>
-      <div id="badge-actions" class="flex items-center justify-center gap-3 mt-4">
-        <button class="badge-action-btn badge-action-primary" id="badge-feedback-btn">📋 Feedback</button>
-        {% if next_task %}
-        <a href="/courses/{{ course.id }}/tasks/{{ next_task.id }}" class="badge-action-btn" id="badge-next-btn">Nächste Aufgabe →</a>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-
-  <!-- Canvas for particle effects -->
-  <canvas id="motivation-canvas"></canvas>
 
 </div>
 {% endblock %}
@@ -543,30 +531,6 @@
   .badge-gold { background:linear-gradient(135deg, #fff8dc, #ffd700, #daa520); color:#6b4c00; box-shadow:0 2px 12px rgba(255,215,0,0.45); }
   .badge-platinum { background:linear-gradient(135deg, #e8e8e8, #b9f2ff, #7dd3fc, #b9f2ff); color:#1e3a5f; box-shadow:0 0 20px rgba(125,211,252,0.6); animation:platinumShine 2s ease-in-out infinite; }
   @keyframes platinumShine { 0%,100%{box-shadow:0 0 20px rgba(125,211,252,0.6);} 50%{box-shadow:0 0 30px rgba(125,211,252,0.9), 0 0 60px rgba(255,255,255,0.4);} }
-
-  /* Badge Modal Overlay */
-  .badge-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; z-index:9999; opacity:0; visibility:hidden; transition:opacity 0.4s ease, visibility 0.4s ease; backdrop-filter:blur(3px); }
-  .badge-overlay.active { opacity:1; visibility:visible; }
-  .badge-modal { background:#fff; border-radius:1.25rem; padding:2rem 2.5rem; text-align:center; max-width:380px; width:90%; box-shadow:0 25px 60px rgba(0,0,0,0.3); transform:scale(0.7) translateY(30px); transition:transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); position:relative; overflow:visible; }
-  .badge-overlay.active .badge-modal { transform:scale(1) translateY(0); }
-  .badge-modal .badge-emoji { font-size:3.5rem; margin-bottom:0.5rem; display:block; animation:badgeReveal 1s cubic-bezier(0.22, 1.1, 0.36, 1); filter:drop-shadow(0 0 0px transparent); }
-  .badge-modal .badge-message { font-size:1.25rem; font-weight:700; color:#1f2937; margin-bottom:0.25rem; }
-  .badge-modal .badge-sub { font-size:0.85rem; color:#6b7280; margin-bottom:1rem; }
-  .badge-modal .badge-action-btn { margin-top:0.75rem; background:#f3f4f6; border:1px solid #e5e7eb; border-radius:0.75rem; padding:0.5rem 1.5rem; font-size:0.85rem; color:#374151; cursor:pointer; transition:background 0.2s; text-decoration:none; display:inline-flex; align-items:center; gap:0.35rem; }
-  .badge-modal .badge-action-btn:hover { background:#e5e7eb; }
-  .badge-modal .badge-action-primary { background:linear-gradient(135deg, #6366f1, #8b5cf6); border:none; color:#fff; box-shadow:0 4px 12px rgba(99,102,241,0.35); }
-  .badge-modal .badge-action-primary:hover { background:linear-gradient(135deg, #4f46e5, #7c3aed); box-shadow:0 4px 16px rgba(99,102,241,0.5); }
-  .badge-modal .badge-emoji { font-size:3.5rem; margin-bottom:0.5rem; display:block; animation:badgeReveal 1s cubic-bezier(0.22, 1, 0.36, 1); }
-  @keyframes badgeReveal {
-    0% { transform:scale(0.1) translateY(16px); opacity:0; }
-    10% { transform:scale(0.1) translateY(16px); opacity:0; }
-    65% { transform:scale(1.1) translateY(-4px); opacity:1; }
-    85% { transform:scale(0.97) translateY(2px); }
-    100% { transform:scale(1) translateY(0); opacity:1; }
-  }
-
-  /* Canvas for effects */
-  #motivation-canvas { position:fixed; inset:0; pointer-events:none; z-index:10000; }
 
   /* Encouragement banner */
   .encourage-banner { background:linear-gradient(135deg, #fef3c7, #fde68a); border:1px solid #f59e0b; border-radius:0.75rem; padding:0.75rem 1rem; margin-top:0.5rem; text-align:center; animation:encourageFadeIn 0.5s ease; }
@@ -871,6 +835,22 @@
     {# Nur wenn die Solution-Area gerendert wird — sonst referenziert das
        JS auf nicht existierende Elemente (Deadline abgelaufen) und
        bricht mit "Cannot read properties of null" ab. #}
+    {% if task.task_type == 'applet' %}
+    // ─── Applet-Aufgabe: Abgaben direkt im Review-Modus zeigen ───────
+    // Applet lädt erst beim Hineinscrollen (loading=lazy) und bekommt den
+    // State zum Einreichzeitpunkt (mode "review", nichts änderbar).
+    const APPLET_SRC = {{ (task.applet_src or '') | tojson }};
+    function renderAppletResult(el, state) {
+      if (!APPLET_SRC || !window.AppletTask) { el.replaceChildren(); return; }
+      AppletTask.review(el, APPLET_SRC, state, {{ task.max_points }});
+    }
+    document.querySelectorAll(".applet-result > template").forEach((t) => {
+      let state = null;
+      try { state = JSON.parse(t.innerHTML); } catch (e) { /* kein State */ }
+      renderAppletResult(t.parentElement, state);
+    });
+    {% endif %}
+
     {% if not deadline_expired(task.deadline) and not attempts_exhausted %}
     {% block solve_scripts %}{% endblock %}
     {% endif %}
@@ -1418,10 +1398,6 @@
       // Reset solve timer for next attempt
       resetSolveTimer();
 
-      // Determine tier & motivation
-      const pct = data.points / ({{ task.max_points }} || 1) * 100;
-      const tier = getMotivationTier(pct);
-
       // Build submission card
       const badgeClass = data.points >= {{ task.max_points }} * 0.5 ? 'badge-pass' : 'badge-fail';
 
@@ -1530,7 +1506,7 @@
       feedbackArea.insertAdjacentHTML('afterbegin', html);
 
       // Show motivation modal
-      showMotivation(pct, tier);
+      showMotivation(data.points);
 
       // Render Markdown in the newly added elements
       const newCard = feedbackArea.firstElementChild;
@@ -1798,132 +1774,30 @@
   }
   {% endif %}
 
-  // ─── Motivation System (Badges + Encouragement) ─────────────────────
-  const MOTIVATION_MESSAGES = {
-    below50: [
-      'Nächstes Mal klappt\'s besser! 💪',
-      'Es ist noch kein Meister vom Himmel gefallen',
-      'Übung macht den Meister! ✨',
-      'Gib nicht auf – du schaffst das!',
-      'Mit jedem Versuch kommst du einen Schritt weiter! 🚀',
-      'Mach weiter so – der Lernaufwand zahlt sich aus!',
-    ],
-    '50to70': [
-      'Yeah, geschafft! Aber da geht noch was! 🎯',
-      'Puh, immerhin bestanden! 🙌',
-      'Guter Anfang – mit Übung wird\'s perfekt!',
-      'Bestanden! Noch ein bisschen und du bist top! ⭐',
-      'Solides Ergebnis – du bist auf dem richtigen Weg! 📈',
-    ],
-    '70to80': [
-      'Gratulation! Bronze verdient!',
-      'Gut gemacht! Bronze gewonnen!',
-      'Super Leistung – Bronze gesichert!',
-    ],
-    '80to90': [
-      'Super! Silber verdient!',
-      'Ausgezeichnet! Du bist ein Profi!',
-      'Bravo! Silberne Leistung!',
-    ],
-    '90to99': [
-      'Grandios! Gold verdient!',
-      'Herausragend! Du rockst das!',
-      'Fantastisch! Goldene Leistung!',
-      'Außergewöhnlich! Fast perfekt!',
-    ],
-    '100': [
-      'Absolute Perfektion! 💎 Meisterhaft!',
-      'Platin! Du bist unschlagbar! 💎',
-      'Perfekt! Ein wahrer Meister! 💎',
-      'Volltreffer! Legendäre Leistung! 💎',
-      '100% – Du hast es dominiert! 💎',
-    ],
-  };
-
-  function getMotivationTier(pct) {
-    if (pct < 50) return { key: 'below50', emoji: '💪', badge: null, animation: 'none' };
-    if (pct < 70) return { key: '50to70', emoji: '🎯', badge: null, animation: 'none' };
-    if (pct < 80) return { key: '70to80', emoji: '🥉', badge: 'badge-bronze', animation: 'confetti' };
-    if (pct < 90) return { key: '80to90', emoji: '🥈', badge: 'badge-silver', animation: 'fireworks-small' };
-    if (pct < 100) return { key: '90to99', emoji: '🥇', badge: 'badge-gold', animation: 'fireworks-big' };
-    return { key: '100', emoji: '💎', badge: 'badge-platinum', animation: 'gold-rain' };
+  // ─── Motivation: Popup + Partikel (static/js/motivation.js) ─────────
+  const NEXT_TASK_ACTION = {% if next_task %}{ label: 'Nächste Aufgabe →', href: '/courses/{{ course.id }}/tasks/{{ next_task.id }}' }{% else %}null{% endif %};
+  function showMotivation(points) {
+    const t = AICampusMotivation.show({
+      points, maxPoints: {{ task.max_points }},
+      actions: [
+        { label: '📋 Feedback', primary: true, onClick: () => {
+          // zum LLM-Feedback der neuen Versuchs-Karte scrollen
+          const box = document.getElementById('feedback-area').firstElementChild?.querySelector('.feedback-box.feedback-llm');
+          if (box) setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+        } },
+        NEXT_TASK_ACTION,
+      ].filter(Boolean),
+    });
+    updateTierBadgeIcon(t && t.badge);
   }
 
-  function getRandomMessage(key) {
-    const msgs = MOTIVATION_MESSAGES[key];
-    return msgs[Math.floor(Math.random() * msgs.length)];
-  }
-
-  function showMotivation(pct, tier) {
-    const msg = getRandomMessage(tier.key);
-    const overlay = document.getElementById('badge-overlay');
-    const emojiEl = document.getElementById('badge-emoji');
-    const msgEl = document.getElementById('badge-message');
-    const subEl = document.getElementById('badge-sub');
-    const tierContainer = document.getElementById('badge-tier-container');
-
-    emojiEl.textContent = tier.emoji;
-    msgEl.textContent = msg;
-
-    if ({{ task.max_points }} === 0) {
-      // 0-Punkte-Aufgabe (z.B. Warmup): Prozentwert ist nicht sinnvoll
-      emojiEl.textContent = '✅';
-      msgEl.textContent = 'Aufgabe eingereicht!';
-      subEl.textContent = 'Diese Aufgabe gibt keine Punkte.';
-      tierContainer.innerHTML = '';
-      updateTierBadgeIcon(null);
-    } else if (tier.badge) {
-      const badgeName = tier.badge.replace('badge-', '').charAt(0).toUpperCase() + tier.badge.replace('badge-', '').slice(1);
-      subEl.textContent = Math.round(pct) + '% erreicht · ' + badgeName + ' Badge';
-      tierContainer.innerHTML = '<span class="badge-tier ' + tier.badge + '">' + tier.emoji + ' ' + badgeName.toUpperCase() + '</span>';
-      runMotivationAnimation(tier.animation);
-      updateTierBadgeIcon(tier.badge);
-    } else {
-      subEl.textContent = Math.round(pct) + '% erreicht';
-      tierContainer.innerHTML = '';
-      updateTierBadgeIcon(null);
-    }
-
-    // Reset emoji animation so it replays on every show
-    emojiEl.style.animation = 'none';
-    emojiEl.offsetHeight; // force reflow
-    emojiEl.style.animation = '';
-
-    overlay.classList.add('active');
-
-    // Wire up Feedback button: close overlay + scroll to LLM feedback
-    const feedbackBtn = document.getElementById('badge-feedback-btn');
-    feedbackBtn.style.display = '';  // ggf. von showThanksModal() ausgeblendet
-    feedbackBtn.onclick = () => {
-      overlay.classList.remove('active');
-      const feedbackArea = document.getElementById('feedback-area');
-      const newCard = feedbackArea.firstElementChild;
-      if (newCard) {
-        const feedbackBox = newCard.querySelector('.feedback-box.feedback-llm');
-        if (feedbackBox) {
-          setTimeout(() => feedbackBox.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
-        }
-      }
-    };
-
-    overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.remove('active'); };
-  }
-
-  // "Danke"-Modal für Einreichungen ohne automatische Korrektur —
-  // gleiche Overlay-Komponente wie showMotivation, ohne Feedback-Button
-  // (es gibt noch kein Feedback).
+  // "Danke"-Popup für Einreichungen ohne automatische Korrektur
   function showThanksModal() {
-    const overlay = document.getElementById('badge-overlay');
-    document.getElementById('badge-emoji').textContent = '✅';
-    document.getElementById('badge-message').textContent = 'Danke für die Einreichung!';
-    document.getElementById('badge-sub').textContent = 'Die Abgabe wird manuell korrigiert.';
-    document.getElementById('badge-tier-container').innerHTML = '';
+    AICampusMotivation.show({
+      emoji: '✅', message: 'Danke für die Einreichung!', sub: 'Die Abgabe wird manuell korrigiert.',
+      actions: NEXT_TASK_ACTION ? [NEXT_TASK_ACTION] : undefined,
+    });
     updateTierBadgeIcon(null);
-    const feedbackBtn = document.getElementById('badge-feedback-btn');
-    feedbackBtn.style.display = 'none';
-    feedbackBtn.onclick = () => overlay.classList.remove('active');
-    overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.remove('active'); };
-    overlay.classList.add('active');
   }
 
   function updateTierBadgeIcon(badgeClass) {
@@ -1938,138 +1812,12 @@
     }
   }
 
-  // ─── Particle Effects (Canvas) ───────────────────────────────
-  let effectAnimFrame = null;
-
-  function runMotivationAnimation(type) {
-    const canvas = document.getElementById('motivation-canvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    if (effectAnimFrame) cancelAnimationFrame(effectAnimFrame);
-
-    let particles = [];
-    let startTime = performance.now();
-    const DURATION = type === 'gold-rain' ? 5000 : type === 'fireworks-big' ? 3500 : type === 'fireworks-small' ? 3000 : 3000;
-
-    if (type === 'confetti') {
-      for (let i = 0; i < 80; i++) {
-        particles.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height * -0.5,
-          w: 6 + Math.random() * 6,
-          h: 4 + Math.random() * 4,
-          color: ['#f87171','#fbbf24','#34d399','#60a5fa','#a78bfa','#f472b6'][Math.floor(Math.random()*6)],
-          vx: (Math.random() - 0.5) * 2,
-          vy: 1.5 + Math.random() * 2.5,
-          rot: Math.random() * 360,
-          rotSpeed: (Math.random() - 0.5) * 8,
-        });
-      }
-    } else if (type === 'fireworks-small') {
-      for (let f = 0; f < 6; f++) {
-        setTimeout(() => spawnFirework(canvas, particles, { x: canvas.width * (0.3 + Math.random() * 0.4), y: canvas.height * (0.2 + Math.random() * 0.3) }), f * 400);
-      }
-    } else if (type === 'fireworks-big') {
-      for (let f = 0; f < 8; f++) {
-        setTimeout(() => spawnFirework(canvas, particles, { x: canvas.width * (0.2 + Math.random() * 0.6), y: canvas.height * (0.1 + Math.random() * 0.4) }, true), f * 350);
-      }
-    } else if (type === 'gold-rain') {
-      for (let i = 0; i < 450; i++) {
-        particles.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height * -0.5,
-          size: 2 + Math.random() * 4,
-          color: ['#ffd700','#ffec80','#daa520','#f5c842'][Math.floor(Math.random()*4)],
-          vy: 2 + Math.random() * 4,
-          vx: (Math.random() - 0.5) * 1,
-          twinkle: Math.random() * Math.PI * 2,
-        });
-      }
-    }
-
-    function animate(now) {
-      const elapsed = now - startTime;
-      if (elapsed > DURATION && particles.length === 0) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        effectAnimFrame = null;
-        return;
-      }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const fadeAlpha = elapsed > DURATION - 500 ? Math.max(0, 1 - (elapsed - (DURATION - 500)) / 500) : 1;
-
-      particles.forEach(p => {
-        if (type === 'confetti') {
-          p.x += p.vx; p.y += p.vy; p.rot += p.rotSpeed;
-          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot * Math.PI / 180);
-          ctx.globalAlpha = fadeAlpha; ctx.fillStyle = p.color;
-          ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h); ctx.restore();
-        } else if (p.life !== undefined) {
-          p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.life -= 1;
-          if (p.life > 0) {
-            ctx.globalAlpha = (p.life / p.maxLife) * fadeAlpha;
-            ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fillStyle = p.color; ctx.fill();
-          }
-        } else if (type === 'gold-rain') {
-          p.y += p.vy; p.x += p.vx; p.twinkle += 0.1;
-          const alpha = (0.5 + 0.5 * Math.sin(p.twinkle)) * fadeAlpha;
-          ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fillStyle = p.color; ctx.fill();
-          ctx.globalAlpha = alpha * 0.3; ctx.beginPath(); ctx.arc(p.x, p.y - p.size*2, p.size*0.5, 0, Math.PI*2); ctx.fill();
-        }
-      });
-
-      ctx.globalAlpha = 1;
-      particles = particles.filter(p => {
-        if (type === 'confetti') return p.y < canvas.height + 50;
-        if (p.life !== undefined) return p.life > 0;
-        return p.y < canvas.height + 20;
-      });
-
-      if (type === 'gold-rain' && elapsed < DURATION) {
-        if (Math.random() < 0.3) {
-          particles.push({
-            x: Math.random() * canvas.width, y: -10,
-            size: 2 + Math.random() * 4,
-            color: ['#ffd700','#ffec80','#daa520','#f5c842'][Math.floor(Math.random()*4)],
-            vy: 2 + Math.random() * 4, vx: (Math.random()-0.5)*1,
-            twinkle: Math.random() * Math.PI * 2,
-          });
-        }
-      }
-
-      effectAnimFrame = requestAnimationFrame(animate);
-    }
-
-    function spawnFirework(canvas, particles, pos, big) {
-      const count = big ? 80 : 45;
-      const colors = big ? ['#f87171','#fbbf24','#34d399','#60a5fa','#a78bfa','#f472b6','#ffffff'] : ['#60a5fa','#93c5fd','#bfdbfe','#ffffff'];
-      for (let i = 0; i < count; i++) {
-        const angle = (Math.PI*2/count)*i;
-        const speed = big ? (2 + Math.random()*3) : (1.5 + Math.random()*2);
-        particles.push({
-          x: pos.x, y: pos.y,
-          vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed,
-          //size: big ? (2+Math.random()*1.5) : (1.5+Math.random()),
-          size: big ? (2+Math.random()*1.5) : (1.7+Math.random()*1.2),
-          color: colors[Math.floor(Math.random()*colors.length)],
-          //life: big ? (60+Math.floor(Math.random()*30)) : (40+Math.floor(Math.random()*20)),
-          life: big ? (60+Math.floor(Math.random()*30)) : (50+Math.floor(Math.random()*25)),
-          maxLife: big ? 90 : 60,
-        });
-      }
-    }
-
-    effectAnimFrame = requestAnimationFrame(animate);
-  }
-
   // ─── Init: Show tier badge icon on page load ─────────────────
   (function() {
     const maxPoints = {{ task.max_points }} || 1;
     const latestPoints = {{ latest_points }} || 0;
     const pct = (latestPoints / maxPoints) * 100;
-    const tier = getMotivationTier(pct);
+    const tier = AICampusMotivation.tier(pct);
     if (tier.badge) {
       updateTierBadgeIcon(tier.badge);
     }

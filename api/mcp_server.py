@@ -74,6 +74,7 @@ from database.models import (
     User,
     UserCourse,
 )
+from prompts.applet_prompt import APPLET_TASK_MODE_DOC
 from prompts.markdown_manual import (
     SCRIPT_CONTENT_EDITS_SPEC,
     SCRIPT_MARKDOWN_MANUAL,
@@ -87,6 +88,7 @@ from services import mcp_oauth_service
 from services import mcp_token_service
 from services import notifications as notify
 from services import course_service, media_service, upload_service, version_service
+from services import applet_task_service
 from services.auth_service import set_current_user_id
 from services.content_edits import ContentEditError, _resolve_span, apply_content_edits
 from services.mc_service import McValidationError, mc_total_points, parse_mc_data, student_view, tutor_view
@@ -354,7 +356,7 @@ _MCP_INSTRUCTIONS = (
         "(Markdown, auch stellenweise per description_edits) und Teaser "
         "(einzelne Felder möglich). "
         "Übungsaufgaben: "
-        "create_task (type 'text', 'mc', 'upload' oder 'extern' — Workspace-Aufgaben nur "
+        "create_task (type 'text', 'mc', 'upload', 'extern' oder 'applet' — Workspace-Aufgaben nur "
         "in der Kurs-Web-UI) und edit_task (bestehende Aufgaben, inkl. "
         "MC-Fragen-Ersatz); Upload-Aufgaben: Template-/Musterlösungs-Datei "
         "setzen mit set_upload_task_file (Text, data:-URL oder URL) und lesen "
@@ -373,7 +375,7 @@ _MCP_INSTRUCTIONS = (
         "(NUR tatsächlich vorhandene Labels — Inhalte vorher lesen, NIEMALS "
         "in Backticks) sowie Aufgaben aus Skript/Folien per @task:243 "
         "(Aufgaben-ID OHNE Klammern; IDs: course_overview; als EIGENE Zeile — "
-        "MC-Aufgaben interaktiv per @task_mc:243). "
+        "MC-Aufgaben interaktiv per @task_mc:243, Applet-Aufgaben per @task_applet:243). "
         "Vor JEDEM Edit wird "
         "automatisch eine Version des alten Zustands angelegt — Historie: "
         "list_versions, Rückgängig: restore_version. Bevor du Inhalte anlegst"
@@ -937,6 +939,8 @@ async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
                 out["hint"] = (
                     "Datei-Inhalt lesen: read_upload_task_file(course_id, task_id, kind)"
                 )
+        if task.task_type.value == "applet":
+            out["applet_src"] = task.applet_src
         if tutor and task.model_solution:
             out["model_solution"] = task.model_solution
         if task.task_type.value == "mc" and task.mc_data:
@@ -1672,7 +1676,10 @@ Format "html" — interaktives Applet, läuft in einem sandboxed Iframe
                <script src="/static/vendor/katex/katex.min.js"></script>
 - Keine anderen externen Ressourcen (keine weiteren CDN-Links, kein
   fetch/XHR, keine Bilder von URLs). Bei Plotly keine mapbox/map-Traces.
-- KEIN localStorage/sessionStorage/Cookies — Zustand nur in JS-Variablen.
+- KEIN localStorage/sessionStorage/Cookies. Zustand pro Nutzer dauerhaft
+  speichern: AICampus.loadState() → Promise(State|null) beim Start abwarten,
+  AICampus.saveState(state) bei Änderungen (JSON, ≤ 200 KB, gebündelt).
+  Unbekannte/ältere States tolerant behandeln.
 - Kein Webcam-/Mikrofon-Zugriff; bei Device-Input stattdessen
   <input type="file"> + URL.createObjectURL().
 - Mathematische Formeln: KaTeX (katex.renderToString("…", {displayMode: true})),
@@ -1711,6 +1718,9 @@ Design (HTML-Applets werden rahmenlos mit transparentem Hintergrund eingebettet)
   Hintergrund nicht störend durchscheint.
 - requestAnimationFrame für Animationen (keine Busy-Loops); Chart.js:
   maintainAspectRatio: false, Plotly: {responsive: true}.
+
+""" + APPLET_TASK_MODE_DOC + """
+Als Übungsaufgabe nutzen: create_task(type="applet", applet_src="/media/<course_id>/<datei>.html#level=1", max_points=…); im Skript/auf Folien dann bewertbar per @task_applet:ID (eigene Zeile) statt als bloßes Applet-Bild.
 
 Format "svg" — statische ODER animierte Vektorgrafik, rendert als <img>
 (KEIN JavaScript, keine Interaktion — nur SMIL/CSS-Animation):
@@ -2353,7 +2363,7 @@ async def create_chapter(
     (markdown_manual("script")). Querverweise einbauen, wo sinnvoll:
     @sec:/@eq:/@fig:/… auf bestehende Labels (vorher z. B. per
     read_script_section lesen) und passende Übungsaufgaben per @task:243
-    bzw. MC-Aufgaben interaktiv per @task_mc:243 (je eigene Zeile;
+    bzw. MC-/Applet-Aufgaben interaktiv per @task_mc:243 / @task_applet:243 (je eigene Zeile;
     Aufgaben-ID ohne Klammern; IDs: course_overview). summary = Kurzfassung
     (optional, intern —
     NICHT für Studenten sichtbar). is_visible = für Studenten sichtbar
@@ -2411,7 +2421,7 @@ async def create_slide_deck(
     "---" (Syntax: markdown_manual("slides")); der Inhalt wird strikt
     validiert. Querverweise einbauen, wo sinnvoll: @sec:/@eq:/@fig:/… auf
     das Skript (bestehende Labels) und passende Übungsaufgaben per
-    @task:243 bzw. MC-Aufgaben interaktiv per @task_mc:243 (je eigene
+    @task:243 bzw. MC-/Applet-Aufgaben interaktiv per @task_mc:243 / @task_applet:243 (je eigene
     Zeile; Aufgaben-ID ohne Klammern; IDs: course_overview). summary /
     is_visible wie bei
     create_chapter. version_label: optionales kurzes Label für die
@@ -2560,6 +2570,7 @@ async def create_task(
     deadline: Optional[str] = None,
     text_template: Optional[str] = None,
     mc_questions: Optional[list[dict]] = None,
+    applet_src: Optional[str] = None,
     is_visible: bool = False,
     version_label: Optional[str] = None,
 ) -> str:
@@ -2570,7 +2581,12 @@ async def create_task(
     Template- und Musterlösungs-Datei danach mit set_upload_task_file
     setzen) oder "extern" (außerhalb des Systems bewertet, z. B. Vortrag
     oder Notenübertragung — Studierende geben NICHTS ab; die Bewertung
-    erfolgt vom Tutor/Prof in der Kurs-Web-UI). Workspace-Aufgaben
+    erfolgt vom Tutor/Prof in der Kurs-Web-UI) oder "applet" (ein
+    interaktives HTML-Applet bewertet selbst und reicht per
+    AICampus.submit({points, feedback}) ein — Applet vorher mit
+    create_applet anlegen, Aufgaben-Modus s. markdown_manual("applet");
+    Aufgabenstellung möglichst KURZ, das Applet selbst selbsterklärend).
+    Workspace-Aufgaben
     (Code-Runs) sind via MCP NICHT unterstützt — bitte Kurs-Web-UI.
 
     description / text_template / model_solution: AICampus-Markdown wie
@@ -2590,7 +2606,13 @@ async def create_task(
     type="upload" dient model_solution als Bewertungskriterien-Text;
     die eigentliche Musterlösung ist eine DATEI (set_upload_task_file,
     kind="solution").
-    max_points: Pflicht bei type="text"/"upload"/"extern"; bei type="mc"
+    applet_src (nur type="applet", Pflicht): URL des HTML-Applets aus
+    list_media/create_applet, optional mit Parametern als Hash, z. B.
+    "/media/3/ab12.html#level=2" (im Applet: AICampus.params.level) —
+    so lässt sich ein Applet für mehrere Aufgaben/Level wiederverwenden.
+    Das Applet liefert die Punkte (0…max_points). model_solution optional (z. B.
+    Lösungsweg/Strategie).
+    max_points: Pflicht bei type="text"/"upload"/"extern"/"applet"; bei type="mc"
     wird sie aus der Punkte-Summe der Fragen abgeleitet (Angabe wird
     ignoriert).
     mc_questions (nur type="mc", Pflicht): Liste von Fragen im Format
@@ -2608,9 +2630,9 @@ async def create_task(
     Label für die Initial-Version (Default „Erstellt")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_task")
-        if type not in ("text", "mc", "upload", "extern"):
+        if type not in ("text", "mc", "upload", "extern", "applet"):
             raise McpToolError(
-                "type muss 'text', 'mc', 'upload' oder 'extern' sein "
+                "type muss 'text', 'mc', 'upload', 'extern' oder 'applet' sein "
                 "(Workspace-Aufgaben werden via MCP nicht unterstützt — "
                 "bitte in der Kurs-Web-UI anlegen)."
             )
@@ -2633,10 +2655,19 @@ async def create_task(
         else:
             if mc_questions is not None:
                 raise McpToolError("mc_questions ist nur für type='mc' erlaubt.")
-            if type in ("upload", "extern") and text_template is not None:
+            if type in ("upload", "extern", "applet") and text_template is not None:
                 raise McpToolError("text_template ist nur für type='text' erlaubt.")
             if max_points is None:
                 raise McpToolError(f"type='{type}' erfordert max_points.")
+        if type == "applet":
+            if not (applet_src or "").strip():
+                raise McpToolError("type='applet' erfordert applet_src (z. B. /media/3/<datei>.html#level=1).")
+            try:
+                applet_src = applet_task_service.normalize_applet_src(session, course_id, applet_src)
+            except applet_task_service.AppletTaskError as e:
+                raise McpToolError(str(e))
+        elif applet_src is not None:
+            raise McpToolError("applet_src ist nur für type='applet' erlaubt.")
         max_order = session.exec(
             select(func.max(Task.display_order)).where(Task.course_id == course_id)
         ).one()
@@ -2650,6 +2681,7 @@ async def create_task(
             max_attempts=max_attempts,
             deadline=_normalize_deadline_mcp(deadline),
             text_template=((text_template or "").strip() or None) if type == "text" else None,
+            applet_src=applet_src if type == "applet" else None,
             is_visible=bool(is_visible),
             display_order=(max_order or 0) + 1,
             created_by=user.id,  # type: ignore[arg-type]
@@ -2676,6 +2708,8 @@ async def create_task(
                    if task.task_type.value == "upload" else "")
                 + (" Extern bewertet: Tutor/Prof vergibt in der Kurs-Web-UI Punkte + Feedback (keine Abgabe, kein LLM-Grading)."
                    if task.task_type.value == "extern" else "")
+                + (" Das Applet bewertet selbst (AICampus.submit({points, feedback}))."
+                   if task.task_type.value == "applet" else "")
             ),
         })
 
@@ -2695,6 +2729,7 @@ async def edit_task(
     is_visible: Optional[bool] = None,
     text_template: Optional[str] = None,
     mc_questions: Optional[list[dict]] = None,
+    applet_src: Optional[str] = None,
     version_label: Optional[str] = None,
 ) -> str:
     """Bearbeitet eine bestehende Übungsaufgabe. ref = Aufgabe-ID oder
@@ -2714,6 +2749,8 @@ async def edit_task(
     - text_template: nur für Text-Aufgaben ("" = entfernen)
     - mc_questions: nur für MC-Aufgaben — KOMPLETTER Ersatz der Fragen
       (Format wie bei create_task)
+    - applet_src: nur für Applet-Aufgaben — Applet-URL inkl. optionalem
+      #Parameter-Hash (z. B. "/media/3/ab12.html#level=3")
 
     Nach dem Edit wird automatisch die Version „MCP Edit“ (neuer Zustand)
     angelegt — der Zustand vorher ist die Version davor
@@ -2725,13 +2762,13 @@ async def edit_task(
         task = _resolve(session, Task, course_id, ref, "Aufgabe")
         params = (
             title, description, model_solution, max_points, max_attempts,
-            deadline, hints_enabled, is_visible, text_template, mc_questions,
+            deadline, hints_enabled, is_visible, text_template, mc_questions, applet_src,
         )
         if all(p is None for p in params):
             raise McpToolError(
                 "Nichts zu ändern: mindestens ein Feld angeben (title, description, "
                 "model_solution, max_points, max_attempts, deadline, hints_enabled, "
-                "is_visible, text_template, mc_questions)."
+                "is_visible, text_template, mc_questions, applet_src)."
             )
         _validate_deadline(deadline)
         if max_attempts is not None and max_attempts < 1:
@@ -2747,6 +2784,8 @@ async def edit_task(
             raise McpToolError("text_template ist nur für Text-Aufgaben erlaubt.")
         if mc_questions is not None and ttype != TaskType.MC:
             raise McpToolError("mc_questions ist nur für MC-Aufgaben erlaubt.")
+        if applet_src is not None and ttype != TaskType.APPLET:
+            raise McpToolError("applet_src ist nur für Applet-Aufgaben erlaubt.")
         if max_points is not None and ttype == TaskType.MC:
             raise McpToolError(
                 "Bei MC-Aufgaben wird max_points aus der Punkte-Summe der Fragen "
@@ -2787,6 +2826,14 @@ async def edit_task(
             task.mc_data = json.dumps(mc_data, ensure_ascii=False)
             task.max_points = mc_total_points(mc_data)
             changed.append("mc_questions")
+        if applet_src is not None:
+            try:
+                task.applet_src = applet_task_service.normalize_applet_src(session, course_id, applet_src)
+            except applet_task_service.AppletTaskError as e:
+                raise McpToolError(str(e))
+            if not task.applet_src:
+                raise McpToolError("applet_src darf bei Applet-Aufgaben nicht leer sein.")
+            changed.append("applet_src")
         task.updated_at = datetime.now(timezone.utc)
         session.add(task)
         session.commit()

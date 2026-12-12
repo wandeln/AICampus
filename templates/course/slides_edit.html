@@ -1465,7 +1465,7 @@
       // Nur, wenn der (evtl. ungespeicherte) Editor-Inhalt sie verwendet.
       const c = contentGet();
       const uses = data.entity_type === "task"
-        ? new RegExp("@task:" + data.entity_id + "(?!\\d)").test(c)
+        ? new RegExp("@task(?:_mc|_applet)?:" + data.entity_id + "(?!\\d)").test(c)
         : c.includes("@cite");
       if (!uses) return;
       // force: Inhalt ist unverändert — ohne Skip-Umgehung würde der

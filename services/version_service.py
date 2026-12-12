@@ -58,6 +58,7 @@ from database.models import (
 from services import media_service
 from services import notifications
 from services import upload_service
+from services import applet_task_service
 from services.mc_service import (
     McValidationError,
     mc_total_points,
@@ -383,6 +384,16 @@ def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
         upload_service.remove_task_file(entity.id, entity.upload_solution_file)
         entity.upload_template = None
         entity.upload_solution_file = None
+    # Applet: Medium (+ #Parameter) prüfen; andere Typen haben keins
+    if task_type == TaskType.APPLET:
+        if "applet_src" in snapshot:
+            try:
+                entity.applet_src = applet_task_service.normalize_applet_src(
+                    session, entity.course_id, snapshot.get("applet_src"))
+            except applet_task_service.AppletTaskError as e:
+                raise HTTPException(400, str(e))
+    else:
+        entity.applet_src = None
     validate_workspace_provided(session, entity)
     entity.updated_at = datetime.now(timezone.utc)
     session.add(entity)
@@ -595,6 +606,7 @@ def _current_snapshot(entity_type: str, entity) -> dict:
             # File-Snapshot via _capture_task_files).
             "upload_template": entity.upload_template or "",
             "upload_solution_file": entity.upload_solution_file or "",
+            "applet_src": entity.applet_src or "",
         }
     raise HTTPException(400, "Zustands-Snapshots sind für diesen Elementtyp nicht unterstützt.")
 

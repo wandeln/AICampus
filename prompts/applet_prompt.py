@@ -20,6 +20,25 @@ allow-same-origin) → die Regeln dazu (keine Module, kein Storage, keine
 externen Ressourcen) sind Teil des Prompts.
 """
 
+# Aufgaben-Modus (Applet-Aufgaben) — gemeinsam für lokales LLM und MCP
+# (api/mcp_server.py: APPLET_MANUAL). Gegenstück: window.AICampus (main.py).
+APPLET_TASK_MODE_DOC = """\
+AUFGABEN-MODUS (nur wenn das Applet als bewertete Übung gedacht ist, z. B. Simulator/Spiel mit Punkten — „Applet-Aufgabe“):
+- Das Applet bewertet selbst und reicht über window.AICampus ein: AICampus.submit({points, feedback}) → Promise mit {points, maxPoints, attemptsLeft, mode} (Fehler → reject mit Meldung, z. B. Deadline/keine Versuche mehr — anzeigen).
+  - points: erreichte Punkte, 0 … task.maxPoints (das Applet rechnet selbst um, z. B. Anteil × maxPoints, und rundet sinnvoll, z. B. auf 0,5).
+  - feedback: kurzer, konkreter Feedbacktext (Markdown/KaTeX erlaubt): was gut lief, was nicht, wie man sich verbessert.
+  - Mit der Einreichung wird automatisch der zuletzt per AICampus.saveState gespeicherte Zustand abgelegt → VOR dem submit den vollständigen Endzustand speichern, inkl. eigener Ergebnis-/Feedback-Anzeige (Punkte, richtig/falsch), damit die Abgabe später daraus wiederhergestellt werden kann.
+- Selbsterklärend: Das Applet zeigt Ziel, Bedienung und Bewertungskriterien selbst kurz und klar an (z. B. knappe Anleitung oben, Hinweise im Applet) — die Aufgabenstellung der Applet-Aufgabe bleibt möglichst KURZ (1–3 Sätze) und verweist nur aufs Applet.
+- Das Applet entscheidet selbst, WANN eingereicht wird (z. B. Button „Einreichen“ oder automatisch am Level-Ende). Jede Einreichung zählt als Versuch — niemals in Schleifen/ständig einreichen.
+- AICampus.onTask(task => …) wird aufgerufen, sobald das Applet als Aufgabe läuft: task = {mode, maxPoints, attemptsLeft (null = unbegrenzt)}. mode:
+  - "solve": normal bearbeiten und einreichen.
+  - "practice": bedienbar, aber Einreichen nicht (mehr) möglich (Deadline/keine Versuche) — Hinweis zeigen, keinen Einreichen-Button.
+  - "review": Ansicht einer früheren Abgabe — AICampus.loadState() liefert den Zustand zum Einreichzeitpunkt: daraus das Ergebnis mit Feedback (richtig/falsch, Punkte) anzeigen, Bedienung sperren, NICHT einreichen.
+  Nach submit liefert die Antwort den neuen mode (z. B. "practice" nach dem letzten Versuch). Ein Arbeitsstand pro Aufgabe: Nach einer Einreichung entscheidet das Applet, ob es für einen neuen Versuch zurücksetzt (z. B. Button „Neuer Versuch“ → AICampus.saveState(null) + neu starten).
+- Ohne Aufgabe (Einbettung in Skript/Folien) wird onTask nie aufgerufen, AICampus.task bleibt null und AICampus.submit tut nichts: Das Applet funktioniert dann als freie Übung. Ergebnis + Feedback darum IMMER auch selbst im Applet anzeigen; einen Einreichen-Button nur zeigen, wenn AICampus.task gesetzt ist.
+- Parameter/Level: AICampus.params enthält die Hash-Parameter der Applet-URL (…/applet.html#level=2 → AICampus.params.level === "2"); ohne Parameter sinnvolle Defaults. So bedient ein Applet mehrere Aufgaben/Level. Unterstützte Parameter (Name, Werte, Default) in der Applet-Beschreibung auflisten — daraus wählt die Aufgabe ihre Parameter.
+- Zufällige Varianten erzeugt das Applet selbst (z. B. Math.random beim Start)."""
+
 APPLET_PROMPT_TEMPLATE = """\
 Du bist ein Experte für interaktive Visualisierungen und Software für
 Lehrzwecke. Du erstellst (oder überarbeitest) ein HTML-Applet für eine
@@ -87,7 +106,7 @@ HTML-Struktur:
   - Three.js (globale Variable THREE) inkl. Orbit-Controls (THREE.OrbitControls): <script src="/static/vendor/three.min.js"></script> UND <script src="/static/vendor/three.OrbitControls.js"></script>
   - KaTeX (globale Variable katex) für mathematische Formeln: <link rel="stylesheet" href="/static/vendor/katex/katex.min.css"></link> UND <script src="/static/vendor/katex/katex.min.js"></script> (Achtung: beachte für die CSS und die JS Datei den subfolder /katex/ im Path!)
 - Verwende AUSSCHLIESSLICH diese Bibliotheken plus Vanilla JS, Canvas, SVG und CSS. KEINE anderen externen Ressourcen: keine weiteren CDN-Links, kein fetch/XHR, keine Bilder von URLs, keine ES-Modules (kein type="module"), keine Import-Maps. Bei Plotly: keine „mapbox“/„map“-Traces (MapLibre benötigt Web Worker, die im Sandbox nicht verfügbar sind).
-- KEIN Zugriff auf localStorage, sessionStorage oder Cookies (im Sandbox nicht verfügbar) — den gesamten Zustand in JavaScript-Variablen halten.
+- KEIN Zugriff auf localStorage, sessionStorage oder Cookies (im Sandbox nicht verfügbar). Zustand in JavaScript-Variablen halten; soll er beim nächsten Öffnen erhalten bleiben (Eingaben, Fortschritt, Einstellungen), pro Nutzer speichern über die injizierte API: AICampus.loadState() → Promise (State oder null; beim Start abwarten, dann initialisieren) und AICampus.saveState(state) (JSON-serialisierbar, ≤ 200 KB; bei Änderungen aufrufen, wird gebündelt gespeichert). Unbekannte/ältere States tolerant behandeln (nicht abstürzen, ggf. mit Defaults starten).
 - KEIN Webcam-/Mikrofon-Zugriff (getUserMedia ist im sandboxed Iframe blockiert) — verlangt die Anfrage Device-Input, stattdessen ein Dateifeld zum Hochladen anbieten (z. B. <input type="file" accept="image/*"> bzw. accept="audio/*") und die Datei lokal mit URL.createObjectURL() verarbeiten.
 - Mathematische Formeln: KaTeX verwenden (gleiche Library wie die Kursplattform für LaTeX), z. B. katex.renderToString("H(X) = -\\\\sum_i p_i \\\\log_2 p_i", { throwOnError: false, displayMode: true }) in ein Element einbauen — niemals rohen LaTeX-Quelltext anzeigen.
 
@@ -101,6 +120,7 @@ Design:
 - Die Startgröße kann 0×0 sein: Zeichnen/Animieren erst, wenn Breite und Höhe > 0 sind (sonst im nächsten Frame bzw. per ResizeObserver erneut versuchen).
 - Höhe (WICHTIG): Das Applet gibt im <head> seine Wunschhöhe in px an: <meta name="aicampus-height" content="450"> (typisch 300–500). Das einbettende Iframe bekommt diese Höhe, sofern Platz ist — sonst (z. B. Max-Höhe in Folien) weniger. Das Layout muss daher die TATSÄCHLICHE Iframe-Höhe ausfüllen und sich ihr anpassen: html, body { height: 100%; margin: 0 } (+ box-sizing: border-box), Root als Flex-Spalte (height: 100%), Steuerleisten mit fester Höhe (flex: none), die Visualisierung (Canvas/SVG/Chart/3D) mit flex: 1; min-height: 0 — ihre Größe per ResizeObserver vom Container übernehmen. KEINE 100vh/vh-Einheiten, KEIN window.innerHeight für Layout, KEINE festen Pixelhöhen für die Visualisierung. Nur reine Text-/Formular-Applets ohne Visualisierung dürfen ohne Meta-Tag inhaltsgetrieben (height: auto) sein. Scrollbars nur als Notlösung, wenn der Inhalt trotz Anpassung nicht passt.
 - Maximieren (bei interaktiven Applets, NICHT bei statischen Skizzen): Die Plattform stellt window.AICampus bereit. AICampus.toggleExpanded() (bzw. AICampus.setExpanded(true|false)) legt das Applet über das ganze Browserfenster und wieder zurück (Esc geht auch). Biete dafür einen kleinen, unaufdringlichen Icon-Button an (z. B. oben rechts, ⛶ bzw. Verkleinern-Symbol), nur anzeigen wenn window.AICampus && AICampus.canExpand. Icon/Tooltip folgen dem Zustand: AICampus.expanded bzw. window.addEventListener("aicampus-expanded", e => … e.detail.expanded …). Das Layout passt sich der neuen Größe per ResizeObserver an (s. Höhe).
+- Bewertete Übung? Siehe AUFGABEN-MODUS unten (nur nutzen, wenn die Anfrage eine Aufgabe/Bewertung/Punkte verlangt).
 - Heller, klarer Look, gut lesbare Typografie, modern und aufgeräumt, passend zu einer Plattform im Tailwind-Stil.
 - Wichtige Elemente sollten einen eigenen Hintergrund bekommen, damit der Hintergrund des Skripts oder der Slides nicht störend durchscheint.
 - ALLE UI-Texte am besten mit ein bisschen padding und margin (trotzdem platzsparend).
@@ -109,6 +129,8 @@ Design:
 - Bei Three.js: WebGLRenderer mit antialias, sinnvolle Kamera/Lichter/Scene, OrbitControls, korrekte Resize-Behandlung (Renderer-Größe + Kamera-Aspect aktualisieren).
 - Bei Chart.js: maintainAspectRatio: false und ein flex: 1-Container (s. Höhe).
 - Bei Plotly: Plotly.newPlot(el, traces, layout, { responsive: true }) in einem flex: 1-Container (s. Höhe).
+
+""" + APPLET_TASK_MODE_DOC + """
 
 Antwort:
 Antworte NUR mit einem gültigen JSON-Objekt (keine Code-Blöcke, kein zusätzlicher Text). Erlaubt sind NUR die in „ZULÄSSIGE FELDER“ aufgeführten Schlüssel — jeder andere Schlüssel wird vom System IGNORIERT:

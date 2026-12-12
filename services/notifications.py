@@ -22,7 +22,7 @@ from sqlmodel import Session, select
 
 from config import PUSH_APP_URL, VAPID_PRIVATE_KEY, push_enabled
 from database.base import engine
-from database.models import Course, CourseMedia, DmChatMember, ForumChannelMute, Notification, PushSubscription, User, UserCourse
+from database.models import Course, CourseMedia, DmChatMember, ForumChannelMute, Notification, PushSubscription, Task, User, UserCourse
 from database.soft_delete import SOFT_DELETE_BYPASS
 from services.timeutil import utc_iso
 
@@ -192,17 +192,19 @@ def push_content_updated(session: Session, course_id: int, entity_type: str, ent
         _push_content(session, course_id, entity_type, entity_id, origin_type, origin_media)
         if origin_type == "reorder":
             return
-        targets, fname = _embedding_targets(session, course_id, entity_type, entity_id)
+        targets, fname, widgets = _embedding_targets(session, course_id, entity_type, entity_id)
         via = "applet" if entity_type == "applet" else (
             "media" if entity_type in ("image", "media") else entity_type)
         for t, i in targets:
-            _push_content(session, course_id, t, i, via, fname, embedded=True)
+            _push_content(session, course_id, t, i, via, fname, embedded=True,
+                          widget=(t, i) in widgets)
     except Exception:
         logger.exception("[Notifications] Content-Live-Event (Kurs %s, %s %s) fehlgeschlagen.", course_id, entity_type, entity_id)
 
 
 def _push_content(session: Session, course_id: int, entity_type: str, entity_id: int,
-                  origin_type: str | None, origin_media: str | None, embedded: bool = False) -> None:
+                  origin_type: str | None, origin_media: str | None, embedded: bool = False,
+                  widget: bool = False) -> None:
     payload: dict[str, Any] = {
         "event": "content_updated",
         "course_id": course_id,
@@ -215,6 +217,8 @@ def _push_content(session: Session, course_id: int, entity_type: str, entity_id:
         payload["origin_media"] = origin_media
     if embedded:
         payload["embedded"] = True
+    if widget:  # @task_mc:/@task_applet:-Widget betroffen → Inhalt neu rendern (nicht nur Refmap)
+        payload["widget"] = True
     for uid in course_member_ids(session, course_id):
         _push(uid, payload)
     if entity_type == "slide_deck":   # Gäste (Einladungslink) bekommen es über den Deck-WebSocket
@@ -222,21 +226,39 @@ def _push_content(session: Session, course_id: int, entity_type: str, entity_id:
         slide_live.notify_content(entity_id, payload)
 
 
-def _embedding_targets(session: Session, course_id: int, entity_type: str,
-                       entity_id: int) -> tuple[list[tuple[str, int]], str | None]:
-    """Inhalte, die das geänderte Element einbetten (+ Medien-Dateiname)."""
+def _task_widget_pattern(task_ids: list[int]) -> "re.Pattern":
+    ids = "|".join(str(int(i)) for i in task_ids)
+    return re.compile(rf"@task_(?:mc|applet):(?:{ids})(?!\d)")
+
+
+def _embedding_targets(session: Session, course_id: int, entity_type: str, entity_id: int
+                       ) -> tuple[list[tuple[str, int]], str | None, set[tuple[str, int]]]:
+    """Inhalte, die das geänderte Element einbetten (+ Medien-Dateiname,
+    + die Teilmenge mit interaktivem @task_mc:/@task_applet:-Widget — dort
+    zeigt sich JEDE Aufgabenänderung, nicht nur Titel/Punkte der Refmap)."""
     from services import media_service
-    if entity_type == "task":       # @task:-Box / @task_mc:-Widget (Titel/Punkte/Fragen/Sichtbarkeit)
-        pat = re.compile(rf"@task(?:_mc)?:{int(entity_id)}(?!\d)")
-        return media_service.referencing_entities(session, course_id, pat, with_tasks=False), None
+    if entity_type == "task":       # @task:-Box / @task_mc:/@task_applet:-Widget
+        pat = re.compile(rf"@task(?:_mc|_applet)?:{int(entity_id)}(?!\d)")
+        widgets = set(media_service.referencing_entities(
+            session, course_id, _task_widget_pattern([entity_id]), with_tasks=False))
+        return media_service.referencing_entities(session, course_id, pat, with_tasks=False), None, widgets
     if entity_type == "reference":  # Zitations-Nummern hängen an der Reihenfolge → alle Inhalte mit @cite…
-        return media_service.referencing_entities(session, course_id, "@cite", with_tasks=False), None
+        return media_service.referencing_entities(session, course_id, "@cite", with_tasks=False), None, set()
     if entity_type in ("applet", "image", "media"):
         m = session.get(CourseMedia, entity_id, execution_options=SOFT_DELETE_BYPASS)
         fname = ((m.file_path if m else "") or "").rsplit("/", 1)[-1]
         if m and m.course_id == course_id and fname:
-            return media_service.referencing_entities(session, course_id, fname), fname
-    return [], None
+            targets = media_service.referencing_entities(session, course_id, fname)
+            # Applet einer Applet-Aufgabe: auch Inhalte mit deren @task_applet:-Widget
+            task_ids = [int(t.id) for t in session.exec(select(Task).where(
+                Task.course_id == course_id, Task.applet_src.contains(fname))).all()]  # type: ignore[union-attr]
+            widgets: set[tuple[str, int]] = set()
+            if task_ids:
+                widgets = set(media_service.referencing_entities(
+                    session, course_id, _task_widget_pattern(task_ids), with_tasks=False))
+                targets += [w for w in widgets if w not in targets]
+            return targets, fname, widgets
+    return [], None, set()
 
 
 # ─── Helpers ────────────────────────────────────────────────────────

@@ -342,6 +342,13 @@
       st.retry = false; st.answers = {}; st.qi = 0; st.t0 = null;
       if (typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();  // Punkte in @task:-Karten
       build(el, d);
+      // Motivations-Popup (motivation.js); Feedback steht farbcodiert in der Box
+      if (window.AICampusMotivation && j.points != null) {
+        AICampusMotivation.show({
+          points: j.points, maxPoints: d.max_points,
+          actions: [{ label: "Ergebnis ansehen", primary: true }],
+        });
+      }
     } catch (e) {
       toast(e.message, "error");
       btn.disabled = false;

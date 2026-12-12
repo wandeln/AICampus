@@ -1747,7 +1747,8 @@
     // embedded: eingebettetes Element geändert (Server schickt das nur an
     // Kapitel, die es verwenden). Aufgabe/Quelle → Refmap + nur dieses
     // Kapitel neu rendern; Applet/Medium → Kapitel neu rendern (Cache-Bust).
-    if (data.embedded && (data.origin_type === 'task' || data.origin_type === 'reference')) {
+    // widget: @task_mc:/@task_applet:-Widget betroffen → Kapitel neu rendern (unten).
+    if (data.embedded && !data.widget && (data.origin_type === 'task' || data.origin_type === 'reference')) {
       if (await refreshCourseRefMapChanged()) await sqRerenderCitations(data.entity_id);
       return;
     }

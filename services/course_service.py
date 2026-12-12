@@ -17,6 +17,7 @@ from sqlmodel import Session, select
 
 from config import MEDIA_DIR, SUBMISSION_DIR, VERSION_SNAPSHOT_DIR
 from database.models import (
+    AppletState,
     CourseEvent,
     ContentVersion,
     Course,
@@ -463,6 +464,8 @@ def hard_delete_course(session: Session, course: Course) -> str:
         ).all()
         for usage in usages:
             session.delete(usage)
+        for st in session.exec(select(AppletState).where(AppletState.media_id == medium.id)).all():
+            session.delete(st)
         session.delete(medium)
     _delete_content_versions(session, "applet", [m.id for m in media], snapshot_dirs)
     session.flush()

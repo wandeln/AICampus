@@ -29,6 +29,7 @@ from database.models import (
     ChallengeRead,
     ContentVersion,
     Course,
+    CourseMedia,
     CourseRole,
     CourseSettings,
     Feedback,
@@ -69,6 +70,7 @@ from services.mc_service import (
 from services.media_service import sync_media_usages
 from services.llm_context import tutor_course_context
 from services import upload_service
+from services import applet_task_service
 from config import UPLOAD_MAX_FILE_BYTES
 from services.settings_resolver import get_effective_compute_config, get_effective_llm_config
 from services.task_release import solution_release_value
@@ -273,6 +275,14 @@ async def create_task(
         elif raw_mc not in (None, ""):
             raise HTTPException(400, "mc_data muss ein JSON-String sein.")
 
+    applet_src: Optional[str] = None
+    if task_type == TaskType.APPLET:
+        try:
+            applet_src = applet_task_service.normalize_applet_src(
+                session, course_id, body.get("applet_src"))
+        except applet_task_service.AppletTaskError as e:
+            raise HTTPException(400, str(e))
+
     task = Task(
         course_id=course_id,
         created_by=user.id,  # type: ignore[arg-type]
@@ -285,6 +295,7 @@ async def create_task(
         deadline=_normalize_deadline(body.get("deadline"), body.get("deadline_tz")),
         text_template=text_template,
         mc_data=mc_data_value,
+        applet_src=applet_src,
         is_visible=body.get("is_visible", False),  # Default: für Studenten versteckt
         hints_enabled=body.get("hints_enabled", True),
         auto_grading_enabled=body.get("auto_grading_enabled", True),
@@ -418,6 +429,9 @@ async def get_task(
             result["has_upload_solution_file"] = (
                 upload_service.task_upload_file(task.id, task.upload_solution_file) is not None)
 
+    if task.task_type.value == "applet":
+        result["applet_src"] = task.applet_src
+
     if is_tutor:
         result["model_solution"] = task.model_solution
         result["solution_release"] = task.solution_release
@@ -495,6 +509,15 @@ async def update_task(
             task.mc_data = json.dumps(mc_parsed, ensure_ascii=False)
             if task.task_type == TaskType.MC:
                 task.max_points = mc_total_points(mc_parsed)
+    # Applet: Medium (+ #Parameter) prüfen; bei anderen Typen leeren
+    if "applet_src" in body and task.task_type == TaskType.APPLET:
+        try:
+            task.applet_src = applet_task_service.normalize_applet_src(
+                session, task.course_id, body["applet_src"])
+        except applet_task_service.AppletTaskError as e:
+            raise HTTPException(400, str(e))
+    if task.task_type != TaskType.APPLET:
+        task.applet_src = None
     # Typ-Wechsel weg von MC: altes mc_data entsorgen
     if "task_type" in body and task.task_type != TaskType.MC and task.mc_data:
         task.mc_data = None
@@ -850,6 +873,7 @@ async def duplicate_task(
         workspace_image=task.workspace_image,
         upload_template=task.upload_template,
         upload_solution_file=task.upload_solution_file,
+        applet_src=task.applet_src,
         display_order=task.display_order + 1,
     )
     session.add(new_task)
@@ -1566,6 +1590,56 @@ async def get_course_live_stats(
     }
 
 
+@router.get("/courses/{course_id}/live-applet-stats")
+async def get_course_live_applet_stats(
+    course_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
+):
+    """Anonymisierte Punkteverteilung einer Applet-Aufgabe (@task_applet-Widget).
+
+    Punkte der jeweils letzten Einreichung der gefilterten Studenten (wie im
+    Live-Dashboard), als Histogramm: bis 20 Max.-Punkte ein Bin pro Punkt
+    (abgerundet, 2,5 → „2“), sonst 10 Prozent-Bins. Nur Aggregate.
+    """
+    annotation_filter = request.query_params.get("annotation_filter", "").strip()
+    task_id_raw = request.query_params.get("task_id", "").strip()
+    task = session.get(Task, int(task_id_raw)) if task_id_raw.isdigit() else None
+    if task is None or task.course_id != course_id or task.task_type != TaskType.APPLET:
+        raise HTTPException(400, "Keine gültige Applet-Aufgabe für diesen Kurs.")
+    if not task.is_visible:
+        return {"available": False, "count": 0, "error": "Aufgabe ist noch nicht freigeschaltet."}
+
+    _tasks, memberships, scores, _o, has_submitted, _f, _m, _s = _overview_data(
+        session, course_id, "", "", annotation_filter
+    )
+    if not memberships:
+        return {"available": False, "count": 0}
+
+    points = [scores[m.user_id].get(task.id, 0.0) for m in memberships
+              if has_submitted[m.user_id].get(task.id)]
+    mp = task.max_points
+    if 0 < mp <= 20:
+        labels = [str(i) for i in range(mp + 1)]
+        bins = [0] * (mp + 1)
+        for p in points:
+            bins[min(mp, max(0, int(p + 1e-9)))] += 1
+    else:
+        labels = [f"{lbl} %" for lbl in LIVE_HIST_LABELS]
+        bins = _histogram_counts([p / mp if mp > 0 else 0.0 for p in points])
+    return {
+        "available": True,
+        "count": len(memberships),
+        "submitted": len(points),
+        "max_points": mp,
+        "avg": round(sum(points) / len(points), 1) if points else None,
+        "median": round(statistics.median(points), 1) if points else None,
+        "labels": labels,
+        "bins": bins,
+    }
+
+
 @router.get("/courses/{course_id}/live-mc-stats")
 async def get_course_live_mc_stats(
     course_id: int,
@@ -1741,8 +1815,10 @@ async def ai_generate_task(
     gen_files = bool(gen.get("files")) and task_type == "workspace"
     # MC: Fragen inkl. Optionen + Feedback je Option
     gen_questions = bool(gen.get("questions")) and task_type == "mc"
+    # Applet-Aufgabe: Hash-Parameter (#level=2 …) — Teil der Aufgabe, nicht des Applets
+    gen_applet_params = bool(gen.get("applet_params")) and task_type == "applet"
 
-    if not (gen_title or gen_description or gen_solution
+    if not (gen_title or gen_description or gen_solution or gen_applet_params
             or gen_text_template or gen_env or gen_files or gen_questions):
         raise HTTPException(400, "Keine Felder angefordert.")
 
@@ -1771,7 +1847,7 @@ async def ai_generate_task(
     # Kurses gleich (KV-Cache-Wiederverwendung, s. services/llm_context.py).
     course_context = tutor_course_context(session, course_id)
 
-    if task_type in ("text", "upload", "extern"):
+    if task_type in ("text", "upload", "extern", "applet"):
         # ── Text-/Upload-/Extern-Aufgabe: Titel/Aufgabenstellung/Musterlösung ──
         # (Upload/Extern: ohne text_template; der Musterlösungstext =
         # Bewertungskriterien.)
@@ -1779,8 +1855,24 @@ async def ai_generate_task(
             ("title", gen_title),
             ("description", gen_description),
             ("text_template", gen_text_template),
+            ("applet_params", gen_applet_params),
             ("model_solution", gen_solution),
         ) if active]
+
+        # Applet-Aufgabe: Titel/Beschreibung des gewählten Applets als Kontext
+        applet_info = ""
+        if task_type == "applet":
+            t = session.get(Task, body.get("task_id")) if body.get("task_id") else None
+            if t and t.course_id == course_id and t.applet_src:
+                fname, _, params = t.applet_src.split("/")[-1].partition("#")
+                if "applet_params" in body:  # aktueller (ggf. ungespeicherter) Formularwert
+                    params = str(body.get("applet_params") or "").lstrip("#")
+                m = session.exec(select(CourseMedia).where(
+                    CourseMedia.file_path == f"course_{course_id}/{fname}")).first()
+                if m:
+                    applet_info = (f"Verwendetes Applet: „{m.title}“"
+                                   + (f" — {m.llm_description}" if m.llm_description else "")
+                                   + (f" (Parameter: {params})" if params else ""))
 
         # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
         # Session sie die gesamte Generierung; s. database/base.py). Der
@@ -1788,6 +1880,7 @@ async def ai_generate_task(
         session.rollback()
 
         result = await llm_service.generate_task_fields(
+            applet_info=applet_info,
             topic=body.get("topic", ""),
             difficulty=body.get("difficulty", "mittel"),
             task_type=task_type,
@@ -1816,6 +1909,8 @@ async def ai_generate_task(
             response["text_template"] = (data.get("text_template") or "").strip()
         if gen_solution:
             response["model_solution"] = (data.get("model_solution") or "").strip()
+        if gen_applet_params and "applet_params" in data:
+            response["applet_params"] = str(data.get("applet_params") or "").strip().lstrip("#")
 
     elif task_type == "mc":
         # ── MC-Aufgabe: Titel/Einleitung/Musterlösung/Fragen. Das LLM legt
@@ -2328,6 +2423,7 @@ async def get_student_submissions(
             "mc_result": sub.mc_result,
             "workspace_snapshot": bool(sub.workspace_snapshot),
             "upload_file": sub.upload_file,
+            "applet_result": applet_task_service.parse_result(sub.applet_result),
             "attempt_number": sub.attempt_number,
             "submitted_at": utc_iso(sub.submitted_at) or "",
             "status": sub.status.value,
@@ -2348,6 +2444,7 @@ async def get_student_submissions(
             "upload_solution_file": task.upload_solution_file,
             "has_upload_solution_file": (
                 upload_service.task_upload_file(task.id, task.upload_solution_file) is not None),
+            "applet_src": task.applet_src,
             "max_points": task.max_points,
         },
         "student": {

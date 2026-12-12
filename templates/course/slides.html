@@ -464,7 +464,8 @@
       // Eingebettete Aufgabe/Quelle/Medium geändert (Server schickt das nur
       // an Decks, die es verwenden) → Kachel stumm neu mounten; Aufgabe/
       // Quelle nur, wenn sich ihre Refmap-Daten geändert haben.
-      if (data.origin_type !== "task" && data.origin_type !== "reference") { slRemountDeck(data.entity_id, false); return; }
+      // widget: @task_mc:/@task_applet:-Widget betroffen → immer neu mounten
+      if (data.widget || (data.origin_type !== "task" && data.origin_type !== "reference")) { slRemountDeck(data.entity_id, false); return; }
       refreshCourseRefMapChanged().then((changed) => { if (changed) slRemountDeck(data.entity_id, false); });
       return;
     }

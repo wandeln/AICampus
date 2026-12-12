@@ -126,6 +126,28 @@
           <input type="checkbox" id="field-mc-questions" checked class="rounded text-purple-600">
           Fragen + Antworten + Feedback
         </label>
+        {# Applet-Aufgabe (nur PROF: Medien-API): Applet-Code + Titel + Beschreibung
+           im selben Durchgang (nach den Aufgaben-Feldern, mit deren Kontext) #}
+        {% if tpl_type == 'applet' %}
+        <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="Hash-Parameter der Aufgabe (z. B. level=2) — Teil der Aufgabe, nicht des Applets">
+          <input type="checkbox" id="field-applet-params" checked class="rounded text-purple-600">
+          Applet-Parameter
+        </label>
+        {% endif %}
+        {% if tpl_type == 'applet' and current_user.role == 'PROF' %}
+        <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
+          <input type="checkbox" id="field-applet-title" checked class="rounded text-purple-600">
+          Applet-Titel
+        </label>
+        <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
+          <input type="checkbox" id="field-applet-desc" checked class="rounded text-purple-600">
+          Applet-Beschreibung
+        </label>
+        <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
+          <input type="checkbox" id="field-applet-code" checked class="rounded text-purple-600">
+          Applet-Code
+        </label>
+        {% endif %}
       </div>
 
       <label class="block text-sm font-medium text-gray-700 mb-1" for="ai-topic">Thema / Änderungswunsch</label>
@@ -180,6 +202,7 @@
             <option value="upload" {% if tpl_type == 'upload' %}selected{% endif %}>Upload-Aufgabe (Datei/Zip)</option>
             <option value="workspace" {% if tpl_type == 'workspace' %}selected{% endif %}>Workspace-Aufgabe (Container)</option>
             <option value="extern" {% if tpl_type == 'extern' %}selected{% endif %}>Externe Aufgabe (extern bewertet)</option>
+            <option value="applet" {% if tpl_type == 'applet' %}selected{% endif %}>Applet-Aufgabe (Applet bewertet)</option>
           </select>
         </div>
 
@@ -225,7 +248,7 @@
         </div>
 
       <!-- Auto-Korrektur: bei MC ausgeblendet (deterministisch) und bei extern (kein LLM-Grading) -->
-      <div class="mt-4 pt-4 auto-grading-section{% if tpl_type in ('mc', 'extern') %} hidden{% endif %}">
+      <div class="mt-4 pt-4 auto-grading-section{% if tpl_type in ('mc', 'extern', 'applet') %} hidden{% endif %}">
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" name="auto_grading_enabled" value="true"
                  {% if not task or task.auto_grading_enabled %}checked{% endif %}
@@ -501,6 +524,7 @@
     const isText = e.target.value === "text";
     const isUpload = e.target.value === "upload";
     const isExtern = e.target.value === "extern";
+    const isApplet = e.target.value === "applet";
 
     const redirectWithSave = (type) => {
       setTimeout(async () => {
@@ -559,6 +583,12 @@
       return;
     }
 
+    // Applet-Sektion fehlt? → Applet-Template
+    if (isApplet && !document.getElementById("applet-section")) {
+      redirectWithSave("applet");
+      return;
+    }
+
     const wsSections = document.querySelectorAll("[data-workspace-section]");
     wsSections.forEach(el => el.classList.toggle("hidden", !isWorkspace));
 
@@ -569,7 +599,7 @@
     uploadSections.forEach(el => el.classList.toggle("hidden", !isUpload));
 
     // Auto-Grading-Checkbox: nur für Text/Workspace (MC deterministisch, extern ohne LLM-Grading)
-    document.querySelectorAll(".auto-grading-section").forEach(el => el.classList.toggle("hidden", isMc || isExtern));
+    document.querySelectorAll(".auto-grading-section").forEach(el => el.classList.toggle("hidden", isMc || isExtern || isApplet));
 
     // Musterlösung-Freigabe: nicht bei MC (keine Musterlösung)
     document.querySelectorAll(".solution-release-section").forEach(el => el.classList.toggle("hidden", isMc));
@@ -649,9 +679,20 @@
       env: isWorkspace && document.getElementById("field-ws-env").checked,
       files: isWorkspace && document.getElementById("field-ws-files").checked,
       questions: taskType === "mc" && document.getElementById("field-mc-questions").checked,
+      applet_params: taskType === "applet" && !!document.getElementById("field-applet-params")?.checked,
     };
+    // Applet-Aufgabe: Applet (Code/Titel/Beschreibung) separat übers Applet-LLM
+    // (Hook aus task_detail_applet.html) — nach den Aufgaben-Feldern.
+    const appletFields = {
+      title: !!document.getElementById("field-applet-title")?.checked,
+      description: !!document.getElementById("field-applet-desc")?.checked,
+      media: !!document.getElementById("field-applet-code")?.checked,
+    };
+    const wantApplet = taskType === "applet" && typeof window._appletAiGenerate === "function"
+      && Object.values(appletFields).some(v => v);
+    const wantTaskFields = Object.values(generateFields).some(v => v);
 
-    if (!Object.values(generateFields).some(v => v)) {
+    if (!wantTaskFields && !wantApplet) {
       showToast("Bitte mindestens ein Feld auswählen.", "error");
       return;
     }
@@ -670,7 +711,7 @@
     }
 
     const wantTextFields = generateFields.title || generateFields.description || generateFields.solution;
-    if ((wantTextFields || (taskType === "mc" && generateFields.questions))
+    if ((wantTextFields || wantApplet || (taskType === "mc" && generateFields.questions))
         && !topic && !title.trim() && !description.trim() && !modelSolution.trim()) {
       showToast("Bitte ein Thema angeben, damit das LLM die Aufgabe generieren kann.", "error");
       document.getElementById("ai-topic").focus();
@@ -708,6 +749,7 @@
     }, 1000);
 
     try {
+      const data = !wantTaskFields ? {} : await (async () => {
       const res = await fetch(`/api/courses/{{ course.id }}/tasks/ai-generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -720,6 +762,8 @@
           description,
           model_solution: modelSolution,
           text_template: textTemplate,
+          ...(taskType === "applet" && window._appletFields
+            ? { applet_params: ((window._appletFields().applet_src || "").split("#")[1] || "") } : {}),
           generate_fields: generateFields,
           task_id: (function () {
             const el = document.querySelector('input[name="task_id"]');
@@ -729,16 +773,10 @@
         credentials: "same-origin",
       });
 
-      clearInterval(aiTimerInterval);
-      progressBar.style.width = "100%";
-
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.detail || "LLM-Fehler", "error");
-        progressDiv.classList.add("hidden");
-        btn.disabled = false;
-        return;
-      }
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.detail || "LLM-Fehler");
+      return d;
+      })();
 
       // NUR aktiv gewählte Felder befüllen
       let populated = [];
@@ -771,6 +809,13 @@
         populated.push("Text-Vorlage");
       }
 
+      // Applet-Parameter (Teil der Aufgabe) übernimmt das Applet-Template
+      if (generateFields.applet_params && typeof data.applet_params === "string"
+          && typeof window._appletSetParams === "function") {
+        window._appletSetParams(data.applet_params);
+        populated.push("Applet-Parameter");
+      }
+
       // Workspace-Felder (Umgebung/Dateien) übernimmt das
       // Workspace-Template via Hook (task_detail_workspace.html).
       if (isWorkspace && typeof window._workspaceAiApply === "function") {
@@ -785,7 +830,15 @@
 
       // LLM hat Felder befüllt → Auto-Save anstoßen (extern gesetzte
       // Editor-Werte triggern den Change-Listener nicht zuverlässig).
-      av.onChange();
+      if (wantTaskFields) av.onChange();
+
+      // Applet (mit dem frisch generierten Aufgabenkontext)
+      if (wantApplet) {
+        statusSpan.textContent = "⏳ LLM generiert/ändert das Applet (kann bis zu 2 Minuten dauern)...";
+        populated.push(...await window._appletAiGenerate(topic, appletFields));
+      }
+      clearInterval(aiTimerInterval);
+      progressBar.style.width = "100%";
 
       progressDiv.classList.add("hidden");
       btn.disabled = false;
@@ -805,6 +858,8 @@
       // Seite neu laden: Task-ID, Datei-Manager, Spec-Editor & Save-Modus
       // (Update statt Create) sind danach konsistent.
       if (data.task_created && data.task_id) {
+        if (typeof window._appletFlush === "function") await window._appletFlush();
+        await av.finish();
         showToast(`Aufgabe angelegt und gespeichert (ID ${data.task_id}) — lade neu …`, "success");
         setTimeout(() => {
           location.href = `/courses/{{ course.id }}/tasks/${data.task_id}`;
@@ -901,6 +956,11 @@
       body.mc_data = null;
     }
 
+    // Applet: Medium-URL + #Parameter (Hook im Applet-Template)
+    if (taskTypeVal === "applet" && typeof window._appletFields === "function") {
+      Object.assign(body, window._appletFields());
+    }
+
     // Visibility - after clicking toggle, title is reversed, so we invert
     const visBtn = document.getElementById("visibility-btn");
     body.is_visible = !visBtn.title.includes('freischalten');
@@ -974,6 +1034,11 @@
     if ((p.task_type || "text") === "upload" && typeof window._uploadApplyEnv === "function") {
       window._uploadApplyEnv(p);
     }
+
+    // Applet: Medium + Parameter (Hook im Applet-Template)
+    if ((p.task_type || "text") === "applet" && typeof window._appletApplyEnv === "function") {
+      window._appletApplyEnv(p);
+    }
   }
 
   // ─── Visibility-Toggle (Header) ─────────────────────────────
@@ -988,6 +1053,11 @@
 
   // ─── Fertig: Auto-Save abschließen + navigieren ─────────────
   window.finishTask = async function () {
+    // Applet-Aufgabe: eingebettetes Applet (eigene AV) zuerst sichern
+    if (typeof window._appletFlush === "function" && !(await window._appletFlush())) {
+      showToast("Das letzte Auto-Save des Applets ist noch nicht abgeschlossen – bitte kurz warten.", "warning");
+      return;
+    }
     const res = await av.finish();
     if (!res.id) {
       // Entwurf nie gespeichert: Ohne ausstehende Änderungen ist nichts

@@ -324,6 +324,9 @@
   let imageDataUrl = null;  // generiertes Bild (Data-URL), nur im Bild-Modus
 
   const previewFrame = document.getElementById("applet-preview");
+  // Aufgaben-Modus testen: die Vorschau tritt als Test-Host auf — ein
+  // AICampus.submit(...) des Applets zeigt das Ergebnis nur als Toast an.
+  if (window.AppletTask) AppletTask.attach(previewFrame, AppletTask.testConfig(() => 10));
   const titleInput = document.getElementById("applet-title");
   const descInput = document.getElementById("applet-description");
   const promptInput = document.getElementById("applet-prompt");

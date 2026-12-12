@@ -187,7 +187,7 @@ _TASK_FIELDS = (
     "hints_enabled", "auto_grading_enabled", "solution_release", "workspace_timeout", "workspace_cpu",
     "workspace_memory", "workspace_disk_quota", "workspace_internet",
     "workspace_main_file", "workspace_engines", "workspace_image",
-    "mc_data", "upload_template", "upload_solution_file",
+    "mc_data", "upload_template", "upload_solution_file", "applet_src",
 )
 
 
@@ -908,6 +908,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
             ),
             upload_template=s("upload_template", 500),
             upload_solution_file=s("upload_solution_file", 500),
+            applet_src=rw(str(item["applet_src"]))[:500] if item.get("applet_src") else None,
             created_by=user.id,
         )
         session.add(task)

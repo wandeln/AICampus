@@ -1,0 +1,83 @@
+{% extends "student/task_solve_base.html" %}
+
+{% block solution_area %}
+        <!-- ─── APPLET-AUFGABE (das Applet bewertet + reicht selbst ein) ─── -->
+        <div class="card">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold text-gray-800">🎮 Applet</h2>
+            <span id="solve-timer" class="text-sm font-mono text-blue-600 tabular-nums">00:00</span>
+          </div>
+          {% if not task.applet_src %}
+          <div class="text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm">
+            ⚠️ Für diese Aufgabe ist noch kein Applet hinterlegt. Bitte wende dich an deine Lehrperson.
+          </div>
+          {% else %}
+          <div id="applet-task-frame"></div>
+          <p class="text-xs text-gray-400 mt-2">
+            💡 Das Applet reicht dein Ergebnis selbst ein — Punkte und Feedback erscheinen danach unten als neuer Versuch.
+          </p>
+          {% endif %}
+        </div>
+{% endblock %}
+
+{% block solve_scripts %}
+  // ─── Applet-Aufgabe: Applet als Aufgaben-Host einbetten ─────────
+  (function () {
+    const box = document.getElementById("applet-task-frame");
+    if (!box || !window.AppletTask) return;
+    const maxAttempts = {{ task.max_attempts or 'null' }};
+    const maxPoints = {{ task.max_points }};
+    let total = {{ total_attempts }};
+    function info() {
+      const left = maxAttempts ? Math.max(maxAttempts - total, 0) : null;
+      return { mode: left === null || left > 0 ? "solve" : "practice", attemptsLeft: left, maxPoints };
+    }
+    AppletTask.mount(box, APPLET_SRC, {
+      title: {{ task.title | tojson }},
+      stateCtx: "task:{{ task.id }}",  // Arbeitsstand (geteilt mit @task_applet)
+      info,
+      onSubmit: async (r) => {
+        const res = await fetch("/api/student/tasks/{{ task.id }}/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ applet_result: r, solve_time_seconds: getSolveTime() }),
+          credentials: "same-origin",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || "Einreichen fehlgeschlagen.", "error");
+          throw new Error(data.detail || "Einreichen fehlgeschlagen.");
+        }
+        total = data.total_attempts;
+        resetSolveTimer();
+        addAppletAttemptCard(data, r.state);
+        updateProgressBars(data);
+        showMotivation(data.points);
+        const now = info();
+        return { points: data.points, maxPoints, attemptsLeft: now.attemptsLeft, mode: now.mode };
+      },
+    });
+
+    // Neue Versuchs-Karte (gleicher Aufbau wie die server-gerenderte Historie)
+    function addAppletAttemptCard(data, state) {
+      const area = document.getElementById("feedback-area");
+      const card = document.createElement("div");
+      card.className = "card" + (area.children.length ? " mt-6 pt-6 border-t-2 border-gray-200" : "");
+      const badge = data.points >= maxPoints * 0.5 ? "badge-pass" : "badge-fail";
+      card.innerHTML =
+        '<div class="flex items-center justify-between mb-3">' +
+          '<h3 class="text-lg font-semibold text-gray-800">Versuch #' + data.attempt_number + '</h3>' +
+          '<span class="text-sm text-gray-500">' + new Date().toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) + '</span>' +
+        '</div>' +
+        '<div class="mb-3"><h4 class="text-sm font-semibold text-gray-600 mb-1">Eingereichte Lösung</h4><div class="applet-result"></div></div>' +
+        '<div class="feedback-box feedback-llm">' +
+          '<div class="flex items-center gap-2 mb-2"><span class="text-sm font-semibold">🎮 Applet-Bewertung</span>' +
+          '<span class="badge ' + badge + '">' + data.points + ' / ' + maxPoints + ' Punkte</span></div>' +
+          '<div class="markdown-feedback"></div>' +
+        '</div>';
+      area.prepend(card);
+      renderAppletResult(card.querySelector(".applet-result"), state);
+      if (data.comment) renderMarkdown(data.comment, card.querySelector(".markdown-feedback"));
+    }
+  })();
+{% endblock %}

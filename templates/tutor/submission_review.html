@@ -53,9 +53,10 @@
         {% elif task_type == 'mc' %}bg-emerald-100 text-emerald-700
         {% elif task_type == 'upload' %}bg-amber-100 text-amber-700
         {% elif task_type == 'extern' %}bg-rose-100 text-rose-700
+        {% elif task_type == 'applet' %}bg-cyan-100 text-cyan-700
         {% else %}bg-gray-100 text-gray-600
         {% endif %}" style="align-content: center;">
-        {{ '💻 Workspace' if task_type == 'workspace' else '🎯 Multiple Choice' if task_type == 'mc' else '📤 Upload' if task_type == 'upload' else '🔗 Extern' if task_type == 'extern' else '📄 Text' }}
+        {{ '💻 Workspace' if task_type == 'workspace' else '🎯 Multiple Choice' if task_type == 'mc' else '📤 Upload' if task_type == 'upload' else '🔗 Extern' if task_type == 'extern' else '🎮 Applet' if task_type == 'applet' else '📄 Text' }}
       </span>
       <a href="{% if task_type == 'mc' %}/courses/{{ course_id }}/live/mc?task_id={{ task_id }}{% else %}/courses/{{ course_id }}/live?filter_text={{ task_title | urlencode }}{% endif %}"
          target="_blank" rel="noopener"
@@ -588,6 +589,7 @@
     var isMc = data.task.task_type === 'mc';
     var isUpload = data.task.task_type === 'upload';
     var isExtern = data.task.task_type === 'extern';
+    var isApplet = data.task.task_type === 'applet';
 
     var container = document.getElementById('submissions-container');
     if (data.submissions.length === 0) {
@@ -709,6 +711,19 @@
           noFile.textContent = 'Keine Datei erhalten.';
           solSection.appendChild(noFile);
         }
+      } else if (isApplet && sub.applet_result) {
+        // Applet: vom Applet gemeldete Punkte + Abgabe direkt im Review-Modus
+        var res = sub.applet_result;
+        var apBox = document.createElement('div');
+        apBox.className = 'text-sm bg-cyan-50 border border-cyan-200 text-cyan-800 rounded-lg p-3 mb-2';
+        apBox.innerHTML = '🎮 Vom Applet bewertet: <span class="font-semibold">' + res.points + ' / ' + data.task.max_points + ' Punkte</span>' +
+          '<span class="block text-xs text-cyan-600 mt-0.5">Bewertung im Browser des Students — nicht fälschungssicher</span>';
+        solSection.appendChild(apBox);
+        var apFrame = document.createElement('div');
+        if (data.task.applet_src && window.AppletTask) {
+          AppletTask.review(apFrame, data.task.applet_src, res.state == null ? null : res.state, data.task.max_points);
+        }
+        solSection.appendChild(apFrame);
       } else if (isExtern) {
         // Externe Bewertung: keine Einreichung (z. B. Vortrag, Notenübertragung)
         var extBox = document.createElement('div');

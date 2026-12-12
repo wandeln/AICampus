@@ -890,8 +890,10 @@ html.print-pdf .reveal .slides .markdown-preview pre {
 }
 
 /* Fill-Applets (.aicampus-applet-fill > *) ausgenommen: ihre Höhe kommt
-   aus der Flex-Füllung (s. oben), die 9em-Cap wäre der Deckel. */
-:is(.reveal .slides, .slides-canvas) .aicampus-applet:not(.aicampus-video):not(.aicampus-applet-fill iframe) {
+   aus der Flex-Füllung (s. oben), die 9em-Cap wäre der Deckel. Ebenso
+   @task_applet:-Widgets (.tapp-frame, task-applet.js): Höhe = gemeldete
+   Inhalts-/Wunschhöhe (Message-Handler), der Auto-Fit skaliert die Folie. */
+:is(.reveal .slides, .slides-canvas) .aicampus-applet:not(.aicampus-video):not(.aicampus-applet-fill iframe):not(.tapp-frame iframe) {
   max-height: 9em !important;
 }
 

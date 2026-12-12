@@ -380,6 +380,7 @@ const TA_REF_TYPES = [
   { label: "code", detail: "Code-Block" },
   { label: "task", detail: "Aufgabe" },
   { label: "task_mc", detail: "MC-Aufgabe interaktiv (eigene Zeile)" },
+  { label: "task_applet", detail: "Applet-Aufgabe interaktiv (eigene Zeile)" },
   { label: "cite", detail: "Zitation [N]" },
   { label: "citet", detail: "Zitation „Autor (Jahr)“" },
   { label: "citep", detail: "Zitation „(Autor, Jahr)“" },
@@ -487,11 +488,11 @@ const aicampusCompletion = (context) => {
         .map(t => ({ label: t, type: "keyword", detail: "Box-Typ" }));
     } else if (type === "startcolumn" || type === "nextcolumn") {
       options = []; // numerische Spalten-Indizes — kein Completion
-    } else if (type === "task" || type === "task_mc") {
+    } else if (type === "task" || type === "task_mc" || type === "task_applet") {
       // @task:{id} → Kurs-Aufgaben (Titel aus dem script-refmap)
       const tasks = _courseRefData ? _courseRefData.tasks : {};
       options = Object.values(tasks)
-        .filter(t => String(t.id).startsWith(prefix) && (type === "task" || t.taskType === "mc"))
+        .filter(t => String(t.id).startsWith(prefix) && (type === "task" || t.taskType === type.slice(5)))
         .map(t => ({ label: String(t.id), type: "reference", detail: t.title || "" }));
     } else if (type === "cite" || type === "citet" || type === "citep") {
       // @cite{,t,p}:{key} → BibTeX-Keys der Kurs-Quellen

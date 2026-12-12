@@ -66,6 +66,7 @@
         if ((data.entity_type === "task" || data.entity_type === "reference") &&
             typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();
         if (data.entity_type === "task" && window.aicampusTaskMc) window.aicampusTaskMc.invalidate(data.entity_id);
+        if (data.entity_type === "task" && window.aicampusTaskApplet) window.aicampusTaskApplet.invalidate(data.entity_id);
         // Eingebettetes Applet geändert → Bust-Eintrag für den Renderer:
         // beim Re-Render bekommt die Medien-URL einen ?v=-Suffix. Ohne das
         // liefert Chromes Bild-Memory-Cache (keyed pro URL) beim in-place

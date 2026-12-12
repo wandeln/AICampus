@@ -34,9 +34,10 @@
           {% elif task.task_type == 'mc' %}bg-emerald-100 text-emerald-700
           {% elif task.task_type == 'upload' %}bg-amber-100 text-amber-700
           {% elif task.task_type == 'extern' %}bg-rose-100 text-rose-700
+          {% elif task.task_type == 'applet' %}bg-cyan-100 text-cyan-700
           {% else %}bg-gray-100 text-gray-600
           {% endif %}" style="align-content: center;">
-          {{ '💻 Workspace' if task.task_type == 'workspace' else '🎯 Multiple Choice' if task.task_type == 'mc' else '📤 Upload' if task.task_type == 'upload' else '🔗 Extern' if task.task_type == 'extern' else '📄 Text' }}
+          {{ '💻 Workspace' if task.task_type == 'workspace' else '🎯 Multiple Choice' if task.task_type == 'mc' else '📤 Upload' if task.task_type == 'upload' else '🔗 Extern' if task.task_type == 'extern' else '🎮 Applet' if task.task_type == 'applet' else '📄 Text' }}
         </span>
       </div>
     </div>

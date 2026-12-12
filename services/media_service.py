@@ -562,6 +562,12 @@ def _reference_pattern(course_id: int) -> re.Pattern[str]:
     return re.compile(rf"/media/{course_id}/([A-Za-z0-9._\-]+)")
 
 
+def _task_media_text(t: Task) -> str:
+    """Aufgaben-Text, in dem Medien referenziert sein können
+    (Aufgabenstellung + Applet einer Applet-Aufgabe)."""
+    return (t.description or "") + ("\n" + t.applet_src if t.applet_src else "")
+
+
 def _scan_references(session: Session, course_id: int) -> dict[str, list[RefEntry]]:
     """Scannt alle Aufgaben & Materialien des Kurses auf /media/{id}/<datei>-Referenzen.
 
@@ -587,7 +593,7 @@ def _scan_references(session: Session, course_id: int) -> dict[str, list[RefEntr
             }
 
     for t in session.exec(select(Task).where(Task.course_id == course_id)).all():
-        for fname in pattern.findall(t.description or ""):
+        for fname in pattern.findall(_task_media_text(t)):
             add(fname, t.id, None, f"Aufgabe: {t.title}")
 
     for mat in session.exec(
@@ -623,7 +629,7 @@ def referencing_entities(session: Session, course_id: int, match: "str | re.Patt
     out: list[tuple[str, int]] = []
     if with_tasks:
         for t in session.exec(select(Task).where(Task.course_id == course_id)).all():
-            if hit(t.description):
+            if hit(_task_media_text(t)):
                 out.append(("task", int(t.id)))
     for mat in session.exec(
         select(CourseMaterial).where(CourseMaterial.course_id == course_id)
@@ -652,9 +658,8 @@ def reference_map_by_entity(session: Session, course_id: int) -> dict[str, dict[
         out.setdefault(fname, {}).setdefault(kind, set()).add(entity_id)
 
     for t in session.exec(select(Task).where(Task.course_id == course_id)).all():
-        if t.description:
-            for fname in pattern.findall(t.description):
-                add(fname, "task", t.id)
+        for fname in pattern.findall(_task_media_text(t)):
+            add(fname, "task", t.id)
     for mat in session.exec(
         select(CourseMaterial).where(CourseMaterial.course_id == course_id)
     ).all():
@@ -708,6 +713,9 @@ def _replace_references(session: Session, course_id: int, old_fname: str, new_fn
     for t in session.exec(select(Task).where(Task.course_id == course_id)).all():
         if t.description and old_fname in t.description:
             t.description = t.description.replace(old_fname, new_fname)
+            session.add(t)
+        if t.applet_src and old_fname in t.applet_src:
+            t.applet_src = t.applet_src.replace(old_fname, new_fname)
             session.add(t)
     for mat in session.exec(select(CourseMaterial).where(CourseMaterial.course_id == course_id)).all():
         if mat.content and old_fname in mat.content:

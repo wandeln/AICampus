@@ -147,6 +147,7 @@
       { value: 'mc', label: 'MC' },
       { value: 'upload', label: 'Upload' },
       { value: 'extern', label: 'Extern' },
+      { value: 'applet', label: 'Applet' },
     ]},
   ], () => { syncUrl(); loadStats(false); },
   { type: (_initParams.get('type_filter') || '').split(',').filter(Boolean) });
@@ -244,7 +245,7 @@
   function renderTaskCharts(data) {
     destroyTaskCharts();
     const grid = document.getElementById('task-charts');
-    const typeBadge = { text: '📝', workspace: '💻', mc: '🎯', upload: '📤', extern: '🔗' };
+    const typeBadge = { text: '📝', workspace: '💻', mc: '🎯', upload: '📤', extern: '🔗', applet: '🎮' };
     if (data.tasks.length === 0) {
       grid.innerHTML = '<p class="text-gray-400">Keine Aufgaben im Filter.</p>';
       return;

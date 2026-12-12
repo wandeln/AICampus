@@ -508,6 +508,7 @@ class LLMService:
         current_text_template: str = "",
         course_context: str = "",
         config: Optional[dict] = None,
+        applet_info: str = "",
     ):
         """Generiert/ändert die angeforderten Felder einer Text-Aufgabe via LLM.
 
@@ -532,6 +533,12 @@ class LLMService:
                        "Vortrag oder Notenübertragung aus anderen Systemen; "
                        "Studierende geben nichts ab; der Musterlösungstext = "
                        "Bewertungskriterien)"),
+            "applet": ("Applet-Aufgabe (Studierende lösen die Aufgabe in einem "
+                       "eingebetteten interaktiven Applet, das sie selbst bewertet; "
+                       "die Aufgabenstellung bleibt möglichst KURZ (1–3 Sätze: Ziel/Kontext) — "
+                       "das Applet ist selbsterklärend und zeigt Bedienung und Bewertung selbst; "
+                       "der Musterlösungstext beschreibt einen guten Lösungsweg)"
+                       + (f". {applet_info}" if applet_info else "")),
         }.get(task_type, task_type)
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
 
