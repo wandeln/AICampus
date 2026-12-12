@@ -260,10 +260,10 @@
 
       <!-- Musterlösung für Studierende freigeben: bei MC ausgeblendet (keine Musterlösung) -->
       <div class="mt-4 pt-4 solution-release-section{% if tpl_type == 'mc' %} hidden{% endif %}">
-        <label class="flex items-center gap-3">
-          🔑 <span class="text-sm font-medium text-gray-700">Musterlösung für Studierende</span>
+        <label class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+          <span class="text-sm font-medium text-gray-700">🔑 Musterlösung für Studierende</span>
           <select name="solution_release"
-                  class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500">
+                  class="w-full sm:w-auto max-w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500">
             {% set sr = task.solution_release if task and task.solution_release else 'never' %}
             <option value="never" {% if sr == 'never' %}selected{% endif %}>nicht freigeben</option>
             <option value="closed" {% if sr == 'closed' %}selected{% endif %}>freigeben, wenn nicht mehr bearbeitbar</option>
