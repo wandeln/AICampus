@@ -2079,7 +2079,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     // !important gewinnt gegen Stylesheet-!important.
     let preStyle = '';
     // {.zoom=auto} = Default (kein Inline-Font → Breiten-Auto-Fit greift:
-    // slides.js _shrinkWideCodeIn bzw. Skript _fitWidth).
+    // slides.js _shrinkWideCodeIn bzw. Skript _fitWidths).
     if (codeZoom !== null && codeZoom !== 'auto') {
       preStyle += `font-size:${codeZoom}em !important;`;
     }
@@ -2413,6 +2413,10 @@ async function renderMarkdown(text, targetElement, options = {}) {
   // 5. Restore LaTeX blocks (labeled ones as numbered equation "(N)")
   //    Slide-Mode: Nummer eines im Skript vorhandenen Labels ist klickbar und
   //    verlinkt zur Gleichung im Skript; slide-eigene Labels zeigen (S1), …
+  //    Performance: erst alle Ersetzungen sammeln, dann EIN Regex-Durchlauf
+  //    (ein html.replace pro Formel wäre quadratisch — Kapitel mit ~1000
+  //    Formeln → mehrere MB HTML × 1000 Kopien). Callback → $ bleibt literal.
+  const latexBlockHtml = [];
   latexBlocks.forEach((latex, idx) => {
     const mx = _mathXrefsToLatex(latex);
     let rendered = _injectMathRefKeys(renderLatexBlock(mx.latex), mx.refs);
@@ -2442,25 +2446,27 @@ async function renderMarkdown(text, targetElement, options = {}) {
       }
       const wrapped =
         `<div id="eq:${label}" class="aicampus-equation"${fragAttrs}${aaidAttr}>${rendered}${numHtml}</div>`;
-      html = html.replace(`%%LATEX_BLOCK_${idx}%%`, wrapped.replace(/\$/g, '$$$$'));
+      latexBlockHtml[idx] = wrapped;
     } else if (frag || aaid) {
       // Unlabeled + Fragment: Katex' <span class="katex-display"> in ein
       // fragmentierbares Block-Element verpacken (wird beim innerHTML-Parse
       // aus dem umgebenden <p> gehoistet, wie beim labeled Fall). Die
       // Reveal-Klasse + Index vergibt _applyFragmentMarkers (slideMode).
-      html = html.replace(`%%LATEX_BLOCK_${idx}%%`, `<div${fragAttrs}${aaidAttr}>${rendered}</div>`.replace(/\$/g, '$$$$'));
+      latexBlockHtml[idx] = `<div${fragAttrs}${aaidAttr}>${rendered}</div>`;
     } else {
-      html = html.replace(`%%LATEX_BLOCK_${idx}%%`, rendered.replace(/\$/g, '$$$$'));
+      latexBlockHtml[idx] = rendered;
     }
   });
+  html = html.replace(/%%LATEX_BLOCK_(\d+)%%/g, (m, i) => latexBlockHtml[+i] ?? m);
 
   // 6. Restore inline LaTeX (inkl. in-Formel-Xrefs, s. _mathXrefsToLatex)
-  latexInlines.forEach((latex, idx) => {
+  //    Ein Regex-Durchlauf statt html.replace pro Formel (s. Schritt 5).
+  const latexInlineHtml = latexInlines.map((latex) => {
     const mx = _mathXrefsToLatex(latex);
-    // Callback-Replace: $ in KaTeX-HTML/Tip-JSON bleibt literal.
-    const rendered = _injectMathRefKeys(renderLatexInline(mx.latex), mx.refs);
-    html = html.replace(`%%LATEX_INLINE_${idx}%%`, () => rendered);
+    return _injectMathRefKeys(renderLatexInline(mx.latex), mx.refs);
   });
+  // Callback-Replace: $ in KaTeX-HTML/Tip-JSON bleibt literal.
+  html = html.replace(/%%LATEX_INLINE_(\d+)%%/g, (m, i) => latexInlineHtml[+i] ?? m);
 
 
   // 6a. Restore numbered figures (.html-Medien als interaktives Iframe)
@@ -2978,14 +2984,26 @@ async function renderMarkdown(text, targetElement, options = {}) {
 // ResizeObserver feuert auch, wenn ein eingeklapptes Kapitel sichtbar wird
 // (0 → Breite) und bei Fenster-Resize; nur Breitenänderungen zählen
 // (die eigene Font-Änderung ändert nur die Höhe → keine Schleife).
-function _fitWidth(el) {
-  el.style.removeProperty('font-size');
+// Batch über alle Elemente: erst alle Reads, dann alle Writes pro Runde →
+// ein Layout pro Runde statt eines pro Element (Kapitel mit hunderten
+// Display-Formeln: sonst Layout-Thrashing).
+function _fitWidths(els) {
+  els.forEach((el) => el.style.removeProperty('font-size'));
   // Schritt mind. 1 % (Glyphenbreiten runden → Mini-Schritte wirkungslos)
-  for (let i = 0; i < 6 && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1; i++) {
-    const fs = Math.floor(parseFloat(getComputedStyle(el).fontSize) * Math.min(el.clientWidth / el.scrollWidth, 0.99) * 100) / 100;
-    el.style.setProperty('font-size', fs + 'px', 'important');
+  let todo = els;
+  for (let i = 0; i < 6 && todo.length; i++) {
+    const m = todo
+      .map((el) => [el, el.clientWidth, el.scrollWidth])
+      .filter(([, cw, sw]) => cw > 0 && sw > cw + 1)
+      .map(([el, cw, sw]) => [el, Math.floor(parseFloat(getComputedStyle(el).fontSize) * Math.min(cw / sw, 0.99) * 100) / 100]);
+    m.forEach(([el, fs]) => el.style.setProperty('font-size', fs + 'px', 'important'));
+    todo = m.map(([el]) => el);
   }
-  if (el.nodeName !== 'PRE') aicampusClipResidual(el);
+  const fits = els.filter((el) => el.nodeName !== 'PRE').map((el) => [el, el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1]);
+  fits.forEach(([el, ok]) => {
+    if (ok) el.style.setProperty('overflow-x', 'hidden', 'important');
+    else el.style.removeProperty('overflow-x');
+  });
 }
 // Formel mit zoom=auto passt (bis auf ≤1px Rest): x-Scroll abschalten. KaTeX-
 // Boxen ragen oft subpixel über (scrollWidth rundet das weg) → sonst bleibt
@@ -2995,21 +3013,22 @@ function aicampusClipResidual(el) {
   else el.style.removeProperty('overflow-x');
 }
 const _widthFitObserver = typeof ResizeObserver !== 'undefined'
-  ? new ResizeObserver((entries) => entries.forEach((e) => {
-      const w = Math.round(e.contentRect.width);
-      if (e.target.__fitW === w) return;
-      e.target.__fitW = w;
-      _fitWidth(e.target);
-    }))
+  ? new ResizeObserver((entries) => _fitWidths(entries
+      .filter((e) => {
+        const w = Math.round(e.contentRect.width);
+        if (e.target.__fitW === w) return false;
+        e.target.__fitW = w;
+        return true;
+      })
+      .map((e) => e.target)))
   : null;
 // KaTeX-/Code-Webfonts laden oft erst NACH dem ersten Fit (vom Rendering
 // angefordert) → andere Glyphenbreiten, aber gleiche Box-Breite → der
 // ResizeObserver feuert nicht. Daher nach jedem Font-Load alle neu fitten.
 if (_widthFitObserver && document.fonts && document.fonts.addEventListener) {
   document.fonts.addEventListener('loadingdone', () => {
-    document.querySelectorAll('.markdown-preview :is(pre, .katex-display)').forEach((el) => {
-      if (el.__fitW !== undefined) _fitWidth(el);
-    });
+    _fitWidths([...document.querySelectorAll('.markdown-preview :is(pre, .katex-display)')]
+      .filter((el) => el.__fitW !== undefined));
   });
 }
 
