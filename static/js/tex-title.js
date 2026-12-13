@@ -11,8 +11,14 @@
   };
 
   function renderEl(el) {
-    if (el.querySelector(".katex") || !/\$|\\\(/.test(el.textContent)) return;
-    try { renderMathInElement(el, OPTS); } catch (e) { /* Titel bleibt Text */ }
+    // Eigene Ausgabe unverändert → nichts tun. Sonst Endlosschleife mit dem
+    // MutationObserver: auto-render ersetzt Text mit unpaarigem „$“ bei
+    // jedem Aufruf neu (ohne .katex) → neue Mutation → erneuter Aufruf.
+    if (el.__texOut === el.textContent) return;
+    if (!el.querySelector(".katex") && /\$|\\\(/.test(el.textContent)) {
+      try { renderMathInElement(el, OPTS); } catch (e) { /* Titel bleibt Text */ }
+    }
+    el.__texOut = el.textContent;
   }
 
   function scan(root) {
