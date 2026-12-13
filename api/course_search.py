@@ -40,7 +40,7 @@ MAX_PER_KIND = 30
 _HEADING = re.compile(r"^(#{1,6})\s+(\S.*?)\s*$", re.MULTILINE)
 _SEC_LABEL = re.compile(r"\s*\{#sec:([\w-]+)\}\s*$")
 _DISPLAY_MATH = re.compile(r"\$\$([\s\S]*?)\$\$")
-_EQ_LABEL = re.compile(r"\s*\{#eq:([\w-]+)\}")
+_EQ_LABEL = re.compile(r'''\s*\{#eq:([\w-]+)(?:\s+tag=(?:"[\w '*+.-]+"|[\w'*+.-]+))?\}''')
 
 
 _INLINE_MATH = re.compile(r"(\$[^$\n]+?\$)")

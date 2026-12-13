@@ -21,6 +21,7 @@
  * Escaped dollar: \$                              → literal $ (no LaTeX)
  * Nummerierte Figur:  ![caption](src){#fig:label} → "Abb. N: caption" (Anker fig:label)
  * Nummerierte Formel: $$...$$ {#eq:label}         → "(N)" neben der Formel (Anker eq:label)
+ *                     $$...$$ {#eq:label tag=Ex}  → "(Ex)" statt Nummer (zählt nicht mit)
  * Nummerierte Tabelle: Pipe-Tabelle + Zeile {#tab:label}[Caption]{zoom=X} darunter
  *                                                            → "Tab. N: Caption" unter der Tabelle
  *                                                              (Anker tab:label); {zoom=X} (führender Punkt
@@ -1823,20 +1824,27 @@ async function renderMarkdown(text, targetElement, options = {}) {
   let slideEqCount = 0;
   const latexFragments = [];
   processed = _trackedReplace(processed, lines,
-    /\$\$([\s\S]*?)\$\$(?:\s*\{#eq:([\p{L}0-9_-]+)\})?(?:\s*\{#([Ff])ragment(?::([\p{L}0-9_-]+))?\})?(?:\s*\{#aaid:([\p{L}0-9_-]+)\})?(?:\s*\{\.?zoom=([\d.]+|auto)\})?/gu,
-    (match, latex, label, fchar, id, aaid, zoom) => {
+    /\$\$([\s\S]*?)\$\$(?:\s*\{#eq:([\p{L}0-9_-]+)(?:\s+tag=(?:"([\p{L}0-9_ '*+.-]+)"|([\p{L}0-9_'*+.-]+)))?\})?(?:\s*\{#([Ff])ragment(?::([\p{L}0-9_-]+))?\})?(?:\s*\{#aaid:([\p{L}0-9_-]+)\})?(?:\s*\{\.?zoom=([\d.]+|auto)\})?/gu,
+    (match, latex, label, tagQ, tagU, fchar, id, aaid, zoom) => {
       latexBlocks.push(latex.trim());
       // {zoom=X} (am Ende): feste Formel-Größe ×X (zu breit → x-Scroll);
       // auto/ohne = Default: zu breite Formel wird verkleinert (wie Code).
       latexZooms.push(zoom && zoom !== 'auto' ? parseFloat(zoom) : null);
+      // Custom-Tag ({#eq:x tag=Ex}): ersetzt die Nummer, zählt nicht mit
+      // (wie LaTeX \tag). Gleiches Label erneut = wiederholte Gleichung →
+      // erstes Vorkommen bestimmt die Nummer.
+      const tag = ((tagQ || tagU) || '').trim();
       if (label && !(label in eqLabelNumbers)) {
         const g = globalLabels['eq:' + label];
-        if (g && g.kind === 'eq') {
+        if (tag) {
+          eqLabelNumbers[label] = tag;
+        } else if (g && g.kind === 'eq') {
           eqLabelNumbers[label] = g.num; // gespeichertes Label → exakte globale Nummer
         } else if (slideMode) {
           const sl = slidesLabels['eq:' + label]; // typ-qualifiziert (s. slides-refmap)
           if (sl && sl.kind === 'eq') {
-            eqLabelNumbers[label] = 'S' + sl.num; // slide-eigenes Label → S-Nummer
+            // slide-eigenes Label → S-Nummer (Tag-String: ohne „S“)
+            eqLabelNumbers[label] = (typeof sl.num === 'number' ? 'S' : '') + sl.num;
           } else {
             slideEqCount += 1;
             eqLabelNumbers[label] = 'S' + (slidesMaxSEq + slideEqCount); // ungespeichert
@@ -2312,7 +2320,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
       const cid = (slidesRefMap && slidesRefMap.courseId) || (refMap && refMap.courseId) || '';
       const subSuffix = kind === 'fig' && sl.sub ? ` ${sl.sub})` : '';
       res.href = `/courses/${cid}/slides/${sl.deckId}/present#/${sl.h}/${sl.v}`;
-      res.text = `${kindText} S${sl.num}${subSuffix}`;
+      const sPrefix = typeof sl.num === 'number' ? 'S' : ''; // Tag (String) ohne „S“
+      res.text = `${kindText} ${sPrefix}${sl.num}${subSuffix}`;
     } else if (slideMode && (local || (kind === 'fig' && figInnerLocal[label]))) {
       // Im aktuellen Slide definiert, aber noch nicht in der Refmap
       // (z. B. im Editor gerade erst angelegt und ungespeichert): Nummer

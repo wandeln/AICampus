@@ -21,6 +21,7 @@ from api.script import (
     _scan_code_labels,
     _scan_figures,
     _scan_labels,
+    _scan_eq_labels,
     _scan_previews,
     _scan_tables,
 )
@@ -308,7 +309,8 @@ async def slides_refmap(
                     # box: type = Box-Typ (z. B. "satz" → Referenz-Text „Satz S{n}");
                     # fig: sub = Letter a/b/… (Position des Inners im Komplex) bei
                     # gelabelten Subfigure-Innern, num = S-Nummer des PARENT-Komplexes
-                    # → Referenz „Abb. S{n} a)"; num = S-Nummer (int, ohne „S");
+                    # → Referenz „Abb. S{n} a)"; num = S-Nummer (int, ohne „S"),
+                    # eq mit {#eq:x tag=…}: num = Tag-String (ohne „S");
                     # deckId/h/v = Reveal-Koordinaten der Folie (h = Block-, v =
                     # Stack-Index, 0-basiert) → Link-Ziel:
                     # /courses/{cid}/slides/{deckId}/present#/{h}/{v}
@@ -381,8 +383,8 @@ async def slides_refmap(
         box_type: Optional[str] = None,
         preview: Optional[str] = None,
         sub: Optional[str] = None,
-        num: Optional[int] = None,
-    ) -> Optional[int]:
+        num: Optional[int | str] = None,
+    ) -> Optional[int | str]:
         # Key "<kind>:<label>": gleicher Label-NAME in verschiedenen Typen
         # (z. B. eq + fig + code „demo_1“) sind verschiedene Objekte mit
         # eigenen S-Nummern — analog zu den @kind:label-Referenzen.
@@ -434,8 +436,9 @@ async def slides_refmap(
                                         preview=previews.get(f"fig:{sub_label}"),
                                         sub=chr(97 + i), num=snum,
                                     )
-                    for label in _scan_labels(part)[1]:
-                        _claim("eq", label, deck.id, h, v, preview=previews.get(f"eq:{label}"))
+                    for label, tag in _scan_eq_labels(part):
+                        # Custom-Tag ({#eq:x tag=Ex}): num = Tag (String), kein S-Zähler
+                        _claim("eq", label, deck.id, h, v, preview=previews.get(f"eq:{label}"), num=tag)
                     for label, _cap in _scan_code_labels(part):
                         _claim("code", label, deck.id, h, v, preview=previews.get(f"code:{label}"))
                     for label, box_type in _scan_box_labels(part):

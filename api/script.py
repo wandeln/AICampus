@@ -50,6 +50,7 @@ llm_service = LLMService()
 from services.script_scan import (  # noqa: F401 (teils Re-Export für api/slides.py)
     _scan_figures,
     _scan_labels,
+    _scan_eq_labels,
     _scan_code_labels,
     _scan_box_labels,
     _scan_tables,
@@ -221,7 +222,7 @@ def _process_refmap_chapter(
     figures/codes/tables-Entries (mit globalen Nummern).
     """
     fig_pairs = _scan_figures(s.content)  # (Caption, Label, Inners) in Vorkommensreihenfolge
-    eqs = _scan_labels(s.content)[1]
+    eqs = _scan_eq_labels(s.content)  # (Label, Tag|None)
     code_items = _scan_code_labels(s.content)  # (Label, Caption) in Vorkommensreihenfolge
     box_items = _scan_box_labels(s.content)  # (Label, Typ) in Vorkommensreihenfolge
     tab_items = _scan_tables(s.content)  # (Caption, Label) in Vorkommensreihenfolge
@@ -252,10 +253,13 @@ def _process_refmap_chapter(
                 if p := previews.get(f"fig:{sub_label}"):
                     sub["preview"] = p
                 labels[f"fig:{sub_label}"] = sub
-    for label in eqs:
-        counters["eq"] += 1
+    for label, tag in eqs:
+        # Duplikat (gleiches Label = wiederholte Gleichung) → keine neue Nummer;
+        # Custom-Tag ({#eq:x tag=Ex}) ersetzt die Nummer und zählt nicht mit.
         if f"eq:{label}" not in labels:
-            entry = {"kind": "eq", "sectionId": s.id, "num": counters["eq"]}
+            if not tag:
+                counters["eq"] += 1
+            entry = {"kind": "eq", "sectionId": s.id, "num": tag or counters["eq"]}
             if p := previews.get(f"eq:{label}"):
                 entry["preview"] = p
             labels[f"eq:{label}"] = entry
@@ -346,7 +350,7 @@ async def script_refmap(
                   # num = Kapitelnummer (rollenabhängig), sections = h2–h6-Liste fürs TOC
                   # maxFig/maxEq/maxCode/maxBox/maxTab = Preview-Fallback (neue, ungespeicherte Labels)
         labels:   {"<kind>:<label>": {kind, sectionId, num, chapter?, type?, sub?, preview?}}  # globale Nummer, bei Duplikaten: erstes Vorkommen gewinnt (pro Kind)
-                  # keys sind kind-prefixed ("eq:test" ≠ "box:test"), kinds: fig / eq / sec / code / box / tab (sec: num = "N.M…"-String, box: type = Box-Typ,
+                  # keys sind kind-prefixed ("eq:test" ≠ "box:test"), kinds: fig / eq / sec / code / box / tab (sec: num = "N.M…"-String, eq: num = Tag-String bei {#eq:x tag=…}, box: type = Box-Typ,
                   # z. B. "satz" → Referenz-Text „Satz N"; fig: sub = Letter a/b/… bei gelabelten
                   # Subfigure-Innern, num = Nummer des Parent-Komplexes → Referenz „Abb. N a)")
                   # als erste nicht-leere Zeile im Inhalt → sec-Entry mit chapter: true und num = Kapitelnummer

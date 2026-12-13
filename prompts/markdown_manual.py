@@ -69,6 +69,12 @@ MARKDOWN_MANUAL = """\
   - Display-Math: $$…$$ {#eq:label}  →  wird als „(N)“ neben der Formel gerendert — die Nummer wird AUTOMATISCH
     erzeugt, NIE manuell hinschreiben oder als Text nachstellen (z. B. \\text{(Gl. @eq:…)} = FALSCH);
     Bezüge im Fließtext: @eq:label als normaler Text.
+    Eigener Tag statt Nummer (sparsam, nur für zentrale Axiome/Annahmen): $$…$$ {#eq:label tag=Ex} bzw.
+    {#eq:label tag="Vor 1"} (mit Leerzeichen in Anführungszeichen; erlaubt: Buchstaben, Ziffern, Leerzeichen, ' * + . - _)
+    →  „(Ex)“ statt „(N)“, @eq:label → „Gl. Ex“; getaggte Formeln verbrauchen keine Nummer (wie LaTeX \tag — aber
+    NIE \tag{…} in die Formel schreiben).
+    Dieselbe Formel an anderer Stelle wiederholen: einfach dasselbe {#eq:label} erneut setzen → zeigt dieselbe
+    Nummer/denselben Tag (das erste Vorkommen ist das Sprungziel von @eq:label).
   - Code-Block: Label auf der öffnenden Fence-Zeile: ```python {#code:label}[Caption]  →  wird als „Code N: Caption“ gerendert.
   - Box: Label UND/ODER [Caption] auf der @startbox:-Zeile direkt nach dem Typ (beliebige Reihenfolge), s. u.
   - Tabelle: {#tab:label}[Caption] als Zeile direkt unter der Pipe-Tabelle  →  wird als „Tab. N“ gerendert

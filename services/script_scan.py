@@ -25,14 +25,28 @@ _scan_figures = fig_labels.scan_figures
 # Ziffern, Unterstrich, Bindestrich).
 _CODE_FENCED_RE = re.compile(r"```[\s\S]*?```")
 _CODE_INLINE_RE = re.compile(r"`[^`]+`")
-_EQ_LABEL_RE = re.compile(r"\$\$[\s\S]*?\$\$\s*\{#eq:([\w-]+)\}")
+# Optionaler Custom-Tag: {#eq:label tag=Ex} bzw. {#eq:label tag="Vor 1"} →
+# „(Ex)“ statt laufender Nummer (wie LaTeX \tag; verbraucht keine Nummer).
+# Zeichen bewusst eingeschränkt (landet roh in HTML/LaTeX); Parität zu markdown-renderer.js.
+_EQ_TAG = r'''(?:\s+tag=(?:"([\w '*+.-]+)"|([\w'*+.-]+)))?'''
+_EQ_LABEL_RE = re.compile(r"\$\$[\s\S]*?\$\$\s*\{#eq:([\w-]+)" + _EQ_TAG + r"\}")
+
+
+def _scan_eq_labels(content: str) -> list[tuple[str, Optional[str]]]:
+    """(Label, Tag|None) der {#eq:…}-Marker in Reihenfolge des Vorkommens (Code-Blöcke ignoriert)."""
+    return [
+        (m.group(1), (m.group(2) or m.group(3) or "").strip() or None)
+        for m in _EQ_LABEL_RE.finditer(fig_labels.strip_code(content))
+    ]
 
 
 def _scan_labels(content: str) -> tuple[list[str], list[str]]:
     """{#fig:…}/{#eq:…}-Labels aus Markdown in Reihenfolge des Vorkommens (Code-Blöcke ignoriert)."""
     figs = _scan_fig_labels(content)
-    eqs = _EQ_LABEL_RE.findall(fig_labels.strip_code(content))
+    eqs = [label for label, _tag in _scan_eq_labels(content)]
     return figs, eqs
+
+
 # Beschriftete Code-Blöcke: {#code:label} auf der ÖFFNENDEN Zeile eines
 # Fenced-Blocks (``` …), optional mit Caption [text] auf derselben Zeile
 # (Syntax {#code:label}[caption], s. parseFenceHead in markdown-renderer.js).
@@ -140,7 +154,7 @@ _PREVIEW_LIMIT = 320
 # Gleichung. Nur der Block, dem das Label direkt (nur Whitespace) folgt,
 # liefert die Preview — dieselbe Semantik wie der JS-Renderer (dort ist die
 # Label-Gruppe optional, daher spannt es nie).
-_EQ_PREVIEW_RE = re.compile(r"\$\$((?:(?!\$\$)[\s\S])*?)\$\$\s*\{#eq:([\w-]+)\}")
+_EQ_PREVIEW_RE = re.compile(r'''\$\$((?:(?!\$\$)[\s\S])*?)\$\$\s*\{#eq:([\w-]+)(?:\s+tag=(?:"[\w '*+.-]+"|[\w'*+.-]+))?\}''')
 # Fenced-Block inkl. Inhalt (Label auf der ÖFFNENDEN Zeile, s. _scan_code_labels).
 _CODE_BLOCK_RE = re.compile(r"^```([^\n]*)\n?([\s\S]*?)^```[ \t]*$", re.MULTILINE)
 # Box-Öffnung inkl. Head-Zeile (Label auf der @startbox:-Zeile, s. _BOX_LABEL_RE;

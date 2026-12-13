@@ -375,6 +375,7 @@
             <section>
               <h5 class="text-xs font-semibold text-gray-800 mb-1">Formeln</h5>
               <ul class="list-disc pl-4 space-y-1">
+                <li>{% raw %}<code>$$…$$ {#eq:label tag=Ex}</code>{% endraw %} (bzw. <code>tag="Vor 1"</code>) → „(Ex)“ statt Nummer; dasselbe {% raw %}<code>{#eq:label}</code>{% endraw %} erneut = Formel wiederholen (gleiche Nummer)</li>
                 <li>Zu breite Display-Formeln (<code>$$…$$</code>) werden automatisch verkleinert ({% raw %}<code>{zoom=auto}</code>{% endraw %}, Default)</li>
                 <li>{% raw %}<code>{zoom=1.5}</code>{% endraw %} ganz am Ende (nach <code>$$…$$</code> und ggf. {% raw %}<code>{#eq:…}</code>/<code>{#fragment}</code>/<code>{#aaid:…}</code>{% endraw %}) → feste Formelgröße (zu breit → horizontal scrollen)</li>
               </ul>

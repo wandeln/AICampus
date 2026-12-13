@@ -35,7 +35,7 @@ class ContentEditError(ValueError):
 _HEADING_LINE_RE = re.compile(r"^#{1,6}\s+(\S.*?)\s*$", re.MULTILINE)
 _CODE_FENCED_RE = re.compile(r"```[\s\S]*?```")
 _CODE_INLINE_RE = re.compile(r"`[^`]+`")
-_EQ_LABEL_RE = re.compile(r"\$\$[\s\S]*?\$\$\s*\{#eq:([\w-]+)\}")
+_EQ_LABEL_RE = re.compile(r'''\$\$[\s\S]*?\$\$\s*\{#eq:([\w-]+)(?:\s+tag=(?:"[\w '*+.-]+"|[\w'*+.-]+))?\}''')  # optional tag=… (s. script_scan)
 
 
 class _Heading(TypedDict):
@@ -183,7 +183,7 @@ def _resolve_span(content: str, old: str) -> tuple[int, int]:
 
 
 def _label_diff_warnings(old: str, new: str) -> list[str]:
-    """Warnungen, wenn Edits fig/eq-Labels entfernen oder Duplikate erzeugen.
+    """Warnungen, wenn Edits fig/eq-Labels entfernen oder fig-Duplikate erzeugen.
 
     fig-Labels über den gemeinsamen Client-Paritätsscan (services/fig_labels.py),
     damit exakt die Labels erkannt werden, die auch die Nummerierung nutzen.
@@ -201,7 +201,8 @@ def _label_diff_warnings(old: str, new: str) -> list[str]:
         for label in dict.fromkeys(set(old_labels) - set(new_labels)):
             warnings.append(f"Label {kind}:{label} wurde entfernt — ggf. in anderen Kapiteln referenziert.")
         for label in dict.fromkeys(new_labels):
-            if new_labels.count(label) > 1:
+            # eq: gleiches Label = bewusst wiederholte Gleichung (gleiche Nummer) → erlaubt
+            if kind == "fig" and new_labels.count(label) > 1:
                 warnings.append(f"Label {kind}:{label} kommt mehrfach vor — Labels müssen im Skript eindeutig sein.")
     return warnings
 
