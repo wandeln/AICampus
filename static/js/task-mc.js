@@ -135,7 +135,7 @@
     w.innerHTML =
       `<div class="tmc-head"><span aria-hidden="true">🎯</span>` +
       (hidden && typeof taskUnhideBtn === "function" ? taskUnhideBtn(d.id) : "") +
-      `<a class="tmc-title aicampus-xref" href="/courses/${d.course_id}/tasks/${d.id}">${esc(d.title)}</a>` +
+      `<a class="tmc-title tex-title aicampus-xref" href="/courses/${d.course_id}/tasks/${d.id}">${esc(d.title)}</a>` +
       `<span class="tmc-meta">${meta}</span></div>` +
       (d.description ? `<div class="tmc-desc"></div>` : "") +
       `<div class="tmc-qs">${panes}</div>` +

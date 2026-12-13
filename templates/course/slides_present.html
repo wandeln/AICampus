@@ -83,7 +83,7 @@ body.aicampus-laser * {
 {% block content %}
 <div class="present-toolbar">
   {% if not is_guest %}<a href="/courses/{{ course.id }}/slides" aria-label="Alle Folien" title="Alle Folien (Q)">{{ chevron('left', 'h-5 w-5 align-middle') }}</a>{% endif %}
-  <span class="present-title">{{ deck.title }}</span>
+  <span class="present-title tex-title">{{ deck.title }}</span>
   {% if is_tutor %}
   <a id="invite-qr-link" href="#" onclick="aicampusInvite(); return false;" title="Einladungslink (QR) anzeigen (I)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:inline-block;vertical-align:-3px"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1v1h-1z"/></svg> Invite</a>
   <a id="edit-deck-link" href="/courses/{{ course.id }}/slides/{{ deck.id }}" title="Slide-Deck bearbeiten (E)">✏️ Edit</a>

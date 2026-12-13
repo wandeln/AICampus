@@ -78,7 +78,7 @@
     <div class="p-4">
       <div class="flex items-center justify-between gap-2">
         <a href="/courses/{{ course.id }}/slides/{{ d.id }}{% if not (is_tutor or is_admin) %}/present{% endif %}"
-           class="font-semibold text-gray-800 hover:text-blue-600 transition">{{ d.title }}</a>
+           class="tex-title font-semibold text-gray-800 hover:text-blue-600 transition">{{ d.title }}</a>
       </div>
       <div class="flex items-center gap-2 mt-1 text-xs text-gray-400">
         <span>📄 {{ d.slide_count }} Folien</span>

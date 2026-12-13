@@ -524,8 +524,8 @@ function _taskCardHtml(t, taskCid, locked) {
   const typeBadge = { text: '📄 Text', workspace: '💻 Workspace', mc: '🎯 Multiple Choice' }[t.taskType] || '📄 Text';
   const typeBadgeClass = { text: 'bg-gray-100 text-gray-600', workspace: 'bg-indigo-100 text-indigo-700', mc: 'bg-emerald-100 text-emerald-700' }[t.taskType] || 'bg-gray-100 text-gray-600';
   const titleHtml = locked
-    ? `<span class="aicampus-taskbox-title-locked text-base font-semibold">${XREF_LOCKED_EYE}${escapeHtml(t.title)}</span>`
-    : `<a href="/courses/${taskCid}/tasks/${t.id}" class="aicampus-xref text-base font-semibold">${escapeHtml(t.title)}</a>`;
+    ? `<span class="aicampus-taskbox-title-locked tex-title text-base font-semibold">${XREF_LOCKED_EYE}${escapeHtml(t.title)}</span>`
+    : `<a href="/courses/${taskCid}/tasks/${t.id}" class="aicampus-xref tex-title text-base font-semibold">${escapeHtml(t.title)}</a>`;
   return `<div class="aicampus-taskbox${locked ? ' aicampus-taskbox-locked' : ''}"${locked ? ' title="Inhalt noch nicht freigegeben"' : ''}>` +
     `<span class="aicampus-taskbox-icon" aria-hidden="true">📝</span>` +
     `<div class="flex-1 min-w-0">` +
@@ -2812,7 +2812,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
         `<span class="aicampus-taskbox-icon" aria-hidden="true">📝</span>` +
         `<div class="flex-1 min-w-0">` +
         (hidden ? taskUnhideBtn(t.id) : '') +
-        `<a href="/courses/${taskCid}/tasks/${t.id}" class="aicampus-xref font-semibold">${escapeHtml(t.title)}</a>` +
+        `<a href="/courses/${taskCid}/tasks/${t.id}" class="aicampus-xref tex-title font-semibold">${escapeHtml(t.title)}</a>` +
         `<div class="text-sm text-gray-500 mt-0.5">${t.maxPoints} Punkte · ${( { text: '📄 Text-Aufgabe', workspace: '💻 Workspace-Aufgabe', mc: '🎯 Multiple-Choice', applet: '🎮 Applet-Aufgabe' } ) [t.taskType] || '📄 Text-Aufgabe'}</div>` +
         (typeHint ? `<div class="text-xs text-amber-700 mt-0.5">⚠️ ${typeHint}</div>` : '') +
         `</div></div>`;

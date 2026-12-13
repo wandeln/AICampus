@@ -22,7 +22,7 @@
           {{ chevron('left') }}
           <div class="flex flex-col items-start">
             <span class="text-xs text-gray-500">Vorherige Aufgabe</span>
-            <span class="text-sm font-medium">{{ prev_task.title }}</span>
+            <span class="tex-title text-sm font-medium">{{ prev_task.title }}</span>
           </div>
         </a>
       {% else %}
@@ -35,7 +35,7 @@
                   text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-colors ml-auto" style="height:stretch">
           <div class="flex flex-col items-end text-right">
             <span class="text-xs text-gray-500">Nächste Aufgabe</span>
-            <span class="text-sm font-medium">{{ next_task.title }}</span>
+            <span class="tex-title text-sm font-medium">{{ next_task.title }}</span>
           </div>
           {{ chevron('right') }}
         </a>
@@ -57,7 +57,7 @@
     </div>
     {% endif %}
 
-    <h1 class="text-2xl font-bold text-gray-900 mt-3">{{ task.title }}</h1>
+    <h1 class="tex-title text-2xl font-bold text-gray-900 mt-3">{{ task.title }}</h1>
 
     {# Chips: umbrechen statt überlaufen (mobil); einzelne Chips bleiben einzeilig #}
     <div class="flex flex-wrap gap-2 mt-3 whitespace-nowrap">

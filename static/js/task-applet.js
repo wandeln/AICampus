@@ -56,7 +56,7 @@
     w.innerHTML =
       `<div class="tmc-head"><span aria-hidden="true">🎮</span>` +
       (hidden && typeof taskUnhideBtn === "function" ? taskUnhideBtn(d.id) : "") +
-      `<a class="tmc-title aicampus-xref" href="/courses/${d.course_id}/tasks/${d.id}">${esc(d.title)}</a>` +
+      `<a class="tmc-title tex-title aicampus-xref" href="/courses/${d.course_id}/tasks/${d.id}">${esc(d.title)}</a>` +
       `<span class="tmc-meta"></span>` +
       (d.is_tutor
         ? `<input type="text" class="tmc-btn tmc-group" placeholder="Gruppe, z.B. ÜG-1"` +
