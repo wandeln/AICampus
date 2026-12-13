@@ -1571,3 +1571,15 @@ html.print-pdf body.present-mode .present-shell .reveal {
   background: rgba(17, 24, 39, 0.92); color: #fff; padding: 6px 14px; border-radius: 999px; font-size: 13px;
 }
 html.print-pdf .reveal :is(.slive-root, .slive-ui, .slive-laser-box, .slive-toast, .slive-board-btn) { display: none; }
+
+/* Folien NICHT layouten, die (a) noch nicht gefitet sind (Lazy-Fit,
+   fitPending, s. fitSlidesLazy in slides.js) oder (b) von Reveal außerhalb
+   der viewDistance ausgeblendet wurden (inline display:none). (b) hebeln die
+   display:flex-!important-Layoutregeln oben sonst aus → bei großen Decks
+   würden immer ALLE Folien (100k+ DOM-Knoten) gelayoutet: sekundenlange
+   Font-/Init-/Fit-Layouts. Der Fit misst per Inline-display:block
+   !important (schlägt diese Regel, und der style-Selektor matcht dann
+   nicht mehr). :not(#_) hebt die Spezifität über die :is(…)-Layoutregeln. */
+.reveal .slides section:is([data-fit-pending], [style*="display: none"]):not(#_) {
+  display: none !important;
+}

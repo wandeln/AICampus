@@ -606,13 +606,23 @@ function _shrinkWideCodeIn(section) {
     // "Xem"), NICHT leer: sonst ginge der Zoom verloren.
     const orig = _codeFontOrig(el);
     const prev = el.style.getPropertyValue("font-size");
+    const prevEff = parseFloat(getComputedStyle(el).fontSize);
     if (orig) el.style.setProperty("font-size", orig, "important");
     else el.style.removeProperty("font-size");
-    // Rückgabe „geändert“ statt „geshrinkt“: die Fit-Runden enden, sobald
-    // der Zustand stabil ist (kein unnötiger zweiter Y-Fit).
+    // Rückgabe „geändert“ = EFFEKTIVE Schriftgröße (bei der aktuellen
+    // Folien-Skala) hat sich geändert — nicht der Style-String: ein Limit,
+    // das bei der aktuellen Skala gar nicht greift (min(…) wählt die
+    // natürliche Größe), ändert das Layout nicht → kein weiterer Y-Fit.
+    // Unverändert → vorherigen Style behalten (= Zustand des Y-Fits).
     const done = () => {
+      const nowEff = parseFloat(getComputedStyle(el).fontSize);
+      if (Math.abs(nowEff - prevEff) <= 0.005 * prevEff) {
+        if (prev) el.style.setProperty("font-size", prev, "important");
+        else el.style.removeProperty("font-size");
+      } else {
+        shrank = true;
+      }
       if (el.nodeName !== "PRE" && !orig) aicampusClipResidual(el);
-      if (el.style.getPropertyValue("font-size") !== prev) shrank = true;
     };
     if (orig && !print) return done(); // fester Zoom → x-Scroll gewollt
     if (_widthRatio(el) >= 1) return done();
@@ -785,7 +795,10 @@ function fitSlideSection(section, W, H) {
     // von _shrinkWideCodeIn auf den Original-Font zurückgesetzt)
     const autoPres = [...section.querySelectorAll("pre.aicampus-code-hauto")];
     for (let round = 0; round < 3; round++) {
+      // Ab Runde 2 bei der in der Vorrunde gefundenen Skala prüfen (s. u.):
+      // ändert der Breiten-Shrink dort nichts, gilt der Y-Fit → fertig.
       const shrank = _shrinkWideCodeIn(section);
+      if (round > 0 && !shrank) break;
       const h1 = (section.style.setProperty("--slides-body-scale", "1"), body.scrollHeight);
       if (h1 <= avail + 0.5) {
         best = 1;
@@ -831,6 +844,7 @@ function fitSlideSection(section, W, H) {
         }
       }
       if (!shrank) break;
+      if (best !== null) section.style.setProperty("--slides-body-scale", String(best));
     }
     // Folie passt selbst auf Minimal-Skala nicht: die „frei skalierbaren“
     // Elemente — {.height=auto}-Code und Display-Formeln ohne festen Zoom —
@@ -906,11 +920,63 @@ function aicampusRefitSlideOf(el) {
   const slidesEl = section ? section.closest(".slides") : null;
   if (!section || !slidesEl) return;
   if (section.querySelector(":scope > section")) return;
+  // Noch nicht gefitet (Lazy-Fit, fitPending): der spätere Fit misst die
+  // neue Höhe ohnehin mit → kein Refit (bei vielen Bildern sonst ein voller
+  // Fit pro Bild-Load während des Ladens).
+  if (section.dataset.fitPending !== undefined) return;
   const W = parseFloat(slidesEl.dataset.slideFitW);
   const H = parseFloat(slidesEl.dataset.slideFitH);
   if (!isFinite(W) || !isFinite(H)) return;
   aicampusInvalidateSlideFit(section);
   fitSlideSection(section, W, H);
+}
+
+/** Lazy-Fit (Präsentation, große Decks): statt ALLE Folien vor dem ersten
+ *  Paint zu fiten (~100 ms+ pro Folie), nur die Folien um die Startfolie
+ *  (h±1, inkl. Unterfolien) synchron — der Rest wird als fitPending markiert
+ *  und per fitPendingSlidesInBackground sofort danach nachgeliefert.
+ *  fitPendingSlidesNear (slidechanged) fitet Ziel + Nachbarn synchron VOR
+ *  dem Paint, falls die Queue sie noch nicht erreicht hat. */
+function _slideLeaves(top) {
+  return top.querySelector(":scope > section") ? [...top.querySelectorAll(":scope > section")] : [top];
+}
+// Folie (inkl. Unterfolien) als „noch zu fiten" markieren — schon beim
+// Aufbau (vor dem Einhängen): markierte Folien sind display:none (slides.css)
+// → Font-Loads/Reveal-Init layouten nicht das ganze Deck.
+function markSlideFitPending(top) {
+  for (const leaf of _slideLeaves(top)) leaf.dataset.fitPending = "1";
+}
+function fitSlidesLazy(slidesEl, W, H, h) {
+  slidesEl.dataset.slideFitW = String(W);
+  slidesEl.dataset.slideFitH = String(H);
+  slidesEl.querySelectorAll(":scope > section").forEach(markSlideFitPending);
+  fitPendingSlidesNear(slidesEl, W, H, h);
+}
+function fitPendingSlidesNear(slidesEl, W, H, h) {
+  const tops = [...slidesEl.querySelectorAll(":scope > section")];
+  for (let i = Math.max(0, h - 1); i <= Math.min(tops.length - 1, h + 1); i++) {
+    for (const leaf of _slideLeaves(tops[i])) {
+      if (leaf.dataset.fitPending === undefined) continue;
+      delete leaf.dataset.fitPending;
+      fitSlideSection(leaf, W, H);
+    }
+  }
+}
+/** Alle noch markierten Folien fiten — nach Abstand zu h sortiert, Yield
+ *  pro Folie (Seite bleibt bedienbar). alive() = false → abbrechen
+ *  (Remount: andere Sections im DOM). */
+async function fitPendingSlidesInBackground(slidesEl, W, H, h, alive) {
+  const tops = [...slidesEl.querySelectorAll(":scope > section")];
+  const order = tops.map((top, i) => [Math.abs(i - h), top]).sort((a, b) => a[0] - b[0]);
+  for (const [, top] of order) {
+    for (const leaf of _slideLeaves(top)) {
+      if (!alive()) return;
+      if (leaf.dataset.fitPending === undefined) continue; // schon gefitet (Lazy/Font-Refit)
+      delete leaf.dataset.fitPending;
+      fitSlideSection(leaf, W, H);
+      await yieldToMain();
+    }
+  }
 }
 
 // Image-Load: die Bildhöhe ist erst nach dem Laden bekannt → Folie neu
@@ -933,8 +999,8 @@ if (document.fonts && document.fonts.addEventListener) {
     // Chunked (Yield pro Folie): jeder Refit ist ein gezwungenes Layout —
     // synchron über ein großes Deck wäre das eine Freeze-Strecke (v. a.
     // beim ersten Render, wenn die KaTeX-Fonts hier nachladen).
-    // fitPending-Marken auflösen: diese Folien sind damit gefitet und
-    // brauchen den Lazy-/Background-Fit nicht mehr.
+    // Noch nicht gefitete Folien (fitPending) überspringen: ihr späterer
+    // Lazy-/Background-Fit misst ohnehin mit den neuen Fonts.
     (async () => {
       for (const slidesEl of document.querySelectorAll(".slides[data-slide-fit-w]")) {
         const W = parseFloat(slidesEl.dataset.slideFitW);
@@ -942,7 +1008,7 @@ if (document.fonts && document.fonts.addEventListener) {
         if (!isFinite(W) || !isFinite(H)) continue;
         for (const s of slidesEl.querySelectorAll("section")) {
           if (s.querySelector(":scope > section")) continue;
-          if (s.dataset.fitPending !== undefined) delete s.dataset.fitPending;
+          if (s.dataset.fitPending !== undefined) continue;
           fitSlideSection(s, W, H);
           await yieldToMain();
         }

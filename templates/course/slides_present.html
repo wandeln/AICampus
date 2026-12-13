@@ -1234,7 +1234,10 @@ async function aicampusDoMount(force = false) {
   for (let h = 0; h < slides.length; h++) {
     const footer = FOOTER_ENABLED && FOOTER_TEXT ? FOOTER_TEXT : null;
     // Folien-Position (S-Nummern unlabeled Subfigure-Komplexe):
-    slidesEl.appendChild(await buildSlideSection(slides[h], footer, { deckId: DECK_ID, h }));
+    const sec = await buildSlideSection(slides[h], footer, { deckId: DECK_ID, h });
+    // Lazy-Fit: schon vor dem Einhängen ausblenden (s. markSlideFitPending)
+    if (!/print-pdf/.test(window.location.search)) markSlideFitPending(sec);
+    slidesEl.appendChild(sec);
   }
 
   // Feste Logik-Größe laut Design (Seitenverhältnis): Präsentation, Vorschau
@@ -1277,8 +1280,14 @@ async function aicampusDoMount(force = false) {
   // NUR PRESENT: im Print sind die Metriken (Code ohne Max-Höhe, etc.) erst
   // bekannt, wenn Reveal html.print-pdf gesetzt hat — der Screen-Fit wäre
   // reine Verworfen-Arbeit. Der Print wird bei Class-Set gefitet (doPrintFit).
+  // Große Decks: nur Startfolie ± 1 synchron (Lazy-Fit, s. fitSlidesLazy),
+  // der Rest läuft nach dem Sichtbarmachen im Hintergrund (s. u.).
+  // Startfolie: Live-Remount → posH, sonst Reveal-Hash #/h[/v] (Fallback 0;
+  // nach initialize() wird die tatsächliche Folie ohnehin nachgezogen).
+  const _hashH = /^#\/(\d+)/.exec(window.location.hash);
+  const fitStartH = isLive ? posH : (_hashH ? parseInt(_hashH[1], 10) : 0);
   if (!/print-pdf/.test(window.location.search)) {
-    fitSlides(slidesEl, SLIDE_W, SLIDE_H);
+    fitSlidesLazy(slidesEl, SLIDE_W, SLIDE_H, fitStartH);
   }
 
   // PDF-Export: die print-pdf-CSS-Regeln (u. a. Code-Blöcke ohne Max-Höhe)
@@ -1428,6 +1437,14 @@ async function aicampusDoMount(force = false) {
   // Code-LaTeX nach Reveal's Highlight-Pass
   aicampusWireCodeMath(reveal);
   await reveal.initialize();
+  // Lazy-Fit: tatsächliche Startfolie (Hash mit Slide-ID, Clamping) ±1 und
+  // bei jedem Folienwechsel Ziel ±1 synchron fiten — slidechanged läuft
+  // synchron vor dem Paint → nie eine ungefittete Folie sichtbar.
+  if (!/print-pdf/.test(window.location.search)) {
+    const fitNear = () => fitPendingSlidesNear(slidesEl, SLIDE_W, SLIDE_H, reveal.getIndices().h || 0);
+    fitNear();
+    reveal.on("slidechanged", fitNear);
+  }
   // In-body-Applets der Startfolie: VOR dem ersten sichtbaren Frame laden
   // lassen, bis ihre Höhe stabil ist, DANN neu fiten. Ohne das zeigt der
   // erste Paint den Fit mit der Iframe-Standardhöhe, und jeder Applet-
@@ -1469,6 +1486,12 @@ async function aicampusDoMount(force = false) {
     document.getElementById("present-loading")?.remove();
   }
   aicampusCurrentReveal = reveal;
+  // Lazy-Fit: restliche Folien jetzt im Hintergrund (nach Abstand zur
+  // aktuellen Folie), bevor der Nutzer dorthin navigiert.
+  if (!/print-pdf/.test(window.location.search)) {
+    fitPendingSlidesInBackground(slidesEl, SLIDE_W, SLIDE_H, reveal.getIndices().h || 0,
+      () => aicampusCurrentReveal === reveal);
+  }
   // Live-Notizen: Viewer (Studierende) bzw. Laser/Folgen (Tutoren)
   if (!/print-pdf/.test(window.location.search) && !LIVE_OFF) {
     aicampusLiveViewer.mount({
