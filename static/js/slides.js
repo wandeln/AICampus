@@ -406,9 +406,9 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   const slidesEl = revealEl.querySelector(".slides");
   if (!slidesEl) return;
-  const h = Array.from(slidesEl.children)
-    .filter((el) => el.tagName === "SECTION")
-    .findIndex((el) => el.classList.contains("quellen"));
+  const tops = Array.from(slidesEl.children).filter((el) => el.tagName === "SECTION");
+  const h = tops.findIndex((el) => el.classList.contains("quellen"));
+  const key = a.getAttribute("data-refkey");
   if (h !== -1) {
     // Mini-Vorschau ohne Quellen-Folie (h === -1): nichts tun — das volle
     // Deck (nach dem Upgrade) enthält sie als letzte Folie.
@@ -416,8 +416,12 @@ document.addEventListener("click", (e) => {
     if (inst) {
       try { inst.slide(h, 0); } catch (err) { /* ältere Instanz */ }
     }
+    // Lazy-Deck: Quellen-Folie ggf. erst rendern, dann den Eintrag flashen
+    const secs = [tops[h], ...tops[h].querySelectorAll("section")];
+    Promise.all(secs.map(fillSlideSection)).then(() => _flashRefEntry(slidesEl, key));
+    return;
   }
-  _flashRefEntry(slidesEl, a.getAttribute("data-refkey"));
+  _flashRefEntry(slidesEl, key);
 });
 
 function _flashRefEntry(slidesEl, key) {
@@ -907,6 +911,7 @@ function fitSlides(slidesEl, W, H) {
   slidesEl.dataset.slideFitH = String(H);
   slidesEl.querySelectorAll("section").forEach((s) => {
     if (s.querySelector(":scope > section")) return; // Stack-Eltern: kein eigener Körper
+    delete s.dataset.fitPending; // Lazy-Marke (s. fitSlidesLazy) — alles wird jetzt gefitet
     fitSlideSection(s, W, H);
   });
 }
@@ -931,14 +936,20 @@ function aicampusRefitSlideOf(el) {
   fitSlideSection(section, W, H);
 }
 
-/** Lazy-Fit (Präsentation, große Decks): statt ALLE Folien vor dem ersten
- *  Paint zu fiten (~100 ms+ pro Folie), nur die Folien um die Startfolie
- *  (h±1, inkl. Unterfolien) synchron — der Rest wird als fitPending markiert
- *  und per fitPendingSlidesInBackground sofort danach nachgeliefert.
- *  fitPendingSlidesNear (slidechanged) fitet Ziel + Nachbarn synchron VOR
- *  dem Paint, falls die Queue sie noch nicht erreicht hat. */
+/** Lazy-Deck (Präsentation, große Decks): statt ALLE Folien vor dem ersten
+ *  Paint zu rendern + fiten, nur die Folien um die Startfolie — der Rest
+ *  existiert zunächst als Shell (buildSlideShell, ohne Inhalt) bzw. als
+ *  fitPending markiert (display:none, s. slides.css) und wird per
+ *  lazySlidesInBackground nach Abstand zur AKTUELLEN Folie nachgeliefert.
+ *  ensureSlidesNear (slidechanged) fitet Ziel ±1 synchron VOR dem Paint
+ *  (falls schon gerendert) und rendert fehlendes ±2 sofort nach.
+ *  onFilled(leaf): Seiten-Hook nach dem Rendern einer Folie (Reveal-Sync,
+ *  Highlight, Applets, Fragen-Markierungen). */
 function _slideLeaves(top) {
   return top.querySelector(":scope > section") ? [...top.querySelectorAll(":scope > section")] : [top];
+}
+function _slideTops(slidesEl) {
+  return [...slidesEl.querySelectorAll(":scope > section")];
 }
 // Folie (inkl. Unterfolien) als „noch zu fiten" markieren — schon beim
 // Aufbau (vor dem Einhängen): markierte Folien sind display:none (slides.css)
@@ -949,33 +960,64 @@ function markSlideFitPending(top) {
 function fitSlidesLazy(slidesEl, W, H, h) {
   slidesEl.dataset.slideFitW = String(W);
   slidesEl.dataset.slideFitH = String(H);
-  slidesEl.querySelectorAll(":scope > section").forEach(markSlideFitPending);
+  _slideTops(slidesEl).forEach(markSlideFitPending);
   fitPendingSlidesNear(slidesEl, W, H, h);
 }
+function _fitIfPending(leaf, W, H) {
+  if (leaf.dataset.fitPending === undefined || !slideIsFilled(leaf)) return;
+  delete leaf.dataset.fitPending;
+  fitSlideSection(leaf, W, H);
+}
+// Synchron (vor dem Paint): gerenderte, noch nicht gefitete Folien h±1.
 function fitPendingSlidesNear(slidesEl, W, H, h) {
-  const tops = [...slidesEl.querySelectorAll(":scope > section")];
+  const tops = _slideTops(slidesEl);
   for (let i = Math.max(0, h - 1); i <= Math.min(tops.length - 1, h + 1); i++) {
+    _slideLeaves(tops[i]).forEach((leaf) => _fitIfPending(leaf, W, H));
+  }
+}
+// Folien h±r rendern (Shells füllen) — ohne Fit (vor initialize()).
+async function fillSlidesNear(slidesEl, h, r, onFilled) {
+  const tops = _slideTops(slidesEl);
+  for (let i = Math.max(0, h - r); i <= Math.min(tops.length - 1, h + r); i++) {
     for (const leaf of _slideLeaves(tops[i])) {
-      if (leaf.dataset.fitPending === undefined) continue;
-      delete leaf.dataset.fitPending;
-      fitSlideSection(leaf, W, H);
+      if (slideIsFilled(leaf)) continue;
+      await fillSlideSection(leaf);
+      if (onFilled) onFilled(leaf);
     }
   }
 }
-/** Alle noch markierten Folien fiten — nach Abstand zu h sortiert, Yield
- *  pro Folie (Seite bleibt bedienbar). alive() = false → abbrechen
- *  (Remount: andere Sections im DOM). */
-async function fitPendingSlidesInBackground(slidesEl, W, H, h, alive) {
-  const tops = [...slidesEl.querySelectorAll(":scope > section")];
-  const order = tops.map((top, i) => [Math.abs(i - h), top]).sort((a, b) => a[0] - b[0]);
-  for (const [, top] of order) {
-    for (const leaf of _slideLeaves(top)) {
-      if (!alive()) return;
-      if (leaf.dataset.fitPending === undefined) continue; // schon gefitet (Lazy/Font-Refit)
-      delete leaf.dataset.fitPending;
-      fitSlideSection(leaf, W, H);
-      await yieldToMain();
+// slidechanged: Ziel ±1 sofort fiten (gerendert → synchron vor dem Paint),
+// fehlendes ±2 rendern (async; Sprung auf eine ungerenderte Folie zeigt sie
+// kurz leer), danach ±1 fiten.
+async function ensureSlidesNear(slidesEl, W, H, h, onFilled) {
+  fitPendingSlidesNear(slidesEl, W, H, h);
+  await fillSlidesNear(slidesEl, h, 2, onFilled);
+  fitPendingSlidesNear(slidesEl, W, H, h);
+}
+/** Restliche Folien rendern + fiten, jeweils die der aktuellen Folie
+ *  (curH()) nächste zuerst; Yield pro Schritt (Seite bleibt bedienbar).
+ *  alive() = false → abbrechen (Remount: andere Sections im DOM). */
+async function lazySlidesInBackground(slidesEl, W, H, curH, alive, onFilled) {
+  const tops = _slideTops(slidesEl);
+  while (alive()) {
+    const h = curH();
+    let next = null;
+    let best = Infinity;
+    tops.forEach((top, i) => {
+      const d = Math.abs(i - h);
+      if (d >= best) return;
+      for (const leaf of _slideLeaves(top)) {
+        if (!slideIsFilled(leaf) || leaf.dataset.fitPending !== undefined) { next = leaf; best = d; return; }
+      }
+    });
+    if (!next) return;
+    if (!slideIsFilled(next)) {
+      await fillSlideSection(next);
+      if (onFilled) onFilled(next);
+    } else {
+      _fitIfPending(next, W, H);
     }
+    await yieldToMain();
   }
 }
 
@@ -1064,22 +1106,39 @@ async function renderSlideThumb(slide, thumbEl, themeClass) {
  * und in der Speaker-View nie angezeigt.
  */
 async function buildSlideSection(slide, footerText, slidePos) {
+  if (!(slide.children && slide.children.length > 0)) {
+    const section = buildSlideShell(slide, footerText, slidePos);
+    await fillSlideSection(section);
+    return section;
+  }
   // Vertikaler Stack (`--`-Unterfolien): Reveal-Nest <section>
   // <section>…</section>…</section>. Der Eltern-Section ist ein reiner
   // (inhaltloser) Container ohne Layout-Klasse — Reveal erkennt am
   // <section>-Kind automatisch den Stack; jede Unterfolie wird wie eine
   // normale Folie gebaut (eigene Transition/Notiz/Hintergrund).
+  const stack = document.createElement("section");
+  stack.className = "slides-stack";
+  for (let v = 0; v < slide.children.length; v++) {
+    // v = Unterfolien-Index (Parität zur slides-refmap-Iteration).
+    const pos = slidePos ? { ...slidePos, v } : null;
+    stack.appendChild(await buildSlideSection(slide.children[v], footerText, pos));
+    // Yield: großer Stack = eine Sync-Strecke pro Unterfolie (KaTeX) —
+    // ohne Yield bliebe der Editor im Editor-Preview-Build eingefroren.
+    await yieldToMain();
+  }
+  return stack;
+}
+
+/** Folien-Shell OHNE Inhalt (Lazy-Rendering, s. fillSlideSection): alle
+ *  Attribute (Layout, Footer, uid, Hintergrund, Transition) + Sprecher-
+ *  notiz — billig, kein renderMarkdown. Stacks: Container + Unterfolien-Shells. */
+function buildSlideShell(slide, footerText, slidePos) {
   if (slide.children && slide.children.length > 0) {
     const stack = document.createElement("section");
     stack.className = "slides-stack";
-    for (let v = 0; v < slide.children.length; v++) {
-      // v = Unterfolien-Index (Parität zur slides-refmap-Iteration).
-      const pos = slidePos ? { ...slidePos, v } : null;
-      stack.appendChild(await buildSlideSection(slide.children[v], footerText, pos));
-      // Yield: großer Stack = eine Sync-Strecke pro Unterfolie (KaTeX) —
-      // ohne Yield bliebe der Editor im Editor-Preview-Build eingefroren.
-      await yieldToMain();
-    }
+    slide.children.forEach((child, v) => {
+      stack.appendChild(buildSlideShell(child, footerText, slidePos ? { ...slidePos, v } : null));
+    });
     return stack;
   }
   const section = document.createElement("section");
@@ -1094,7 +1153,8 @@ async function buildSlideSection(slide, footerText, slidePos) {
   if (footerText) section.setAttribute("data-footer", footerText);
   if (slide.uid) section.setAttribute("data-slide-uid", slide.uid); // Live-Notizen (slide_uid)
   const pos = slidePos ? { ...slidePos, v: 0 } : null;
-  await renderSlideInto(slide, section, pos);
+  section.__aicSlide = slide; // Inhalt rendert fillSlideSection
+  section.__aicPos = pos;
   // Folien-Hintergrund (background: ![Titel](…)):
   // - Präsentation/Vorschau: Reveal's natives Hintergrund-System
   //   (data-background-image / data-background-iframe) → deckt den ganzen
@@ -1172,6 +1232,27 @@ async function buildSlideSection(slide, footerText, slidePos) {
     section.appendChild(aside);
   }
   return section;
+}
+
+/** Inhalt einer Blatt-Shell rendern (einmalig; parallele Aufrufe teilen
+ *  sich dasselbe Promise). renderSlideInto setzt innerHTML → die Shell-
+ *  Kinder (Print-Hintergrund, aside.notes) danach wieder anhängen —
+ *  gleiche Reihenfolge wie früher (Inhalt, Hintergrund, Notiz). */
+function fillSlideSection(section) {
+  if (!section.__aicSlide) return Promise.resolve();
+  if (!section.__aicFill) {
+    section.__aicFill = (async () => {
+      const keep = [...section.childNodes];
+      keep.forEach((n) => n.remove());
+      await renderSlideInto(section.__aicSlide, section, section.__aicPos);
+      keep.forEach((n) => section.appendChild(n));
+      section.__aicFilled = true;
+    })();
+  }
+  return section.__aicFill;
+}
+function slideIsFilled(leaf) {
+  return !leaf.__aicSlide || leaf.__aicFilled === true;
 }
 
 // transition-Werte, die reveal.css als Wrapper-Klasse kennt (s. reveal.css:
