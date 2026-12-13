@@ -201,7 +201,7 @@ SLIDES_MARKDOWN_MANUAL = MARKDOWN_MANUAL + """\
   JEDER Box eine [Caption] auf der @startbox:-Zeile (Name aus der Quelle, sonst kurz deskriptiv), z. B.
   @startbox:definition[Ableitung] {#box:ableitung}  →  Kopf „Definition N: Ableitung“.
 - Schrittweises Einblenden (sparsam einsetzen, max. ~3 Marker pro Folie), jeweils am Zeilenende (nach Bullet, Absatz oder $$…$$-Formel):
-  - {#fragment} → das Element erscheint bei der Präsentation erst mit einem extra Klick (z. B. schrittweises Aufbauen einer Argumentation).
+  - {#fragment} → das Element erscheint bei der Präsentation erst mit einem extra Klick (z. B. schrittweises Aufbauen einer Argumentation). Funktioniert am Zeilenende nach Bullets/Absätzen/Formeln, direkt hinter Bildern/Applets/Videos (auch ohne {#fig:…}, z. B. ![](bild.png){#fragment}) sowie in der Zeile nach Tabellen und Codeblöcken.
   - {#fragment:id} (z. B. {#fragment:schritt-1}) → alle Elemente mit derselben ID erscheinen GLEICHZEITIG (z. B. zwei Bullets oder ein Text mit einer Formel auf einen Klick).
   - {#Fragment} (Großbuchstabe, OHNE ID) → dieses Element UND alle folgenden Inhalte der Folie erscheinen erst mit einem einzigen Klick („Und jetzt der Rest“-Effekt). Achtung: eigene Fragments nach einem solchen Gate werden von ihm mit-eingeblendet.
   - Formelteile Schritt für Schritt (sparsam, max. 2–3 Teile pro Formel): \\fragment{term} direkt in der Formel ($$…$$ oder $…$) → der eingewickelte Teil erscheint erst mit einem extra Klick (z. B. Formel Term-für-Term erklären oder einen Underbrace in einem späteren Schritt ergänzen). \\fragment{id}{term} → alle Teile mit derselben ID erscheinen gleichzeitig.

@@ -1769,16 +1769,16 @@ async function renderMarkdown(text, targetElement, options = {}) {
           figures.push({ alt, src, label: a.label, num, frag: a.frag, height: a.height, zoom: a.zoom, aaid: a.aaid,
                          autoplay: a.autoplay, controls: a.controls, loop: a.loop, muted: a.muted });
           repl = `%%FIG_${figures.length - 1}%%`;
-        } else if (isAppletSrc(src) && !a.frag) {
-          appletFigures.push({ alt, src, zoom: a.zoom, height: a.height });
+        } else if (isAppletSrc(src)) {
+          appletFigures.push({ alt, src, zoom: a.zoom, height: a.height, frag: a.frag, aaid: a.aaid });
           repl = `%%APPLETFIG_${appletFigures.length - 1}%%`;
-        } else if (!isAppletSrc(src) && !a.frag && a.zoom === null &&
-                   (a.height !== null || alt.trim() !== '' || isVideoSrc(src))) {
+        } else if (!isAppletSrc(src) && a.zoom === null &&
+                   (a.height !== null || alt.trim() !== '' || isVideoSrc(src) || a.frag || a.aaid)) {
           // Bild mit Max-Höhe und/oder Caption (= Alt-Text, ohne Nummer).
           // Ohne Attribut UND ohne Alt-Text bleibt das Bild literal
           // (normales marked-<img>), wie bisher — Videos brauchen immer
           // einen Render-Pfad (<video>, kein <img>).
-          plainFigures.push({ alt, src, height: a.height,
+          plainFigures.push({ alt, src, height: a.height, frag: a.frag, aaid: a.aaid,
                               autoplay: a.autoplay, controls: a.controls, loop: a.loop, muted: a.muted });
           repl = `%%PLAINFIG_${plainFigures.length - 1}%%`;
         }
@@ -2639,7 +2639,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const figHtml = f.alt.trim()
       ? `<figure class="aicampus-figure">${iframeHtml}<figcaption>${renderCaptionRef(f.alt.trim(), captionCtx)}</figcaption></figure>`
       : iframeHtml;
-    html = html.replace(`%%APPLETFIG_${idx}%%`, figHtml.replace(/\$/g, '$$$$'));
+    html = html.replace(`%%APPLETFIG_${idx}%%`, _withFragAttrs(figHtml, f).replace(/\$/g, '$$$$'));
   });
 
   // 6a3. Restore unlabeled plain images — mit Max-Höhe ({.height=X}, s. 6a)
@@ -2658,7 +2658,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
         (f.alt.trim() ? `<figcaption>${renderCaptionRef(f.alt.trim(), captionCtx)}</figcaption>` : '') +
         `</figure>`
       : imgTag;
-    html = html.replace(`%%PLAINFIG_${idx}%%`, imgHtml.replace(/\$/g, '$$$$'));
+    html = html.replace(`%%PLAINFIG_${idx}%%`, _withFragAttrs(imgHtml, f).replace(/\$/g, '$$$$'));
   });
 
   // 6a4. Restore Subfigure-Komplexe (s. 1e0): EINE (gelabelt =) nummerierte
@@ -3320,6 +3320,16 @@ function _cleanupBlockArtifacts(root) {
     }
   };
   root.querySelectorAll('.markdown-preview').forEach(clean);
+}
+
+// Unlabelte Medien (6a2/6a3): {#fragment…}/{#aaid:…} als Attribute auf das
+// äußerste Element (<figure> bzw. <img>/<video>/<iframe>/Zoom-<span>) —
+// kein zusätzlicher Wrapper, das Layout bleibt wie ohne Fragment.
+function _withFragAttrs(html, f) {
+  let at = '';
+  if (f.frag) at += ` data-frag="${f.frag.type}"${f.frag.id ? ` data-frag-id="${f.frag.id}"` : ''}`;
+  if (f.aaid) at += ` data-id="${f.aaid}"`;
+  return at ? html.replace(/^<(\w+)/, (m) => m + at) : html;
 }
 
 // Fragment-Marker (Reveal) auflösen: {#fragment}, {#fragment:id} (ID-Gruppe),
