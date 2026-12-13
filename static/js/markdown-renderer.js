@@ -2457,7 +2457,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
       latexBlockHtml[idx] = rendered;
     }
   });
-  html = html.replace(/%%LATEX_BLOCK_(\d+)%%/g, (m, i) => latexBlockHtml[+i] ?? m);
+  // Einsetzen erst NACH DOMPurify (Schritt 10b) — s. dort.
 
   // 6. Restore inline LaTeX (inkl. in-Formel-Xrefs, s. _mathXrefsToLatex)
   //    Ein Regex-Durchlauf statt html.replace pro Formel (s. Schritt 5).
@@ -2465,8 +2465,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const mx = _mathXrefsToLatex(latex);
     return _injectMathRefKeys(renderLatexInline(mx.latex), mx.refs);
   });
-  // Callback-Replace: $ in KaTeX-HTML/Tip-JSON bleibt literal.
-  html = html.replace(/%%LATEX_INLINE_(\d+)%%/g, (m, i) => latexInlineHtml[+i] ?? m);
+  // Einsetzen erst NACH DOMPurify (Schritt 10b) — s. dort.
 
 
   // 6a. Restore numbered figures (.html-Medien als interaktives Iframe)
@@ -2877,6 +2876,28 @@ async function renderMarkdown(text, targetElement, options = {}) {
       return '<iframe sandbox="allow-scripts"' + attrs.replace(/\/\s*$/, '') + '>';
     });
   }
+
+  // 10b. KaTeX-HTML (Schritte 5/6) erst JETZT einsetzen: DOMPurify über das
+  //      KaTeX-DOM (zehntausende Knoten) war der teuerste Schritt langer
+  //      Kapitel. Sicher, weil KaTeX selbst escaped und _katexTrust nur
+  //      unsere Fragment-Klassen/internen Xref-hrefs erlaubt (Wrapper-
+  //      Attribute: Label/Frag/aaid per Regex, Zoom numerisch).
+  //      Text-Platzhalter → KaTeX-HTML; Platzhalter IN Tags (z. B. $…$ im
+  //      Alt-Text eines Bildes) → LaTeX-Quelltext (escaped), kein HTML im
+  //      Attribut (DOMPurify-Output: Attribute immer in "…", Text-< als &lt;).
+  //      Callback → $ bleibt literal; \$-Platzhalter wie Schritt 7 dekodieren.
+  const latexPh = /%%LATEX_(BLOCK|INLINE)_(\d+)%%/g;
+  html = html.replace(/<(?:[^>"]|"[^"]*")*>|%%LATEX_(BLOCK|INLINE)_(\d+)%%/g, (m, kind, i) => {
+    if (!kind) {
+      return m.includes('%%LATEX_') ? m.replace(latexPh, (ph, k, j) => {
+        const src = k === 'BLOCK' ? latexBlocks[+j] : latexInlines[+j];
+        const d = k === 'BLOCK' ? '$$' : '$';
+        return src == null ? ph : escapeHtml(d + src + d).split(escapedDollar).join('\\$');
+      }) : m;
+    }
+    const r = (kind === 'BLOCK' ? latexBlockHtml : latexInlineHtml)[+i];
+    return r == null ? m : r.split(escapedDollar).join('$');
+  });
 
   // 11. Render Mermaid diagrams.
   //     Gelabelte/beschriftete Blöcke (```mermaid {#code:label}[Caption], s. 1a):
