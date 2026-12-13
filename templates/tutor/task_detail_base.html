@@ -1102,14 +1102,25 @@
     av.onChange();
   });
 
-  // ─── Live-Update (MCP / anderer Tab): Aufgabe extern geändert → Reload ──
-  // Eigene Auto-Saves bleiben still: die neueste Version ist dann die
-  // gerade von diesem Tab gespeicherte (av.versionId). Bei Dirty-State
-  // (ungespeicherte Änderungen) nicht Reloaden → Toast.
+  // ─── Live-Update (MCP, LLM im Hintergrund, anderer Tab): externe Änderung
+  // still in die Felder übernehmen — wie ein Versions-Restore, ohne Reload.
+  // Danach speichert der Editor normal weiter (neue Version).
+  let serverSnap = null;  // zuletzt gesehener Server-Stand (JSON)
+  const fetchCurrent = async () => {
+    const res = await fetch(`/api/versions/task/${av.id}/current`, { credentials: "same-origin" });
+    return res.ok ? (await res.json()).snapshot : null;
+  };
+  if (av.id != null) fetchCurrent().then((s) => { if (s && serverSnap == null) serverSnap = JSON.stringify(s); }).catch(() => {});
   aicampusWatchContent(courseId, async (data) => {
-    if (data.entity_type !== "task" || Number(data.entity_id) !== Number(av.id)) return;
-    const force = !!data.embedded;  // Medium geändert, Task-Version unverändert
-    if (!force && av.versionId != null) {
+    if (av.id == null) return;
+    if (!data.resync && (data.entity_type !== "task" || Number(data.entity_id) !== Number(av.id))) return;
+    if (data.embedded) {  // eingebettetes Medium geändert (Cache-Bust: content-live) → Vorschauen neu
+      descEditor.refreshPreview();
+      if (solEditor) solEditor.refreshPreview();
+      return;
+    }
+    // Eigener Auto-Save: neueste Version = eigene Session-Version → nichts Neues
+    if (av.versionId != null) {
       try {
         const res = await fetch(`/api/versions/task/${av.id}`, { credentials: "same-origin" });
         if (res.ok) {
@@ -1118,11 +1129,28 @@
         }
       } catch { /* Fetch-Fehler → als externe Änderung behandeln */ }
     }
+    let snap = null;
+    try { snap = await fetchCurrent(); } catch { /* offline → nächstes Event */ }
+    if (!snap) return;
+    const json = JSON.stringify(snap);
+    if (av.versionId == null && json === serverSnap) return;
     if (av.dirty) {
-      showToast("Die Aufgabe wurde extern bearbeitet — bitte die Seite neu laden.", "info");
+      showToast("Die Aufgabe wurde extern bearbeitet — deine ungespeicherten Änderungen wurden beibehalten.", "info");
       return;
     }
-    location.reload();
+    // Anderer Typ (andere Template-Variante) oder neues, noch unbekanntes Applet → Reload
+    const appletUrl = (snap.applet_src || "").split("#")[0];
+    const appletSel = document.getElementById("applet-select");
+    if (snap.task_type !== PAGE_TYPE ||
+        (appletSel && appletUrl && ![...appletSel.options].some((o) => o.value === appletUrl))) {
+      location.reload();
+      return;
+    }
+    serverSnap = json;
+    applyPayload(snap);
+    av.reload(buildTaskBody());
+    savedTitle = String(taskTitleInput.value).trim() || savedTitle;
+    if (PAGE_TYPE === "workspace" && window._wsUI) window._wsUI.restoreReload();
   });
 </script>
 {% endblock %}

@@ -1763,6 +1763,7 @@ aicampusMountDeck();
 // Medium) wurde geändert — der Server schickt das nur an Decks, die es
 // verwenden → Refmap (Aufgaben-Boxen/Zitationen) neu laden + Remount erzwingen.
 aicampusWatchContent(courseId, async (data) => {
+  if (data.resync) data = { entity_type: "slide_deck", entity_id: DECK_ID };  // still: nur bei Änderung neu mounten
   if (data.entity_type !== "slide_deck" || data.entity_id !== DECK_ID) return;
   const viaRef = data.origin_type === "task" || data.origin_type === "reference";
   // widget: @task_mc:/@task_applet:-Widget betroffen → immer neu mounten

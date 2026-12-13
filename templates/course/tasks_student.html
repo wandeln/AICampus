@@ -610,7 +610,7 @@
   // ─── Live-Update (MCP): Aufgabe extern bearbeitet → Liste neu laden ──
   // Mit aktuellem Filter re-rendern (kein Page-Reload).
   aicampusWatchContent(courseId, (data) => {
-    if (data.entity_type !== "task" && data.entity_type !== "challenge") return;
+    if (!data.resync && data.entity_type !== "task" && data.entity_type !== "challenge") return;
     const f = currentFilters();
     loadData(f.text, f.type, f.status, true);
   });

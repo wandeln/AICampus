@@ -1587,8 +1587,8 @@ function qaInit() {
   // Live (SSE, content-live.js): Fragen/Antworten geändert → nachladen;
   // in einem anderen Tab/Gerät gelesen → Zeitpunkt neu holen
   if (window.aicampusWatchContent) aicampusWatchContent(courseId, async (data) => {
-    if (data.entity_type === 'script_question_seen') sqMarkSeen(true);
-    else if (data.entity_type === 'script_question' && !sqPolling) {
+    if (data.resync || data.entity_type === 'script_question_seen') sqMarkSeen(true);
+    if ((data.resync || data.entity_type === 'script_question') && !sqPolling) {
       sqPolling = true;
       try { await sqLoad(); } finally { sqPolling = false; }
     }

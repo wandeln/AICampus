@@ -1415,7 +1415,7 @@
   // Ungespeicherte Änderungen oder eine laufende LLM-Generierung nicht
   // unterbrechen — nur hinweisen.
   aicampusWatchContent(courseId, async (data) => {
-    if (data.entity_type !== "applet" || data.entity_id !== mediaId) return;
+    if (!data.resync && (data.entity_type !== "applet" || data.entity_id !== mediaId)) return;
     const res = await fetch(`/api/courses/${courseId}/media/${mediaId}/applet`, { credentials: "same-origin" });
     if (!res.ok) return;
     const d = await res.json();

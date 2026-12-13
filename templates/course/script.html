@@ -1705,6 +1705,22 @@
     sqBuildToc();
   }
 
+  // Resync (verpasste Events unbekannt): alle Kapitel abgleichen —
+  // geänderte/gelöschte, neue, Reihenfolge, Querverweise (alles still).
+  async function sqLiveResync() {
+    const container = document.getElementById('script-reading');
+    if (container.querySelector('[data-new]')) return; // Neukapitel in Arbeit
+    const refsChanged = await refreshCourseRefMapChanged();
+    const res = await fetch(`/api/courses/${courseId}/script-sections`, { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const sections = await res.json();
+    const cur = [...container.querySelectorAll('.script-chapter-card[data-section-id]')].map((c) => c.getAttribute('data-section-id'));
+    for (const id of cur) await sqLiveEditSection(id);
+    for (const s of sections) if (!cur.includes(String(s.id))) await sqLiveCreateSection(s.id);
+    await sqLiveReorderSections();
+    if (refsChanged) await sqRerenderCitations();
+  }
+
   // Quelle oder Aufgabe angelegt/geändert/gelöscht (UI, anderer Tab oder MCP):
   // Previews mit frischer Refmap neu rendern, damit @cite:/@task: sofort
   // auflöst (kein Reload). onlyId: nur dieses Kapitel (Live-Update).
@@ -1742,6 +1758,7 @@
 
   aicampusWatchContent(courseId, async (data) => {
     // Fragen (script_question*): behandelt content-qa.js (qaInit)
+    if (data.resync) { await sqLiveResync(); return; }
     if (data.entity_type !== 'script_section') return;
     if (data.origin_type === 'reorder') { await sqLiveReorderSections(); return; }
     // embedded: eingebettetes Element geändert (Server schickt das nur an

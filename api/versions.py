@@ -57,6 +57,19 @@ async def list_versions(
     return {"versions": version_service.list_versions(session, user, entity_type, entity_id)}
 
 
+@router.get("/versions/{entity_type}/{entity_id}/current")
+async def current_snapshot(
+    entity_type: str,
+    entity_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Aktueller Zustand (gleiche Felder wie ein Versions-Snapshot) — damit
+    ein offener Editor externe Änderungen still übernehmen kann."""
+    _entity_or_404(entity_type, entity_id)
+    return {"snapshot": version_service.current_snapshot(session, user, entity_type, entity_id)}
+
+
 # ─── Verwaltung ───────────────────────────────────────────────────
 # WICHTIG: /versions/{version_id}/restore MUSS vor der generischen
 # POST /versions/{entity_type}/{entity_id} registriert sein, sonst

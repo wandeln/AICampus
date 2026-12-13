@@ -1458,6 +1458,11 @@
   // (Cursor-Position verloren). Ungespeicherte Änderungen nicht
   // überschreiben — nur hinweisen; der Nutzer aktualisiert bewusst.
   aicampusWatchContent(courseId, async (data) => {
+    // Resync (verpasste Events unbekannt): Refmap prüfen + eigenes Deck wie ein normales Update
+    if (data.resync) {
+      if (await refreshCourseRefMapChanged()) renderPreview(contentGet(), true);
+      data = { entity_type: "slide_deck", entity_id: material.id };
+    }
     // Quelle oder Aufgabe angelegt/geändert (UI, anderer Tab oder MCP):
     // gecachte Refmap aktualisieren + Previews neu rendern, damit
     // @cite:/@task: sofort auflöst.

@@ -146,6 +146,17 @@
     // ─── Applet-Editor (nur PROF/Admin) ───
     const editor = document.getElementById("applet-editor");
     let selectApplet = async () => {};
+    let refreshEditor = async () => {};
+
+    // Live-Update: gewähltes Applet extern geändert (MCP, LLM, anderer Tab) →
+    // Vorschau neu (Cache-Bust) + Editor still aktualisieren
+    aicampusWatchContent(cid, (data) => {
+      const id = sel.selectedOptions[0] && sel.selectedOptions[0].dataset.id;
+      if (!data.resync && !(data.entity_type === "applet" && String(data.entity_id) === id)) return;
+      bust++;
+      renderPreview(true);
+      refreshEditor();
+    });
     if (editor) {
       const titleIn = document.getElementById("applet-title");
       const descIn = document.getElementById("applet-description");
@@ -220,6 +231,27 @@
         createdUrl = null;
         buildAV();  // Baseline = geladener Stand
         loading = false;
+      };
+      refreshEditor = async () => {
+        if (!mediaId || !appletAV) return;
+        const res = await fetch(`/api/courses/${cid}/media/${mediaId}/applet`, { credentials: "same-origin" });
+        if (!res.ok) return;
+        const d = await res.json();
+        const p = { title: d.title || "", media: d.media || "", llm_description: d.llm_description || "" };
+        const pj = JSON.stringify(p);
+        if (pj === JSON.stringify(appletAV.getBaseline()) || pj === JSON.stringify(payload())) return;  // eigener Stand
+        if (appletAV.dirty) {
+          showToast("Das Applet wurde extern bearbeitet — deine ungespeicherten Änderungen wurden beibehalten.", "info");
+          return;
+        }
+        loading = true;
+        titleIn.value = p.title;
+        descIn.value = p.llm_description;
+        codeCM.setValue(p.media);
+        loading = false;
+        appletAV.reload(payload());
+        const opt = sel.selectedOptions[0];
+        if (opt && opt.dataset.id === String(mediaId) && p.title.trim()) opt.textContent = p.title.trim();
       };
       const onEdit = () => { if (!loading && appletAV) appletAV.onChange(); };
       codeCM.on("change", onEdit);

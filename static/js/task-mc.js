@@ -356,6 +356,6 @@
   }
 
   // Live-Update (content-live.js): geänderte Aufgabe → beim nächsten Render neu laden
-  const invalidate = (id) => cache.delete(String(id));
+  const invalidate = (id) => (id == null ? cache.clear() : cache.delete(String(id)));  // ohne id: alle (resync)
   window.aicampusTaskMc = { hydrate, invalidate };
 })();

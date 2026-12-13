@@ -12,6 +12,11 @@
 //   aicampusWatchContent(courseId, (data) => {
 //     // data = { course_id, entity_type, entity_id }
 //   });
+//
+// Verpasste Events (Tab eingefroren, Verbindung weg) liefert der Server beim
+// Reconnect nach. Ist die Lücke unbekannt (Server-Neustart, zu lange weg),
+// kommt EIN Sammel-Event { entity_type: "*", resync: true } → der Handler
+// lädt seinen Inhalt komplett (still) neu.
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   const DEBOUNCE_MS = 700; // MCP-Edit-Serien → ein Refetch
@@ -53,6 +58,12 @@
     try {
       const es = window.aicampusStream();   // geteilter EventSource (base.html); in Iframes null
       if (!es) return;
+      es.addEventListener("resync", () => {
+        if (typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();
+        if (window.aicampusTaskMc) window.aicampusTaskMc.invalidate();
+        if (window.aicampusTaskApplet) window.aicampusTaskApplet.invalidate();
+        schedule(h, { event: "content_updated", course_id: courseId, entity_type: "*", entity_id: null, resync: true });
+      });
       es.addEventListener("message", (e) => {
         let data;
         try {

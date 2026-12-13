@@ -974,7 +974,7 @@
   // (Filter/Sortierung bleiben erhalten; übersprungen, solange der
   //  Edit-Dialog offen ist)
   aicampusWatchContent(courseId, (data) => {
-    if (data.entity_type !== "media" && data.entity_type !== "applet") return;
+    if (!data.resync && data.entity_type !== "media" && data.entity_type !== "applet") return;
     if (editingId != null) return;
     if (locallyRemoved.has(data.entity_id)) return; // eigener Delete-Push
     loadMedia();

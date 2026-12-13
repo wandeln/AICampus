@@ -483,6 +483,14 @@
         if (baselinePayload != null) setBaseline(baselinePayload);
         refreshVersions();
       },
+      // Externe Änderung still in den Editor übernommen (Live-Update):
+      // neue Baseline, nächstes Auto-Save legt eine NEUE Version an
+      // (wie nach einem Seiten-Reload).
+      reload(baselinePayload) {
+        versionId = null;
+        setBaseline(baselinePayload);
+        refreshVersions();
+      },
       refreshVersions,
       restoreVersion,
       deleteVersion,

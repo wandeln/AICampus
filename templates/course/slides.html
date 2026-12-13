@@ -458,6 +458,7 @@
     if (res.ok) location.reload();
   }
   aicampusWatchContent(courseId, (data) => {
+    if (data.resync) { slLiveResync(); return; }
     if (data.entity_type !== "slide_deck") return;
     if (data.origin_type === "reorder") { slLiveReorderDecks(); return; }
     if (data.embedded) {
@@ -471,6 +472,17 @@
     }
     slLiveDeckUpdate(data.entity_id);
   });
+  // Resync (verpasste Events unbekannt): neue/entfernte Decks → Reload,
+  // sonst Reihenfolge abgleichen + alle Kacheln still neu mounten.
+  async function slLiveResync() {
+    const res = await fetch(`/api/courses/${courseId}/materials`, { credentials: "same-origin" });
+    if (!res.ok) return;
+    const want = (await res.json()).filter((d) => d.material_type === "slides").map((d) => String(d.id)).sort().join();
+    const cur = [...document.querySelectorAll("#deck-grid > [data-deck-id]")].map((t) => t.dataset.deckId).sort().join();
+    if (want !== cur) { location.reload(); return; }
+    await slLiveReorderDecks();
+    for (const deckId of deckStates.keys()) slRemountDeck(deckId, false);
+  }
   // Decks per MCP umsortiert → Kacheln still umhängen (Reihenfolge vom Server),
   // Refmap neu laden und Kacheln neu mounten (S-Nummern hängen an der Reihenfolge).
   async function slLiveReorderDecks() {

@@ -39,10 +39,38 @@
       if (window.self !== window.top) return null;
       {% if not current_user %}return null;   // Gäste/nicht eingeloggt: Stream ist login-pflichtig
       {% endif %}if (window._aicampusEs === undefined) {
-        try { window._aicampusEs = new EventSource("/api/notifications/stream"); } catch { window._aicampusEs = null; }
+        try { window._aicampusEs = aicampusOpenStream(); } catch { window._aicampusEs = null; }
       }
       return window._aicampusEs;
     };
+    // Stabiler Wrapper um den EventSource: Listener bleiben erhalten, auch wenn die
+    // Verbindung neu aufgebaut wird. Mobile Browser frieren Hintergrund-Tabs ein → die
+    // Verbindung reißt ab; EventSource verbindet sich selbst neu (Header Last-Event-ID →
+    // Server liefert verpasste Events nach). Ist er endgültig zu (z. B. 502 beim
+    // Container-Neustart), bauen wir ihn bei sichtbarem Tab neu auf (?last_event_id=).
+    // Events: "message" (Payload), "resync" (Lücke unbekannt → Inhalte neu laden).
+    function aicampusOpenStream() {
+      const target = new EventTarget();
+      let es = null, lastId = "", closed = false;
+      const fwd = (e) => {
+        if (e.lastEventId) lastId = e.lastEventId;
+        if (e.type !== "hello") target.dispatchEvent(new MessageEvent(e.type, { data: e.data, lastEventId: e.lastEventId }));
+      };
+      const open = () => {
+        es = new EventSource("/api/notifications/stream" + (lastId ? "?last_event_id=" + encodeURIComponent(lastId) : ""));
+        for (const t of ["message", "hello", "resync"]) es.addEventListener(t, fwd);
+      };
+      const revive = () => { if (!closed && !document.hidden && es.readyState === EventSource.CLOSED) open(); };
+      document.addEventListener("visibilitychange", revive);
+      window.addEventListener("pageshow", revive);
+      setInterval(revive, 15000);
+      open();
+      return {
+        addEventListener: (t, f) => target.addEventListener(t, f),
+        get readyState() { return es.readyState; },
+        close() { closed = true; es.close(); },
+      };
+    }
     {% if current_user %}
     // Session abgelaufen: Die API antwortet fetch-Requests mit 401 (statt 302 → Login-HTML).
     // Zentral für ALLE Poller: einmalig Stream schließen und zum Login — die Seite wird
@@ -622,13 +650,13 @@
           notifEs = aicampusStream();
           if (notifEs) notifEs.addEventListener("message", (e) => {
             if (document.hidden) return;
+            let p = null;
+            try { p = JSON.parse(e.data); } catch { /* ungültig → trotzdem laden */ }
+            if (p && p.event === "content_updated") return;  // Inhalts-Live-Update (content-live.js), keine Glocke
             fetchNotifications();
             // DM-Panel (dm-panel.js) bekommt dieselben Events: dm_message
             // = neue Direktnachricht (Panel/Badge sofort aktualisieren).
-            try {
-              const p = JSON.parse(e.data);
-              if (p && p.event && window.dmOnSseEvent) window.dmOnSseEvent(p);
-            } catch { /* Notification-Payload ohne event — kein Hook nötig */ }
+            if (p && p.event && window.dmOnSseEvent) window.dmOnSseEvent(p);
           });
         } catch { /* EventSource unsupported → reines Polling */ }
       }

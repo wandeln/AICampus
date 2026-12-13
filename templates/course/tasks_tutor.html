@@ -745,7 +745,7 @@
   // (übersprungen, solange ein Modal offen ist).
   aicampusWatchContent(courseId, (data) => {
     if (data.entity_type === "challenge") { loadChallenges(); return; }
-    if (data.entity_type !== "task") return;
+    if (data.entity_type !== "task" && !data.resync) return;
     // Sichtbarkeits-Änderung: quiet (Zeile + Badges), auch im eigenen Tab
     // — die lokale Update ist idempotent.
     if (data.origin_type === "visibility") { updateTaskRowVisibility(data.entity_id); return; }

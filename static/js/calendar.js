@@ -698,7 +698,7 @@
     if (window.aicampusWatchContent) {
       const ids = new Set([opts.courseId, ...opts.courses.map((c) => c.id)].filter(Boolean));
       ids.forEach((cid) => window.aicampusWatchContent(cid, (d) => {
-        if (d.entity_type !== 'calendar') return;
+        if (d.entity_type !== 'calendar' && !d.resync) return;
         if (opts.courseId && cid !== opts.courseId && !st.overlay) return;
         load();
       }));

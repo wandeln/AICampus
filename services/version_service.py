@@ -750,6 +750,12 @@ def _capture_task_files(session: Session, v: ContentVersion) -> None:
 
 
 # ─── Operationen ──────────────────────────────────────────────────
+def current_snapshot(session: Session, user: User, entity_type: str, entity_id: int) -> dict:
+    """Aktueller Element-Zustand als Snapshot (Live-Update im Editor)."""
+    _, entity = _load_entity_checked(session, user, entity_type, entity_id)
+    return _current_snapshot(entity_type, entity)
+
+
 def list_versions(session: Session, user: User, entity_type: str, entity_id: int) -> list[dict]:
     _load_entity_checked(session, user, entity_type, entity_id)  # nur Berechtigungs-Check
     rows = session.exec(

@@ -12,10 +12,13 @@ darf den Hauptpfad (Forum-Post, Antwort, Grading) niemals brechen.
 """
 
 import asyncio
+import itertools
 import json
 import logging
 import re
 import threading
+import time
+from collections import deque
 from typing import Any, Iterable, Optional
 
 from sqlmodel import Session, select
@@ -30,6 +33,20 @@ logger = logging.getLogger(__name__)
 
 # user_id → aktive Queues (je offene SSE-Verbindung)
 _queues: dict[int, set[asyncio.Queue]] = {}
+
+# Replay-Puffer: Mobile Browser frieren Hintergrund-Tabs ein, die SSE-
+# Verbindung reißt ab. Beim Reconnect schickt EventSource die zuletzt
+# gesehene ID (Last-Event-ID) → verpasste Events werden nachgeliefert.
+# IDs = "{boot}-{seq}" (boot: Prozess-Start → nach Neustart unbekannte
+# Lücke → "resync"). Pro User die letzten Events (Anzahl + Alter begrenzt).
+_BOOT = str(int(time.time()))
+_REPLAY_MAX = 300
+_REPLAY_SECONDS = 3600
+_seq = itertools.count(1)
+_last_seq = 0
+_replay: dict[int, deque] = {}       # user_id → deque[(seq, ts, payload)]
+_replay_lost: dict[int, int] = {}    # user_id → höchste verworfene seq
+_replay_lock = threading.Lock()
 
 
 # ─── Live-Registry (SSE-Stream /api/notifications/stream) ───────────
@@ -51,10 +68,47 @@ def unsubscribe(user_id: int, q: asyncio.Queue) -> None:
             _queues.pop(user_id, None)
 
 
+def event_id(seq: int) -> str:
+    return f"{_BOOT}-{seq}"
+
+
+def current_event_id() -> str:
+    return event_id(_last_seq)
+
+
+def _prune(user_id: int, buf: deque, now: float) -> None:
+    while buf and (len(buf) > _REPLAY_MAX or buf[0][1] < now - _REPLAY_SECONDS):
+        _replay_lost[user_id] = buf.popleft()[0]
+
+
+def replay_since(user_id: int, last_event_id: str) -> Optional[list[tuple[int, dict]]]:
+    """Verpasste Events seit last_event_id → [(seq, payload)];
+    None = Lücke nicht abgedeckt (Neustart/zu alt) → Client muss resyncen."""
+    boot, _, seq = (last_event_id or "").partition("-")
+    if boot != _BOOT or not seq.isdigit():
+        return None
+    since = int(seq)
+    with _replay_lock:
+        buf = _replay.get(user_id)
+        if buf:
+            _prune(user_id, buf, time.time())
+        if _replay_lost.get(user_id, 0) > since:
+            return None
+        return [(s, p) for s, _, p in (buf or ()) if s > since]
+
+
 def _push(user_id: int, payload: dict[str, Any]) -> None:
+    global _last_seq
+    now = time.time()
+    with _replay_lock:
+        seq = next(_seq)
+        _last_seq = seq
+        buf = _replay.setdefault(user_id, deque())
+        buf.append((seq, now, payload))
+        _prune(user_id, buf, now)
     for q in list(_queues.get(user_id, ())):
         try:
-            q.put_nowait(payload)
+            q.put_nowait((seq, payload))
         except asyncio.QueueFull:
             logger.warning("[Notifications] Queue voll (User %s) — Event verworfen.", user_id)
 

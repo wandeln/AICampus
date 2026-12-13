@@ -34,7 +34,7 @@
     cache.set(id, { at: Date.now(), promise });
     return promise;
   }
-  const invalidate = (id) => cache.delete(String(id));
+  const invalidate = (id) => (id == null ? cache.clear() : cache.delete(String(id)));  // ohne id: alle (resync)
   const POLL = 5000;
   const liveStates = new Map();  // taskId → {live, group, stats} (überlebt Neuaufbau)
   const refit = (w) => window.aicampusRefitSlideOf && w.isConnected && window.aicampusRefitSlideOf(w);

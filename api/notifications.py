@@ -17,7 +17,7 @@ import json
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import update
 from sqlmodel import Field, Session, SQLModel, func, select
@@ -81,6 +81,8 @@ async def list_notifications(
 
 @router.get("/stream")
 async def notification_stream(
+    request: Request,
+    last_event_id: str = "",
     user: User = Depends(get_current_user),
 ):
     """SSE-Livestream der Glocke (M2): ein Event pro neuer Benachrichtigung.
@@ -90,15 +92,32 @@ async def notification_stream(
     Alle 30 s ohne Event ein Keep-Alive-Kommentar, damit Proxys/Connections
     nicht aufgegeben werden. Bei Disconnect bricht FastAPI den Generator ab
     (GeneratorExit) → finally registriert die Queue wieder ab.
+
+    Reconnect (Header Last-Event-ID bzw. ?last_event_id=): verpasste Events
+    aus dem Replay-Puffer nachliefern; Lücke unbekannt → Event "resync"
+    (Seiten laden ihren Inhalt komplett still neu).
     """
     q = notifications.subscribe(user.id)
+    last = request.headers.get("last-event-id") or last_event_id
+    replay = notifications.replay_since(user.id, last) if last else []
 
     async def gen():
         try:
+            sent = 0
+            if replay is None:
+                yield f"id: {notifications.current_event_id()}\nevent: resync\ndata: {{}}\n\n"
+            else:
+                for seq, payload in replay:
+                    sent = seq
+                    yield f"id: {notifications.event_id(seq)}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                if not last:  # Start-ID, damit ein späterer Reconnect nachliefern kann
+                    yield f"id: {notifications.current_event_id()}\nevent: hello\ndata: {{}}\n\n"
             while True:
                 try:
-                    payload = await asyncio.wait_for(q.get(), timeout=30)
-                    yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                    seq, payload = await asyncio.wait_for(q.get(), timeout=30)
+                    if seq <= sent:
+                        continue  # schon per Replay geschickt
+                    yield f"id: {notifications.event_id(seq)}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
                 except asyncio.TimeoutError:
                     yield ": ping\n\n"
         finally:

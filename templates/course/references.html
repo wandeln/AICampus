@@ -572,7 +572,7 @@
   // ─── Live-Update (MCP): Quelle extern bearbeitet/angelegt → neu laden ──
   // (Such-State bleibt erhalten; offenes Edit-Modal wird nicht berührt)
   aicampusWatchContent(courseId, (data) => {
-    if (data.entity_type !== "reference") return;
+    if (!data.resync && data.entity_type !== "reference") return;
     loadRefs();
   });
 })();

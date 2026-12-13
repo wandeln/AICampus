@@ -131,7 +131,7 @@
       const tid = document.getElementById('course-info')?.dataset.teaserId;
       const mediaChanged = !!tid && ['applet', 'image', 'media'].includes(data.entity_type)
         && String(data.entity_id) === tid;
-      if (data.entity_type !== 'course' && !mediaChanged) return;
+      if (!data.resync && data.entity_type !== 'course' && !mediaChanged) return;
       try {
         const res = await fetch(location.pathname, { credentials: 'same-origin' });
         if (!res.ok) return;
@@ -467,7 +467,7 @@
   }
 
   load();
-  aicampusWatchContent(courseId, (data) => { if (data.entity_type === 'course_files') load(); });
+  aicampusWatchContent(courseId, (data) => { if (data.resync || data.entity_type === 'course_files') load(); });
 })();
 </script>
 <script>
