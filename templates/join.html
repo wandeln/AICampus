@@ -51,13 +51,10 @@
         Willkommen in <span class="text-blue-600">{{ course.name }}</span>!
       </h2>
       {% if course.short_info %}
-      <p class="text-gray-500 mb-2">{{ course.short_info }}</p>
-      {% endif %}
-      {% if course.description %}
-      <p class="text-gray-500 mb-6">{{ course.description }}</p>
+      <p class="text-gray-500 mb-6">{{ course.short_info }}</p>
       {% endif %}
       <div class="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 mb-6 text-sm">
-        ✅ Du bist dem Kurs als <strong>Student</strong> beigetreten.
+        ✅ Du bist dem Kurs als <strong>{{ join_role or 'Student' }}</strong> beigetreten.
       </div>
       <a href="/courses/{{ course.id }}"
          class="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition text-sm font-medium">

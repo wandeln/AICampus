@@ -1114,6 +1114,7 @@ class CourseInviteBase(SQLModel):
     expires_at: Optional[datetime] = None  # NULL = kein Ablauf
     max_uses: Optional[int] = None  # NULL = unbegrenzt
     used_count: int = Field(default=0)
+    role: CourseRole = Field(default=CourseRole.STUDENT)  # Rolle, mit der man beitritt
 
 
 class CourseInvite(CourseInviteBase, table=True):

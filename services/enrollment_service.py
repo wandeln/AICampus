@@ -73,9 +73,11 @@ def can_preview(session: Session, user: User, course: Course) -> bool:
     return can_enroll(course) or departure(session, user.id, course.id) is not None
 
 
-def enroll(session: Session, user: User, course: Course, *, via_invite: bool = False) -> UserCourse:
-    """Als STUDENT beitreten. Einladungslinks umgehen Freigabe + Kapazität,
-    Ehemalige (Austritts-Eintrag) ebenfalls. Archivierte Kurse: nie."""
+def enroll(session: Session, user: User, course: Course, *, via_invite: bool = False,
+           role: CourseRole = CourseRole.STUDENT) -> UserCourse:
+    """Beitreten (default STUDENT; andere Rollen nur per Einladungslink).
+    Einladungslinks umgehen Freigabe + Kapazität, Ehemalige (Austritts-Eintrag)
+    ebenfalls. Archivierte Kurse: nie."""
     existing = membership(session, user.id, course.id)
     if existing:
         return existing
@@ -90,7 +92,7 @@ def enroll(session: Session, user: User, course: Course, *, via_invite: bool = F
         raise HTTPException(403, "Dieser Kurs ist nicht für den Beitritt freigegeben.")
 
     m = UserCourse(
-        user_id=user.id, course_id=course.id, role_in_course=CourseRole.STUDENT,
+        user_id=user.id, course_id=course.id, role_in_course=role if via_invite else CourseRole.STUDENT,
         annotation=dep.annotation if dep else None,
     )
     session.add(m)

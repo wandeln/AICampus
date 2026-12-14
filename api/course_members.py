@@ -477,7 +477,8 @@ async def create_invite(
     Request:
         {
             "expires_days": 7,        // Gültigkeitsdauer in Tagen (default: 7)
-            "max_uses": 10           // Max. Nutzungen (optional, null = unbegrenzt)
+            "max_uses": 10,          // Max. Nutzungen (optional, null = unbegrenzt)
+            "role": "STUDENT"        // Beitritts-Rolle: STUDENT (default) / TUTOR / PROF
         }
     """
     user, _, _ = auth_result
@@ -488,6 +489,10 @@ async def create_invite(
     body = await request.json()
     expires_days = body.get("expires_days", 7)
     max_uses = body.get("max_uses", None)
+    try:
+        role = CourseRole(body.get("role") or "STUDENT")
+    except ValueError:
+        raise HTTPException(400, "Ungültige Rolle.")
 
     token = secrets.token_urlsafe(20)
     expires_at = (
@@ -501,6 +506,7 @@ async def create_invite(
         token=token,
         expires_at=expires_at,
         max_uses=max_uses,
+        role=role,
         created_by=user.id,
     )
     session.add(invite)
@@ -515,6 +521,7 @@ async def create_invite(
             "expires_at": utc_iso(invite.expires_at),
             "max_uses": invite.max_uses,
             "used_count": invite.used_count,
+            "role": invite.role.value,
             "created_at": utc_iso(invite.created_at),
         },
     }
@@ -540,6 +547,7 @@ async def list_invites(
             "expires_at": utc_iso(inv.expires_at),
             "max_uses": inv.max_uses,
             "used_count": inv.used_count,
+            "role": inv.role.value,
             "created_at": utc_iso(inv.created_at),
             "is_expired": inv.expires_at is not None and inv.expires_at < datetime.now(),
             "is_used_up": inv.max_uses is not None and inv.used_count >= inv.max_uses,

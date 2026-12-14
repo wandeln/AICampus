@@ -126,6 +126,9 @@ def migrate_schema():
     nachgezogen und obsolete Spalten entfernt (SQLite + PostgreSQL).
     """
     column_migrations = {
+        "course_invites": {
+            "role": "VARCHAR(7) NOT NULL DEFAULT 'STUDENT'",  # Beitritts-Rolle des Links
+        },
         "users": {
             "avatar": "VARCHAR",  # relatives Pfad des Profilbilds (avatars/<uuid>.<ext>)
             "deleted_at": "DATETIME",  # Soft Delete (null = aktiv)

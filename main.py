@@ -2777,7 +2777,10 @@ async def join_page(
         .where(UserCourse.course_id == invite.course_id)
     ).first()
 
-    if existing:
+    # Bestehende Mitglieder: Link darf nur hochstufen (Student → Tutor → Prof), nie herabstufen
+    rank = {CourseRole.STUDENT: 0, CourseRole.TUTOR: 1, CourseRole.PROF: 2}
+    upgrade = existing is not None and rank[invite.role] > rank[existing.role_in_course]
+    if existing and not upgrade:
         return templates.TemplateResponse(
             "join.html",
             {
@@ -2797,19 +2800,25 @@ async def join_page(
             },
         )
 
-    # Student dem Kurs hinzufügen (Link umgeht Freigabe + Kapazität, nicht die Archivierung)
-    enrollment_service.enroll(session, user, course, via_invite=True)
+    if upgrade:
+        existing.role_in_course = invite.role
+        session.add(existing)
+    else:
+        # Dem Kurs mit der Link-Rolle hinzufügen (Link umgeht Freigabe + Kapazität, nicht die Archivierung)
+        enrollment_service.enroll(session, user, course, via_invite=True, role=invite.role)
 
     invite.used_count += 1
     session.add(invite)
     session.commit()
+    if upgrade:
+        enrollment_service._sync_mcp(session, user_id)
 
     return templates.TemplateResponse(
         "join.html",
         {
             "request": request,
             "page_title": f"Kurs beitreten — {course.name}",
-            "current_user": _user_ctx(user, "STUDENT"),
+            "current_user": _user_ctx(user, invite.role.value),
             "courses": _get_user_courses(user, session),
             "selected_course_id": invite.course_id,
             "course": {
@@ -2817,8 +2826,10 @@ async def join_page(
                 "name": course.name,
                 "description": course.description,
                 "short_info": course.short_info,
+                "teaser": teaser,
             },
             "already_member": False,
+            "join_role": {"STUDENT": "Student", "TUTOR": "Tutor", "PROF": "Prof"}[invite.role.value],
         },
     )
 
