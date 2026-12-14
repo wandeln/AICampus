@@ -1803,3 +1803,10 @@ a.aicampus-xref {
 .badge-modal .badge-feedback { text-align:left; font-size:0.85rem; max-height:60vh; overflow:auto; margin-top:0; padding:0.6rem 0.8rem; background:#f9fafb; border:1px solid #e5e7eb; border-radius:0.75rem; }
 .badge-modal:not(.badge-fb-view) .badge-feedback, .badge-modal.badge-fb-view > :is(.badge-emoji, .badge-message, .badge-sub, .badge-tier-wrap) { display:none; }
 .badge-modal .badge-actions { display:flex; align-items:center; justify-content:center; gap:0.75rem; flex-wrap:wrap; margin-top:0.25rem; }
+
+/* Applet maximiert (Top-Layer-Popover, markdown-renderer.js): Seite dahinter
+   sperren — sonst bleibt ihre Scrollbar sichtbar und Scroll-Gesten am Rand
+   des Applets werden zur Seite durchgereicht. Per :has() hebt sich die
+   Sperre auch auf, wenn das Iframe unterwegs entfernt wird. */
+html:has(iframe.aicampus-applet:popover-open),
+html:has(iframe.aicampus-applet:popover-open) body { overflow: hidden !important; }
