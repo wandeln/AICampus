@@ -151,8 +151,9 @@ async def authenticate_user(
     muss sich danach immer per LDAP anmelden).
     """
     # 1. User aus DB laden
-    statement = select(User).where(User.username == username)
-    user = session.exec(statement).first()
+    # exakt, sonst case-insensitiv (LDAP-Bind ignoriert Groß/klein → sonst Duplikat-Accounts)
+    from services.username_service import find_user_by_username
+    user = find_user_by_username(session, username)
 
     if not user:
         if use_ldap:

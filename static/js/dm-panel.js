@@ -376,7 +376,7 @@
     el.className = "dm-message relative flex gap-3 group";
     el.dataset.msgId = m.id;
     // Avatar/Name → Profil (wie im Forum). "unknown" = gelöschter Nutzer.
-    const profile = m.username && m.username !== "unknown" ? `/u/${m.username}` : null;
+    const profile = m.username && m.username !== "unknown" ? `/u/${encodeURIComponent(m.username)}` : null;
     const avatar = profile
       ? `<a href="${profile}" title="Profil von ${escHtml(m.name)}" class="block shrink-0 mt-0.5 hover:opacity-80 transition">${dmAvatarHtml(m, "w-9 h-9 rounded-full")}</a>`
       : dmAvatarHtml(m, "w-9 h-9 rounded-full shrink-0 mt-0.5");

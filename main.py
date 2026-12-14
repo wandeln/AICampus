@@ -34,7 +34,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import TemplateNotFound
 from markupsafe import Markup
-from sqlmodel import Session, func, select
+from sqlmodel import Session, select
 
 from config import BASE_DIR, LLM_TIMEOUT, PREVIEW_BASE_DOMAIN, PUBLIC_DOMAIN, VAPID_PUBLIC_KEY, push_enabled
 from database.base import create_db_and_tables, engine, get_session, migrate_schema
@@ -66,7 +66,7 @@ from database.models import (
 )
 from services.auth_service import can_create_courses, get_current_user, get_optional_user, hash_password, require_course_access
 from services.grading_service import max_grading_seconds
-from services import analytics, media_service, import_service, preview_proxy, timeutil, notifications
+from services import analytics, media_service, import_service, preview_proxy, timeutil, notifications, username_service
 from services.media_service import sync_media_usages
 from services.task_release import solution_released
 from services.mc_service import (
@@ -1084,7 +1084,7 @@ async def user_profile_page(
     Ohne Login erreichbar (Gäste inkl.). Gelöschte (anonymisierte) User
     liefert der Soft-Delete-Read-Filter nicht mehr → 404.
     """
-    user = session.exec(select(User).where(User.username == username)).first()
+    user = username_service.find_user_by_username(session, username)
     if not user:
         raise HTTPException(404, "User nicht gefunden.")
 
@@ -1481,11 +1481,11 @@ async def signup_submit(
             request, "Bitte eine gültige E-Mail-Adresse angeben.",
             next_url, username, name, email)
 
+    if err := username_service.username_error(username):
+        return await _render_signup_error(request, err, next_url, username, name, email)
+
     # Username-Prüfung (case-insensitive, damit z. B. 'Max' und 'max' nicht kollidieren)
-    existing = session.exec(
-        select(User).where(func.lower(User.username) == username.lower())
-    ).first()
-    if existing:
+    if username_service.username_taken(session, username):
         return await _render_signup_error(
             request, f"Username '{username}' ist bereits vergeben.",
             next_url, username, name, email)

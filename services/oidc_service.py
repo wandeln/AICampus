@@ -11,7 +11,6 @@ neue Nutzer werden mit freiem Username angelegt (nie Auto-Linking per Name).
 import base64
 import hashlib
 import logging
-import re
 import secrets
 import time
 from typing import Optional
@@ -159,9 +158,10 @@ def _affiliations(claims: dict) -> set[str]:
 
 
 def _free_username(session: Session, base: str) -> str:
-    base = re.sub(r"[^a-zA-Z0-9._-]", "", base)[:90] or "user"
+    from services.username_service import sanitize_username, username_taken
+    base = sanitize_username(base)
     name, i = base, 2
-    while session.exec(select(User.id).where(User.username == name)).first():
+    while username_taken(session, name):
         name, i = f"{base}-{i}", i + 1
     return name
 

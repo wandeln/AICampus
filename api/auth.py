@@ -7,7 +7,7 @@ Auth-Endpoints: Login, Logout, Session-Status.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlmodel import Session, select
+from sqlmodel import Session
 import logging
 
 from database.base import get_session
@@ -127,10 +127,10 @@ async def register(
     Bei LDAP: Nur Username, Email, Name, Role speichern (kein Password).
     """
     # Prüfen, ob Username schon existiert
-    existing = session.exec(
-        select(User).where(User.username == data.username)
-    ).first()
-    if existing:
+    from services.username_service import username_error, username_taken
+    if err := username_error(data.username):
+        raise HTTPException(400, err)
+    if username_taken(session, data.username):
         raise HTTPException(400, f"Username '{data.username}' existiert bereits.")
     
     pw_hash = hash_password(data.plain_password)

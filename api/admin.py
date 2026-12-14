@@ -223,10 +223,10 @@ async def create_user(
         raise HTTPException(400, "Username, Email und Name erforderlich.")
     
     # Exists-Check
-    existing = session.exec(
-        select(User).where(User.username == username)
-    ).first()
-    if existing:
+    from services.username_service import username_error, username_taken
+    if err := username_error(username):
+        raise HTTPException(400, err)
+    if username_taken(session, username):
         raise HTTPException(400, f"Username '{username}' existiert bereits.")
     
     pw_hash = hash_password(password) if password else None

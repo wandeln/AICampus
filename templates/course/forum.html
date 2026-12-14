@@ -273,7 +273,7 @@
     // Klick auf Name/Profilbild → öffentlicher Steckbrief (neu, der
     // Kanal-Verlauf bleibt offen).
     return m.username && m.username !== 'unknown'
-      ? `<a href="/u/${m.username}" target="_blank" class="shrink-0 hover:opacity-80 transition" title="Steckbrief von ${escapeHtml(m.name)}">${innerHtml}</a>`
+      ? `<a href="/u/${encodeURIComponent(m.username)}" target="_blank" class="shrink-0 hover:opacity-80 transition" title="Steckbrief von ${escapeHtml(m.name)}">${innerHtml}</a>`
       : innerHtml;
   }
 
