@@ -112,6 +112,8 @@ def apply_course_settings(session: Session, course: Course, fields: dict) -> Non
     session.add(course)
     session.commit()
     session.refresh(course)
+    if "description" in fields or "teaser_media_id" in fields:
+        media_service.sync_media_usages(session, course.id)  # type: ignore[arg-type]
 
 
 def update_course_settings(

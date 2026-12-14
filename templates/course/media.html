@@ -361,6 +361,7 @@
       if (u.task_id) return `/courses/${courseId}/tasks/${u.task_id}`;
       if (u.section_id) return `/courses/${courseId}/script#chapter-${u.section_id}`; // direkt zum Kapitel im Skript
       if (u.material_id) return `/courses/${courseId}/slides`;
+      if (u.location.startsWith('Kurs-')) return `/courses/${courseId}/settings`; // Beschreibung / Teaser
       return null;
     };
     const dupLocs = m.duplicate_in || [];

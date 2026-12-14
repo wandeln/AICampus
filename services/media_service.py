@@ -23,6 +23,7 @@ from sqlmodel import Session, func, select
 from config import AVATAR_DIR, DEFAULT_AVATAR_URL, MEDIA_DIR
 from database.models import (
     AvatarHistoryEntry,
+    Course,
     CourseMaterial,
     CourseMedia,
     MaterialType,
@@ -609,6 +610,15 @@ def _scan_references(session: Session, course_id: int) -> dict[str, list[RefEntr
         for fname in pattern.findall(s.content or ""):
             add(fname, None, None, f"Skript: {s.title}")
 
+    # Kurs-Einstellungen: Beschreibung (Markdown) + Teaser-Medium
+    course = session.get(Course, course_id)
+    if course:
+        for fname in pattern.findall(course.description or ""):
+            add(fname, None, None, "Kurs-Beschreibung")
+        teaser = session.get(CourseMedia, course.teaser_media_id) if course.teaser_media_id else None
+        if teaser:
+            add(teaser.file_path.rsplit("/", 1)[-1], None, None, "Kurs-Teaser")
+
     return {fname: list(bucket.values()) for fname, bucket in refs.items()}
 
 
@@ -673,6 +683,13 @@ def reference_map_by_entity(session: Session, course_id: int) -> dict[str, dict[
         if s.content:
             for fname in pattern.findall(s.content):
                 add(fname, "script_section", s.id)
+    course = session.get(Course, course_id)
+    if course:
+        for fname in pattern.findall(course.description or ""):
+            add(fname, "course", course_id)
+        teaser = session.get(CourseMedia, course.teaser_media_id) if course.teaser_media_id else None
+        if teaser:
+            add(teaser.file_path.rsplit("/", 1)[-1], "course", course_id)
     return {fname: {k: sorted(v) for k, v in kinds.items()} for fname, kinds in out.items()}
 
 

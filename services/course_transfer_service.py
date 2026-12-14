@@ -4,7 +4,7 @@ AICampus Transfer: Round-Trip-Export/Import von Kurs-Materialien (PROF/Admin).
 Export: ZIP mit human-readable JSON + Dateien (Medien, Workspace-, Upload-Dateien).
 Import: ZIP-Upload → Staging → Sektions-Preview → ausgewählte Inhalte importieren.
 
-Sektionen: script (Kapitel), slides (Decks + Theme), tasks (alle Typen),
+Sektionen: course (Kurzinfo, Beschreibung, Teaser), script (Kapitel), slides (Decks + Theme), tasks (alle Typen),
 media (Dateien), references (Quellen), files (Zusatzmaterialien, Auswahl je
 Top-Level-Eintrag). Alle sind im UI separat wählbar.
 
@@ -66,10 +66,13 @@ logger = logging.getLogger(__name__)
 FORMAT = "aicampus-course-export"
 VERSION = 1
 
-SECTION_ORDER = ["script", "slides", "tasks", "media", "references", "files"]
+SECTION_ORDER = ["course", "script", "slides", "tasks", "media", "references", "files"]
 
 # Medien-Referenz im Markdown: /media/{course_id}/<datei>
 _MEDIA_REF_RE = re.compile(r"/media/(\d+)/([A-Za-z0-9._\-]+)")
+
+
+COURSE_INFO_TITLE = "Kurzinfo, Beschreibung & Teaser"
 
 
 class TransferError(ValueError):
@@ -236,6 +239,7 @@ def export_preview(session: Session, course: Course) -> dict:
     """Alle aktiven Inhalte mit Default-Auswahl (Medien: nur verwendete)."""
     cid = course.id
     sections: dict[str, list[dict]] = {k: [] for k in SECTION_ORDER}
+    sections["course"].append({"id": cid, "title": COURSE_INFO_TITLE, "checked": True})
 
     for s in session.exec(
         select(ScriptSection)
@@ -331,6 +335,14 @@ def build_export_zip(session: Session, course: Course, selection: dict) -> tuple
             "source_course_id": cid,
             "source_course_name": course.name,
         })
+
+        # ── Kurs-Info ──
+        if selected["course"]:
+            teaser = session.get(CourseMedia, course.teaser_media_id) if course.teaser_media_id else None
+            _dump_json(root / "course" / "course.json", {
+                "short_info": course.short_info, "description": course.description,
+                "teaser_file": teaser.file_path.rsplit("/", 1)[-1] if teaser else None,
+            })
 
         # ── Skript ──
         if selected["script"]:
@@ -577,6 +589,14 @@ def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
     script_raw = _as_list(_load_json_if(extracted / "script" / "sections.json", None))
     decks_raw = _as_list(_load_json_if(extracted / "slides" / "decks.json", None))
     tasks_raw = _as_list(_load_json_if(extracted / "tasks" / "tasks.json", None))
+    course_raw = _load_json_if(extracted / "course" / "course.json", None)
+    if not isinstance(course_raw, dict):
+        course_raw = None
+    if course_raw:
+        sections["course"].append({
+            "id": 0, "title": COURSE_INFO_TITLE + " (überschreibt die des Zielkurses)",
+            "checked": True,
+        })
 
     for i, item in enumerate(script_raw):
         if not isinstance(item, dict):
@@ -619,13 +639,17 @@ def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
 
     for i, it in enumerate(tasks_raw):
         if isinstance(it, dict):
-            mark(it.get("description"), "task", i)
+            mark(f"{it.get('description') or ''}\n{it.get('applet_src') or ''}", "task", i)
     for i, it in enumerate(decks_raw):
         if isinstance(it, dict):
             mark(it.get("content"), "slide_deck", i)
     for i, it in enumerate(script_raw):
         if isinstance(it, dict):
             mark(it.get("content"), "script_section", i)
+    if course_raw:
+        mark(course_raw.get("description"), "course", 0)
+        if course_raw.get("teaser_file"):
+            used.setdefault(str(course_raw["teaser_file"]), {}).setdefault("course", set()).add(0)
 
     media_entries = _as_list(_load_json_if(extracted / "media" / "media.json", None))
     files_dir = extracted / "media" / "files"
@@ -740,6 +764,27 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
 
     def rw(text: Optional[str]) -> Optional[str]:
         return rewrite_media_urls(text, src_course_id, dst_id, fname_map)
+
+    # ── 1b. Kurs-Info (versioniert → per Versionshistorie rückgängig machbar) ──
+    course_data = _load_json_if(extracted / "course" / "course.json", report["warnings"])
+    if 0 in selected["course"] and isinstance(course_data, dict):
+        from services.course_service import update_course_settings
+        fields: dict[str, Any] = {
+            "short_info": str(course_data.get("short_info") or ""),
+            "description": rw(str(course_data.get("description") or "")) or "",
+        }
+        teaser_src = str(course_data.get("teaser_file") or "")
+        if teaser_src in fname_map:
+            teaser = session.exec(
+                select(CourseMedia).where(CourseMedia.course_id == dst_id)
+                .where(CourseMedia.file_path == f"course_{dst_id}/{fname_map[teaser_src]}")
+            ).first()
+            if teaser:
+                fields["teaser_media_id"] = teaser.id
+        elif teaser_src:
+            report["warnings"].append("Teaser nicht übernommen — das Teaser-Medium wurde nicht mit importiert.")
+        update_course_settings(session, user, course, fields, "AICampus-Import")
+        report["imported"]["course"] = 1
 
     # ── 2. Skript-Kapitel ──
     sections_data = _as_list(_load_json_if(extracted / "script" / "sections.json", report["warnings"]))

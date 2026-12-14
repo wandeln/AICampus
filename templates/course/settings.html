@@ -3640,8 +3640,9 @@
     'use strict';
 
     const API = '/api/courses/' + courseId + '/transfer';
-    const SECTION_ORDER = ['script', 'slides', 'tasks', 'media', 'references', 'files'];
+    const SECTION_ORDER = ['course', 'script', 'slides', 'tasks', 'media', 'references', 'files'];
     const SECTION_META = {
+      course:     { icon: 'ℹ️', label: 'Kurs-Info' },
       script:     { icon: '📖', label: 'Skript-Kapitel' },
       slides:     { icon: '📽️', label: 'Slides' },
       tasks:      { icon: '🧩', label: 'Übungsaufgaben' },
@@ -3650,7 +3651,7 @@
       files:      { icon: '📁', label: 'Dateien (Info-Tab)' },
     };
     // media used_by-Typ → Sektions-Key (für „Nur verwendete auswählen")
-    const MEDIA_KEYMAP = { task: 'tasks', slide_deck: 'slides', script_section: 'script' };
+    const MEDIA_KEYMAP = { course: 'course', task: 'tasks', slide_deck: 'slides', script_section: 'script' };
 
     function esc(s) {
       const d = document.createElement('div');
