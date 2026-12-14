@@ -74,7 +74,7 @@
       w.addEventListener(ev, (e) => e.stopPropagation()));
 
     const left = () => (d.max_attempts == null ? null : Math.max(d.max_attempts - d.attempts_used, 0));
-    const mode = () => (!d.deadline_expired && left() !== 0 ? "solve" : "practice");
+    const mode = () => (!d.deadline_expired && !d.course_archived && left() !== 0 ? "solve" : "practice");
     const showStatus = () => {
       let meta = `${d.max_points} P`;
       if (d.last) {
@@ -82,7 +82,8 @@
           ` title="Feedback der letzten Einreichung anzeigen">${d.last.points}/${d.max_points} P</button>`;
       }
       if (!d.is_tutor && d.max_attempts != null) meta += ` · Versuch ${d.attempts_used}/${d.max_attempts}`;
-      if (!d.is_tutor && d.deadline_expired) meta += " · ⏰ Deadline abgelaufen";
+      if (!d.is_tutor && d.course_archived) meta += " · 🗄️ Kurs archiviert";
+      else if (!d.is_tutor && d.deadline_expired) meta += " · ⏰ Deadline abgelaufen";
       w.querySelector(".tmc-meta").innerHTML = meta;
       w.querySelector(".tapp-last")?.addEventListener("click", () => popup(false));
     };

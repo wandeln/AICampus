@@ -69,7 +69,7 @@
     if (!qs.length) return;
     if (st.qi >= qs.length) st.qi = 0;
     const res = !d.is_tutor && !st.retry ? d.last_result : null;
-    const canSubmit = !d.is_tutor && !d.deadline_expired &&
+    const canSubmit = !d.is_tutor && !d.deadline_expired && !d.course_archived &&
       (d.max_attempts == null || d.attempts_used < d.max_attempts);
     const name = "tmc" + (++uid);
 
@@ -125,7 +125,7 @@
     } else if (canSubmit) {
       actions = `<span class="tmc-info"></span><button type="button" class="tmc-btn tmc-primary tmc-submit">📤 Einreichen</button>`;
     } else {
-      actions = `<span class="tmc-info">${d.deadline_expired ? "⏰ Deadline abgelaufen" : "Keine Versuche mehr"}</span>`;
+      actions = `<span class="tmc-info">${d.course_archived ? "🗄️ Kurs archiviert" : d.deadline_expired ? "⏰ Deadline abgelaufen" : "Keine Versuche mehr"}</span>`;
     }
 
     // Frisches Element je Aufbau → keine gestapelten Listener/Polls

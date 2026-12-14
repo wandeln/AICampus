@@ -192,6 +192,7 @@ async def get_task_applet_inline(
         "attempts_used": len(subs),
         "max_attempts": task.max_attempts,
         "deadline_expired": deadline_expired(task.deadline),
+        "course_archived": enrollment_service.is_archived(task.course),
         "last": last,
     })
     return result
@@ -289,6 +290,7 @@ async def get_task_mc_inline(
         "attempts_used": len(subs),
         "max_attempts": task.max_attempts,
         "deadline_expired": deadline_expired(task.deadline),
+        "course_archived": enrollment_service.is_archived(task.course),
         "last_result": last_result,
     })
     return result
@@ -1228,7 +1230,7 @@ async def get_my_submissions(
 def _filter_status(tasks: list[Task], session: Session, user_id: int, status_filter: str) -> list[Task]:
     """Aufgaben nach Bearbeitungsstatus filtern (komma-getrennte Werte, UND-verknüpft).
 
-    'open': noch bearbeitbar (Restversuche vorhanden UND Deadline nicht abgelaufen).
+    'open': noch bearbeitbar (Restversuche vorhanden, Deadline nicht abgelaufen, Kurs nicht archiviert).
     'processed': mindestens eine eigene Einreichung vorhanden.
     'unprocessed': keine eigene Einreichung vorhanden.
     """
@@ -1245,7 +1247,7 @@ def _filter_status(tasks: list[Task], session: Session, user_id: int, status_fil
         if "unprocessed" in statuses and used:
             continue
         if "open" in statuses:
-            if deadline_expired(t.deadline):
+            if deadline_expired(t.deadline) or enrollment_service.is_archived(t.course):
                 continue
             if t.max_attempts is not None and len(used) >= t.max_attempts:
                 continue

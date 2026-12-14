@@ -77,6 +77,9 @@
       <span class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600">
         {{ total_attempts }}{% if task.max_attempts %} / {{ task.max_attempts }}{% endif %} Versuche
       </span>
+      {% if course_archived %}
+      <span class="badge px-2 py-0.5 rounded bg-red-100 text-red-700">🗄️ Kurs archiviert</span>
+      {% endif %}
       {% if task.deadline %}
       {% set dl_expired = deadline_expired(task.deadline) %}
       <span class="badge px-2 py-0.5 rounded {% if dl_expired %}bg-red-100 text-red-700{% else %}bg-orange-100 text-orange-700{% endif %}">
@@ -239,7 +242,15 @@
       {# Solution-Area je Aufgabentyp (task_solve_text.html etc.) –
          nach abgelaufener Deadline oder verbrauchten Versuchen wird sie
          komplett ausgeblendet #}
-      {% if deadline_expired(task.deadline) and attempts_exhausted %}
+      {% if course_archived %}
+      <div class="card border-red-200 bg-red-50 p-8 rounded-2xl text-center">
+        <div class="text-3xl mb-2">🗄️</div>
+        <h2 class="font-semibold text-red-700">Kurs archiviert</h2>
+        <p class="text-sm text-red-600 mt-1">
+          Dieser Kurs ist archiviert — es können keine weiteren Antworten eingereicht werden.
+        </p>
+      </div>
+      {% elif deadline_expired(task.deadline) and attempts_exhausted %}
       <div class="card border-red-200 bg-red-50 p-8 rounded-2xl text-center">
         <div class="text-3xl mb-2">⏰</div>
         <h2 class="font-semibold text-red-700">Deadline abgelaufen und alle Versuche verbraucht</h2>
@@ -851,7 +862,7 @@
     });
     {% endif %}
 
-    {% if not deadline_expired(task.deadline) and not attempts_exhausted %}
+    {% if not course_archived and not deadline_expired(task.deadline) and not attempts_exhausted %}
     {% block solve_scripts %}{% endblock %}
     {% endif %}
 
