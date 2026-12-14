@@ -71,10 +71,10 @@
         {% endif %}" style="align-content: center;">
         {{ '💻 Workspace' if task.task_type == 'workspace' else '🎯 Multiple Choice' if task.task_type == 'mc' else '📤 Upload' if task.task_type == 'upload' else '🔗 Extern' if task.task_type == 'extern' else '🎮 Applet' if task.task_type == 'applet' else '📄 Text' }}
       </span>
-      <span class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600">
-        {{ latest_points }} /  {{ task.max_points }} Punkte
+      <span id="chip-points" class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600">
+        {{ latest_points }} / {{ task.max_points }} Punkte
       </span>
-      <span class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600">
+      <span id="chip-attempts" class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600">
         {{ total_attempts }}{% if task.max_attempts %} / {{ task.max_attempts }}{% endif %} Versuche
       </span>
       {% if course_archived %}
@@ -897,8 +897,17 @@
     return Math.min(Math.round(79 * Math.pow(f, 0.5) + 16 * f), 95);
   }
 
+  // ─── Chips unter dem Titel (Punkte / Versuche) ─────────────
+  function updateTaskChips(points, attempts) {
+    const cp = document.getElementById('chip-points');
+    const ca = document.getElementById('chip-attempts');
+    if (cp) cp.textContent = `${points} / {{ task.max_points }} Punkte`;
+    if (ca && attempts != null) ca.textContent = `${attempts}{% if task.max_attempts %} / {{ task.max_attempts }}{% endif %} Versuche`;
+  }
+
   // ─── Update Progress Bars After Submission ─────────────────
   function updateProgressBars(data) {
+    updateTaskChips(data.points, data.total_attempts);
     const pointsText = document.getElementById('points-text');
     const pointsBar = document.getElementById('points-bar');
     const attemptsText = document.getElementById('attempts-text');
@@ -1259,6 +1268,7 @@
             pointsBar.style.width = '0%';
             pointsBar.className = 'bg-gray-300 h-2.5 rounded-full transition-all';
         }
+        updateTaskChips('?', attemptNumber);
 
         // Schlanke Historie-Karte ohne Punkte/Feedback (nach Reload rendert
         // der Server dieselbe Ansicht aus der DB).
