@@ -384,7 +384,18 @@ const TA_REF_TYPES = [
   { label: "cite", detail: "Zitation [N]" },
   { label: "citet", detail: "Zitation „Autor (Jahr)“" },
   { label: "citep", detail: "Zitation „(Autor, Jahr)“" },
+  { label: "profile", detail: "User-Profilkachel (eigene Zeile)" },
 ];
+
+// @username / @profile:username → globale User-Suche (nur verweisbare Usernamen)
+function userOptions(prefix) {
+  return fetch(`/api/users/search?q=${encodeURIComponent(prefix)}`, { credentials: "same-origin" })
+    .then(r => (r.ok ? r.json() : { users: [] }))
+    .then(d => (d.users || [])
+      .filter(u => /^[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?$/.test(u.username))
+      .map(u => ({ label: u.username, type: "variable", detail: u.name || "" })))
+    .catch(() => []);
+}
 
 // Kinds mit Refmap-Labels (→ Label-Completion mit Quellen-Preview)
 const REF_KINDS = new Set(["fig", "eq", "code", "box", "tab"]);
@@ -481,6 +492,12 @@ const aicampusCompletion = (context) => {
   const ref = /@([\p{L}_-]+):([\p{L}0-9_.-]*)$/u.exec(before);
   if (ref) {
     const type = ref[1], prefix = ref[2];
+    if (type === "profile") {
+      // @profile:username → User-Suche (async, ab 1 Zeichen)
+      if (!prefix) return null;
+      return userOptions(prefix).then(options =>
+        options.length ? { from: context.pos - prefix.length, options, filter: false } : null);
+    }
     let options;
     if (type === "startbox") {
       options = TA_BOX_TYPES
@@ -536,6 +553,14 @@ const aicampusCompletion = (context) => {
       .concat(TA_COMMANDS.map(c => ({ label: c.label, type: "keyword", detail: c.detail })))
       .concat(TA_REF_TYPES.map(r => ({ label: r.label + ":", type: "reference", detail: r.detail })))
       .filter(o => o.label.startsWith(prefix));
+    // ab 2 Zeichen zusätzlich User (@username); dann ohne validFor →
+    // jede Eingabe fragt neu (Server filtert)
+    if (prefix.length >= 2) {
+      return userOptions(prefix).then(users => {
+        const all = options.concat(users);
+        return all.length ? { from: context.pos - prefix.length, options: all } : null;
+      });
+    }
     if (!options.length) return null;
     return {
       from: context.pos - prefix.length,

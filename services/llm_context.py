@@ -5,7 +5,8 @@ Gemeinsame Kurs-Kontexte für LLM-Prompts.
   + deterministischer Label-Index (services/script_scan.label_index_lines).
   Die Labels kommen aus dem gespeicherten Inhalt — nicht aus der LLM-Summary.
 - student_course_context: KURS-KONTEXT-Block für studentische Flows
-  (Aufgaben-Hinweis, Skript-/Folien-Frage, Follow-up). Steht GANZ VORNE im
+  (Aufgaben-Hinweis, Skript-/Folien-Frage, Follow-up) inkl. Ansprechpartner
+  (Profs/Tutoren als @username, nur lokales LLM). Steht GANZ VORNE im
   Prompt und ist für alle diese Flows eines Kurses byte-identisch → der
   LLM-Server kann den KV-Cache (Prefix-Caching) wiederverwenden. Deshalb:
   feste Reihenfolge, keine anfrage-spezifischen Inhalte hier hinein.
@@ -16,7 +17,7 @@ Gemeinsame Kurs-Kontexte für LLM-Prompts.
 
 from sqlmodel import Session, select
 
-from database.models import ScriptSection, Task
+from database.models import CourseRole, ScriptSection, Task, User, UserCourse
 from services.media_service import (
     all_media_for_course,
     student_media_context,
@@ -24,6 +25,7 @@ from services.media_service import (
 )
 from services.references_service import build_references_text
 from services.script_scan import label_index_lines
+from services.username_service import MENTION_RE
 
 # Einheitlicher System-Prompt der studentischen Flows (Prefix-Caching:
 # Hinweis (JSON-Call) und Skript-Frage (Plain-Call) teilen sonst keinen Präfix).
@@ -71,7 +73,38 @@ def student_course_context(session: Session, course_id: int) -> str:
     media = student_media_context(session, course_id)
     if media:
         parts.append(media)
+    staff = staff_contacts_context(session, course_id)
+    if staff:
+        parts.append(staff)
     return "\n\n".join(parts)
+
+
+def staff_contacts_context(session: Session, course_id: int) -> str:
+    """Profs/Tutoren des Kurses als @username-Ansprechpartner ("" wenn keine).
+
+    Nur für das lokale LLM (NICHT über MCP nach außen geben — Datenschutz).
+    Usernamen, die kein @-Verweis sein können (Leerzeichen/@), fehlen.
+    """
+    rows = session.exec(
+        select(User, UserCourse.role_in_course)
+        .join(UserCourse, UserCourse.user_id == User.id)  # type: ignore[arg-type]
+        .where(UserCourse.course_id == course_id)
+        .where(UserCourse.role_in_course.in_([CourseRole.PROF, CourseRole.TUTOR]))  # type: ignore[attr-defined]
+        .order_by(UserCourse.role_in_course, User.name)  # type: ignore[arg-type]
+    ).all()
+    lines = [
+        f"- @{u.username} — {u.name} ({'Prof' if role == CourseRole.PROF else 'Tutor'})"
+        for u, role in rows if MENTION_RE.fullmatch(u.username)
+    ]
+    if not lines:
+        return ""
+    return (
+        "ANSPRECHPARTNER DES KURSES (Profs/Tutoren):\n" + "\n".join(lines) + "\n"
+        "Wenn eine Frage einen Menschen braucht (Organisation, Noten, Prüfung, Bewertung, "
+        "persönliche Anliegen), darfst du auf passende Ansprechpartner per @username verweisen "
+        "(Fließtext, keine Backticks; Klick öffnet einen Direktnachrichten-Chat). Nur Usernamen aus "
+        "dieser Liste verwenden, keine erfinden — und nur, wenn es inhaltlich passt."
+    )
 
 
 def summary_with_labels(summary: str, content: str) -> str:

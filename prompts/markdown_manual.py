@@ -99,6 +99,14 @@ MARKDOWN_MANUAL = """\
   „(Autor, Jahr)“), z. B. \\text{siehe @eq:shannon} bzw. \\text{vgl. @cite:shannon1948}.
   Alle anderen Referenztypen (@fig:/@code:/@box:/@tab:/@sec:) werden in Formeln NICHT aufgelöst —
   die vermeide dort.
+- Verweise auf Personen (Username der Plattform, z. B. aus dem Profil-Link /u/<username>):
+  @username → im Fließtext der echte Name; Klick öffnet direkt einen DM-Chat mit der Person
+  (die Seite bleibt offen). Beispiel: „Fragen gerne an @mmuster.“
+  @profile:username → IMMER als EIGENE ZEILE: Profil-Kachel (Profilbild + Name; Klick → Profil,
+  💬-Knopf → DM-Chat). Usernamen exakt so schreiben, wie sie heißen (Buchstaben, Ziffern, . _ -).
+  Ein Punkt am Ende zählt nicht zum Namen (Satzende ist ok); direkt angehängte Zeichen wie in
+  „@mmuster-Gruppe“ würden als Teil des Namens gelesen. Nur echte Usernamen verwenden —
+  unbekannte bleiben einfacher Text „@name“ (bei @profile: ausgegraut).
 - Mathematische Boxen für Definitionen, Sätze/Theoreme, Lemmata, Propositionen, Korollare, Beweise und
   Beispiele — Marker JEWEILS auf EIGENER Zeile, Inhalt dazwischen (Markdown, $...$ und @-Referenzen erlaubt):
   @startbox:theorem[Name] {#box:label}

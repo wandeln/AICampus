@@ -61,6 +61,10 @@
   *                                                            Aufgabenübersicht, PROF/TUTOR: kompakt; nicht freigeschaltet →
   *                                                            gleiche Karte mit 👁 + ausgegraut, Hover „Inhalt noch nicht
   *                                                            freigegeben“; ❓ wenn unbekannt)
+  * User-Verweise:      @{name}                     → Name + 💬 inline (Klick öffnet DM-Panel;
+  *                                                            unbekannt → bleibt Text „@name“)
+  *                     @profile:{name}             → Profil-Kachel (Avatar, Name, Klick → Profil, 💬)
+  *                                                            Daten: static/js/user-mentions.js (Lookup per Username)
  * Hinweis-Boxen:      @startbox:{typ}[Caption] {#box:label} … @endbox
  *                                                            → farbig markierte Box (merksatz/hinweis/bemerkung/
  *                                                            warnung/beispiel; unbekannte Typen = neutrale Box);
@@ -1906,6 +1910,22 @@ async function renderMarkdown(text, targetElement, options = {}) {
     return `%%TASKAPPLET_${taskAppletRefs.length - 1}%%`;
   });
 
+  // User-Verweise: @profile:name → Profil-Kachel, @name → Name inline
+  //     (static/js/user-mentions.js füllt Name/Avatar/DM-Icon nach; ohne JS
+  //     bzw. bei unbekanntem User bleibt „@name“ als normaler Text).
+  //     Läuft NACH allen @kind:-Extraktionen (Xrefs/Tasks/Boxen/Spalten sind
+  //     schon Platzhalter). '.'/'-' am Ende gehört nicht zum Namen (Satzende);
+  //     kein Match in E-Mails, URLs (…/@name), @kind:label (`:` + Zeichen;
+  //     „@max: …“ im Chat bleibt ein Verweis) und doppelpunktlosen Befehlen.
+  const userRefs = [];
+  const userRef = (block) => (m, name) => {
+    if (!block && /^(?:startbox|endbox|startcolumn|nextcolumn|endcolumn)/i.test(name)) return m;
+    userRefs.push({ name, block });
+    return `%%USERREF_${userRefs.length - 1}%%`;
+  };
+  processed = _trackedReplace(processed, lines, /(?<![\w@./])@profile:([A-Za-z0-9_.-]*[A-Za-z0-9_])/g, userRef(true));
+  processed = _trackedReplace(processed, lines, /(?<![\w@./])@([A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)(?![\w@-]|\.\w|:\S)/g, userRef(false));
+
   // 1j2. Extract labeled tables: Pipe-Tabellen-Block + Label-Zeile
   //      {#tab:label} (optional mit [caption], optional mit {zoom=X})
   //      direkt darunter → nummerierte Tabelle ("Tab. N: caption") mit
@@ -2861,6 +2881,14 @@ async function renderMarkdown(text, targetElement, options = {}) {
     html = html.replace(`%%TASKAPPLET_${idx}%%`, boxHtml.replace(/\$/g, '$$$$$$$$'));
   });
 
+  // @name / @profile:name → statischer Fallback (user-mentions.js hydratisiert)
+  userRefs.forEach((r, idx) => {
+    const n = escapeHtml(r.name);
+    html = html.replace(`%%USERREF_${idx}%%`, r.block
+      ? `<div class="aicampus-usercard" data-username="${n}"><span class="aicampus-usercard-fallback">@${n}</span></div>`
+      : `<span class="aicampus-user" data-username="${n}">@${n}</span>`);
+  });
+
   // 7. Decode escaped dollar signs back to literal $
   html = html.replace(new RegExp(escapedDollar, 'g'), '$');
 
@@ -3006,6 +3034,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
   if (sourceLines) _applySrcLineMarkers(targetElement);
   if (taskMcRefs.length && window.aicampusTaskMc) window.aicampusTaskMc.hydrate(targetElement);
   if (taskAppletRefs.length && window.aicampusTaskApplet) window.aicampusTaskApplet.hydrate(targetElement);
+  if (userRefs.length && window.aicampusUserMentions) window.aicampusUserMentions.hydrate(targetElement);
 }
 
 // {zoom=auto} im Skript: zu breiten Code (das <pre> scrollt, das <code>
@@ -3681,7 +3710,7 @@ function sanitizeLatex(latex) {
   // Text statt KaTeX-Error (@ ist undefiniert). Der Hauptpfad (Schritte 5/6)
   // wandelt die Tokens vorher in \href-Links um → dort kein Effekt.
   latex = latex.replace(
-    /@(eq|fig|code|box|tab|sec|kap|bibentry|citep|citet|cite|task):([\p{L}0-9_-]+)/gu,
+    /@(eq|fig|code|box|tab|sec|kap|bibentry|citep|citet|cite|task|profile):([\p{L}0-9_-]+)/gu,
     (m, kind, label) => `\\text{? ${_texSafeText(kind + ':' + label)}}`,
   );
   return latex;

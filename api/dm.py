@@ -52,7 +52,8 @@ from database.models import (
     User,
 )
 from services import media_service, notifications, reactions
-from services.auth_service import get_current_user
+from services.auth_service import get_current_user, get_optional_user
+from services.username_service import find_user_by_username
 from services.timeutil import campus_date, utc_iso
 
 router = APIRouter(prefix="/api", tags=["Messages"])
@@ -405,7 +406,10 @@ async def start_one_on_one_chat(
     viewer: User = Depends(get_current_user),
 ):
     """1:1-Chat mit einem User starten (bestehender wird wiederverwendet)."""
-    target = session.get(User, data.member_id)
+    if data.username:
+        target = find_user_by_username(session, data.username)
+    else:
+        target = session.get(User, data.member_id) if data.member_id else None
     if not target:
         raise HTTPException(404, "User nicht gefunden.")
     if target.id == viewer.id:
@@ -681,6 +685,30 @@ async def mark_chat_read(
 
 
 # ─── User-Suche (für „Neuer Chat") ─────────────────────────────────
+
+
+@router.get("/users/lookup")
+async def lookup_users(
+    usernames: str = Query("", max_length=5000),
+    session: Session = Depends(get_session),
+    viewer: Optional[User] = Depends(get_optional_user),
+):
+    """Name + Profilbild zu Usernamen (Markdown-Verweise @username / @profile:username).
+
+    Auch für Gäste (Profile sind öffentlich), aber ohne User-IDs. Key = angefragter
+    Username (Suche exakt, sonst case-insensitiv); unbekannte/gelöschte fehlen.
+    `username` = gespeicherte Schreibweise (nur für eingeloggte), `self` = man selbst.
+    """
+    names = list(dict.fromkeys(n for n in usernames.split(",") if n))[:50]
+    users: dict[str, dict[str, Any]] = {}
+    for n in names:
+        u = find_user_by_username(session, n)
+        if not u:
+            continue
+        users[n] = {"name": u.name, "avatar": media_service.avatar_url(u.avatar)}
+        if viewer:
+            users[n].update(username=u.username, self=u.id == viewer.id)
+    return {"users": users}
 
 
 @router.get("/users/search")

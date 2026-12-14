@@ -1321,7 +1321,10 @@ class DmChatReadState(SQLModel, table=True):
 
 
 class DmChatCreate(SQLModel):
-    member_id: int  # 1:1-Chat mit diesem User (bestehender wird wiederverwendet)
+    # 1:1-Chat mit diesem User (bestehender wird wiederverwendet); alternativ per
+    # username (Markdown-Verweise @username kennen keine User-IDs)
+    member_id: Optional[int] = None
+    username: Optional[str] = Field(default=None, max_length=100)
 
 
 class DmGroupChatCreate(SQLModel):

@@ -18,16 +18,27 @@ from sqlmodel import Session, select
 from database.models import User
 
 USERNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{0,28}[A-Za-z0-9_]$")
+# Username, der als Markdown-Verweis (@username / @profile:username) erkannt wird —
+# Parität zu markdown-renderer.js ('.'/'-' nicht am Ende)
+MENTION_RE = re.compile(r"[A-Za-z0-9_.-]*[A-Za-z0-9_]")
 USERNAME_RULE = (
     "Username: 2–30 Zeichen, beginnt mit einem Buchstaben; erlaubt sind Buchstaben, "
     "Ziffern, '.', '_' und '-' ('.' und '-' nicht am Ende, kein '..')."
 )
 
 
+# Markdown-Befehle ohne Doppelpunkt (@endbox, @startcolumn-2 …): Usernamen, die
+# damit BEGINNEN, sind gesperrt — die Befehls-Regexe haben keine Wortgrenze.
+# Neue Markdown-Befehle bekommen immer einen Doppelpunkt (@kind:…).
+RESERVED_PREFIXES = ("startbox", "endbox", "startcolumn", "nextcolumn", "endcolumn")
+
+
 def username_error(username: str) -> Optional[str]:
     """Fehlermeldung, falls der Username nicht den Regeln für NEUE Accounts entspricht."""
     if not USERNAME_RE.match(username) or ".." in username:
         return USERNAME_RULE
+    if username.lower().startswith(RESERVED_PREFIXES):
+        return f"Usernamen, die mit {', '.join(RESERVED_PREFIXES)} beginnen, sind reserviert."
     return None
 
 
@@ -56,4 +67,6 @@ def sanitize_username(base: str) -> str:
     base = re.sub(r"[^A-Za-z0-9._-]", "", base)
     base = re.sub(r"\.{2,}", ".", base)
     base = re.sub(r"^[^A-Za-z]+", "", base)[:26].rstrip(".-")
-    return base if len(base) >= 2 else "user"
+    if len(base) < 2 or base.lower().startswith(RESERVED_PREFIXES):
+        return "user"
+    return base

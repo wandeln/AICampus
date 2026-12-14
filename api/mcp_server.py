@@ -376,6 +376,7 @@ _MCP_INSTRUCTIONS = (
         "in Backticks) sowie Aufgaben aus Skript/Folien per @task:243 "
         "(Aufgaben-ID OHNE Klammern; IDs: course_overview; als EIGENE Zeile — "
         "MC-Aufgaben interaktiv per @task_mc:243, Applet-Aufgaben per @task_applet:243). "
+        "Personen: @username (Name, Klick → DM) bzw. @profile:username (Profil-Kachel, eigene Zeile). "
         "Vor JEDEM Edit wird "
         "automatisch eine Version des alten Zustands angelegt — Historie: "
         "list_versions, Rückgängig: restore_version. Bevor du Inhalte anlegst"

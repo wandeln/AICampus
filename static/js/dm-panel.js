@@ -835,12 +835,13 @@
   };
 
   // Einstiegspunkt für Profil-/Mitglieder-/Forums-Buttons.
-  window.dmStartChat = async (userId) => {
+  // dmStartChat(userId) bzw. dmStartChat({ username }) (Markdown-Verweise @username)
+  window.dmStartChat = async (target) => {
     try {
       const chat = await api("/api/dm/chats", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ member_id: userId }),
+        body: JSON.stringify(typeof target === "object" ? target : { member_id: target }),
       });
       setPanelOpen(true);
       await loadChats();
