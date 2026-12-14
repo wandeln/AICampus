@@ -24,7 +24,7 @@ from database.models import (
     UserCourse,
 )
 from services import course_service, mcp_token_service
-from services.auth_service import get_current_user
+from services.auth_service import can_create_courses, get_current_user
 from services.timeutil import utc_iso
 
 router = APIRouter(prefix="/api", tags=["Kurs-Mitglieder (PROF/Admin)"])
@@ -351,6 +351,8 @@ async def duplicate_course(
     Einstellungen) — aber keine Studierenden-Daten (Mitglieder, Einreichungen).
     """
     user, _, _ = auth_result
+    if not can_create_courses(user):
+        raise HTTPException(403, "Nur Lehrende (Staff) und Administratoren dürfen Kurse duplizieren.")
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, "Kurs nicht gefunden.")

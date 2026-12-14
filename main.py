@@ -63,7 +63,7 @@ from database.models import (
     UserCourse,
     Submission,
 )
-from services.auth_service import get_current_user, get_optional_user, hash_password, require_course_access
+from services.auth_service import can_create_courses, get_current_user, get_optional_user, hash_password, require_course_access
 from services.grading_service import max_grading_seconds
 from services import analytics, media_service, import_service, preview_proxy, timeutil, notifications
 from services.media_service import sync_media_usages
@@ -802,6 +802,7 @@ def _course_tab_context(
         "courses": _get_user_courses(user, session),
         "selected_course_id": course_id,
         "is_admin": is_admin,
+        "can_create_courses": can_create_courses(user),
         "course": {
             "id": course.id,
             "name": course.name,
@@ -944,6 +945,7 @@ async def index(
             "teaser_by_course": teaser_by_course,
             "selected_course_id": None,
             "is_admin": user.role == GlobalUserRole.ADMIN,
+            "can_create_courses": can_create_courses(user),
             "total_completed": total_completed,
             "total_points_earned": total_points_earned,
             "total_points_possible": total_points_possible,
@@ -1700,6 +1702,7 @@ async def script_full_print_page(
         "courses": _get_user_courses(user, session),
         "selected_course_id": course_id,
         "is_admin": is_admin,
+        "can_create_courses": can_create_courses(user),
         "course": {
             "id": course.id,
             "name": course.name,
@@ -1796,6 +1799,7 @@ async def script_section_print_page(
         "courses": _get_user_courses(user, session),
         "selected_course_id": course_id,
         "is_admin": is_admin,
+        "can_create_courses": can_create_courses(user),
         "course": {
             "id": course.id,
             "name": course.name,

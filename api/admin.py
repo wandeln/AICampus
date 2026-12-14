@@ -67,9 +67,9 @@ async def list_courses(
 async def create_course(
     data: CourseCreate,
     session: Session = Depends(get_session),
-    user: User = Depends(require_global_admin()),
+    user: User = Depends(require_global_admin(allow_staff=True)),
 ):
-    """Neuen Kurs erstellen."""
+    """Neuen Kurs erstellen (ADMIN oder STAFF; Ersteller wird PROF)."""
     course = Course(
         name=data.name,
         description=data.description,
@@ -80,7 +80,7 @@ async def create_course(
     session.commit()
     session.refresh(course)
     
-    # Admin automatisch als Kurs-Member mit PROF-Rolle hinzufügen
+    # Ersteller automatisch als Kurs-Member mit PROF-Rolle hinzufügen
     membership = UserCourse(
         user_id=user.id,  # type: ignore[arg-type]
         course_id=course.id,  # type: ignore[arg-type]
@@ -273,8 +273,11 @@ async def update_user(
     if "email" in body:
         user.email = body["email"]
     if "role" in body:
-        # Erlaube Änderung der globalen Rolle (z.B. USER -> ADMIN oder umgekehrt)
-        user.role = GlobalUserRole(body["role"].upper())
+        # Erlaube Änderung der globalen Rolle (USER / STAFF / ADMIN)
+        try:
+            user.role = GlobalUserRole(str(body["role"]).upper())
+        except ValueError:
+            raise HTTPException(400, "Ungültige Rolle (erlaubt: USER, STAFF, ADMIN).")
     if "password" in body and body["password"]:
         user.password_hash = hash_password(body["password"])
     

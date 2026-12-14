@@ -360,9 +360,15 @@ async def get_optional_user(
     return user
 
 
-def require_global_admin():
+def can_create_courses(user: User) -> bool:
+    """Darf Kurse anlegen/duplizieren: globale Rolle ADMIN oder STAFF."""
+    return user.role in (GlobalUserRole.ADMIN, GlobalUserRole.STAFF)
+
+
+def require_global_admin(*, allow_staff: bool = False):
     """
-    Dependency-Factory: Prüft, ob der User global ADMIN ist.
+    Dependency-Factory: Prüft, ob der User global ADMIN ist
+    (mit allow_staff=True auch STAFF, z. B. fürs Anlegen von Kursen).
     
     Usage:
         @router.get("/admin/stuff")
@@ -392,10 +398,11 @@ def require_global_admin():
         if not user:
             raise HTTPException(status_code=401, detail="User nicht gefunden.")
         
-        if user.role != GlobalUserRole.ADMIN:
+        if not (user.role == GlobalUserRole.ADMIN or (allow_staff and can_create_courses(user))):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Zugriff verweigert. Nur Administratoren.",
+                detail="Zugriff verweigert. Nur Administratoren." if not allow_staff
+                else "Zugriff verweigert. Nur Lehrende (Staff) und Administratoren.",
             )
         
         set_current_user_id(user.id)

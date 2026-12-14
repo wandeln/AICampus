@@ -22,6 +22,7 @@ from sqlmodel import SQLModel, Field, Relationship
 
 class GlobalUserRole(str, Enum):
     ADMIN = "ADMIN"
+    STAFF = "STAFF"   # wie USER + darf Kurse anlegen/duplizieren (Lehrende)
     USER = "USER"
 
 
@@ -76,7 +77,7 @@ class UserBase(SQLModel):
     username: str = Field(unique=True, index=True, max_length=100)
     email: Optional[str] = Field(default=None, max_length=200)  # NULL bei anonymisierten (soft-gelöschten) Accounts
     name: str = Field(max_length=200)
-    role: GlobalUserRole = GlobalUserRole.USER    # Global: ADMIN oder USER
+    role: GlobalUserRole = GlobalUserRole.USER    # Global: ADMIN, STAFF oder USER
     password_hash: Optional[str] = Field(default=None)   # NULL bei LDAP-Users
     ldap_dn: Optional[str] = Field(default=None)         # Distinguished Name
     avatar: Optional[str] = Field(default=None, max_length=255)  # relativer Pfad: avatars/<uuid>.<ext>

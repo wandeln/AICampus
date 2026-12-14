@@ -127,16 +127,17 @@
                   {% elif user.id != current_user.id %}
                   <select
                     class="role-select border rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500
-                      {% if user.role.lower() == 'admin' %}border-red-200 bg-red-50 text-red-700{% else %}border-gray-200 bg-gray-50 text-gray-700{% endif %}"
+                      {% if user.role.lower() == 'admin' %}border-red-200 bg-red-50 text-red-700{% elif user.role.lower() == 'staff' %}border-orange-200 bg-orange-50 text-orange-700{% else %}border-gray-200 bg-gray-50 text-gray-700{% endif %}"
                     data-user-id="{{ user.id }}"
                     onchange="changeGlobalRole({{ user.id }}, this)"
                   >
                     <option value="ADMIN"{% if user.role.lower() == 'admin' %} selected{% endif %}>ADMIN</option>
+                    <option value="STAFF"{% if user.role.lower() == 'staff' %} selected{% endif %}>STAFF</option>
                     <option value="USER"{% if user.role.lower() == 'user' %} selected{% endif %}>USER</option>
                   </select>
                   {% else %}
                   <span class="inline-block px-2 py-1 rounded text-xs font-semibold
-                    {% if user.role.lower() == 'admin' %}bg-red-100 text-red-700{% else %}bg-gray-100 text-gray-700{% endif %}">
+                    {% if user.role.lower() == 'admin' %}bg-red-100 text-red-700{% elif user.role.lower() == 'staff' %}bg-orange-100 text-orange-700{% else %}bg-gray-100 text-gray-700{% endif %}">
                     {{ user.role }} (du)
                   </span>
                   {% endif %}
@@ -1140,7 +1141,7 @@
     if (!newName) return;
     const newEmail = prompt('Email:', email);
     if (!newEmail) return;
-    const newRole = prompt('Globale Rolle (admin/user):', role);
+    const newRole = prompt('Globale Rolle (admin/staff/user):', role);
     if (!newRole) return;
 
     try {
@@ -2156,7 +2157,7 @@
     }
   }
 
-  // ─── Change Global Role (USER <-> ADMIN) ──────────────────────
+  // ─── Change Global Role (USER / STAFF / ADMIN) ──────────────────────
   async function changeGlobalRole(userId, selectEl) {
     const newRole = selectEl.value;
 
@@ -2189,6 +2190,8 @@
       // Farbcodierung des Dropdowns aktualisieren
       if (newRole === 'ADMIN') {
         selectEl.className = 'role-select border border-red-200 rounded px-2 py-1 text-xs font-semibold bg-red-50 text-red-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
+      } else if (newRole === 'STAFF') {
+        selectEl.className = 'role-select border border-orange-200 rounded px-2 py-1 text-xs font-semibold bg-orange-50 text-orange-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
       } else {
         selectEl.className = 'role-select border border-gray-200 rounded px-2 py-1 text-xs font-semibold bg-gray-50 text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
       }

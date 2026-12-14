@@ -90,7 +90,7 @@
   {% endif %}
 
   <div id="dash-panel-kurse">
-  {% if is_admin %}
+  {% if can_create_courses %}
   <div class="flex justify-end mb-4">
     <button onclick="showCreateCourseModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition">
       + Neuer Kurs
@@ -203,7 +203,7 @@
   </div>
 </div>
 
-{% if is_admin %}
+{% if can_create_courses %}
 <script>
   function showCreateCourseModal() {
     document.getElementById('create-course-modal').classList.remove('hidden');
