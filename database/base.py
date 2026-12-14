@@ -190,6 +190,11 @@ def migrate_schema():
             # short_info kommt aus dem Rename (s. column_renames) — hier NICHT
             # ergänzen, sonst würde sie doppelt angelegt und das Rename übersprungen.
             "teaser_media_id": "INTEGER",  # Teaser-Medium aus den Kurs-Medien (null = ohne)
+            # Lebenszyklus: Freigabe/Selbst-Beitritt + Archivierung
+            "enroll_open": "BOOLEAN DEFAULT 0",
+            "enroll_until": "DATETIME",
+            "max_participants": "INTEGER",
+            "archived_at": "DATETIME",
         },
         "tasks": {
             # (Legacy-Spalten workspace_spec/workspace_dataset wurden mit dem

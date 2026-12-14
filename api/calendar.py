@@ -1,7 +1,7 @@
 """
 Kurs-Kalender (Info-Tab + Dashboard-Reiter + ICS-Abo).
 
-  GET    /api/courses/{cid}/events?start=&end=        Instanzen im Zeitraum (Mitglieder)
+  GET    /api/courses/{cid}/events?start=&end=        Instanzen im Zeitraum (Mitglieder + Kurs-Vorschau)
   POST   /api/courses/{cid}/events                    anlegen   (PROF/TUTOR)
   PUT    /api/courses/{cid}/events/{id}               ändern    (PROF/TUTOR, ganze Serie)
   DELETE /api/courses/{cid}/events/{id}[?occurrence=&scope=]  löschen (PROF/TUTOR; Serie: all|following|one)
@@ -20,8 +20,8 @@ from fastapi.responses import Response
 from sqlmodel import Session
 
 from database.base import get_session
-from database.models import CourseEvent, CourseRole, User
-from services import calendar_service as cal
+from database.models import Course, CourseEvent, CourseRole, GlobalUserRole, User
+from services import calendar_service as cal, enrollment_service
 from services.auth_service import get_current_user, require_course_access
 
 router = APIRouter(tags=["Kalender"])
@@ -65,9 +65,20 @@ def _list(session: Session, user: User, ids, start: str, end: str):
 async def list_course_events(
     course_id: int, start: str, end: str,
     session: Session = Depends(get_session),
-    uc: tuple[User, int] = Depends(_ANY),
+    user: User = Depends(get_current_user),
 ):
-    return _list(session, uc[0], [course_id], start, end)
+    """Mitglieder/Admins: wie gehabt. Nicht-Mitglieder mit Kurs-Vorschau
+    (Kurs entdecken): alle Termine, damit passende Übungsgruppen erkennbar sind."""
+    if course_id not in cal.memberships(session, user) and user.role != GlobalUserRole.ADMIN:
+        course = session.get(Course, course_id)
+        if not course or not enrollment_service.can_preview(session, user, course):
+            raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+        s, e = _range(start, end)
+        try:
+            return cal.list_events(session, user, [course_id], s, e, preview=True)
+        except cal.CalendarError as ex:
+            raise HTTPException(400, str(ex))
+    return _list(session, user, [course_id], start, end)
 
 
 @router.post("/api/courses/{course_id}/events")

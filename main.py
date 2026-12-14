@@ -41,6 +41,7 @@ from database.base import create_db_and_tables, engine, get_session, migrate_sch
 from database.soft_delete import SOFT_DELETE_BYPASS
 from database.models import (
     Course,
+    CourseDeparture,
     CourseFile,
     CourseInvite,
     CourseMaterial,
@@ -78,7 +79,7 @@ from services import image_spec_service
 from services import slide_index_service, slide_invite_service
 from services import upload_service
 from services import applet_task_service
-from services import calendar_service
+from services import calendar_service, enrollment_service
 from services.task_filter import multi_keyword_matches, parse_type_filter
 from services import trash_service
 from services.workspace_service import workspace_service, prune_backup_loop
@@ -578,8 +579,8 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 # WEB-PAGES (HTMX-gerendert)
 # ═══════════════════════════════════════════════════════════════════
 
-def _get_user_courses(user: User, session: Session) -> list[dict[str, Any]]:
-    """Lädt alle Kurse eines Users mit Rolle."""
+def _get_user_courses(user: User, session: Session, include_archived: bool = False) -> list[dict[str, Any]]:
+    """Lädt die Kurse eines Users mit Rolle (Navbar etc.: ohne archivierte)."""
     memberships = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -589,15 +590,55 @@ def _get_user_courses(user: User, session: Session) -> list[dict[str, Any]]:
     courses = []
     for m in memberships:
         course = session.get(Course, m.course_id)
-        if course:
+        if course and not course.deleted_at:
+            archived = enrollment_service.is_archived(course)
+            if archived and not include_archived:
+                continue
             courses.append({
                 "id": course.id,
                 "name": course.name,
                 "short_info": course.short_info,
                 "role_in_course": m.role_in_course.value,
                 "teaser_media_id": course.teaser_media_id,
+                "archived": archived,
+                "archived_at": course.archived_at.isoformat() if course.archived_at else "",  # str: Liste geht per tojson ins JS
             })
     return courses
+
+
+def _discover_courses(user: User, session: Session) -> list[dict[str, Any]]:
+    """„Kurse entdecken“: freigegebene Kurse ohne eigene Mitgliedschaft
+    + Kurse, aus denen der User ausgetreten ist (Wiederbeitritt immer möglich)."""
+    member_ids = set(session.exec(select(UserCourse.course_id).where(UserCourse.user_id == user.id)).all())
+    former_ids = set(session.exec(
+        select(CourseDeparture.course_id).where(CourseDeparture.user_id == user.id)
+    ).all())
+    candidates = session.exec(
+        select(Course).where((Course.enroll_open == True) | (Course.id.in_(former_ids)))  # noqa: E712
+    ).all()
+    out = []
+    for c in candidates:
+        if c.id in member_ids or c.deleted_at or enrollment_service.is_archived(c):
+            continue
+        is_former = c.id in former_ids
+        if not is_former and not enrollment_service.can_enroll(c):
+            continue
+        count = enrollment_service.student_count(session, c.id)
+        out.append({
+            "id": c.id,
+            "name": c.name,
+            "short_info": c.short_info,
+            "description": (c.description or "")[:500],
+            "teaser_media_id": c.teaser_media_id,
+            "profs": _course_prof_names(session, c.id),
+            "student_count": count,
+            "max_participants": c.max_participants,
+            "is_full": c.max_participants is not None and count >= c.max_participants,
+            "enroll_until": c.enroll_until,
+            "is_former": is_former,
+        })
+    out.sort(key=lambda d: d["name"].casefold())
+    return out
 
 
 def _user_ctx(user: User, role: str) -> dict[str, Any]:
@@ -614,6 +655,17 @@ def _user_ctx(user: User, role: str) -> dict[str, Any]:
         "avatar": media_service.avatar_url(user.avatar),
         "has_avatar": bool(user.avatar),
     }
+
+
+def _course_prof_names(session: Session, course_id: int) -> list[str]:
+    """Namen der PROFs eines Kurses (Kurs-Vorschau / Kurse entdecken)."""
+    return [
+        u.name or u.username for u in session.exec(
+            select(User).join(UserCourse, UserCourse.user_id == User.id)
+            .where(UserCourse.course_id == course_id)
+            .where(UserCourse.role_in_course == CourseRole.PROF)
+        ).all()
+    ]
 
 
 def _course_teaser(session: Session, course: Course) -> dict | None:
@@ -684,18 +736,20 @@ def _course_tab_context(
         .where(Task.is_visible == True)  # noqa: E712
     ).all()
 
-    tabs: list[dict[str, Any]] = []
-    # Info: für alle Kurs-Mitglieder + Admins (erster Tab, Default-Landing)
-    if membership is not None or is_admin:
-        tabs.append(
-            {
-                "key": "info",
-                "icon": "ℹ️",
-                "label": "Info",
-                "url": f"/courses/{course_id}/info",
-                "active": active_tab == "info",
-            }
-        )
+    # Vorschau-Modus: Nicht-Mitglied (Kurs entdecken) sieht nur den Info-Tab.
+    # Ob die Vorschau erlaubt ist, prüft die Info-Route (enrollment_service.can_preview).
+    preview = membership is None and not is_admin
+
+    # Info: erster Tab, Default-Landing (Mitglieder, Admins, Vorschau)
+    tabs: list[dict[str, Any]] = [
+        {
+            "key": "info",
+            "icon": "ℹ️",
+            "label": "Info",
+            "url": f"/courses/{course_id}/info",
+            "active": active_tab == "info",
+        }
+    ]
     if is_tutor or is_admin or visible_sections:
         tabs.append(
             {
@@ -795,6 +849,9 @@ def _course_tab_context(
             }
         )
 
+    if preview:
+        tabs = [t for t in tabs if t["key"] == "info"]
+
     ctx = {
         "request": request,
         "page_title": page_title or course.name,
@@ -803,6 +860,8 @@ def _course_tab_context(
         "selected_course_id": course_id,
         "is_admin": is_admin,
         "can_create_courses": can_create_courses(user),
+        "preview": preview,
+        "is_archived": enrollment_service.is_archived(course),
         "course": {
             "id": course.id,
             "name": course.name,
@@ -840,7 +899,11 @@ async def index(
         from fastapi.responses import RedirectResponse
         return RedirectResponse(url="/login")
 
-    courses = _get_user_courses(user, session)
+    all_courses = _get_user_courses(user, session, include_archived=True)
+    courses = [c for c in all_courses if not c["archived"]]          # Navbar + „Meine Kurse“
+    archived_courses = sorted((c for c in all_courses if c["archived"]),
+                              key=lambda c: c["archived_at"], reverse=True)  # „Vergangene Kurse“
+    discover_courses = _discover_courses(user, session)              # „Kurse entdecken“
 
     # Quick Stats fuer Studenten (nur wenn User mindestens eine STUDENT-Rolle hat)
     total_completed = 0
@@ -849,7 +912,7 @@ async def index(
     total_medals = {"bronze": 0, "silver": 0, "gold": 0, "platinum": 0}
     stats_by_course = {}
     student_courses = [
-        c for c in courses
+        c for c in all_courses
         if c["role_in_course"] == CourseRole.STUDENT.value
     ]
     if student_courses:
@@ -924,7 +987,7 @@ async def index(
     display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
 
     # Kurs-Teaser (Medium aus den Kurs-Einstellungen) für die Kurs-Karten
-    teaser_ids = [c.get("teaser_media_id") for c in courses if c.get("teaser_media_id")]
+    teaser_ids = [c.get("teaser_media_id") for c in all_courses + discover_courses if c.get("teaser_media_id")]
     teaser_by_course: dict[int, dict] = {}
     if teaser_ids:
         for m in session.exec(select(CourseMedia).where(CourseMedia.id.in_(teaser_ids))).all():
@@ -942,6 +1005,8 @@ async def index(
             "page_title": "Dashboard",
             "current_user": _user_ctx(user, display_role),
             "courses": courses,
+            "archived_courses": archived_courses,
+            "discover_courses": discover_courses,
             "teaser_by_course": teaser_by_course,
             "selected_course_id": None,
             "is_admin": user.role == GlobalUserRole.ADMIN,
@@ -1460,14 +1525,7 @@ async def course_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Start: leitet zum Info-Tab weiter."""
-    membership, ctx = _course_tab_context(
-        session, user, request, course_id, active_tab="info"
-    )
-
-    if not membership and not ctx["is_admin"]:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
-
+    """Kurs-Start: leitet zum Info-Tab weiter (dort auch Zugriffsprüfung/Vorschau)."""
     return RedirectResponse(url=f"/courses/{course_id}/info", status_code=302)
 
 
@@ -1478,18 +1536,33 @@ async def course_info_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Tab 'Info': Teaser + Beschreibung (für alle Kurs-Mitglieder + Admins)."""
+    """Kurs-Tab 'Info': Teaser + Beschreibung (für alle Kurs-Mitglieder + Admins).
+
+    Nicht-Mitglieder sehen eine Vorschau (nur Info-Tab, ohne Dateien/Suche,
+    mit „Kurs beitreten“), wenn der Kurs freigegeben ist oder sie früher
+    Mitglied waren (enrollment_service.can_preview)."""
     membership, ctx = _course_tab_context(
         session, user, request, course_id, active_tab="info"
     )
-    if not membership and not ctx["is_admin"]:
+    course = session.get(Course, course_id)
+    if ctx["preview"] and not enrollment_service.can_preview(session, user, course):
         raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
     ctx["page_title"] = f"Info — {ctx['course']['name']}"
-    ctx["teaser"] = _course_teaser(session, session.get(Course, course_id))
-    ctx["has_course_files"] = session.exec(
+    ctx["teaser"] = _course_teaser(session, course)
+    ctx["has_course_files"] = not ctx["preview"] and session.exec(
         select(CourseFile.id).where(CourseFile.course_id == course_id)
     ).first() is not None
-    ctx["has_events"] = calendar_service.has_visible_events(session, user, course_id)
+    ctx["has_events"] = calendar_service.has_visible_events(session, user, course_id, preview=ctx["preview"])
+    ctx["can_leave"] = membership is not None and membership.role_in_course == CourseRole.STUDENT
+    if ctx["preview"]:
+        ctx["enroll"] = {
+            "is_former": enrollment_service.departure(session, user.id, course_id) is not None,
+            "is_full": enrollment_service.is_full(session, course),
+            "student_count": enrollment_service.student_count(session, course_id),
+            "max_participants": course.max_participants,
+            "enroll_until": course.enroll_until,
+            "profs": _course_prof_names(session, course_id),
+        }
     ctx["calendar_groups"] = calendar_service.course_groups(session, course_id) if (ctx["is_tutor"] or ctx["is_admin"]) else []
     return templates.TemplateResponse("course/info.html", ctx)
 
@@ -2404,14 +2477,19 @@ async def serve_media(
     Zugriff für alle Kurs-Mitglieder. Wer ein Medium sehen darf, steuert
     die Sichtbarkeit des einbindenden Inhalts (Aufgabe/Skript/Slides).
     Gäste mit Einladungslink: nur Medien, die im Deck vorkommen.
+    Teaser-Medium + in der Kursbeschreibung eingebundene Medien: für alle
+    eingeloggten User (Kurse entdecken / Vorschau).
     """
-    guest = slide_invite_service.guest_for(request, session, user, course_id)
     if not re.fullmatch(r"[A-Za-z0-9._\-]+", filename):
         raise HTTPException(404, "Medium nicht gefunden.")
 
     media = session.exec(
         select(CourseMedia).where(CourseMedia.file_path == f"course_{course_id}/{filename}")
     ).first()
+    course = session.get(Course, course_id)
+    is_public = bool(media and user and course and (
+        course.teaser_media_id == media.id or filename in (course.description or "")))
+    guest = None if is_public else slide_invite_service.guest_for(request, session, user, course_id)
     if not media:
         raise HTTPException(404, "Medium nicht gefunden.")
 
@@ -2546,6 +2624,22 @@ async def members_page(
     ]
 
     ctx["members"] = members
+    if member_view == "full":
+        course = session.get(Course, course_id)
+        ctx["enrollment"] = {
+            "enroll_open": course.enroll_open,
+            "enroll_until": course.enroll_until.date().isoformat() if course.enroll_until else "",
+            "max_participants": course.max_participants or "",
+            "student_count": enrollment_service.student_count(session, course_id),
+        }
+        ctx["departures"] = [
+            {"name": u.name or u.username, "username": u.username, "left_at": d.left_at}
+            for d, u in session.exec(
+                select(CourseDeparture, User).join(User, User.id == CourseDeparture.user_id)
+                .where(CourseDeparture.course_id == course_id)
+                .order_by(CourseDeparture.left_at.desc())
+            ).all()
+        ]
     return templates.TemplateResponse("course/members.html", ctx)
 
 
@@ -2562,6 +2656,8 @@ async def course_settings_page(
     )
     if not (ctx["is_prof"] or ctx["is_admin"]):
         raise HTTPException(403, "Nur PROFs und Administratoren dürfen die Einstellungen bearbeiten.")
+    archived_at = session.get(Course, course_id).archived_at
+    ctx["archived_at"] = archived_at.date().isoformat() if archived_at else ""
 
     # Papierkorb: soft gelöschte Kurs-Inhalte (Bypass, damit die Filter sie sehen)
     trash = []
@@ -2701,13 +2797,8 @@ async def join_page(
             },
         )
 
-    # Student dem Kurs hinzufügen
-    membership = UserCourse(
-        user_id=user_id,
-        course_id=invite.course_id,
-        role_in_course=CourseRole.STUDENT,
-    )
-    session.add(membership)
+    # Student dem Kurs hinzufügen (Link umgeht Freigabe + Kapazität, nicht die Archivierung)
+    enrollment_service.enroll(session, user, course, via_invite=True)
 
     invite.used_count += 1
     session.add(invite)

@@ -168,6 +168,11 @@ class Course(CourseBase, table=True):
     created_at: datetime = Field(default_factory=datetime.now)
     deleted_at: Optional[datetime] = Field(default=None)  # Soft Delete (null = aktiv)
     teaser_media_id: Optional[int] = Field(default=None)  # Teaser-Medium aus den Kurs-Medien (Dashboard/Join)
+    # Lebenszyklus (s. services/enrollment_service.py, docs/LLM-plans/course-lifecycle.md)
+    enroll_open: bool = Field(default=False)                # Selbst-Beitritt erlaubt („Kurs freigeben“)
+    enroll_until: Optional[datetime] = Field(default=None)  # optionaler Anmeldeschluss
+    max_participants: Optional[int] = Field(default=None)   # max. STUDENT-Mitglieder (null = unbegrenzt)
+    archived_at: Optional[datetime] = Field(default=None)   # ab hier archiviert (darf in der Zukunft liegen)
 
     # Relationships
     course_members: List["UserCourse"] = Relationship(back_populates="course")
@@ -212,6 +217,24 @@ class UserCourse(UserCourseBase, table=True):
 
     user: User = Relationship(back_populates="user_courses")
     course: Course = Relationship(back_populates="course_members")
+
+
+class CourseDeparture(SQLModel, table=True):
+    """Austritt eines Studis aus einem Kurs (Mitgliedschaft wurde gelöscht).
+
+    Lern-/Übungsdaten hängen an user_id und bleiben beim Austritt erhalten.
+    Diese Zeile erlaubt den jederzeitigen Wiederbeitritt (auch ohne Freigabe)
+    und stellt die Übungsgruppe (annotation) wieder her.
+    """
+
+    __tablename__ = "course_departures"
+    __table_args__ = (UniqueConstraint("user_id", "course_id", name="uq_departure_user_course"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    course_id: int = Field(foreign_key="courses.id", index=True)
+    left_at: datetime = Field(default_factory=datetime.now)
+    annotation: Optional[str] = Field(default=None)
 
 
 class UserCourseCreate(SQLModel):

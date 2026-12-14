@@ -165,17 +165,18 @@ def event_dict(ev: CourseEvent, k: int = 0, s: Optional[datetime] = None,
 
 
 def list_events(session: Session, user: User, course_ids: Iterable[int],
-                start: datetime, end: datetime) -> list[dict]:
+                start: datetime, end: datetime, preview: bool = False) -> list[dict]:
     """Sichtbare Termin-Instanzen der Kurse im Fenster [start, end) (naive UTC).
 
-    Kurse ohne Mitgliedschaft werden nur für Admins geliefert."""
+    Kurse ohne Mitgliedschaft werden nur für Admins geliefert — oder mit
+    preview=True (Kurs-Vorschau, Zugriff vom Aufrufer geprüft): dann alle Termine."""
     if end <= start:
         raise CalendarError("Ende des Zeitraums muss nach dem Anfang liegen.")
     if (end - start).days > MAX_RANGE_DAYS:
         raise CalendarError(f"Zeitraum zu groß (max. {MAX_RANGE_DAYS} Tage).")
     mships = memberships(session, user)
     is_admin = user.role == GlobalUserRole.ADMIN
-    ids = [cid for cid in set(course_ids) if cid in mships or is_admin]
+    ids = [cid for cid in set(course_ids) if cid in mships or is_admin or preview]
     if not ids:
         return []
     courses = {c.id: c.name for c in session.exec(select(Course).where(Course.id.in_(ids))).all()}  # type: ignore[union-attr]
@@ -185,7 +186,7 @@ def list_events(session: Session, user: User, course_ids: Iterable[int],
     ).all()
     out = []
     for ev in rows:
-        if not visible_for(ev, user, mships.get(ev.course_id)):
+        if not preview and not visible_for(ev, user, mships.get(ev.course_id)):
             continue
         for k, s, e in occurrences(ev, start, end):
             out.append(event_dict(ev, k, s, e, courses.get(ev.course_id)))
@@ -193,10 +194,10 @@ def list_events(session: Session, user: User, course_ids: Iterable[int],
     return out
 
 
-def has_visible_events(session: Session, user: User, course_id: int) -> bool:
+def has_visible_events(session: Session, user: User, course_id: int, preview: bool = False) -> bool:
     mship = memberships(session, user).get(course_id)
     rows = session.exec(select(CourseEvent).where(CourseEvent.course_id == course_id)).all()
-    return any(visible_for(ev, user, mship) for ev in rows)
+    return any(preview or visible_for(ev, user, mship) for ev in rows)
 
 
 # ─── Schreiben ───────────────────────────────────────────────────────

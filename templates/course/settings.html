@@ -77,6 +77,46 @@
         </form>
       </div>
 
+      <!-- ─── Archivierung ─── -->
+      <div class="card py-6 mt-6">
+        <h3 class="text-sm font-semibold text-gray-700">Archivierung</h3>
+        <p class="text-xs text-gray-400 mt-1 mb-3">
+          Ab dem Archivierungsdatum erscheint der Kurs bei den Studierenden im „Archiv“.
+          Inhalte bleiben lesbar, aber Abgaben, Hinweise und Workspaces sind gesperrt und niemand kann mehr beitreten.
+          Du kannst den Kurs weiterhin bearbeiten (z. B. als Vorlage zum Duplizieren).
+        </p>
+        <div class="flex flex-wrap items-end gap-2">
+          <div>
+            <label for="archive-date" class="text-xs font-semibold text-gray-500 block mb-1">Archivieren ab (leer = nie)</label>
+            <input type="date" id="archive-date" value="{{ archived_at }}" class="border rounded-lg px-2 py-1.5 text-sm">
+          </div>
+          <button type="button" onclick="saveArchive(document.getElementById('archive-date').value || null)"
+                  class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">Speichern</button>
+          {% if is_archived %}
+          <button type="button" onclick="saveArchive(null)"
+                  class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm hover:bg-gray-100 transition">Archivierung aufheben</button>
+          {% else %}
+          <button type="button" onclick="if (confirm('Kurs jetzt archivieren? Abgaben sind danach gesperrt.')) saveArchive('now')"
+                  class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm hover:bg-gray-100 transition">Jetzt archivieren</button>
+          {% endif %}
+        </div>
+        <p class="text-xs mt-2 {{ 'text-amber-700' if is_archived else 'text-gray-400' }}">
+          {% if is_archived %}🗄️ Der Kurs ist archiviert.{% elif archived_at %}Der Kurs wird am {{ archived_at[8:10] }}.{{ archived_at[5:7] }}.{{ archived_at[:4] }} archiviert.{% else %}Der Kurs ist nicht archiviert.{% endif %}
+        </p>
+      </div>
+      <script>
+        async function saveArchive(value) {
+          const res = await fetch('/api/courses/{{ course.id }}/archive', {
+            method: 'PUT', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ archived_at: value }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) { showToast(data.detail || 'Fehler beim Speichern.', 'error'); return; }
+          location.reload();
+        }
+      </script>
+
       <!-- ─── Kurs duplizieren (nur STAFF/ADMIN) ─── -->
       {% if can_create_courses %}
       <div class="card py-6 mt-6">

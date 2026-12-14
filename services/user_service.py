@@ -55,6 +55,7 @@ from database.models import (
     AppletState,
     User,
     UserCourse,
+    CourseDeparture,
     UserIdentity,
     WorkspaceRun,
 )
@@ -190,6 +191,8 @@ def soft_delete_user(session: Session, user: User) -> str:
     # 11. Kurs-Mitgliedschaften (Zugang wird entzogen)
     for uc in session.exec(select(UserCourse).where(UserCourse.user_id == user_id)).all():
         session.delete(uc)
+    for dep in session.exec(select(CourseDeparture).where(CourseDeparture.user_id == user_id)).all():
+        session.delete(dep)
 
     # 12. Benachrichtigungen + Tracking + MCP-OAuth + Content-Versionen
     for note in session.exec(

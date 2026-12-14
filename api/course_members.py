@@ -23,7 +23,7 @@ from database.models import (
     User,
     UserCourse,
 )
-from services import course_service, mcp_token_service
+from services import course_service, enrollment_service, mcp_token_service
 from services.auth_service import can_create_courses, get_current_user
 from services.timeutil import utc_iso
 
@@ -119,6 +119,7 @@ async def add_members_to_course(
             .where(UserCourse.course_id == course_id)
         ).first()
 
+        enrollment_service.clear_departure(session, uid, course_id)
         if existing:
             existing.role_in_course = role_in_course
             session.add(existing)
@@ -564,3 +565,117 @@ async def delete_invite(
     session.delete(invite)
     session.commit()
     return {"message": "Einladungslink gelöscht."}
+
+# ─── Kurs-Lebenszyklus: Freigabe, Beitritt, Austritt, Archivierung ──
+# Logik: services/enrollment_service.py
+
+def _parse_date(value, *, end_of_day: bool):
+    """'YYYY-MM-DD' (oder ISO-Datetime) → datetime; leer/None → None."""
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value))
+    except ValueError:
+        raise HTTPException(400, "Ungültiges Datum.")
+    if len(str(value)) == 10 and end_of_day:
+        dt = dt.replace(hour=23, minute=59, second=59)
+    return dt
+
+
+@router.put("/courses/{course_id}/enrollment")
+async def update_enrollment(
+    course_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    auth_result: tuple = Depends(require_prof_or_admin()),
+):
+    """Selbst-Beitritt konfigurieren (PROF/Admin).
+
+    Request: {"enroll_open": bool, "enroll_until": "YYYY-MM-DD"|null, "max_participants": int|null}
+    """
+    course = session.get(Course, course_id)
+    if not course:
+        raise HTTPException(404, "Kurs nicht gefunden.")
+    body = await request.json()
+    if "enroll_open" in body:
+        course.enroll_open = bool(body["enroll_open"])
+    if "enroll_until" in body:
+        course.enroll_until = _parse_date(body["enroll_until"], end_of_day=True)
+    if "max_participants" in body:
+        mp = body["max_participants"]
+        if mp in (None, ""):
+            course.max_participants = None
+        else:
+            try:
+                mp = int(mp)
+            except (TypeError, ValueError):
+                raise HTTPException(400, "Ungültige Teilnehmerzahl.")
+            if mp < 1:
+                raise HTTPException(400, "Die maximale Teilnehmerzahl muss mindestens 1 sein.")
+            course.max_participants = mp
+    session.add(course)
+    session.commit()
+    return {"message": "Beitritts-Einstellungen gespeichert.", **_enrollment_info(session, course)}
+
+
+@router.put("/courses/{course_id}/archive")
+async def update_archive(
+    course_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+    auth_result: tuple = Depends(require_prof_or_admin()),
+):
+    """Archivierungsdatum setzen (PROF/Admin).
+
+    Request: {"archived_at": "YYYY-MM-DD" | "now" | null}
+    """
+    course = session.get(Course, course_id)
+    if not course:
+        raise HTTPException(404, "Kurs nicht gefunden.")
+    body = await request.json()
+    value = body.get("archived_at")
+    course.archived_at = datetime.now() if value == "now" else _parse_date(value, end_of_day=False)
+    session.add(course)
+    session.commit()
+    return {
+        "message": "Archivierung gespeichert.",
+        "archived_at": course.archived_at.isoformat() if course.archived_at else None,
+        "is_archived": enrollment_service.is_archived(course),
+    }
+
+
+def _enrollment_info(session: Session, course: Course) -> dict:
+    return {
+        "enroll_open": course.enroll_open,
+        "enroll_until": course.enroll_until.date().isoformat() if course.enroll_until else None,
+        "max_participants": course.max_participants,
+        "student_count": enrollment_service.student_count(session, course.id),
+    }
+
+
+@router.post("/courses/{course_id}/enroll")
+async def enroll_self(
+    course_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Selbst-Beitritt als STUDENT (freigegebener Kurs oder Ehemalige)."""
+    course = session.get(Course, course_id)
+    if not course:
+        raise HTTPException(404, "Kurs nicht gefunden.")
+    enrollment_service.enroll(session, user, course)
+    return {"message": f"Du bist dem Kurs '{course.name}' beigetreten."}
+
+
+@router.delete("/courses/{course_id}/membership")
+async def leave_course(
+    course_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Eigener Austritt (nur STUDENT). Abgaben/Punkte bleiben gespeichert."""
+    course = session.get(Course, course_id)
+    if not course:
+        raise HTTPException(404, "Kurs nicht gefunden.")
+    enrollment_service.leave(session, user, course)
+    return {"message": f"Du hast den Kurs '{course.name}' verlassen."}

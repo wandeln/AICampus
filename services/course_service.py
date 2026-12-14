@@ -18,6 +18,7 @@ from sqlmodel import Session, select
 from config import MEDIA_DIR, SUBMISSION_DIR, VERSION_SNAPSHOT_DIR
 from database.models import (
     AppletState,
+    CourseDeparture,
     CourseEvent,
     ContentVersion,
     Course,
@@ -552,6 +553,10 @@ def hard_delete_course(session: Session, course: Course) -> str:
     ).all()
     for mc in memberships:
         session.delete(mc)
+    for dep in session.exec(
+        select(CourseDeparture).where(CourseDeparture.course_id == course_id)
+    ).all():
+        session.delete(dep)
     session.flush()
 
     # 8. Kurs-Import (DB-Zeile + Staging-Dateien, eigenes Session-Handling)

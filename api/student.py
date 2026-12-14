@@ -32,7 +32,7 @@ from database.models import (
     Course, UserCourse, CourseRole, WorkspaceRun, GlobalUserRole,
     HandwritingConversion,
 )
-from services import notifications
+from services import enrollment_service, notifications
 from services import upload_service
 from services.auth_service import decode_access_token, get_current_user
 from services.compute_client import (
@@ -361,7 +361,8 @@ async def put_task_draft(
 
 
 def _check_submit_allowed(task: Task, existing_count: int) -> None:
-    """Deadline + Max-Attempts-Checks (Text/Workspace/Upload gemeinsam)."""
+    """Archiv + Deadline + Max-Attempts-Checks (Text/Workspace/Upload gemeinsam)."""
+    enrollment_service.assert_not_archived(task.course)
     deadline = parse_deadline(task.deadline)
     if deadline is not None and datetime.now(timezone.utc) > deadline:
         raise HTTPException(400, "Deadline ist verstrichen.")
@@ -1654,6 +1655,7 @@ async def request_hint(
 
     if not membership:
         raise HTTPException(403, "Kein Zugriff auf diese Aufgabe.")
+    _assert_open_for_students(session, user, task)
 
     # Sammle Hinweise-Verlauf (letzte 5) fuer Kontext
     hint_history = session.exec(
@@ -2074,7 +2076,17 @@ async def _load_ws_task(task_id: int, session: Session, user: User) -> Task:
         raise HTTPException(403, "Kein Zugriff auf diese Aufgabe.")
     if task.task_type.value != "workspace":
         raise HTTPException(400, "Keine Workspace-Aufgabe.")
+    _assert_open_for_students(session, user, task)
     return task
+
+
+def _assert_open_for_students(session: Session, user: User, task: Task) -> None:
+    """Archivierter Kurs: Studis keine Workspaces/Hinweise mehr (Tutoren/Profs schon)."""
+    if not enrollment_service.is_archived(task.course):
+        return
+    m = enrollment_service.membership(session, user.id, task.course_id)
+    if m is None or m.role_in_course == CourseRole.STUDENT:
+        enrollment_service.assert_not_archived(task.course)
 
 
 def _ws_client_or_error(session: Session, task: Task) -> ComputeClient:

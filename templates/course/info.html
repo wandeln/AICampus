@@ -19,6 +19,13 @@
 {% endblock %}
 
 {% block course_content %}
+{% if preview %}{% include "course/_enroll_box.html" %}{% endif %}
+{% if is_archived and not preview %}
+<div class="max-w-3xl mx-auto mt-3 sm:mt-0 mb-4 px-4 py-3 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-800">
+  🗄️ Dieser Kurs ist archiviert. Inhalte bleiben lesbar, Abgaben sind nicht mehr möglich.
+</div>
+{% endif %}
+{% if not preview %}
 {# Kurs-Suche (api/course_search.py): Treffer erscheinen direkt unter dem Suchfeld #}
 <div class="max-w-3xl mx-auto mt-3 sm:mt-0 mb-4">
   <div class="relative">
@@ -30,6 +37,7 @@
   </div>
   <div id="course-search-results" class="hidden mt-3 space-y-4"></div>
 </div>
+{% endif %}
 
 <div id="course-info" data-teaser-id="{{ teaser.id if teaser else '' }}" data-sig="{{ [teaser, course.description] | tojson | forceescape }}">
 {% if teaser or course.description %}
@@ -62,6 +70,7 @@
   <div id="course-calendar" class="mt-3"></div>
 </div>
 
+{% if not preview %}
 {# Zusatzmaterialien (api/course_files.py): Ordnerbaum; Studis sehen die Karte nur, wenn es Dateien gibt #}
 {% set cf_edit = is_tutor or is_admin %}
 <div id="cf-card" class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 sm:mt-4 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-auto sm:border-t sm:border-x sm:rounded-xl{% if not (cf_edit or has_course_files) %} hidden{% endif %}">
@@ -85,6 +94,18 @@
   <p class="text-xs text-gray-400 mt-3">Dateien oder ganze Ordner hierher ziehen zum Hochladen · Einträge per Ziehen verschieben/umsortieren · max. 200 MB je Datei</p>
   {% endif %}
 </div>
+{% endif %}
+
+{% if can_leave %}
+{# Austritt (nur Studis): dezent ganz unten, mit Bestätigung. Abgaben bleiben gespeichert. #}
+<div class="max-w-3xl mx-auto mt-10 mb-4 text-center">
+  <button type="button" id="leave-course-btn"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-200 bg-white text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 transition">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+    Kurs verlassen
+  </button>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}
@@ -151,6 +172,7 @@
     });
   })();
 </script>
+{% if not preview %}
 <script>
 // ─── Zusatzmaterialien: Baum, Upload (auch Ordner), Drag & Drop ───
 (() => {
@@ -716,4 +738,20 @@
   });
 })();
 </script>
+{% endif %}
+{% if can_leave %}
+<script>
+  document.getElementById('leave-course-btn').addEventListener('click', async () => {
+    const msg = 'Möchtest du den Kurs „' + {{ course.name | tojson }} + '“ wirklich verlassen?\n\n'
+      + 'Deine Abgaben und Punkte bleiben gespeichert. '
+      + {{ ('Da der Kurs archiviert ist, kann dich danach nur die Kursleitung wieder aufnehmen.' if is_archived
+            else 'Du kannst jederzeit auf der Startseite unter „Entdecken“ wieder beitreten – dein Stand ist dann wieder da.') | tojson }};
+    if (!confirm(msg)) return;
+    const res = await fetch('/api/courses/{{ course.id }}/membership', { method: 'DELETE', credentials: 'same-origin' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { showToast(data.detail || 'Fehler beim Verlassen des Kurses.', 'error'); return; }
+    location.href = '/';
+  });
+</script>
+{% endif %}
 {% endblock %}
