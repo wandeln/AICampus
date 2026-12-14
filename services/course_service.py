@@ -56,9 +56,10 @@ from database.models import (
 from services import course_files_service
 from services import import_service
 from services import media_service
+from services import task_clone
 from services import upload_service
 from services import version_service
-from services.workspace_service import workspace_service
+from services.workspace_service import schedule_task_sync, workspace_service
 
 logger = logging.getLogger(__name__)
 
@@ -202,30 +203,16 @@ def duplicate_course_content(
     source_tasks = session.exec(select(Task).where(Task.course_id == src_id)).all()
     new_tasks: list[Task] = []
     for src_task in source_tasks:
-        new_task = Task(
-            course_id=dst_id,  # type: ignore[arg-type]
-            title=src_task.title,
-            task_type=src_task.task_type,
-            description=src_task.description.replace(old_prefix, new_prefix),
-            model_solution=src_task.model_solution.replace(old_prefix, new_prefix)
-            if src_task.model_solution
-            else None,
-            max_points=src_task.max_points,
-            max_attempts=src_task.max_attempts,
-            deadline=src_task.deadline,
-            text_template=src_task.text_template,
-            is_visible=src_task.is_visible,
-            hints_enabled=src_task.hints_enabled,
-            auto_grading_enabled=src_task.auto_grading_enabled,
-            solution_release=src_task.solution_release,
-            display_order=src_task.display_order,
-            created_by=user.id,  # type: ignore[arg-type]
-        )
-        session.add(new_task)
-        new_tasks.append(new_task)
+        new_tasks.append(task_clone.clone_task(
+            session, src_task, course_id=dst_id, created_by=user.id,  # type: ignore[arg-type]
+            title=src_task.title, display_order=src_task.display_order,
+            rewrite=lambda t: t.replace(old_prefix, new_prefix),
+        ))
     session.commit()
     for t in new_tasks:
         version_service.mark_created(session, user, "task", t.id)  # type: ignore[arg-type]
+        if task_clone.needs_workspace_sync(t):
+            schedule_task_sync(t.id)  # type: ignore[arg-type]
 
     # 3. CourseSettings kopieren
     source_settings = session.exec(
@@ -312,6 +299,10 @@ def duplicate_course_content(
             detail=src_ref.detail,
             address=src_ref.address,
             doi=src_ref.doi,
+            url=src_ref.url,
+            note=src_ref.note,
+            description=src_ref.description,
+            display_order=src_ref.display_order,
             created_by=user.id,  # type: ignore[arg-type]
         )
         session.add(r)

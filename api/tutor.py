@@ -72,6 +72,7 @@ from services.media_service import sync_media_usages
 from services.llm_context import tutor_course_context
 from services import upload_service
 from services import applet_task_service
+from services.task_clone import clone_task
 from api.media import llm_applet_code
 from config import MEDIA_DIR, UPLOAD_MAX_FILE_BYTES
 from services.settings_resolver import get_effective_compute_config, get_effective_llm_config
@@ -771,42 +772,6 @@ def delete_challenge(
     return {"message": f"Challenge '{name}' gelöscht."}
 
 
-def _copy_workspace_content(session: Session, src: Task, dst: Task) -> None:
-    """Workspace-Inhalt der Aufgabe (Disk-Dateien + DB-Rows) auf die Kopie
-    übertragen.
-
-    NICHT kopiert: ``workspace_assets_status`` (Per-Agenten-Buildstatus —
-    die Kopie bekommt ihren eigenen Asset-Sync + Init-Build über
-    ``_schedule_workspace_sync``) und ``WorkspaceRun`` (Lauf-Historie).
-    """
-    src_dir = task_workspace_dir(src.id)
-    if src_dir.is_dir():
-        shutil.copytree(src_dir, task_workspace_dir(dst.id))
-
-    for f in session.exec(
-        select(TaskWorkspaceFile).where(TaskWorkspaceFile.task_id == src.id)
-    ).all():
-        session.add(TaskWorkspaceFile(
-            task_id=dst.id,
-            path=f.path,
-            size=f.size,
-            checksum=f.checksum,
-            access=f.access,
-            is_binary=f.is_binary,
-            sort_order=f.sort_order,
-        ))
-    for fo in session.exec(
-        select(TaskWorkspaceFolder).where(TaskWorkspaceFolder.task_id == src.id)
-    ).all():
-        session.add(TaskWorkspaceFolder(
-            task_id=dst.id, path=fo.path, access=fo.access))
-    for o in session.exec(
-        select(TaskWorkspaceOrder).where(TaskWorkspaceOrder.task_id == src.id)
-    ).all():
-        session.add(TaskWorkspaceOrder(
-            task_id=dst.id, path=o.path, sort_order=o.sort_order))
-
-
 @router.post("/tasks/{task_id}/duplicate")
 async def duplicate_task(
     task_id: int,
@@ -848,51 +813,10 @@ async def duplicate_task(
         other.display_order += 1
         session.add(other)
 
-    new_task = Task(
-        course_id=task.course_id,
-        created_by=user.id,  # type: ignore[arg-type]
-        title=new_title,
-        task_type=task.task_type,
-        description=task.description,
-        model_solution=task.model_solution,
-        max_points=task.max_points,
-        max_attempts=task.max_attempts,
-        deadline=task.deadline,
-        text_template=task.text_template,
-        mc_data=task.mc_data,
-        is_visible=task.is_visible,
-        hints_enabled=task.hints_enabled,
-        auto_grading_enabled=task.auto_grading_enabled,
-        solution_release=task.solution_release,
-        # Workspace-Einstellungen (für Text/MC-Tasks irrelevant)
-        workspace_timeout=task.workspace_timeout,
-        workspace_cpu=task.workspace_cpu,
-        workspace_memory=task.workspace_memory,
-        workspace_disk_quota=task.workspace_disk_quota,
-        workspace_internet=task.workspace_internet,
-        workspace_main_file=task.workspace_main_file,
-        workspace_engines=task.workspace_engines,
-        workspace_image=task.workspace_image,
-        upload_template=task.upload_template,
-        upload_solution_file=task.upload_solution_file,
-        applet_src=task.applet_src,
-        display_order=task.display_order + 1,
+    new_task = clone_task(
+        session, task, course_id=task.course_id, created_by=user.id,  # type: ignore[arg-type]
+        title=new_title, display_order=task.display_order + 1,
     )
-    session.add(new_task)
-    session.flush()  # ID für den Workspace-Dateipfad; Fehler → Rollback
-
-    if task.task_type.value == "workspace":
-        try:
-            _copy_workspace_content(session, task, new_task)
-        except Exception:
-            shutil.rmtree(task_workspace_dir(new_task.id), ignore_errors=True)
-            raise
-    if task.task_type.value == "upload":
-        try:
-            upload_service.copy_task_files(task.id, new_task.id)
-        except Exception:
-            upload_service.cleanup_task(new_task.id)
-            raise
 
     session.commit()
     session.refresh(new_task)
