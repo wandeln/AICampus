@@ -146,6 +146,16 @@ Produktiv-Betrieb: Docker + nginx (TLS) vor dem Container —
 - Swagger UI: <http://localhost:8000/docs>
 - ReDoc: <http://localhost:8000/redoc>
 
+## 🤝 Contributors / Credits
+
+Dieses Projekt wurde in enger Zusammenarbeit von Mensch und KI entwickelt:
+
+| Contributors | Beitrag |
+|---|---|
+| **Nils Wandel** | Initiator — Konzeption, Prompts, Anleitung, manuelles Testing & Abnahme aller Features |
+| **Qwen3.6 · Qwen3.8** | Wesentlicher Code-Anteil (Entwicklung, Refactoring, Debugging) |
+| **Claude (Anthropic)** | Code-Anteil (Entwicklung, Review) |
+
 ## 📄 License
 
 MIT — 100 % Open-Source, freier Einsatz an Universitäten.
