@@ -14,7 +14,7 @@
   .medal-bar { animation: medalGrow 0.6s ease-out; }
   @keyframes greetIn { from { opacity: 0; transform: translateY(6px); } }
   .greeting { animation: greetIn 0.9s ease-out 0.15s both; }
-  html[data-dash-tab="kalender"] #dash-panel-kurse, html[data-dash-tab="dashboard"] #dash-panel-kurse { display:none; }
+  html[data-dash-tab="kalender"] #dash-panel-kurse, html[data-dash-tab="dashboard"] #dash-panel-kurse, html[data-dash-tab="gallery"] #dash-panel-kurse { display:none; }
   /* Suche + Filter: sticky unter der Tab-Leiste; beim Runterscrollen unter die Tabs
      weggeschoben, beim Hochscrollen wieder da (analog Skript-Toolbar, Listener unten). */
   #kurse-toolbar { position:sticky; top:calc(var(--navbar-height,60px) + var(--tab-height,43px) + .5rem); z-index:20;
@@ -44,11 +44,16 @@
   {# gleiche sticky Leiste wie in den Kursen; Umschalten per Hash (Script unten) #}
   {% set tabs = [{"key": "kurse", "icon": "📚", "label": "Kurse", "url": "#kurse", "active": true}]
      + ([{"key": "dashboard", "icon": "📊", "label": "Dashboard", "url": "#dashboard", "active": false}] if has_stats else [])
-     + [{"key": "kalender", "icon": "📅", "label": "Kalender", "url": "#kalender", "active": false}] %}
+     + [{"key": "kalender", "icon": "📅", "label": "Kalender", "url": "#kalender", "active": false}]
+     + ([{"key": "gallery", "icon": "🤝", "label": "Gallery", "url": "#gallery", "active": false}] if can_use_gallery else []) %}
   {% include "course/_tabs.html" %}
   {# Aktiven Reiter sofort setzen (CSS unten), damit #kalender nicht erst die Kursliste zeigt #}
   <script>document.documentElement.dataset.dashTab = location.hash.slice(1) || 'kurse';</script>
   <div id="dash-panel-kalender" class="hidden bg-white rounded-xl shadow-md border border-gray-200 p-4 sm:p-5 mb-8"></div>
+  {% if can_use_gallery %}
+  {# Content Gallery: geteilte Medien der Lehrenden (static/js/gallery.js) #}
+  <div id="dash-panel-gallery" class="hidden mb-8"></div>
+  {% endif %}
 
   <!-- Gesamtkennzahlen (nur für Studenten — basiert auf stats_by_course) -->
   {% if has_stats %}
@@ -382,6 +387,7 @@
 <script src="{{ asset('js/content-live.js') }}"></script>
 <script src="{{ asset('js/calendar.js') }}"></script>
 <script src="{{ asset('js/challenge-card.js') }}"></script>
+{% if can_use_gallery %}<script src="{{ asset('js/gallery.js') }}"></script>{% endif %}
 <script>
   // Challenges aller Kurse: aktive oben, erledigte eingeklappt darunter.
   // Klick → Aufgabenliste des Kurses mit gesetztem Challenge-Filter.
@@ -417,7 +423,7 @@
     const names = [...tabs].map((a) => a.getAttribute('href').slice(1));
     const ON = ['border-blue-600', 'text-blue-700'];
     const OFF = ['border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300'];
-    let mounted = false, challengesLoaded = false;
+    let mounted = false, challengesLoaded = false, galleryMounted = false;
     const show = () => {
       const h = location.hash.slice(1);
       const tab = names.includes(h) ? h : 'kurse';
@@ -434,6 +440,10 @@
       if (tab === 'dashboard' && !challengesLoaded && document.getElementById('dash-challenges')) {
         challengesLoaded = true;
         loadDashChallenges();
+      }
+      if (tab === 'gallery' && !galleryMounted && window.GalleryUI) {
+        galleryMounted = true;
+        GalleryUI.mount(document.getElementById('dash-panel-gallery'));
       }
       if (tab === 'kalender' && !mounted) {
         mounted = true;

@@ -110,6 +110,15 @@ async def script_note_usage(
     return analytics.script_note_usage(days)
 
 
+@router.get("/gallery")
+async def gallery_usage(
+    days: int = Query(30, ge=1, le=365),
+    user: User = Depends(require_global_admin()),
+):
+    """Content Gallery: Aufrufe, Teilen, Übernahmen, Likes, Top-Medien."""
+    return analytics.gallery_usage(days)
+
+
 @router.get("/mcp")
 async def mcp_usage(
     days: int = Query(30, ge=1, le=365),

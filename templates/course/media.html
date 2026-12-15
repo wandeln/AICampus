@@ -63,6 +63,12 @@
                   class="media-llm-generate w-full bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition font-semibold">
             🖼️ Rastergrafik generieren
           </button>
+          {% if can_use_gallery %}
+          <button type="button" id="gallery-browse"
+                  class="w-full border-2 border-blue-300 bg-blue-50 text-blue-800 px-4 py-2 rounded-lg text-sm hover:bg-blue-100 transition font-semibold">
+            🤝 Gallery durchstöbern
+          </button>
+          {% endif %}
         </div>
       </div>
 
@@ -197,8 +203,10 @@
 
 {% block extra_scripts %}
 <script src="{{ asset('js/content-live.js') }}"></script>
+{% if can_use_gallery %}<script src="{{ asset('js/gallery.js') }}"></script>{% endif %}
 <script>
 (function() {
+  const CAN_GALLERY = {{ 'true' if can_use_gallery else 'false' }};  // Gallery nur für STAFF/ADMIN
   let mediaList = [];   // Alle bisher geladenen Medien (Seiten kumuliert)
   let editingId = null;
   // Per Delete lokal entfernte IDs → die dazugehörigen SSE-Pushes (eigener
@@ -380,7 +388,9 @@
       : '<div class="italic text-orange-500">Noch nicht eingebunden</div>';
 
     body.innerHTML = `
-      <h3 class="font-semibold text-gray-800 text-sm break-words">${escapeHtml(m.title)}</h3>
+      <h3 class="font-semibold text-gray-800 text-sm break-words">${escapeHtml(m.title)}${CAN_GALLERY && m.gallery_item_id
+        ? ' <span class="ml-1 align-middle text-[10px] font-semibold bg-blue-50 border border-blue-200 text-blue-700 rounded px-1.5 py-0.5" title="In der Gallery geteilt">🤝 In Gallery</span>'
+        : ''}</h3>
       <p class="text-xs text-gray-500">${m.llm_description ? escapeHtml(m.llm_description) : '<span class="italic text-gray-400">Keine Beschreibung</span>'}</p>
       <div class="text-xs text-gray-600 space-y-0.5">${usagesHtml}</div>
       <div class="mt-auto">
@@ -403,6 +413,8 @@
       <button type="button" class="flex-1 text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-600 hover:bg-gray-50 transition"
               data-edit="${m.id}">✏️ Bearbeiten</button>
       ${dupBtn}
+      ${CAN_GALLERY ? `<button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition"
+              data-share="${m.id}" title="${m.gallery_item_id ? 'Gallery-Eintrag aktualisieren' : 'In Gallery teilen'}">🤝</button>` : ""}
       <button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
               data-del="${m.id}" title="Löschen">{{ trash_icon('h-4 w-4') }}</button>`;
 
@@ -445,8 +457,13 @@
   // ─── Aktionen (Event-Delegation) ──────────────────────────────
 
   document.getElementById("media-grid").addEventListener("click", (e) => {
-    const target = e.target.closest("button[data-copy], button[data-edit], button[data-del], button[data-dup]");
+    const target = e.target.closest("button[data-copy], button[data-edit], button[data-del], button[data-dup], button[data-share]");
     if (!target) return;
+
+    if (target.dataset.share) {
+      GalleryUI.share({ courseId, mediaId: parseInt(target.dataset.share), onDone: loadMedia });
+      return;
+    }
 
     if (target.dataset.copy) {
       navigator.clipboard.writeText(target.dataset.copy)
@@ -618,6 +635,9 @@
   document.getElementById("duplicate-modal-confirm").addEventListener("click", duplicateApplet);
   document.getElementById("edit-modal-save").addEventListener("click", saveMediaEdit);
   document.getElementById("edit-modal-generate").addEventListener("click", (e) => generateEditMetadata(e.currentTarget));
+  document.getElementById("gallery-browse")?.addEventListener("click", () => {
+    GalleryUI.openModal({ courseId, onImported: (d) => { if (d.created) loadMedia(); } });
+  });
   document.querySelectorAll(".media-llm-generate").forEach((btn) => {
     btn.addEventListener("click", () => {
       window.location.href = `/courses/${courseId}/applets/new?format=${btn.dataset.llmFormat}`; // Media-Studio mit Format vorgewählt

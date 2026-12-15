@@ -68,6 +68,7 @@ _PAGE_RULES: list[tuple[re.Pattern, str, Optional[int]]] = [
     # Startseiten-Reiter (Hash-Navigation → Beacon /api/analytics/home-tab)
     (re.compile(r"^/#dashboard$"), "home_dashboard", None),
     (re.compile(r"^/#kalender$"), "home_calendar", None),
+    (re.compile(r"^/#gallery$"), "home_gallery", None),
     (re.compile(r"^/courses/(\d+)/info$"), "info", 1),
     (re.compile(r"^/courses/(\d+)$"), "course", 1),
     (re.compile(r"^/courses/(\d+)/tasks$"), "tasks", 1),
@@ -733,6 +734,51 @@ def script_note_usage(days: int) -> dict[str, Any]:
         "total_users": int(total[1] or 0) if total else 0,
         "daily": out_daily,
         "top_courses": [{"title": r[0], "count": r[1], "users": r[2]} for r in top],
+    }
+
+
+def gallery_usage(days: int) -> dict[str, Any]:
+    """Content Gallery: Aufrufe (Page-Views /#gallery — Startseiten-Tab und
+    Modal in der Medienbibliothek), geteilte Medien, Übernahmen, 👍,
+    tägliche Serie und Top-Medien (nach Übernahmen im Fenster)."""
+    params: dict[str, Any] = {"since": _since(days)}
+    one = lambda session, sql: session.execute(text(sql), params).first()  # noqa: E731
+    with Session(engine) as session:
+        views = one(session, "SELECT COUNT(*), COUNT(DISTINCT user_id) FROM page_views "
+                              "WHERE page_key = 'home_gallery' AND created_at >= :since")
+        shared = one(session, "SELECT COUNT(*), COUNT(DISTINCT owner_id) FROM gallery_items WHERE created_at >= :since")
+        imports = one(session, "SELECT COUNT(*), COUNT(DISTINCT course_id), COUNT(DISTINCT user_id) "
+                               "FROM gallery_imports WHERE created_at >= :since")
+        likes = one(session, "SELECT COUNT(*) FROM gallery_likes WHERE created_at >= :since")
+        total = one(session, "SELECT COUNT(*), COUNT(DISTINCT owner_id) FROM gallery_items WHERE deleted_at IS NULL")
+        daily = session.execute(text(
+            "SELECT d, SUM(s), SUM(i) FROM ("
+            " SELECT date(created_at) AS d, 1 AS s, 0 AS i FROM gallery_items WHERE created_at >= :since"
+            " UNION ALL SELECT date(created_at), 0, 1 FROM gallery_imports WHERE created_at >= :since"
+            ") GROUP BY d"), params).all()
+        top = session.execute(text(
+            "SELECT g.title, g.media_type, COUNT(*) AS cnt, COUNT(DISTINCT gi.course_id), "
+            " (SELECT COUNT(*) FROM gallery_likes l WHERE l.item_id = g.id) "
+            "FROM gallery_imports gi JOIN gallery_items g ON g.id = gi.item_id "
+            "WHERE gi.created_at >= :since GROUP BY g.id ORDER BY cnt DESC LIMIT 10"), params).all()
+
+    counts = {str(r[0]): (int(r[1] or 0), int(r[2] or 0)) for r in daily}
+    today = datetime.now().date()
+    out_daily = []
+    for i in range(days - 1, -1, -1):
+        d = (today - timedelta(days=i)).isoformat()
+        s_n, i_n = counts.get(d, (0, 0))
+        out_daily.append({"date": d, "shared": s_n, "imports": i_n})
+    n = lambda row, k: int(row[k] or 0) if row else 0  # noqa: E731
+    return {
+        "days": days,
+        "views": n(views, 0), "viewers": n(views, 1),
+        "shared": n(shared, 0), "sharers": n(shared, 1),
+        "imports": n(imports, 0), "import_courses": n(imports, 1), "importers": n(imports, 2),
+        "likes": n(likes, 0),
+        "total_items": n(total, 0), "total_sharers": n(total, 1),
+        "daily": out_daily,
+        "top_items": [{"title": r[0], "media_type": r[1], "imports": r[2], "courses": r[3], "likes": r[4]} for r in top],
     }
 
 

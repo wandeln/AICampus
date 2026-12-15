@@ -2031,3 +2031,58 @@ class CalendarFeedToken(SQLModel, table=True):
     user_id: int = Field(foreign_key="users.id", unique=True, index=True)
     token: str = Field(max_length=64, unique=True, index=True)
     created_at: datetime = Field(default_factory=datetime.now)
+
+
+# ═══════════════════════════════════════════════════════════════════
+# CONTENT GALLERY (kursübergreifend geteilte Medien, s. docs/LLM-plans/content-gallery.md)
+# ═══════════════════════════════════════════════════════════════════
+# Kopier-Semantik: Teilen kopiert die Datei nach data/gallery/, Übernehmen
+# kopiert sie zurück in einen Kurs (neues CourseMedia). Kurs-/Medien-IDs sind
+# bewusst KEINE FKs (Kurse/Medien können gepurged werden, Gallery bleibt).
+# Neue Tabellen → create_all beim App-Start.
+
+class GalleryItem(SQLModel, table=True):
+    __tablename__ = "gallery_items"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    title: str = Field(max_length=300)
+    description: str = Field(default="", max_length=2000)
+    media_type: str = Field(max_length=50)                 # applet | image | video
+    mime_type: str = Field(max_length=100)
+    file_path: str = Field(max_length=200, unique=True)    # Dateiname relativ zu GALLERY_DIR
+    file_size: int = Field(default=0)
+    content_hash: str = Field(max_length=64, index=True)   # SHA256 (Dedup)
+    owner_id: int = Field(foreign_key="users.id", index=True)  # hat geteilt → darf updaten/zurückziehen
+    credits: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))  # User-IDs (Reihenfolge = Nennung)
+    source_course_id: Optional[int] = Field(default=None, index=True)  # Herkunfts-Kurs (Suche/Kontext)
+    source_media_id: Optional[int] = Field(default=None, index=True)   # Original-Medium (Update teilen)
+    parent_item_id: Optional[int] = Field(default=None, index=True)    # Variante von
+    version: int = Field(default=1)
+    rights_accepted_at: datetime = Field(default_factory=datetime.now)  # CC0-Zustimmung (letzte)
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
+    deleted_at: Optional[datetime] = Field(default=None)   # zurückgezogen (null = aktiv)
+
+
+class GalleryLike(SQLModel, table=True):
+    __tablename__ = "gallery_likes"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    item_id: int = Field(foreign_key="gallery_items.id", index=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    created_at: datetime = Field(default_factory=datetime.now)
+
+    __table_args__ = (UniqueConstraint("item_id", "user_id", name="uq_gallery_like"),)
+
+
+class GalleryImport(SQLModel, table=True):
+    """Übernahme eines Gallery-Mediums in einen Kurs (Zähler + Herkunft der Kopie)."""
+    __tablename__ = "gallery_imports"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    item_id: int = Field(foreign_key="gallery_items.id", index=True)
+    item_version: int = Field(default=1)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    course_id: int = Field(index=True)
+    media_id: int = Field(index=True)   # entstandenes CourseMedia
+    created_at: datetime = Field(default_factory=datetime.now)

@@ -385,6 +385,46 @@
           </div>
         </div>
 
+        <!-- Content Gallery -->
+        <div class="card p-4 mb-4">
+          <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <h3 class="font-semibold text-gray-800">Content Gallery</h3>
+            <span class="text-xs text-gray-400">Geteilte Medien unter Lehrenden (Startseite + Medienbibliothek)</span>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="gal-kpi-views" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">Aufrufe (Fenster)</div>
+              <div class="text-[11px] text-gray-400">von <span id="gal-kpi-viewers">0</span> Nutzer:innen</div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="gal-kpi-shared" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">Neu geteilt (Fenster)</div>
+              <div class="text-[11px] text-gray-400">von <span id="gal-kpi-sharers">0</span> Personen</div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="gal-kpi-imports" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">Übernahmen (Fenster)</div>
+              <div class="text-[11px] text-gray-400">in <span id="gal-kpi-import-courses">0</span> Kurse, <span id="gal-kpi-likes">0</span> 👍</div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="gal-kpi-total" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">Medien in der Gallery</div>
+              <div class="text-[11px] text-gray-400">von <span id="gal-kpi-total-sharers">0</span> Personen</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">Geteilt / übernommen pro Tag</h4>
+              <div class="h-56 relative"><canvas id="gal-daily-chart"></canvas></div>
+            </div>
+            <div>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">Meist übernommen (Fenster)</h4>
+              <div id="gal-top-items" class="overflow-x-auto"></div>
+            </div>
+          </div>
+        </div>
+
         <!-- DM-Nutzung -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
@@ -2431,6 +2471,7 @@
     home: 'Startseite',
     home_dashboard: 'Startseite: Dashboard',
     home_calendar: 'Startseite: Kalender',
+    home_gallery: 'Gallery',
     course: 'Kurs-Start',
     info: 'Kurs-Info',
     tasks: 'Aufgabenliste',
@@ -2470,6 +2511,7 @@
   let analyticsHintDailyChart = null;
   let analyticsSqDailyChart = null;
   let analyticsSnDailyChart = null;
+  let analyticsGalDailyChart = null;
   let analyticsDmDailyChart = null;
   let analyticsDmSizesChart = null;
   let analyticsSelectedUser = null;
@@ -2510,7 +2552,7 @@
   async function loadAnalytics() {
     const days = document.getElementById('analytics-days').value || '30';
     const courseId = document.getElementById('analytics-course').value;
-    const [ov, pages, courses, users, mcp, mcpRecent, dm, fb, hint, sqData, hw, snData] = await Promise.all([
+    const [ov, pages, courses, users, mcp, mcpRecent, dm, fb, hint, sqData, hw, snData, gal] = await Promise.all([
       fetch(`/api/admin/analytics/overview?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/top-pages?days=${days}${courseId ? `&course_id=${courseId}` : ''}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/top-courses?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
@@ -2523,6 +2565,7 @@
       fetch(`/api/admin/analytics/script-questions?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/handwriting?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/script-notes?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
+      fetch(`/api/admin/analytics/gallery?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
     ]);
 
     // KPIs
@@ -2948,6 +2991,56 @@
           <td class="py-2 px-3 text-sm font-medium">${escHtml(r.title)}</td>
           <td class="py-2 px-3 text-sm text-center">${r.count} <span class="text-gray-400 text-xs">(${snTotal ? Math.round(r.count / snTotal * 100) : 0}%)</span></td>
           <td class="py-2 px-3 text-sm text-center">${r.users}</td>
+        </tr>`).join('')}
+      </table>`;
+    }
+
+    // Content Gallery
+    for (const [id, key] of [['views', 'views'], ['viewers', 'viewers'], ['shared', 'shared'], ['sharers', 'sharers'],
+                             ['imports', 'imports'], ['import-courses', 'import_courses'], ['likes', 'likes'],
+                             ['total', 'total_items'], ['total-sharers', 'total_sharers']]) {
+      document.getElementById('gal-kpi-' + id).textContent = gal[key] ?? 0;
+    }
+    if (analyticsGalDailyChart) analyticsGalDailyChart.destroy();
+    analyticsGalDailyChart = new Chart(document.getElementById('gal-daily-chart'), {
+      type: 'bar',
+      data: {
+        labels: (gal.daily || []).map(d => d.date.slice(5).replace('-', '.')),
+        datasets: [{
+          label: 'Geteilt',
+          data: (gal.daily || []).map(d => d.shared),
+          backgroundColor: 'rgba(59, 130, 246, 0.55)',
+          hoverBackgroundColor: 'rgba(59, 130, 246, 0.8)',
+          borderRadius: 2,
+        }, {
+          label: 'Übernommen',
+          data: (gal.daily || []).map(d => d.imports),
+          backgroundColor: 'rgba(16, 185, 129, 0.7)',
+          hoverBackgroundColor: 'rgba(5, 150, 105, 0.9)',
+          borderRadius: 2,
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12 } } },
+        scales: {
+          y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } },
+          x: { stacked: true, grid: { display: false } },
+        },
+      },
+    });
+    const galTopEl = document.getElementById('gal-top-items');
+    if (!gal.top_items || !gal.top_items.length) {
+      galTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Übernahmen im gewählten Zeitraum.</div>';
+    } else {
+      const galType = { applet: 'Applet', image: 'Bild', video: 'Video' };
+      galTopEl.innerHTML = `<table class="w-full border-collapse">
+        <tr class="bg-gray-100">${['Medium', 'Übernahmen', 'Kurse', '👍'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        ${gal.top_items.map(r => `<tr class="hover:bg-gray-50 border-t">
+          <td class="py-2 px-3 text-sm font-medium">${escHtml(r.title)} <span class="text-gray-400 text-xs">${galType[r.media_type] || ''}</span></td>
+          <td class="py-2 px-3 text-sm text-center">${r.imports}</td>
+          <td class="py-2 px-3 text-sm text-center">${r.courses}</td>
+          <td class="py-2 px-3 text-sm text-center">${r.likes}</td>
         </tr>`).join('')}
       </table>`;
     }

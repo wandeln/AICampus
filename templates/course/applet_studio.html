@@ -36,6 +36,10 @@
   <button id="applet-finish" type="button"
           class="bg-green-600 hover:bg-green-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold transition">✅ Fertig</button>
   <span id="av-applet-slot" class="inline-flex items-center gap-2"></span>
+  {% if can_use_gallery %}
+  <button id="applet-share" type="button" title="Dieses Medium mit anderen Lehrenden teilen"
+          class="ml-auto border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-sm font-semibold transition">🤝 In Gallery teilen</button>
+  {% endif %}
 </div>
 
 {# min-w-0 an beiden Spalten verhindert, dass der CodeMirror-Editor die
@@ -317,6 +321,7 @@
 {% block extra_scripts %}
 <script src="{{ asset('js/content-live.js') }}"></script>
 <script src="{{ asset('js/image-crop.js') }}"></script>
+{% if can_use_gallery %}<script src="{{ asset('js/gallery.js') }}"></script>{% endif %}
 <script>
 (function() {
   let mediaId = {{ media.id if media else 'null' }};
@@ -1380,6 +1385,16 @@
   generateBtn.addEventListener("click", () => { if (appletFormat === "image") generateImage(); else generateApplet(); });
   editBtn.addEventListener("click", () => editImage());
   document.getElementById("applet-finish").addEventListener("click", finishApplet);
+  // Teilen: erst Auto-Save flushen, damit die Gallery den aktuellen Stand bekommt.
+  document.getElementById("applet-share")?.addEventListener("click", async () => {
+    const res = await av.finish();
+    const id = mediaId ?? res.id;
+    if (id == null || !res.ok) {
+      showToast("Bitte das Medium zuerst speichern (Titel und Inhalt).", "warning");
+      return;
+    }
+    GalleryUI.share({ courseId, mediaId: id });
+  });
   document.getElementById("applet-preview-refresh").addEventListener("click", updatePreview);
   // Bild: Upload (leerer Zustand + „Ersetzen") + Zuschnitt.
   document.getElementById("svg-upload-btn").addEventListener("click", triggerImageUpload);

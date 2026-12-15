@@ -27,6 +27,7 @@ from database.models import Course, CourseMedia, CourseRole, MediaUsage, ScriptS
 from services.auth_service import require_course_access
 from services.llm_service import LLMService
 from services.settings_resolver import get_effective_llm_config
+from services import gallery_service
 from services import image_service
 from services import media_service
 from services import notifications
@@ -249,8 +250,10 @@ def _load_media_payload(
         ).all()
         if s.id is not None
     }
+    shared = gallery_service.shared_media_ids(session, [m.id for m in page])  # type: ignore[misc]
     items = [
-        _media_to_dict(m, [u for u in usages if u.media_id == m.id], counts, section_ids)
+        {**_media_to_dict(m, [u for u in usages if u.media_id == m.id], counts, section_ids),
+         "gallery_item_id": shared.get(m.id)}  # type: ignore[arg-type]
         for m in page
     ]
     if limit is None:

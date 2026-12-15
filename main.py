@@ -47,6 +47,7 @@ from database.models import (
     CourseMaterial,
     SlideAnnotationShare,
     CourseMedia,
+    GalleryItem,
     CourseRole,
     CourseSlidesTheme,
     FeedbackSource,
@@ -66,7 +67,7 @@ from database.models import (
 )
 from services.auth_service import can_create_courses, get_current_user, get_optional_user, hash_password, require_course_access
 from services.grading_service import max_grading_seconds
-from services import analytics, media_service, import_service, preview_proxy, timeutil, notifications, username_service
+from services import analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
 from services.media_service import sync_media_usages
 from services.task_release import solution_released
 from services.mc_service import (
@@ -91,7 +92,7 @@ from services.slides_service import (
     slide_count,
 )
 
-from api import admin, agent_api, calendar as calendar_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, html_export, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
+from api import admin, agent_api, calendar as calendar_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, gallery as gallery_api, html_export, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
 
 
 def _calculate_percentile(my_score: float, other_scores: list[float]) -> int:
@@ -456,6 +457,7 @@ app.include_router(html_export.router)  # /api/courses/{id}/html-export (HTML-ZI
 app.include_router(student.router)
 app.include_router(review_workspace.router)  # /api/review/… (Review-Workspace)
 app.include_router(media_api.router)
+app.include_router(gallery_api.router)  # /api/gallery/… (Content Gallery)
 app.include_router(materials_api.router)
 app.include_router(references.router)
 app.include_router(slides_api.router)
@@ -1011,6 +1013,7 @@ async def index(
             "selected_course_id": None,
             "is_admin": user.role == GlobalUserRole.ADMIN,
             "can_create_courses": can_create_courses(user),
+            "can_use_gallery": gallery_service.can_use_gallery(session, user),
             "total_completed": total_completed,
             "total_points_earned": total_points_earned,
             "total_points_possible": total_points_possible,
@@ -1899,7 +1902,7 @@ async def track_home_tab_view(
 ):
     """Beacon: Reiter der Startseite (Dashboard/Kalender) geöffnet — Hash-Navigation,
     erreicht den Server sonst nicht."""
-    if tab in ("dashboard", "kalender"):
+    if tab in ("dashboard", "kalender", "gallery"):
         analytics.record_page_view(user.id, f"/#{tab}")
     return {"ok": True}
 
@@ -2152,6 +2155,7 @@ async def media_page(
     if not (ctx["is_prof"] or ctx["is_admin"]):
         raise HTTPException(403, "Nur PROFs und Administratoren dürfen die Medien verwalten.")
     ctx["page_title"] = f"Medien — {ctx['course']['name']}"
+    ctx["can_use_gallery"] = gallery_service.can_use_gallery(session, user)
     return templates.TemplateResponse("course/media.html", ctx)
 
 
@@ -2182,6 +2186,7 @@ async def applet_new_page(
     if not (ctx["is_prof"] or ctx["is_admin"]):
         raise HTTPException(403, "Nur PROFs und Administratoren dürfen Medien verwalten.")
     ctx["page_title"] = f"Medium erstellen — {ctx['course']['name']}"
+    ctx["can_use_gallery"] = gallery_service.can_use_gallery(session, user)
     ctx["media"] = None
     ctx["code_editor"] = True
     ctx["applet_api_script"] = _APPLET_API_SCRIPT
@@ -2204,6 +2209,7 @@ async def applet_edit_page(
     if not media or media.course_id != course_id or media.media_type not in ("applet", "image"):
         raise HTTPException(404, "Medium nicht gefunden.")
     ctx["page_title"] = f"Medium bearbeiten — {ctx['course']['name']}"
+    ctx["can_use_gallery"] = gallery_service.can_use_gallery(session, user)
     ctx["media"] = media
     ctx["code_editor"] = True
     ctx["applet_api_script"] = _APPLET_API_SCRIPT
@@ -2525,6 +2531,28 @@ async def serve_media(
         raw = path.read_text(encoding="utf-8")
         return HTMLResponse(content=_with_applet_height_script(raw), headers=headers)
     return FileResponse(path, media_type=media.mime_type, headers=headers)
+
+
+@app.get("/gallery/media/{filename}")
+async def serve_gallery_media(
+    filename: str,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Gallery-Medien (nur für Gallery-Berechtigte, nur aktive Einträge)."""
+    gallery_service.require_gallery_user(session, user)
+    item = session.exec(
+        select(GalleryItem).where(GalleryItem.file_path == filename, GalleryItem.deleted_at.is_(None))
+    ).first()
+    path = gallery_service.resolve_gallery_file(filename) if item else None
+    if not item or not path:
+        raise HTTPException(404, "Medium nicht gefunden.")
+    if item.media_type == "applet" and not filename.lower().endswith(".svg"):
+        return HTMLResponse(
+            content=_with_applet_height_script(path.read_text(encoding="utf-8")),
+            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
+        )
+    return FileResponse(path, media_type=item.mime_type, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/avatars/{filename}")
