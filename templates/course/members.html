@@ -197,10 +197,10 @@
         <!-- Rolle wählen -->
         <div class="mb-4">
           <label class="text-xs font-semibold text-gray-500 block mb-1">Rolle im Kurs</label>
-          <select id="add-role" class="w-full border rounded-lg px-4 py-2 text-sm">
-            <option value="STUDENT">STUDENT</option>
-            <option value="TUTOR">TUTOR</option>
+          <select id="add-role" class="w-full border rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 border-green-200 bg-green-50 text-green-700" onchange="colorRoleSelect(this)">
             <option value="PROF">PROF</option>
+            <option value="TUTOR">TUTOR</option>
+            <option value="STUDENT" selected>STUDENT</option>
           </select>
         </div>
 
@@ -260,10 +260,10 @@
 
           <div class="mb-3">
             <label class="text-xs font-semibold text-gray-500 block mb-1">Beitritt als</label>
-            <select id="invite-role" class="w-full border rounded-lg px-3 py-2 text-sm">
-              <option value="STUDENT" selected>Student</option>
-              <option value="TUTOR">Tutor</option>
-              <option value="PROF">Prof</option>
+            <select id="invite-role" class="w-full border rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 border-green-200 bg-green-50 text-green-700" onchange="colorRoleSelect(this)">
+              <option value="PROF">PROF</option>
+              <option value="TUTOR">TUTOR</option>
+              <option value="STUDENT" selected>STUDENT</option>
             </select>
           </div>
 
@@ -422,6 +422,17 @@
   });
 
   // ─── Rolle ändern ─────────────────────────────────────────────
+  // Rollen-Dropdowns: Farbcodierung wie die Rollen-Badges (Prof rot, Tutor blau, Student grün)
+  const ROLE_COLORS = {
+    PROF: ['border-red-200', 'bg-red-50', 'text-red-700'],
+    TUTOR: ['border-blue-200', 'bg-blue-50', 'text-blue-700'],
+    STUDENT: ['border-green-200', 'bg-green-50', 'text-green-700'],
+  };
+  function colorRoleSelect(el) {
+    el.classList.remove(...Object.values(ROLE_COLORS).flat());
+    el.classList.add(...(ROLE_COLORS[el.value] || ROLE_COLORS.STUDENT));
+  }
+
   async function changeRole(courseId, userId, selectEl) {
     const newRole = selectEl.value;
 
@@ -441,14 +452,8 @@
       }
 
       // Dropdown bleibt am Platz — Farbcodierung aktualisieren
-      if (newRole === 'PROF') {
-        selectEl.className = 'role-select border border-red-200 rounded px-2 py-1 text-xs font-semibold bg-red-50 text-red-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
-      } else if (newRole === 'TUTOR') {
-        selectEl.className = 'role-select border border-blue-200 rounded px-2 py-1 text-xs font-semibold bg-blue-50 text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
-      } else {
-        selectEl.className = 'role-select border border-green-200 rounded px-2 py-1 text-xs font-semibold bg-green-50 text-green-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
-      }
       selectEl.value = newRole;
+      colorRoleSelect(selectEl);
 
       // data-search Attribut aktualisieren (Annotation ist ebenfalls suchbar)
       const row = selectEl.closest('tr');
