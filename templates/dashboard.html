@@ -45,7 +45,7 @@
   {% set tabs = [{"key": "kurse", "icon": "📚", "label": "Kurse", "url": "#kurse", "active": true}]
      + ([{"key": "dashboard", "icon": "📊", "label": "Dashboard", "url": "#dashboard", "active": false}] if has_stats else [])
      + [{"key": "kalender", "icon": "📅", "label": "Kalender", "url": "#kalender", "active": false}]
-     + ([{"key": "gallery", "icon": "🤝", "label": "Gallery", "url": "#gallery", "active": false}] if can_use_gallery else []) %}
+     + ([{"key": "gallery", "icon": "🖼️", "label": "Gallery", "url": "#gallery", "active": false}] if can_use_gallery else []) %}
   {% include "course/_tabs.html" %}
   {# Aktiven Reiter sofort setzen (CSS unten), damit #kalender nicht erst die Kursliste zeigt #}
   <script>document.documentElement.dataset.dashTab = location.hash.slice(1) || 'kurse';</script>

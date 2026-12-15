@@ -65,8 +65,8 @@
           </button>
           {% if can_use_gallery %}
           <button type="button" id="gallery-browse"
-                  class="w-full border-2 border-blue-300 bg-blue-50 text-blue-800 px-4 py-2 rounded-lg text-sm hover:bg-blue-100 transition font-semibold">
-            🤝 Gallery durchstöbern
+                  class="w-full bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">
+            🖼️ Gallery durchstöbern
           </button>
           {% endif %}
         </div>
@@ -207,6 +207,7 @@
 <script>
 (function() {
   const CAN_GALLERY = {{ 'true' if can_use_gallery else 'false' }};  // Gallery nur für STAFF/ADMIN
+  const CAN_SHARE = {{ 'true' if can_share_gallery else 'false' }};  // Teilen zusätzlich nur als PROF/Admin
   let mediaList = [];   // Alle bisher geladenen Medien (Seiten kumuliert)
   let editingId = null;
   // Per Delete lokal entfernte IDs → die dazugehörigen SSE-Pushes (eigener
@@ -389,7 +390,7 @@
 
     body.innerHTML = `
       <h3 class="font-semibold text-gray-800 text-sm break-words">${escapeHtml(m.title)}${CAN_GALLERY && m.gallery_item_id
-        ? ' <span class="ml-1 align-middle text-[10px] font-semibold bg-blue-50 border border-blue-200 text-blue-700 rounded px-1.5 py-0.5" title="In der Gallery geteilt">🤝 In Gallery</span>'
+        ? ' <span class="ml-1 align-middle text-[10px] font-semibold bg-blue-50 border border-blue-200 text-blue-700 rounded px-1.5 py-0.5" title="In der Gallery geteilt">{{ share_icon("h-3 w-3 inline -mt-px") }} In Gallery</span>'
         : ''}</h3>
       <p class="text-xs text-gray-500">${m.llm_description ? escapeHtml(m.llm_description) : '<span class="italic text-gray-400">Keine Beschreibung</span>'}</p>
       <div class="text-xs text-gray-600 space-y-0.5">${usagesHtml}</div>
@@ -413,8 +414,8 @@
       <button type="button" class="flex-1 text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-600 hover:bg-gray-50 transition"
               data-edit="${m.id}">✏️ Bearbeiten</button>
       ${dupBtn}
-      ${CAN_GALLERY ? `<button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition"
-              data-share="${m.id}" title="${m.gallery_item_id ? 'Gallery-Eintrag aktualisieren' : 'In Gallery teilen'}">🤝</button>` : ""}
+      ${CAN_SHARE ? `<button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition"
+              data-share="${m.id}" title="${m.gallery_item_id ? 'Gallery-Eintrag aktualisieren' : 'In Gallery teilen'}">{{ share_icon('h-4 w-4') }}</button>` : ""}
       <button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
               data-del="${m.id}" title="Löschen">{{ trash_icon('h-4 w-4') }}</button>`;
 

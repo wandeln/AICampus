@@ -302,7 +302,7 @@
         <span class="flex-1"></span>
         ${item.can_manage ? `
           <button type="button" data-edit title="Titel/Beschreibung bearbeiten" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-50">✏️</button>
-          <button type="button" data-withdraw title="Aus der Gallery entfernen" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50">🗑️</button>` : ""}
+          <button type="button" data-withdraw title="Aus der Gallery entfernen" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50">${window.AICAMPUS_ICONS.trash}</button>` : ""}
         <button type="button" data-import class="whitespace-nowrap shrink-0 text-xs bg-blue-600 text-white rounded-lg px-3 py-1.5 hover:bg-blue-700 font-semibold gal-import">Übernehmen</button>`;
     }
 
@@ -441,7 +441,7 @@
     try { navigator.sendBeacon("/api/analytics/home-tab?tab=gallery"); } catch (e) { /* unkritisch */ }
     const m = modal(`
       <div class="flex items-center px-5 py-3 border-b border-gray-200 sticky top-0 bg-white z-10">
-        <h2 class="font-bold text-gray-800 flex-1">🤝 Gallery durchstöbern</h2>
+        <h2 class="font-bold text-gray-800 flex-1">🖼️ Gallery durchstöbern</h2>
         <button type="button" data-close class="text-gray-400 hover:text-gray-700 text-xl px-2" title="Schließen (Esc)">✕</button>
       </div>
       <div data-body class="px-4 py-5 sm:p-5"></div>`, { wide: true });
@@ -461,7 +461,7 @@
     const isUpdate = item && item.can_manage;
     const m = modal(`
       <div class="p-6 space-y-4">
-        <h2 class="text-xl font-bold text-gray-800">${isUpdate ? `Gallery-Eintrag aktualisieren (v${item.version})` : "🤝 In Gallery teilen"}</h2>
+        <h2 class="text-xl font-bold text-gray-800">${isUpdate ? `Gallery-Eintrag aktualisieren (v${item.version})` : "In Gallery teilen"}</h2>
         <div class="rounded-lg border border-gray-200 overflow-hidden">${preview(st.media, false)}</div>
         ${blocked ? `<div class="text-sm bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg p-3">${blocked}</div>` : ""}
         ${isUpdate && st.unchanged ? `<p class="text-xs text-gray-500">Die Datei ist unverändert – es werden nur Titel und Beschreibung aktualisiert.</p>` : ""}

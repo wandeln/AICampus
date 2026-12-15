@@ -1,4 +1,5 @@
 {% extends "course/base.html" %}
+{% from "partials/icons.html" import share_icon %}
 
 {# ──────────────────────────────────────────────────────────────
    Media-Studio: Medien generieren (LLM) & bearbeiten.
@@ -36,9 +37,9 @@
   <button id="applet-finish" type="button"
           class="bg-green-600 hover:bg-green-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold transition">✅ Fertig</button>
   <span id="av-applet-slot" class="inline-flex items-center gap-2"></span>
-  {% if can_use_gallery %}
+  {% if can_share_gallery %}
   <button id="applet-share" type="button" title="Dieses Medium mit anderen Lehrenden teilen"
-          class="ml-auto border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-sm font-semibold transition">🤝 In Gallery teilen</button>
+          class="ml-auto inline-flex items-center gap-1.5 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-sm font-semibold transition">{{ share_icon('h-4 w-4') }} In Gallery teilen</button>
   {% endif %}
 </div>
 
@@ -321,7 +322,7 @@
 {% block extra_scripts %}
 <script src="{{ asset('js/content-live.js') }}"></script>
 <script src="{{ asset('js/image-crop.js') }}"></script>
-{% if can_use_gallery %}<script src="{{ asset('js/gallery.js') }}"></script>{% endif %}
+{% if can_share_gallery %}<script src="{{ asset('js/gallery.js') }}"></script>{% endif %}
 <script>
 (function() {
   let mediaId = {{ media.id if media else 'null' }};

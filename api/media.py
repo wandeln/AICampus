@@ -265,7 +265,7 @@ def _load_media_payload(
 async def list_media(
     course_id: int,
     session: Session = Depends(get_session),
-    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
     q: Optional[str] = None,
     media_filter: Optional[str] = Query(None, alias="filter"),
     sort: Optional[str] = None,
@@ -316,7 +316,7 @@ async def upload_media(
     version: bool = Form(False),
     generate_meta: bool = Form(False),
     session: Session = Depends(get_session),
-    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Medium hochladen (PNG/JPG/WebP/GIF, max. 5 MB; SVG → Applet, sanitized;
     Video mp4/webm, max. 500 MB — chunkweise auf Disk, ohne RAM-Peak).
@@ -386,7 +386,7 @@ async def replace_media_file(
     version: bool = Form(False),
     generate_meta: bool = Form(False),
     session: Session = Depends(get_session),
-    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Ersetzt die Datei eines Mediums (gleicher Pfad → Markdown-Referenzen bleiben gültig).
 
@@ -475,7 +475,7 @@ async def generate_applet_llm(
     course_id: int,
     request: Request,
     session: Session = Depends(get_session),
-    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """LLM erzeugt/ändert Applet-Code (HTML oder SVG) + Titel + Beschreibung (speichert NICHT).
 
@@ -582,7 +582,7 @@ async def create_applet_media(
     course_id: int,
     request: Request,
     session: Session = Depends(get_session),
-    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Neues Applet-Medium anlegen (HTML oder SVG aus dem Applet-Studio).
 
@@ -629,7 +629,7 @@ async def update_applet_media(
     media_id: int,
     request: Request,
     session: Session = Depends(get_session),
-    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Ersetzt den Code eines Applets (gleicher Pfad → Markdown-Referenzen
     bleiben gültig). Das Format leitet sich aus der Datei-Extension ab.
@@ -667,7 +667,7 @@ async def get_applet_media(
     course_id: int,
     media_id: int,
     session: Session = Depends(get_session),
-    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Applet-Quelle (HTML/SVG + Metadaten) bzw. Bild-Info für das Media-Studio."""
     media = _get_media(session, course_id, media_id)
@@ -702,7 +702,7 @@ async def switch_applet_format_endpoint(
     media_id: int,
     request: Request,
     session: Session = Depends(get_session),
-    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Format eines Applets wechseln (html↔svg).
 
@@ -759,7 +759,7 @@ async def generate_image_llm(
     course_id: int,
     request: Request,
     session: Session = Depends(get_session),
-    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Erzeugt ein Bild (Text→Bild) UND speichert es direkt als Medium.
 
@@ -884,7 +884,7 @@ async def create_image_media(
     course_id: int,
     request: Request,
     session: Session = Depends(get_session),
-    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Neues Bild-Medium aus dem Media-Studio anlegen (Base64-Payload).
 
@@ -930,7 +930,7 @@ async def generate_media_metadata(
     course_id: int,
     media_id: int,
     session: Session = Depends(get_session),
-    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Erzeugt per LLM Titel + Beschreibung für ein vorhandenes Medium und speichert sie.
 
@@ -1001,7 +1001,7 @@ async def update_media(
     media_id: int,
     request: Request,
     session: Session = Depends(get_session),
-    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Titel / Beschreibung ändern."""
     media = _get_media(session, course_id, media_id)
@@ -1027,7 +1027,7 @@ async def delete_media(
     course_id: int,
     media_id: int,
     session: Session = Depends(get_session),
-    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Medium in den Papierkorb legen (Datei bleibt erhalten).
 
@@ -1061,7 +1061,7 @@ async def duplicate_applet_media(
     media_id: int,
     request: Request,
     session: Session = Depends(get_session),
-    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
+    user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """Applet/Bild duplizieren (neue Datei mit neuem UUID-Namen → Markdown-Referenzen
     des Originals bleiben unangetastet).

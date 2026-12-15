@@ -820,7 +820,7 @@ def _course_tab_context(
                 "active": active_tab == "members",
             }
         )
-    if is_prof or is_admin:
+    if is_tutor or is_admin:
         tabs.append(
             {
                 "key": "media",
@@ -2150,12 +2150,13 @@ async def media_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Tab 'Medien': Medienbibliothek (nur PROF/Admin)."""
+    """Kurs-Tab 'Medien': Medienbibliothek (PROF/TUTOR/Admin)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="media")
-    if not (ctx["is_prof"] or ctx["is_admin"]):
-        raise HTTPException(403, "Nur PROFs und Administratoren dürfen die Medien verwalten.")
+    if not (ctx["is_tutor"] or ctx["is_admin"]):
+        raise HTTPException(403, "Nur Tutoren, PROFs und Administratoren dürfen die Medien verwalten.")
     ctx["page_title"] = f"Medien — {ctx['course']['name']}"
     ctx["can_use_gallery"] = gallery_service.can_use_gallery(session, user)
+    ctx["can_share_gallery"] = ctx["can_use_gallery"] and (ctx["is_prof"] or ctx["is_admin"])
     return templates.TemplateResponse("course/media.html", ctx)
 
 
@@ -2183,10 +2184,11 @@ async def applet_new_page(
 ):
     """Media-Studio: neues Medium (Applet/Bild) generieren (nur PROF/Admin)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="media")
-    if not (ctx["is_prof"] or ctx["is_admin"]):
-        raise HTTPException(403, "Nur PROFs und Administratoren dürfen Medien verwalten.")
+    if not (ctx["is_tutor"] or ctx["is_admin"]):
+        raise HTTPException(403, "Nur Tutoren, PROFs und Administratoren dürfen Medien verwalten.")
     ctx["page_title"] = f"Medium erstellen — {ctx['course']['name']}"
     ctx["can_use_gallery"] = gallery_service.can_use_gallery(session, user)
+    ctx["can_share_gallery"] = ctx["can_use_gallery"] and (ctx["is_prof"] or ctx["is_admin"])
     ctx["media"] = None
     ctx["code_editor"] = True
     ctx["applet_api_script"] = _APPLET_API_SCRIPT
@@ -2203,13 +2205,14 @@ async def applet_edit_page(
 ):
     """Media-Studio: Medium bearbeiten (nur PROF/Admin)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="media")
-    if not (ctx["is_prof"] or ctx["is_admin"]):
-        raise HTTPException(403, "Nur PROFs und Administratoren dürfen Medien verwalten.")
+    if not (ctx["is_tutor"] or ctx["is_admin"]):
+        raise HTTPException(403, "Nur Tutoren, PROFs und Administratoren dürfen Medien verwalten.")
     media = session.get(CourseMedia, media_id)
     if not media or media.course_id != course_id or media.media_type not in ("applet", "image"):
         raise HTTPException(404, "Medium nicht gefunden.")
     ctx["page_title"] = f"Medium bearbeiten — {ctx['course']['name']}"
     ctx["can_use_gallery"] = gallery_service.can_use_gallery(session, user)
+    ctx["can_share_gallery"] = ctx["can_use_gallery"] and (ctx["is_prof"] or ctx["is_admin"])
     ctx["media"] = media
     ctx["code_editor"] = True
     ctx["applet_api_script"] = _APPLET_API_SCRIPT
