@@ -1364,7 +1364,7 @@ def _overview_data(
 
 
 @router.get("/courses/{course_id}/overview")
-async def get_course_overview(
+def get_course_overview(
     course_id: int,
     request: Request,
     session: Session = Depends(get_session),
@@ -1450,7 +1450,7 @@ def _histogram_counts(percentages: list[float]) -> list[int]:
 
 
 @router.get("/courses/{course_id}/live-stats")
-async def get_course_live_stats(
+def get_course_live_stats(
     course_id: int,
     request: Request,
     session: Session = Depends(get_session),

@@ -2,6 +2,15 @@
 
 {% block course_content %}
 
+  <style>
+    /* Punkte-Zellen: eine kurze Klasse statt vieler Tailwind-Klassen pro Zelle
+       (große Kurse haben zehntausende Zellen) */
+    .ov-cell { padding: .5rem .75rem; text-align: center; border-bottom: 1px solid #e5e7eb;
+               font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; }
+    .ov-cell a { display: block; color: inherit; text-decoration: none; outline: none; }
+    .ov-cell a:hover { opacity: .7; }
+  </style>
+
   <!-- Summary Stats -->
   <div id="summary-stats" class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-2 grid grid-cols-2 md:grid-cols-4 gap-4">
     <!-- Wird dynamisch per JS gefüllt -->
@@ -156,6 +165,8 @@
 <script>
   // Volldaten für die clientseitige Filterung (wird in loadOverview gesetzt)
   let overviewData = null;
+  // Sichtbare Aufgabenspalten der aktuell gerenderten Tabelle (Indizes, "1,5,7")
+  let renderedTasksKey = null;
 
   // Ø-Zeilen: 'mean' (Mittelwert) oder 'median' — Klick auf die Label-Zelle
   // (linke Spalte) schaltet um. Der Median zählt nur Einreichungen.
@@ -195,7 +206,9 @@
   // ─── Load Overview Data ─────────────────────────────────────
   // Immer Volldaten (alle Studenten x alle Aufgaben); die Filter laufen
   // clientseitig (applyOverviewFilter) — kein neuer Request pro Eingabe.
-  async function loadOverview() {
+  // `before`: Promise, auf das vor dem (teuren) Tabellen-Rendering gewartet
+  // wird — so erscheinen die Challenges zuerst.
+  async function loadOverview(before) {
     const loading = document.getElementById('loading-state');
     const tableContainer = document.getElementById('table-container');
 
@@ -214,10 +227,13 @@
         return;
       }
 
+      // Erst Challenges zeichnen lassen (ein Frame), dann die Tabelle bauen
+      await before;
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+
       overviewData = data;
-      renderTable(data);
-      updateSortIndicators();
-      applyOverviewFilter();
+      renderedTasksKey = null;
+      applyOverviewFilter(); // rendert die Tabelle (nur sichtbare Spalten)
 
     } catch (err) {
       showToast('Fehler: ' + err.message, 'error');
@@ -228,7 +244,11 @@
   }
 
   // ─── Render Table ───────────────────────────────────────────
-  function renderTable(data) {
+  // Rendert nur die sichtbaren Aufgabenspalten (`visible`: Indizes in
+  // data.tasks) — bei großen Kursen (100+ Aufgaben x 100+ Studenten) wäre
+  // eine volle Tabelle mit ausgeblendeten Spalten extrem träge.
+  // Summe/Anteil der Zeilen füllt applyOverviewFilter.
+  function renderTable(data, visible) {
     const thead = document.getElementById('table-header');
     const tbody = document.getElementById('table-body');
 
@@ -238,12 +258,14 @@
     headerHtml += '<th data-sort="username" title="Klicken zum Sortieren" class="text-left py-3 px-4 font-semibold text-gray-700 border-b min-w-[120px] cursor-pointer select-none hover:bg-gray-200">Matr.-Nr.<span class="sort-ind text-sm"></span></th>';
     headerHtml += '<th data-sort="annotation" title="Klicken zum Sortieren" class="text-left py-3 px-4 font-semibold text-gray-700 border-b min-w-[120px] cursor-pointer select-none hover:bg-gray-200">Gruppe<span class="sort-ind text-sm"></span></th>';
 
-    data.tasks.forEach((task, i) => {
+    visible.forEach(i => {
+      const task = data.tasks[i];
       const typeBadge = {
         text: '📝', workspace: '💻', mc: '🎯', upload: '📤', extern: '🔗', applet: '🎮'
       }[task.task_type] || '📋';
-      headerHtml += '<th data-sort="task-' + task.id + '" data-task-idx="' + i + '" class="text-center py-3 px-3 font-semibold text-gray-700 border-b text-xs min-w-[120px] cursor-pointer select-none hover:bg-gray-200" title="' + task.title + ' — klicken zum Sortieren">' +
-        typeBadge + ' ' + task.title + ' ' + task.max_points + 'P<span class="sort-ind text-sm"></span>' +
+      const title = escapeHtml(task.title);
+      headerHtml += '<th data-sort="task-' + task.id + '" data-task-idx="' + i + '" class="text-center py-3 px-3 font-semibold text-gray-700 border-b text-xs min-w-[120px] cursor-pointer select-none hover:bg-gray-200" title="' + title + ' — klicken zum Sortieren">' +
+        typeBadge + ' ' + title + ' ' + task.max_points + 'P<span class="sort-ind text-sm"></span>' +
       '</th>';
     });
 
@@ -252,61 +274,63 @@
     headerHtml += '</tr>';
     thead.innerHTML = headerHtml;
 
-    // Body
-    const maxTotal = data.tasks.reduce((sum, t) => sum + t.max_points, 0);
-
-    // Ø-Zeilen ganz oben (Werte werden in updateAvgRows gefüllt)
-    let bodyHtml = buildAvgRows(data);
+    // Body: Ø-Zeilen ganz oben (Werte werden in updateAvgRows gefüllt)
+    let bodyHtml = buildAvgRows(data, visible);
     data.students.forEach(student => {
-      bodyHtml += '<tr class="hover:bg-gray-50 transition" data-student-id="' + student.id + '" data-annotation="' + escapeHtml(student.annotation || '') + '">';
-      bodyHtml += '<td class="py-2 px-4 font-medium text-gray-900 border-b sticky left-0 bg-white z-10 min-w-[180px]">' + student.name + '</td>';
-      bodyHtml += '<td class="py-2 px-4 text-sm text-gray-500 border-b font-mono min-w-[120px]">' + student.username + '</td>';
+      bodyHtml += '<tr class="hover:bg-gray-50" data-student-id="' + student.id + '" data-annotation="' + escapeHtml(student.annotation || '') + '">';
+      bodyHtml += '<td class="py-2 px-4 font-medium text-gray-900 border-b sticky left-0 bg-white z-10 min-w-[180px]">' + escapeHtml(student.name || '') + '</td>';
+      bodyHtml += '<td class="py-2 px-4 text-sm text-gray-500 border-b font-mono min-w-[120px]">' + escapeHtml(student.username || '') + '</td>';
       bodyHtml += '<td class="py-2 px-4 text-sm text-gray-500 border-b min-w-[120px]">' + (student.annotation ? escapeHtml(student.annotation) : '') + '</td>';
 
-      let totalPoints = 0;
-      data.tasks.forEach((task, i) => {
+      visible.forEach(i => {
+        const task = data.tasks[i];
         const points = data.scores[student.id]?.[task.id] || 0;
         const overridden = data.has_override?.[student.id]?.[task.id] || false;
         const submitted = data.has_submitted?.[student.id]?.[task.id] || false;
         const graded = data.has_feedback?.[student.id]?.[task.id] || false;
-        totalPoints += points;
         const pct = task.max_points > 0 ? points / task.max_points : 0;
         let bgClass;
         if (!submitted) bgClass = 'bg-gray-50';                       // keine Einreichung
-        else if (!graded) bgClass = 'bg-gray-100';                    // wird noch korrigiert
+        else if (!graded) bgClass = 'bg-gray-100 text-gray-500';      // wird noch korrigiert
         else if (task.max_points <= 0) bgClass = 'bg-gray-50';        // 0-Punkte-Aufgabe: neutral
         else if (pct >= 0.8) bgClass = 'bg-green-50';
         else if (pct >= 0.5) bgClass = 'bg-yellow-50';
         else bgClass = 'bg-red-50';                                   // tatsächlich mit 0 Punkten bewertet
-        const pendingClass = submitted && !graded ? ' text-gray-500' : '';
 
-        const overrideBadge = overridden ? ' 🖊️' : '';
-        const displayVal = submitted ? (graded ? points : '?') : '-';
-        const titleText = submitted
-            ? (graded ? task.title + ': ' + points + '/' + task.max_points + (overridden ? ' (Tutor-Bewertung)' : '') : task.title + ': wird noch korrigiert')
-            : task.title + ': keine Einreichung';
+        const displayVal = (submitted ? (graded ? points : '?') : '-') + (overridden ? ' 🖊️' : '');
         const reviewUrl = '/courses/' + courseId + '/tasks/' + task.id + '/students/' + student.id + '/review';
 
-        // Echter Link (nicht onclick): Strg/Cmd+Klick öffnet im neuen Tab,
-        // wie bei allen anderen Links. Der aktuelle Filter-/Sortier-State
-        // wird beim Klick per Delegierung (unten) als Query-Params ergänzt.
-        bodyHtml += '<td data-task-idx="' + i + '" class="py-2 px-3 text-center border-b ' + bgClass + pendingClass + ' font-mono text-sm transition" title="' + titleText + '">' +
-          '<a href="' + reviewUrl + '" data-review-link class="block cursor-pointer text-inherit no-underline focus:outline-none hover:opacity-70">' +
-          displayVal + overrideBadge +
-          '</a>' +
-        '</td>';
+        // Echter Link (nicht onclick): Strg/Cmd+Klick öffnet im neuen Tab.
+        // Filter-/Sortier-State wird beim Klick per Delegierung ergänzt,
+        // der Tooltip erst beim Hover (s. setCellTitle) — hält den DOM klein.
+        bodyHtml += '<td data-task-idx="' + i + '" class="ov-cell ' + bgClass + '">' +
+          '<a href="' + reviewUrl + '" data-review-link>' + displayVal + '</a></td>';
       });
 
-      const pctTotal = maxTotal > 0 ? (totalPoints / maxTotal * 100) : 0;
-      const sumColor = pctTotal >= 80 ? 'text-green-700' : pctTotal >= 50 ? 'text-yellow-700' : 'text-red-700';
-
-      bodyHtml += '<td data-sum-cell class="py-2 px-4 text-center font-bold border-b bg-blue-50 ' + sumColor + '">' + totalPoints + '</td>';
-      bodyHtml += '<td data-pct-cell class="py-2 px-4 text-center font-bold border-b bg-blue-50 ' + sumColor + '">' + pctTotal.toFixed(1) + '%</td>';
-      bodyHtml += '</tr>';
+      bodyHtml += '<td data-sum-cell></td><td data-pct-cell></td></tr>';
     });
 
     tbody.innerHTML = bodyHtml;
   }
+
+  // Tooltip einer Punkte-Zelle erst beim Hover erzeugen
+  function setCellTitle(td) {
+    if (td.title || !overviewData) return;
+    const sid = td.parentElement.dataset.studentId;
+    const task = overviewData.tasks[parseInt(td.dataset.taskIdx, 10)];
+    if (!sid || !task) return;
+    const points = overviewData.scores[sid]?.[task.id] || 0;
+    const overridden = overviewData.has_override?.[sid]?.[task.id];
+    const submitted = overviewData.has_submitted?.[sid]?.[task.id];
+    const graded = overviewData.has_feedback?.[sid]?.[task.id];
+    td.title = submitted
+      ? (graded ? task.title + ': ' + points + '/' + task.max_points + (overridden ? ' (Tutor-Bewertung)' : '') : task.title + ': wird noch korrigiert')
+      : task.title + ': keine Einreichung';
+  }
+  document.getElementById('table-body').addEventListener('mouseover', (e) => {
+    const td = e.target.closest('td.ov-cell');
+    if (td) setCellTitle(td);
+  });
 
   // ─── Kennzahl-Zeilen (Ø/Md Punkte, Anteil, Zeit + Teilnahme) ──
   // Vier Zeilen am Anfang der Tabelle: pro Aufgabe Ø/Md erzielte Punkte,
@@ -314,9 +338,10 @@
   // Ø/Md-Zeilen zählen nur Einreichungen; Klick auf die Label-Zelle schaltet
   // Mittelwert/Median um. Die Werte werden in updateAvgRows berechnet und bei
   // Filter-/Spaltenänderung aktualisiert. Die Zeilen haben kein
-  // data-student-id (bleiben beim Sortieren fix oben) und ihre Task-Zellen
-  // tragen data-task-idx, damit sie mit den Spalten ausgeblendet werden.
-  function buildAvgRows(data) {
+  // data-student-id (bleiben beim Sortieren fix oben); ihre Task-Zellen
+  // tragen data-task-idx (Zuordnung in updateAvgRows).
+  function buildAvgRows(data, visible) {
+    const prefix = avgMode === 'mean' ? 'Ø ' : 'Md ';
     const rowClass = 'bg-amber-50 font-semibold';
     const labelBase = 'py-2 px-4 text-sm text-gray-700 border-b sticky left-0 bg-amber-50 z-10 min-w-[180px]';
     const labelCell = labelBase + ' cursor-pointer select-none hover:bg-amber-100';
@@ -327,7 +352,7 @@
 
     const taskCols = () => {
       let h = '';
-      data.tasks.forEach((task, i) => {
+      visible.forEach(i => {
         h += '<td data-task-idx="' + i + '" class="' + taskCell + '"></td>';
       });
       return h;
@@ -336,21 +361,21 @@
     let html = '';
     // Zeile 1: Ø Punkte (Summe-Spalte = Ø Gesamtpunkte, nur Einreichungen)
     html += '<tr class="' + rowClass + '" data-avg-row="points">';
-    html += '<td data-avg-label="points" title="' + labelTitle + '" class="' + labelCell + '">Ø Punkte</td>';
+    html += '<td data-avg-label="points" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + 'Punkte</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td data-avg-sum class="' + sumCellCls + '"></td>';
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td></tr>';
     // Zeile 2: Ø Anteil (Anteil-Spalte = Ø Gesamtanteil, nur Einreichungen)
     html += '<tr class="' + rowClass + '" data-avg-row="pct">';
-    html += '<td data-avg-label="pct" title="' + labelTitle + '" class="' + labelCell + '">Ø Anteil</td>';
+    html += '<td data-avg-label="pct" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + 'Anteil</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td>';
     html += '<td data-avg-pct class="' + sumCellCls + '"></td></tr>';
     // Zeile 3: Ø Bearbeitungszeit (Summe-Spalte = Ø Gesamtzeit, nur Einreichungen)
     html += '<tr class="' + rowClass + '" data-avg-row="time">';
-    html += '<td data-avg-label="time" title="' + labelTitle + '" class="' + labelCell + '">Ø Zeit</td>';
+    html += '<td data-avg-label="time" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + 'Zeit</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td data-avg-time-sum class="' + sumCellCls + '"></td>';
@@ -654,11 +679,15 @@
     const annotationFilter = document.getElementById('annotation-filter').value.trim();
     const filterActive = multiKeywordTerms(filterText).length > 0 || typeValues.length > 0 || annotationFilter !== '';
 
-    // 1. Aufgabenspalten (Titelsuche + Typ)
+    // 1. Aufgabenspalten (Titelsuche + Typ): Tabelle nur neu bauen, wenn sich
+    //    die sichtbaren Spalten geändert haben (Gruppenfilter = nur Zeilen).
     const visibleTasks = visibleTaskIdx(filterText, typeValues);
-    document.querySelectorAll('#overview-table [data-task-idx]').forEach(el => {
-      el.classList.toggle('hidden', !visibleTasks.has(parseInt(el.dataset.taskIdx, 10)));
-    });
+    const tasksKey = [...visibleTasks].join(',');
+    if (tasksKey !== renderedTasksKey) {
+      renderTable(overviewData, [...visibleTasks]);
+      renderedTasksKey = tasksKey;
+      updateSortIndicators();
+    }
 
     const maxTotal = [...visibleTasks].reduce((sum, i) => sum + overviewData.tasks[i].max_points, 0);
 
@@ -1025,7 +1054,7 @@
   });
 
   // ─── Initial Load ───────────────────────────────────────────
-  loadOverview();
-  loadChallenges();
+  // Challenges (klein, schnell) zuerst zeichnen, die große Tabelle danach
+  loadOverview(loadChallenges());
 </script>
 {% endblock %}
