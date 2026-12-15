@@ -340,7 +340,7 @@
       preview = document.createElement("div");
       preview.className = "relative w-full h-36 bg-white cursor-pointer";
       preview.title = "Klick zum Vergrößern";
-      preview.onclick = () => openAppletOverlay(m.url + "?t=" + Date.now(), m.title);
+      preview.onclick = () => openAppletOverlay(m.url, m.title, m.id);
       const frame = document.createElement("iframe");
       frame.src = m.url + "?t=" + ts;
       frame.loading = "lazy"; // Vorschau nur kurz vor dem Sichtbarwerden laden
@@ -356,7 +356,7 @@
       preview.alt = m.title;
       preview.title = "Klick zum Vergrößern";
       // Hier landen Raster-Bilder + SVG-Applets (SVG rendert im <img> inkl. Animation)
-      preview.onclick = () => openImageOverlay(m.url + "?t=" + Date.now(), m.title);
+      preview.onclick = () => openImageOverlay(m.url, m.title, m.id);
       preview.className = isSvg
         ? "w-full h-36 object-contain bg-white"
         : "w-full h-36 object-cover bg-gray-100";
@@ -426,25 +426,31 @@
   }
 
   // Vorschau im Vollbild (gleiches Pattern wie bei den Plots in task_solve.html)
-  function openImageOverlay(url, alt) {
-    const overlay = document.createElement("div");
-    overlay.className = "fixed inset-0 z-50 bg-black bg-opacity-75 flex items-center justify-center p-4";
-    overlay.onclick = () => overlay.remove();
-    const bigImg = document.createElement("img");
-    bigImg.src = url;
-    bigImg.alt = alt;
-    bigImg.className = "max-w-full max-h-full rounded-lg shadow-xl";
-    overlay.appendChild(bigImg);
+  // Offene Vollbild-Vorschau { id, el, url } → Live-Update lädt sie still neu,
+  // wenn genau dieses Medium geändert wurde (s. aicampusWatchContent unten).
+  let openPreview = null;
+  function showOverlay(overlay, id, el, url) {
+    overlay.onclick = () => { overlay.remove(); openPreview = null; };
+    el.src = url + "?t=" + Date.now();
+    openPreview = { id, el, url };
     document.body.appendChild(overlay);
   }
 
-  // Applet-Vorschau im Vollbild: interaktives (aber sandboxed) Iframe.
-  function openAppletOverlay(url, title) {
+  function openImageOverlay(url, alt, id) {
     const overlay = document.createElement("div");
     overlay.className = "fixed inset-0 z-50 bg-black bg-opacity-75 flex items-center justify-center p-4";
-    overlay.onclick = () => overlay.remove();
+    const bigImg = document.createElement("img");
+    bigImg.alt = alt;
+    bigImg.className = "max-w-full max-h-full rounded-lg shadow-xl";
+    overlay.appendChild(bigImg);
+    showOverlay(overlay, id, bigImg, url);
+  }
+
+  // Applet-Vorschau im Vollbild: interaktives (aber sandboxed) Iframe.
+  function openAppletOverlay(url, title, id) {
+    const overlay = document.createElement("div");
+    overlay.className = "fixed inset-0 z-50 bg-black bg-opacity-75 flex items-center justify-center p-4";
     const frame = document.createElement("iframe");
-    frame.src = url;
     frame.sandbox = "allow-scripts";
     frame.title = title;
     // Auto-Size: Das Applet meldet seine Höhe (Boilerplate aus serve_media),
@@ -452,7 +458,7 @@
     frame.className = "aicampus-applet max-w-4xl shadow-xl";
     frame.onclick = (e) => e.stopPropagation();
     overlay.appendChild(frame);
-    document.body.appendChild(overlay);
+    showOverlay(overlay, id, frame, url);
   }
 
   // ─── Aktionen (Event-Delegation) ──────────────────────────────
@@ -996,7 +1002,11 @@
   // (Filter/Sortierung bleiben erhalten; übersprungen, solange der
   //  Edit-Dialog offen ist)
   aicampusWatchContent(courseId, (data) => {
-    if (!data.resync && data.entity_type !== "media" && data.entity_type !== "applet") return;
+    if (!data.resync && !["media", "applet", "image"].includes(data.entity_type)) return;
+    // Offene Vorschau: nur bei Änderung GENAU dieses Mediums still neu laden
+    if (openPreview && (data.resync || data.entity_id === openPreview.id)) {
+      openPreview.el.src = openPreview.url + "?t=" + Date.now();
+    }
     if (editingId != null) return;
     if (locallyRemoved.has(data.entity_id)) return; // eigener Delete-Push
     loadMedia();
