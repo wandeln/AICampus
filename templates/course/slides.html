@@ -1,5 +1,5 @@
 {% extends "course/base.html" %}
-{% from "partials/icons.html" import download_icon, trash_icon %}
+{% from "partials/icons.html" import download_icon, trash_icon, plus_icon %}
 
 {# ─────────────────────────────────────────────────────────────────────
    Kurs-Tab "Folien": Slide-Decks als Kacheln.
@@ -131,8 +131,8 @@
        w-full = exakt Track-Breite, gap-4 übernimmt. -->
   <button onclick="createDeck()"
           class="deck-create-btn w-full mt-4 sm:mt-0 min-h-[260px] flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-blue-400 hover:text-blue-500 transition">
-    <span class="text-3xl">＋</span>
-    <span class="text-sm font-medium">Neues Deck anlegen</span>
+    {{ plus_icon("h-5 w-5") }}
+    <span class="text-sm font-medium">Neues Deck</span>
   </button>
   {% endif %}
 </div>
