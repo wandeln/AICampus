@@ -252,6 +252,52 @@
     await fetchPage(0, false);
   }
 
+  // Stilles Neu-Laden (Live-Update): bereits geladene Medien neu holen und
+  // nur geänderte/neue Kacheln neu bauen — unveränderte Kacheln (inkl.
+  // laufender Applet-Iframes) bleiben stehen, kein „Wird geladen…“, Scroll bleibt.
+  // changedId: dieses Medium wurde geändert → Kachel immer neu (Cache-Bust).
+  async function syncMedia(changedId) {
+    if (inflight) { loadMedia(); return; }
+    const seq = ++reqSeq;
+    inflight = seq; // Infinite Scroll pausiert solange
+    const f = currentFilters();
+    const params = new URLSearchParams({ offset: "0", limit: String(Math.min(200, Math.max(PAGE_SIZE, mediaList.length))) });
+    if (f.q) params.set("q", f.q);
+    if (f.filter !== "all") params.set("filter", f.filter);
+    if (f.sort !== "newest") params.set("sort", f.sort);
+    try {
+      const res = await fetch(`/api/courses/${courseId}/media?${params.toString()}`, { credentials: "same-origin" });
+      if (!res.ok || seq !== reqSeq) return;
+      const data = await res.json();
+      if (seq !== reqSeq) return;
+      const items = Array.isArray(data.items) ? data.items : [];
+      const old = new Map(mediaList.map(m => [m.id, JSON.stringify(m)]));
+      const cards = new Map([...grid.querySelectorAll(":scope > [data-media-id]")].map(c => [Number(c.dataset.mediaId), c]));
+      const ts = Date.now();
+      grid.querySelectorAll(":scope > p").forEach(p => p.remove()); // Empty-State
+      items.forEach(m => {
+        let card = cards.get(m.id);
+        cards.delete(m.id);
+        if (!card || m.id === changedId || old.get(m.id) !== JSON.stringify(m)) {
+          const fresh = mediaCard(m, ts, m.id === changedId);
+          if (card) card.replaceWith(fresh);
+          card = fresh;
+        }
+        grid.appendChild(card); // Reihenfolge wie vom Server
+      });
+      cards.forEach(c => c.remove());
+      mediaList = items;
+      hasMore = !!data.has_more;
+      if (!items.length) {
+        grid.innerHTML = filtersActive()
+          ? '<p class="text-gray-400 text-sm col-span-2">Keine Medien für die aktuelle Filterung/Suche.</p>'
+          : '<p class="text-gray-400 text-sm col-span-2">Noch keine Medien. Lade links ein Bild oder Video hoch oder generiere ein Applet mit dem LLM.</p>';
+      }
+      sentinelText.textContent = hasMore ? "" : (items.length ? `Alle ${data.total} Medien geladen.` : "");
+    } catch { /* still: nächstes Event / manueller Reload */ }
+    finally { if (inflight === seq) inflight = 0; }
+  }
+
   async function loadMore() {
     if (inflight || !hasMore) return;
     await fetchPage(mediaList.length, true);
@@ -319,7 +365,7 @@
     { rootMargin: "600px 0px" },
   ).observe(sentinel);
 
-  function mediaCard(m, ts) {
+  function mediaCard(m, ts, bust = false) {
     const card = document.createElement("div");
     card.className = "bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col";
     card.dataset.mediaId = m.id;
@@ -332,7 +378,7 @@
     const isSvg = m.mime_type === "image/svg+xml";
     if (m.media_type === "video") {
       preview = document.createElement("video");
-      preview.src = m.url;
+      preview.src = bust ? m.url + "?t=" + ts : m.url;
       preview.controls = true;
       preview.preload = "metadata";
       preview.className = "w-full h-36 bg-black object-contain";
@@ -350,7 +396,7 @@
       preview.appendChild(frame);
     } else {
       preview = document.createElement("img");
-      preview.src = m.url;
+      preview.src = bust ? m.url + "?t=" + ts : m.url; // geändertes Bild: Browser-Cache umgehen
       preview.loading = "lazy";
       preview.decoding = "async";
       preview.alt = m.title;
@@ -1009,7 +1055,7 @@
     }
     if (editingId != null) return;
     if (locallyRemoved.has(data.entity_id)) return; // eigener Delete-Push
-    loadMedia();
+    syncMedia(data.entity_id);
   });
 })();
 </script>
