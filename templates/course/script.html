@@ -181,9 +181,7 @@
             return;
           }
           showToast('Reihenfolge aktualisiert.', 'success');
-          // Kapitelnummern haben sich verschoben → Refmap + TOC aktualisieren
-          refreshCourseRefMap();
-          sqBuildToc();
+          sqRenumberChapters(); // Kapitelnummern haben sich verschoben
         } catch (err) {
           showToast('Fehler: ' + err.message, 'error');
           location.reload();
@@ -1710,8 +1708,15 @@
     const want = sections.map((x) => String(x.id)).filter((id) => cur.includes(id));
     if (cur.join() === want.join()) return;
     want.forEach((id) => container.appendChild(container.querySelector(`.script-chapter-card[data-section-id="${id}"]`)));
+    await sqRenumberChapters();
+  }
+
+  // Kapitel-Reihenfolge geändert → Kapitel-Nummern (Chips, Abschnitts-/
+  // Abbildungs-Nummern, Querverweise) neu: Refmap + offene Kapitel neu rendern.
+  async function sqRenumberChapters() {
     await refreshCourseRefMap();
-    sqBuildToc();
+    sqUpdateChapterNumbers();
+    await sqRerenderCitations(); // baut auch den TOC neu
   }
 
   // Resync (verpasste Events unbekannt): alle Kapitel abgleichen —
