@@ -1,5 +1,5 @@
 {% extends "course/base.html" %}
-{% from "partials/icons.html" import download_icon, eye_icon, trash_icon %}
+{% from "partials/icons.html" import download_icon, eye_icon, trash_icon, plus_icon %}
 
 {% block extra_head %}
 {% if is_tutor or is_admin %}
@@ -31,6 +31,16 @@
   }
   @media (min-width: 640px) {
     /*.sq-chapter-header { border-top-left-radius: 11px; border-top-right-radius: 11px; }*/
+    /* Chrome clippt den Milchglas-Header (backdrop-filter) nicht immer an den runden
+       Karten-Ecken (overflow: clip) → eckige Header-Ecken stehen über. Daher oben selbst
+       runden, aber nur solange der Header nicht angedockt ist (scroll-state, Chrome 133+). */
+    @supports (container-type: scroll-state) {
+      .sq-sticky { container-type: scroll-state; }
+      .sq-sticky > .sq-chapter-header { border-top-left-radius: 11px; border-top-right-radius: 11px; }
+      @container scroll-state(stuck: top) {
+        .sq-sticky > .sq-chapter-header { border-top-left-radius: 0; border-top-right-radius: 0; }
+      }
+    }
     /* Einklappt: der Header bildet die Kartenunterkante → unten ebenfalls
        runden (früher hat das overflow-hidden der Card abgeschnitten). */
     .script-chapter-card:has(> .script-chapter-body.hidden) .sq-chapter-header,
@@ -92,13 +102,12 @@
   </div>
 
   {% if is_tutor or is_admin %}
-  <!-- Tutor/PROF: neues Kapitel (unterhalb der Kapitelliste, zentriert) -->
-  <div class="mt-4 sm:mt-6 text-center">
-    <button id="new-section-btn" type="button"
-            class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition text-sm">
-      ✏️ Neues Kapitel
-    </button>
-  </div>
+  <!-- Tutor/PROF: neues Kapitel — flache Anlegen-Kachel unter der Kapitelliste (Design wie „Neues Deck anlegen“ bei den Folien) -->
+  <button id="new-section-btn" type="button"
+          class="w-full mt-4 py-4 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-blue-400 hover:text-blue-500 transition">
+    {{ plus_icon("h-5 w-5") }}
+    <span class="text-sm font-medium">Neues Kapitel</span>
+  </button>
   {% endif %}
 
   <!-- Fragen + private Notizen: Buttons + Dialoge (Logik: static/js/content-qa.js) -->
@@ -769,7 +778,7 @@
 
     const key = 'new' + Date.now();
     const card = document.createElement('div');
-    card.className = 'script-chapter-card bg-white border-2 border-dashed border-blue-300 shadow-sm overflow-clip -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl';
+    card.className = 'script-chapter-card bg-white border border-dashed border-blue-300 shadow-sm overflow-clip -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl';
     card.setAttribute('data-new', '1');
     card.setAttribute('data-section-title', 'Neues Kapitel');
     card._visible = false;
