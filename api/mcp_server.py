@@ -14,7 +14,7 @@ Datenschutz (bewusste Tool-Whitelist, keine generischen Read-Tools):
   Musterlösung und ohne MC-Richtigkeitsflags (mc_service.student_view)
 - Write-Tools (create_chapter / create_slide_deck / create_task /
   reorder_content / edit_content / edit_applet / create_applet / edit_task / Versions-Tools /
-  create_event / edit_event / delete_event;
+  create_event / edit_event / delete_event / import_gallery_item (+ Staff/Admin);
   edit_course nur Prof):
   nur Tutor/Prof +
   Schreibzugriff für den Kurs (McpTokenCourse/McpOAuthGrantCourse.access,
@@ -87,7 +87,7 @@ from services import bibtex as bib
 from services import mcp_oauth_service
 from services import mcp_token_service
 from services import notifications as notify
-from services import course_service, media_service, upload_service, version_service
+from services import course_service, gallery_service, media_service, upload_service, version_service
 from services import applet_task_service
 from services.auth_service import set_current_user_id
 from services.content_edits import ContentEditError, _resolve_span, apply_content_edits
@@ -352,6 +352,10 @@ _MCP_INSTRUCTIONS = (
         "(Bilder und Videos (mp4/WebM) per Data-URL oder öffentlicher URL; "
         "SVG-Dateien werden nicht rasterisiert, sondern als SVG-Applet "
         "gespeichert, Video-Dateien als Video-Medium). "
+        "Content Gallery (nur Staff/Admin, kursübergreifend von Lehrenden geteilte "
+        "Applets/Bilder/Videos): search_gallery / read_gallery_item, in einen Kurs "
+        "übernehmen mit import_gallery_item (Write) — vor dem Selbstbauen eines "
+        "Applets lohnt sich ein Blick in die Gallery. "
         "Als Prof: edit_course ändert Kurs-Titel, Kurzinfo, Beschreibung "
         "(Markdown, auch stellenweise per description_edits) und Teaser "
         "(einzelne Felder möglich). "
@@ -502,6 +506,7 @@ async def list_courses(ctx: Context) -> str:
             })
         return _json({
             "courses": courses,
+            "can_use_gallery": gallery_service.can_use_gallery(session, user),
             "hint": "Nutze das course_id aus dieser Liste für alle anderen Tools.",
         })
 
@@ -1362,7 +1367,7 @@ async def list_media(
     (nimmt auch die URL aus dem Skript). Neues Bild: create_image.
     Syntax/Einbettungsregeln: markdown_manual("script"|"slides")."""
     with Session(engine) as session:
-        _user, _token, _role = _auth(ctx, session, course_id, tool_name="list_media")
+        user, _token, _role = _auth(ctx, session, course_id, tool_name="list_media")
         course = session.get(Course, course_id)
         if not course:
             raise McpToolError(f"Kurs {course_id} nicht gefunden (siehe list_courses).")
@@ -1405,9 +1410,156 @@ async def list_media(
             "hint": (
                 "Zum Einbinden den 'reference'-Wert in den Inhalt kopieren "
                 "(Größe/Zoom: {height=X} / {zoom=X} danach). Bild ansehen: "
-                "read_image. Neue Applets: create_applet, neue "
-                "Bilder/Videos: create_image. Einbettungsregeln: markdown_manual."
-            ) if entries else None,
+                "read_image. Einbettungsregeln: markdown_manual. "
+                if entries else ""
+            ) + _MEDIA_SOURCES_HINT + (
+                _GALLERY_HINT if gallery_service.can_use_gallery(session, user) else ""
+            ),
+        })
+
+
+_MEDIA_SOURCES_HINT = (
+    "Nichts Passendes? Neue Medien: create_image (Bild/Video/SVG per Data-URL "
+    "oder öffentlicher URL, z. B. Wikimedia Commons) oder create_applet "
+    "(interaktives HTML-/SVG-Applet selbst bauen)."
+)
+_GALLERY_HINT = (
+    " Vorher lohnt sich search_gallery: von Lehrenden geteilte Applets/Bilder/"
+    "Videos, übernehmen mit import_gallery_item."
+)
+
+
+# ─── Content Gallery (nur Staff/Admin) ──────────────────────
+
+def _gallery_user(ctx: Context, session: Session, tool_name: str,
+                  course_id: Optional[int] = None, write: bool = False) -> User:
+    user, _token, _role = _auth(ctx, session, course_id, write=write, tool_name=tool_name)
+    if not gallery_service.can_use_gallery(session, user):
+        raise McpToolError("Die Content Gallery ist nur für Lehrende (Staff/Admin) verfügbar.")
+    return user
+
+
+def _gallery_item(session: Session, item_id: int):
+    try:
+        return gallery_service.get_active(session, int(item_id))
+    except HTTPException:
+        raise McpToolError(f"Gallery-Eintrag {item_id} nicht gefunden (siehe search_gallery).")
+
+
+@mcp_tool
+async def search_gallery(
+    ctx: Context,
+    query: str = "",
+    kind: Optional[str] = None,
+    sort: str = "popular",
+    offset: int = 0,
+    limit: int = 20,
+) -> str:
+    """Durchsucht die Content Gallery: von Lehrenden kursübergreifend geteilte
+    Applets, Bilder und Videos (CC0) — nur für Staff/Admin.
+
+    query: Stichworte; JEDES Wort muss in Titel, Beschreibung, Herkunftskurs
+    oder Name der teilenden Person vorkommen (Teilstring, UND-verknüpft) —
+    also wenige, kurze Stichworte nutzen und ggf. Varianten/Synonyme
+    (auch Englisch) probieren; leer = alles. kind: "applet" | "image" |
+    "video" | weggelassen. sort: "popular" (👍) | "imports" (am häufigsten
+    übernommen) | "newest" | "updated". offset/limit: Blättern (max. 50).
+
+    Ansehen: read_gallery_item. In einen Kurs übernehmen: import_gallery_item
+    (Gallery-URLs NICHT direkt im Kurs einbinden — erst übernehmen)."""
+    with Session(engine) as session:
+        user = _gallery_user(ctx, session, "search_gallery")
+        if kind not in (None, *gallery_service.MEDIA_TYPES):
+            raise McpToolError("kind muss 'applet', 'image', 'video' oder weggelassen sein.")
+        off = max(0, int(offset))
+        lim = max(1, min(int(limit), 50))
+        res = gallery_service.list_items(session, user, query, kind, sort, off, lim)
+        items = [{
+            "id": i["id"],
+            "title": i["title"],
+            "type": i["media_type"],
+            "description": i["description"] or "",
+            "authors": [c["name"] for c in i["credits"] if c],
+            "source_course": (i["source_course"] or {}).get("name"),
+            "variant_of": (i["parent"] or {}).get("title"),
+            "likes": i["like_count"],
+            "imported_in_courses": i["import_count"],
+            "version": i["version"],
+            "updated_at": i["updated_at"],
+        } for i in res["items"]]
+        return _json({
+            "items": items,
+            "total": res["total"],
+            "offset": off,
+            "more": f"Weitere Treffer: offset={off + lim}" if res["has_more"] else None,
+            "hint": (
+                "Ansehen: read_gallery_item(item_id); übernehmen: "
+                "import_gallery_item(course_id, item_id)."
+                if items else
+                "Keine Treffer — andere/kürzere Stichworte probieren. " + _MEDIA_SOURCES_HINT
+            ),
+        })
+
+
+@mcp_tool
+async def read_gallery_item(item_id: int, ctx: Context) -> list[TextContent | Image]:
+    """Zeigt ein Gallery-Medium (item_id aus search_gallery), um vor dem
+    Übernehmen zu prüfen, ob es passt: Applets → HTML-/SVG-Quelle,
+    Bilder → das Bild selbst, Videos → nur Metadaten. Nur Staff/Admin."""
+    with Session(engine) as session:
+        user = _gallery_user(ctx, session, "read_gallery_item")
+        item = _gallery_item(session, item_id)
+        meta = gallery_service.serialize(session, [item], user)[0]
+        info = {
+            "id": item.id,
+            "title": item.title,
+            "type": item.media_type,
+            "description": item.description or "",
+            "authors": [c["name"] for c in meta["credits"] if c],
+            "source_course": (meta["source_course"] or {}).get("name"),
+            "likes": meta["like_count"],
+            "imported_in_courses": meta["import_count"],
+            "version": item.version,
+            "size_kb": round(item.file_size / 1024, 1),
+            "hint": "In einen Kurs übernehmen: import_gallery_item(course_id, item_id).",
+        }
+        path = gallery_service.gallery_path(item)
+        if not path.is_file():
+            raise McpToolError("Gallery-Datei fehlt (Eintrag defekt).")
+        if item.media_type == "applet":
+            info["format"] = media_service.applet_format_of(item.file_path)
+            info["source"] = path.read_text(encoding="utf-8")
+        out: list[TextContent | Image] = [TextContent(type="text", text=_json(info))]
+        if item.media_type == "image" and path.stat().st_size <= MAX_IMAGE_READ_BYTES:
+            out.append(Image(data=path.read_bytes(), format=item.mime_type.split("/", 1)[1]))
+        return out
+
+
+@mcp_tool
+async def import_gallery_item(course_id: int, item_id: int, ctx: Context) -> str:
+    """Übernimmt ein Gallery-Medium (item_id aus search_gallery) als Kopie in
+    die Medienbibliothek des Kurses (Tutor/Prof mit Schreibzugriff; nur
+    Staff/Admin). Liegt dort schon eine identische Datei, wird sie
+    wiederverwendet (created=false). Liefert die fertige Markdown-Referenz
+    zum Einbinden in Skript/Folien (z. B. per edit_content)."""
+    with Session(engine) as session:
+        user = _gallery_user(ctx, session, "import_gallery_item", course_id=course_id, write=True)
+        item = _gallery_item(session, item_id)
+        try:
+            media, created = gallery_service.import_item(session, user, item, course_id)
+        except HTTPException as e:
+            raise McpToolError(str(e.detail))
+        return _json({
+            "media_id": media.id,
+            "title": media.title,
+            "type": media.media_type,
+            "created": created,
+            "reference": f"![{media.title}]({media_service.media_url(media)})",
+            "hint": (
+                "Zum Einbinden den 'reference'-Wert in Skript/Folien kopieren "
+                "(edit_content; Größe/Zoom: {height=X} / {zoom=X}). "
+                "Anpassen: edit_applet (die Kopie gehört jetzt zum Kurs)."
+            ),
         })
 
 
