@@ -23,7 +23,7 @@
 <div class="grid gap-6 lg:grid-cols-3">
 
   <!-- Neue Quelle -->
-  <div>
+  <div class="min-w-0">
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
       <h2 class="font-bold text-gray-800 mb-3">📚 Neue Quelle</h2>
       <form id="ref-form" class="space-y-3">
@@ -140,7 +140,7 @@
   </div>
 
   <!-- Quellen-Liste -->
-  <div class="lg:col-span-2">
+  <div class="lg:col-span-2 min-w-0">
     <div class="flex items-center gap-3 mb-3">
       <input type="search" id="ref-search" placeholder="Suche (Key/Titel/Autoren)…"
              class="flex-1 min-w-40 text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white
@@ -307,7 +307,7 @@
       ? (r.authors_display + (r.year ? ' (' + escapeHtml(r.year) + ')' : ''))
       : '<span class="text-gray-400 italic">Keine Autoren</span>';
     const urlHtml = r.url
-      ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="text-blue-600 hover:underline" title="Quelle nachschlagen">🔗 ${escapeHtml(r.url)}</a>`
+      ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="min-w-0 text-blue-600 hover:underline" title="Quelle nachschlagen">🔗 ${escapeHtml(r.url)}</a>`
       : '';
     const desc = r.description
       ? `<p class="text-xs text-gray-500 mt-1.5">${escapeHtml(r.description)}</p>`
@@ -324,7 +324,7 @@
             <circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>
           </svg>
         </div>
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-xs text-gray-400 font-mono mt-0.5">[${num}]</span>
             <code class="text-xs font-mono bg-gray-100 border border-gray-200 rounded px-1.5 py-0.5 text-gray-700">${escapeHtml(r.key)}</code>
