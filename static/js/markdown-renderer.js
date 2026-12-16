@@ -3540,6 +3540,13 @@ function _applyFragmentMarkers(container) {
     if (host && host.tagName === 'P' && !host.textContent.trim() && host.previousElementSibling) {
       host = host.previousElementSibling;
     }
+    // Lockere Liste (Leerzeilen zwischen Bullets): marked packt den Text in
+    // <li><p>…</p>. Marker im ersten Absatz → das <li> selbst ist der Host,
+    // sonst bliebe der Bullet-Punkt (::marker) vorzeitig sichtbar.
+    if (host && host.tagName === 'P' && host.parentElement &&
+        host.parentElement.tagName === 'LI' && host.parentElement.firstElementChild === host) {
+      host = host.parentElement;
+    }
     if (!host) {
       // Marker steht direkt im Wrapper (Codeblock ohne Leerzeile): vorheriges
       // Block-Element nehmen, evtl. dazwischenliegendes <br> überspringen.
