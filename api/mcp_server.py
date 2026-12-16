@@ -1843,6 +1843,11 @@ Design (HTML-Applets werden rahmenlos mit transparentem Hintergrund eingebettet)
 - Kompakte Typografie (12–14 px); responsiv 100 % Breite, muss auch in
   ~300x150 px gut aussehen (ResizeObserver bzw. resize-Listener, KEINE festen
   Pixelmaße für das Root-Layout).
+- SCHMALE FENSTER (Handy, ~360 px Breite): kein horizontales Scrollen, keine
+  überlappenden/abgeschnittenen Bedienelemente (Steuerleiste umbrechen,
+  auf Containerbreite reagieren). Wird es zu eng, weniger wichtige
+  Bedienelemente/Infos hinter einem kleinen Toggle (Icon s. u.) ein-/ausblendbar
+  machen statt alles zu quetschen; die Visualisierung hat Vorrang.
 - Die Startgröße kann 0×0 sein: Zeichnen/Animieren erst, wenn Breite und
   Höhe > 0 sind (sonst im nächsten Frame bzw. per ResizeObserver erneut).
 - HÖHE (wichtig): Wunschhöhe im <head> angeben:
@@ -1865,13 +1870,17 @@ Design (HTML-Applets werden rahmenlos mit transparentem Hintergrund eingebettet)
   verarbeiten: Netzwerk ist dann nur zum eigenen Server und zu
   cdn.jsdelivr.net/unpkg.com/cdnjs erlaubt; KEINE Web Speech API
   (SpeechRecognition schickt Audio an Google).
-- MAXIMIEREN (interaktive Applets, nicht bei statischen Skizzen): die
+- MAXIMIEREN (OPTIONAL — nur wenn eine Großansicht echten Mehrwert bringt,
+  z. B. detailreiche Visualisierungen, 3D, Simulationen mit vielen
+  Bedienelementen; bei einfachen/kleinen Applets oder statischen Skizzen
+  KEINEN Button einbauen): die
   Plattform stellt window.AICampus bereit — AICampus.toggleExpanded() bzw.
   AICampus.setExpanded(true|false) legt das Applet über das ganze
   Browserfenster und zurück (Esc geht auch). Kleinen Icon-Button anbieten
-  (z. B. oben rechts), nur wenn window.AICampus && AICampus.canExpand;
+  — Standard: IMMER in der oberen rechten Ecke (dort Platz freihalten) —, nur wenn window.AICampus && AICampus.canExpand;
   Zustand: AICampus.expanded bzw. window-Event "aicampus-expanded"
   (e.detail.expanded). Layout passt sich per ResizeObserver an.
+- Icon-Vorschlag für ein einheitliches Design (inline SVG, viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round"; Button ca. 28 px, halbtransparenter heller Hintergrund): Maximieren <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>, Verkleinern <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M16 21v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>, Bedienelemente ein-/ausblenden „⋮“ <circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/> (links neben dem Maximieren-Button), Navigation (z. B. zwischen Ansichten/Kapiteln/Levels des Applets wechseln) „☰“ <path d="M4 6h16M4 12h16M4 18h16"/>. Abweichungen sind erlaubt, wenn es fürs Applet besser passt.
 - Lehrbuch-Qualität: präzise Beschriftungen, Legenden, sinnvolle Defaults,
   flüssige Interaktion (Slider, Buttons, Hover-Tooltips; Three.js: OrbitControls).
 - Wichtige Elemente bekommen einen eigenen Hintergrund, damit der Skript-/Folien-
