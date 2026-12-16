@@ -1833,8 +1833,6 @@ Format "html" — interaktives Applet, läuft in einem sandboxed Iframe
   speichern: AICampus.loadState() → Promise(State|null) beim Start abwarten,
   AICampus.saveState(state) bei Änderungen (JSON, ≤ 200 KB, gebündelt).
   Unbekannte/ältere States tolerant behandeln.
-- Kein Webcam-/Mikrofon-Zugriff; bei Device-Input stattdessen
-  <input type="file"> + URL.createObjectURL().
 - Mathematische Formeln: KaTeX (katex.renderToString("…", {displayMode: true})),
   niemals rohen LaTeX-Quelltext anzeigen.
 
@@ -1858,6 +1856,15 @@ Design (HTML-Applets werden rahmenlos mit transparentem Hintergrund eingebettet)
   höhe der Visualisierung. Nur reine Text-/Formular-Applets dürfen ohne
   Meta-Tag inhaltsgetrieben (height: auto) sein. Scrollbars nur als Not-
   lösung, wenn der Inhalt trotz Anpassung nicht passt.
+- KAMERA/MIKROFON (nur wenn die Idee es wirklich braucht, z. B. Live-
+  Bildverarbeitung, Spektrum): im <head> deklarieren
+  <meta name="aicampus-permissions" content="camera microphone"> (nur das
+  Nötige) — ohne Tag blockiert die Plattform getUserMedia. Stream ERST nach
+  Klick auf einen Start-Button anfordern (nie beim Laden), Stop-Button
+  anbieten, Fehler/Ablehnung freundlich anzeigen. Alles lokal im Browser
+  verarbeiten: Netzwerk ist dann nur zum eigenen Server und zu
+  cdn.jsdelivr.net/unpkg.com/cdnjs erlaubt; KEINE Web Speech API
+  (SpeechRecognition schickt Audio an Google).
 - MAXIMIEREN (interaktive Applets, nicht bei statischen Skizzen): die
   Plattform stellt window.AICampus bereit — AICampus.toggleExpanded() bzw.
   AICampus.setExpanded(true|false) legt das Applet über das ganze

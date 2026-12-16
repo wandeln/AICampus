@@ -775,6 +775,118 @@ function _mediaBustPass(html) {
   }
   return html;
 }
+// Kamera/Mikrofon für Applets (Host-Seite). Chrome blockiert getUserMedia im
+// sandboxed Applet-Iframe ("Invalid security origin") → das injizierte
+// static/js/applet-media-frame.js ersetzt getUserMedia und fragt hier an.
+// Freigabe nur für interne Applets mit <meta name="aicampus-permissions"
+// content="camera microphone">; die Seite öffnet das Gerät selbst und
+// schickt Video-Frames (ImageBitmap, mit Ack) bzw. Audio-Samples ins Iframe.
+function appletDeclaredPermissions(html) {
+  // alle passenden Tags auswerten (das injizierte Plattform-Skript könnte den
+  // Tag-Namen z. B. in Kommentaren erwähnen)
+  const words = [];
+  for (const tag of String(html || '').match(/<meta\b[^>]*\baicampus-permissions\b[^>]*>/gi) || []) {
+    const m = tag.match(/content\s*=\s*["']([^"']*)["']/i);
+    if (m) words.push(...m[1].toLowerCase().split(/[\s,]+/));
+  }
+  return ['camera', 'microphone'].filter((p) => words.includes(p));
+}
+
+async function _appletMediaPerms(f) {
+  if (f.hasAttribute('srcdoc')) return appletDeclaredPermissions(f.srcdoc);   // Studio-Vorschau
+  const url = new URL(f.src, location.href);
+  if (url.origin !== location.origin || !/^\/(?:gallery\/)?media\//.test(url.pathname)) return [];
+  const res = await fetch(url.pathname, { credentials: 'same-origin', cache: 'no-store' });
+  return res.ok ? appletDeclaredPermissions(await res.text()) : [];
+}
+
+function _appletMediaStop(f, id, kind) {
+  const s = f.__media && f.__media[id];
+  if (!s) return;
+  if (!kind || kind === 'video') {
+    s.stream.getVideoTracks().forEach((t) => t.stop());
+    if (s.video) s.video.srcObject = null;
+    s.video = null;
+  }
+  if (!kind || kind === 'audio') {
+    s.stream.getAudioTracks().forEach((t) => t.stop());
+    if (s.ac) s.ac.close().catch(() => {});
+    s.ac = null;
+  }
+  if (!s.video && !s.ac) delete f.__media[id];
+}
+
+window.addEventListener('message', async (event) => {
+  const d = event.data;
+  if (!d || typeof d.source !== 'string' || !d.source.startsWith('aicampus-media-')) return;
+  const f = [...document.querySelectorAll('iframe')].find((x) => x.contentWindow === event.source);
+  if (!f) return;
+  const win = event.source;
+  const post = (m, transfer) => { try { win.postMessage(m, '*', transfer || []); } catch (e) { /* weg */ } };
+  const id = d.id;
+  const media = f.__media || (f.__media = {});
+  if (d.source === 'aicampus-media-ack') { if (media[id]) media[id].pending--; return; }
+  if (d.source === 'aicampus-media-stop') { _appletMediaStop(f, id, d.kind); return; }
+  if (d.source !== 'aicampus-media-start' || media[id]) return;
+  const fail = (name, message) => {
+    console.warn('[Applet-Media] Zugriff verweigert:', name, message);
+    post({ source: 'aicampus-media-error', id, name, message });
+  };
+  let stream;
+  try {
+    const perms = await _appletMediaPerms(f);
+    if ((d.video && !perms.includes('camera')) || (d.audio && !perms.includes('microphone'))) {
+      return fail('NotAllowedError', 'Applet hat Kamera/Mikrofon nicht per <meta name="aicampus-permissions" content="camera microphone"> deklariert.');
+    }
+    stream = await navigator.mediaDevices.getUserMedia({ video: d.video || false, audio: d.audio || false });
+  } catch (e) {
+    return fail(e.name || 'NotAllowedError', e.message || String(e));
+  }
+  const s = media[id] = { stream, pending: 0, video: null, ac: null };
+  const alive = () => f.isConnected && f.contentWindow === win && media[id] === s;
+  const ready = { source: 'aicampus-media-ready', id };
+  stream.getTracks().forEach((t) => t.addEventListener('ended', () => {
+    if (media[id] === s) { post({ source: 'aicampus-media-ended', id }); _appletMediaStop(f, id); }
+  }));
+  if (stream.getVideoTracks().length) {
+    const v = s.video = document.createElement('video');
+    v.muted = true;
+    v.playsInline = true;
+    v.srcObject = new MediaStream(stream.getVideoTracks());
+    await v.play().catch(() => {});
+    const next = () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(tick) : setTimeout(tick, 33));
+    const tick = async () => {
+      if (s.video !== v) return;
+      if (!alive()) { _appletMediaStop(f, id); return; }
+      if (s.pending < 2 && v.readyState >= 2 && v.videoWidth) {
+        s.pending++;
+        try {
+          const bitmap = await createImageBitmap(v);
+          post({ source: 'aicampus-media-frame', id, bitmap }, [bitmap]);
+        } catch (e) { s.pending--; }
+      }
+      next();
+    };
+    next();
+    ready.video = true;
+  }
+  if (stream.getAudioTracks().length) {
+    const ac = s.ac = new AudioContext();
+    const src = ac.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
+    const node = ac.createScriptProcessor(1024, 1, 1);
+    node.onaudioprocess = (e) => {
+      if (!alive()) { _appletMediaStop(f, id); return; }
+      const data = new Float32Array(e.inputBuffer.getChannelData(0));
+      post({ source: 'aicampus-media-audio', id, data }, [data.buffer]);
+    };
+    src.connect(node);
+    node.connect(ac.destination); // Ausgang bleibt still (nur damit der Node läuft)
+    ac.resume().catch(() => {});
+    ready.rate = ac.sampleRate;
+  }
+  post(ready);
+});
+
 function appletSandboxAttr(src) {
   if (!/^https?:\/\//i.test(src)) return "allow-scripts";
   // YouTube-Player: der „Zu YouTube“-Link braucht allow-popups. Vollbild ist

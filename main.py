@@ -2192,6 +2192,7 @@ async def applet_new_page(
     ctx["media"] = None
     ctx["code_editor"] = True
     ctx["applet_api_script"] = _APPLET_API_SCRIPT
+    ctx["applet_media_csp"] = APPLET_MEDIA_CSP
     return templates.TemplateResponse("course/applet_studio.html", ctx)
 
 
@@ -2216,6 +2217,7 @@ async def applet_edit_page(
     ctx["media"] = media
     ctx["code_editor"] = True
     ctx["applet_api_script"] = _APPLET_API_SCRIPT
+    ctx["applet_media_csp"] = APPLET_MEDIA_CSP
     return templates.TemplateResponse("course/applet_studio.html", ctx)
 
 
@@ -2460,6 +2462,12 @@ _APPLET_API_SCRIPT = (
     "})();\n"
     "</script>\n"
 )
+# Kamera/Mikrofon-Shim (getUserMedia über die Host-Seite, s. Datei-Kopf)
+_APPLET_API_SCRIPT += (
+    "<script>\n"
+    + (Path(__file__).parent / "static" / "js" / "applet-media-frame.js").read_text(encoding="utf-8")
+    + "</script>\n"
+)
 
 
 def _with_applet_api_script(html: str) -> str:
@@ -2482,6 +2490,24 @@ def _with_applet_height_script(html: str) -> str:
         else:
             html = html + _APPLET_HEIGHT_SCRIPT
     return _with_applet_api_script(html)
+
+
+# Kamera/Mikrofon für Applets: Chrome erlaubt getUserMedia im sandboxed
+# Iframe nicht → die Host-Seite öffnet das Gerät und reicht die Daten durch
+# (static/js/applet-media-frame.js + Host-Teil in markdown-renderer.js), nur
+# bei <meta name="aicampus-permissions" content="camera microphone">. Für
+# solche Applets zusätzlich CSP: Netzwerk nur zum eigenen Server + gängigen
+# CDNs (Libraries/Modelle laden, Aufnahmen nicht an fremde Server schicken).
+APPLET_MEDIA_CSP = ("connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com "
+                    "https://cdnjs.cloudflare.com; form-action 'none'")
+
+
+def _applet_csp_headers(html: str) -> dict[str, str]:
+    for tag in re.findall(r"<meta\b[^>]*\baicampus-permissions\b[^>]*>", html, re.IGNORECASE):
+        m = re.search(r"""content\s*=\s*["']([^"']*)["']""", tag, re.IGNORECASE)
+        if m and {"camera", "microphone"} & set(re.split(r"[\s,]+", m.group(1).lower())):
+            return {"Content-Security-Policy": APPLET_MEDIA_CSP}
+    return {}
 
 
 @app.get("/media/{course_id}/{filename}")
@@ -2532,6 +2558,7 @@ async def serve_media(
         # Auto-Size-Boilerplate wird serverseitig injiziert (wirkt auch für manuelle Edits).
         headers["X-Content-Type-Options"] = "nosniff"
         raw = path.read_text(encoding="utf-8")
+        headers.update(_applet_csp_headers(raw))
         return HTMLResponse(content=_with_applet_height_script(raw), headers=headers)
     return FileResponse(path, media_type=media.mime_type, headers=headers)
 
@@ -2551,9 +2578,11 @@ async def serve_gallery_media(
     if not item or not path:
         raise HTTPException(404, "Medium nicht gefunden.")
     if item.media_type == "applet" and not filename.lower().endswith(".svg"):
+        raw = path.read_text(encoding="utf-8")
         return HTMLResponse(
-            content=_with_applet_height_script(path.read_text(encoding="utf-8")),
-            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
+            content=_with_applet_height_script(raw),
+            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff",
+                     **_applet_csp_headers(raw)},
         )
     return FileResponse(path, media_type=item.mime_type, headers={"Cache-Control": "no-cache"})
 
