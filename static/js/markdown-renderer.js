@@ -2815,7 +2815,17 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const hasInnerLabel = f.inners.some((x) => x.label !== null);
     const items = f.inners.map((inner, i) => {
       const safeAlt = escapeHtml(inner.alt);
-      const style = inner.height != null ? ` style="max-height: ${fitPxExpr(inner.height)} !important"` : '';
+      // SVGs ohne width/height-Attribut (nur viewBox) haben keine Eigenbreite
+      // → das Flex-Item kollabiert auf 0 px (nur die Caption bleibt, Wort für
+      // Wort untereinander). Feste Höhe gibt ihnen über das Seitenverhältnis
+      // eine Breite (object-fit in main.css). !important gegen
+      // `.markdown-preview img { height: auto !important }`. Nicht in Slides:
+      // dort haben die Items eine feste Breite (slides.css), SVGs füllen sie.
+      const svgH = !slideMode && /\.svg$/i.test(inner.src.split(/[?#]/)[0]) ? (inner.height ?? f.height ?? 300) : null;
+      const styleParts = [];
+      if (inner.height != null) styleParts.push(`max-height: ${fitPxExpr(inner.height)} !important`);
+      if (svgH != null) styleParts.push(`height: ${fitPxExpr(svgH)} !important`);
+      const style = styleParts.length ? ` style="${styleParts.join('; ')}"` : '';
       const mediaTag = isAppletSrc(inner.src)
         ? `<iframe src="${escapeHtml(inner.src)}" class="aicampus-applet" sandbox="${appletSandboxAttr(inner.src)}" loading="lazy" title="${safeAlt}"${style}></iframe>`
         : isVideoSrc(inner.src)

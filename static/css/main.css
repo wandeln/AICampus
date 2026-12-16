@@ -508,6 +508,7 @@
   display: block;
   margin: 0 auto;
   max-width: 100%;
+  object-fit: contain;
 }
 
 /* Caption bestimmt die Item-Breite NICHT mit (width:0 → zählt nicht in die
