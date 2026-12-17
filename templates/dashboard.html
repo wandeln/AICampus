@@ -211,7 +211,7 @@
   <div data-kurse-view="entdecken" class="hidden grid grid-cols-1 gap-6">
     {% for course in discover_courses %}
     <a href="/courses/{{ course.id }}/info"
-       data-search="{{ [course.name, course.short_info, course.description, course.profs | join(' ')] | join(' ') | lower }}"
+       data-search="{{ [course.name, course.short_info, course.description, course.profs | map(attribute='name') | join(' ')] | join(' ') | lower }}"
        class="bg-white rounded-xl shadow-md border border-gray-200 hover:shadow-lg hover:border-gray-300 transition-all duration-200 block overflow-hidden">
       <div class="flex flex-col md:flex-row">
       <div class="hidden md:block md:h-auto md:w-1 shrink-0 bg-gray-300"></div>
@@ -230,7 +230,11 @@
             {% if course.is_full and not course.is_former %}<span class="px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-600">Ausgebucht</span>{% endif %}
           </div>
         </div>
-        {% if course.profs %}<p class="text-sm text-gray-600">👤 {{ course.profs | join(', ') }}</p>{% endif %}
+        {% if course.profs %}
+        <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-600">
+          {% for p in course.profs %}<span class="inline-flex items-center gap-1.5"><img src="{{ p.avatar }}" alt="" class="w-5 h-5 rounded-full object-cover">{{ p.name }}</span>{% endfor %}
+        </div>
+        {% endif %}
         <p class="text-xs text-gray-400 mt-1">
           {% if course.max_participants %}{{ course.student_count }} / {{ course.max_participants }} Plätze belegt{% else %}{{ course.student_count }} Teilnehmende{% endif %}
           {% if course.enroll_until %} · Anmeldung bis {{ course.enroll_until.strftime('%d.%m.%Y') }}{% endif %}

@@ -680,7 +680,7 @@ def _discover_courses(user: User, session: Session) -> list[dict[str, Any]]:
             "short_info": c.short_info,
             "description": (c.description or "")[:500],
             "teaser_media_id": c.teaser_media_id,
-            "profs": _course_prof_names(session, c.id),
+            "profs": _course_profs(session, c.id),
             "student_count": count,
             "max_participants": c.max_participants,
             "is_full": c.max_participants is not None and count >= c.max_participants,
@@ -707,10 +707,10 @@ def _user_ctx(user: User, role: str) -> dict[str, Any]:
     }
 
 
-def _course_prof_names(session: Session, course_id: int) -> list[str]:
-    """Namen der PROFs eines Kurses (Kurs-Vorschau / Kurse entdecken)."""
+def _course_profs(session: Session, course_id: int) -> list[dict[str, str]]:
+    """Alle PROFs eines Kurses mit Profilbild (Kurse entdecken)."""
     return [
-        u.name or u.username for u in session.exec(
+        {"name": u.name or u.username, "avatar": media_service.avatar_url(u.avatar)} for u in session.exec(
             select(User).join(UserCourse, UserCourse.user_id == User.id)
             .where(UserCourse.course_id == course_id)
             .where(UserCourse.role_in_course == CourseRole.PROF)
