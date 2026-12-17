@@ -36,7 +36,7 @@ from jinja2 import TemplateNotFound
 from markupsafe import Markup
 from sqlmodel import Session, select
 
-from config import BASE_DIR, LLM_TIMEOUT, PREVIEW_BASE_DOMAIN, PUBLIC_DOMAIN, VAPID_PUBLIC_KEY, push_enabled
+from config import BASE_DIR, DEBUG, LLM_TIMEOUT, PREVIEW_BASE_DOMAIN, PUBLIC_DOMAIN, VAPID_PUBLIC_KEY, push_enabled
 from database.base import create_db_and_tables, engine, get_session, migrate_schema
 from database.soft_delete import SOFT_DELETE_BYPASS
 from database.models import (
@@ -254,6 +254,10 @@ app = FastAPI(
     description="AI-gestütztes Tutoring-System für Übungsaufgaben an Universitäten",
     version="0.1.0",
     lifespan=lifespan,
+    # API-Doku (komplettes Schema) nur im Debug-Betrieb öffentlich
+    docs_url="/docs" if DEBUG else None,
+    redoc_url="/redoc" if DEBUG else None,
+    openapi_url="/openapi.json" if DEBUG else None,
 )
 
 # Templates + Static
@@ -430,6 +434,50 @@ async def _page_view_tracking(request: Request, call_next):
         analytics.maybe_track_page_view(request, response)
     except Exception:
         logger.exception("Analytics-Tracking fehlgeschlagen")
+    return response
+
+
+# Security-Header (Sicherheits-Scan 12/2026). Bewusst in der App statt in
+# nginx: Preview-Subdomains laufen am PreviewSubdomainMiddleware vorbei und
+# bekommen die Header NICHT (Jupyter & Co. laufen im Iframe der Hauptdomain).
+_SECURITY_HEADERS = {
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Permitted-Cross-Domain-Policies": "none",
+    # Kamera/Mikrofon öffnet die Host-Seite (Relay für Applets) → self
+    "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(), payment=(), "
+                          "usb=(), serial=(), bluetooth=(), midi=()",
+}
+# Basis-CSP: Seiten tragen ihr JS inline ('unsafe-inline'), htmx hx-on braucht
+# 'unsafe-eval'; Kursinhalte binden beliebige https-Bilder/Iframes ein.
+_PAGE_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net "
+    "https://unpkg.com https://cdnjs.cloudflare.com; "
+    "style-src 'self' 'unsafe-inline' https:; "
+    "img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; "
+    "font-src 'self' data: https:; connect-src 'self' https: wss: data: blob:; "
+    "frame-src 'self' https: blob: data:; worker-src 'self' blob:; "
+    "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+)
+# Bewusst KEIN form-action: die MCP-OAuth-Freigabe (Formular-POST) leitet
+# zum Callback des Clients (Claude/ChatGPT, auch localhost/Custom-Scheme)
+# weiter — Chrome wendet form-action auch auf diese Weiterleitung an.
+# Zum Testen einer strengeren CSP: "Content-Security-Policy-Report-Only".
+_PAGE_CSP_HEADER = "Content-Security-Policy"
+# Eingebettete Inhalte (sandboxed Applets, Demo-Applets, Preview im Pfad-Modus):
+# kein Frame-Verbot und keine Seiten-CSP.
+_EMBEDDED_PREFIXES = ("/media/", "/gallery/media/", "/static/", "/preview/")
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in _SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if "text/html" in response.headers.get("content-type", "") \
+            and not request.url.path.startswith(_EMBEDDED_PREFIXES):
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault(_PAGE_CSP_HEADER, _PAGE_CSP)
     return response
 
 
