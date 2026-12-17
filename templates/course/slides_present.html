@@ -1401,6 +1401,10 @@ async function aicampusDoMount(force = false) {
     // Seite, und die Seitenzahl (am Seitenrand, 15px) läge AUSSERHALB des
     // Folien-Hintergrundbilds. On-Screen gilt der Default (Letterbox).
     margin: /print-pdf/.test(window.location.search) ? 0 : 0.04,
+    // Keine Obergrenze für die Folien-Skalierung (Default 2.0): das
+    // Chalkboard skaliert unbegrenzt mit dem Fenster. Mit Deckel liefen
+    // Folie und Zeichnung auseinander (herausgezoomt / große Bildschirme).
+    maxScale: 100,
     // Gezoomte Applets ({zoom=X}) überspringt das Auto-Animate — der
     // Inline-Transform bleibt erhalten (s. aicampusAutoAnimateMatcher).
     autoAnimateMatcher: aicampusAutoAnimateMatcher,
