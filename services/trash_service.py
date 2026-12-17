@@ -9,23 +9,29 @@ Soft Delete (Papierkorb) für Kurs-Inhalte: Task, Material, Kapitel, Medium.
 """
 
 import logging
+import shutil
 from datetime import datetime
+from functools import partial
 
-from sqlmodel import Session, delete, select
+from sqlmodel import Session, delete, select, update
 
+from config import SUBMISSION_DIR, VERSION_SNAPSHOT_DIR
 from database.models import (
     AppletState,
     ContentVersion,
     Course,
     CourseMaterial,
     CourseMedia,
+    HandwritingConversion,
     MediaUsage,
     MaterialType,
     ScriptNote,
     ScriptQASeen,
     ScriptQuestion,
     ScriptQuestionResponse,
+    Submission,
     Task,
+    TaskDraft,
     TaskWorkspaceFile,
 )
 from services import media_service, notifications, upload_service
@@ -55,43 +61,81 @@ def restore(session: Session, entity) -> None:
 # ─── Endgültige Löschung (nur CLI-Purge) ──────────────────────────────
 
 
-def hard_delete_task(session: Session, task: Task) -> None:
-    """Aufgabe endgültig löschen (Workspace-Ressourcen, Uploads, alle
-    Einreichungen inkl. Feedback, Hints, Versionen, DB-Row)."""
-    task_course_id = task.course_id
+def run_cleanups(cleanups: list) -> None:
+    """Datei-/Agent-Aufräumen NACH dem Commit ausführen (best effort: die Daten
+    sind in der DB bereits weg — ein Fehler hinterlässt höchstens Dateireste)."""
+    for cleanup in cleanups:
+        try:
+            cleanup()
+        except Exception as e:  # noqa: BLE001
+            logger.warning("Purge: Datei-Aufräumen fehlgeschlagen: %s", e)
+
+
+def delete_task_rows(session: Session, task: Task) -> list:
+    """Alle DB-Zeilen einer Aufgabe löschen (Workspace, Einreichungen inkl.
+    Feedback, Hints, Entwürfe, Versionen, Task) — OHNE Commit.
+
+    Dateien und Agent-Ressourcen werden hier nur eingesammelt: Die zurück-
+    gegebenen Funktionen führt der Aufrufer erst NACH dem Commit aus
+    (`run_cleanups`). Scheitert der Commit, bleibt die Aufgabe damit
+    vollständig (inkl. Dateien) im Papierkorb wiederherstellbar.
+    """
+    task_id = task.id
+    cleanups = [partial(upload_service.cleanup_task, task_id)]
     # Workspace-Zeilen können auch bei nicht-Workspace-Typen vorhanden sein
     # (z. B. per Typ-Wechsel verwaist) — dann ebenfalls aufräumen, sonst
-    # bricht session.delete(task) mit IntegrityError ab (500).
+    # bricht session.delete(task) mit IntegrityError ab.
     task_has_workspace_rows = session.exec(
-        select(TaskWorkspaceFile.id).where(TaskWorkspaceFile.task_id == task.id)
+        select(TaskWorkspaceFile.id).where(TaskWorkspaceFile.task_id == task_id)
     ).first() is not None
     if task.task_type.value == "workspace" or task_has_workspace_rows:
-        # Agent-Ressourcen + lokale Dateien + Workspace-DB-Rows, BEVOR der
-        # Task aus der DB gelöscht wird (Instanz ist danach expired/detached)
-        workspace_service.discard_workspace_content(session, task)
+        cleanups.append(workspace_service.cleanup_plan(session, task, final=True))
+        workspace_service.delete_task_db_rows(session, task)
 
-    # Upload-Dateien (Task-Dateien + Einreichungs-Dateien) aufräumen
-    upload_service.cleanup_task(task.id)
-
-    # Media-Usages der Aufgabe vorher entfernen (FK nach tasks.id)
-    session.exec(delete(MediaUsage).where(MediaUsage.task_id == task.id))
-    session.exec(delete(AppletState).where(AppletState.ctx == f"task:{task.id}"))
+    # Handschrift-Nutzungsprotokoll (reine Metadaten, Begleitforschung) nur
+    # lösen statt löschen — wie beim Löschen einer Einreichung (api/student)
+    session.exec(update(HandwritingConversion)
+                 .where(HandwritingConversion.task_id == task_id).values(task_id=None))
+    session.exec(update(HandwritingConversion)
+                 .where(HandwritingConversion.submission_id.in_(  # type: ignore[union-attr]
+                     select(Submission.id).where(Submission.task_id == task_id)))
+                 .values(submission_id=None))
+    session.exec(delete(TaskDraft).where(TaskDraft.task_id == task_id))
+    # Media-Usages der Aufgabe (FK nach tasks.id) + Applet-Zustände
+    session.exec(delete(MediaUsage).where(MediaUsage.task_id == task_id))
+    session.exec(delete(AppletState).where(AppletState.ctx == f"task:{task_id}"))
 
     for sub in task.submissions:
-        upload_service.cleanup_submission(sub.id, sub.upload_file)
+        # Upload-Datei, Extraktions-Cache, Workspace-Snapshot der Einreichung
+        cleanups.append(partial(shutil.rmtree, SUBMISSION_DIR / str(sub.id), ignore_errors=True))
         for fb in sub.feedback_list:
             session.delete(fb)
         session.delete(sub)
     for hint in task.hint_exchanges:
         session.delete(hint)
 
-    # Versions-History der Aufgabe mit aufräumen
-    session.exec(delete(ContentVersion)
-                 .where(ContentVersion.entity_type == "task")
-                 .where(ContentVersion.entity_id == task.id))
+    # Versions-History der Aufgabe inkl. Datei-Snapshots
+    for version in session.exec(
+        select(ContentVersion)
+        .where(ContentVersion.entity_type == "task")
+        .where(ContentVersion.entity_id == task_id)
+    ).all():
+        if version.file_snapshot:
+            cleanups.append(partial(
+                shutil.rmtree, VERSION_SNAPSHOT_DIR / str(version.id), ignore_errors=True))
+        session.delete(version)
 
     session.delete(task)
+    return cleanups
+
+
+def hard_delete_task(session: Session, task: Task) -> None:
+    """Aufgabe endgültig löschen (Workspace-Ressourcen, Uploads, alle
+    Einreichungen inkl. Feedback, Hints, Versionen, DB-Row)."""
+    task_course_id = task.course_id
+    cleanups = delete_task_rows(session, task)
     session.commit()
+    run_cleanups(cleanups)
     sync_media_usages(session, task_course_id)
 
 

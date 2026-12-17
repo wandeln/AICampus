@@ -2,8 +2,9 @@
 """Endgültige Löschung (Purge) von Papierkorb-Inhalten.
 
 Der EINZIGE Weg, soft gelöschte Daten aus DB + Disc zu entfernen —
-bewusst kein UI-Button und kein Auto-Purge (Production: wichtige Daten
-dürfen nie versehentlich weg sein).
+bewusst kein UI-Button (Production: wichtige Daten dürfen nie versehentlich
+weg sein). Automatisch läuft er nur über services/retention.py
+(TRASH_AUTO_PURGE, nur nach verifiziertem Backup).
 
 Reihenfolge ist wichtig (FK-Verweise):
   1. individuell soft gelöschte Items (Task/Material/Kapitel/Medium)
@@ -24,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sqlmodel import Session, select  # noqa: E402
+from sqlmodel import Session, select, update  # noqa: E402
 
 from config import (  # noqa: E402
     MEDIA_DIR,
@@ -125,6 +126,24 @@ def _item_bytes(session: Session, kind: str, row) -> int:
     return 0
 
 
+def _claim(session: Session, model, row_id: int, older_than):
+    """Eintrag unmittelbar vor dem Löschen erneut prüfen und dabei sperren.
+
+    Zwischen Auflistung und Löschung kann er wiederhergestellt worden sein —
+    dann darf er NIE gelöscht werden. Das bedingte UPDATE (No-Op) prüft
+    `deleted_at` atomar und hält bis zum Commit die Schreibsperre, sodass
+    auch während der Löschung kein Restore mehr dazwischenkommt.
+    Liefert die Zeile oder None (nicht mehr im Papierkorb → überspringen).
+    """
+    stmt = update(model).where(model.id == row_id, model.deleted_at.is_not(None))
+    if older_than is not None:
+        stmt = stmt.where(model.deleted_at < older_than)
+    claimed = session.exec(
+        stmt.values(deleted_at=model.deleted_at).execution_options(synchronize_session=False)
+    ).rowcount == 1
+    return session.get(model, row_id, execution_options=SOFT_DELETE_BYPASS) if claimed else None
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(
         description="Papierkorb endgültig leeren (einziger Purge-Weg, s. Docstring)."
@@ -141,7 +160,8 @@ def main() -> None:
                     help="Bestätigungs-Frage überspringen")
     args = ap.parse_args()
 
-    older_than = (datetime.now() - timedelta(days=args.older_than)) if args.older_than else None
+    older_than = (datetime.now() - timedelta(days=args.older_than)
+                  if args.older_than is not None else None)
 
     with Session(engine) as session:
         # ── 1. Individuell soft gelöschte Items ────────────────────
@@ -214,8 +234,9 @@ def main() -> None:
     for kind, item_id, label, _size in plan:
         try:
             with Session(engine) as session:
-                fresh = session.get(models[kind], item_id, execution_options=SOFT_DELETE_BYPASS)
+                fresh = _claim(session, models[kind], item_id, older_than)
                 if fresh is None:
+                    print(f"SKIP {label} (nicht mehr im Papierkorb)")
                     continue
                 hard_fns[kind](session, fresh)
             print(f"OK   {label}")
@@ -227,8 +248,9 @@ def main() -> None:
     for course_id, label, _size in course_plan:
         try:
             with Session(engine) as session:
-                fresh = session.get(Course, course_id, execution_options=SOFT_DELETE_BYPASS)
+                fresh = _claim(session, Course, course_id, older_than)
                 if fresh is None:
+                    print(f"SKIP {label} (nicht mehr im Papierkorb)")
                     continue
                 course_service.hard_delete_course(session, fresh)
             print(f"OK   {label}")

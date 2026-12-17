@@ -150,11 +150,12 @@ def soft_delete_subtree(session: Session, f: CourseFile) -> int:
 
 def hard_delete(session: Session, f: CourseFile) -> None:
     """Einzelnen (soft gelöschten) Eintrag endgültig löschen (CLI-Purge)."""
-    if not f.is_folder:
-        blob_path(f).unlink(missing_ok=True)
+    blob = None if f.is_folder else blob_path(f)
     session.exec(delete(CourseFileDownload).where(CourseFileDownload.file_id == f.id))
     session.delete(f)
     session.commit()
+    if blob:  # Datei erst NACH dem Commit (bei Fehler bleibt alles wiederherstellbar)
+        blob.unlink(missing_ok=True)
 
 
 def hard_delete_course(session: Session, course_id: int) -> None:

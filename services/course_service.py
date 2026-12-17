@@ -13,15 +13,17 @@ import shutil
 from datetime import datetime
 
 from fastapi import HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, select, update
 
-from config import MEDIA_DIR, SUBMISSION_DIR, VERSION_SNAPSHOT_DIR
+from config import MEDIA_DIR, VERSION_SNAPSHOT_DIR
 from database.models import (
     AppletState,
+    Challenge,
     CourseDeparture,
     CourseEvent,
     ContentVersion,
     Course,
+    CourseImport,
     CourseInvite,
     CourseMaterial,
     CourseMedia,
@@ -29,11 +31,11 @@ from database.models import (
     CourseRole,
     CourseSettings,
     CourseSlidesTheme,
-    Feedback,
     ForumChannel,
+    ForumChannelMute,
     ForumChannelReadState,
     ForumMessage,
-    HintExchange,
+    HandwritingConversion,
     ImageSpec,
     MaterialType,
     MediaUsage,
@@ -47,19 +49,18 @@ from database.models import (
     ScriptQuestion,
     ScriptQuestionResponse,
     ScriptSection,
-    Submission,
     Task,
-    TaskWorkspaceFile,
     User,
     UserCourse,
 )
+from database.soft_delete import SOFT_DELETE_BYPASS
 from services import course_files_service
 from services import import_service
 from services import media_service
 from services import task_clone
-from services import upload_service
+from services import trash_service
 from services import version_service
-from services.workspace_service import schedule_task_sync, workspace_service
+from services.workspace_service import schedule_task_sync
 
 logger = logging.getLogger(__name__)
 
@@ -384,13 +385,14 @@ def hard_delete_course(session: Session, course: Course) -> str:
 
     Manuelle Cascading deletes in korrekter Reihenfolge (Kinder zuerst).
     flush() nach jeder Gruppe, damit die Lösch-Reihenfolge garantiert ist.
-    Dateien des Kurses (Medien, Submissions-, Versions-Snapshots) werden
-    nach dem Commit best-effort entfernt.
+    Dateien und Agent-Ressourcen werden erst NACH dem Commit best-effort
+    entfernt: Scheitert der Commit, bleibt der Kurs vollständig im Papierkorb.
+    Kinder werden inkl. der individuell soft gelöschten erfasst (BYPASS).
     """
     course_id = course.id
     course_name = course.name
-    snapshot_dirs: list = []  # VERSION_SNAPSHOT_DIR-Ordner (Task-Versionen)
-    submission_dirs: list = []  # SUBMISSION_DIR-Ordner (Workspace-Einreichungen)
+    snapshot_dirs: list = []  # VERSION_SNAPSHOT_DIR-Ordner (Datei-Snapshots)
+    cleanups: list = []  # Datei-/Agent-Aufräumen der Aufgaben (nach dem Commit)
 
     # 1. Skript-Fragen: Antworten → Fragen → Kapitel
     questions = session.exec(
@@ -412,6 +414,7 @@ def hard_delete_course(session: Session, course: Course) -> str:
     session.flush()
     sections = session.exec(
         select(ScriptSection).where(ScriptSection.course_id == course_id)
+        .execution_options(**SOFT_DELETE_BYPASS)
     ).all()
     for section in sections:
         session.delete(section)
@@ -437,6 +440,10 @@ def hard_delete_course(session: Session, course: Course) -> str:
         ).all()
         for read_state in read_states:
             session.delete(read_state)
+        for mute in session.exec(
+            select(ForumChannelMute).where(ForumChannelMute.channel_id == channel.id)
+        ).all():
+            session.delete(mute)
         session.delete(channel)
     session.flush()
 
@@ -451,6 +458,7 @@ def hard_delete_course(session: Session, course: Course) -> str:
     # 4. Medien: Usages → DB-Einträge (Dateien auf Disc nach dem Commit)
     media = session.exec(
         select(CourseMedia).where(CourseMedia.course_id == course_id)
+        .execution_options(**SOFT_DELETE_BYPASS)
     ).all()
     for medium in media:
         usages = session.exec(
@@ -467,6 +475,7 @@ def hard_delete_course(session: Session, course: Course) -> str:
     # 5. Materialien, Referenzen, Slides-Theme
     materials = session.exec(
         select(CourseMaterial).where(CourseMaterial.course_id == course_id)
+        .execution_options(**SOFT_DELETE_BYPASS)
     ).all()
     material_ids = [material.id for material in materials]
     for material in materials:
@@ -485,49 +494,13 @@ def hard_delete_course(session: Session, course: Course) -> str:
         session.delete(theme)
     session.flush()
 
-    # 6. Tasks: Feedbacks → Submissions → Hint-Dialoge → Tasks
-    task_ids: list[int] = []
-    tasks = session.exec(select(Task).where(Task.course_id == course_id)).all()
-    for task in tasks:
-        task_id = task.id
-        task_ids.append(task_id)
-        # Workspace-Zeilen können auch bei nicht-Workspace-Typen vorhanden
-        # sein (z. B. per Typ-Wechsel verwaist) — dann ebenfalls aufräumen.
-        task_has_workspace_rows = session.exec(
-            select(TaskWorkspaceFile.id).where(TaskWorkspaceFile.task_id == task.id)
-        ).first() is not None
-        if task.task_type.value == "workspace" or task_has_workspace_rows:
-            # Agent-Ressourcen + lokale Dateien + Workspace-DB-Rows
-            # (NOT NULL-FKs ohne Relationship-Cascade)
-            workspace_service.discard_workspace_content(session, task)
-        if task.task_type.value == "upload":
-            # Template-/Musterlösungs-Dateien der Aufgabe
-            upload_service.cleanup_task(task_id)
-        submissions = session.exec(
-            select(Submission).where(Submission.task_id == task_id)
-        ).all()
-        for sub in submissions:
-            feedbacks = session.exec(
-                select(Feedback).where(Feedback.submission_id == sub.id)
-            ).all()
-            for fb in feedbacks:
-                session.delete(fb)
-            if sub.workspace_snapshot or sub.upload_file:
-                submission_dirs.append(SUBMISSION_DIR / str(sub.id))
-            session.delete(sub)
-        hints = session.exec(
-            select(HintExchange).where(HintExchange.task_id == task_id)
-        ).all()
-        for hint in hints:
-            session.delete(hint)
-        _delete_content_versions(session, "task", [task_id], snapshot_dirs)
-        session.delete(task)
-    # Media-Usages, die Tasks/Materialien (nicht Medien) referenzieren
-    if task_ids:
-        for usage in session.exec(
-            select(MediaUsage).where(MediaUsage.task_id.in_(task_ids))
-        ).all():
-            session.delete(usage)
+    # 6. Tasks inkl. Einreichungen, Workspace, Versionen (Dateien nach dem Commit)
+    for task in session.exec(
+        select(Task).where(Task.course_id == course_id)
+        .execution_options(**SOFT_DELETE_BYPASS)
+    ).all():
+        cleanups += trash_service.delete_task_rows(session, task)
+    # Media-Usages, die Materialien (nicht Medien) referenzieren
     if material_ids:
         for usage in session.exec(
             select(MediaUsage).where(MediaUsage.material_id.in_(material_ids))
@@ -546,14 +519,18 @@ def hard_delete_course(session: Session, course: Course) -> str:
     ).all()
     for mc in memberships:
         session.delete(mc)
-    for dep in session.exec(
-        select(CourseDeparture).where(CourseDeparture.course_id == course_id)
-    ).all():
-        session.delete(dep)
+    for model in (CourseDeparture, Challenge):
+        for row in session.exec(select(model).where(model.course_id == course_id)).all():
+            session.delete(row)
+    # Handschrift-Nutzungsprotokoll nur vom Kurs lösen (s. delete_task_rows)
+    session.exec(update(HandwritingConversion)
+                 .where(HandwritingConversion.course_id == course_id).values(course_id=None))
     session.flush()
 
-    # 8. Kurs-Import (DB-Zeile + Staging-Dateien, eigenes Session-Handling)
-    import_service.delete_import(course_id)
+    # 8. Kurs-Import: Zeilen in DIESER Transaktion (eine zweite Session würde
+    #    an der offenen Schreib-Transaktion scheitern); Staging nach dem Commit
+    for imp in session.exec(select(CourseImport).where(CourseImport.course_id == course_id)).all():
+        session.delete(imp)
 
     # 8b. MCP-Allowlisten + Tracking + Benachrichtigungen (Kurs-/Studierenden-Daten)
     for model in (McpEvent, McpTokenCourse, McpOAuthGrantCourse, Notification, PageView, CourseEvent):
@@ -574,9 +551,11 @@ def hard_delete_course(session: Session, course: Course) -> str:
     session.commit()
 
     # 10. Dateien des Kurses von Disc entfernen (best effort)
+    trash_service.run_cleanups(cleanups)
     shutil.rmtree(MEDIA_DIR / f"course_{course_id}", ignore_errors=True)
+    shutil.rmtree(import_service.course_staging_root(course_id), ignore_errors=True)
     course_files_service.remove_course_dir(course_id)
-    for d in snapshot_dirs + submission_dirs:
+    for d in snapshot_dirs:
         shutil.rmtree(d, ignore_errors=True)
 
     return course_name

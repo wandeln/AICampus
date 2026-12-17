@@ -532,8 +532,7 @@ async def update_task(
     # Version-Snapshots bleiben erhalten (alte Workspace-Versionen wiederherstellbar).
     if "task_type" in body and old_task_type == TaskType.WORKSPACE \
             and task.task_type != TaskType.WORKSPACE:
-        workspace_service.discard_workspace_content(
-            session, task, keep_version_snapshots=True)
+        workspace_service.discard_workspace_content(session, task)
     # Typ-Wechsel weg von Upload: Dateien + Felder entsorgen
     if "task_type" in body and old_task_type == TaskType.UPLOAD \
             and task.task_type != TaskType.UPLOAD:

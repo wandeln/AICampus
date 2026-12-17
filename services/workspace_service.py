@@ -42,7 +42,6 @@ from config import (
 )
 from database.base import engine
 from database.models import (
-    ContentVersion,
     Course,
     Task,
     TaskWorkspaceFile,
@@ -1730,31 +1729,27 @@ class WorkspaceService:
         session.commit()
         return results
 
-    def _cleanup_workspace_assets(self, session: Session, task: Task) -> None:
-        """Agent-Ressourcen + lokale Workspace-Dateien der Aufgabe entfernen."""
-        for agent in self.get_agents(session, task.course_id):
-            client = self.client_for(agent)
-            try:
-                client.delete_assets(task.course_id, task.id)
-                client.delete_task_images(task.course_id, task.id)
-            except ComputeAgentError:
-                pass
-        base = task_workspace_dir(task.id)
-        if base.exists():
-            shutil.rmtree(base, ignore_errors=True)
+    def cleanup_plan(self, session: Session, task: Task, final: bool = False):
+        """Agent-Ressourcen + lokale Workspace-Dateien der Aufgabe entfernen —
+        zweistufig: Die Agents werden JETZT ermittelt (braucht die DB), gelöscht
+        wird erst beim Aufruf der zurückgegebenen Funktion. Endgültige Löschung
+        (final): erst NACH dem DB-Commit aufrufen, damit bei einem Fehler nichts
+        verloren ist; entfernt zusätzlich die Sleep-Backups der Studierenden."""
+        course_id, task_id = task.course_id, task.id
+        clients = [self.client_for(a) for a in self.get_agents(session, course_id)]
 
-    def on_task_deleted(self, session: Session, task: Task) -> None:
-        """Task-Entfernung: Agent-Ressourcen + lokale Dateien aufräumen."""
-        self._cleanup_workspace_assets(session, task)
-        delete_task_backups(task.course_id, task.id)
-        # Version-Snapshots der Aufgabe entfernen
-        for v in session.exec(
-            select(ContentVersion)
-            .where(ContentVersion.entity_type == "task")
-            .where(ContentVersion.entity_id == task.id)
-        ).all():
-            if v.file_snapshot:
-                shutil.rmtree(VERSION_SNAPSHOT_DIR / str(v.id), ignore_errors=True)
+        def run() -> None:
+            for client in clients:
+                try:
+                    client.delete_assets(course_id, task_id)
+                    client.delete_task_images(course_id, task_id)
+                except ComputeAgentError:
+                    pass
+            shutil.rmtree(task_workspace_dir(task_id), ignore_errors=True)
+            if final:
+                delete_task_backups(course_id, task_id)
+
+        return run
 
     def delete_task_db_rows(self, session: Session, task: Task) -> None:
         """Workspace-DB-Rows der Aufgabe entfernen.
@@ -1776,25 +1771,18 @@ class WorkspaceService:
         ).all():
             session.delete(run)
 
-    def discard_workspace_content(self, session: Session, task: Task,
-                                  keep_version_snapshots: bool = False) -> None:
-        """Workspace-Inhalt einer Aufgabe entsorgen (DB-Rows + Dateien).
+    def discard_workspace_content(self, session: Session, task: Task) -> None:
+        """Workspace-Inhalt einer Aufgabe entsorgen (DB-Rows + Dateien), wenn
+        sie per Typ-Wechsel aufhört, Workspace zu sein: session.delete(task)
+        würde die NOT-NULL-FKs sonst später auf NULL setzen und mit
+        IntegrityError abbrechen (500).
 
-        Wird aufgerufen, wenn eine Aufgabe aufhört, Workspace zu sein, aber
-        noch Workspace-Zeilen trägt (z. B. per Typ-Wechsel verwaist):
-        session.delete(task) würde die NOT-NULL-FKs sonst auf NULL setzen
-        und mit IntegrityError abbrechen (500).
-
-        keep_version_snapshots: bei einem Typ-Wechsel bleiben die
-        Version-Snapshots der alten Workspace-Zustände erhalten (die
-        Workspace-Versionen bleiben damit wiederherstellbar); bei einer
-        endgültigen Löschung werden sie mit entfernt.
+        Version-Snapshots und Sleep-Backups bleiben erhalten (alte
+        Workspace-Versionen bleiben wiederherstellbar); die endgültige
+        Löschung läuft über trash_service.delete_task_rows.
         """
         try:
-            if keep_version_snapshots:
-                self._cleanup_workspace_assets(session, task)
-            else:
-                self.on_task_deleted(session, task)
+            self.cleanup_plan(session, task)()
         except Exception as e:  # noqa: BLE001
             logger.warning("Workspace-Aufräumen (task %s) fehlgeschlagen: %s", task.id, e)
         self.delete_task_db_rows(session, task)
