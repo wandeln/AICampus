@@ -38,6 +38,7 @@ from database.models import (
     User,
     UserCourse,
 )
+from services import enrollment_service
 from services import media_service, slide_invite_service
 from services.auth_service import get_current_user, get_optional_user, require_course_access
 from services.llm_service import LLMService
@@ -95,7 +96,7 @@ async def get_slides_theme(
     user: User = Depends(get_current_user),
 ):
     """Aufgelöstes Folien-Theme (inkl. Template-Defaults) + Logo-URL."""
-    _check_member(user, session, course_id)
+    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
     row = session.get(CourseSlidesTheme, course_id)
     theme = resolve_theme(row.theme if row else None)
     return {
@@ -327,7 +328,7 @@ async def slides_refmap(
     """
     guest = slide_invite_service.guest_for(request, session, user, course_id)   # Gast: wie Studierende
     if not guest:
-        _check_member(user, session, course_id)
+        enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
     # Live-berechneter abgeleiteter Wert → niemals cachen (Browser/Proxy)
     response.headers["Cache-Control"] = "no-store"
     membership = None if guest else _get_membership(session, user, course_id)

@@ -28,6 +28,7 @@ from database.models import (
     UserCourse,
 )
 from services.auth_service import get_current_user, get_optional_user, require_course_access
+from services import enrollment_service
 from services import slide_index_service, slide_invite_service, trash_service
 from services import version_service
 from services.media_service import sync_media_usages
@@ -96,8 +97,8 @@ async def list_materials(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Materialien des Kurses (Studenten nur sichtbare)."""
-    _check_member(user, session, course_id)
+    """Materialien des Kurses (Studenten + Vorschau nur sichtbare)."""
+    enrollment_service.read_access(session, user, course_id)
     is_tutor = _is_tutor(user, session, course_id)
 
     materials = session.exec(
@@ -126,7 +127,7 @@ async def get_material(
     if guest:
         is_tutor = False   # Sprechernotizen bleiben draußen
     else:
-        _check_member(user, session, course_id)
+        enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
         is_tutor = _is_tutor(user, session, course_id)
         if not material.is_visible and not is_tutor:
             raise HTTPException(404, "Material nicht gefunden.")

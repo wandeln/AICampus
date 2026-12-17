@@ -30,6 +30,7 @@ from database.models import (
     User,
     UserCourse,
 )
+from services import enrollment_service
 from services import bibtex as bib
 from services import content_edits
 from services import slide_invite_service
@@ -148,8 +149,8 @@ async def list_sections(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kapitel des Skripts (Studenten nur freigeschaltene, optional mit Content)."""
-    _check_member(user, session, course_id)
+    """Kapitel des Skripts (Studenten + Vorschau nur freigeschaltene, optional mit Content)."""
+    enrollment_service.read_access(session, user, course_id)
     is_tutor = user.role == GlobalUserRole.ADMIN or (
         (m := _get_membership(session, user, course_id))
         is not None
@@ -178,7 +179,7 @@ async def get_section(
     section = session.get(ScriptSection, section_id)
     if not section:
         raise HTTPException(404, "Kapitel nicht gefunden.")
-    _check_member(user, session, section.course_id)
+    enrollment_service.read_access(session, user, section.course_id)  # Mitglied oder Vorschau
 
     is_tutor = user.role == GlobalUserRole.ADMIN or (
         (m := _get_membership(session, user, section.course_id))
@@ -326,6 +327,37 @@ def _process_refmap_chapter(
     }
 
 
+def _references_map(session: Session, course_id: int) -> dict[str, dict]:
+    """Quellen für @cite:/@citet:/@citep: (alle Rollen; Nummer = display_order)."""
+    references: dict[str, dict] = {}
+    for num, ref in enumerate(
+        session.exec(
+            select(CourseReference)
+            .where(CourseReference.course_id == course_id)
+            .order_by(CourseReference.display_order.asc())  # type: ignore[attr-defined]
+            .order_by(CourseReference.id.asc())  # type: ignore[attr-defined]
+        ).all(),
+        start=1,
+    ):
+        refs = ref.authors or []
+        references[ref.key] = {
+            "key": ref.key,
+            "num": num,
+            "authors": refs,
+            "year": ref.year or "",
+            "title": ref.title or "",
+            "venue": ref.venue or "",
+            "detail": ref.detail or "",
+            "doi": ref.doi or "",
+            "url": ref.url or "",
+            "entry": bib.format_entry(
+                refs, ref.title or "", ref.year or "",
+                ref.venue or "", ref.detail or "", ref.doi or "", ref.url or "",
+            ),
+        }
+    return references
+
+
 @router.get("/courses/{course_id}/script-refmap")
 async def script_refmap(
     course_id: int,
@@ -382,13 +414,14 @@ async def script_refmap(
                    # Referenzen darauf als „Kap./Abb./… + geschlossenes Auge“
                    # (Hover: „Inhalt noch nicht freigegeben“) statt als ❓-Fehler.
     """
-    # Gäste (Einladungslink): wie Studierende, aber ohne eigene Punkte und ohne Kapitel-Titel/Sections
-    guest = slide_invite_service.guest_for(request, session, user, course_id)
-    if not guest:
-        _check_member(user, session, course_id)
     # Live-berechneter abgeleiteter Wert → niemals cachen (Browser/Proxy)
     response.headers["Cache-Control"] = "no-store"
     course = session.get(Course, course_id)
+    # Gäste (Einladungslink): wie Studierende, aber ohne eigene Punkte und ohne Kapitel-Titel/Sections
+    guest = slide_invite_service.guest_for(request, session, user, course_id)
+    # Vorschau (Nicht-Mitglied, Kurs entdecken): wie Studierende, aber ALLE Aufgaben
+    # gelten als nicht freigegeben (→ hiddenTasks, geschlossene Karte)
+    preview = not guest and enrollment_service.read_access(session, user, course_id)
     is_tutor = not guest and (user.role == GlobalUserRole.ADMIN or (
         (m := _get_membership(session, user, course_id))
         is not None
@@ -460,7 +493,7 @@ async def script_refmap(
     ).all():
         my_points = 0.0
         attempts_used = 0
-        if not is_tutor and not guest and task.id is not None:
+        if not is_tutor and not guest and not preview and task.id is not None:
             # Eigene Punkte: wie in der Aufgabenübersicht (my-points-Endpoint) —
             # letzte Abgabe, menschliche Bewertung schlägt LLM-Bewertung.
             subs = session.exec(
@@ -492,38 +525,12 @@ async def script_refmap(
             "deadline": task.deadline,
             "visible": task.is_visible,  # Tutor/Prof: Auge zum Freischalten an der Box
         }
-        if is_tutor or task.is_visible:
+        if is_tutor or (task.is_visible and not preview):
             tasks_map[str(task.id)] = entry
         else:
             hidden_tasks[str(task.id)] = entry
 
-    # Quellen für @cite:/@citet:/@citep: (alle Rollen; Nummer = display_order)
-    references: dict[str, dict] = {}
-    for num, ref in enumerate(
-        session.exec(
-            select(CourseReference)
-            .where(CourseReference.course_id == course_id)
-            .order_by(CourseReference.display_order.asc())  # type: ignore[attr-defined]
-            .order_by(CourseReference.id.asc())  # type: ignore[attr-defined]
-        ).all(),
-        start=1,
-    ):
-        refs = ref.authors or []
-        references[ref.key] = {
-            "key": ref.key,
-            "num": num,
-            "authors": refs,
-            "year": ref.year or "",
-            "title": ref.title or "",
-            "venue": ref.venue or "",
-            "detail": ref.detail or "",
-            "doi": ref.doi or "",
-            "url": ref.url or "",
-            "entry": bib.format_entry(
-                refs, ref.title or "", ref.year or "",
-                ref.venue or "", ref.detail or "", ref.doi or "", ref.url or "",
-            ),
-        }
+    references = _references_map(session, course_id)
 
     return {
         "mode": "edit" if is_tutor else "reading",

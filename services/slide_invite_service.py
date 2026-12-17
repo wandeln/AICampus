@@ -16,6 +16,7 @@ from typing import Optional
 from fastapi import HTTPException, Request
 from sqlmodel import Session, select
 
+from services import enrollment_service
 from database.models import (
     CourseMaterial, GlobalUserRole, MaterialType, SlideInvite, User, UserCourse,
 )
@@ -91,8 +92,8 @@ def guest_for(request: Request, session: Session, user: Optional[User],
               course_id: int, deck_id: Optional[int] = None) -> Optional[SlideInvite]:
     """None → normaler Zugriff (eingeloggtes Kursmitglied/Admin hat Vorrang).
     Sonst die Einladung des Gasts; ohne beides 401/403."""
-    if is_member(session, user, course_id):
-        return None
+    if is_member(session, user, course_id) or enrollment_service.is_preview(session, user, course_id):
+        return None   # Kurs-Vorschau (Kurs entdecken): Rechte prüft enrollment_service.read_access
     inv = invite_from_cookie(session, request.cookies, course_id, deck_id)
     if inv is None:
         if user is None:

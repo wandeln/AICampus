@@ -3,13 +3,15 @@
    Kurs-Tab-Seiten (course/base.html) und den Task-Seiten über der
    Tab-Leiste.
 
-   Erwartetes Kontext: course = {id, name, short_info}
+   Erwartetes Kontext: course = {id, name, short_info}; optional preview + enroll
+   (Kurs-Vorschau: „Kurs beitreten“ rechts)
    ───────────────────────────────────────────────────────────────────── #}
 <div class="mb-4">
-  <div class="flex items-start justify-between">
-    <div>
+  <div class="flex items-start justify-between gap-3">
+    <div class="min-w-0">
       <h1 id="course-name" class="text-2xl font-bold text-gray-800">{{ course.name }}</h1>
       <p id="course-subtitle" class="text-gray-500">{{ course.short_info or "" }}</p>
     </div>
+    {% if preview and enroll %}{% include "course/_enroll_button.html" %}{% endif %}
   </div>
 </div>

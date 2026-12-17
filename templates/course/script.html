@@ -111,9 +111,11 @@
   {% endif %}
 
   <!-- Fragen + private Notizen: Buttons + Dialoge (Logik: static/js/content-qa.js) -->
+  {% if not preview %}{# Vorschau (Nicht-Mitglied): keine Fragen/Notizen #}
   {% with qa_small=false, qa_fabs_pos='bottom-10 right-6', qa_dialog_pos='bottom-28 right-6', qa_z='z-40', qa_question_title='Frage zum Skript stellen' %}
   {% include "partials/content_qa.html" %}
   {% endwith %}
+  {% endif %}
 
 {% endblock %}
 
@@ -1884,6 +1886,7 @@
     attempt(66);
   }
 
-  qaInit();
+  {% if preview %}QA_CFG.enabled = () => false;  // Vorschau: Fragen/Notizen aus (Markierungs-Aufrufe = No-op)
+  {% else %}qaInit();{% endif %}
 </script>
 {% endblock %}

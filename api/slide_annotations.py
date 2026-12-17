@@ -28,6 +28,7 @@ from database.base import engine, get_session
 from database.models import (
     CourseMaterial, CourseRole, GlobalUserRole, MaterialType, User, UserCourse,
 )
+from services import enrollment_service
 from services import slide_index_service as svc
 from services import slide_invite_service as invites
 from services import slide_live as live
@@ -46,11 +47,10 @@ def _access(session: Session, user: User, course_id: int, deck_id: int) -> tuple
     if (not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES
             or deck.deleted_at is not None):
         raise HTTPException(404, "Slide-Deck nicht gefunden.")
+    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau (wie Studi)
     m = session.exec(select(UserCourse).where(
         UserCourse.user_id == user.id, UserCourse.course_id == course_id)).first()
     is_admin = user.role == GlobalUserRole.ADMIN
-    if not m and not is_admin:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
     is_tutor = is_admin or (m is not None and m.role_in_course in (CourseRole.PROF, CourseRole.TUTOR))
     if not deck.is_visible and not is_tutor:
         raise HTTPException(404, "Slide-Deck nicht gefunden.")
@@ -200,7 +200,8 @@ async def live_ws(ws: WebSocket, course_id: int, deck_id: int) -> None:
     try:
         with Session(engine) as session:
             user = session.get(User, user_id) if user_id else None
-            if user is not None and invites.is_member(session, user, course_id):
+            if user is not None and (invites.is_member(session, user, course_id)
+                                     or enrollment_service.is_preview(session, user, course_id)):
                 _deck, is_tutor = _access(session, user, course_id, deck_id)
                 shared, name = svc.is_shared(session, deck_id), user.name
             else:       # Gast mit Einladungslink (Cookie)

@@ -738,8 +738,8 @@ def _course_tab_context(
         .where(Task.is_visible == True)  # noqa: E712
     ).all()
 
-    # Vorschau-Modus: Nicht-Mitglied (Kurs entdecken) sieht nur den Info-Tab.
-    # Ob die Vorschau erlaubt ist, prüft die Info-Route (enrollment_service.can_preview).
+    # Vorschau-Modus: Nicht-Mitglied (Kurs entdecken) sieht Info + freigegebenes Skript/Folien.
+    # Ob die Vorschau erlaubt ist, prüft die Route (enrollment_service.read_access/can_preview).
     preview = membership is None and not is_admin
 
     # Info: erster Tab, Default-Landing (Mitglieder, Admins, Vorschau)
@@ -852,17 +852,26 @@ def _course_tab_context(
         )
 
     if preview:
-        tabs = [t for t in tabs if t["key"] == "info"]
+        tabs = [t for t in tabs if t["key"] in ("info", "script", "slides")]
+        # „Kurs beitreten“ rechts über der Tab-Leiste (course/_enroll_button.html)
+        enroll = {
+            "is_former": enrollment_service.departure(session, user.id, course_id) is not None,
+            "is_full": enrollment_service.is_full(session, course),
+            "student_count": enrollment_service.student_count(session, course_id),
+            "max_participants": course.max_participants,
+            "enroll_until": course.enroll_until,
+        }
 
     ctx = {
         "request": request,
         "page_title": page_title or course.name,
-        "current_user": _user_ctx(user, role.value if role else "ADMIN"),
+        "current_user": _user_ctx(user, role.value if role else user.role.value),
         "courses": _get_user_courses(user, session),
         "selected_course_id": course_id,
         "is_admin": is_admin,
         "can_create_courses": can_create_courses(user),
         "preview": preview,
+        "enroll": enroll if preview else None,
         "is_archived": enrollment_service.is_archived(course),
         "course": {
             "id": course.id,
@@ -1557,15 +1566,6 @@ async def course_info_page(
     ).first() is not None
     ctx["has_events"] = calendar_service.has_visible_events(session, user, course_id, preview=ctx["preview"])
     ctx["can_leave"] = membership is not None and membership.role_in_course == CourseRole.STUDENT
-    if ctx["preview"]:
-        ctx["enroll"] = {
-            "is_former": enrollment_service.departure(session, user.id, course_id) is not None,
-            "is_full": enrollment_service.is_full(session, course),
-            "student_count": enrollment_service.student_count(session, course_id),
-            "max_participants": course.max_participants,
-            "enroll_until": course.enroll_until,
-            "profs": _course_prof_names(session, course_id),
-        }
     ctx["calendar_groups"] = calendar_service.course_groups(session, course_id) if (ctx["is_tutor"] or ctx["is_admin"]) else []
     return templates.TemplateResponse("course/info.html", ctx)
 
@@ -1698,8 +1698,7 @@ def _render_script_page(session, user, request, course_id, open_section_id=None)
     Kapitel client-seitig auf (SQ_OPEN_SECTION in script.html).
     """
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="script")
-    if not membership and user.role != GlobalUserRole.ADMIN:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
 
     is_tutor = ctx["is_tutor"] or ctx["is_admin"]
     q = select(ScriptSection).where(ScriptSection.course_id == course_id)
@@ -1761,8 +1760,7 @@ async def script_full_print_page(
         .where(UserCourse.course_id == course_id)
     ).first()
     is_admin = user.role == GlobalUserRole.ADMIN
-    if not membership and not is_admin:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
     role = membership.role_in_course if membership else None
     is_tutor = is_admin or role in (CourseRole.PROF, CourseRole.TUTOR)
 
@@ -1774,7 +1772,7 @@ async def script_full_print_page(
     ctx = {
         "request": request,
         "page_title": f"{course.name} - Skript",
-        "current_user": _user_ctx(user, role.value if role else "ADMIN"),
+        "current_user": _user_ctx(user, role.value if role else user.role.value),
         "courses": _get_user_courses(user, session),
         "selected_course_id": course_id,
         "is_admin": is_admin,
@@ -1845,8 +1843,7 @@ async def script_section_print_page(
         .where(UserCourse.course_id == course_id)
     ).first()
     is_admin = user.role == GlobalUserRole.ADMIN
-    if not membership and not is_admin:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
     role = membership.role_in_course if membership else None
     is_tutor = is_admin or role in (CourseRole.PROF, CourseRole.TUTOR)
     if not section.is_visible and not is_tutor:
@@ -1871,7 +1868,7 @@ async def script_section_print_page(
     ctx = {
         "request": request,
         "page_title": " - ".join(pdf_name_parts),
-        "current_user": _user_ctx(user, role.value if role else "ADMIN"),
+        "current_user": _user_ctx(user, role.value if role else user.role.value),
         "courses": _get_user_courses(user, session),
         "selected_course_id": course_id,
         "is_admin": is_admin,
@@ -1982,8 +1979,7 @@ async def slides_page(
 ):
     """Kurs-Tab 'Folien': Slide-Decks als Kacheln (Anlegen, Präsentieren, PDF, Design)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="slides")
-    if not membership and user.role != GlobalUserRole.ADMIN:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
 
     is_tutor = ctx["is_tutor"] or ctx["is_admin"]
     decks = session.exec(
@@ -2026,8 +2022,7 @@ async def slides_deck_page(
 ):
     """Slide-Deck-Ansicht (Vorschau aller Folien + Markdown-Editor)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="slides")
-    if not membership and user.role != GlobalUserRole.ADMIN:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
 
     deck = session.get(CourseMaterial, deck_id)
     if not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES:
@@ -2119,7 +2114,7 @@ async def slides_present_page(
     ctx = {
         "request": request,
         "page_title": f"{deck.title} — Präsentation",
-        "current_user": None if guest else _user_ctx(user, role.value if role else "ADMIN"),
+        "current_user": None if guest else _user_ctx(user, role.value if role else user.role.value),
         "courses": [] if guest else _get_user_courses(user, session),
         "selected_course_id": course_id,
         "is_admin": is_admin,

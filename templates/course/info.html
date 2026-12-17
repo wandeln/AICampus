@@ -19,7 +19,6 @@
 {% endblock %}
 
 {% block course_content %}
-{% if preview %}{% include "course/_enroll_box.html" %}{% endif %}
 {% if is_archived and not preview %}
 <div class="max-w-3xl mx-auto mt-3 sm:mt-0 mb-4 px-4 py-3 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-800">
   🗄️ Dieser Kurs ist archiviert. Inhalte bleiben lesbar, Abgaben sind nicht mehr möglich.

@@ -17,7 +17,7 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from database.models import Course, CourseDeparture, CourseRole, User, UserCourse
+from database.models import Course, CourseDeparture, CourseRole, GlobalUserRole, User, UserCourse
 
 
 def is_archived(course: Course) -> bool:
@@ -71,6 +71,30 @@ def can_preview(session: Session, user: User, course: Course) -> bool:
     if course.deleted_at is not None or is_archived(course):
         return False
     return can_enroll(course) or departure(session, user.id, course.id) is not None
+
+
+def read_access(session: Session, user: User | None, course_id: int) -> bool:
+    """Lesezugriff auf freigegebene Inhalte (Info/Skript/Folien).
+
+    False = Mitglied/Admin (normaler Zugriff), True = Vorschau (Nicht-Mitglied,
+    darf den Kurs entdecken: wie Studi, aber ohne Aufgaben/Schreibrechte).
+    Sonst 401/403."""
+    if user is None:
+        raise HTTPException(401, "Nicht authentifiziert. Bitte einloggen.")
+    if user.role == GlobalUserRole.ADMIN or membership(session, user.id, course_id):
+        return False
+    course = session.get(Course, course_id)
+    if course and can_preview(session, user, course):
+        return True
+    raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+
+
+def is_preview(session: Session, user: User | None, course_id: int) -> bool:
+    """Wie read_access, aber ohne Exception (False = Mitglied ODER kein Zugriff)."""
+    try:
+        return read_access(session, user, course_id)
+    except HTTPException:
+        return False
 
 
 def enroll(session: Session, user: User, course: Course, *, via_invite: bool = False,
