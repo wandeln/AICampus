@@ -65,7 +65,7 @@ from database.models import (
     UserCourse,
     Submission,
 )
-from services.auth_service import can_create_courses, get_current_user, get_optional_user, hash_password, require_course_access
+from services.auth_service import can_create_courses, get_current_user, global_role_label, get_optional_user, hash_password, require_course_access
 from services.grading_service import max_grading_seconds
 from services import analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
 from services.media_service import sync_media_usages
@@ -995,7 +995,7 @@ async def index(
 
     # Rolle anzeigen: Admin bleibt "Admin", User zeigt die Rolle im aktuellen Kurs
     # Auf dem Dashboard (kein Kurs) zeigen wir die globale Rolle
-    display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
+    display_role = global_role_label(user)
 
     # Kurs-Teaser (Medium aus den Kurs-Einstellungen) für die Kurs-Karten
     teaser_ids = [c.get("teaser_media_id") for c in all_courses + discover_courses if c.get("teaser_media_id")]
@@ -1075,7 +1075,7 @@ async def about_page(request: Request, session: Session = Depends(get_session)):
     except HTTPException:
         user = None
     if user:
-        display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
+        display_role = global_role_label(user)
         ctx.update({
             "current_user": _user_ctx(user, display_role),
             "courses": _get_user_courses(user, session),
@@ -1121,7 +1121,7 @@ async def user_profile_page(
     except HTTPException:
         viewer = None
     if viewer:
-        display_role = "Admin" if viewer.role == GlobalUserRole.ADMIN else "User"
+        display_role = global_role_label(viewer)
         ctx.update({
             "current_user": _user_ctx(viewer, display_role),
             "courses": _get_user_courses(viewer, session),
@@ -1163,7 +1163,7 @@ async def datenschutz_page(request: Request, session: Session = Depends(get_sess
     except HTTPException:
         user = None
     if user:
-        display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
+        display_role = global_role_label(user)
         ctx.update({
             "current_user": _user_ctx(user, display_role),
             "courses": _get_user_courses(user, session),
@@ -3730,8 +3730,8 @@ async def settings_page(
     courses = _get_user_courses(user, session)
     use_ldap = not user.password_hash  # LDAP-User haben keinen DB-Password-Hash
 
-    # Rolle anzeigen: Admin bleibt "Admin", User zeigt generisch "User"
-    display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
+    # Rolle anzeigen: Admin / Staff / User
+    display_role = global_role_label(user)
 
     return templates.TemplateResponse(
         "user_settings.html",
@@ -3775,7 +3775,7 @@ async def notifications_archive_page(
             "request": request,
             "page_title": "Nachrichten-Archiv",
             "current_user": _user_ctx(
-                user, "Admin" if user.role == GlobalUserRole.ADMIN else "User"
+                user, global_role_label(user)
             ),
             "courses": _get_user_courses(user, session),
             "selected_course_id": None,

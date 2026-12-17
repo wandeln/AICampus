@@ -480,3 +480,7 @@ def require_course_access(*allowed_roles: CourseRole):
         
         return user, course_id
     return course_check
+
+def global_role_label(user: User) -> str:
+    """Anzeige der globalen Rolle (Header/Dashboard): Admin, Staff oder User."""
+    return {GlobalUserRole.ADMIN: "Admin", GlobalUserRole.STAFF: "Staff"}.get(user.role, "User")

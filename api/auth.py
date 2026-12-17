@@ -14,7 +14,7 @@ from database.base import get_session
 from database.models import User, GlobalUserRole, UserCreate
 from services.auth_service import (
     authenticate_user, create_access_token, hash_password,
-    get_current_user, set_auth_cookie,
+    get_current_user, global_role_label, set_auth_cookie,
 )
 
 logger = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ async def login(
     set_auth_cookie(response, token)
     
     # Rolle anzeigen: Admin bleibt "Admin", User zeigt generisch "User"
-    display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
+    display_role = global_role_label(user)
     return {
         "message": "Erfolgreich angemeldet.",
         "user": {
@@ -105,7 +105,7 @@ async def logout(response: Response):
 @router.get("/me")
 async def get_me(user: User = Depends(get_current_user)):
     """Gibt den aktuellen User zurück."""
-    display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
+    display_role = global_role_label(user)
     return {
         "id": user.id,
         "username": user.username,
@@ -147,7 +147,7 @@ async def register(
     session.commit()
     session.refresh(new_user)
     
-    display_role = "Admin" if new_user.role == GlobalUserRole.ADMIN else "User"
+    display_role = global_role_label(new_user)
     return {
         "message": f"User '{data.username}' erstellt.",
         "user": {
