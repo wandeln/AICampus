@@ -67,7 +67,7 @@ from database.models import (
 )
 from services.auth_service import can_create_courses, get_current_user, global_role_label, get_optional_user, hash_password, require_course_access
 from services.grading_service import max_grading_seconds
-from services import analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
+from services import admin_warnings, analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
 from services.media_service import sync_media_usages
 from services.task_release import solution_released
 from services.mc_service import (
@@ -3882,6 +3882,7 @@ async def admin_page(
             "courses": courses,
             "selected_course_id": None,
             "is_admin": True,
+            "admin_warnings": admin_warnings.collect(),
             "all_users": [
                 {
                     "id": u.id,

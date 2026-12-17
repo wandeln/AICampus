@@ -10,6 +10,12 @@
 
     <!-- ─── LEFT: Navigation ─────────────────────────────────── -->
     <div class="space-y-2">
+      {# Warnungen: Rahmen + Zähler, sobald services/admin_warnings.py etwas meldet #}
+      {% set has_critical = admin_warnings | selectattr("level", "equalto", "critical") | list | length > 0 %}
+      <button onclick="showSection('warnings')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition {% if has_critical %}ring-2 ring-red-500{% elif admin_warnings %}ring-2 ring-amber-400{% endif %}" data-section="warnings">
+        ⚠️ Warnungen
+        {% if admin_warnings %}<span class="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold text-white {{ 'bg-red-600' if has_critical else 'bg-amber-500' }}">{{ admin_warnings | length }}</span>{% endif %}
+      </button>
       <button onclick="showSection('analytics')" class="admin-nav w-full text-left px-4 py-3 rounded-lg bg-blue-50 text-blue-700 font-medium hover:bg-blue-100 transition" data-section="analytics">
         📊 Analytics
       </button>
@@ -38,6 +44,20 @@
 
     <!-- ─── RIGHT: Content Area ──────────────────────────────── -->
     <div class="lg:col-span-2">
+
+      <!-- ═══ WARNUNGEN ═══ -->
+      <div id="section-warnings" class="admin-section hidden">
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">Warnungen</h2>
+        {% for w in admin_warnings %}
+        <div class="mb-3 px-4 py-3 rounded-lg border {{ 'bg-red-50 border-red-300' if w.level == 'critical' else 'bg-amber-50 border-amber-300' }}">
+          <div class="font-semibold {{ 'text-red-800' if w.level == 'critical' else 'text-amber-800' }}">{{ '🔴' if w.level == 'critical' else '🟠' }} {{ w.title }}</div>
+          <div class="text-sm text-gray-700 mt-1">{{ w.detail }}</div>
+        </div>
+        {% else %}
+        <div class="px-4 py-3 rounded-lg border bg-green-50 border-green-300 text-green-800">✅ Keine Warnungen.</div>
+        {% endfor %}
+        <p class="text-xs text-gray-500 mt-4">Geprüft bei jedem Laden dieser Seite: Alter des letzten erfolgreichen Backups, freier Speicherplatz, Papierkorb-Bereinigung, sicherheitsrelevante Konfiguration.</p>
+      </div>
 
       <!-- ═══ KURSE ═══ -->
       <div id="section-courses" class="admin-section hidden">
@@ -3215,6 +3235,7 @@
   (function () {
     const h = (location.hash || '').slice(1);
     if (h && document.getElementById('section-' + h)) showSection(h);
+    else if ({{ 'true' if has_critical else 'false' }}) showSection('warnings');  // kritische Warnung → direkt zeigen
     else loadAnalytics();
   })();
 </script>
