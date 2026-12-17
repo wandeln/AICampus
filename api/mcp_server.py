@@ -50,7 +50,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.utilities.types import Image
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp_types import TextContent
+from mcp_types import TextContent, ToolAnnotations
 from sqlmodel import Session, col, func, select
 
 from api.mcp_oauth import AICampusAuthProvider
@@ -439,8 +439,22 @@ def _record_call(ok: bool, error: Optional[str] = None) -> None:
         logger.exception("[MCP] Nutzungs-Tracking fehlgeschlagen")
 
 
+_READ_PREFIXES = ("list_", "read_", "search_", "get_")
+_READ_TOOLS = {"aicampus_mcp_instructions", "course_overview", "markdown_manual"}
+
+
+def _tool_annotations(name: str) -> ToolAnnotations:
+    """Hints für Clients (z. B. Claude: Rückfrage vs. "Immer erlauben").
+    Ohne Angabe gilt laut MCP-Spec jedes Tool als destruktiv. Edits sind
+    nicht destruktiv, da vorher automatisch eine Version angelegt wird."""
+    if name in _READ_TOOLS or name.startswith(_READ_PREFIXES):
+        return ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+    return ToolAnnotations(readOnlyHint=False, destructiveHint=name.startswith("delete_"),
+                           openWorldHint=False)
+
+
 def mcp_tool(fn):
-    """@server.tool() + Nutzungs-Logging (s. _record_call)."""
+    """@server.tool() + Nutzungs-Logging (s. _record_call) + Annotations."""
 
     @functools.wraps(fn)
     async def wrapper(*args, **kwargs):
@@ -454,7 +468,7 @@ def mcp_tool(fn):
         _record_call(True)
         return result
 
-    return server.tool()(wrapper)
+    return server.tool(annotations=_tool_annotations(fn.__name__))(wrapper)
 
 
 @mcp_tool
