@@ -39,7 +39,7 @@ Beispiel-Antwortformat:
   "feedback": "**Gute Lösung overall.** Du hast den Algorithmus korrekt erkannt. Die Formel $f(n) = f(n-1) + f(n-2)$ ist richtig. Allerdings fehlen die **Basisfälle** — fuege $f(0) = 0$ und $f(1) = 1$ hinzu. Ein Tip: Tabelliere die Werte Schritt fur Schritt, das macht den Ansatz deutlicher.",
   "points": 7
 }
-Achte dabei auf korrektes Escaping von special Characters. In Latex-Umgebungen muss insbesondere der Backslash escaped werden (z.B. $\\text{...}$ oder $$A \\rightarrow B$$). Dollar-Zeichen außerhalb von Code-Blöcken, die kein Latex triggern sollen können mit Backslash \\$ escaped werden.
+JSON-Escaping: Jeder Backslash im Text muss im JSON-String verdoppelt werden, auch in LaTeX. Richtig: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", Dollar-Zeichen ohne LaTeX: "\\\\$". Falsch: "$\\theta$" (JSON liest \\t als Tabulator, aus \\theta wird „heta“).
 
 Verwende Markdown-Formatierung für bessere Lesbarkeit:
 - **fett** für wichtige Begriffe und Kernaussagen
@@ -102,7 +102,7 @@ Beispiel-Antwortformat:
   "feedback": "**Tests: 4/4 bestanden.** Das CNN-Modell erreicht ~97% Genauigkeit (Test-Output). Der Code ist sauber strukturiert. *Verbesserungsvorschlag:* Die Hyperparameter-Konfiguration waere in einer eigenen Datei besser lesbar.",
   "points": 10
 }
-Achte dabei auf korrektes Escaping von special Characters. In Latex-Umgebungen muss insbesondere der Backslash escaped werden (z.B. $\\text{...}$ oder $$A \\rightarrow B$$). Dollar-Zeichen außerhalb von Code-Blöcken, die kein Latex triggern sollen können mit Backslash \\$ escaped werden.
+JSON-Escaping: Jeder Backslash im Text muss im JSON-String verdoppelt werden, auch in LaTeX. Richtig: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", Dollar-Zeichen ohne LaTeX: "\\\\$". Falsch: "$\\theta$" (JSON liest \\t als Tabulator, aus \\theta wird „heta“).
 
 Verwende Markdown-Formatierung für bessere Lesbarkeit:
 - **fett** für wichtige Begriffe und Kernaussagen
@@ -167,7 +167,7 @@ Beispiel-Antwortformat:
   "feedback": "**Gute Lösung.** Der Algorithmus ist korrekt implementiert und die Ausgabe stimmt. *Verbesserungsvorschlag:* Die Fehlerbehandlung bei leerer Eingabe fehlt noch.",
   "points": 8
 }
-Achte dabei auf korrektes Escaping von special Characters. In Latex-Umgebungen muss insbesondere der Backslash escaped werden (z.B. $\\text{...}$ oder $$A \\rightarrow B$$). Dollar-Zeichen außerhalb von Code-Blöcken, die kein Latex triggern sollen können mit Backslash \\$ escaped werden.
+JSON-Escaping: Jeder Backslash im Text muss im JSON-String verdoppelt werden, auch in LaTeX. Richtig: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", Dollar-Zeichen ohne LaTeX: "\\\\$". Falsch: "$\\theta$" (JSON liest \\t als Tabulator, aus \\theta wird „heta“).
 
 Verwende Markdown-Formatierung für bessere Lesbarkeit:
 - **fett** für wichtige Begriffe und Kernaussagen

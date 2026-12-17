@@ -35,7 +35,7 @@ FORMAT:
   "suggestion_type": "Einer der Werte: 'question' (stellst eine Frage), 'hint' (gibst einen kleinen Hinweis), 'encouragement' (ermunterst), 'correction' (korrigierst einen spezifischen Fehler)"
 }
 Keine weiteren Schlüssel.
-Achte dabei auf korrektes Escaping von special Characters. In Latex-Umgebungen muss insbesondere der Backslash escaped werden (z.B. $\\text{...}$ oder $$A \\rightarrow B$$). Dollar-Zeichen außerhalb von Code-Blöcken, die kein Latex triggern sollen, können mit Backslash \\$ escaped werden.
+JSON-Escaping: Jeder Backslash im Text muss im JSON-String verdoppelt werden, auch in LaTeX. Richtig: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", Dollar-Zeichen ohne LaTeX: "\\\\$". Falsch: "$\\theta$" (JSON liest \\t als Tabulator, aus \\theta wird „heta“).
 
 WICHTIG:
 1. Die 'hint' muss ein lesbarer Text sein mit Markdown-Formatierung

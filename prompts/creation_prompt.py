@@ -35,7 +35,7 @@ Mögliche Schlüssel und deren Bedeutung:
 - "text_template": (nur Text-Aufgaben) Optionales Markdown-Gerüst, in das die Studierenden ihre Antwort eintragen — z. B. Lückentext (Lücken klar markieren) oder Tabelle mit leeren Zellen.
 
 Keine zusätzlichen Texte, keine Code-Blöcke (```json ... ```).
-Achte dabei auf korrektes Escaping von special Characters. In Latex-Umgebungen muss insbesondere der Backslash escaped werden (z.B. $\\text{...}$ oder $$A \\rightarrow B$$). Dollar-Zeichen außerhalb von Code-Blöcken, die kein Latex triggern sollen können mit Backslash \\$ escaped werden.
+JSON-Escaping: Jeder Backslash im Text muss im JSON-String verdoppelt werden, auch in LaTeX. Richtig: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", Dollar-Zeichen ohne LaTeX: "\\\\$". Falsch: "$\\theta$" (JSON liest \\t als Tabulator, aus \\theta wird „heta“).
 
 Regeln:
 - Liefere NUR Schlüssel aus der Liste „ZULÄSSIGE FELDER“ — die Ausgabe zu jedem anderen Feld wird vom System ignoriert und ist zu vermeiden.
