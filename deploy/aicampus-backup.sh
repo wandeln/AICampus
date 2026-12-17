@@ -36,6 +36,10 @@ echo "=== $(date -Is) AICampus-Backup Start ==="
 mkdir -p "$PROJECT_DIR/data/.backup_staging"
 sqlite3 "$PROJECT_DIR/data/aicampus.db" ".backup '$CONSISTENT_DB'"
 
+# Verwaiste restic-Locks abgebrochener Läufe entfernen (nur stale Locks; echte
+# Parallel-Läufe verhindert das flock oben) — sonst scheitern check/forget dauerhaft.
+"$RESTIC_BIN" unlock
+
 # 2. Backup (live DB-Dateien bleiben draußen, konsistente Kopie ist drin)
 "$RESTIC_BIN" backup data .env \
   --exclude aicampus.db \
