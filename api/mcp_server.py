@@ -1854,10 +1854,17 @@ Design (HTML-Applets werden rahmenlos mit transparentem Hintergrund eingebettet)
 - PLATZSPAREND: keine Karten/großes Padding am Root (≤ 8 px), das Haupt-
   Visualisierungsfenster reicht bis an die Ränder; Steuerungen als kompaktes
   Overlay oder schmale Leiste (1–2 Zeilen), keine großen Bedienbereiche.
-- Kompakte Typografie (12–14 px); responsiv 100 % Breite, muss auch in
-  ~300x150 px gut aussehen (ResizeObserver bzw. resize-Listener, KEINE festen
-  Pixelmaße für das Root-Layout).
-- SCHMALE FENSTER (Handy, ~360 px Breite): kein horizontales Scrollen, keine
+- Kompakte Typografie (12–14 px); responsiv 100 % Breite (ResizeObserver
+  bzw. resize-Listener, KEINE festen Pixelmaße für das Root-Layout).
+- VORSCHAU-KACHEL (~300x150 px): Die Plattform zeigt JEDES Applet auch als
+  kleine Kachel an (gleiches HTML, kein Flag — nur am kleinen Container
+  erkennbar, z. B. Höhe < 200 px; dort NICHT klickbar → schon der Start-
+  zustand ohne Klick/Start-Button muss etwas Aussagekräftiges zeigen). Dort muss nicht die volle Funktionalität/
+  Beschreibung sichtbar sein (Bedienelemente/Texte dürfen komplett wegfallen),
+  aber die Kernbotschaft soll visuell klar rüberkommen (Visualisierung
+  sichtbar, nicht von Steuerungen verdeckt, keine leere Fläche).
+- SCHMALE FENSTER (Handy, ~360 px Breite, normale Höhe — volle Funktionalität
+  bleibt erreichbar): kein horizontales Scrollen, keine
   überlappenden/abgeschnittenen Bedienelemente (Steuerleiste umbrechen,
   auf Containerbreite reagieren). Wird es zu eng, weniger wichtige
   Bedienelemente/Infos hinter einem kleinen Toggle (Icon s. u.) ein-/ausblendbar
