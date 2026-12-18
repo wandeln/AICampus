@@ -10,7 +10,7 @@
   </div>
 
   <!-- Profilbild -->
-  <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+  <div id="avatar" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-4">Profilbild</h2>
     <div class="flex items-center gap-5">
       <div id="avatar-preview" class="w-28 h-28 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden shrink-0">
@@ -80,7 +80,7 @@
   </div>
 
   <!-- Profil-Information -->
-  <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+  <div id="profil" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-4">Profil</h2>
     <div class="grid grid-cols-2 gap-4 text-sm">
       <div>
@@ -96,7 +96,7 @@
   </div>
 
   <!-- Name ändern -->
-  <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+  <div id="name" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-4">Name ändern</h2>
     <form id="name-form" class="flex items-center gap-3 justify-between">
       <input
@@ -120,7 +120,7 @@
   </div>
   
   <!-- Steckbrief (öffentlich) -->
-  <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+  <div id="steckbrief" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <div class="flex items-center justify-between mb-1">
       <h2 class="text-lg font-semibold text-gray-700">Steckbrief <span class="text-xs font-normal text-gray-400">(öffentlich)</span></h2>
       <a href="/u/{{ current_user.username }}" target="_blank" class="text-sm text-blue-600 hover:text-blue-800 transition">👁️ So sehen dich andere</a>
@@ -156,7 +156,7 @@
   </div>
 
   <!-- Passwort ändern -->
-  <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+  <div id="passwort" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-4">Passwort ändern</h2>
 
     {% if use_ldap %}
@@ -201,7 +201,7 @@
 
   <!-- Push-Benachrichtigungen (M3) -->
   {% if push_config.enabled %}
-  <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+  <div id="push" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-2">🔔 Push-Benachrichtigungen</h2>
     <p class="text-sm text-gray-600">
       Erhalte eine Push-Nachricht auf diesem Gerät, wenn AICampus im Hintergrund
@@ -219,7 +219,7 @@
   {% endif %}
 
   <!-- MCP-Anbindung -->
-  <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+  <div id="mcp" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-2">🔌 MCP-Anbindung</h2>
     <p class="text-sm text-gray-600">
       Damit können AI-Tools (z.&nbsp;B. Claude Desktop, Claude Code, Cursor) über das
@@ -302,7 +302,7 @@
   </div>
 
   <!-- Dangerzone -->
-  <div class="bg-white rounded-xl shadow-md border border-red-200 p-6 mb-6">
+  <div id="dangerzone" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-red-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-red-600 mb-2">⚠️ Dangerzone</h2>
 
     {% if current_user.role == "Admin" %}

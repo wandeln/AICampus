@@ -169,7 +169,7 @@ def _auth(
     if not raw:
         raise McpToolError(
             "Nicht authentifiziert. Erwartet wird ein Header "
-            "'Authorization: Bearer aic_…' (Token unter Einstellungen → MCP anlegen)."
+            f"'Authorization: Bearer aic_…' (Token unter {_MCP_SETTINGS_URL} anlegen)."
         )
     if raw.startswith("aic_"):
         token = mcp_token_service.verify_token(session, raw)
@@ -210,14 +210,14 @@ def _auth(
     if course_id not in access:
         raise McpToolError(
             f"Kurs {course_id} ist für dieses Token nicht freigegeben. "
-            "Prüfe list_courses für deine Kurse und gib den Kurs ggf. unter "
-            "Einstellungen → MCP frei."
+            "Prüfe list_courses für deine Kurse; der User kann den Kurs unter "
+            f"{_MCP_SETTINGS_URL} freigeben."
         )
 
     if write and access[course_id] != "write":
         raise McpToolError(
             "Dieses Tool erfordert Schreibzugriff — der ist für diesen "
-            "Client in diesem Kurs nicht erteilt (Einstellungen → MCP)."
+            f"Client in diesem Kurs nicht erteilt (der User kann ihn unter {_MCP_SETTINGS_URL} erteilen)."
         )
 
     if user.role == GlobalUserRole.ADMIN:
@@ -317,6 +317,8 @@ def _ref_match(text: str, query: str) -> bool:
 
 # Basis-URL für Deep-Links in den Tool-Antworten (s. instructions unten)
 _MCP_BASE = f"https://{PUBLIC_DOMAIN}" if PUBLIC_DOMAIN else "https://aicampus.example.com"
+# Kurs-Freigaben / Schreibrechte für Tokens & OAuth-Clients
+_MCP_SETTINGS_URL = f"{_MCP_BASE}/settings#mcp"
 
 # Server-Instructions: wandern per initialize an Clients, die das anzeigen
 # (Claude Desktop & Co.); für Clients ohne Instructions-Support (ChatGPT)
@@ -521,7 +523,12 @@ async def list_courses(ctx: Context) -> str:
         return _json({
             "courses": courses,
             "can_use_gallery": gallery_service.can_use_gallery(session, user),
-            "hint": "Nutze das course_id aus dieser Liste für alle anderen Tools.",
+            "hint": (
+                "Nutze das course_id aus dieser Liste für alle anderen Tools. Fehlt ein "
+                "Kurs oder fehlen Schreibrechte (can_write=false), kann der User das "
+                f"unter {_MCP_SETTINGS_URL} für diesen Token/Client freischalten "
+                "(Schreibrechte zusätzlich nur als Tutor/Prof)."
+            ),
         })
 
 
@@ -642,7 +649,7 @@ async def get_user_focus(ctx: Context) -> str:
             note = (f"Der User hat gerade offen: {course_name} – Seite „{page}“ — aber "
                     f"dieses Token hat dort keinen Zugriff. Ursache: {reason}")
             if "nicht freigegeben" in reason:
-                note += (" Bitte den User bitten, den Kurs unter Einstellungen → MCP "
+                note += (f" Bitte den User bitten, den Kurs unter {_MCP_SETTINGS_URL} "
                          "für diesen Token/Client freizugeben.")
             return _json({
                 "focus": page,
