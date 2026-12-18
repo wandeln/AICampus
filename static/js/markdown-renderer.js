@@ -1687,13 +1687,12 @@ async function renderMarkdown(text, targetElement, options = {}) {
     return num;
   };
   // Zwei einfache Regexes statt einem verschachtelten Monster:
-  // Alt-Text: [^\[\]] oder genau EINE Ebene geklammerte Gruppen ([^\[\]] |
-  // \[[^\]]*\])* — parität mit marked/CommonMark (Link-Text erlaubt eine
-  // Ebene verschachtelte Klammern) UND mit _IMG_RE in services/fig_labels.py.
+  // Alt-Text: [^\[\]] oder bis zu ZWEI Ebenen geklammerte Gruppen
+  // (z. B. $\log[\mathbb{E}[y]]$) — Parität mit _IMG_RE in services/fig_labels.py.
   // Ohne die Klammern würde ![…$(\phi = [\phi_0, \phi_1])$…] beim ersten ]
   // abbrechen → Figur nicht erkannt (unnummeriert, Caption fehlt,
   // {#fig:label} bleibt literal).
-  const IMG_REF = /!\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)/g;
+  const IMG_REF = /!\[((?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*)\]\(([^)\s]+)\)/g;
   // Literale Tails (unbekannte/ungültige Tokens, schlichte <img>): werden
   // vor den Folgeschritten (1f–1k) aus dem Text genommen, damit z. B.
   // {#fragment} im Tail nicht als echtes Fragment-Sentinel interpretiert
@@ -1719,12 +1718,12 @@ async function renderMarkdown(text, targetElement, options = {}) {
   {
     // ACHTUNG: `!` in src ausschließen ([^)\s!]+) — sonst matcht der äußere
     // Komplex-Kopf ![Gesamt]( auf das erste INNER als src (s. _SF_INNER).
-    // Inner-Alt: eine Ebene Klammern wie IMG_REF (s. dort), nicht
+    // Inner-Alt: Klammern wie IMG_REF (s. dort), nicht
     // capturend (Gruppen-Nummern von SUBFIG_RE bleiben stabil).
     const SUBFIG_INNER_SRC =
-      /!\[(?:[^\[\]]|\[[^\]]*\])*\]\([^)\s!]+\)(?:[ \t]*(?:\r?\n[ \t]*)?\{[^{}]*\}){0,6}/.source;
+      /!\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*\]\([^)\s!]+\)(?:[ \t]*(?:\r?\n[ \t]*)?\{[^{}]*\}){0,6}/.source;
     const SUBFIG_RE = new RegExp(
-      String.raw`!\[((?:[^\[\]]|\[[^\]]*\])*)\]\([ \t]*(?:\r?\n[ \t]*)?` +
+      String.raw`!\[((?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*)\]\([ \t]*(?:\r?\n[ \t]*)?` +
         String.raw`(` + SUBFIG_INNER_SRC + String.raw`(?:\s+` + SUBFIG_INNER_SRC + String.raw`)+)` +
         String.raw`[ \t]*(?:\r?\n[ \t]*)?\)`,
       'g'
@@ -4012,8 +4011,8 @@ function _parseSubfigInners(innerText) {
   const inners = [];
   let rest = innerText;
   for (;;) {
-    // Alt: eine Ebene Klammern (Parität: IMG_REF, s. Schritt 1e).
-    const m = /^!\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s!]+)\)/.exec(rest);
+    // Alt: bis zu zwei Ebenen Klammern (Parität: IMG_REF, s. Schritt 1e).
+    const m = /^!\[((?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*)\]\(([^)\s!]+)\)/.exec(rest);
     if (!m) return null;
     rest = rest.slice(m[0].length);
     let height = null;
