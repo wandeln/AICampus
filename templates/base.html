@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="{{ asset('aicampus_icon.png') }}">
   {# Gemeinsame Icons für static/js (Quelle: partials/icons.html) #}
   <script>window.AICAMPUS_ICONS = { eye: {{ eye_paths() | tojson }}, eyeOff: {{ eye_paths(true) | tojson }}, trash: {{ trash_icon() | tojson }}, plus: {{ plus_icon() | tojson }}, share: {{ share_icon() | tojson }}, chevronLeft: {{ chevron('left', 'h-4 w-4') | tojson }}, chevronRight: {{ chevron('right', 'h-4 w-4') | tojson }} };</script>
-  <title>AICampus{% block title %} - {{ page_title or "Übungsaufgaben" }}{% endblock %}</title>
+  <title>AICampus{% block title %} - {{ page_title or _("Exercises") }}{% endblock %}</title>
 
   {# ─── SEO ────────────────────────────────────────────────────────
      Pro Seite über den Template-Kontext (Routes in main.py):
@@ -17,7 +17,7 @@
        page_description → meta description (Default: Projektpitch)
      canonical/og:url: öffentliche Basis-URL (X-Forwarded-Proto,
      s. _public_base_url in main.py) + aktueller Pfad. #}
-  {% set seo_desc = page_description or "AICampus – KI-Plattform für die MINT-Lehre: KI-generierte Übungsaufgaben, automatisches Feedback und Kursmaterial — lokal mit eigenen LLMs, ohne Cloud." %}
+  {% set seo_desc = page_description or _("AICampus – AI platform for STEM teaching: AI-generated exercises, automatic feedback and course material — locally with your own LLMs, no cloud.") %}
   <meta name="description" content="{{ seo_desc }}">
   <link rel="canonical" href="{{ public_base_url(request) ~ request.url.path.lstrip('/') }}">
   <meta property="og:type" content="website">
@@ -242,7 +242,7 @@
           class="relative flex items-center justify-center w-10 h-10 rounded-full hover:bg-blue-600/70 transition"
           aria-haspopup="true"
           aria-expanded="false"
-          title="Benachrichtigungen"
+          title="{{ _('Notifications') }}"
           onclick="toggleNotifMenu()"
         >
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -262,14 +262,14 @@
             <button type="button" id="notif-push-btn"
                     class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-200 hover:bg-blue-600 hover:text-white transition">
               <span class="w-4 shrink-0 text-center">🔔</span>
-              <span id="notif-push-label">Push-Benachrichtigungen aktivieren</span>
+              <span id="notif-push-label">{{ _("Enable push notifications") }}</span>
             </button>
           </div>
           {% endif %}
           <div class="flex items-center justify-between px-3 py-2 border-b border-blue-500/50">
-            <span class="text-sm font-semibold">Benachrichtigungen</span>
+            <span class="text-sm font-semibold">{{ _("Notifications") }}</span>
             <button type="button" id="notif-read-all" class="text-xs text-blue-200 hover:text-white transition">
-              Alle als gelesen markieren
+              {{ _("Mark all as read") }}
             </button>
           </div>
           <div id="notif-list" class="notif-scroll max-h-96 overflow-y-auto p-1.5 space-y-1"></div>
@@ -283,7 +283,7 @@
                   <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>
                 </svg>
               </span>
-              <span>Nachrichten-Archiv</span>
+              <span>{{ _("Notification archive") }}</span>
             </a>
           </div>
         </div>
@@ -298,7 +298,7 @@
           class="relative flex items-center justify-center w-10 h-10 rounded-full hover:bg-blue-600/70 transition"
           aria-haspopup="true"
           aria-expanded="false"
-          title="Nachrichten"
+          title="{{ _('Messages') }}"
           onclick="dmTogglePanel()"
         >
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -345,7 +345,7 @@
             <button type="button"
               class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition cursor-pointer">
               <span class="w-4 shrink-0 min-w-0 text-center">📚</span>
-              <span class="flex-1 text-left">Kurs wählen</span>
+              <span class="flex-1 text-left">{{ _("Select course") }}</span>
               <svg class="w-3.5 h-3.5 text-blue-300" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                 <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.83 10l3.94 3.71a.75.75 0 11-1.04 1.04l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd"/>
               </svg>
@@ -358,7 +358,7 @@
                 {% if selected_course_id %}
                 <a href="/" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition">
                   <span class="w-4 shrink-0 min-w-0 text-center">🏠</span>
-                  <span class="truncate">Kursübersicht</span>
+                  <span class="truncate">{{ _("Course overview") }}</span>
                 </a>
                 {% endif %}
                 {% for course in courses %}
@@ -378,16 +378,16 @@
 
           <a href="/u/{{ current_user.username }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition">
             <span class="w-4 shrink-0 min-w-0 text-center">👤</span>
-            <span>Mein Profil</span>
+            <span>{{ _("My profile") }}</span>
           </a>
           <a href="/settings" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition">
             <span class="w-4 shrink-0 min-w-0 text-center">⚙️</span>
-            <span>Account-Einstellungen</span>
+            <span>{{ _("Account settings") }}</span>
           </a>
           {% if is_admin %}
           <a href="/admin" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold bg-yellow-500 text-yellow-900 hover:bg-yellow-400 transition mt-1.5">
             <span class="w-4 shrink-0 min-w-0 text-center">🔧</span>
-            <span>Admin-Konsole</span>
+            <span>{{ _("Admin console") }}</span>
           </a>
           {% endif %}
           <button
@@ -399,7 +399,7 @@
             class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition text-left mt-1.5"
           >
             <span class="w-4 shrink-0 min-w-0 text-center">🔑</span>
-            <span>Abmelden</span>
+            <span>{{ _("Log out") }}</span>
           </button>
         </div>
       </div>
@@ -413,7 +413,7 @@
           class="relative flex items-center justify-center w-10 h-10 rounded-full hover:bg-blue-600/70 transition"
           aria-haspopup="true"
           aria-expanded="false"
-          title="Menü"
+          title="{{ _('Menu') }}"
           onclick="toggleMobileMenu()"
         >
           <span class="nav-avatar flex items-center justify-center w-9 h-9">
@@ -438,7 +438,7 @@
               class="w-full bg-blue-600 text-white border border-blue-500 rounded px-3 py-2 text-sm"
               onchange="{ closeMobileMenu(); window.location.href = this.value ? '/courses/' + this.value : '/'; }"
             >
-              <option value="">— Kurs wählen —</option>
+              <option value="">— {{ _("Select course") }} —</option>
               {% for course in courses %}
               <option value="{{ course.id }}"
                       {% if selected_course_id == course.id %}selected{% endif %}>
@@ -451,16 +451,16 @@
 
           <a href="/u/{{ current_user.username }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition">
             <span class="w-4 shrink-0 min-w-0 text-center">👤</span>
-            <span>Mein Profil</span>
+            <span>{{ _("My profile") }}</span>
           </a>
           <a href="/settings" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition">
             <span class="w-4 shrink-0 min-w-0 text-center">⚙️</span>
-            <span>Account-Einstellungen</span>
+            <span>{{ _("Account settings") }}</span>
           </a>
           {% if is_admin %}
           <a href="/admin" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-semibold bg-yellow-500 text-yellow-900 hover:bg-yellow-400 transition mt-1.5">
             <span class="w-4 shrink-0 min-w-0 text-center">🔧</span>
-            <span>Admin-Konsole</span>
+            <span>{{ _("Admin console") }}</span>
           </a>
           {% endif %}
           <button
@@ -472,14 +472,14 @@
             class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition text-left mt-1.5"
           >
             <span class="w-4 shrink-0 min-w-0 text-center">🔑</span>
-            <span>Abmelden</span>
+            <span>{{ _("Log out") }}</span>
           </button>
         </div>
       </div>
       </div>
       {% else %}
       <!-- Gast (nicht eingeloggt): Login-Link -->
-      <a href="/login" class="text-sm text-blue-100 hover:text-white transition">Login</a>
+      <a href="/login" class="text-sm text-blue-100 hover:text-white transition">{{ _("Log in") }}</a>
       {% endif %}
     </div>
 
@@ -537,9 +537,9 @@
       function notifTimeLabel(iso) {
         const d = new Date(iso);
         const now = new Date();
-        const time = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+        const time = d.toLocaleTimeString(uiLang, { hour: "2-digit", minute: "2-digit" });
         if (d.toDateString() === now.toDateString()) return time;
-        return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) + " " + time;
+        return d.toLocaleDateString(uiLang, { day: "2-digit", month: "2-digit" }) + " " + time;
       }
       function escHtml(s) {
         return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
@@ -548,7 +548,7 @@
       }
       const NOTIF_ICONS = { forum_message: "📣", script_question_answer: "❓", llm_feedback: "📝", dm_message: "💬" };
       const NOTIF_EMPTY_HTML =
-        '<p class="text-sm text-blue-200 text-center py-6 px-3">Keine Benachrichtigungen.</p>';
+        '<p class="text-sm text-blue-200 text-center py-6 px-3">' + _("No notifications.") + '</p>';
       function notifItemHtml(n) {
         return `
           <a href="${escHtml(n.link)}" data-notif-id="${n.id}"
@@ -708,10 +708,10 @@
           row.style.display = "block";
           if (Notification.permission === "denied") {
             btn.classList.add("opacity-60", "pointer-events-none");
-            label.textContent = "Push im Browser erlauben (Adressleiste)";
+            label.textContent = _("Allow push in the browser (address bar)");
           } else {
             btn.classList.remove("opacity-60", "pointer-events-none");
-            label.textContent = "Push-Benachrichtigungen aktivieren";
+            label.textContent = _("Enable push notifications");
           }
         }
 
@@ -752,12 +752,12 @@
   {% if current_user %}
   <div id="dm-panel" class="dm-panel hidden" data-user-id="{{ current_user.id }}">
     {# Resize-Handle (nur im angehefteten Modus sichtbar, CSS .dm-pinned) #}
-    <div id="dm-resize" title="Ziehen zum Größen ändern"></div>
+    <div id="dm-resize" title="{{ _('Drag to resize') }}"></div>
     {# Pin/Pin-Button: oben rechts in der Ecke des Panels (alle Ansichten,
        nur Desktop) — Farbzustand + Icon setzt dm-panel.js #}
     <button type="button" id="dm-pin-btn" onclick="dmTogglePin()"
             class="p-1.5 rounded-lg transition"
-            title="Anheften: Fenster bleibt unten rechts auch beim Seitenwechsel offen">
+            title="{{ _('Pin: window stays open at the bottom right, even when changing pages') }}">
       <svg class="w-4 h-4 dm-pin-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
       <svg class="w-4 h-4 dm-unpin-ico hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="M4 4l16 16"/></svg>
     </button>
@@ -768,12 +768,12 @@
         {# h-14: exakt so hoch wie der Chat-Verlauf-Header, damit die beiden
            oberen Leisten bündig aussehen. #}
         <div class="dm-list-header flex items-center justify-between gap-2 px-3 h-14 border-b border-gray-200">
-          <span class="font-semibold text-gray-800 truncate">Nachrichten</span>
+          <span class="font-semibold text-gray-800 truncate">{{ _("Messages") }}</span>
           <span class="flex items-center gap-1 shrink-0">
             <button type="button" onclick="dmOpenNewChat('create')"
                     class="text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg px-2.5 py-1.5 transition"
-                    title="Neuen Chat starten">+ Neuer Chat</button>
-            <button type="button" onclick="dmClosePanel()" class="sm:hidden ml-2 w-7 h-7 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition" title="Schließen">
+                    title="{{ _('Start a new chat') }}">+ {{ _("New chat") }}</button>
+            <button type="button" onclick="dmClosePanel()" class="sm:hidden ml-2 w-7 h-7 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition" title="{{ _('Close') }}">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </span>
@@ -787,7 +787,7 @@
            oberen Leisten bündig aussehen. Platz für den Pin-Button in der
            Panel-Ecke reserviert main.css (.dm-chat-header). #}
         <div class="dm-chat-header relative flex items-center gap-2.5 pl-3 sm:pl-4 h-14 border-b border-gray-200 bg-white">
-          <button type="button" id="dm-back-btn" onclick="dmBackToList()" class="sm:hidden w-7 h-7 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition" title="Zurück">
+          <button type="button" id="dm-back-btn" onclick="dmBackToList()" class="sm:hidden w-7 h-7 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition" title="{{ _('Back') }}">
             {{ chevron('left') }}
           </button>
           <div id="dm-chat-avatar" class="shrink-0"></div>
@@ -796,37 +796,37 @@
             <div id="dm-chat-subtitle" class="text-xs text-gray-500 truncate"></div>
           </div>
           <button type="button" id="dm-chat-menu-btn" onclick="dmToggleChatMenu()"
-                  class="hidden text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition" title="Chat-Optionen">
+                  class="hidden text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition" title="{{ _('Chat options') }}">
             <svg class="w-5 h-5 block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
           </button>
           <div id="dm-chat-menu" class="hidden absolute right-3 top-12 z-20 w-56 rounded-xl bg-white border border-gray-200 shadow-2xl p-1.5">
             <button type="button" id="dm-menu-members" onclick="dmMenuMembers()" class="w-full text-left px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition">
-              👥 Mitglieder
+              👥 {{ _("Members") }}
             </button>
             <button type="button" id="dm-menu-rename" onclick="dmRenameChat()" class="hidden w-full text-left px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition">
-              ✏️ Umbenennen
+              ✏️ {{ _("Rename") }}
             </button>
             <button type="button" onclick="dmLeaveChat()" class="w-full text-left px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 transition">
-              👋 Chat verlassen
+              👋 {{ _("Leave chat") }}
             </button>
           </div>
         </div>
         <div id="dm-chat-empty" class="flex-1 flex items-center justify-center text-gray-400 text-sm px-6 text-center">
-          Kein Chat ausgewählt — links einen auswählen oder einen neuen starten.
+          {{ _("No chat selected — select one on the left or start a new one.") }}
         </div>
         <div id="dm-messages" class="dm-scroll flex-1 overflow-y-auto px-3 sm:px-4 py-3 space-y-3 hidden"></div>
         <form id="dm-composer" class="border-t border-gray-200 bg-white p-2.5 hidden">
           <div class="flex items-end gap-2">
             {# Emoji-Button öffnet den geteilten Picker (emoji-picker.js);
                das Emoji wird an die Cursorposition des Textareas eingefügt. #}
-            <button type="button" id="dm-emoji-btn" title="Emoji einfügen"
+            <button type="button" id="dm-emoji-btn" title="{{ _('Insert emoji') }}"
                     class="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>
             </button>
-            <textarea id="dm-input" rows="1" maxlength="5000" placeholder="Nachricht"
+            <textarea id="dm-input" rows="1" maxlength="5000" placeholder="{{ _('Message') }}"
                       class="flex-1 resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 max-h-[120px]"></textarea>
             {# ➤ wie im Forum statt "Senden" #}
-            <button type="submit" title="Senden"
+            <button type="submit" title="{{ _('Send') }}"
                     class="shrink-0 w-10 h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-lg flex items-center justify-center transition">➤</button>
           </div>
         </form>
@@ -837,14 +837,14 @@
     <div id="dm-new-chat" class="hidden absolute inset-0 z-30 bg-black/40 flex items-center justify-center p-4">
       <div class="w-full max-w-md bg-white rounded-xl shadow-2xl flex flex-col overflow-hidden">
         <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-          <span id="dm-new-chat-title" class="font-semibold text-gray-800">Neuer Chat</span>
-          <button type="button" onclick="dmCloseNewChat()" class="text-gray-400 hover:text-gray-600 p-1" title="Schließen">
+          <span id="dm-new-chat-title" class="font-semibold text-gray-800">{{ _("New chat") }}</span>
+          <button type="button" onclick="dmCloseNewChat()" class="text-gray-400 hover:text-gray-600 p-1" title="{{ _('Close') }}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
         <p id="dm-dialog-hint" class="text-xs text-gray-500 px-4 pt-2.5"></p>
         <div class="px-4 pt-2">
-          <input id="dm-search-input" type="text" placeholder="Person suchen (Name oder @username) …"
+          <input id="dm-search-input" type="text" placeholder="{{ _('Search person (name or @username) …') }}"
                  class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
         {# Auswahl (Create-Modus): bleibt sichtbar, auch wenn neue Suchergebnisse
@@ -854,14 +854,14 @@
         <div id="dm-search-results" class="dm-scroll overflow-y-auto p-2 space-y-0.5 min-h-[60px] max-h-56"></div>
         <div id="dm-member-list" class="dm-scroll overflow-y-auto p-2 max-h-56 border-t border-gray-100"></div>
         <div id="dm-group-name-row" class="hidden px-4 py-2 border-t border-gray-200">
-          <input id="dm-group-name" type="text" maxlength="100" placeholder="Gruppen-Name …"
+          <input id="dm-group-name" type="text" maxlength="100" placeholder="{{ _('Group name …') }}"
                  oninput="updateCreateButton()"
                  class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
         <div class="px-4 py-3 border-t border-gray-200 flex justify-end">
           <button type="button" id="dm-create-chat-btn" onclick="dmCreateChat()" disabled
                   class="bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white rounded-lg px-4 py-2 text-sm font-semibold transition">
-            Chat starten
+            {{ _("Start chat") }}
           </button>
         </div>
       </div>
@@ -879,7 +879,7 @@
   <!-- ─── Footer ──────────────────────────────────────────────── -->
   <footer class="bg-gray-800 text-gray-400 py-4 mt-8">
     <div class="container mx-auto px-4 text-center text-sm">
-        <p>AICampus &copy; 2026 &mdash; <a href="/about">Über AICampus</a> &mdash; <a href="/datenschutz">Datenschutzerklärung</a> &mdash; <a href="https://github.com/wandeln/AICampus">Open-Source</a> &mdash; Hosted @ <a href="https://cg.cs.uni-bonn.de">Uni-Bonn</a> &mdash; <a href="mailto://wandeln@cs.uni-bonn.de">Kontakt / Feedback</a></p>
+        <p>AICampus &copy; 2026 &mdash; <a href="/about">{{ _("About AICampus") }}</a> &mdash; <a href="/datenschutz">{{ _("Privacy policy") }}</a> &mdash; <a href="https://github.com/wandeln/AICampus">Open Source</a> &mdash; Hosted @ <a href="https://cg.cs.uni-bonn.de">{{ _("Uni Bonn") }}</a> &mdash; <a href="mailto://wandeln@cs.uni-bonn.de">{{ _("Contact / feedback") }}</a></p>
     </div>
   </footer>
   {% endblock %}
@@ -891,9 +891,9 @@
       const detail = evt.detail.xhr.responseText;
       try {
         const err = JSON.parse(detail);
-        showToast(err.detail || "Ein Fehler ist aufgetreten.", "error");
+        showToast(err.detail || _("An error occurred."), "error");
       } catch {
-        showToast("Ein Fehler ist aufgetreten.", "error");
+        showToast(_("An error occurred."), "error");
       }
     });
 
@@ -948,8 +948,7 @@
         if (el.dataset.tsFormat === "date") {
           el.textContent = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
         } else {
-          el.textContent = p(d.getDate()) + "." + p(d.getMonth() + 1) + "." + d.getFullYear()
-            + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+          el.textContent = d.toLocaleString(uiLang, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "");
         }
       }
       window.aicampusFillTs = (root) => (root || document).querySelectorAll("[data-ts]").forEach(fill);

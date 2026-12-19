@@ -73,8 +73,8 @@
     if (pinIco) pinIco.classList.toggle("hidden", state.pinned);
     if (unpinIco) unpinIco.classList.toggle("hidden", !state.pinned);
     if (btn) btn.title = state.pinned
-      ? "Lösen: Fenster wird wieder zum zentrierten Pop-up"
-      : "Anheften: Fenster bleibt unten rechts auch beim Seitenwechsel offen";
+      ? _("Unpin: window becomes a centered pop-up again")
+      : _("Pin: window stays open at the bottom right, even when changing pages");
   }
   // Angeheftet + schmal: Master-Detail (Liste ODER Verlauf), sonst wäre
   // der Verlauf unter ~560px unbrauchbar schmal (analog Forum/Mobilmodus).
@@ -93,10 +93,10 @@
   async function api(url, opts) {
     const res = await fetch(url, Object.assign({ credentials: "same-origin" }, opts));
     if (!res.ok) {
-      let msg = "Fehler (" + res.status + ")";
+      let msg = _("Error ({status})", { status: res.status });
       try {
         const d = await res.json();
-        if (d.detail) msg = typeof d.detail === "string" ? d.detail : "Fehler (" + res.status + ")";
+        if (d.detail) msg = typeof d.detail === "string" ? d.detail : _("Error ({status})", { status: res.status });
       } catch { /* nicht-JSON */ }
       const err = new Error(msg);
       err.status = res.status;
@@ -210,7 +210,7 @@
     if (!list) return;
     if (!state.chats.length) {
       list.innerHTML =
-        '<p class="text-sm text-gray-400 text-center py-8 px-4">Noch keine Chats.<br>Starte oben einen neuen!</p>';
+        '<p class="text-sm text-gray-400 text-center py-8 px-4">' + _("No chats yet.") + '<br>' + _("Start a new one above!") + '</p>';
       return;
     }
     list.innerHTML = state.chats
@@ -221,12 +221,12 @@
         let preview;
         if (c.last_message) {
           const mine = c.last_message.user_id === currentUserId;
-          const prefix = mine ? "Du: " : c.is_group ? escHtml((c.last_message.name || "").split(" ")[0]) + ": " : "";
+          const prefix = mine ? _("You") + ": " : c.is_group ? escHtml((c.last_message.name || "").split(" ")[0]) + ": " : "";
           // block: truncate (Ellipsis) wirkt nur auf Block-Elemente,
           // sonst laufen lange Wörter über den Rand der Liste hinaus.
           preview = `<span class="block text-xs text-gray-500 truncate">${prefix}${escHtml(c.last_message.content)}</span>`;
         } else {
-          preview = '<span class="block text-xs text-gray-400 italic truncate">Noch keine Nachrichten</span>';
+          preview = '<span class="block text-xs text-gray-400 italic truncate">' + _("No messages yet") + '</span>';
         }
         const badge = c.unread_count
           ? `<span class="shrink-0 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[11px] font-bold">${c.unread_count > 99 ? "99+" : c.unread_count}</span>`
@@ -276,7 +276,7 @@
 
   // ─── Chat-Verlauf ───────────────────────────────────────────────
 
-  const CHAT_EMPTY_TEXT = "Kein Chat ausgewählt — links einen auswählen oder einen neuen starten.";
+  const CHAT_EMPTY_TEXT = _("No chat selected — select one on the left or start a new one.");
   function showChatEmpty() {
     $("dm-chat-title").textContent = "";
     $("dm-chat-subtitle").textContent = "";
@@ -326,7 +326,7 @@
     // Laden-Zustand (wie im Forum): statt leerem Verlauf + leerer Liste
     // kurz "Nachrichten werden geladen …", dann erst der echte Inhalt.
     const emptyEl = $("dm-chat-empty");
-    emptyEl.textContent = "Nachrichten werden geladen …";
+    emptyEl.textContent = _("Loading messages …");
     emptyEl.classList.remove("hidden");
     $("dm-messages").classList.add("hidden");
     $("dm-composer").classList.add("hidden");
@@ -352,7 +352,7 @@
         showChatEmpty();
         return;
       }
-      emptyEl.textContent = "Nachrichten konnten nicht geladen werden.";
+      emptyEl.textContent = _("Messages could not be loaded.");
       showToast(e.message, "error");
     }
   }
@@ -367,7 +367,7 @@
     return `<div class="react-bar absolute -top-3 right-0 z-10 flex items-center gap-0.5 bg-white border border-gray-200 rounded-lg shadow-md px-1 py-0.5
                    opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition">
       ${emojis}
-      <button type="button" class="react-more w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 transition text-gray-400 text-sm leading-none" title="Mehr Emojis">⋯</button>
+      <button type="button" class="react-more w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 transition text-gray-400 text-sm leading-none" title="${_("More emojis")}">⋯</button>
     </div>`;
   }
 
@@ -378,17 +378,17 @@
     // Avatar/Name → Profil (wie im Forum). "unknown" = gelöschter Nutzer.
     const profile = m.username && m.username !== "unknown" ? `/u/${encodeURIComponent(m.username)}` : null;
     const avatar = profile
-      ? `<a href="${profile}" title="Profil von ${escHtml(m.name)}" class="block shrink-0 mt-0.5 hover:opacity-80 transition">${dmAvatarHtml(m, "w-9 h-9 rounded-full")}</a>`
+      ? `<a href="${profile}" title="${escHtml(_("Profile of {name}", { name: m.name }))}" class="block shrink-0 mt-0.5 hover:opacity-80 transition">${dmAvatarHtml(m, "w-9 h-9 rounded-full")}</a>`
       : dmAvatarHtml(m, "w-9 h-9 rounded-full shrink-0 mt-0.5");
     const name = profile
-      ? `<a href="${profile}" class="text-sm font-semibold text-gray-800 shrink-0 hover:opacity-80 transition" title="Profil von ${escHtml(m.name)}">${escHtml(m.name)}${m.is_self ? ' <span class="text-gray-400 font-normal">(Du)</span>' : ""}</a>`
-      : `<span class="text-sm font-semibold text-gray-800">${escHtml(m.name)}${m.is_self ? ' <span class="text-gray-400 font-normal">(Du)</span>' : ""}</span>`;
+      ? `<a href="${profile}" class="text-sm font-semibold text-gray-800 shrink-0 hover:opacity-80 transition" title="${escHtml(_("Profile of {name}", { name: m.name }))}">${escHtml(m.name)}${m.is_self ? ' <span class="text-gray-400 font-normal">(' + _("you") + ')</span>' : ""}</a>`
+      : `<span class="text-sm font-semibold text-gray-800">${escHtml(m.name)}${m.is_self ? ' <span class="text-gray-400 font-normal">(' + _("you") + ')</span>' : ""}</span>`;
     el.innerHTML = `
       ${avatar}
       <span class="flex-1 min-w-0">
         <span class="flex items-center gap-2 flex-wrap">
           ${name}
-          <span class="text-xs text-gray-400">${new Date(m.created_at).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+          <span class="text-xs text-gray-400">${new Date(m.created_at).toLocaleString(uiLang, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
         </span>
         <span class="dm-content block text-sm text-gray-700 break-words mt-0.5"></span>
         <span class="dm-reactions flex flex-wrap gap-1 mt-1 hidden"></span>
@@ -576,7 +576,7 @@
     $("dm-selected-users").classList.add("hidden");
     $("dm-new-chat").classList.remove("hidden");
     $("dm-new-chat-title").textContent =
-      mode === "create" ? "Neuer Chat" : mode === "manage" ? "Mitglieder verwalten" : "Mitglieder";
+      mode === "create" ? _("New chat") : mode === "manage" ? _("Manage members") : _("Members");
     $("dm-search-input").value = "";
     $("dm-group-name").value = "";
     $("dm-group-name-row").classList.add("hidden");
@@ -584,12 +584,12 @@
     $("dm-create-chat-btn").classList.add("hidden");
     $("dm-member-list").classList.toggle("hidden", mode === "create");
     $("dm-member-list").innerHTML =
-      mode === "view" ? '<p class="text-sm text-gray-400 text-center py-4">Lade Mitglieder …</p>' : "";
+      mode === "view" ? '<p class="text-sm text-gray-400 text-center py-4">' + _("Loading members …") + '</p>' : "";
     $("dm-dialog-hint").textContent =
       mode === "create"
-        ? "Person suchen. Eine Auswahl = Direktnachricht, mehrere = Gruppe."
+        ? _("Search for people. One selected = direct message, several = group.")
         : mode === "manage"
-        ? "Mitglieder entfernen oder neue suchen."
+        ? _("Remove members or search for new ones.")
         : "";
     $("dm-search-results").innerHTML = "";
     $("dm-search-results").classList.toggle("hidden", mode === "view");
@@ -614,12 +614,12 @@
         const self = m.id === currentUserId;
         const removeBtn =
           canManage && !self
-            ? `<button type="button" onclick="dmRemoveMember(${m.id})" class="text-gray-300 hover:text-red-500 transition" title="Entfernen">✕</button>`
+            ? `<button type="button" onclick="dmRemoveMember(${m.id})" class="text-gray-300 hover:text-red-500 transition" title="${_("Remove")}">✕</button>`
             : "";
         return `
           <div class="flex items-center gap-2.5 px-2 py-1.5">
             ${dmAvatarHtml(m, "w-8 h-8 rounded-full shrink-0")}
-            <span class="flex-1 min-w-0 text-sm truncate">${escHtml(m.name)}${self ? ' <span class="text-gray-400">(Du)</span>' : ""}</span>
+            <span class="flex-1 min-w-0 text-sm truncate">${escHtml(m.name)}${self ? ' <span class="text-gray-400">(' + _("you") + ')</span>' : ""}</span>
             ${removeBtn}
           </div>`;
       })
@@ -666,7 +666,7 @@
   window.dmRenameChat = async () => {
     const chat = state.chats.find((c) => c.id === state.activeChatId);
     if (!chat) return;
-    const name = prompt("Neuer Name:", chat.name);
+    const name = prompt(_("New name:"), chat.name);
     if (name == null || !name.trim() || name.trim() === chat.name) return;
     try {
       await api(`/api/dm/chats/${chat.id}`, {
@@ -683,7 +683,7 @@
   window.dmLeaveChat = async () => {
     const chat = state.chats.find((c) => c.id === state.activeChatId);
     if (!chat) return;
-    if (!confirm(`${chat.is_group ? "Gruppe" : "Chat"} „${chat.name}“ wirklich verlassen?`)) return;
+    if (!confirm(chat.is_group ? _("Really leave group \"{name}\"?", { name: chat.name }) : _("Really leave chat \"{name}\"?", { name: chat.name }))) return;
     try {
       const res = await api(`/api/dm/chats/${chat.id}/members/${currentUserId}`, { method: "DELETE" });
       if (res.deleted) {
@@ -711,7 +711,7 @@
     const q = $("dm-search-input").value.trim();
     const results = $("dm-search-results");
     if (!q) {
-      results.innerHTML = '<p class="text-sm text-gray-400 text-center py-3">Namen oder @username eingeben …</p>';
+      results.innerHTML = '<p class="text-sm text-gray-400 text-center py-3">' + _("Enter a name or @username …") + '</p>';
       return;
     }
     try {
@@ -724,7 +724,7 @@
               const selected = state.selectedUserIds.includes(u.id);
               const inChat = state.dialogMode === "manage";
               const action = inChat
-                ? `<button type="button" onclick="dmAddMember(${u.id})" class="text-blue-600 hover:text-blue-800 text-sm font-semibold" title="Hinzufügen">+</button>`
+                ? `<button type="button" onclick="dmAddMember(${u.id})" class="text-blue-600 hover:text-blue-800 text-sm font-semibold" title="${_("Add")}">+</button>`
                 : `<input type="checkbox" ${selected ? "checked" : ""} class="w-4 h-4 accent-blue-600 pointer-events-none">`;
               return `
                 <div class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-gray-100 transition cursor-pointer ${selected ? "bg-blue-50" : ""}"
@@ -738,9 +738,9 @@
                 </div>`;
             })
             .join("")
-        : '<p class="text-sm text-gray-400 text-center py-3">Keine Treffer.</p>';
+        : '<p class="text-sm text-gray-400 text-center py-3">' + _("No results.") + '</p>';
     } catch {
-      results.innerHTML = '<p class="text-sm text-red-500 text-center py-3">Suche fehlgeschlagen.</p>';
+      results.innerHTML = '<p class="text-sm text-red-500 text-center py-3">' + _("Search failed.") + '</p>';
     }
   }
 
@@ -770,7 +770,7 @@
     box.classList.toggle("hidden", !show);
     if (!show) { box.innerHTML = ""; return; }
     box.innerHTML =
-      `<p class="px-2 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-blue-700">Ausgewählt (${state.selectedUserIds.length})</p>` +
+      `<p class="px-2 pb-0.5 text-[11px] font-semibold uppercase tracking-wide text-blue-700">${_("Selected ({n})", { n: state.selectedUserIds.length })}</p>` +
       state.selectedUserIds
         .map((id) => {
           const u = state.selectedUsers[id];
@@ -780,7 +780,7 @@
             <div class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-white">
               ${dmAvatarHtml(u, "w-8 h-8 rounded-full shrink-0")}
               <span class="flex-1 min-w-0 text-sm truncate">${name}${username ? ` <span class="text-gray-400">@${username}</span>` : ""}</span>
-              <button type="button" onclick="dmRemoveSelected(${id})" class="text-gray-300 hover:text-red-500 transition" title="Auswahl entfernen">✕</button>
+              <button type="button" onclick="dmRemoveSelected(${id})" class="text-gray-300 hover:text-red-500 transition" title="${_("Remove from selection")}">✕</button>
             </div>`;
         })
         .join("");
@@ -802,7 +802,7 @@
     if (state.dialogMode !== "create") return;
     btn.classList.toggle("hidden", n < 1);
     btn.disabled = n < 1 || (n >= 2 && !$("dm-group-name").value.trim());
-    btn.textContent = n === 1 ? "Chat starten" : "Gruppe erstellen";
+    btn.textContent = n === 1 ? _("Start chat") : _("Create group");
     $("dm-group-name-row").classList.toggle("hidden", n < 2);
   };
 
@@ -819,7 +819,7 @@
         });
       } else {
         const name = $("dm-group-name").value.trim();
-        if (!name) { showToast("Bitte einen Gruppen-Name eingeben.", "warning"); return; }
+        if (!name) { showToast(_("Please enter a group name."), "warning"); return; }
         chat = await api("/api/dm/chats/group", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1032,7 +1032,7 @@
         state.restoreChatId = chatId;
         // Lücke bis die Chat-Liste da ist: sofort Lade-Text statt
         // „Kein Chat ausgewählt".
-        $("dm-chat-empty").textContent = "Nachrichten werden geladen …";
+        $("dm-chat-empty").textContent = _("Loading messages …");
       }
       // So weiter, wie der User es verlassen hat — außer der Deep-Link
       // verlangt explizit einen Chat (dann immer sichtbar machen).
