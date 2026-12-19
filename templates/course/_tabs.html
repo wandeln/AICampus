@@ -23,7 +23,7 @@
      style="overflow-x:auto;scrollbar-width:none;min-height: 43px;top:var(--navbar-height,60px);z-index:30">
   <div class="container mx-auto px-4">
     <div class="{% if tabs_max_w %}{{ tabs_max_w }}{% else %}max-w-6xl{% endif %} mx-auto">
-      <nav class="flex gap-1 min-w-max" aria-label="Kurs-Bereiche">
+      <nav class="flex gap-1 min-w-max" aria-label="{{ _('Course sections') }}">
         {% for tab in tabs %}
         <a href="{{ tab.url }}"
            class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition

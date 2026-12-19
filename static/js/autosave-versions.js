@@ -46,7 +46,7 @@
         body: body ? JSON.stringify(body) : undefined,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'Fehler (' + res.status + ')');
+      if (!res.ok) throw new Error(data.detail || _('Error ({status})', { status: res.status }));
       return data;
     },
     list: (type, id) => api._json(`/api/versions/${type}/${id}`).then(d => d.versions || []),
@@ -66,8 +66,7 @@
     if (!iso) return '';
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '';
-    const p = (n) => String(n).padStart(2, '0');
-    return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;
+    return d.toLocaleString(uiLang, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
 
   function esc(s) {
@@ -87,9 +86,9 @@
   const STATUS = {
     clean: '',
     pending: '…',
-    saving: 'Wird gespeichert…',
-    saved: 'Gespeichert ✓',
-    error: '⚠ Auto-Save-Fehler',
+    saving: _('Saving…'),
+    saved: _('Saved') + ' ✓',
+    error: '⚠ ' + _('Auto-save error'),
   };
 
   // ─── Controller ───────────────────────────────────────────────
@@ -118,8 +117,8 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1.5 rounded-lg text-sm font-medium transition';
-    btn.innerHTML = '🕓 Versionen';
-    btn.title = 'Versions-History (wiederherstellen, umbenennen, löschen)';
+    btn.innerHTML = '🕓 ' + _('Versions');
+    btn.title = _('Version history (restore, rename, delete)');
 
     const statusEl = document.createElement('span');
     statusEl.className = 'av-status text-xs text-gray-400 select-none whitespace-nowrap';
@@ -185,7 +184,7 @@
       try {
         let created = false;
         if (id == null) {
-          if (!createEntity) throw new Error('Kein createEntity definiert (neues Element).');
+          if (!createEntity) throw new Error(_('No createEntity defined (new element).'));
           const saved = await createEntity(payload);
           id = saved && saved.id != null ? saved.id : saved;
           // Initial-Version „Erstellt“ entsteht serverseitig bei der
@@ -206,7 +205,7 @@
       } catch (e) {
         dirty = true; // beim nächsten Ändern/„Fertig“ erneut versuchen
         setStatus('error');
-        showToast('Auto-Save fehlgeschlagen: ' + (e.message || ''), 'error');
+        showToast(_('Auto-save failed: {message}', { message: e.message || '' }), 'error');
       } finally {
         saving = false;
       }
@@ -251,29 +250,29 @@
       // (die aktuelle Version, Index 0, bleibt stets erhalten).
       const unlabeledCount = versions.reduce((n, v, i) => n + (i > 0 && !v.name ? 1 : 0), 0);
       let html = '<div class="px-3 py-2 border-b border-gray-100 bg-gray-50 flex items-center justify-between gap-2">' +
-        '<span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Versions-History</span>' +
+        '<span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">' + _('Version history') + '</span>' +
         (unlabeledCount > 0
-          ? '<button type="button" data-act="bulk-delete-unlabeled" class="text-gray-400 hover:text-red-600 text-sm px-1.5 py-0.5 rounded hover:bg-red-50 transition" title="Alle Versionen ohne eigenen Namen löschen (die aktuelle Version bleibt erhalten)">' + ((window.AICAMPUS_ICONS || {}).trash || '🗑') + '</button>'
+          ? '<button type="button" data-act="bulk-delete-unlabeled" class="text-gray-400 hover:text-red-600 text-sm px-1.5 py-0.5 rounded hover:bg-red-50 transition" title="' + _('Delete all versions without a custom name (the current version is kept)') + '">' + ((window.AICAMPUS_ICONS || {}).trash || '🗑') + '</button>'
           : '') +
         '</div>';
       html += '<div class="av-list overflow-y-auto" style="max-height:360px">';
       if (!versions.length) {
         html += '<div class="px-3 py-4 text-sm text-gray-400">' +
-          (id == null ? 'Noch nicht gespeichert – Versionen erscheinen nach dem ersten Auto-Save.'
-                      : 'Noch keine Versionen.') +
+          (id == null ? _('Not saved yet – versions appear after the first auto-save.')
+                      : _('No versions yet.')) +
           '</div>';
       }
       versions.forEach((v, i) => {
         const current = i === 0;
         html += '<div class="av-row group flex items-center gap-2 px-3 py-2 border-b border-gray-50 hover:bg-blue-50 transition" data-vid="' + v.id + '">' +
-          '<div class="flex-1 min-w-0 cursor-pointer" data-act="restore" title="Diese Version wiederherstellen">' +
+          '<div class="flex-1 min-w-0 cursor-pointer" data-act="restore" title="' + _('Restore this version') + '">' +
             '<div class="text-sm text-gray-800 truncate">' + esc(displayName(v)) +
-              (current ? ' <span class="ml-1 text-[10px] font-semibold text-blue-600 bg-blue-100 rounded px-1 py-0.5 align-middle">aktuell</span>' : '') +
+              (current ? ' <span class="ml-1 text-[10px] font-semibold text-blue-600 bg-blue-100 rounded px-1 py-0.5 align-middle">' + _('current') + '</span>' : '') +
             '</div>' +
-            '<div class="text-[11px] text-gray-400">' + (v.name ? AV.fmtTime(v.updated_at) : 'Stand: ' + AV.fmtTime(v.updated_at)) + (v.author ? ' · ' + esc(v.author) : '') + '</div>' +
+            '<div class="text-[11px] text-gray-400">' + (v.name ? AV.fmtTime(v.updated_at) : _('As of {time}', { time: AV.fmtTime(v.updated_at) })) + (v.author ? ' · ' + esc(v.author) : '') + '</div>' +
           '</div>' +
-          '<button type="button" class="av-rename opacity-0 group-hover:opacity-100 text-gray-400 hover:text-blue-600 text-sm px-1.5 py-1 rounded hover:bg-blue-50" data-act="rename" title="Umbenennen">✏️</button>' +
-          '<button type="button" class="av-delete opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-600 text-sm px-1.5 py-1 rounded hover:bg-red-50" data-act="delete" title="Version löschen">✖</button>' +
+          '<button type="button" class="av-rename opacity-0 group-hover:opacity-100 text-gray-400 hover:text-blue-600 text-sm px-1.5 py-1 rounded hover:bg-blue-50" data-act="rename" title="' + _('Rename') + '">✏️</button>' +
+          '<button type="button" class="av-delete opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-600 text-sm px-1.5 py-1 rounded hover:bg-red-50" data-act="delete" title="' + _('Delete version') + '">✖</button>' +
         '</div>';
       });
       html += '</div>';
@@ -314,8 +313,8 @@
 
     async function restoreVersion(vid) {
       const v = versions.find((x) => x.id === vid);
-      const label = v ? displayName(v) : 'diese Version';
-      if (!confirm('Version „' + label + '“ wiederherstellen?\nDer aktuelle Inhalt wird durch den Version-Stand ersetzt.')) return;
+      const label = v ? displayName(v) : _('this version');
+      if (!confirm(_('Restore version "{label}"?\nThe current content will be replaced by the version state.', { label }))) return;
       try {
         const nv = await api.restore(vid);
         versionId = nv.id;
@@ -325,20 +324,20 @@
         await refreshVersions();
         closePanel();
         try { if (onRestored) onRestored(nv); } catch (e) { /* ignoriere */ }
-        showToast('Version wiederhergestellt.', 'success');
+        showToast(_('Version restored.'), 'success');
       } catch (e) {
-        showToast('Wiederherstellen fehlgeschlagen: ' + (e.message || ''), 'error');
+        showToast(_('Restore failed: {message}', { message: e.message || '' }), 'error');
       }
     }
 
     async function deleteVersion(vid) {
-      if (!confirm('Diese Version wirklich löschen?')) return;
+      if (!confirm(_('Really delete this version?'))) return;
       try {
         await api.remove(vid);
         if (versionId === vid) versionId = null; // aktuelle Version gelöscht → nächstes Speichern legt neue an
         await refreshVersions();
       } catch (e) {
-        showToast('Löschen fehlgeschlagen: ' + (e.message || ''), 'error');
+        showToast(_('Delete failed: {message}', { message: e.message || '' }), 'error');
       }
     }
 
@@ -349,17 +348,17 @@
       versions.forEach((v, i) => { if (i > 0 && !v.name) targets.push(v); });
       if (!targets.length) return;
       const n = targets.length;
-      const plural = n === 1 ? '' : 'en';
-      if (!confirm(n + ' Version' + plural + ' ohne eigenen Namen löschen?\nDie aktuelle Version bleibt erhalten.')) return;
+      if (!confirm(n === 1 ? _('Delete 1 version without a custom name?\nThe current version is kept.')
+                           : _('Delete {n} versions without a custom name?\nThe current version is kept.', { n }))) return;
       try {
         for (const v of targets) {
           await api.remove(v.id);
           if (versionId === v.id) versionId = null;
         }
         await refreshVersions();
-        showToast(n + ' Version' + plural + ' gelöscht.', 'success');
+        showToast(n === 1 ? _('1 version deleted.') : _('{n} versions deleted.', { n }), 'success');
       } catch (e) {
-        showToast('Löschen fehlgeschlagen: ' + (e.message || ''), 'error');
+        showToast(_('Delete failed: {message}', { message: e.message || '' }), 'error');
         refreshVersions();
       }
     }
@@ -372,7 +371,7 @@
       const input = document.createElement('input');
       input.type = 'text';
       input.value = v.name || '';
-      input.placeholder = AV.fmtTime(v.updated_at) + ' (Standard)';
+      input.placeholder = AV.fmtTime(v.updated_at) + ' (' + _('default') + ')';
       input.maxLength = 200;
       input.className = 'w-full text-sm border border-blue-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400';
       nameWrap.innerHTML = '';
@@ -395,7 +394,7 @@
             if (vid === versionId) versionId = null;
             await refreshVersions();
           } catch (e) {
-            showToast('Umbenennen fehlgeschlagen: ' + (e.message || ''), 'error');
+            showToast(_('Rename failed: {message}', { message: e.message || '' }), 'error');
             renderPanel();
           }
         } else {

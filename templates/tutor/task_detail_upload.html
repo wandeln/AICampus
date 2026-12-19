@@ -4,20 +4,17 @@
 
   <!-- ─── [Upload] Template- + Musterlösungs-Datei ─────────────── -->
   <div id="upload-section" data-upload-section class="card">
-    <h2 class="font-semibold text-gray-800 mb-1">📤 Upload-Dateien</h2>
+    <h2 class="font-semibold text-gray-800 mb-1">📤 {{ _("Upload files") }}</h2>
     <p class="text-xs text-gray-400 mb-4">
-      Studierende reichen genau <span class="font-medium text-gray-500">eine Datei</span> ein
-      (Code/Text/HTML oder Zip-Archiv, max. 200 MB). Optional: eine
-      <span class="font-medium text-gray-500">Template-Datei</span>, die die Studierenden
-      herunterladen und bearbeiten können, sowie eine
-      <span class="font-medium text-gray-500">Musterlösungs-Datei</span> (nur für dich sichtbar,
-      geht zusammen mit den Bewertungskriterien ans LLM-Grading).
+      {{ _("Students submit exactly") }} <span class="font-medium text-gray-500">{{ _("one file") }}</span>
+      {{ _("(code/text/HTML or zip archive, max. 200 MB). Optional: a") }}
+      <span class="font-medium text-gray-500">{{ _("template file") }}</span>{{ _(", which students can download and edit, and a") }}
+      <span class="font-medium text-gray-500">{{ _("sample solution file") }}</span> {{ _("(visible only to you, sent to the LLM grading together with the grading criteria).") }}
     </p>
 
     <!-- Noch keine gespeicherte Aufgabe: Dateien erst danach möglich -->
     <div id="upload-no-task" class="hidden text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-lg p-3">
-      💡 Bitte zuerst die Aufgabe speichern (Titel angeben) — danach können hier
-      Template- und Musterlösungs-Datei hochgeladen werden.
+      💡 {{ _("Please save the task first (enter a title) — then template and sample solution files can be uploaded here.") }}
     </div>
 
     <div id="upload-file-boxes" class="space-y-4">
@@ -25,17 +22,17 @@
       <div class="border border-gray-200 rounded-lg p-4">
         <div class="flex items-center justify-between gap-3 flex-wrap">
           <div class="min-w-0">
-            <p class="text-sm font-medium text-gray-700">Template-Datei <span class="text-xs text-gray-400">(optional — zum Bearbeiten für Studierende)</span></p>
+            <p class="text-sm font-medium text-gray-700">{{ _("Template file") }} <span class="text-xs text-gray-400">({{ _("optional — for students to edit") }})</span></p>
             <p id="upload-template-name" class="text-xs text-gray-500 truncate mt-0.5"></p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <a id="upload-template-download" href="#"
                class="hidden text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-1.5 rounded-lg text-sm transition">
-              ⬇️ Download
+              ⬇️ {{ _("Download") }}
             </a>
             <button type="button" id="upload-template-remove"
                     class="hidden text-red-600 hover:text-red-800 border border-red-300 hover:border-red-500 px-3 py-1.5 rounded-lg text-sm transition">
-              ✕ Entfernen
+              ✕ {{ _("Remove") }}
             </button>
           </div>
         </div>
@@ -47,17 +44,17 @@
       <div class="border border-gray-200 rounded-lg p-4">
         <div class="flex items-center justify-between gap-3 flex-wrap">
           <div class="min-w-0">
-            <p class="text-sm font-medium text-gray-700">Musterlösungs-Datei <span class="text-xs text-gray-400">(optional — nur für dich, LLM-Grading-Kontext)</span></p>
+            <p class="text-sm font-medium text-gray-700">{{ _("Sample solution file") }} <span class="text-xs text-gray-400">({{ _("optional — only for you, LLM grading context") }})</span></p>
             <p id="upload-solution-name" class="text-xs text-gray-500 truncate mt-0.5"></p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <a id="upload-solution-download" href="#"
                class="hidden text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-1.5 rounded-lg text-sm transition">
-              ⬇️ Download
+              ⬇️ {{ _("Download") }}
             </a>
             <button type="button" id="upload-solution-remove"
                     class="hidden text-red-600 hover:text-red-800 border border-red-300 hover:border-red-500 px-3 py-1.5 rounded-lg text-sm transition">
-              ✕ Entfernen
+              ✕ {{ _("Remove") }}
             </button>
           </div>
         </div>
@@ -69,12 +66,12 @@
       <div class="border border-gray-200 rounded-lg p-4">
         <div class="flex items-center justify-between gap-3 flex-wrap">
           <div class="min-w-0">
-            <p class="text-sm font-medium text-gray-700">Alle Einreichungen <span class="text-xs text-gray-400">(je Student die neueste Abgabe, Ordner = Username)</span></p>
+            <p class="text-sm font-medium text-gray-700">{{ _("All submissions") }} <span class="text-xs text-gray-400">({{ _("latest submission per student, folder = username") }})</span></p>
             <p id="upload-all-count" class="text-xs text-gray-500 mt-0.5"></p>
           </div>
           <a id="upload-download-all" href="#"
              class="hidden text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-1.5 rounded-lg text-sm transition">
-            ⬇️ Als Zip herunterladen
+            ⬇️ {{ _("Download as zip") }}
           </a>
         </div>
       </div>
@@ -96,7 +93,7 @@
     const name = document.getElementById("upload-" + kind + "-name");
     const dl = document.getElementById("upload-" + kind + "-download");
     const rm = document.getElementById("upload-" + kind + "-remove");
-    if (name) name.textContent = filename ? "📎 " + filename : "— keine Datei —";
+    if (name) name.textContent = filename ? "📎 " + filename : "— " + _("no file") + " —";
     const has = !!filename && UPLOAD_TASK_ID != null;
     if (dl) {
       dl.classList.toggle("hidden", !has);
@@ -121,9 +118,9 @@
     const has = STUDENT_COUNT > 0;
     if (cnt) cnt.textContent = has
       ? (STUDENT_COUNT === 1
-        ? "1 Student hat eingereicht"
-        : STUDENT_COUNT + " Studierende haben eingereicht")
-      : "Noch keine Abgaben eingereicht";
+        ? _("1 student has submitted")
+        : _("{n} students have submitted", { n: STUDENT_COUNT }))
+      : _("No submissions yet");
     if (dl) {
       dl.classList.toggle("hidden", !has);
       if (has) dl.href = "/api/tasks/" + UPLOAD_TASK_ID + "/submissions/upload/download-all";
@@ -157,7 +154,7 @@
     input.value = "";
     if (!file) return;
     if (UPLOAD_TASK_ID == null) {
-      showToast("Bitte zuerst die Aufgabe speichern (Titel), dann Datei hochladen.", "warning");
+      showToast(_("Please save the task first (title), then upload the file."), "warning");
       return;
     }
     try {
@@ -176,7 +173,7 @@
       // Datei-Stand ist Teil der Version → Auto-Save anstoßen
       if (window._avTouch) window._avTouch();
     } catch (err) {
-      showToast("Datei-Upload fehlgeschlagen: " + err.message, "error");
+      showToast(_("File upload failed: {msg}", { msg: err.message }), "error");
     }
   }
 
@@ -201,7 +198,7 @@
       _uploadSetState(kind, "");
       if (window._avTouch) window._avTouch();
     } catch (err) {
-      showToast("Datei konnte nicht entfernt werden: " + err.message, "error");
+      showToast(_("File could not be removed: {msg}", { msg: err.message }), "error");
     }
   }
 

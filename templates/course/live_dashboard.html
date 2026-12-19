@@ -28,7 +28,7 @@
   <div class="flex items-start justify-between flex-wrap gap-3 mb-6">
     <div>
       <h1 class="text-2xl font-bold text-gray-900 flex items-center gap-3 flex-wrap">
-        📊 Live-Dashboard
+        📊 {{ _("Live dashboard") }}
         <span class="inline-flex items-center gap-1.5 bg-red-50 border border-red-200 text-red-600 text-xs font-bold px-2.5 py-1 rounded-full">
           <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span> LIVE
         </span>
@@ -39,16 +39,16 @@
     </div>
     <div class="flex items-center gap-2 flex-wrap">
       <span id="last-updated" class="text-xs text-gray-400 mr-1"></span>
-      <button id="refresh-btn" title="Jetzt aktualisieren"
-              class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 transition">⟳ Aktualisieren</button>
-      <button id="copy-snippet-btn" title="Markdown-Snippet für die Slides kopieren (Iframe-Embed mit den aktiven Filtern)"
+      <button id="refresh-btn" title="{{ _('Refresh now') }}"
+              class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 transition">⟳ {{ _("Refresh") }}</button>
+      <button id="copy-snippet-btn" title="{{ _('Copy Markdown snippet for the slides (iframe embed with the active filters)') }}"
               class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 transition">📋 Snippet</button>
     </div>
   </div>
 
   <!-- Summary Stats (wie in der Punkteübersicht) -->
   <div id="summary-stats" class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-4 grid grid-cols-2 md:grid-cols-4 gap-4">
-    <p class="text-gray-400 col-span-4">Wird geladen…</p>
+    <p class="text-gray-400 col-span-4">{{ _("Loading…") }}</p>
   </div>
 
   <!-- Filter (wie in der Punkteübersicht) -->
@@ -56,18 +56,18 @@
     <div class="flex items-center gap-4 flex-wrap">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1"
-                 title="Studenten nach ihrer Gruppe (wie in der Mitgliederübersicht hinterlegt) filtern. Mehrere Begriffe (leerzeichen-getrennt) werden mit UND verknüpft; ein Begriff matcht, wenn er irgendwo im Gruppennamen vorkommt (z.B. 'ÜG' → 'ÜG1' und 'ÜG-1'; '1' → 'Jahrgang 2001').">Gruppe</label>
-          <input type="text" id="annotation-filter" placeholder="z.B. ÜG-1"
+                 title="{{ _("Filter students by their group (as set in the member overview). Several terms (space-separated) are combined with AND; a term matches if it appears anywhere in the group name (e.g. 'ÜG' → 'ÜG1' and 'ÜG-1'; '1' → 'Jahrgang 2001').") }}">{{ _("Group") }}</label>
+          <input type="text" id="annotation-filter" placeholder="{{ _('e.g. ÜG-1') }}"
                  class="border border-gray-300 rounded-lg px-3 py-2 text-sm w-[240px] focus:ring-2 focus:ring-blue-500">
         </div>
       <div class="flex-1 min-w-[200px]">
         <label class="block text-sm font-medium text-gray-700 mb-1"
-               title="Aufgaben nach Titel filtern. Mehrere Begriffe (leerzeichen-getrennt) werden mit UND verknüpft; ein Begriff matcht, wenn er irgendwo im Titel vorkommt (z.B. 'Blatt rek' → 'Blatt 4: Rekursion'; '1' → 'Teil 12').">Aufgaben-Suche</label>
-        <input type="text" id="filter-input" placeholder="z.B. Blatt rek..."
+               title="{{ _("Filter tasks by title. Several terms (space-separated) are combined with AND; a term matches if it appears anywhere in the title (e.g. 'Blatt rek' → 'Blatt 4: Rekursion'; '1' → 'Teil 12').") }}">{{ _("Task search") }}</label>
+        <input type="text" id="filter-input" placeholder="{{ _('e.g. Blatt rek...') }}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
       </div>
       <div class="flex items-end">
-        <button id="clear-filter-btn" class="text-gray-500 hover:text-gray-700 text-sm px-3 py-2" style="margin-top:20px">✕ Filter löschen</button>
+        <button id="clear-filter-btn" class="text-gray-500 hover:text-gray-700 text-sm px-3 py-2" style="margin-top:20px">✕ {{ _("Clear filters") }}</button>
       </div>
     </div>
     <div id="filter-chips" class="mt-3 space-y-2"></div>
@@ -75,14 +75,14 @@
 
   <!-- Filter matcht niemanden -->
   <div id="too-small-warning" class="hidden bg-yellow-50 border border-yellow-300 rounded-xl p-5 mb-6 text-yellow-800 text-sm">
-    <strong>⚠️ Keine Personen:</strong> Die Filter matchen keine Studierenden — es gibt keine Kennzahlen.
+    <strong>⚠️ {{ _("No people:") }}</strong> {{ _("The filters match no students — there are no statistics.") }}
   </div>
 
   <!-- Histogramme -->
   <div id="charts-area">
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-6">
       <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
-        <h2 class="text-lg font-bold text-gray-900">Punktverteilung (Gesamt)</h2>
+        <h2 class="text-lg font-bold text-gray-900">{{ _("Point distribution (total)") }}</h2>
         <span id="total-caption" class="text-sm text-gray-500"></span>
       </div>
       <div style="height:280px">
@@ -90,7 +90,7 @@
       </div>
     </div>
 
-    <h2 class="text-lg font-bold text-gray-900 mb-3">Pro Aufgabe</h2>
+    <h2 class="text-lg font-bold text-gray-900 mb-3">{{ _("Per task") }}</h2>
     <div id="task-charts" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
   </div>
 
@@ -100,18 +100,16 @@
   <div class="max-w-2xl mx-auto mt-10">
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-10 text-center">
       <div class="text-6xl mb-5">📊</div>
-      <h1 class="text-2xl font-bold text-gray-900 mb-4">Live-Dashboard für Dozierende &amp; Tutoren</h1>
+      <h1 class="text-2xl font-bold text-gray-900 mb-4">{{ _("Live dashboard for lecturers & tutors") }}</h1>
       <p class="text-gray-600 leading-relaxed mb-3">
-        Auf dieser Seite sehen nur Dozierende und Tutoren <strong>anonymisierte</strong> Kennzahlen des
-        Kurses {{ course.name }} — Punkteschnitt, Verteilung und Vergleiche zwischen den Aufgaben.
+        {{ _("On this page, only lecturers and tutors see {anonymized} statistics of the course {name} — average points, distribution and comparisons between tasks.", anonymized="<strong>" ~ _("anonymous") ~ "</strong>", name=course.name|e)|safe }}
       </p>
       <p class="text-gray-600 leading-relaxed mb-6">
-        Es sind keine Namen und keine individuellen Ergebnisse enthalten — deine eigenen Ergebnisse
-        siehst du wie gewohnt in der Aufgabenübersicht. 👇
+        {{ _("No names or individual results are included — you can see your own results in the task overview as usual.") }} 👇
       </p>
       <a href="/courses/{{ course.id }}/tasks"
          class="inline-block bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg transition">
-        Zur Aufgabenübersicht →
+        {{ _("To the task overview") }} →
       </a>
     </div>
   </div>
@@ -141,12 +139,12 @@
   // Facetten-Chips: Typ (Multi-Select, innerhalb OR);
   // initiale Werte aus ?type_filter=text,mc
   const chipApi = initFilterChips(document.getElementById('filter-chips'), [
-    { id: 'type', label: 'Typ', multi: true, values: [
+    { id: 'type', label: _('Type'), multi: true, values: [
       { value: 'text', label: 'Text' },
       { value: 'workspace', label: 'Workspace' },
       { value: 'mc', label: 'MC' },
       { value: 'upload', label: 'Upload' },
-      { value: 'extern', label: 'Extern' },
+      { value: 'extern', label: _('External') },
       { value: 'applet', label: 'Applet' },
     ]},
   ], () => { syncUrl(); loadStats(false); },
@@ -203,14 +201,14 @@
           legend: { display: false },
           tooltip: {
             callbacks: {
-              title: (items) => items[0].label + ' % der Maximalpunkte',
-              label: (item) => item.parsed.y + ' Student' + (item.parsed.y === 1 ? '' : 'en'),
+              title: (items) => _('{range} % of max. points', { range: items[0].label }),
+              label: (item) => item.parsed.y === 1 ? _('1 student') : _('{n} students', { n: item.parsed.y }),
             },
           },
         },
         scales: {
-          y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Studenten' } },
-          x: { ticks: { font: { size: 10 } }, title: { display: true, text: '% der Maximalpunkte' } },
+          y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: _('Students') } },
+          x: { ticks: { font: { size: 10 } }, title: { display: true, text: _('% of max. points') } },
         },
       },
     });
@@ -224,11 +222,11 @@
     statsDiv.innerHTML =
       '<div class="text-center p-3 rounded-lg bg-blue-50">' +
         '<div class="text-2xl font-bold text-blue-600">' + data.count + '</div>' +
-        '<div class="text-sm text-gray-500">Studenten im Filter</div>' +
+        '<div class="text-sm text-gray-500">' + _('Students in filter') + '</div>' +
       '</div>' +
       '<div class="text-center p-3 rounded-lg bg-green-50">' +
         '<div class="text-2xl font-bold text-green-600">' + s.avg.toFixed(1) + '</div>' +
-        '<div class="text-sm text-gray-500">Ø Punkte (' + avgPct.toFixed(0) + ' %)</div>' +
+        '<div class="text-sm text-gray-500">' + _('Ø points ({pct} %)', { pct: avgPct.toFixed(0) }) + '</div>' +
       '</div>' +
       '<div class="text-center p-3 rounded-lg bg-purple-50">' +
         '<div class="text-2xl font-bold text-purple-600">' + s.max + ' / ' + s.min + '</div>' +
@@ -236,10 +234,10 @@
       '</div>' +
       '<div class="text-center p-3 rounded-lg bg-orange-50">' +
         '<div class="text-2xl font-bold ' + (s.passed50 === data.count ? 'text-green-600' : 'text-orange-600') + '">' + s.passed50 + '</div>' +
-        '<div class="text-sm text-gray-500">≥ 50 % erreicht</div>' +
+        '<div class="text-sm text-gray-500">' + _('≥ 50 % reached') + '</div>' +
       '</div>';
     document.getElementById('total-caption').textContent =
-      'Median: ' + s.median + ' Punkte (' + medPct.toFixed(0) + ' % von ' + data.max_total + ' P.)';
+      _('Median: {median} points ({pct} % of {max} pts.)', { median: s.median, pct: medPct.toFixed(0), max: data.max_total });
   }
 
   function renderTaskCharts(data) {
@@ -247,25 +245,25 @@
     const grid = document.getElementById('task-charts');
     const typeBadge = { text: '📝', workspace: '💻', mc: '🎯', upload: '📤', extern: '🔗', applet: '🎮' };
     if (data.tasks.length === 0) {
-      grid.innerHTML = '<p class="text-gray-400">Keine Aufgaben im Filter.</p>';
+      grid.innerHTML = '<p class="text-gray-400">' + _('No tasks in filter.') + '</p>';
       return;
     }
     data.tasks.forEach(task => {
       const card = document.createElement('div');
       card.className = 'bg-white rounded-xl shadow-sm border border-gray-200 p-5';
       const statLine = task.submitted > 0
-        ? 'Ø ' + task.avg + ' P. · ' + task.submitted + '/' + data.count + ' eingereicht'
-        : 'Noch keine Einreichungen';
+        ? _('Ø {avg} pts. · {n}/{m} submitted', { avg: task.avg, n: task.submitted, m: data.count })
+        : _('No submissions yet');
       const mcLink = task.task_type === 'mc' && task.id
         ? '<div class="mt-2">' +
             '<a href="' + mcDetailsHref(task.id) + '" target="_blank" ' +
-              'class="text-xs font-medium text-blue-600 hover:text-blue-800">🎯 MC-Details (Antwortverteilung) →</a>' +
+              'class="text-xs font-medium text-blue-600 hover:text-blue-800">🎯 ' + _('MC details (answer distribution)') + ' →</a>' +
           '</div>'
         : '';
       card.innerHTML =
         '<h3 class="font-semibold text-gray-800 text-sm truncate">' +
           (typeBadge[task.task_type] || '📋') + ' ' + escapeHtml(task.title) +
-          ' <span class="text-gray-400 font-normal">' + task.max_points + ' P.</span>' +
+          ' <span class="text-gray-400 font-normal">' + _('{n} pts.', { n: task.max_points }) + '</span>' +
         '</h3>' +
         '<p class="text-xs text-gray-500 mb-2 mt-1">' + statLine + '</p>' +
         '<div style="height:150px"><canvas></canvas></div>' +
@@ -284,7 +282,7 @@
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        if (!quiet) showToast(data.detail || 'Fehler beim Laden.', 'error');
+        if (!quiet) showToast(data.detail || _('Error loading.'), 'error');
         return;
       }
       const data = await res.json();
@@ -292,7 +290,7 @@
       if (!data.available) {
         document.getElementById('charts-area').classList.add('hidden');
         document.getElementById('summary-stats').innerHTML =
-          '<p class="text-gray-400 col-span-4">Keine Kennzahlen verfügbar.</p>';
+          '<p class="text-gray-400 col-span-4">' + _('No statistics available.') + '</p>';
         const warn = document.getElementById('too-small-warning');
         warn.classList.remove('hidden');
         return;
@@ -309,9 +307,9 @@
       }
       renderTaskCharts(data);
       document.getElementById('last-updated').textContent =
-        'Stand: ' + new Date().toLocaleTimeString('de-DE');
+        _('As of: {time}', { time: new Date().toLocaleTimeString(uiLang) });
     } catch (err) {
-      if (!quiet) showToast('Fehler: ' + err.message, 'error');
+      if (!quiet) showToast(_('Error: {msg}', { msg: err.message }), 'error');
     } finally {
       busy = false;
     }
@@ -347,7 +345,7 @@
     const snippet = '![' + 'Live-Dashboard](' + location.href + ') {height=400}';
     try {
       await navigator.clipboard.writeText(snippet);
-      showToast('Snippet kopiert — in die Folie einfügen, Höhe über {height=…} anpassbar.', 'success');
+      showToast(_('Snippet copied — paste it into the slide, height adjustable via {height=…}.'), 'success');
     } catch {
       showToast('Snippet: ' + snippet, 'info');
     }

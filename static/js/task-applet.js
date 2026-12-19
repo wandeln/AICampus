@@ -59,9 +59,9 @@
       `<a class="tmc-title tex-title aicampus-xref" href="/courses/${d.course_id}/tasks/${d.id}">${esc(d.title)}</a>` +
       `<span class="tmc-meta"></span>` +
       (d.is_tutor
-        ? `<input type="text" class="tmc-btn tmc-group" placeholder="Gruppe, z.B. ÜG-1"` +
-          ` title="Live-Statistik nach Gruppe (Annotation) filtern — leer = alle">` +
-          `<button type="button" class="tmc-btn tmc-live" title="Punkteverteilung live anzeigen">📊 Live</button>`
+        ? `<input type="text" class="tmc-btn tmc-group" placeholder="${_("Group, e.g. G-1")}"` +
+          ` title="${_("Filter live statistics by group (annotation) — empty = all")}">` +
+          `<button type="button" class="tmc-btn tmc-live" title="${_("Show live points distribution")}">📊 ${_("Live")}</button>`
         : "") +
       `</div>` +
       (d.description ? `<div class="tmc-desc"></div>` : "") +
@@ -76,14 +76,14 @@
     const left = () => (d.max_attempts == null ? null : Math.max(d.max_attempts - d.attempts_used, 0));
     const mode = () => (!d.deadline_expired && !d.course_archived && left() !== 0 ? "solve" : "practice");
     const showStatus = () => {
-      let meta = `${d.max_points} P`;
+      let meta = _("{n} pts", { n: d.max_points });
       if (d.last) {
         meta = `<button type="button" class="tapp-last ${d.last.points >= d.max_points ? "tmc-good" : ""}"` +
-          ` title="Feedback der letzten Einreichung anzeigen">${d.last.points}/${d.max_points} P</button>`;
+          ` title="${_("Show feedback of the last submission")}">${_("{n}/{max} pts", { n: d.last.points, max: d.max_points })}</button>`;
       }
-      if (!d.is_tutor && d.max_attempts != null) meta += ` · Versuch ${d.attempts_used}/${d.max_attempts}`;
-      if (!d.is_tutor && d.course_archived) meta += " · 🗄️ Kurs archiviert";
-      else if (!d.is_tutor && d.deadline_expired) meta += " · ⏰ Deadline abgelaufen";
+      if (!d.is_tutor && d.max_attempts != null) meta += " · " + _("Attempt {n}/{max}", { n: d.attempts_used, max: d.max_attempts });
+      if (!d.is_tutor && d.course_archived) meta += " · 🗄️ " + _("Course archived");
+      else if (!d.is_tutor && d.deadline_expired) meta += " · ⏰ " + _("Deadline expired");
       w.querySelector(".tmc-meta").innerHTML = meta;
       w.querySelector(".tapp-last")?.addEventListener("click", () => popup(false));
     };
@@ -117,8 +117,8 @@
         });
         const j = await res.json().catch(() => ({}));
         if (!res.ok) {
-          if (window.showToast) showToast(j.detail || "Einreichen fehlgeschlagen.", "error");
-          throw new Error(j.detail || "Einreichen fehlgeschlagen.");
+          if (window.showToast) showToast(j.detail || _("Submission failed."), "error");
+          throw new Error(j.detail || _("Submission failed."));
         }
         t0 = Date.now();
         d.attempts_used += 1;
@@ -172,9 +172,9 @@
     try {
       const r = await fetch(`/api/courses/${d.course_id}/live-applet-stats?${qs}`, { credentials: "same-origin" });
       const j = await r.json().catch(() => ({}));
-      stats = r.ok ? j : { error: j.detail || "Statistik nicht verfügbar" };
+      stats = r.ok ? j : { error: j.detail || _("Statistics not available") };
     } catch (e) {
-      stats = { error: "Statistik nicht verfügbar" };
+      stats = { error: _("Statistics not available") };
     }
     if (st.group !== group) return;  // Gruppe inzwischen gewechselt → veraltet
     st.stats = stats;
@@ -187,10 +187,10 @@
     const h0 = w.offsetHeight;
     w.querySelector(".tmc-live").classList.toggle("tmc-active", st.live);
     w.classList.toggle("tmc-live-on", st.live);  // Gruppen-Feld nur im Live-Modus
-    const info = !s ? "lädt …"
+    const info = !s ? _("loading …")
       : s.error ? s.error
-      : s.available ? `${s.submitted}/${s.count} eingereicht` + (s.avg != null ? ` · Ø ${s.avg} · Median ${s.median} P` : "")
-      : st.group ? "Keine Teilnehmenden in der Gruppe" : "Noch keine Teilnehmenden";
+      : s.available ? _("{n}/{m} submitted", { n: s.submitted, m: s.count }) + (s.avg != null ? " · " + _("Ø {avg} · median {median} pts", { avg: s.avg, median: s.median }) : "")
+      : st.group ? _("No participants in this group") : _("No participants yet");
     box.hidden = !st.live;
     if (!box.hidden) {
       const max = Math.max(1, ...((s && s.bins) || [0]));
@@ -199,7 +199,7 @@
         `<span class="tapp-n">${n || ""}</span>` +
         `<span class="tapp-barw"><i style="height:${(n / max) * 100}%"></i></span>` +
         `<span class="tapp-x">${esc(s.labels[i])}</span></div>`).join("") +
-        `</div><div class="tapp-axis">${s.max_points <= 20 ? "Punkte (letzte Einreichung)" : "Anteil der Punkte (letzte Einreichung)"}</div>`);
+        `</div><div class="tapp-axis">${s.max_points <= 20 ? _("Points (last submission)") : _("Share of points (last submission)")}</div>`);
     }
     if (w.offsetHeight !== h0) refit(w);
   }

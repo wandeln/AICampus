@@ -47,14 +47,14 @@
 <!-- Kopfzeile -->
 <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
   <div class="flex items-baseline gap-2">
-    <h2 class="text-lg font-bold text-gray-800">Folien</h2>
-    <span class="text-sm text-gray-400" id="deck-count">{{ decks | length }} Deck{{ "s" if decks | length != 1 }}</span>
+    <h2 class="text-lg font-bold text-gray-800">{{ _("Slides") }}</h2>
+    <span class="text-sm text-gray-400" id="deck-count">{{ _("1 deck") if decks | length == 1 else _("{n} decks", n=decks | length) }}</span>
   </div>
   {% if is_tutor or is_admin %}
   <div class="flex gap-2">
     <button onclick="openThemeModal()"
             class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 text-gray-700 hover:bg-gray-50 transition">
-      🎨 Design
+      🎨 {{ _("Design") }}
     </button>
   </div>
   {% endif %}
@@ -71,9 +71,9 @@
       <div class="reveal{% if slides_theme.template %} theme-{{ slides_theme.template }}{% endif %}{% if slides_has_logo %} slides-has-logo slides-logo-{{ slides_theme.logo_position }}{% endif %}">
         <div class="slides" id="deck-preview-slides-{{ d.id }}"></div>
       </div>
-      <div class="deck-preview-empty">Deck wird geladen…</div>
+      <div class="deck-preview-empty">{{ _("Loading deck…") }}</div>
       <!-- Lade-Overlay: Mini→Voll-Upgrade (wireFullDeckUpgrade in JS) -->
-      <div class="deck-preview-loading hidden">Lade Slides…</div>
+      <div class="deck-preview-loading hidden">{{ _("Loading slides…") }}</div>
     </div>
     <div class="p-4">
       <div class="flex items-center justify-between gap-2">
@@ -81,13 +81,13 @@
            class="tex-title font-semibold text-gray-800 hover:text-blue-600 transition">{{ d.title }}</a>
       </div>
       <div class="flex items-center gap-2 mt-1 text-xs text-gray-400">
-        <span>📄 {{ d.slide_count }} Folien</span>
+        <span>📄 {{ _("{n} slides", n=d.slide_count) }}</span>
         {% if d.updated_at %}<span>· <span data-ts="{{ d.updated_at }}" data-ts-format="date"></span></span>{% endif %}
       </div>
       <div class="flex items-center gap-1.5 mt-3">
         {% if is_tutor or is_admin %}
         <div class="deck-drag-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-1 -m-1 -ml-2"
-             title="Ziehen zur Reihenfolge ändern">
+             title="{{ _('Drag to reorder') }}">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">
             <circle cx="9" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/>
             <circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
@@ -98,9 +98,9 @@
         {% if is_tutor or is_admin %}
         {# Split-Button (analog Editor): ▶ = präsentieren, ▾ = Menü mit Speaker-Modus (?speaker=1) #}
         <span class="inline-flex">
-          <a href="/courses/{{ course.id }}/slides/{{ d.id }}/present" title="Präsentieren"
+          <a href="/courses/{{ course.id }}/slides/{{ d.id }}/present" title="{{ _('Present') }}"
              class="text-xs bg-blue-600 text-white rounded-l-lg px-2.5 py-1.5 hover:bg-blue-700 transition font-semibold">▶</a>
-          <button type="button" data-present-menu="/courses/{{ course.id }}/slides/{{ d.id }}/present" title="Weitere Optionen"
+          <button type="button" data-present-menu="/courses/{{ course.id }}/slides/{{ d.id }}/present" title="{{ _('More options') }}"
                   class="text-xs bg-blue-600 text-white rounded-r-lg border-l border-blue-400 px-1 py-1.5 hover:bg-blue-700 transition">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
           </button>
@@ -114,12 +114,12 @@
         {% if is_tutor or is_admin %}
         <a href="/courses/{{ course.id }}/slides/{{ d.id }}"
            class="text-xs border border-gray-300 rounded-lg px-2.5 py-1.5 text-gray-600 hover:bg-gray-50 transition"
-           title="Bearbeiten">✏️</a>
+           title="{{ _('Edit') }}">✏️</a>
         {% endif %}
         <button type="button" data-download-menu
            data-pdf="/courses/{{ course.id }}/slides/{{ d.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ d.id }}/html"
            class="text-xs border border-gray-300 rounded-lg px-2.5 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition inline-flex items-center justify-center"
-           title="Herunterladen (PDF / HTML)">{{ download_icon() }}</button>
+           title="{{ _('Download (PDF / HTML)') }}">{{ download_icon() }}</button>
         {% if is_tutor or is_admin %}
         {# Zugriffsstufe (versteckt / sichtbar / sichtbar mit Notizen): static/js/deck-access-menu.js #}
         <button type="button" data-deck-access data-course="{{ course.id }}" data-deck="{{ d.id }}" data-level="{{ d.access }}"
@@ -128,7 +128,7 @@
         {% if is_prof or is_admin %}
         <button onclick="deleteDeck({{ d.id }})"
                 class="text-xs border border-gray-300 rounded-lg px-2.5 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
-                title="Löschen">{{ trash_icon('h-4 w-4') }}</button>
+                title="{{ _('Delete') }}">{{ trash_icon('h-4 w-4') }}</button>
         {% endif %}
       </div>
     </div>
@@ -144,7 +144,7 @@
   <button onclick="createDeck()"
           class="deck-create-btn w-full mt-4 sm:mt-0 min-h-[260px] flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-blue-400 hover:text-blue-500 transition">
     {{ plus_icon("h-5 w-5") }}
-    <span class="text-sm font-medium">Neues Deck</span>
+    <span class="text-sm font-medium">{{ _("New deck") }}</span>
   </button>
   {% endif %}
 </div>
@@ -168,8 +168,8 @@
     menu = document.createElement("div");
     menu.className = "fixed z-50 w-60 bg-white border border-gray-200 rounded-lg shadow-lg py-1";
     menu.innerHTML =
-      '<a class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-blue-50" href="' + base + '">▶ Von Beginn</a>' +
-      '<a class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-blue-50" href="' + base + '?speaker=1">🎤 Von Beginn (mit Speaker-Modus)</a>';
+      '<a class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-blue-50" href="' + base + '">▶ ' + _("From the beginning") + '</a>' +
+      '<a class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-blue-50" href="' + base + '?speaker=1">🎤 ' + _("From the beginning (with speaker mode)") + '</a>';
     document.body.appendChild(menu);
     const r = btn.getBoundingClientRect();
     menu.style.left = Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.left)) + "px";
@@ -431,14 +431,14 @@
       const data = res.ok ? await res.json() : null;
       if (data && data.access && window.aicampusDeckAccess) aicampusDeckAccess.update(d.id, data.access);
       if (!data) {
-        emptyEl.textContent = "Fehler beim Laden";
+        emptyEl.textContent = _("Error loading");
         setDeckLoading(shell, false); // Remount während Upgrade: Overlay weg
         return;
       }
       const slides = await parseSlides(data.content || "");
       if (slides.length === 0) {
         // Empty-State bleibt sichtbar (Platzhalter war "Deck wird geladen…").
-        emptyEl.textContent = "Leeres Deck";
+        emptyEl.textContent = _("Empty deck");
         setDeckLoading(shell, false);
         return;
       }
@@ -459,7 +459,7 @@
     deckStates.set(d.id, state);
     slMountDeck(d, state).catch(() => {
       const shell = document.querySelector(`[data-deck-preview="${d.id}"]`);
-      if (shell) shell.querySelector(".deck-preview-empty").textContent = "Fehler beim Laden";
+      if (shell) shell.querySelector(".deck-preview-empty").textContent = _("Error loading");
     });
   }
 
@@ -555,14 +555,14 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || "Fehler beim Anlegen.", "error");
+        showToast(data.detail || _("Error creating."), "error");
         return;
       }
       // ?new=1: „Fertig“ ohne Änderung verwirft das Deck wieder
       // (slides_edit.html) — es bleibt kein leeres Deck in der Liste.
       window.location.href = `/courses/${courseId}/slides/${data.material.id}?new=1`;
     } catch (err) {
-      showToast("Fehler: " + err.message, "error");
+      showToast(_("Error: {msg}", { msg: err.message }), "error");
     }
   };
 
@@ -571,16 +571,15 @@
     // onclick-Attribute übergeben – Anführungszeichen würden das HTML-Attribut
     // abbrechen).
     const d = decks.find((x) => x.id === deckId);
-    const title = (d && d.title) || "dieses Deck";
-    if (!confirm(`Slide-Deck "${title}" wirklich in den Papierkorb verschieben?`)) return;
+    if (!confirm(d && d.title ? _("Really move slide deck „{title}“ to the trash?", { title: d.title }) : _("Really move this slide deck to the trash?"))) return;
     fetch(`/api/courses/${courseId}/materials/${deckId}`, {
       method: "DELETE",
       credentials: "same-origin",
     })
       .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
       .then(({ ok, d }) => {
-        if (!ok) throw new Error(d.detail || "Fehler beim Löschen.");
-        showToast(d.message || "Slide-Deck in den Papierkorb gelegt.", "success");
+        if (!ok) throw new Error(d.detail || _("Error deleting."));
+        showToast(d.message || _("Slide deck moved to the trash."), "success");
         removeDeckTile(deckId);
       })
       .catch((err) => showToast(err.message, "error"));
@@ -604,7 +603,7 @@
     setTimeout(() => tile.remove(), 300);
     const n = document.querySelectorAll('#deck-grid > div[data-deck-id]').length;
     const countEl = document.getElementById("deck-count");
-    if (countEl) countEl.textContent = n + " Deck" + (n === 1 ? "" : "s");
+    if (countEl) countEl.textContent = n === 1 ? _("1 deck") : _("{n} decks", { n });
   }
 
   // ─── Drag-and-Drop: Deck-Reihenfolge (nur Tutor/PROF) ───────────
@@ -635,17 +634,17 @@
           });
           const data = await res.json();
           if (!res.ok) {
-            showToast(data.detail || "Fehler beim Verschieben.", "error");
+            showToast(data.detail || _("Error moving."), "error");
             window.location.reload(); // Reihenfolge zurücksetzen bei Fehler
             return;
           }
-          showToast("Reihenfolge aktualisiert.", "success");
+          showToast(_("Order updated."), "success");
           // S-Nummern der slide-eigenen Labels hängen von der Deck-Reihenfolge
           // ab → Kachel-Vorschauen (mit eingebrannten S-Nummern) nur per Reload
           // korrekt. Ref-Map kommt serverseitig ohnehin aus display_order.
           window.location.reload();
         } catch (err) {
-          showToast("Fehler: " + err.message, "error");
+          showToast(_("Error: {msg}", { msg: err.message }), "error");
           window.location.reload();
         }
       },
@@ -767,7 +766,7 @@
       const W = 960;
       const H = Math.round(W / themeState.aspect_value);
       const slide = (await parseSlides(
-        "# Beispiel-Folie\n\nEin Absatz mit **fett** und $E = mc^2$.\n\n- Punkt eins\n- Punkt zwei"
+        _("# Sample slide\n\nA paragraph with **bold** and $E = mc^2$.\n\n- Point one\n- Point two")
       ))[0];
       slidesEl.appendChild(await buildSlideSection(slide, null));
       // Auto-Fit: Folienkörper auf die Folie skalieren (s. fitSlides in slides.js)
@@ -923,12 +922,12 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || "Fehler beim Speichern.", "error");
+        showToast(data.detail || _("Error saving."), "error");
         return;
       }
       saved = true;
     } catch (err) {
-      showToast("Fehler: " + err.message, "error");
+      showToast(_("Error: {msg}", { msg: err.message }), "error");
     }
   }
 
@@ -970,7 +969,7 @@
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4 overflow-hidden py-4">
    <div class="max-h-[calc(90vh-2rem)] overflow-y-auto px-6 py-2">
     <div class="flex items-center justify-between mb-4">
-      <h2 class="text-xl font-bold text-gray-800">🎨 Folien-Design</h2>
+      <h2 class="text-xl font-bold text-gray-800">🎨 {{ _("Slide design") }}</h2>
       <button onclick="closeThemeModal()" class="text-gray-400 hover:text-gray-600 text-lg">✕</button>
     </div>
 
@@ -978,7 +977,7 @@
       <!-- Steuerungen -->
       <div class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-2">Vorlage</label>
+          <label class="block text-sm font-medium text-gray-700 mb-2">{{ _("Template") }}</label>
           <div class="grid grid-cols-4 gap-2">
             {% for name, tpl in slides_theme_templates.items() %}
             <button type="button" data-tmpl="{{ name }}" onclick="pickTemplate('{{ name }}')"
@@ -994,7 +993,7 @@
         </div>
 
         <div class="grid grid-cols-2 gap-3">
-          {% set color_labels = {"primary": "Primärfarbe", "accent": "Akzentfarbe", "background": "Hintergrund", "text": "Textfarbe"} %}
+          {% set color_labels = {"primary": _("Primary color"), "accent": _("Accent color"), "background": _("Background"), "text": _("Text color")} %}
           {% for key, label in color_labels.items() %}
           <div>
             <label class="block text-xs font-medium text-gray-500 mb-1">{{ label }}</label>
@@ -1006,46 +1005,46 @@
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Textgröße: <span id="tm-scale-val"></span></label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Text size:") }} <span id="tm-scale-val"></span></label>
           <input type="range" id="tm-scale" min="0.6" max="1.5" step="0.05"
                  value="{{ slides_theme.font_scale }}" oninput="setScale(this.value)" class="w-full">
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Innenabstand: <span id="tm-padding-scale-val"></span></label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Padding:") }} <span id="tm-padding-scale-val"></span></label>
           <input type="range" id="tm-padding-scale" min="0.3" max="2" step="0.05"
                  value="{{ slides_theme.padding_scale }}" oninput="setPaddingScale(this.value)" class="w-full">
-          <p class="text-xs text-gray-400 mt-1">Skaliert alle Seitenränder (unten ist der Default größer — für Fußzeile/Logo).</p>
+          <p class="text-xs text-gray-400 mt-1">{{ _("Scales all page margins (the bottom default is larger — for footer/logo).") }}</p>
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Seitenverhältnis</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Aspect ratio") }}</label>
           <select id="tm-aspect" onchange="setAspect(this.value)"
                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
             {% for key, label in slides_aspect_labels.items() %}
             <option value="{{ key }}">{{ label }}</option>
             {% endfor %}
           </select>
-          <p class="text-xs text-gray-400 mt-1">Gilt für Präsentation, Vorschau und PDF.</p>
+          <p class="text-xs text-gray-400 mt-1">{{ _("Applies to presentation, preview and PDF.") }}</p>
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Tafel (Taste W)</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Board (key W)") }}</label>
           <select id="tm-board" onchange="setBoard(this.value)"
                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
             <option value="whiteboard">Whiteboard</option>
-            <option value="chalkboard">Blackboard (Kreide)</option>
+            <option value="chalkboard">{{ _("Blackboard (chalk)") }}</option>
           </select>
         </div>
 
         <label class="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" id="tm-footer" {% if slides_theme.footer %}checked{% endif %}
                  onchange="setFooter(this.checked)" class="rounded">
-          Fußzeile „Kurs — Kurzbeschreibung“
+          {{ _("Footer „Course — short description“") }}
         </label>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Fußzeilen-Größe: <span id="tm-footer-scale-val"></span></label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Footer size:") }} <span id="tm-footer-scale-val"></span></label>
           <input type="range" id="tm-footer-scale" min="0.5" max="2" step="0.05"
                  value="{{ slides_theme.footer_scale }}" oninput="setFooterScale(this.value)" class="w-full">
         </div>
@@ -1055,41 +1054,40 @@
           <label class="block text-sm font-medium text-gray-700 mb-1">Logo</label>
           <select id="tm-logo" onchange="setLogo(this.value)"
                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-            <option value="">— kein Logo —</option>
+            <option value="">— {{ _("no logo") }} —</option>
           </select>
           <div class="grid grid-cols-2 gap-3 mt-2">
             <div>
               <label class="block text-xs font-medium text-gray-500 mb-1">Position</label>
               <select id="tm-logo-pos" onchange="setLogoPosition(this.value)"
                       class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                <option value="top-right">Oben rechts</option>
-                <option value="top-left">Oben links</option>
-                <option value="bottom-right">Unten rechts</option>
-                <option value="bottom-left">Unten links</option>
+                <option value="top-right">{{ _("Top right") }}</option>
+                <option value="top-left">{{ _("Top left") }}</option>
+                <option value="bottom-right">{{ _("Bottom right") }}</option>
+                <option value="bottom-left">{{ _("Bottom left") }}</option>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-gray-500 mb-1">Größe: <span id="tm-logo-scale-val"></span></label>
+              <label class="block text-xs font-medium text-gray-500 mb-1">{{ _("Size:") }} <span id="tm-logo-scale-val"></span></label>
               <input type="range" id="tm-logo-scale" min="0.5" max="2" step="0.1"
                      value="{{ slides_theme.logo_scale }}" oninput="setLogoScale(this.value)" class="w-full">
             </div>
           </div>
-          <p class="text-xs text-gray-400 mt-1">Bilder aus der Medienbibliothek dieses Kurses.</p>
+          <p class="text-xs text-gray-400 mt-1">{{ _("Images from this course's media library.") }}</p>
         </div>
         {% endif %}
       </div>
 
       <!-- Live-Vorschau (breite Ansicht: oben angeheftet) -->
       <div class="md:sticky md:top-0 md:self-start">
-        <label class="block text-sm font-medium text-gray-700 mb-2">Vorschau (Beispiel-Folie)</label>
+        <label class="block text-sm font-medium text-gray-700 mb-2">{{ _("Preview (sample slide)") }}</label>
         <div id="theme-preview" class="slides-preview-shell border border-gray-200">
           <div class="reveal" id="theme-preview-reveal">
             <div class="slides" id="theme-preview-slides"></div>
           </div>
         </div>
         <p class="text-xs text-gray-400 mt-2">
-          Die Vorschau zeigt eine Beispiel-Folie. Kacheln und Präsentationen
-          verwenden dieses Design; Änderungen werden automatisch gespeichert.
+          {{ _("The preview shows a sample slide. Tiles and presentations use this design; changes are saved automatically.") }}
         </p>
       </div>
     </div>

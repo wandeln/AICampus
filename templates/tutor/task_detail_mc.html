@@ -9,35 +9,30 @@
 
   <!-- ─── [MC] Multiple-Choice-Fragen + Antworten + Feedback ─── -->
   <div id="mc-section" data-mc-section class="card">
-    <h2 class="font-semibold text-gray-800 mb-1">🎯 Multiple-Choice-Fragen</h2>
+    <h2 class="font-semibold text-gray-800 mb-1">🎯 {{ _("Multiple-choice questions") }}</h2>
     <p class="text-xs text-gray-400 mb-4">
-      Je Frage: Punkte, Single-/Mehrfachauswahl und Antwortoptionen. Das Feedback je
-      Option ist <span class="font-medium text-gray-500">optional</span> — bei leerem Feld zeigt
-      das System nach dem Einreichen einfach „Richtig“/„Falsch“. Bei Fragen mit
-      Mehrfachauswahl gibt es je Option zwei Feedback-Felder (korrekt bzw. falsch
-      beantwortet); ein leerer „korrekt beantwortet“-Eintrag bei einer falschen Option
-      bleibt nach dem Einreichen einfach ohne Kommentar. Bei Single-Auswahl ein Feld
-      (erscheint, wenn die Option ausgewählt wird). „Max. Punkte“ wird automatisch
-      aus den Fragen summiert.
+      {{ _("Per question: points, single/multiple choice and answer options. The feedback per option is") }}
+      <span class="font-medium text-gray-500">{{ _("optional") }}</span>
+      {{ _("— if the field is empty, the system simply shows “Correct”/“Wrong” after submitting. For multiple-choice questions, each option has two feedback fields (answered correctly / answered incorrectly); an empty “answered correctly” entry on a wrong option simply stays without comment after submitting. For single choice, one field (appears when the option is selected). “Max. points” is summed automatically from the questions.") }}
     </p>
 
     <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
       <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer"
-             title="Falsche Antworten kosten die Punkte der Frage (Gesamtergebnis wird auf 0 P begrenzt)">
+             title="{{ _('Wrong answers cost the points of the question (total result is capped at 0 P)') }}">
         <input type="checkbox" id="mc-penalty" class="rounded text-blue-600 border-gray-300">
-        <span>⚖️&nbsp;Punktabzug bei falscher Antwort</span>
+        <span>⚖️&nbsp;{{ _("Point deduction for wrong answers") }}</span>
       </label>
       <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer"
-             title="Die Reihenfolge der Antwortoptionen wird in der Student-View bei jedem Seitenaufruf neu gemischt (auch bei Wiederholungen der Aufgabe). Deaktivieren, wenn die Reihenfolge didaktisch relevant ist.">
+             title="{{ _('The order of the answer options is reshuffled in the student view on every page load (also when the task is repeated). Disable if the order is didactically relevant.') }}">
         <input type="checkbox" id="mc-shuffle" class="rounded text-blue-600 border-gray-300" checked>
-        <span>🔀&nbsp;Antwortoptionen mischen (für Studenten)</span>
+        <span>🔀&nbsp;{{ _("Shuffle answer options (for students)") }}</span>
       </label>
       <span id="mc-total-points"
-            class="text-sm font-medium text-gray-600 bg-gray-100 rounded-lg px-3 py-1">0 P gesamt</span>
+            class="text-sm font-medium text-gray-600 bg-gray-100 rounded-lg px-3 py-1">{{ _("{n} P total", n=0) }}</span>
       <button type="button" id="mc-preview-toggle"
-              title="Fragen, Antworten und Feedbacks als Markdown gerendert anzeigen (statt editierbar)"
+              title="{{ _('Show questions, answers and feedback rendered as Markdown (instead of editable)') }}"
               class="text-gray-500 hover:text-gray-700 text-sm px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 transition inline-flex items-center gap-1.5">
-        <span>👁️</span> <span>Vorschau</span>
+        <span>👁️</span> <span>{{ _("Preview") }}</span>
       </button>
     </div>
 
@@ -46,7 +41,7 @@
     <button type="button" id="mc-add-question"
             class="mt-4 border-2 border-dashed border-gray-300 hover:border-blue-400 hover:bg-blue-50
                    text-gray-500 hover:text-blue-600 w-full py-3 rounded-lg text-sm font-medium transition">
-      ➕ Frage hinzufügen
+      ➕ {{ _("Add question") }}
     </button>
 
     <p id="mc-validation-error"
@@ -83,7 +78,7 @@
 
   function mcSyncTotal() {
     const total = mcTotalPoints();
-    mcTotalEl.textContent = total + " P gesamt";
+    mcTotalEl.textContent = _("{n} P total", { n: total });
     // Max.-Punkte-Feld mitziehen (Server überschreibt es ohnehin mit der Summe)
     const mp = document.querySelector('input[name="max_points"]');
     // Mitziehen, solange Fragen vorhanden sind (Summe inkl. 0).
@@ -98,17 +93,17 @@
     const errs = [];
     if (mcState.questions.length) {
       mcState.questions.forEach((q, qi) => {
-        const lbl = "Frage " + (qi + 1) + ":";
+        const lbl = _("Question {n}:", { n: qi + 1 });
         // Fragetext/Options-Texte dürfen leer bleiben (Zwischenstand) —
         // wird wie die Feedback-Felder nicht mehr clientseitig geprüft.
-        if (!(parseInt(q.points, 10) >= 0)) errs.push(lbl + " Punkte ≥ 0 nötig");
-        if (q.options.length < 2) errs.push(lbl + " mind. 2 Optionen");
+        if (!(parseInt(q.points, 10) >= 0)) errs.push(lbl + " " + _("points ≥ 0 required"));
+        if (q.options.length < 2) errs.push(lbl + " " + _("at least 2 options"));
         const nc = q.options.filter((o) => o.correct).length;
         if (q.multi_select) {
-          if (nc < 1) errs.push(lbl + " mind. 1 richtige Antwort");
-          else if (nc === q.options.length) errs.push(lbl + " mind. 1 falsche Antwort");
+          if (nc < 1) errs.push(lbl + " " + _("at least 1 correct answer"));
+          else if (nc === q.options.length) errs.push(lbl + " " + _("at least 1 wrong answer"));
         } else if (nc !== 1) {
-          errs.push(lbl + " genau 1 richtige Antwort nötig");
+          errs.push(lbl + " " + _("exactly 1 correct answer required"));
         }
       });
     }
@@ -134,8 +129,8 @@
   mcPreviewBtn.addEventListener("click", () => {
     mcPreview = !mcPreview;
     mcPreviewBtn.innerHTML = mcPreview
-      ? '<span>✏️</span> <span>Bearbeiten</span>'
-      : '<span>👁️</span> <span>Vorschau</span>';
+      ? '<span>✏️</span> <span>' + _('Edit') + '</span>'
+      : '<span>👁️</span> <span>' + _('Preview') + '</span>';
     mcPreviewBtn.classList.toggle("bg-blue-50", mcPreview);
     mcPreviewBtn.classList.toggle("border-blue-300", mcPreview);
     mcPreviewBtn.classList.toggle("text-blue-700", mcPreview);
@@ -154,7 +149,7 @@
       " rounded-lg px-3 py-1.5 bg-white text-sm text-gray-800";
     const t = String(text || "").trim();
     if (!t) {
-      d.innerHTML = '<span class="italic text-gray-300">leer</span>';
+      d.innerHTML = '<span class="italic text-gray-300">' + _('empty') + '</span>';
     } else {
       renderMarkdown(t, d, { preview: true }).catch(() => { d.textContent = t; });
     }
@@ -202,12 +197,12 @@
     row.className = "flex items-start gap-2";
 
     // Drag-Handle (Option per DnD umsortieren)
-    row.appendChild(mcGripHandle("mc-opt-drag mt-2", "Ziehen zur Reihenfolge der Antwortoption ändern"));
+    row.appendChild(mcGripHandle("mc-opt-drag mt-2", _("Drag to reorder the answer option")));
 
     // Richtige-Antwort-Marker (Radio bei Single, Checkbox bei Multi)
     const label = document.createElement("label");
     label.className = "mt-2.5 flex items-center gap-1.5 text-xs font-bold text-gray-500 cursor-pointer";
-    label.title = "Als richtige Antwort markieren";
+    label.title = _("Mark as correct answer");
     const chk = document.createElement("input");
     chk.type = q.multi_select ? "checkbox" : "radio";
     if (!q.multi_select) chk.name = "mc-correct-" + qi;
@@ -249,7 +244,7 @@
       const textIn = document.createElement("input");
       textIn.type = "text";
       textIn.className = "mc-opt-text flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500";
-      textIn.placeholder = "Antworttext (Markdown/LaTeX möglich)";
+      textIn.placeholder = _("Answer text (Markdown/LaTeX possible)");
       textIn.value = opt.text || "";
       textIn.addEventListener("input", () => { opt.text = textIn.value; mcAv(); });
       top.appendChild(textIn);
@@ -257,7 +252,7 @@
     const rm = document.createElement("button");
     rm.type = "button";
     rm.className = "mc-opt-remove text-gray-400 hover:text-red-600 transition text-sm px-1";
-    rm.title = "Option entfernen";
+    rm.title = _("Remove option");
     rm.textContent = "✕";
     rm.addEventListener("click", () => {
       q.options.splice(q.options.indexOf(opt), 1);  // objektbasiert, DnD-sicher
@@ -272,12 +267,12 @@
     right.appendChild(top);
     if (mcPreview) {
       if (q.multi_select) {
-        right.appendChild(mcFieldLabel("Feedback, wenn korrekt beantwortet"));
+        right.appendChild(mcFieldLabel(_("Feedback if answered correctly")));
         right.appendChild(mcMdPreview(opt.feedback, MC_FB_GREEN));
-        right.appendChild(mcFieldLabel("Feedback, wenn falsch beantwortet"));
+        right.appendChild(mcFieldLabel(_("Feedback if answered incorrectly")));
         right.appendChild(mcMdPreview(opt.feedback_wrong, MC_FB_RED));
       } else {
-        right.appendChild(mcFieldLabel("Feedback"));
+        right.appendChild(mcFieldLabel(_("Feedback")));
         right.appendChild(mcMdPreview(opt.feedback, mcFbBorderCls(!!opt.correct)));
       }
     } else {
@@ -289,8 +284,8 @@
         mcFbBorderCls(q.multi_select ? true : !!opt.correct) +
         " rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500";
       fb.placeholder = q.multi_select
-        ? "Feedback wenn korrekt beantwortet (optional)"
-        : "Feedback (optional — erscheint, wenn diese Antwort ausgewählt wird)";
+        ? _("Feedback if answered correctly (optional)")
+        : _("Feedback (optional — appears when this answer is selected)");
       fb.value = opt.feedback || "";
       fb.addEventListener("input", () => { opt.feedback = fb.value; mcAv(); });
       right.appendChild(fb);
@@ -300,7 +295,7 @@
         fbW.rows = 2;
         fbW.className = "mc-opt-feedback-wrong mt-1 w-full border " + MC_FB_RED +
           " rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500";
-        fbW.placeholder = "Feedback wenn falsch beantwortet (optional)";
+        fbW.placeholder = _("Feedback if answered incorrectly (optional)");
         fbW.value = opt.feedback_wrong || "";
         fbW.addEventListener("input", () => { opt.feedback_wrong = fbW.value; mcAv(); });
         right.appendChild(fbW);
@@ -317,7 +312,7 @@
     if (!mcState.questions.length) {
       const empty = document.createElement("p");
       empty.className = "text-sm text-gray-400 italic";
-      empty.textContent = "Noch keine Fragen — „➕ Frage hinzufügen“ klicken oder per LLM generieren.";
+      empty.textContent = _("No questions yet — click “➕ Add question” or generate them with the LLM.");
       mcListEl.appendChild(empty);
     }
     mcState.questions.forEach((q, qi) => {
@@ -330,11 +325,11 @@
 
       const headLeft = document.createElement("div");
       headLeft.className = "flex items-center gap-2";
-      headLeft.appendChild(mcGripHandle("mc-q-drag", "Ziehen zur Reihenfolge der Frage ändern"));
+      headLeft.appendChild(mcGripHandle("mc-q-drag", _("Drag to reorder the question")));
 
       const qNum = document.createElement("span");
       qNum.className = "mc-q-num text-sm font-semibold text-gray-500";
-      qNum.textContent = "Frage " + (qi + 1);
+      qNum.textContent = _("Question {n}", { n: qi + 1 });
       headLeft.appendChild(qNum);
       head.appendChild(headLeft);
 
@@ -381,7 +376,7 @@
         mcAv();
       });
       multiLbl.appendChild(multi);
-      multiLbl.appendChild(document.createTextNode("mehrere Antworten möglich"));
+      multiLbl.appendChild(document.createTextNode(_("multiple answers possible")));
 
       const ptsWrap = document.createElement("span");
       ptsWrap.className = "flex items-center gap-1 text-xs text-gray-600";
@@ -391,7 +386,7 @@
       pts.step = "1";
       pts.className = "mc-q-points w-16 border border-gray-300 rounded-lg px-2 py-1 text-sm text-right";
       pts.value = q.points != null ? q.points : 0;
-      pts.title = "Punkte für diese Frage";
+      pts.title = _("Points for this question");
       pts.addEventListener("input", () => {
         q.points = parseInt(pts.value, 10) || 0;
         mcSyncTotal();
@@ -403,7 +398,7 @@
       const rmQ = document.createElement("button");
       rmQ.type = "button";
       rmQ.className = "text-gray-400 hover:text-red-600 transition text-sm";
-      rmQ.title = "Frage entfernen";
+      rmQ.title = _("Remove question");
       rmQ.textContent = "✕";
       rmQ.addEventListener("click", () => {
         mcState.questions.splice(mcState.questions.indexOf(q), 1);  // objektbasiert, DnD-sicher
@@ -426,7 +421,7 @@
         const qta = document.createElement("textarea");
         qta.rows = 2;
         qta.className = "mc-q-text w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500";
-        qta.placeholder = "Fragetext (Markdown/LaTeX möglich)";
+        qta.placeholder = _("Question text (Markdown/LaTeX possible)");
         qta.value = q.question || "";
         qta.addEventListener("input", () => { q.question = qta.value; mcAv(); });
         card.appendChild(qta);
@@ -434,14 +429,14 @@
 
       const opts = document.createElement("div");
       opts.className = "mc-options space-y-2 mt-3 pl-1";
-      q.options.forEach((_, oi) => opts.appendChild(mcRenderOption(qi, oi)));
+      q.options.forEach((_o, oi) => opts.appendChild(mcRenderOption(qi, oi)));
 
       const addOpt = document.createElement("button");
       addOpt.type = "button";
       addOpt.className = "mc-opt-add mt-2 text-xs text-blue-600 hover:text-blue-800 font-medium";
-      addOpt.textContent = "+ Antwortoption";
+      addOpt.textContent = "+ " + _("Answer option");
       addOpt.addEventListener("click", () => {
-        if (q.options.length >= 8) { showToast("Maximal 8 Antwortoptionen.", "warning"); return; }
+        if (q.options.length >= 8) { showToast(_("At most 8 answer options."), "warning"); return; }
         q.options.push({ text: "", correct: false, feedback: "", feedback_wrong: "" });
         mcRender();
         mcAv();
@@ -483,7 +478,7 @@
         // Frage-Nummerierung nach dem Drop aktualisieren
         Array.from(mcListEl.children).forEach((el, i) => {
           const n = el.querySelector(".mc-q-num");
-          if (n) n.textContent = "Frage " + (i + 1);
+          if (n) n.textContent = _("Question {n}", { n: i + 1 });
         });
         mcAv();
       },
@@ -569,7 +564,7 @@
   window._mcAiApply = function (mc_data) {
     if (!mc_data || !Array.isArray(mc_data.questions)) return [];
     window._mcApplyEnv({ mc_data: mc_data });
-    return ["Fragen + Antworten + Feedback"];
+    return [_("Questions + answers + feedback")];
   };
 
   // Init: vorhandene Daten rendern (neue Aufgabe = leere Liste)

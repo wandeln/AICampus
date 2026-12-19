@@ -103,11 +103,11 @@
     const boardBtn = document.createElement("button");
     boardBtn.type = "button";
     boardBtn.className = "slive-btn slive-board-btn";   // Studierende: links unten, über dem Stift-Button
-    boardBtn.title = "Whiteboard anzeigen";
+    boardBtn.title = _("Show whiteboard");
     boardBtn.innerHTML = BOARD;
     const select = document.createElement("select");
     select.className = "slive-select";
-    select.title = "Einem Dozenten folgen";
+    select.title = _("Follow a lecturer");
 
     if (!tutor) {
       boardBtn.addEventListener("click", () => {
@@ -143,7 +143,7 @@
       // Seiten-Leiste: identisches Markup + CSS wie beim Tutor (chalkboard/style.css, .boardhandle)
       const wbNav = document.createElement("div");
       wbNav.className = "boardhandle";
-      wbNav.innerHTML = '<ul><li><a href="#" title="Vorherige Seite">&#8593;</a></li><li class="boardnum" title="Whiteboard-Seite">1</li><li><a href="#" title="Nächste Seite">&#8595;</a></li></ul>';
+      wbNav.innerHTML = '<ul><li><a href="#" title="' + _("Previous page") + '">&#8593;</a></li><li class="boardnum" title="' + _("Whiteboard page") + '">1</li><li><a href="#" title="' + _("Next page") + '">&#8595;</a></li></ul>';
       const [up, down] = wbNav.querySelectorAll("a");
       up.addEventListener("click", (e) => { e.preventDefault(); stepBoard(-1); });
       down.addEventListener("click", (e) => { e.preventDefault(); stepBoard(1); });
@@ -314,7 +314,7 @@
         if (penBtn) {   // Stift-Button links unten: Notizen an/aus (nur bei freigegebenen Notizen sichtbar)
           penBtn.style.display = L.shared ? "" : "none";
           penBtn.classList.toggle("slive-off", !visible);
-          penBtn.title = visible ? "Notizen des Dozenten ausblenden (Taste C)" : "Notizen des Dozenten einblenden (Taste C)";
+          penBtn.title = visible ? _("Hide the lecturer's notes (key C)") : _("Show the lecturer's notes (key C)");
         }
       }
       // Folgen-Dropdown: eine Zeile je live verfolgbarem Dozenten (außer mir)
@@ -322,12 +322,14 @@
       const show = others.length > 0 || followUid != null;
       select.style.display = show ? "" : "none";
       select.innerHTML = "";
-      const none = new Option("Niemandem folgen", "");
+      const none = new Option(_("Follow nobody"), "");
       select.add(none);
       for (const e of others) {
         const hv = L.hvFor(e.slide);
-        const n = hv ? ` (Folie ${hv.h + 1}${hv.v ? "." + (hv.v + 1) : ""})` : "";
-        select.add(new Option("Folgen: " + e.name + n, String(e.uid)));
+        const label = hv
+          ? _("Follow: {name} (slide {n})", { name: e.name, n: `${hv.h + 1}${hv.v ? "." + (hv.v + 1) : ""}` })
+          : _("Follow: {name}", { name: e.name });
+        select.add(new Option(label, String(e.uid)));
       }
       select.value = followUid != null && others.some((e) => e.uid === followUid) ? String(followUid) : "";
     }
@@ -358,7 +360,7 @@
     function goToFollowed() {
       if (followUid == null) return;
       const e = L.presence.find((x) => x.uid === followUid);
-      if (!e) { followUid = null; console.info("[follow] beendet: Dozent nicht mehr live"); toast("Der Dozent ist nicht mehr live verfolgbar – Folgen beendet."); refreshUi(); return; }
+      if (!e) { followUid = null; console.info("[follow] beendet: Dozent nicht mehr live"); toast(_("The lecturer can no longer be followed live – following ended.")); refreshUi(); return; }
       const hv = L.hvFor(e.slide);
       if (!hv) return;
       const cur = reveal.getIndices();
@@ -513,7 +515,7 @@
       guestAutoFollowed = true;
       const first = others.reduce((a, b) => ((b.since || 0) < (a.since || 0) ? b : a));
       followUid = first.uid;
-      toast("Du folgst " + first.name);
+      toast(_("You are following {name}", { name: first.name }));
     }
     const onPresence = () => { autoFollow(); refreshUi(); goToFollowed(); render(); };
     on("presence", onPresence);

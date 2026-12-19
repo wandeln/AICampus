@@ -106,7 +106,7 @@
       const px = ink.getContext("2d").getImageData(0, 0, ink.width, ink.height).data;
       if (!px.some((v, i) => i % 4 === 3 && v)) continue;
       const label = document.createElement("div");
-      label.textContent = "Whiteboard – Seite " + (r.f + 1);
+      label.textContent = _("Whiteboard – page {n}", { n: r.f + 1 });
       label.style.cssText = `position:absolute;right:14px;bottom:10px;font:14px sans-serif;color:${white ? "#888" : "#bbb"}`;
       bg.append(grid, ink, label);
       page.appendChild(bg);
@@ -125,9 +125,9 @@
     box.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:sans-serif";
     const card = document.createElement("div");
     card.style.cssText = "background:#fff;color:#111;border-radius:12px;padding:20px 24px;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.4)";
-    card.innerHTML = '<div style="font-weight:600;font-size:17px;margin-bottom:8px">Notizen mit exportieren?</div>'
-      + '<div style="font-size:14px;color:#444;margin-bottom:16px">Dieses Deck enthält Notizen'
-      + (info.board ? ' (Whiteboard-Seiten werden hinten angehängt)' : '') + '.</div>';
+    card.innerHTML = '<div style="font-weight:600;font-size:17px;margin-bottom:8px">' + _("Export notes too?") + '</div>'
+      + '<div style="font-size:14px;color:#444;margin-bottom:16px">'
+      + (info.board ? _("This deck contains notes (whiteboard pages are appended at the end).") : _("This deck contains notes.")) + '</div>';
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:8px;justify-content:flex-end";
     const btn = (txt, primary, fn) => {
@@ -140,9 +140,9 @@
       return b;
     };
     row.append(
-      btn("Abbrechen", false, () => {}),
-      btn("Ohne Notizen", false, () => open(url)),
-      btn("Mit Notizen", true, () => open(url + (url.includes("?") ? "&" : "?") + "withnotes=1")),
+      btn(_("Cancel"), false, () => {}),
+      btn(_("Without notes"), false, () => open(url)),
+      btn(_("With notes"), true, () => open(url + (url.includes("?") ? "&" : "?") + "withnotes=1")),
     );
     card.appendChild(row);
     box.appendChild(card);

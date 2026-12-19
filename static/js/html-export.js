@@ -84,7 +84,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ html, filename: opts.filename, files: opts.files || {} }),
     });
-    if (!r.ok) throw new Error("Export fehlgeschlagen (" + r.status + ")");
+    if (!r.ok) throw new Error(_("Export failed ({status})", { status: r.status }));
     const blob = await r.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

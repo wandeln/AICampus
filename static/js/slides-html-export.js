@@ -24,7 +24,7 @@
     if (retry) {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = "Erneut herunterladen";
+      b.textContent = _("Download again");
       b.style.cssText = "background:#fff;color:#1e40af;border:0;border-radius:6px;padding:3px 10px;font-weight:600;cursor:pointer";
       b.addEventListener("click", retry);
       status.appendChild(b);
@@ -79,7 +79,7 @@
       bg.appendChild(toImg((cv) => N.drawGrid(cv, W, H, window.aicampusLiveViewer.GRIDS[white ? "whiteboard" : "chalkboard"]), W, H));
       bg.appendChild(toImg((cv) => N.paint(cv, r.events, 1, white, W, H), W, H));
       const label = document.createElement("div");
-      label.textContent = "Whiteboard – Seite " + (r.f + 1);
+      label.textContent = _("Whiteboard – page {n}", { n: r.f + 1 });
       label.style.cssText = `position:absolute;right:14px;bottom:10px;font:14px sans-serif;color:${white ? "#888" : "#bbb"}`;
       bg.appendChild(label);
       sec.appendChild(bg);
@@ -125,11 +125,11 @@
   }
 
   async function run(o) {
-    showStatus("HTML-Export: Applets werden geladen …");
+    showStatus(_("HTML export: loading applets …"));
     await waitAppletHeights();
     await new Promise((r) => setTimeout(r, 600));
     try { fitSlides(o.slidesEl, o.slideW, o.slideH); } catch (e) { /* Fit ist optional */ }
-    showStatus("HTML-Export: ZIP wird erstellt …");
+    showStatus(_("HTML export: creating ZIP …"));
     try {
       await window.aicampusHtmlExport({
         courseId: o.courseId,
@@ -142,9 +142,9 @@
         wrap: (html) => `<main class="flex-1"><div class="present-shell" id="present-shell"><div class="${o.revealClass}" id="reveal-root">${html}</div></div></main>`,
         body: bodyScripts(o),
       });
-      showStatus("✓ HTML-Export heruntergeladen", () => run(o));
+      showStatus("✓ " + _("HTML export downloaded"), () => run(o));
     } catch (e) {
-      showStatus("Fehler: " + (e && e.message ? e.message : e), () => run(o));
+      showStatus(_("Error: {msg}", { msg: e && e.message ? e.message : e }), () => run(o));
     }
   }
 

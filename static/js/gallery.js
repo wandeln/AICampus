@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   const PAGE_SIZE = 30;
-  const TYPE_LABEL = { applet: "Applet", image: "Bild", video: "Video" };
+  const TYPE_LABEL = { applet: _("Applet"), image: _("Image"), video: _("Video") };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (msg, type) => (window.showToast ? window.showToast(msg, type) : alert(msg));
@@ -21,7 +21,7 @@
       headers: opts.body ? { "Content-Type": "application/json" } : undefined,
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || `Fehler (HTTP ${res.status})`);
+    if (!res.ok) throw new Error(data.detail || _("Error (HTTP {status})", { status: res.status }));
     return data;
   }
 
@@ -114,23 +114,23 @@
     const snippet = data.snippet;
     m.box.innerHTML = `
       <div class="p-6 space-y-4">
-        <h2 class="text-xl font-bold text-gray-800">✅ Übernommen</h2>
-        <p class="text-sm text-gray-600">${esc(data.message)} Kurs: <strong>${esc(course.name)}</strong></p>
+        <h2 class="text-xl font-bold text-gray-800">✅ ${_("Imported")}</h2>
+        <p class="text-sm text-gray-600">${esc(data.message)} ${_("Course:")} <strong>${esc(course.name)}</strong></p>
         <div>
-          <div class="text-xs text-gray-500 mb-1">Einbinden in Skript, Folien oder Aufgaben per Markdown-Snippet:</div>
+          <div class="text-xs text-gray-500 mb-1">${_("Embed in lecture notes, slides or tasks via Markdown snippet:")}</div>
           <div class="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5">
             <code class="text-xs flex-1 overflow-hidden text-ellipsis whitespace-nowrap">${esc(snippet)}</code>
-            <button type="button" data-copy class="text-xs text-blue-600 hover:underline shrink-0">Kopieren</button>
+            <button type="button" data-copy class="text-xs text-blue-600 hover:underline shrink-0">${_("Copy")}</button>
           </div>
         </div>
         <div class="flex justify-end gap-3">
-          ${course.role === "PROF" ? `<a href="/courses/${course.id}/media" class="px-4 py-2 text-sm text-blue-700 hover:underline">Zur Medienbibliothek</a>` : ""}
-          <button type="button" data-close class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 font-semibold">Fertig</button>
+          ${course.role === "PROF" ? `<a href="/courses/${course.id}/media" class="px-4 py-2 text-sm text-blue-700 hover:underline">${_("To the media library")}</a>` : ""}
+          <button type="button" data-close class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 font-semibold">${_("Done")}</button>
         </div>
       </div>`;
     m.box.querySelector("[data-copy]").onclick = () => navigator.clipboard.writeText(snippet)
-      .then(() => toast("Markdown-Snippet kopiert.", "success"))
-      .catch(() => toast("Kopieren fehlgeschlagen.", "error"));
+      .then(() => toast(_("Markdown snippet copied."), "success"))
+      .catch(() => toast(_("Copy failed."), "error"));
     m.box.querySelector("[data-close]").onclick = m.close;
   }
 
@@ -139,20 +139,20 @@
     let courses;
     try { courses = await targets(); } catch (e) { toast(e.message, "error"); return; }
     if (!courses.length) {
-      toast("Du bist in keinem Kurs Prof oder Tutor – Übernehmen ist nicht möglich.", "error");
+      toast(_("You are not a lecturer or tutor in any course – importing is not possible."), "error");
       return;
     }
     const last = parseInt(localStorage.getItem("galleryLastCourse") || "0", 10);
     const m = modal(`
       <div class="p-6 space-y-4">
-        <h2 class="text-xl font-bold text-gray-800">In Kurs übernehmen</h2>
-        <p class="text-sm text-gray-600">„${esc(item.title)}“ wird als Kopie in die Medienbibliothek des Kurses übernommen.</p>
+        <h2 class="text-xl font-bold text-gray-800">${_("Import into course")}</h2>
+        <p class="text-sm text-gray-600">${_("„{title}“ will be imported as a copy into the course's media library.", { title: esc(item.title) })}</p>
         <select data-course class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
           ${courses.map((c) => `<option value="${c.id}" ${c.id === last ? "selected" : ""}>${esc(c.name)}${c.short_info ? " (" + esc(c.short_info) + ")" : ""}</option>`).join("")}
         </select>
         <div class="flex justify-end gap-3">
-          <button type="button" data-cancel class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Abbrechen</button>
-          <button type="button" data-ok class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 font-semibold disabled:opacity-50">Übernehmen</button>
+          <button type="button" data-cancel class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">${_("Cancel")}</button>
+          <button type="button" data-ok class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 font-semibold disabled:opacity-50">${_("Import")}</button>
         </div>
       </div>`);
     m.box.querySelector("[data-cancel]").onclick = m.close;
@@ -176,19 +176,19 @@
   function editItem(item, onSaved) {
     const m = modal(`
       <div class="p-6 space-y-4">
-        <h2 class="text-xl font-bold text-gray-800">Gallery-Eintrag bearbeiten</h2>
+        <h2 class="text-xl font-bold text-gray-800">${_("Edit gallery entry")}</h2>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Titel</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">${_("Title")}</label>
           <input data-title type="text" maxlength="300" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Beschreibung</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">${_("Description")}</label>
           <textarea data-desc rows="5" maxlength="2000" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
         </div>
-        <p class="text-xs text-gray-500">Die Datei selbst aktualisierst du über „In Gallery teilen“ beim Original-Medium in deinem Kurs.</p>
+        <p class="text-xs text-gray-500">${_("You update the file itself via „Share in gallery“ on the original medium in your course.")}</p>
         <div class="flex justify-end gap-3">
-          <button type="button" data-cancel class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Abbrechen</button>
-          <button type="button" data-ok class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 font-semibold">Speichern</button>
+          <button type="button" data-cancel class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">${_("Cancel")}</button>
+          <button type="button" data-ok class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 font-semibold">${_("Save")}</button>
         </div>
       </div>`);
     m.box.querySelector("[data-title]").value = item.title;
@@ -204,7 +204,7 @@
           }),
         });
         m.close();
-        toast("Gespeichert.", "success");
+        toast(_("Saved."), "success");
         onSaved(data.item);
       } catch (e) { toast(e.message, "error"); }
     };
@@ -218,20 +218,20 @@
            in die zweite Zeile; dann nehmen Suche und Dropdown-Gruppe je die volle Breite
            (grow-[999]: in einer Zeile bekommt fast nur die Suche den freien Platz) -->
       <div class="flex flex-wrap items-center gap-2 mb-4">
-        <input type="search" data-q placeholder="Suche (Titel, Beschreibung, Kurs, Person)…"
+        <input type="search" data-q placeholder="${_("Search (title, description, course, person)…")}"
                class="grow-[999] basis-64 min-w-0 text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
         <div class="grow flex gap-2">
           <select data-type class="flex-1 text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-            <option value="">Alle Typen</option><option value="applet">Applets</option>
-            <option value="image">Bilder</option><option value="video">Videos</option>
+            <option value="">${_("All types")}</option><option value="applet">${_("Applets")}</option>
+            <option value="image">${_("Images")}</option><option value="video">${_("Videos")}</option>
           </select>
           <select data-sort class="flex-1 text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-            <option value="popular">Beliebt</option><option value="imports">Meist übernommen</option>
-            <option value="newest">Neueste</option><option value="updated">Zuletzt aktualisiert</option>
+            <option value="popular">${_("Popular")}</option><option value="imports">${_("Most imported")}</option>
+            <option value="newest">${_("Newest")}</option><option value="updated">${_("Recently updated")}</option>
           </select>
         </div>
       </div>
-      <p class="text-xs text-gray-500 mb-4">Medien, die Lehrende unter CC0 teilen. Teilen kannst du als Prof in der Medienbibliothek deines Kurses.</p>
+      <p class="text-xs text-gray-500 mb-4">${_("Media shared by lecturers under CC0. As a lecturer, you can share in your course's media library.")}</p>
       <div data-grid class="sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-4"></div>
       <div data-sentinel class="flex items-center justify-center py-3 min-h-8"><span data-status class="text-xs text-gray-400"></span></div>`;
     const $ = (s) => root.querySelector(s);
@@ -239,7 +239,7 @@
     let items = [], hasMore = true, seq = 0, loading = false;
 
     async function load(reset) {
-      if (reset) { items = []; hasMore = true; seq++; loading = false; grid.innerHTML = ""; status.textContent = "Wird geladen…"; }
+      if (reset) { items = []; hasMore = true; seq++; loading = false; grid.innerHTML = ""; status.textContent = _("Loading…"); }
       if (loading || !hasMore) return;
       loading = true;
       const my = seq;
@@ -254,10 +254,10 @@
         items.push(...fresh);
         hasMore = data.has_more;
         status.textContent = items.length
-          ? (hasMore ? "" : `${data.total} Medien`)
+          ? (hasMore ? "" : _("{n} media", { n: data.total }))
           : ($("[data-q]").value.trim() || $("[data-type]").value
-            ? "Keine Treffer."
-            : "Noch nichts in der Gallery. Teile das erste Medium aus der Medienbibliothek deines Kurses!");
+            ? _("No results.")
+            : _("Nothing in the gallery yet. Share the first medium from your course's media library!"));
       } catch (e) {
         if (my === seq) status.textContent = e.message;
       } finally {
@@ -275,12 +275,12 @@
 
     function cardHtml(item) {
       const meta = [
-        creditsText(item) && `von ${esc(creditsText(item))}`,
-        item.source_course && `aus „${esc(item.source_course.name)}“`,
-        item.parent && `Variante von „${esc(item.parent.title)}“`,
+        creditsText(item) && _("by {names}", { names: esc(creditsText(item)) }),
+        item.source_course && _("from „{course}“", { course: esc(item.source_course.name) }),
+        item.parent && _("Variant of „{title}“", { title: esc(item.parent.title) }),
       ].filter(Boolean).map((t) => `<div class="truncate">${t}</div>`).join("");
       return `
-        <div data-open class="relative cursor-pointer" title="Öffnen (live bedienbar)">
+        <div data-open class="relative cursor-pointer" title="${_("Open (live interactive)")}">
           ${preview(item, false)}
           <span class="absolute top-2 left-2 text-[10px] font-semibold bg-white/90 border border-gray-200 rounded px-1.5 py-0.5 text-gray-600">${TYPE_LABEL[item.media_type] || ""}</span>
         </div>
@@ -296,14 +296,14 @@
 
     function actionsHtml(item) {
       return `
-        <button type="button" data-like title="${item.liked ? "Daumen zurücknehmen" : "Daumen hoch"}"
+        <button type="button" data-like title="${item.liked ? _("Take back thumbs-up") : _("Thumbs up")}"
                 class="whitespace-nowrap shrink-0 text-xs border rounded-lg px-2 py-1.5 transition ${item.liked ? "border-blue-300 bg-blue-50 text-blue-700" : "border-gray-300 text-gray-600 hover:bg-gray-50"}">👍 ${item.like_count}</button>
-        <span class="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-xs text-gray-500" title="In so vielen Kursen übernommen">📥 ${item.import_count}</span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap shrink-0 text-xs text-gray-500" title="${_("Imported in this many courses")}">📥 ${item.import_count}</span>
         <span class="flex-1"></span>
         ${item.can_manage ? `
-          <button type="button" data-edit title="Titel/Beschreibung bearbeiten" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-50">✏️</button>
-          <button type="button" data-withdraw title="Aus der Gallery entfernen" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50">${window.AICAMPUS_ICONS.trash}</button>` : ""}
-        <button type="button" data-import class="whitespace-nowrap shrink-0 text-xs bg-blue-600 text-white rounded-lg px-3 py-1.5 hover:bg-blue-700 font-semibold gal-import">Übernehmen</button>`;
+          <button type="button" data-edit title="${_("Edit title/description")}" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-500 hover:bg-gray-50">✏️</button>
+          <button type="button" data-withdraw title="${_("Remove from the gallery")}" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50">${window.AICAMPUS_ICONS.trash}</button>` : ""}
+        <button type="button" data-import class="whitespace-nowrap shrink-0 text-xs bg-blue-600 text-white rounded-lg px-3 py-1.5 hover:bg-blue-700 font-semibold gal-import">${_("Import")}</button>`;
     }
 
     // Eintrag lokal aktualisieren (Karte + ggf. offener Viewer)
@@ -334,7 +334,7 @@
       }
       if (action === "edit") return editItem(item, replaceItem);
       if (action === "withdraw") {
-        if (!confirm(`„${item.title}“ aus der Gallery entfernen?\nBereits übernommene Kopien in Kursen bleiben erhalten.`)) return;
+        if (!confirm(_("Remove „{title}“ from the gallery?\nCopies already imported into courses are kept.", { title: item.title }))) return;
         try {
           toast((await api(`/api/gallery/items/${item.id}`, { method: "DELETE" })).message, "success");
           items = items.filter((x) => x.id !== item.id);
@@ -378,29 +378,29 @@
         const item = items[viewer.idx];
         viewer.item = item;
         const meta = [
-          creditsText(item, 20) && `<div><span class="text-gray-400">Autor:innen:</span> ${esc(creditsText(item, 20))}</div>`,
-          item.source_course && `<div><span class="text-gray-400">Aus dem Kurs:</span> ${esc(item.source_course.name)}</div>`,
-          item.parent && `<div><span class="text-gray-400">Variante von:</span> ${esc(item.parent.title)}</div>`,
-          `<div><span class="text-gray-400">Version:</span> ${item.version}</div>`,
+          creditsText(item, 20) && `<div><span class="text-gray-400">${_("Authors:")}</span> ${esc(creditsText(item, 20))}</div>`,
+          item.source_course && `<div><span class="text-gray-400">${_("From the course:")}</span> ${esc(item.source_course.name)}</div>`,
+          item.parent && `<div><span class="text-gray-400">${_("Variant of:")}</span> ${esc(item.parent.title)}</div>`,
+          `<div><span class="text-gray-400">${_("Version:")}</span> ${item.version}</div>`,
         ].filter(Boolean).join("");
         v.innerHTML = `
           <div class="flex items-center gap-2 px-5 py-3 border-b border-gray-200">
             <h2 data-vtitle class="font-bold text-gray-800 flex-1 truncate">${esc(item.title)}</h2>
             <span class="text-xs text-gray-400">${viewer.idx + 1} / ${items.length}${hasMore ? "+" : ""}</span>
-            <button type="button" data-close class="text-gray-400 hover:text-gray-700 text-xl px-2" title="Schließen (Esc)">✕</button>
+            <button type="button" data-close class="text-gray-400 hover:text-gray-700 text-xl px-2" title="${_("Close (Esc)")}">✕</button>
           </div>
           <div class="relative flex-1 min-h-0 flex items-stretch">
-            <button type="button" data-prev class="${NAV_BTN} left-2" title="Vorheriges (←)" aria-label="Vorheriges" ${viewer.idx === 0 ? "disabled" : ""}>${chevron("Left")}</button>
+            <button type="button" data-prev class="${NAV_BTN} left-2" title="${_("Previous (←)")}" aria-label="${_("Previous")}" ${viewer.idx === 0 ? "disabled" : ""}>${chevron("Left")}</button>
             <div class="gal-scroll flex-1 min-w-0 overflow-y-auto p-4 sm:px-0 flex flex-col lg:flex-row gap-5">
               <div class="flex-1 min-w-0 flex items-center justify-center">${preview(item, true)}</div>
               <div class="lg:w-72 shrink-0 lg:my-auto space-y-3 text-sm">
                 <p data-vdesc class="text-gray-700 whitespace-pre-line">${esc(item.description)}</p>
                 <div class="text-xs text-gray-600 space-y-1">${meta}</div>
                 <div data-vactions class="gal-actions flex flex-wrap items-center gap-2 pt-2">${actionsHtml(item)}</div>
-                <p class="text-[11px] text-gray-400">Lizenz: CC0 – frei nutzbar und veränderbar.</p>
+                <p class="text-[11px] text-gray-400">${_("License: CC0 – free to use and modify.")}</p>
               </div>
             </div>
-            <button type="button" data-next class="${NAV_BTN} right-2" title="Nächstes (→)" aria-label="Nächstes" ${viewer.idx >= items.length - 1 && !hasMore ? "disabled" : ""}>${chevron("Right")}</button>
+            <button type="button" data-next class="${NAV_BTN} right-2" title="${_("Next (→)")}" aria-label="${_("Next")}" ${viewer.idx >= items.length - 1 && !hasMore ? "disabled" : ""}>${chevron("Right")}</button>
           </div>`;
       }
 
@@ -441,8 +441,8 @@
     try { navigator.sendBeacon("/api/analytics/home-tab?tab=gallery"); } catch (e) { /* unkritisch */ }
     const m = modal(`
       <div class="flex items-center px-5 py-3 border-b border-gray-200 sticky top-0 bg-white z-10">
-        <h2 class="font-bold text-gray-800 flex-1">🖼️ Gallery durchstöbern</h2>
-        <button type="button" data-close class="text-gray-400 hover:text-gray-700 text-xl px-2" title="Schließen (Esc)">✕</button>
+        <h2 class="font-bold text-gray-800 flex-1">🖼️ ${_("Browse gallery")}</h2>
+        <button type="button" data-close class="text-gray-400 hover:text-gray-700 text-xl px-2" title="${_("Close (Esc)")}">✕</button>
       </div>
       <div data-body class="px-4 py-5 sm:p-5"></div>`, { wide: true });
     m.box.querySelector("[data-close]").onclick = m.close;
@@ -456,36 +456,37 @@
     catch (e) { toast(e.message, "error"); return; }
     const item = st.item;
     const blocked = st.duplicate_of
-      ? `Dieses Medium ist bereits in der Gallery: „${esc(st.duplicate_of.title)}“${st.duplicate_of.owner ? " (geteilt von " + esc(st.duplicate_of.owner.name) + ")" : ""}.`
-      : (item && !item.can_manage ? `Bereits geteilt von ${esc(item.owner?.name || "jemand anderem")}. Nur diese Person (oder ein Admin) kann den Eintrag aktualisieren.` : "");
+      ? (st.duplicate_of.owner
+        ? _("This medium is already in the gallery: „{title}“ (shared by {name}).", { title: esc(st.duplicate_of.title), name: esc(st.duplicate_of.owner.name) })
+        : _("This medium is already in the gallery: „{title}“.", { title: esc(st.duplicate_of.title) }))
+      : (item && !item.can_manage ? _("Already shared by {name}. Only this person (or an admin) can update the entry.", { name: esc(item.owner?.name || _("someone else")) }) : "");
     const isUpdate = item && item.can_manage;
     const m = modal(`
       <div class="p-6 space-y-4">
-        <h2 class="text-xl font-bold text-gray-800">${isUpdate ? `Gallery-Eintrag aktualisieren (v${item.version})` : "In Gallery teilen"}</h2>
+        <h2 class="text-xl font-bold text-gray-800">${isUpdate ? _("Update gallery entry (v{version})", { version: item.version }) : _("Share in gallery")}</h2>
         <div class="rounded-lg border border-gray-200 overflow-hidden">${preview(st.media, false)}</div>
         ${blocked ? `<div class="text-sm bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg p-3">${blocked}</div>` : ""}
-        ${isUpdate && st.unchanged ? `<p class="text-xs text-gray-500">Die Datei ist unverändert – es werden nur Titel und Beschreibung aktualisiert.</p>` : ""}
-        ${isUpdate && !st.unchanged ? `<p class="text-xs text-gray-500">Die Gallery bekommt den aktuellen Stand dieses Mediums (neue Version). Bereits übernommene Kopien in anderen Kursen bleiben unverändert.</p>` : ""}
-        ${st.parent && !item ? `<p class="text-xs text-gray-500">Variante von „${esc(st.parent.title)}“ – die Autor:innen der Vorlage werden mitgenannt.</p>` : ""}
+        ${isUpdate && st.unchanged ? `<p class="text-xs text-gray-500">${_("The file is unchanged – only title and description will be updated.")}</p>` : ""}
+        ${isUpdate && !st.unchanged ? `<p class="text-xs text-gray-500">${_("The gallery receives the current state of this medium (new version). Copies already imported into other courses remain unchanged.")}</p>` : ""}
+        ${st.parent && !item ? `<p class="text-xs text-gray-500">${_("Variant of „{title}“ – the authors of the original are credited as well.", { title: esc(st.parent.title) })}</p>` : ""}
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Titel</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">${_("Title")}</label>
           <input data-title type="text" maxlength="300" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Beschreibung <span class="font-normal text-gray-400">– gute Beschreibung = gute Auffindbarkeit</span></label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">${_("Description")} <span class="font-normal text-gray-400">${_("– good description = good discoverability")}</span></label>
           <textarea data-desc rows="5" maxlength="2000" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
-          <button type="button" data-gen class="mt-1 text-xs text-purple-700 border border-purple-200 bg-purple-50 hover:bg-purple-100 rounded-lg px-2 py-1 font-semibold disabled:opacity-50">🤖 Titel &amp; Beschreibung generieren</button>
+          <button type="button" data-gen class="mt-1 text-xs text-purple-700 border border-purple-200 bg-purple-50 hover:bg-purple-100 rounded-lg px-2 py-1 font-semibold disabled:opacity-50">🤖 ${_("Generate title & description")}</button>
         </div>
-        <div class="text-xs text-gray-600"><span class="text-gray-400">Genannt werden:</span> ${esc((st.credits || []).map((c) => c.name).join(", "))}</div>
+        <div class="text-xs text-gray-600"><span class="text-gray-400">${_("Credited:")}</span> ${esc((st.credits || []).map((c) => c.name).join(", "))}</div>
         <label class="flex items-start gap-2 text-xs text-gray-700">
           <input data-cc0 type="checkbox" class="mt-0.5">
-          <span>Ich stelle dieses Medium unter <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de" target="_blank" rel="noopener" class="text-blue-600 hover:underline">CC0 1.0</a>
-          allen Lehrenden zur Verfügung: Es darf ohne Einschränkung genutzt, verändert und weitergegeben werden.
-          Ich versichere, dass dabei keine Rechte Dritter verletzt werden (z.&nbsp;B. Abbildungen aus Lehrbüchern).</span>
+          <span>${_("I make this medium available to all lecturers under {license}: it may be used, modified and shared without restriction.", { license: '<a href="https://creativecommons.org/publicdomain/zero/1.0/deed.de" target="_blank" rel="noopener" class="text-blue-600 hover:underline">CC0 1.0</a>' })}
+          ${_("I confirm that no third-party rights are infringed (e.g. figures from textbooks).")}</span>
         </label>
         <div class="flex justify-end gap-3">
-          <button type="button" data-cancel class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">Abbrechen</button>
-          <button type="button" data-ok class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 font-semibold disabled:opacity-50 disabled:cursor-not-allowed" disabled>${isUpdate ? "Aktualisieren" : "Teilen"}</button>
+          <button type="button" data-cancel class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">${_("Cancel")}</button>
+          <button type="button" data-ok class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 font-semibold disabled:opacity-50 disabled:cursor-not-allowed" disabled>${isUpdate ? _("Update") : _("Share")}</button>
         </div>
       </div>`);
     const $ = (s) => m.box.querySelector(s);
@@ -495,14 +496,14 @@
     $("[data-gen]").onclick = async (e) => {
       const b = e.currentTarget;
       b.disabled = true;
-      b.textContent = "Generiere…";
+      b.textContent = _("Generating…");
       try {
         const d = await api(`/api/courses/${courseId}/media/${mediaId}/generate-metadata`, { method: "POST" });
         $("[data-title]").value = d.media.title;
         $("[data-desc]").value = d.media.llm_description || "";
       } catch (err) { toast(err.message, "error"); }
       b.disabled = false;
-      b.textContent = "🤖 Titel & Beschreibung generieren";
+      b.textContent = "🤖 " + _("Generate title & description");
     };
     // Teilen erst nach CC0-Zustimmung (und nur, wenn nichts blockiert)
     const syncOk = () => { $("[data-ok]").disabled = !!blocked || !$("[data-cc0]").checked; };

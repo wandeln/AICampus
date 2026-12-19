@@ -1,0 +1,257 @@
+<div class="max-w-3xl mx-auto px-4 py-8">
+
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold text-gray-800 flex items-center gap-3">
+      <img src="{{ asset('aicampus_icon.png') }}" alt="" class="h-10 w-10 rounded-lg">
+      Datenschutzerklärung
+    </h1>
+    <p class="text-gray-500 text-sm mt-2">Stand: 09.12.2026 &middot; AICampus &mdash; KI-Plattform für die MINT-Lehre</p>
+  </header>
+
+  <div class="bg-white border border-gray-200 rounded-xl shadow-sm divide-y divide-gray-100">
+
+    <!-- ─── 1. Verantwortlicher ─────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">1. Verantwortliche Stelle</h2>
+      <p class="{{ p }}">
+        Verantwortlich für die Verarbeitung personenbezogener Daten auf dieser Plattform ist die
+        Rheinische Friedrich-Wilhelms-Universität Bonn. Fachlich zuständig und Ansprechpartner:
+      </p>
+      <p class="{{ p }} mt-2">
+        AICampus &middot; Institut für Informatik II, Universität Bonn<br>
+        Kontakt: <a class="{{ a }}" href="mailto:wandeln@cs.uni-bonn.de">wandeln@cs.uni-bonn.de</a>
+      </p>
+      <p class="{{ p }} mt-2">
+        Datenschutzbeauftragte der Universität Bonn:
+        <a class="{{ a }}" href="mailto:datenschutz@uni-bonn.de">datenschutz@uni-bonn.de</a>
+      </p>
+    </section>
+
+    <!-- ─── 2. Grundsätze ───────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">2. Grundsätze</h2>
+      <p class="{{ p }}">
+        AICampus verarbeitet personenbezogene Daten ausschließlich auf eigenen Servern an der
+        Universität Bonn. Es werden <strong>keine</strong> Daten an Cloud-Dienste, Hersteller von KI-Modellen,
+        Werbenetzwerke oder externe Tracking-Dienste übertragen. Alle eingesetzten Bibliotheken
+        (u.&nbsp;a. HTMX, Tailwind, KaTeX, Chart.js, Mermaid) werden von unseren eigenen Servern
+        ausgeliefert. Ausnahmen gibt es nur bei optionalen Funktionen, die Sie selbst aktivieren
+        (Ziff. 8).
+      </p>
+    </section>
+
+    <!-- ─── 3. Registrierung & Anmeldung ────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">3. Registrierung und Anmeldung</h2>
+      <p class="{{ p }}">
+        Die Anmeldung erfolgt mit einem AICampus-Konto, dem Informatik-Konto (LDAP) oder der
+        Uni-ID (Shibboleth). Gespeichert werden:
+      </p>
+      <ul class="{{ ul }}">
+        <li>Username, Vor- und Nachname, E-Mail-Adresse</li>
+        <li>bei AICampus-Konten: Passwort ausschließlich als nicht umkehrbarer, gesalzener Hash</li>
+        <li>bei Anmeldung per LDAP bzw. Uni-ID: die technische Kennung des Kontos sowie die vom
+            Identity-Provider übermittelten Angaben (Name, E-Mail, Uni-ID, ggf. Status wie
+            „Studierende:r“ oder „Beschäftigte:r“)</li>
+        <li>Rolle sowie Kurs-Mitgliedschaften inkl. Kurs-Rolle</li>
+        <li>freiwillig: Profilbild und Steckbrief</li>
+      </ul>
+      <p class="{{ p }} mt-2">
+        Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO i.&nbsp;V.&nbsp;m. § 3 Hochschulgesetz NRW
+        (Durchführung der Lehre).
+      </p>
+    </section>
+
+    <!-- ─── 4. Kursbetrieb ──────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">4. Teilnahme an Kursen</h2>
+      <p class="{{ p }}">
+        Im Rahmen der Kursnutzung werden die für den Lehrbetrieb erforderlichen Daten verarbeitet,
+        insbesondere: eingereichte Lösungen und Entwürfe, Bewertungen und Feedback, Forum-Beiträge,
+        Fragen und Notizen zum Skript, Direktnachrichten, genutzte Hinweise, Code in
+        Programmierumgebungen sowie hochgeladene Dateien. Rechtsgrundlage: Art. 6 Abs. 1 lit. e
+        DSGVO i.&nbsp;V.&nbsp;m. § 3 Hochschulgesetz NRW.
+      </p>
+      <p class="{{ p }} mt-2">
+        Zugriff auf Abgaben und Bewertungen haben die Lehrenden und Tutor:innen des jeweiligen
+        Kurses sowie Plattform-Admins &mdash; auch nach Kursende, für Rückfragen und
+        Prüfungsangelegenheiten. Inhalte von Direktnachrichten sind nur für die Beteiligten sichtbar.
+      </p>
+      <p class="{{ p }} mt-2">
+        <strong>KI-Bewertungen</strong> von Abgaben sind Vorschläge. Tutor:innen können sie prüfen
+        und korrigieren, und Sie können jede KI-Bewertung durch die Tutor:innen Ihres Kurses
+        überprüfen lassen. Übungspunkte können zur Klausurzulassung beitragen; über die Zulassung
+        entscheidet das Lehrpersonal, Grenzfälle werden manuell geprüft. Eine ausschließlich
+        automatisierte Entscheidung im Sinne von Art. 22 DSGVO findet nicht statt.
+      </p>
+    </section>
+
+    <!-- ─── 5. Nutzungstracking ─────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">5. Nutzungsstatistik</h2>
+      <p class="{{ p }}">
+        Zur Qualitätssicherung und Weiterentwicklung der Lehre protokolliert die Plattform
+        serverseitig, welche Seiten von welchem Konto geöffnet werden:
+      </p>
+      <ul class="{{ ul }}">
+        <li>Ihre Nutzer-ID (keine IP-Adresse, kein Browser, kein Gerät)</li>
+        <li>die aufgerufene Seite bzw. das offene Kursmodul</li>
+        <li>ein Zeitstempel</li>
+      </ul>
+      <p class="{{ p }} mt-2">
+        Nutzen Sie die Umwandlung handschriftlicher Formeln in LaTeX, werden zusätzlich
+        Metadaten protokolliert (Kurs, Aufgabe, Zeitpunkt, Art der Eingabe, Erfolg, Dauer,
+        Bildgröße). <strong>Das Bild selbst und der erkannte Text werden dabei nicht gespeichert.</strong>
+      </p>
+      <p class="{{ p }} mt-2">
+        Lehrende sehen nur zusammengefasste Kennzahlen ihres Kurses; personenbezogene
+        Einzeldaten sind nur Plattform-Admins zugänglich. Die Einträge werden nach
+        <strong>24 Monaten</strong> automatisch gelöscht (Vergleich mit dem Vorjahrgang).
+        Rechtsgrundlage: Art. 6 Abs. 1 lit. e DSGVO i.&nbsp;V.&nbsp;m. §§ 3, 7 Hochschulgesetz NRW
+        (Lehre, Qualitätssicherung).
+      </p>
+    </section>
+
+    <!-- ─── 6. Begleitforschung ─────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">6. Begleitforschung (Learning Analytics)</h2>
+      <p class="{{ p }}">
+        Für wissenschaftliche Begleitforschung zur Lehre werden Daten nur verwendet, wenn Sie
+        dazu <strong>gesondert und freiwillig eingewilligt</strong> haben (Art. 6 Abs. 1 lit. a
+        DSGVO). Die Auswertung erfolgt universitätsintern und pseudonymisiert, Veröffentlichungen
+        enthalten nur anonymisierte Ergebnisse. Die Einwilligung können Sie jederzeit widerrufen;
+        eine Ablehnung hat keinerlei Nachteile im Kurs.
+      </p>
+    </section>
+
+    <!-- ─── 7. KI-Funktionen (LLM) ──────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">7. KI-Funktionen (LLM)</h2>
+      <p class="{{ p }}">
+        Die KI-Funktionen der Plattform (Feedback zu Abgaben, Skript-Fragen, Handschrift-Erkennung,
+        Generierung von Lernmaterialien) laufen auf KI-Modellen, die auf Servern der Universität
+        Bonn betrieben werden. Eingesetzt werden frei verfügbare Open-Weight-Modelle (z.&nbsp;B. Qwen),
+        die lokal laufen; es findet <strong>keine Übermittlung an Cloud-Dienste oder an die Hersteller der Modelle</strong>
+        statt. Je nach Funktion werden Aufgabenstellungen, Ihre eingereichten Lösungen bzw.
+        hochgeladene Bilder verarbeitet. Ein technisches Protokoll der Aufrufe ist nur
+        Plattform-Admins zugänglich und wird nach 7 Tagen gelöscht.
+      </p>
+    </section>
+
+    <!-- ─── 8. Optionale Funktionen ─────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">8. Optionale Funktionen</h2>
+      <p class="{{ p }}">
+        Die folgenden Funktionen sind freiwillig, werden nur auf Ihre Veranlassung aktiviert und
+        können jederzeit wieder deaktiviert werden (Art. 6 Abs. 1 lit. a DSGVO):
+      </p>
+      <ul class="{{ ul }}">
+        <li><strong>Push-Benachrichtigungen:</strong> Die Zustellung läuft über den Push-Dienst
+            Ihres Browserherstellers (z.&nbsp;B. Google, Mozilla, Apple). Der Inhalt ist
+            Ende-zu-Ende verschlüsselt; der Dienst sieht nur Zeitpunkt und Empfangsadresse.</li>
+        <li><strong>Anbindung eines eigenen KI-Assistenten (MCP):</strong> Wenn Sie einen externen
+            KI-Assistenten mit AICampus verbinden, erhält dessen Anbieter die abgerufenen
+            Kursinhalte und Ihren aktuellen Seitenkontext &mdash; ggf. auch außerhalb der EU.
+            Daten anderer Nutzer:innen werden nicht übermittelt. Die Verbindung können Sie in
+            den Einstellungen jederzeit widerrufen.</li>
+        <li><strong>Kalender-Abo:</strong> persönlicher, geheimer Link auf die Kurstermine.</li>
+      </ul>
+      <p class="{{ p }} mt-2">
+        In-App-Benachrichtigungen (z.&nbsp;B. neue Forum-Beiträge oder Feedback) sind Teil des
+        Kursbetriebs (Ziff. 4).
+      </p>
+    </section>
+
+    <!-- ─── 9. Session & Browser-Speicher ───────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">9. Session und Browser-Speicher</h2>
+      <p class="{{ p }}">
+        Zur Anmeldung setzt die Plattform ein eigenes Session-Cookie (<code class="text-xs bg-gray-100 rounded px-1">access_token</code>,
+        gültig 8&nbsp;Stunden, HttpOnly, Secure, SameSite=Lax). Es ist technisch erforderlich
+        und unterliegt daher keiner Einwilligungspflicht. Rein funktionale Anzeige-Präferenzen
+        (z.&nbsp;B. Panel-Größen, Tab-Wahl, Whiteboard-Inhalte während einer Präsentation)
+        werden lokal in Ihrem Browser gespeichert und nicht für Tracking verwendet.
+        Es werden <strong>keine Cookies von Dritt-Anbietern</strong> verwendet.
+      </p>
+    </section>
+
+    <!-- ─── 10. Server-Logs ─────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">10. Server-Protokolle (technisch)</h2>
+      <p class="{{ p }}">
+        Zu Betriebs- und Sicherheitszwecken (Fehlerbehebung, Missbrauchsvermeidung) werden
+        technische Server-Protokolle geführt (u.&nbsp;a. IP-Adresse, Zeitstempel, angeforderte
+        Seite). Diese werden nach <strong>14 Tagen</strong> automatisch gelöscht.
+        Rechtsgrundlage: Art. 6 Abs. 1 lit. e i.&nbsp;V.&nbsp;m. Art. 32 DSGVO.
+      </p>
+    </section>
+
+    <!-- ─── 11. Speicherdauer ───────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">11. Speicherdauer</h2>
+      <ul class="{{ ul }}">
+        <li>Konto, Abgaben, Feedback und Beiträge: bis zur Löschung Ihres Kontos. Nach Kursende
+            bleiben Kurse archiviert, damit Sie auch später auf Ihre Materialien und Abgaben
+            zugreifen können. Ihr Konto können Sie jederzeit selbst in den Einstellungen löschen.</li>
+        <li>Nutzungsstatistik (Ziff. 5): 24 Monate</li>
+        <li>KI-Aufrufprotokoll (Ziff. 7): 7 Tage</li>
+        <li>Server-Protokolle mit IP-Adressen (Ziff. 10): 14 Tage</li>
+        <li>Gelöschte Kursinhalte (Papierkorb): endgültige Löschung nach 90 Tagen</li>
+        <li>Verschlüsselte Sicherungskopien: rotierend, maximal ca. 5 Wochen</li>
+      </ul>
+    </section>
+
+    <!-- ─── 12. Ihre Rechte ─────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">12. Ihre Rechte</h2>
+      <p class="{{ p }}">
+        Sie haben gegenüber der verantwortlichen Stelle folgende Rechte:
+      </p>
+      <ul class="{{ ul }}">
+        <li>Recht auf Auskunft über die Sie betreffenden personenbezogenen Daten (Art. 15 DSGVO)</li>
+        <li>Recht auf Berichtigung unrichtiger Daten (Art. 16 DSGVO)</li>
+        <li>Recht auf Löschung (Art. 17 DSGVO)</li>
+        <li>Recht auf Einschränkung der Verarbeitung (Art. 18 DSGVO)</li>
+        <li>Recht auf Datenübertragbarkeit (Art. 20 DSGVO)</li>
+        <li>Recht auf Widerspruch gegen die Verarbeitung (Art. 21 DSGVO)</li>
+        <li>Recht auf Widerruf einer Einwilligung mit Wirkung für die Zukunft (Art. 7 Abs. 3 DSGVO)</li>
+      </ul>
+      <p class="{{ p }} mt-2">
+        Zur Ausübung Ihrer Rechte genügt eine formlose Nachricht an
+        <a class="{{ a }}" href="mailto:wandeln@cs.uni-bonn.de">wandeln@cs.uni-bonn.de</a>
+        oder an die Datenschutzbeauftragte
+        (<a class="{{ a }}" href="mailto:datenschutz@uni-bonn.de">datenschutz@uni-bonn.de</a>).
+      </p>
+      <p class="{{ p }} mt-2">
+        Ihnen steht zudem das Recht zu, sich bei der zuständigen Aufsichtsbehörde zu
+        beschweren (Art. 77 DSGVO):<br>
+        Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen,<br>
+        Kavalleriestraße 2&ndash;4, 40213 Düsseldorf &mdash;
+        <a class="{{ a }}" href="https://www.ldi.nrw">www.ldi.nrw</a>
+      </p>
+    </section>
+
+    <!-- ─── 13. Datensicherheit ─────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">13. Datensicherheit</h2>
+      <ul class="{{ ul }}">
+        <li>Übertragung verschlüsselt über TLS (HTTPS)</li>
+        <li>Passwörter nur als nicht umkehrbare, gesalzene Hashes; Begrenzung von Login-Fehlversuchen</li>
+        <li>Rollenbasierter Zugriff: Lehrende sehen nur Daten ihrer Kurse</li>
+        <li>Studentischer Code läuft in isolierten Containern</li>
+        <li>Verschlüsselte, regelmäßig geprüfte Sicherungskopien</li>
+        <li>Datenverarbeitung ausschließlich auf eigenen Servern (Ausnahmen nur bei optionalen Funktionen, Ziff. 8)</li>
+      </ul>
+    </section>
+
+    <!-- ─── 14. Änderungen ──────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">14. Änderungen dieser Erklärung</h2>
+      <p class="{{ p }}">
+        Diese Datenschutzerklärung kann bei Änderungen der Plattform oder der Rechtslage
+        aktualisiert werden. Maßgeblich ist stets die hier veröffentlichte Fassung.
+      </p>
+    </section>
+
+  </div>
+</div>

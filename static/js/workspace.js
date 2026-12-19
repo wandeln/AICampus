@@ -39,9 +39,9 @@
 
   // ─── Zugriffsklassen (explizit, entspricht dem Backend-Modell) ──
   const ACCESS = {
-    edit:     { icon: "✏️", label: "Editierbar — Tutor + Student können schreiben" },
-    readonly: { icon: "🔒", label: "Read-only — Student darf nur lesen (geteilt für alle)" },
-    hidden:   { icon: "👤", label: "Versteckt — Student sieht es nie (nur Tutor + Korrektur)" },
+    edit:     { icon: "✏️", label: _("Editable — tutor + student can write") },
+    readonly: { icon: "🔒", label: _("Read-only — student may only read (shared for all)") },
+    hidden:   { icon: "👤", label: _("Hidden — student never sees it (tutor + grading only)") },
   };
   const ACCESS_RANK = { edit: 0, readonly: 1, hidden: 2 };
   const ACCESS_BY_RANK = ["edit", "readonly", "hidden"];
@@ -52,9 +52,9 @@
   const WSTOP_SVG = '<svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
 
   function accessLabel(a) {
-    if (a === "readonly") return "🔒 read-only";
-    if (a === "hidden") return "👤 versteckt";
-    return "✏️ editierbar";
+    if (a === "readonly") return "🔒 " + _("read-only");
+    if (a === "hidden") return "👤 " + _("hidden");
+    return "✏️ " + _("editable");
   }
 
   // System-Skripte mit fester Zugriffs-Klasse (spiegelt system_file_access
@@ -248,7 +248,7 @@
                            // Container nicht gestartet); beim Render
                            // und vom Template nach Status-Wechseln abgefragt
       saveStateEl = null,
-      emptyMsg = "(keine Dateien)", noTaskMsg = null,
+      emptyMsg = _("(no files)"), noTaskMsg = null,
       onMainFileChange = null, onFilesLoaded = null,
       onViewChanged = null, onChanged = null,
     } = opts;
@@ -451,7 +451,7 @@
       document.body.classList.toggle("ws-fs-lock", on);
       if (fsBtn) {
         fsBtn.classList.toggle("ws-tree-btn-active", on);
-        fsBtn.title = on ? "Vollbild beenden (Esc)" : "Vollbild";
+        fsBtn.title = on ? _("Exit fullscreen (Esc)") : _("Fullscreen");
       }
       // CodeMirror bemerkt Größenänderungen nicht selbst → Refresh.
       requestAnimationFrame(() => cm.refresh());
@@ -592,7 +592,7 @@
     }
     // Fehlertext für abgelehnte Drop-Ziele („Bereits dort.“ bleibt still).
     function rejectReason(gate) {
-      return (gate.reason && gate.reason !== "Bereits dort.") ? gate.reason : null;
+      return (gate.reason && gate.reason !== _("Already there.")) ? gate.reason : null;
     }
     // Ordner mit Inhalt (Dateien oder persistierter Zugriffs-Klasse) sind
     // verschiebbar. Student: zusätzlich nur effektiv editierbare.
@@ -610,9 +610,9 @@
     }
     function dropGateDir(srcDir, dstDir) {
       const curParent = srcDir.includes("/") ? srcDir.slice(0, srcDir.lastIndexOf("/")) : "";
-      if (dstDir === curParent) return { ok: false, reason: "Bereits dort." };
+      if (dstDir === curParent) return { ok: false, reason: _("Already there.") };
       if (dstDir === srcDir || dstDir.startsWith(srcDir + "/")) {
-        return { ok: false, reason: "Ein Ordner kann nicht in sich selbst verschoben werden." };
+        return { ok: false, reason: _("A folder cannot be moved into itself.") };
       }
       // Zugriffs-Klassen-Check über eine repräsentative Datei (alle
       // wechseln gleich) — z. B. blockiert der Student-MoveGate Moves
@@ -628,9 +628,9 @@
     function dropGate(src, dstDir) {
       const name = src.split("/").pop();
       const dst = dstDir ? dstDir + "/" + name : name;
-      if (dst === src) return { ok: false, reason: "Bereits dort." };
+      if (dst === src) return { ok: false, reason: _("Already there.") };
       if (dstDir && src.startsWith(dstDir + "/")) {
-        return { ok: false, reason: "Datei liegt bereits in diesem Ordner." };
+        return { ok: false, reason: _("File is already in this folder.") };
       }
       return moveGate(src, dst);
     }
@@ -652,8 +652,8 @@
     function dropGateMulti(dstDir) {
       for (const s of bulkTargets()) {
         const g = dropGate(s, dstDir);
-        if (!g.ok && g.reason !== "Bereits dort." &&
-            g.reason !== "Datei liegt bereits in diesem Ordner.") return g;
+        if (!g.ok && g.reason !== _("Already there.") &&
+            g.reason !== _("File is already in this folder.")) return g;
       }
       return { ok: true };
     }
@@ -667,7 +667,7 @@
       }
       const gate = dropGate(src, dstDir);
       if (!gate.ok) {
-        if (gate.reason && gate.reason !== "Bereits dort.") toast(gate.reason, "warning");
+        if (gate.reason && gate.reason !== _("Already there.")) toast(gate.reason, "warning");
         return;
       }
       const name = src.split("/").pop();
@@ -685,7 +685,7 @@
       // den Zielnamen — sonst würde der Ordner in sich selbst wandern.
       if (state.files.some(f => f.path === newDir || f.path.startsWith(newDir + "/")) ||
           state.folders.some(fd => fd.path === newDir)) {
-        toast("„" + newDir + "“ existiert bereits — bitte umbenennen.", "error");
+        toast(_("„{name}“ already exists — please rename.", { name: newDir }), "error");
         return;
       }
       if (folderMove) {
@@ -702,7 +702,7 @@
             const data = await res.json();
             if (!res.ok) throw new Error(data.detail || res.status);
           } catch (err) {
-            toast("Ordner-Verschieben fehlgeschlagen: " + err.message, "error");
+            toast(_("Moving folder failed: {error}", { error: err.message }), "error");
             return;
           }
         }
@@ -723,7 +723,7 @@
             const data = await res.json();
             if (!res.ok) throw new Error(data.detail || res.status);
           } catch (err) {
-            toast("Ordner-Verschieben fehlgeschlagen: " + err.message, "error");
+            toast(_("Moving folder failed: {error}", { error: err.message }), "error");
             return;
           }
         } else {
@@ -731,7 +731,7 @@
             const sub = f.path.slice(srcDir.length + 1);
             const g = moveGate(f.path, newDir + "/" + sub);
             if (!g.ok) {
-              toast(g.reason || ("„" + f.path + "“ kann nicht verschoben werden."), "warning");
+              toast(g.reason || _("„{name}“ cannot be moved.", { name: f.path }), "warning");
               return;
             }
           }
@@ -758,7 +758,7 @@
     async function doMoveDir(srcDir, dstDir) {
       const gate = dropGateDir(srcDir, dstDir);
       if (!gate.ok) {
-        if (gate.reason && gate.reason !== "Bereits dort.") toast(gate.reason, "warning");
+        if (gate.reason && gate.reason !== _("Already there.")) toast(gate.reason, "warning");
         return;
       }
       const name = srcDir.split("/").pop();
@@ -802,7 +802,7 @@
         if (!res.ok) throw new Error(data.detail || res.status);
         await refresh();
       } catch (err) {
-        toast("Sortierung fehlgeschlagen: " + err.message, "error");
+        toast(_("Sorting failed: {error}", { error: err.message }), "error");
         await refresh();
       }
     }
@@ -846,14 +846,14 @@
       div.style.paddingLeft = "2px";
       div.dataset.path = path;
       div.title = isInit
-        ? ".init.sh-Ergebnis — read-only (wird per neuem Init-Build neu erzeugt)"
+        ? _(".init.sh result — read-only (regenerated by a new init build)")
         : (acc !== "edit" ? accDef.label : "");
       div.innerHTML =
         '<span class="ws-drag' + (draggable ? "" : " ws-drag-off") + '"' +
-        (draggable ? ' title="Ziehen: verschieben / sortieren"' : "") + ">⠿</span>" +
+        (draggable ? ' title="' + _("Drag: move / sort") + '"' : "") + ">⠿</span>" +
         '<span class="shrink-0"' + (depth ? ' style="margin-left:' + (depth * 14) + 'px"' : "") + ">" + fileIcon(path) + "</span>" +
         (isInit
-          ? '<span title=".init.sh-Ergebnis — read-only">📦</span>'
+          ? '<span title="' + _(".init.sh result — read-only") + '">📦</span>'
           : '<span title="' + esc(accDef.label) + '">' + accDef.icon + "</span>") +
         (isSh
           ? '<button type="button" class="ws-runbtn shrink-0 select-none inline-flex items-center justify-center h-5 w-5 rounded text-white ' +
@@ -862,13 +862,13 @@
                                     : "bg-green-600 hover:bg-green-700") +
             '" data-path="' + esc(path) + '"' +
             (runBlocked ? " disabled" : "") + ' title="' +
-            (runActive ? "Skript stoppen"
-                       : runBlocked ? "Container läuft nicht — erst ▶ Starten"
-                                    : "Skript ausführen") + '">' +
+            (runActive ? _("Stop script")
+                       : runBlocked ? _("Container is not running — ▶ Start first")
+                                    : _("Run script")) + '">' +
             (runActive ? WSTOP_SVG : WPLAY_SVG) + "</button>"
           : "") +
         '<span class="truncate flex-1">' + esc(name) + "</span>" +
-        (isMain ? '<span class="shrink-0" title="Main-Datei (Editor-Fokus)">⭐</span>' : "") +
+        (isMain ? '<span class="shrink-0" title="' + _("Main file (editor focus)") + '">⭐</span>' : "") +
         '<span class="text-[10px] text-gray-400 shrink-0">' + fmtBytes(meta.size) + "</span>";
       div.onclick = e => {
         // Strg/Cmd = Auswahl umschalten, Shift = Bereich vom Anker,
@@ -1016,10 +1016,10 @@
           const dt = e.dataTransfer;
           collectDroppedFiles(dt).then(entries => {
             if (entries.length) return uploadEntries(entries, dirOf(path), { noPrompt: true });
-            toast("Keine Dateien zum Hochladen erkannt.", "warning");
+            toast(_("No files to upload detected."), "warning");
           }).catch(err => {
             console.error(err);
-            toast("Upload fehlgeschlagen: " + (err && err.message ? err.message : err), "error");
+            toast(_("Upload failed: {error}", { error: err && err.message ? err.message : err }), "error");
           });
           return;
         }
@@ -1063,14 +1063,14 @@
       div.style.paddingLeft = "2px";
       div.dataset.path = path;
       div.title = isInit
-        ? ".init.sh-Ergebnis — read-only (wird per neuem Init-Build neu erzeugt)"
+        ? _(".init.sh result — read-only (regenerated by a new init build)")
         : (acc !== "edit" ? accDef.label : "");
       div.innerHTML =
         '<span class="ws-drag' + (dirDraggable ? "" : " ws-drag-off") + '"' +
-        (dirDraggable ? ' title="Ziehen: Ordner verschieben / sortieren"' : "") + ">⠿</span>" +
+        (dirDraggable ? ' title="' + _("Drag: move / sort folder") + '"' : "") + ">⠿</span>" +
         '<span class="shrink-0"' + (depth ? ' style="margin-left:' + (depth * 14) + 'px"' : "") + '>' + (open ? "📂" : "📁") + "</span>" +
         (isInit
-          ? '<span title=".init.sh-Ergebnis — read-only">📦</span>'
+          ? '<span title="' + _(".init.sh result — read-only") + '">📦</span>'
           : '<span title="' + esc(accDef.label) + '">' + accDef.icon + "</span>") +
         '<span class="truncate flex-1">' + esc(name) + "/</span>";
       div.onclick = () => {
@@ -1147,10 +1147,10 @@
           const dtx = e.dataTransfer;
           collectDroppedFiles(dtx).then(entries => {
             if (entries.length) return uploadEntries(entries, path, { noPrompt: true });
-            else toast("Keine Dateien zum Hochladen erkannt.", "warning");
+            else toast(_("No files to upload detected."), "warning");
           }).catch(err => {
             console.error(err);
-            toast("Upload fehlgeschlagen: " + (err && err.message ? err.message : err), "error");
+            toast(_("Upload failed: {error}", { error: err && err.message ? err.message : err }), "error");
           });
           return;
         }
@@ -1223,10 +1223,10 @@
         const dtx = e.dataTransfer;
         collectDroppedFiles(dtx).then(entries => {
           if (entries.length) return uploadEntries(entries, "", { noPrompt: true });
-          toast("Keine Dateien zum Hochladen erkannt.", "warning");
+          toast(_("No files to upload detected."), "warning");
         }).catch(err => {
           console.error(err);
-          toast("Upload fehlgeschlagen: " + (err && err.message ? err.message : err), "error");
+          toast(_("Upload failed: {error}", { error: err && err.message ? err.message : err }), "error");
         });
         return;
       }
@@ -1331,7 +1331,7 @@
         seen.add(dir);
         out.push({ label: label, path: dir });
       };
-      add("(Wurzel)", "");
+      add(_("(root)"), "");
       allDirPaths().forEach(d => {
         if (d === src || d.startsWith(src + "/")) return; // nicht in/unter sich selbst
         add(d + "/", d);
@@ -1351,7 +1351,7 @@
         seen.add(dir);
         out.push({ label: label, path: dir });
       };
-      add("(Wurzel)", "");
+      add(_("(root)"), "");
       allDirPaths().forEach(d => add(d + "/", d));
       return out;
     }
@@ -1372,7 +1372,7 @@
       const f = state.files.find(x => x.path === path);
       const isInit = !!(f && f.init);
       const items = [];
-      items.push({ label: "📂 Öffnen", fn: () => openFile(path) });
+      items.push({ label: "📂 " + _("Open file"), fn: () => openFile(path) });
       if (isInit) {
         // .init.sh-Ergebnis: read-only, nichts weiter zu verwalten.
         showCtxMenu(e.clientX, e.clientY, items);
@@ -1383,25 +1383,24 @@
         const fixed = systemAccessOf(path);
         if (fixed) {
           // System-Skript: feste Klasse, keine Auswahl-Items.
-          items.push({ label: "🔐 Zugriff: " + accessLabel(fixed) +
-                            " (System-Skript — festgelegt)", header: true });
+          items.push({ label: "🔐 " + _("Access: {access} (system script — fixed)", { access: accessLabel(fixed) }), header: true });
         } else {
           const own = f ? f.file_access : null;
-          items.push({ label: "🔐 Zugriff (aktuell: " + accessLabel(effectiveAccess(path)) + ")", header: true });
-          items.push({ label: (own == null ? "✓ " : "✏️ ") + "Editierbar",
+          items.push({ label: "🔐 " + _("Access (current: {access})", { access: accessLabel(effectiveAccess(path)) }), header: true });
+          items.push({ label: (own == null ? "✓ " : "✏️ ") + _("Editable"),
                       fn: () => setAccess(path, false, null) });
-          items.push({ label: (own === "readonly" ? "✓ " : "🔒 ") + "Read-only",
+          items.push({ label: (own === "readonly" ? "✓ " : "🔒 ") + _("Read-only"),
                       fn: () => setAccess(path, false, "readonly") });
-          items.push({ label: (own === "hidden" ? "✓ " : "👤 ") + "Versteckt",
+          items.push({ label: (own === "hidden" ? "✓ " : "👤 ") + _("Hidden"),
                       fn: () => setAccess(path, false, "hidden") });
         }
       }
       if (canMove && moveGate(path, path).ok) {
-        items.push({ label: "✏️ Umbenennen …", fn: () => renameFile(path) });
+        items.push({ label: "✏️ " + _("Rename") + " …", fn: () => renameFile(path) });
         const dirs = moveDestDirs(path);
         if (dirs.length) {
           items.push({ sep: true });
-          items.push({ label: "Verschieben nach:", header: true });
+          items.push({ label: _("Move to:"), header: true });
           dirs.forEach(d => items.push({
             label: "→ " + d.label,
             fn: () => {
@@ -1413,12 +1412,12 @@
       }
       if (allowMain && effectiveAccess(path) === "edit") {
         if (state.mainFile !== path) {
-          items.push({ label: "⭐ Als Main-Datei setzen", fn: () => setMainFile(path) });
+          items.push({ label: "⭐ " + _("Set as main file"), fn: () => setMainFile(path) });
         }
       }
       if (canDelete && !readOnlyCheck(path)) {
         items.push({ sep: true });
-        items.push({ label: "🗑 Löschen", danger: true, fn: () => deleteFile(path) });
+        items.push({ label: "🗑 " + _("Delete"), danger: true, fn: () => deleteFile(path) });
       }
       if (items.length) showCtxMenu(e.clientX, e.clientY, items);
     }
@@ -1426,12 +1425,12 @@
     // Kontextmenü für eine Mehrfachauswahl (Bulk-Verschieben/-Löschen).
     function showBulkFileMenu(e) {
       const sel = [...state.selected];
-      const items = [{ label: sel.length + " Dateien ausgewählt", header: true }];
+      const items = [{ label: _("{n} files selected", { n: sel.length }), header: true }];
       if (canMove) {
         const dirs = moveDestDirsBulk();
         if (dirs.length) {
           items.push({ sep: true });
-          items.push({ label: "Verschieben nach:", header: true });
+          items.push({ label: _("Move to:"), header: true });
           dirs.forEach(d => items.push({
             label: "→ " + d.label,
             fn: () => moveSelectedTo(d.path),
@@ -1444,8 +1443,8 @@
           items.push({ sep: true });
           const skipped = sel.length - deletable.length;
           items.push({
-            label: "🗑 " + deletable.length +
-                   (skipped ? " von " + sel.length : "") + " Datei(en) löschen",
+            label: "🗑 " + (skipped ? _("Delete {n} of {m} file(s)", { n: deletable.length, m: sel.length })
+                                 : _("Delete {n} file(s)", { n: deletable.length })),
             danger: true,
             fn: () => deleteSelected(deletable, skipped),
           });
@@ -1460,37 +1459,37 @@
       if (isInitDir(dirPath)) {
         // .init.sh-Ergebnis: read-only, nichts weiter zu verwalten.
         showCtxMenu(e.clientX, e.clientY, [
-          { label: "📦 .init.sh-Ergebnis — read-only", header: true }]);
+          { label: "📦 " + _(".init.sh result — read-only"), header: true }]);
         return;
       }
       const items = [];
       // Anlegen nur in editierbaren Bereichen (Tutor: überall — sein
       // readOnlyCheck deckt nur Init-Pfade ab).
       if (canCreate && (canSetAccess || effectiveAccess(dirPath) === "edit")) {
-        items.push({ label: "＋ Neue Datei …", fn: () => newFileIn(dirPath) });
-        items.push({ label: "＋ Neuer Ordner …", fn: () => newFolderIn(dirPath) });
+        items.push({ label: "＋ " + _("New file …"), fn: () => newFileIn(dirPath) });
+        items.push({ label: "＋ " + _("New folder …"), fn: () => newFolderIn(dirPath) });
       }
       if (canUpload && uploadGate(dirPath)) {
         if (items.length) items.push({ sep: true });
-        items.push({ label: "📤 Dateien hochladen …", fn: () => uploadTo(dirPath, "files") });
-        items.push({ label: "📤 Ordner hochladen …", fn: () => uploadTo(dirPath, "folders") });
+        items.push({ label: "📤 " + _("Upload files …"), fn: () => uploadTo(dirPath, "files") });
+        items.push({ label: "📤 " + _("Upload folders …"), fn: () => uploadTo(dirPath, "folders") });
       }
       if (canSetAccess) {
         if (items.length) items.push({ sep: true });
         const own = state.folderMap[dirPath] || null;
-        items.push({ label: "🔐 Zugriff (aktuell: " + accessLabel(effectiveAccess(dirPath)) + ")", header: true });
-        items.push({ label: (own == null ? "✓ " : "✏️ ") + "Editierbar",
+        items.push({ label: "🔐 " + _("Access (current: {access})", { access: accessLabel(effectiveAccess(dirPath)) }), header: true });
+        items.push({ label: (own == null ? "✓ " : "✏️ ") + _("Editable"),
                     fn: () => setAccess(dirPath, true, null) });
-        items.push({ label: (own === "readonly" ? "✓ " : "🔒 ") + "Read-only",
+        items.push({ label: (own === "readonly" ? "✓ " : "🔒 ") + _("Read-only"),
                     fn: () => setAccess(dirPath, true, "readonly") });
-        items.push({ label: (own === "hidden" ? "✓ " : "👤 ") + "Versteckt",
+        items.push({ label: (own === "hidden" ? "✓ " : "👤 ") + _("Hidden"),
                     fn: () => setAccess(dirPath, true, "hidden") });
       }
       if (canMove && canDragDir(dirPath)) {
         const dirs = moveDestDirs(dirPath, true);
         if (dirs.length) {
           if (items.length) items.push({ sep: true });
-          items.push({ label: "Verschieben nach:", header: true });
+          items.push({ label: _("Move to:"), header: true });
           dirs.forEach(d => items.push({
             label: "→ " + d.label,
             fn: () => doMoveDir(dirPath, d.path),
@@ -1499,8 +1498,8 @@
       }
       if (allowBulk && dirOpGate(dirPath).ok) {
         if (items.length) items.push({ sep: true });
-        items.push({ label: "✏️ Ordner umbenennen …", fn: () => renameDir(dirPath) });
-        items.push({ label: "🗑 Ordner löschen", danger: true, fn: () => deleteDir(dirPath) });
+        items.push({ label: "✏️ " + _("Rename folder …"), fn: () => renameDir(dirPath) });
+        items.push({ label: "🗑 " + _("Delete folder"), danger: true, fn: () => deleteDir(dirPath) });
       }
       if (items.length) showCtxMenu(e.clientX, e.clientY, items);
     }
@@ -1519,7 +1518,7 @@
         await refresh();
         return true;
       } catch (err) {
-        toast("Zugriffs-Klasse nicht geändert: " + err.message, "error");
+        toast(_("Access class not changed: {error}", { error: err.message }), "error");
         return false;
       }
     }
@@ -1588,7 +1587,7 @@
         }
       } catch (err) {
         treeEl.innerHTML =
-          '<div class="text-red-500 text-xs p-1">Dateien nicht ladbar: ' +
+          '<div class="text-red-500 text-xs p-1">' + _("Files could not be loaded:") + ' ' +
           esc(err.message) + "</div>";
       }
     }
@@ -1622,7 +1621,7 @@
           return;
         }
         if (kind) {
-          toast("Binärdatei — kann nicht im Text-Editor geöffnet werden.", "warning");
+          toast(_("Binary file — cannot be opened in the text editor."), "warning");
           return;
         }
         const text = await res.text();
@@ -1646,7 +1645,7 @@
         renderTree();
         if (onViewChanged) onViewChanged("editor");
       } catch (err) {
-        toast("Datei nicht geöffnet: " + err.message, "error");
+        toast(_("File not opened: {error}", { error: err.message }), "error");
       }
     }
 
@@ -1656,10 +1655,10 @@
       if (!state.currentFile || !state.dirty) return true;
       if (!apiBase) return false;
       if (readOnlyCheck(state.currentFile)) {
-        toast("Diese Datei ist read-only (vom Tutor verwaltet).", "warning");
+        toast(_("This file is read-only (managed by the tutor)."), "warning");
         return false;
       }
-      setSaveState("⏳ Speichern …");
+      setSaveState("⏳ " + _("Saving …"));
       try {
         const res = await fetch(apiBase + "/files/" + encPath(state.currentFile), {
           method: "PUT",
@@ -1670,13 +1669,13 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || res.status);
         state.dirty = false;
-        setSaveState("✓ gespeichert " + new Date().toLocaleTimeString());
+        setSaveState("✓ " + _("saved") + " " + new Date().toLocaleTimeString(uiLang));
         setTimeout(() => setSaveState(""), 3000);
         await refresh();
         return true;
       } catch (err) {
         setSaveState("");
-        toast("Speichern fehlgeschlagen: " + err.message, "error");
+        toast(_("Saving failed: {error}", { error: err.message }), "error");
         return false;
       }
     }
@@ -1684,19 +1683,19 @@
     async function createFile(path) {
       path = String(path || "").trim();
       if (!validRelPath(path)) {
-        toast("Ungültiger Pfad (relativ, ohne „..“).", "error");
+        toast(_("Invalid path (relative, without „..“)."), "error");
         return false;
       }
       if (readOnlyCheck(path)) {
-        toast("Dieser Bereich ist read-only — dort kann keine Datei angelegt werden.", "warning");
+        toast(_("This area is read-only — no file can be created there."), "warning");
         return false;
       }
       if (state.files.some(f => f.path === path)) {
-        toast("Datei existiert bereits.", "error");
+        toast(_("File already exists."), "error");
         return false;
       }
       if (state.folders.some(fd => fd.path === path)) {
-        toast("Ordner existiert bereits.", "error");
+        toast(_("Folder already exists."), "error");
         return false;
       }
       try {
@@ -1711,13 +1710,13 @@
         await refresh(path);
         return true;
       } catch (err) {
-        toast("Anlegen fehlgeschlagen: " + err.message, "error");
+        toast(_("Creating failed: {error}", { error: err.message }), "error");
         return false;
       }
     }
 
     async function deleteFile(path) {
-      if (!confirm("„" + path + "“ wirklich löschen?")) return false;
+      if (!confirm(_("Really delete „{name}“?", { name: path }))) return false;
       return deleteFileQuiet(path);
     }
 
@@ -1740,7 +1739,7 @@
         if (doRefresh) await refresh();  // deleteDir aktualisiert am Ende selbst
         return true;
       } catch (err) {
-        toast("Löschen fehlgeschlagen: " + err.message, "error");
+        toast(_("Deleting failed: {error}", { error: err.message }), "error");
         return false;
       }
     }
@@ -1752,9 +1751,9 @@
       for (const s of bulkTargets()) {
         const g = dropGate(s, dstDir);
         if (g.ok) { toMove.push(s); continue; }
-        if (g.reason === "Bereits dort." ||
-            g.reason === "Datei liegt bereits in diesem Ordner.") continue;
-        toast(g.reason || "Nicht möglich.", "warning");
+        if (g.reason === _("Already there.") ||
+            g.reason === _("File is already in this folder.")) continue;
+        toast(g.reason || _("Not possible."), "warning");
         return;
       }
       if (!toMove.length) return;
@@ -1768,16 +1767,16 @@
 
     async function deleteSelected(paths, skipped) {
       const lines = paths.slice(0, 10).map(p => "  • " + p).join("\n");
-      const more = paths.length > 10 ? "\n  … (" + (paths.length - 10) + " weitere)" : "";
-      const extra = skipped ? "\n" + skipped + " read-only/Init-Datei(en) werden übersprungen." : "";
-      if (!confirm(paths.length + " Datei(en) wirklich löschen?\n" + lines + more + extra)) return;
+      const more = paths.length > 10 ? "\n  … " + _("({n} more)", { n: paths.length - 10 }) : "";
+      const extra = skipped ? "\n" + _("{n} read-only/init file(s) will be skipped.", { n: skipped }) : "";
+      if (!confirm(_("Really delete {n} file(s)?", { n: paths.length }) + "\n" + lines + more + extra)) return;
       let ok = 0;
       for (const p of paths) {
         if (await deleteFileQuiet(p, false)) ok++;
       }
       clearSelection();
       await refresh();
-      if (ok < paths.length) toast("Nur " + ok + " von " + paths.length + " Dateien gelöscht.", "warning");
+      if (ok < paths.length) toast(_("Only {n} of {m} files deleted.", { n: ok, m: paths.length }), "warning");
     }
 
     async function moveFile(src, dst) {
@@ -1795,7 +1794,7 @@
         await refresh();
         return true;
       } catch (err) {
-        toast("Verschieben fehlgeschlagen: " + err.message, "error");
+        toast(_("Moving failed: {error}", { error: err.message }), "error");
         return false;
       }
     }
@@ -1803,11 +1802,11 @@
     async function uploadFile(file, path) {
       path = String(path || "").trim();
       if (state.files.some(f => f.path === path)) {
-        toast("Datei existiert bereits.", "error");
+        toast(_("File already exists."), "error");
         return false;
       }
       if (state.folders.some(fd => fd.path === path)) {
-        toast("Ordner existiert bereits.", "error");
+        toast(_("Folder already exists."), "error");
         return false;
       }
       try {
@@ -1819,11 +1818,11 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || res.status);
-        toast("Upload fertig — Sync läuft im Hintergrund.", "success");
+        toast(_("Upload done — sync is running in the background."), "success");
         await refresh();
         return true;
       } catch (err) {
-        toast("Upload fehlgeschlagen: " + err.message, "error");
+        toast(_("Upload failed: {error}", { error: err.message }), "error");
         return false;
       }
     }
@@ -1933,7 +1932,7 @@
 
     async function uploadEntries(entries, targetDir, opts) {
       if (!apiBase) {
-        toast(noTaskMsg || "Upload derzeit nicht verfügbar.", "error");
+        toast(noTaskMsg || _("Upload currently not available."), "error");
         return;
       }
       if (!entries || !entries.length) return;
@@ -1945,12 +1944,12 @@
         // (etabliertes Single-File-UX, Vorschlag „data/train.csv“).
         const f = entries[0].file;
         const def = (targetDir ? targetDir : "data") + "/" + f.name;
-        const p = prompt("Zielpfad für den Upload (Vorschlag: " + def + ")", def);
+        const p = prompt(_("Target path for the upload (suggestion: {path})", { path: def }), def);
         if (p == null) return;
         const path = p.trim();
         if (!path) return;
         if (!validRelPath(path)) {
-          toast("Ungültiger Pfad (relativ, kein „..“).", "error");
+          toast(_("Invalid path (relative, no „..“)."), "error");
           return;
         }
         paths = [path];
@@ -1960,12 +1959,12 @@
         // per Kontextmenü/Drag & Drop, sonst prompten; leer = Wurzel).
         let dir = String(targetDir || "").trim().replace(/\/+$/, "");
         if (dir === "" && !opts.noPrompt) {
-          const p = prompt("Zielordner für den Upload (leer = Wurzel):", "");
+          const p = prompt(_("Target folder for the upload (empty = root):"), "");
           if (p == null) return;
           dir = p.trim().replace(/\/+$/, "");
         }
         if (dir && !validRelPath(dir)) {
-          toast("Ungültiger Ordnerpfad (relativ, kein „..“).", "error");
+          toast(_("Invalid folder path (relative, no „..“)."), "error");
           return;
         }
         gateDir = dir;
@@ -1975,7 +1974,7 @@
         });
       }
       if (!uploadGate(gateDir || "")) {
-        toast("Dieser Bereich ist read-only — dort kann nichts hochgeladen werden.", "warning");
+        toast(_("This area is read-only — nothing can be uploaded there."), "warning");
         return;
       }
       // Konflikte vorab erkennen: existierende Datei/Ordner am Zielpfad
@@ -1987,9 +1986,9 @@
       if (skipped.size) {
         const list = [...skipped].slice(0, 5).map(x => "  • " + x).join("\n") +
           (skipped.size > 5 ? "\n  …" : "");
-        if (!confirm(skipped.size +
-          (skipped.size === 1 ? " Datei existiert bereits" : " Dateien existieren bereits") +
-          " und werden übersprungen:\n" + list + "\n\nDen Rest jetzt hochladen?")) {
+        if (!confirm((skipped.size === 1 ? _("1 file already exists and will be skipped:")
+                                    : _("{n} files already exist and will be skipped:", { n: skipped.size })) +
+          "\n" + list + "\n\n" + _("Upload the rest now?"))) {
           return;
         }
       }
@@ -2015,13 +2014,13 @@
       await refresh();
       const total = paths.length - skipped.size;
       const skipMsg = skipped.size
-        ? ", " + skipped.size + " übersprungen (existieren bereits)" : "";
+        ? ", " + _("{n} skipped (already exist)", { n: skipped.size }) : "";
       if (errors.length) {
-        toast("Upload: " + ok + " von " + total + " Datei(en) geladen" + skipMsg +
-              " — Fehler: " + errors[0] +
-              (errors.length > 1 ? " (\u002b" + (errors.length - 1) + " weitere)" : ""), "error");
+        toast(_("Upload: {n} of {m} file(s) uploaded", { n: ok, m: total }) + skipMsg +
+              " — " + _("Error") + ": " + errors[0] +
+              (errors.length > 1 ? " " + _("(+{n} more)", { n: errors.length - 1 }) : ""), "error");
       } else {
-        toast("Upload fertig — " + ok + " Datei(en) geladen" + skipMsg + ".", "success");
+        toast(_("Upload done — {n} file(s) uploaded", { n: ok }) + skipMsg + ".", "success");
       }
     }
 
@@ -2029,7 +2028,7 @@
     // (kompletter Ordner mit Struktur, webkitdirectory).
     function uploadTo(targetDir, kind) {
       if (!apiBase) {
-        toast(noTaskMsg || "Erst die Aufgabe speichern.", "warning");
+        toast(noTaskMsg || _("Save the task first."), "warning");
         return;
       }
       const inp = uploadPickerInput(kind);
@@ -2046,8 +2045,8 @@
     // (multiple vs. webkitdirectory), daher zwei Einträge.
     function uploadMenu(x, y, targetDir) {
       showCtxMenu(x, y, [
-        { label: "📄 Dateien hochladen …", fn: () => uploadTo(targetDir, "files") },
-        { label: "📁 Ordner hochladen … (inkl. Struktur)",
+        { label: "📄 " + _("Upload files …"), fn: () => uploadTo(targetDir, "files") },
+        { label: "📁 " + _("Upload folders … (incl. structure)"),
           fn: () => uploadTo(targetDir, "folders") },
       ]);
     }
@@ -2059,7 +2058,7 @@
     function setMainFile(p) {
       p = String(p || "").trim();
       if (p && !validRelPath(p)) {
-        toast("Ungültiger Pfad für die Main-Datei.", "error");
+        toast(_("Invalid path for the main file."), "error");
         return;
       }
       setMainFileState(p);
@@ -2122,10 +2121,10 @@
       cm.getWrapperElement().style.display = "none";
       let mediaHtml, label;
       if (kind === "image") {
-        label = "🖼 Bild";
+        label = "🖼 " + _("Image");
         mediaHtml = '<img src="' + url + '" alt="' + esc(name) + '" class="max-w-full h-auto rounded shadow-sm">';
       } else if (kind === "video") {
-        label = "🎬 Video";
+        label = "🎬 " + _("Video");
         mediaHtml = '<video src="' + url + '" controls class="max-w-full rounded shadow-sm"></video>';
       } else if (kind === "audio") {
         label = "🎧 Audio";
@@ -2134,11 +2133,11 @@
         label = "📄 PDF";
         mediaHtml = '<iframe src="' + url + '" title="' + esc(name) + '" class="w-full h-full bg-white rounded shadow-sm"></iframe>';
       } else {
-        label = "📦 Binärdatei";
+        label = "📦 " + _("Binary file");
         mediaHtml = '<div class="text-center text-gray-500 text-sm bg-white border border-gray-200 rounded-lg p-6">' +
-          "Diese Datei kann nicht als Vorschau angezeigt werden." +
+          _("This file cannot be previewed.") +
           '<div class="mt-3"><a href="' + url + '" download="' + esc(name) + '" ' +
-          'class="text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-2 rounded-lg transition text-sm inline-block">⬇️ Datei herunterladen</a></div></div>';
+          'class="text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-2 rounded-lg transition text-sm inline-block">⬇️ ' + _("Download file") + '</a></div></div>';
       }
       mediaEl.classList.remove("hidden");
       mediaEl.innerHTML =
@@ -2183,11 +2182,11 @@
     // ── Neue Datei / Ordner ───────────────────────────────────────
     function newFileIn(dir) {
       const prefix = dir ? dir + "/" : "";
-      const name = prompt("Dateiname in " + (dir || "Wurzel") + ":", "neue_datei.py");
+      const name = prompt(_("File name in {dir}:", { dir: dir || _("root") }), "neue_datei.py");
       if (!name || !name.trim()) return;
       const n = name.trim();
       if (n.includes("/") || n.includes("\\")) {
-        toast("Nur ein Dateiname (keine Pfadtrenner) — für Unterverzeichnisse erst einen Ordner anlegen.", "error");
+        toast(_("Only a file name (no path separators) — for subdirectories create a folder first."), "error");
         return;
       }
       createFile(prefix + n);
@@ -2195,25 +2194,25 @@
 
     async function newFolderIn(dir) {
       const prefix = dir ? dir + "/" : "";
-      const name = prompt("Name des neuen Ordners in " + (dir || "Wurzel") + ":", "neuer_ordner");
+      const name = prompt(_("Name of the new folder in {dir}:", { dir: dir || _("root") }), "neuer_ordner");
       if (!name || !name.trim()) return;
       const n = name.trim().replace(/[/\\]/g, "");
       if (!n) return;
       const p = prefix + n;
       if (readOnlyCheck(p)) {
-        toast("Dieser Bereich ist read-only — dort kann kein Ordner angelegt werden.", "warning");
+        toast(_("This area is read-only — no folder can be created there."), "warning");
         return;
       }
       if (state.files.some(f => f.path === p)) {
-        toast("Datei existiert bereits.", "error");
+        toast(_("File already exists."), "error");
         return;
       }
       if (state.folders.some(fd => fd.path === p) || state.extraDirs.has(p)) {
-        toast("Ordner existiert bereits.", "error");
+        toast(_("Folder already exists."), "error");
         return;
       }
       if (state.files.some(f => f.path.startsWith(p + "/"))) {
-        toast("Ordner existiert bereits.", "error");
+        toast(_("Folder already exists."), "error");
         return;
       }
       if (folderApi) {
@@ -2229,11 +2228,11 @@
           const data = await res.json();
           if (!res.ok) throw new Error(data.detail || res.status);
         } catch (err) {
-          toast("Ordner-Anlage fehlgeschlagen: " + err.message, "error");
+          toast(_("Creating folder failed: {error}", { error: err.message }), "error");
           return;
         }
         await refresh();
-        toast("Ordner angelegt.", "success");
+        toast(_("Folder created."), "success");
         return;
       }
       state.extraDirs.add(p);
@@ -2241,8 +2240,7 @@
       const parts = p.split("/");
       for (let i = 1; i < parts.length; i++) state.extraDirs.add(parts.slice(0, i).join("/"));
       renderTree();
-      toast("Ordner angelegt (bleibt dauerhaft, sobald eine Datei darin liegt " +
-            "oder eine Zugriffs-Klasse gesetzt wird).", "success");
+      toast(_("Folder created (persists as soon as it contains a file or an access class is set)."), "success");
     }
 
     // ── Ordner-Umbenennen / -Löschen (Bulk über Datei-Moves) ──────
@@ -2259,16 +2257,15 @@
     function dirOpGate(dir) {
       const blocked = filesInDir(dir).filter(f => readOnlyCheck(f.path));
       if (blocked.length) {
-        return { ok: false, reason: "Enthält " + blocked.length +
-          " read-only Datei(en) — kann nicht gelöscht/umbenannt werden." };
+        return { ok: false, reason: _("Contains {n} read-only file(s) — cannot be deleted/renamed.", { n: blocked.length }) };
       }
       if (!canSetAccess) {
         if (effectiveAccess(dir) !== "edit") {
-          return { ok: false, reason: "Ordner ist read-only/versteckt — als Student nicht editierbar." };
+          return { ok: false, reason: _("Folder is read-only/hidden — not editable as a student.") };
         }
         if (state.folders.some(fd => fd.own &&
           (fd.path === dir || fd.path.startsWith(dir + "/")))) {
-          return { ok: false, reason: "Ein Unterordner hat eine fixe Zugriffs-Klasse — als Student nicht editierbar." };
+          return { ok: false, reason: _("A subfolder has a fixed access class — not editable as a student.") };
         }
       }
       return { ok: true };
@@ -2280,14 +2277,14 @@
       if (!gate.ok) { toast(gate.reason, "warning"); return; }
       const name = dir.split("/").pop();
       const parent = dir.slice(0, dir.length - name.length);
-      const nn = prompt("Neuer Name für Ordner „" + dir + "“:", name);
+      const nn = prompt(_("New name for folder „{name}“:", { name: dir }), name);
       if (!nn) return;
       const n = nn.trim().replace(/[/\\]/g, "");
       if (!n || n === name) return;
       const newDir = parent + n;
       if (state.files.some(f => f.path === newDir || f.path.startsWith(newDir + "/")) ||
           state.folders.some(fd => fd.path === newDir)) {
-        toast("„" + newDir + "“ existiert bereits.", "error");
+        toast(_("„{name}“ already exists.", { name: newDir }), "error");
         return;
       }
       const inDir = filesInDir(dir);
@@ -2300,8 +2297,8 @@
         }
         return;
       }
-      if (!confirm("„" + dir + "“ in „" + newDir + "“ umbenennen?\n" +
-        inDir.length + " Datei(en) werden verschoben (Zugriffs-Klassen bleiben erhalten).")) return;
+      if (!confirm(_("Rename „{old}“ to „{new}“?", { old: dir, new: newDir }) + "\n" +
+        _("{n} file(s) will be moved (access classes are kept).", { n: inDir.length }))) return;
       await moveDirImpl(dir, newDir);
     }
 
@@ -2315,8 +2312,8 @@
       // Impliziter Eintrag = Ordner existiert on-disk (im Volume).
       const onDisk = state.folders.some(fd => fd.path === dir && !fd.own);
       if (!inDir.length && !rows.length && !onDisk && !state.extraDirs.has(dir)) return;
-      if (!confirm("Ordner „" + dir + "“ löschen?\n" +
-        inDir.length + " Datei(en) werden endgültig entfernt.")) return;
+      if (!confirm(_("Delete folder „{name}“?", { name: dir }) + "\n" +
+        _("{n} file(s) will be permanently removed.", { n: inDir.length }))) return;
       if (folderApi) {
         // Ein Call entfernt den ganzen Subtree (Disk + DB-Rows: Dateien +
         // Ordner-Klassen) — auch wenn der Ordner nur eine Zeile ist.
@@ -2327,7 +2324,7 @@
           const data = await res.json();
           if (!res.ok) throw new Error(data.detail || res.status);
         } catch (err) {
-          toast("Ordner-Löschung fehlgeschlagen: " + err.message, "error");
+          toast(_("Deleting folder failed: {error}", { error: err.message }), "error");
           return;
         }
       } else {
@@ -2349,17 +2346,17 @@
     function renameFile(path) {
       const name = path.split("/").pop();
       const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-      const nn = prompt("Neuer Name für „" + name + "“:", name);
+      const nn = prompt(_("New name for „{name}“:", { name }), name);
       if (!nn) return;
       const n = nn.trim().replace(/[/\\]/g, "");
       if (!n || n === name) return;
       const dst = dir ? dir + "/" + n : n;
       if (state.files.some(f => f.path === dst)) {
-        toast("„" + dst + "“ existiert bereits.", "error");
+        toast(_("„{name}“ already exists.", { name: dst }), "error");
         return;
       }
       const gate = moveGate(path, dst);
-      if (!gate.ok) { toast(gate.reason || "Nicht möglich.", "warning"); return; }
+      if (!gate.ok) { toast(gate.reason || _("Not possible."), "warning"); return; }
       moveFile(path, dst);
     }
 
@@ -2371,7 +2368,7 @@
       if (!apiBase || cm.getOption("readOnly")) return;
       if (!state.dirty) {
         state.dirty = true;
-        setSaveState("● ungespeichert");
+        setSaveState("● " + _("unsaved"));
       }
       if (state.saveTimer) clearTimeout(state.saveTimer);
       state.saveTimer = setTimeout(() => saveFile(), 3000);
@@ -2415,7 +2412,7 @@
           if (b.dataset.path !== path) return;
           const on = state.scriptRuns.has(path);
           b.innerHTML = on ? WSTOP_SVG : WPLAY_SVG;
-          b.title = on ? "Skript stoppen" : "Skript ausführen";
+          b.title = on ? _("Stop script") : _("Run script");
           b.classList.toggle("bg-red-600", on);
           b.classList.toggle("hover:bg-red-700", on);
           b.classList.toggle("bg-green-600", !on);
@@ -2431,12 +2428,12 @@
             b.disabled = true;
             b.classList.remove("bg-green-600", "hover:bg-green-700");
             b.classList.add("bg-gray-300", "cursor-not-allowed");
-            b.title = "Container läuft nicht — erst ▶ Starten";
+            b.title = _("Container is not running — ▶ Start first");
           } else if (b.disabled) {
             b.disabled = false;
             b.classList.remove("bg-gray-300", "cursor-not-allowed");
             b.classList.add("bg-green-600", "hover:bg-green-700");
-            b.title = "Skript ausführen";
+            b.title = _("Run script");
           }
         });
       },

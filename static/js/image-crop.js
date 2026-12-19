@@ -21,17 +21,17 @@
     modal.className = "hidden fixed inset-0 bg-black/60 flex items-center justify-center z-[60]";
     modal.innerHTML =
       '<div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl p-6 mx-4 max-h-[92vh] flex flex-col">' +
-      '  <h2 class="text-xl font-bold text-gray-800 mb-4">Bild zuschneiden</h2>' +
+      '  <h2 class="text-xl font-bold text-gray-800 mb-4">' + _("Crop image") + '</h2>' +
       '  <div class="flex-1 min-h-0 flex items-center justify-center bg-gray-100 rounded-lg overflow-hidden">' +
       '    <div data-stage class="relative select-none overflow-hidden" style="touch-action: none;"></div>' +
       '  </div>' +
       '  <div class="flex items-center justify-between gap-2 mt-2">' +
-      '    <p data-hint class="text-xs text-gray-400">Rechteck ziehen bzw. Griffe/Innenbereich verschieben</p>' +
+      '    <p data-hint class="text-xs text-gray-400">' + _("Drag a rectangle or move the handles/inner area") + '</p>' +
       '    <p data-info class="text-xs text-gray-500"></p>' +
       '  </div>' +
       '  <div class="flex items-center justify-end gap-3 mt-4">' +
-      '    <button data-cancel type="button" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition">Abbrechen</button>' +
-      '    <button data-confirm type="button" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">✂️ Zuschneiden</button>' +
+      '    <button data-cancel type="button" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition">' + _("Cancel") + '</button>' +
+      '    <button data-confirm type="button" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">✂️ ' + _("Crop") + '</button>' +
       '  </div>' +
       '</div>';
     document.body.appendChild(modal);
@@ -58,7 +58,7 @@
       modal.classList.remove("hidden");
       requestAnimationFrame(buildCropStage);
     };
-    cropImg.onerror = () => fail("Bild konnte nicht geladen werden.");
+    cropImg.onerror = () => fail(_("Image could not be loaded."));
     cropImg.src = opts.url + (opts.url.includes("?") ? "&" : "?") + "t=" + Date.now();
   }
 
@@ -127,7 +127,7 @@
     if (!cropImg) return;
     const w = Math.max(1, Math.round(cropSel.w / cropScale));
     const h = Math.max(1, Math.round(cropSel.h / cropScale));
-    info.textContent = `Ausschnitt: ${w} × ${h} px (Original: ${cropImg.naturalWidth} × ${cropImg.naturalHeight} px)`;
+    info.textContent = _("Selection: {w} × {h} px (original: {ow} × {oh} px)", { w, h, ow: cropImg.naturalWidth, oh: cropImg.naturalHeight });
   }
 
   function onDown(e) {
@@ -248,7 +248,7 @@
     const sy = Math.max(0, Math.round(cropSel.y / cropScale));
     const sw = Math.min(cropImg.naturalWidth - sx, Math.round(cropSel.w / cropScale));
     const sh = Math.min(cropImg.naturalHeight - sy, Math.round(cropSel.h / cropScale));
-    if (sw < 2 || sh < 2) { fail("Ausschnitt zu klein."); return; }
+    if (sw < 2 || sh < 2) { fail(_("Selection too small.")); return; }
 
     const canvas = document.createElement("canvas");
     canvas.width = sw; canvas.height = sh;
@@ -256,12 +256,12 @@
 
     exportCrop(canvas)
       .then(({ blob, mime }) => {
-        if (!blob) { fail("Zuschnitt konnte nicht erzeugt werden."); return; }
+        if (!blob) { fail(_("Crop could not be created.")); return; }
         const cb = onCropped;
         close();
         if (cb) cb(blob, mime);
       })
-      .catch(() => fail("Zuschnitt konnte nicht erzeugt werden."));
+      .catch(() => fail(_("Crop could not be created.")));
   }
 
   window.ImageCrop = { open, close };

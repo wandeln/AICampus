@@ -6,7 +6,7 @@
         <div id="text-editor-container" class="card">
           <div class="flex items-center justify-between mb-3">
             <div class="flex items-center gap-3">
-              <h2 class="font-semibold text-gray-800">Deine Lösung</h2>
+              <h2 class="font-semibold text-gray-800">{{ _("Your solution") }}</h2>
               <!-- Draft-Autosave-Status; Initialwert = letzter gespeicherter Stand
                    (UTC-ISO per data-Attribut → JS rechnet in Browser-Lokalzeit um,
                    identisch zur Live-Anzeige; s. [data-ts]-Muster in base.html) -->
@@ -14,20 +14,20 @@
                     {% if draft_updated_at %}data-updated-at="{{ utc_iso(draft_updated_at) }}"{% endif %}></span>
               <button id="reset-template-btn" type="button"
                       class="text-xs text-gray-400 hover:text-gray-600 transition"
-                      title="Deinen Text auf die Aufgaben-Vorlage zurücksetzen">
-                ↺ Vorlage wiederherstellen
+                      title="{{ _('Reset your text to the task template') }}">
+                ↺ {{ _("Restore template") }}
               </button>
             </div>
             <span id="solve-timer" class="text-sm font-mono text-blue-600 tabular-nums">00:00</span>
           </div>
           {% if task.text_template %}
-          <p class="text-xs text-gray-500 mb-2">💡 Bitte trage deine Lösung direkt in die vorgegebene Vorlage ein (z. B. Lücken/Tabelle).</p>
+          <p class="text-xs text-gray-500 mb-2">💡 {{ _("Please enter your solution directly into the given template (e.g. gaps/table).") }}</p>
           {% endif %}
           <!-- createMdSplitView() baut um die Textarea die Edit/Preview-Split-View
                (Toggle, Panes mit Trenner, Höhen-Grip, Scroll-Sync; s. markdown-renderer.js) -->
           <textarea id="text-solution"
                     class="w-full text-sm"
-                    placeholder="Schreibe hier deine Lösung...&#10;&#10;Du kannst Markdown verwenden: **fett**, *kursiv*, - Listen, $Math$, $$Display-Math$$">{% if draft_solution is not none %}{{ draft_solution }}{% else %}{{ task.text_template or '' }}{% endif %}</textarea>
+                    placeholder="{{ _('Write your solution here...') }}&#10;&#10;{{ _('You can use Markdown: **bold**, *italic*, - lists, $Math$, $$Display-Math$$') }}">{% if draft_solution is not none %}{{ draft_solution }}{% else %}{{ task.text_template or '' }}{% endif %}</textarea>
           <!-- Unified toolbar unter dem Editor: Edit/Preview (von
                createMdSplitView injiziert) + Foto/Zeichnen-Toggle -->
           <div id="text-editor-toolbar" class="flex items-center gap-2 mt-2">
@@ -35,13 +35,13 @@
             <div id="latex-toggle-group" class="flex items-center rounded-lg border border-gray-300 overflow-hidden">
               <button id="latex-toggle-photo" type="button"
                       class="text-gray-500 hover:text-gray-700 text-sm px-3 py-1.5 transition inline-flex items-center gap-1.5"
-                      title="Foto einer handgeschriebenen Formel in LaTeX umwandeln">
-                <span>📷</span> Foto
+                      title="{{ _('Convert a photo of a handwritten formula to LaTeX') }}">
+                <span>📷</span> {{ _("Photo") }}
               </button>
               <button id="latex-toggle-draw" type="button"
                       class="text-gray-500 hover:text-gray-700 text-sm px-3 py-1.5 border-l border-gray-300 transition inline-flex items-center gap-1.5"
-                      title="Formel zeichnen und in LaTeX umwandeln">
-                <span>✏️</span> Zeichnen
+                      title="{{ _('Draw a formula and convert it to LaTeX') }}">
+                <span>✏️</span> {{ _("Draw") }}
               </button>
             </div>
           </div>
@@ -54,22 +54,22 @@
               <div id="latex-drop-wrapper" class="border-2 border-dashed border-indigo-300 rounded-lg p-4 text-center bg-indigo-50/50">
                 <div id="latex-drop-zone" class="cursor-pointer" onclick="document.getElementById('latex-file-input').click()">
                   <div class="text-2xl mb-1">📸</div>
-                  <p class="text-xs text-indigo-600 font-medium">Klicke oder ziehe Foto(s) herein</p>
-                  <p class="text-xs text-gray-500">PNG, JPEG, WebP — max. 20 MB je Foto</p>
+                  <p class="text-xs text-indigo-600 font-medium">{{ _("Click or drag photo(s) here") }}</p>
+                  <p class="text-xs text-gray-500">{{ _("PNG, JPEG, WebP — max. 20 MB per photo") }}</p>
                 </div>
                 <input type="file" id="latex-file-input" accept="image/png,image/jpeg,image/webp" multiple class="hidden" />
                 <input type="file" id="latex-camera-input" accept="image/*" capture="environment" class="hidden" />
                 <button id="latex-camera-btn" type="button" class="mt-3 w-full flex items-center justify-center gap-2 text-xs bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 transition">
-                  <span>📷</span><span>Foto mit Kamera machen</span>
+                  <span>📷</span><span>{{ _("Take photo with camera") }}</span>
                 </button>
               </div>
               <div id="latex-queue" class="hidden mt-3">
-                <p class="text-xs font-medium text-indigo-700 mb-2">Einfügereihenfolge – zum Umsortieren am Griff ziehen:</p>
+                <p class="text-xs font-medium text-indigo-700 mb-2">{{ _("Insertion order – drag the handle to reorder:") }}</p>
                 <div id="latex-queue-list" class="space-y-1.5"></div>
                 <div class="flex items-center gap-2 mt-3">
-                  <button id="latex-queue-convert-btn" type="button" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition">▶ Alle konvertieren</button>
-                  <button id="latex-queue-add-btn" type="button" class="text-xs text-indigo-600 hover:text-indigo-800 px-2 py-1.5">＋ Weitere Fotos</button>
-                  <button id="latex-queue-abort-btn" type="button" class="text-xs text-gray-500 hover:text-gray-700 px-2 py-1.5">Abbrechen</button>
+                  <button id="latex-queue-convert-btn" type="button" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 transition">▶ {{ _("Convert all") }}</button>
+                  <button id="latex-queue-add-btn" type="button" class="text-xs text-indigo-600 hover:text-indigo-800 px-2 py-1.5">＋ {{ _("More photos") }}</button>
+                  <button id="latex-queue-abort-btn" type="button" class="text-xs text-gray-500 hover:text-gray-700 px-2 py-1.5">{{ _("Cancel") }}</button>
                 </div>
                 <div id="latex-queue-status" class="text-xs mt-2"></div>
               </div>
@@ -82,7 +82,7 @@
                 <div id="latex-canvas-progress" class="hidden mb-2">
                   <div class="flex items-center gap-2 text-xs text-indigo-700 mb-1">
                     <span class="animate-spin">⏳</span>
-                    <span>LLM erkennt Formel...</span>
+                    <span>{{ _("LLM is recognizing the formula...") }}</span>
                     <span id="latex-canvas-timer" class="font-mono">0s</span>
                   </div>
                   <div class="w-full bg-indigo-200 rounded-full h-1.5">
@@ -97,10 +97,10 @@
                 <div class="flex items-center justify-between mt-2">
                   <div class="flex flex-wrap items-center gap-2">
                     <button id="latex-clear-canvas-btn" type="button" class="text-xs bg-red-100 text-red-700 px-2.5 py-1.5 rounded-lg hover:bg-red-200 transition">
-                      🗑️ Löschen
+                      🗑️ {{ _("Delete") }}
                     </button>
                     <button id="latex-eraser-btn" type="button" class="text-xs bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg transition">
-                      <span id="latex-eraser-icon">🧽</span> <span id="latex-eraser-label">Radierer</span>
+                      <span id="latex-eraser-icon">🧽</span> <span id="latex-eraser-label">{{ _("Eraser") }}</span>
                     </button>
                     <div id="latex-stroke-width-btns" class="flex items-center gap-0.5 bg-white border border-gray-300 rounded p-0.5">
                       <button type="button" data-width="2" class="stroke-width-btn w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100">
@@ -114,17 +114,17 @@
                       </button>
                     </div>
                     <div id="latex-undo-redo-btns" class="flex items-center gap-0.5 bg-white border border-gray-300 rounded p-0.5">
-                      <button id="latex-undo-btn" type="button" class="text-gray-300 w-8 h-8 flex items-center justify-center rounded text-sm font-bold transition cursor-default" title="Undo">
+                      <button id="latex-undo-btn" type="button" class="text-gray-300 w-8 h-8 flex items-center justify-center rounded text-sm font-bold transition cursor-default" title="{{ _('Undo') }}">
                         {{ chevron('left') }}
                       </button>
                       <div class="w-px h-5 bg-gray-300"></div>
-                      <button id="latex-redo-btn" type="button" class="text-gray-300 w-8 h-8 flex items-center justify-center rounded text-sm font-bold transition cursor-default" title="Redo">
+                      <button id="latex-redo-btn" type="button" class="text-gray-300 w-8 h-8 flex items-center justify-center rounded text-sm font-bold transition cursor-default" title="{{ _('Redo') }}">
                         {{ chevron('right') }}
                       </button>
                     </div>
                   </div>
                   <button id="latex-convert-canvas-btn" type="button" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 transition">
-                    📋 Einfügen
+                    📋 {{ _("Insert") }}
                   </button>
                 </div>
                 <div id="latex-canvas-status" class="text-xs mt-1"></div>
@@ -139,13 +139,13 @@
                   <p id="latex-file-name" class="text-xs text-gray-500 truncate"></p>
                   <div id="latex-conversion-status" class="text-xs text-indigo-600 mt-1"></div>
                 </div>
-                <button id="latex-cancel-btn" type="button" class="text-gray-400 hover:text-gray-600 text-lg flex-shrink-0" title="Abbrechen">✕</button>
+                <button id="latex-cancel-btn" type="button" class="text-gray-400 hover:text-gray-600 text-lg flex-shrink-0" title="{{ _('Cancel') }}">✕</button>
               </div>
               <!-- Conversion progress bar -->
               <div id="latex-progress" class="hidden mt-2">
                 <div class="flex items-center gap-2 text-xs text-indigo-700 mb-1">
                   <span class="animate-spin">⏳</span>
-                  <span>LLM erkennt Formel...</span>
+                  <span>{{ _("LLM is recognizing the formula...") }}</span>
                   <span id="latex-timer" class="font-mono">0s</span>
                 </div>
                 <div class="w-full bg-indigo-200 rounded-full h-1.5">
@@ -158,20 +158,20 @@
 
           <button id="submit-btn"
                   class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition mt-4">
-            📤 Lösung einreichen
+            📤 {{ _("Submit solution") }}
           </button>
 
           <!-- ─── Grading Progress ──────────────────────────────── -->
           <div id="grading-progress" class="hidden mt-4">
             <div class="flex items-center gap-2 text-sm text-green-700">
               <span class="animate-spin">⏳</span>
-              <span>LLM korrigiert deine Lösung...</span>
+              <span>{{ _("LLM is grading your solution...") }}</span>
               <span id="grading-timer" class="font-mono">0s</span>
             </div>
             <div class="mt-2 w-full bg-green-200 rounded-full h-2">
               <div id="grading-progress-bar" class="bg-green-600 h-2 rounded-full transition-all" style="width: 10%"></div>
             </div>
-            <p class="mt-1.5 text-xs text-amber-600">⚠️ Warnung: LLMs können Fehler machen – wende dich bei Fragen an deinen Tutor.</p>
+            <p class="mt-1.5 text-xs text-amber-600">⚠️ {{ _("Warning: LLMs can make mistakes – contact your tutor if you have questions.") }}</p>
           </div>
         </div>
 {% endblock %}
@@ -189,8 +189,8 @@
       const ed = window._textSolutionEditor;
       if (!ed) return;
       const msg = TEXT_TEMPLATE
-        ? "Deinen aktuellen Text auf die Aufgaben-Vorlage zurücksetzen? Der jetzige Stand geht verloren."
-        : "Deinen aktuellen Text komplett löschen?";
+        ? _("Reset your current text to the task template? Your current state will be lost.")
+        : _("Delete your current text completely?");
       if (!confirm(msg)) return;
       ed.setValue(TEXT_TEMPLATE);
       // Textarea-Fallback (ohne CodeMirror) feuert kein input-Event →
@@ -516,12 +516,12 @@
       isErasing = !isErasing;
       if (isErasing) {
         eraserIcon.textContent = "✏️";
-        eraserLabel.textContent = "Stift";
+        eraserLabel.textContent = _("Pen");
         eraserBtn.classList.remove("bg-gray-200", "text-gray-600");
         eraserBtn.classList.add("bg-indigo-600", "text-white");
       } else {
         eraserIcon.textContent = "🧽";
-        eraserLabel.textContent = "Radierer";
+        eraserLabel.textContent = _("Eraser");
         eraserBtn.classList.remove("bg-indigo-600", "text-white");
         eraserBtn.classList.add("bg-gray-200", "text-gray-600");
       }
@@ -573,7 +573,7 @@
         eraserIcon.textContent = "🧽";
       }
       if (eraserLabel) {
-        eraserLabel.textContent = "Radierer";
+        eraserLabel.textContent = _("Eraser");
       }
       currentStrokeWidth = 4;
       if (strokeWidthButtons) {
@@ -637,12 +637,12 @@
       const mime = imageMime(file);
       if (!mime) {
         console.warn("latex-upload: abgelehnt (Format)", file.name, file.type, file.size);
-        showToast("Nicht unterstuetztes Format. Verwende PNG, JPEG oder WebP.", "error");
+        showToast(_("Unsupported format. Use PNG, JPEG or WebP."), "error");
         return;
       }
       if (file.size > MAX_IMAGE_BYTES) {
         console.warn("latex-upload: abgelehnt (Groesse)", file.name, file.type, file.size);
-        showToast("Bild zu gross. Maximum sind 20 MB.", "error");
+        showToast(_("Image too large. Maximum is 20 MB."), "error");
         return;
       }
 
@@ -657,7 +657,7 @@
       };
       reader.onerror = () => {
         console.error("latex-upload: FileReader-Fehler", file.name, reader.error);
-        showToast("Bild konnte nicht eingelesen werden.", "error");
+        showToast(_("Image could not be read."), "error");
       };
       reader.readAsDataURL(file);
     }
@@ -694,10 +694,10 @@
       const rejected = [];
       for (const file of Array.from(fileList || [])) {
         if (!imageMime(file)) { rejected.push(file.name + " (Format)"); continue; }
-        if (file.size > MAX_IMAGE_BYTES) { rejected.push(file.name + " (zu groß)"); continue; }
+        if (file.size > MAX_IMAGE_BYTES) { rejected.push(file.name + " (" + _("too large") + ")"); continue; }
         valid.push(file);
       }
-      if (rejected.length) showToast("Nicht uebernommen: " + rejected.join(", "), "error");
+      if (rejected.length) showToast(_("Not accepted: {files}", { files: rejected.join(", ") }), "error");
       if (valid.length === 0) return;
       if (queueProcessing) return;
 
@@ -717,7 +717,7 @@
       // geben die gewaehlten Dateien nach einem Input-Reset nicht mehr frei.
       fileInput.value = "";
       const unreadCount = newItems.filter((q) => !q.dataUrl).length;
-      if (unreadCount) showToast(unreadCount + " Foto(s) konnten nicht eingelesen werden – Details in der Liste.", "error");
+      if (unreadCount) showToast(_("{n} photo(s) could not be read – details in the list.", { n: unreadCount }), "error");
       if (queue.length === 0) { syncPhotoModeUI(); return; }
       renderQueue();
     }
@@ -730,11 +730,11 @@
     }
 
     function queueItemStatus(item) {
-      if (item.status === "reading") return '<span class="text-indigo-600"><span class="animate-spin inline-block">⏳</span> Wird eingelesen…' + (item.detail ? " " + item.detail : "") + "</span>";
-      if (item.status === "working") return '<span class="text-indigo-600"><span class="animate-spin inline-block">⏳</span> LLM erkennt Formel… ' + item.detail + "</span>";
-      if (item.status === "done") return '<span class="text-green-600">✅ eingefügt (' + item.detail + " ms)</span>";
+      if (item.status === "reading") return '<span class="text-indigo-600"><span class="animate-spin inline-block">⏳</span> ' + _("Reading…") + (item.detail ? " " + item.detail : "") + "</span>";
+      if (item.status === "working") return '<span class="text-indigo-600"><span class="animate-spin inline-block">⏳</span> ' + _("LLM is recognizing the formula…") + " " + item.detail + "</span>";
+      if (item.status === "done") return '<span class="text-green-600">✅ ' + _("inserted ({n} ms)", { n: item.detail }) + "</span>";
       if (item.status === "error") return '<span class="text-red-600">❌ ' + esc(item.detail) + "</span>";
-      return '<span class="text-gray-400">bereit</span>';
+      return '<span class="text-gray-400">' + _("ready") + '</span>';
     }
 
     function renderQueue() {
@@ -745,7 +745,7 @@
         row.className = "flex items-center gap-2 p-1.5 border rounded-lg select-none " +
           (item.status === "working" ? "border-indigo-400 bg-indigo-50" : "border-gray-200 bg-white");
         row.innerHTML =
-          '<div class="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-1 -m-1" title="Ziehen zur Reihenfolge ändern">' +
+          '<div class="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-1 -m-1" title="' + _("Drag to change order") + '">' +
             '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">' +
             '<circle cx="9" cy="5" r="1.5"></circle><circle cx="15" cy="5" r="1.5"></circle>' +
             '<circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle>' +
@@ -760,7 +760,7 @@
             '<p class="queue-status text-xs">' + queueItemStatus(item) + "</p>" +
           "</div>" +
           (queueProcessing ? "" :
-            '<button type="button" class="queue-remove text-gray-400 hover:text-red-500 text-sm px-1 flex-shrink-0" title="Entfernen">✕</button>');
+            '<button type="button" class="queue-remove text-gray-400 hover:text-red-500 text-sm px-1 flex-shrink-0" title="' + _("Remove") + '">✕</button>');
         if (!queueProcessing) {
           row.querySelector(".queue-remove").addEventListener("click", () => {
             queue.splice(i, 1);
@@ -772,7 +772,7 @@
         queueListEl.appendChild(row);
       });
       const convertible = queue.filter((q) => q.dataUrl).length;
-      queueConvertBtn.textContent = "▶ Alle konvertieren (" + convertible + ")";
+      queueConvertBtn.textContent = "▶ " + _("Convert all ({n})", { n: convertible });
       queueConvertBtn.disabled = convertible === 0;
       queueConvertBtn.classList.toggle("opacity-50", convertible === 0);
       queueAddBtn.classList.toggle("hidden", queueProcessing);
@@ -791,7 +791,7 @@
       } catch (err) {
         console.error("latex-upload: FileReader-Fehler", item.name, err && err.name, err);
         item.status = "error";
-        item.detail = "Einlesen fehlgeschlagen (" + ((err && err.name) || "Unbekannter Fehler") + ") – entfernen und das Foto erneut auswählen";
+        item.detail = _("Reading failed ({error}) – remove and select the photo again", { error: (err && err.name) || _("Unknown error") });
       }
       renderQueue();
     }
@@ -855,28 +855,28 @@
           if (data.latex && data.latex.trim()) {
             item.status = "done";
             item.detail = data.latency_ms || 0;
-            insertLatexIntoSolution(data.latex, true, "LaTeX (" + (i + 1) + "/" + queue.length + ") eingefügt");
+            insertLatexIntoSolution(data.latex, true, _("LaTeX ({n}/{m}) inserted", { n: i + 1, m: queue.length }));
             ok++;
           } else {
             item.status = "error";
-            item.detail = "Keine Formel erkannt";
+            item.detail = _("No formula recognized");
             failed++;
           }
         } catch (err) {
           item.status = "error";
-          item.detail = err.message || "Konvertierung fehlgeschlagen";
+          item.detail = err.message || _("Conversion failed");
           failed++;
         }
         clearInterval(tick);
         renderQueue();
         if (!queueCancelled) {
-          queueStatusEl.innerHTML = '<span class="text-indigo-600">Konvertiere ' + (i + 1) + " von " + queue.length + "…</span>";
+          queueStatusEl.innerHTML = '<span class="text-indigo-600">' + _("Converting {n} of {m}…", { n: i + 1, m: queue.length }) + "</span>";
         }
       }
       if (queueCancelled) return;
       queueStatusEl.innerHTML = failed === 0
-        ? '<span class="text-green-600">✅ Alle ' + ok + " Fotos konvertiert</span>"
-        : '<span class="text-amber-600">⚠️ ' + ok + " von " + (ok + failed) + " konvertiert, " + failed + " fehlgeschlagen</span>";
+        ? '<span class="text-green-600">✅ ' + _("All {n} photos converted", { n: ok }) + "</span>"
+        : '<span class="text-amber-600">⚠️ ' + _("{n} of {m} converted, {f} failed", { n: ok, m: ok + failed, f: failed }) + "</span>";
       renderQueue();
       setTimeout(() => closeUpload(), 2500);
     }
@@ -905,7 +905,7 @@
 
           latexProgress.classList.add("hidden");
           insertLatexIntoSolution(data.latex);
-          statusEl.innerHTML = '<span class="text-green-600">✅ Formel eingefügt (' + (data.latency_ms || 0) + 'ms)</span>';
+          statusEl.innerHTML = '<span class="text-green-600">✅ ' + _("Formula inserted ({n}ms)", { n: data.latency_ms || 0 }) + '</span>';
         })
         .catch((err) => {
           clearInterval(timerInterval);
@@ -932,10 +932,10 @@
         try {
           data = await res.json();
         } catch {
-          data = { detail: "Server-Fehler" };
+          data = { detail: _("Server error") };
         }
         if (!res.ok) {
-          throw new Error(data.detail || "Konvertierung fehlgeschlagen");
+          throw new Error(data.detail || _("Conversion failed"));
         }
         return data;
       });
@@ -978,10 +978,10 @@
         try {
           data = await res.json();
         } catch {
-          data = { detail: "Server-Fehler" };
+          data = { detail: _("Server error") };
         }
         if (!res.ok) {
-          throw new Error(data.detail || "Konvertierung fehlgeschlagen");
+          throw new Error(data.detail || _("Conversion failed"));
         }
         return data;
       })
@@ -995,7 +995,7 @@
           latexCanvasProgress.classList.add("hidden");
           latexCanvasOverlay.classList.add("hidden");
           insertLatexIntoSolution(data.latex);
-          latexCanvasStatus.innerHTML = '<span class="text-green-600">✅ Formel eingefügt (' + (data.latency_ms || 0) + 'ms)</span>';
+          latexCanvasStatus.innerHTML = '<span class="text-green-600">✅ ' + _("Formula inserted ({n}ms)", { n: data.latency_ms || 0 }) + '</span>';
         }, 400);
       })
       .catch((err) => {
@@ -1044,7 +1044,7 @@
         return;
       }
 
-      showToast(toastMsg || "LaTeX in Loesung eingefuegt!", "success");
+      showToast(toastMsg || _("LaTeX inserted into solution!"), "success");
       if (!keepOpen) closeUpload();
       {% endif %}
     }

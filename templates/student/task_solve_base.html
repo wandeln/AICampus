@@ -21,7 +21,7 @@
                   text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-colors mr-2" style="height:stretch">
           {{ chevron('left') }}
           <div class="flex flex-col items-start">
-            <span class="text-xs text-gray-500">Vorherige Aufgabe</span>
+            <span class="text-xs text-gray-500">{{ _("Previous task") }}</span>
             <span class="tex-title text-sm font-medium">{{ prev_task.title }}</span>
           </div>
         </a>
@@ -34,7 +34,7 @@
            class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-300
                   text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-colors ml-auto" style="height:stretch">
           <div class="flex flex-col items-end text-right">
-            <span class="text-xs text-gray-500">Nächste Aufgabe</span>
+            <span class="text-xs text-gray-500">{{ _("Next task") }}</span>
             <span class="tex-title text-sm font-medium">{{ next_task.title }}</span>
           </div>
           {{ chevron('right') }}
@@ -48,11 +48,11 @@
     <div class="flex gap-2 mt-3">
       <a href="/courses/{{ course.id }}/tasks/{{ task.id }}"
          class="bg-green-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-green-700 transition font-medium">
-        ✏️&#x200B; Aufgabe bearbeiten
+        ✏️&#x200B; {{ _("Edit task") }}
       </a>
       <button type="button" id="reset-submissions-btn"
               class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-red-700 transition font-medium">
-        🗑️&#x200B; Einreichungen zurücksetzen
+        🗑️&#x200B; {{ _("Reset submissions") }}
       </button>
     </div>
     {% endif %}
@@ -69,26 +69,26 @@
         {% elif task.task_type == 'applet' %}bg-cyan-100 text-cyan-700
         {% else %}bg-gray-100 text-gray-600
         {% endif %}" style="align-content: center;">
-        {{ '💻 Workspace' if task.task_type == 'workspace' else '🎯 Multiple Choice' if task.task_type == 'mc' else '📤 Upload' if task.task_type == 'upload' else '🔗 Extern' if task.task_type == 'extern' else '🎮 Applet' if task.task_type == 'applet' else '📄 Text' }}
+        {{ '💻 ' ~ _('Workspace') if task.task_type == 'workspace' else '🎯 ' ~ _('Multiple choice') if task.task_type == 'mc' else '📤 ' ~ _('Upload') if task.task_type == 'upload' else '🔗 ' ~ _('External') if task.task_type == 'extern' else '🎮 ' ~ _('Applet') if task.task_type == 'applet' else '📄 ' ~ _('Text') }}
       </span>
       <span id="chip-points" class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600">
-        {{ latest_points }} / {{ task.max_points }} Punkte
+        {{ _("{n} / {m} points", n=latest_points, m=task.max_points) }}
       </span>
       <span id="chip-attempts" class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600">
-        {{ total_attempts }}{% if task.max_attempts %} / {{ task.max_attempts }}{% endif %} Versuche
+        {% if task.max_attempts %}{{ _("{n} / {m} attempts", n=total_attempts, m=task.max_attempts) }}{% else %}{{ _("{n} attempts", n=total_attempts) }}{% endif %}
       </span>
       {% if course_archived %}
-      <span class="badge px-2 py-0.5 rounded bg-red-100 text-red-700">🗄️ Kurs archiviert</span>
+      <span class="badge px-2 py-0.5 rounded bg-red-100 text-red-700">🗄️ {{ _("Course archived") }}</span>
       {% endif %}
       {% if task.deadline %}
       {% set dl_expired = deadline_expired(task.deadline) %}
       <span class="badge px-2 py-0.5 rounded {% if dl_expired %}bg-red-100 text-red-700{% else %}bg-orange-100 text-orange-700{% endif %}">
-        ⏰ Deadline{% if dl_expired %} abgelaufen{% else %}: <span data-ts="{{ deadline_iso(task.deadline) }}"></span>{% endif %}
+        ⏰ {% if dl_expired %}{{ _("Deadline expired") }}{% else %}{{ _("Deadline") }}: <span data-ts="{{ deadline_iso(task.deadline) }}"></span>{% endif %}
       </span>
       {% endif %}
       <a href="/courses/{{ course.id }}/tasks/{{ task.id }}/print" target="_blank" rel="noopener"
          class="badge px-2 py-0.5 rounded bg-gray-100 text-gray-600 hover:bg-gray-200 transition inline-flex items-center gap-1"
-         title="Aufgabe als PDF herunterladen (Aufgabenstellung, letzte Lösung, Feedback, ggf. Musterlösung)">{{ download_icon('h-3.5 w-3.5') }}PDF</a>
+         title="{{ _('Download task as PDF (task description, latest solution, feedback, sample solution if available)') }}">{{ download_icon('h-3.5 w-3.5') }}PDF</a>
     </div>
   </div>
 
@@ -99,7 +99,7 @@
 
       <!-- Aufgabenstellung (Markdown + LaTeX) -->
       <div class="card">
-        <h2 class="font-semibold text-gray-800 my-3">Aufgabenstellung</h2>
+        <h2 class="font-semibold text-gray-800 my-3">{{ _("Task description") }}</h2>
         <div id="task-description-rendered"></div>
         <template id="task-description-raw">{{ (task.description or '') | tojson }}</template>
       </div>
@@ -109,7 +109,7 @@
       <div class="card">
         <details id="model-solution-details">
           <summary class="flex items-center gap-3 cursor-pointer select-none list-none text-sm font-semibold text-purple-700 hover:text-purple-900 [&::-webkit-details-marker]:hidden">
-            <span>🔑 Musterlösung</span>
+            <span>🔑 {{ _("Sample solution") }}</span>
             <svg class="ms-chevron ml-auto h-5 w-5 text-gray-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </summary>
           <div id="model-solution" class="markdown-preview-area mt-3"></div>
@@ -122,7 +122,7 @@
       {% if task.hints_enabled %}
       <div class="card mb-6 bg-red-50 border-blue-200 px-5 py-3 rounded-2xl">
         <button type="button" onclick="toggleHintSection()" class="w-full flex items-center justify-between cursor-pointer bg-red-50 pt-2 pb-2 hint_toggle">
-          <h2 class="font-semibold text-gray-800 m-0">💡 Hinweise</h2>
+          <h2 class="font-semibold text-gray-800 m-0">💡 {{ _("AI hints") }}</h2>
           <svg id="hint-chevron" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="transform:rotate(180deg)"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
         </button>
         <div id="hint-body">
@@ -134,7 +134,7 @@
           <div class="flex items-end gap-2 pt-2 pb-2 bg-red-50" style="position:sticky;bottom:0px;">
             {# Textarea statt Input: mehrzeilige Fragen, Enter = Senden,
                Shift+Enter = Zeilenumbruch (wie im Forum). #}
-            <textarea id="hint-input" rows="1" maxlength="2000" placeholder="Deine Frage… (Markdown & LaTeX)"
+            <textarea id="hint-input" rows="1" maxlength="2000" placeholder="{{ _('Your question… (Markdown & LaTeX)') }}"
                    class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                    style="min-width: 0;"
                    onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); requestHint();}"></textarea>
@@ -155,20 +155,20 @@
     <!-- Ziehbarer Trenner (Aufgabenstellung ↔ Solution; nur lg+;
          Doppelklick = Standardbreite) -->
     <div id="solve-split-handle" role="separator"
-         title="Ziehen: Spaltenbreiten verstellen · Doppelklick: Standardbreite"></div>
+         title="{{ _('Drag: adjust column widths · Double-click: default width') }}"></div>
 
     <!-- ─── RIGHT: Solution Area ───────────────────────────────── -->
     <div class="flex-1 min-w-0 space-y-4">
 
         <!-- Meine Ergebnisse -->
         <div class="card mb-6 mt-3 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 p-5 rounded-2xl">
-            <h2 class="font-semibold text-blue-800 mb-2 flex items-center gap-2">📊 Dein Punktestand <span id="tier-badge-icon"></span></h2>
+            <h2 class="font-semibold text-blue-800 mb-2 flex items-center gap-2">📊 {{ _("Your score") }} <span id="tier-badge-icon"></span></h2>
             <div class="space-y-2">
 
                 <!-- Punkte -->
                 <div id="points-progress">
                 <div class="flex justify-between mb-1">
-                    <span class="text-gray-600">Punkte</span>
+                    <span class="text-gray-600">{{ _("Points") }}</span>
                     {# Noch nicht bearbeitet → 0 (grau); abgegeben aber noch nicht
                        korrigiert → ? (grau); bewertet → rot/gelb/grün (0 Punkte = rot) #}
                     <span id="points-text" class="font-semibold
@@ -189,7 +189,7 @@
                 <div class="flex justify-between mb-1">
                     {% if task_group_avg is not none %}
                     <span id="group-avg-row">
-                    <span class="text-gray-600">Kurs-Ø: </span>
+                    <span class="text-gray-600">{{ _("Course Ø") }}: </span>
                     <span id="group-avg-text" class="font-semibold
                         {% if task_group_avg is not none and task_group_avg >= task.max_points * 0.8 %}text-green-600
                         {% elif task_group_avg is not none and task_group_avg >= task.max_points * 0.5 %}text-blue-600
@@ -202,7 +202,7 @@
                     {% endif %}
                     {% if task_percentile is not none %}
                     <span>
-                    <span class="text-gray-600">Perzentil: </span>
+                    <span class="text-gray-600">{{ _("Percentile") }}: </span>
                     <span id="percentile-text" class="font-semibold
                         {% if task_percentile >= 80 %}text-green-600
                         {% elif task_percentile >= 50 %}text-blue-600
@@ -219,7 +219,7 @@
                 {% if task.max_attempts %}
                 <div id="attempts-progress">
                 <div class="flex justify-between mb-1">
-                    <span class="text-gray-600">Versuche</span>
+                    <span class="text-gray-600">{{ _("Attempts") }}</span>
                     <span id="attempts-text">{{ total_attempts }} / {{ task.max_attempts }}</span>
                 </div>
                 <div class="w-full bg-gray-200 rounded-full h-2.5">
@@ -230,7 +230,7 @@
                 {% else %}
                 <div id="attempts-progress">
                 <div class="flex justify-between">
-                    <span class="text-gray-600">Versuche</span>
+                    <span class="text-gray-600">{{ _("Attempts") }}</span>
                     <span id="attempts-text">{{ total_attempts }}</span>
                 </div>
                 </div>
@@ -245,33 +245,33 @@
       {% if course_archived %}
       <div class="card border-red-200 bg-red-50 p-8 rounded-2xl text-center">
         <div class="text-3xl mb-2">🗄️</div>
-        <h2 class="font-semibold text-red-700">Kurs archiviert</h2>
+        <h2 class="font-semibold text-red-700">{{ _("Course archived") }}</h2>
         <p class="text-sm text-red-600 mt-1">
-          Dieser Kurs ist archiviert — es können keine weiteren Antworten eingereicht werden.
+          {{ _("This course is archived — no further answers can be submitted.") }}
         </p>
       </div>
       {% elif deadline_expired(task.deadline) and attempts_exhausted %}
       <div class="card border-red-200 bg-red-50 p-8 rounded-2xl text-center">
         <div class="text-3xl mb-2">⏰</div>
-        <h2 class="font-semibold text-red-700">Deadline abgelaufen und alle Versuche verbraucht</h2>
+        <h2 class="font-semibold text-red-700">{{ _("Deadline expired and all attempts used") }}</h2>
         <p class="text-sm text-red-600 mt-1">
-          Die Abgabefrist ist vorbei und du hast alle {{ task.max_attempts }} Versuche verwendet — es können keine weiteren Antworten eingereicht werden.
+          {{ _("The deadline has passed and you have used all {n} attempts — no further answers can be submitted.", n=task.max_attempts) }}
         </p>
       </div>
       {% elif deadline_expired(task.deadline) %}
       <div class="card border-red-200 bg-red-50 p-8 rounded-2xl text-center">
         <div class="text-3xl mb-2">⏰</div>
-        <h2 class="font-semibold text-red-700">Deadline abgelaufen</h2>
+        <h2 class="font-semibold text-red-700">{{ _("Deadline expired") }}</h2>
         <p class="text-sm text-red-600 mt-1">
-          Die Abgabefrist ist vorbei — es können keine weiteren Antworten eingereicht werden.
+          {{ _("The deadline has passed — no further answers can be submitted.") }}
         </p>
       </div>
       {% elif attempts_exhausted %}
       <div class="card border-red-200 bg-red-50 p-8 rounded-2xl text-center">
         <div class="text-3xl mb-2">🔒</div>
-        <h2 class="font-semibold text-red-700">Alle Versuche verbraucht</h2>
+        <h2 class="font-semibold text-red-700">{{ _("All attempts used") }}</h2>
         <p class="text-sm text-red-600 mt-1">
-          Du hast alle {{ task.max_attempts }} Versuche verwendet — es können keine weiteren Antworten eingereicht werden.
+          {{ _("You have used all {n} attempts — no further answers can be submitted.", n=task.max_attempts) }}
         </p>
       </div>
       {% else %}
@@ -288,7 +288,7 @@
           <div class="card {% if not loop.first %}mt-6 pt-6 border-t-2 border-gray-200{% endif %}">
             {% if task.task_type != 'extern' %}
             <div class="flex items-center justify-between mb-3">
-              <h3 class="text-lg font-semibold text-gray-800">Versuch #{{ sub.attempt_number }}</h3>
+              <h3 class="text-lg font-semibold text-gray-800">{{ _("Attempt #{n}", n=sub.attempt_number) }}</h3>
               <div class="flex items-center gap-3">
                 {% if sub.solve_time_seconds and sub.solve_time_seconds > 0 %}
                 <span class="text-sm font-mono text-blue-600 tabular-nums">🕐 {{ (sub.solve_time_seconds // 60) | int }}:{{ '%02d' | format(sub.solve_time_seconds | int % 60) }}</span>
@@ -299,9 +299,9 @@
 
             <!-- Solution -->
             <div class="mb-3">
-              <h4 class="text-sm font-semibold text-gray-600 mb-1">Eingereichte Lösung</h4>
+              <h4 class="text-sm font-semibold text-gray-600 mb-1">{{ _("Submitted solution") }}</h4>
               {% if not sub.solution and not sub.workspace_snapshot and not sub.upload_file and not sub.mc_result %}
-              <p class="text-gray-400 text-sm italic">Keine Einreichung — diese Bewertung wurde manuell vom Tutor/Prof vergeben.</p>
+              <p class="text-gray-400 text-sm italic">{{ _("No submission — this grading was assigned manually by the tutor/lecturer.") }}</p>
               {% elif task.task_type == 'workspace' %}
                  {% if sub.workspace_snapshot %}
                  {# Eingebettete Review-IDE (Multi-Instance per ws_inst):
@@ -316,47 +316,47 @@
                  {% set ws_show_timer = false %}
                  {% set ws_show_grading = false %}
                  {% set ws_show_submit = false %}
-                 {% set ws_reset_label = "↺ Zur Einreichung zurücksetzen" %}
-                 {% set ws_reset_title = "Auf den eingereichten Stand zurücksetzen (Änderungen in der Nachberechnung gehen verloren!)" %}
+                 {% set ws_reset_label = "↺ " ~ _("Reset to submission") %}
+                 {% set ws_reset_title = _("Reset to the submitted state (changes made during re-evaluation will be lost!)") %}
                  {% include "partials/workspace_ide.html" %}
                  <script>
                  {% include "partials/workspace_ide_scripts.html" %}
                  </script>
                  {% else %}
-                <p class="text-gray-400 text-sm italic">Kein Snapshot erhalten.</p>
+                <p class="text-gray-400 text-sm italic">{{ _("No snapshot received.") }}</p>
                 {% endif %}
               {% elif task.task_type == 'upload' %}
                 {% if sub.upload_file %}
                 <div class="text-sm bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg p-3 mb-3">
-                  📤 Eingereichte Datei: {{ sub.upload_file }}
+                  📤 {{ _("Submitted file") }}: {{ sub.upload_file }}
                   <span class="block text-xs text-indigo-500 mt-0.5">
-                    Read-only — Stand zum Einreichzeitpunkt
+                    {{ _("Read-only — state at submission time") }}
                   </span>
                 </div>
                 <div class="mb-2">
                   <a href="/api/tasks/{{ task.id }}/submissions/{{ sub.id }}/upload/download"
                      class="text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-1.5 rounded-lg text-sm transition inline-flex items-center gap-1.5">
-                    ⬇️ Datei herunterladen
+                    ⬇️ {{ _("Download file") }}
                   </a>
                 </div>
                 <!-- Read-only Datei-Ansicht (gleiche Komponente wie Workspace) -->
                 <div class="ws-tree-editor-wrap flex flex-col sm:flex-row h-[540px] sm:h-[420px] border border-gray-200 rounded-lg overflow-hidden bg-white">
                   <div class="flex flex-col h-[220px] sm:h-auto sm:w-56 shrink-0 border-b sm:border-b-0 sm:border-r border-gray-200 bg-gray-50">
                     <div class="flex items-center gap-1 p-1.5 border-b border-gray-200 bg-gray-100">
-                      <span class="text-[11px] text-gray-500 truncate flex-1">Dateien zum Einreichzeitpunkt</span>
-                      <button type="button" id="ws-files-fullscreen-btn" title="Vollbild" class="ws-tree-btn">⛶</button>
+                      <span class="text-[11px] text-gray-500 truncate flex-1">{{ _("Files at submission time") }}</span>
+                      <button type="button" id="ws-files-fullscreen-btn" title="{{ _('Fullscreen') }}" class="ws-tree-btn">⛶</button>
                     </div>
                     <div id="ws-sub-{{ sub.id }}-tree" class="flex-1 min-h-0 overflow-y-auto p-1 text-sm">
-                      <div class="text-gray-400 text-xs p-1">Dateien werden geladen …</div>
+                      <div class="text-gray-400 text-xs p-1">{{ _("Loading files …") }}</div>
                     </div>
                   </div>
                   <div id="ws-split-handle"
                        role="separator"
-                       title="Ziehen: Baum/Editor vergrößern · Doppelklick: Standardgröße"></div>
+                       title="{{ _('Drag: resize tree/editor · Double-click: default size') }}"></div>
                   <div class="flex-1 min-h-0">
                     <div class="ws-editor w-full h-full min-h-0">
                       <textarea id="ws-sub-{{ sub.id }}-editor" class="w-full h-full font-mono text-sm" spellcheck="false"
-                                placeholder="Datei links auswählen, um sie anzusehen …"></textarea>
+                                placeholder="{{ _('Select a file on the left to view it …') }}"></textarea>
                       <div id="ws-sub-{{ sub.id }}-media" class="hidden h-full"></div>
                     </div>
                   </div>
@@ -373,13 +373,13 @@
                       mediaEl: m,
                       apiBase: "/api/submissions/{{ sub.id }}/upload",
                       readOnlyCheck: function () { return true; },
-                      emptyMsg: "(keine Dateien in dieser Abgabe)",
+                      emptyMsg: {{ _("(no files in this submission)") | tojson }},
                     });
                     ui.refresh();  // init lädt keine Dateien selbst
                   })();
                 </script>
                 {% else %}
-                <p class="text-gray-400 text-sm italic">Keine Datei erhalten.</p>
+                <p class="text-gray-400 text-sm italic">{{ _("No file received.") }}</p>
                 {% endif %}
               {% elif task.task_type == 'applet' %}
                 <!-- Applet: Abgabe direkt im Review-Modus (state der Einreichung) -->
@@ -410,12 +410,12 @@
                   <div class="flex items-center justify-between mb-2">
                     <div class="flex items-center gap-2">
                       {% if fb.source == 'llm' %}
-                      <span class="text-sm font-semibold">{% if task.task_type == 'mc' %}🎯 Auto-Bewertung{% elif task.task_type == 'applet' %}🎮 Applet-Bewertung{% else %}🤖 LLM{% endif %}</span>
+                      <span class="text-sm font-semibold">{% if task.task_type == 'mc' %}🎯 {{ _("Auto grading") }}{% elif task.task_type == 'applet' %}🎮 {{ _("Applet grading") }}{% else %}🤖 LLM{% endif %}</span>
                       {% else %}
                       {# Giver: Avatar/Name → Steckbrief, Sprechblase → DM-Chat
                          (wie auf der Mitglieder-Seite) #}
                       {% if fb.giver_username %}
-                      <a href="/u/{{ fb.giver_username }}" title="Steckbrief von {{ fb.giver_name }}" class="shrink-0">
+                      <a href="/u/{{ fb.giver_username }}" title="{{ _("{name}'s profile", name=fb.giver_name) }}" class="shrink-0">
                         {% if fb.giver_avatar %}
                         <img src="{{ fb.giver_avatar }}" alt="{{ fb.giver_name }}" class="w-6 h-6 rounded-full object-cover">
                         {% else %}
@@ -423,11 +423,11 @@
                         {% endif %}
                       </a>
                       <a href="/u/{{ fb.giver_username }}" class="text-sm font-semibold hover:text-blue-600 hover:underline"
-                         title="Steckbrief von {{ fb.giver_name }}">{{ fb.giver_name }}</a>
+                         title="{{ _("{name}'s profile", name=fb.giver_name) }}">{{ fb.giver_name }}</a>
                       {% if fb.giver_id and fb.giver_id != current_user.id %}
                       <button type="button" onclick="dmStartChat({{ fb.giver_id }})"
                               class="text-gray-300 hover:text-blue-600 transition"
-                              title="Nachricht an {{ fb.giver_name }} senden">
+                              title="{{ _('Send message to {name}', name=fb.giver_name) }}">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
                       </button>
                       {% endif %}
@@ -436,7 +436,7 @@
                       {% endif %}
                       {% endif %}
                       <span class="badge {% if fb.points_earned >= task.max_points * 0.5 %}badge-pass{% else %}badge-fail{% endif %}">
-                        {{ fb.points_earned }} / {{ task.max_points }} Punkte
+                        {{ _("{n} / {m} points", n=fb.points_earned, m=task.max_points) }}
                       </span>
                     </div>
                     <span class="text-xs text-gray-400" data-ts="{{ utc_iso(fb.created_at) }}"></span>
@@ -445,7 +445,7 @@
                 </div>
                 {% endfor %}
               {% else %}
-                <p class="text-gray-400 text-sm italic">Noch kein Feedback.</p>
+                <p class="text-gray-400 text-sm italic">{{ _("No feedback yet.") }}</p>
               {% endif %}
             </div>
           </div>
@@ -575,7 +575,7 @@
       document.body.appendChild(sc);
     } catch (e) {
       console.warn('Review-IDE-Fragment:', e);
-      el.textContent = 'Review-IDE konnte nicht geladen werden.';
+      el.textContent = _('Review IDE could not be loaded.');
     }
   }
   {% endif %}
@@ -587,8 +587,8 @@
   aicampusWatchContent(courseId, (data) => {
     if (data.entity_type !== "task" || Number(data.entity_id) !== Number(taskId)) return;
     showToast(data.embedded
-      ? 'Eingebettetes Medium wurde aktualisiert — bitte die Seite neu laden, um die neue Version zu sehen.'
-      : 'Die Aufgabe wurde aktualisiert — bitte die Seite neu laden, um die neue Version zu sehen.', 'info');
+      ? _('An embedded medium was updated — please reload the page to see the new version.')
+      : _('The task was updated — please reload the page to see the new version.'), 'info');
   });
 
   // ─── Helper: escape HTML entities ──────────────────────────
@@ -655,15 +655,15 @@
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'markdown-copy-btn absolute top-2 right-2 text-gray-400 hover:text-gray-600 bg-white border border-gray-200 rounded-md p-1.5 text-xs transition';
-    copyBtn.title = 'Markdown kopieren';
+    copyBtn.title = _('Copy Markdown');
     copyBtn.innerHTML = svgIcon;
 
     copyBtn.addEventListener('click', () => {
       navigator.clipboard.writeText(rawText).then(() => {
-        copyBtn.innerHTML = '<span class="text-green-600 text-xs font-medium">\u2713 Kopiert!</span>';
+        copyBtn.innerHTML = '<span class="text-green-600 text-xs font-medium">\u2713 ' + _('Copied!') + '</span>';
         setTimeout(() => { copyBtn.innerHTML = svgIcon; }, 2000);
       }).catch(() => {
-        copyBtn.innerHTML = '<span class="text-red-600 text-xs font-medium">\u2715 Fehler</span>';
+        copyBtn.innerHTML = '<span class="text-red-600 text-xs font-medium">\u2715 ' + _('Error') + '</span>';
         setTimeout(() => { copyBtn.innerHTML = svgIcon; }, 2000);
       });
     });
@@ -744,16 +744,16 @@
           body: JSON.stringify({ solution: ed.getValue() }),
         }).then(async (res) => {
           if (!res.ok) throw new Error("Draft-Speichern fehlgeschlagen");
-          setState("✓ automatisch gespeichert " + hm(new Date()), "text-gray-400");
+          setState("✓ " + _("automatically saved {time}", { time: hm(new Date()) }), "text-gray-400");
           return true;
         }).catch(() => {
-          setState("⚠ Speicherung fehlgeschlagen", "text-red-500");
+          setState("⚠ " + _("Saving failed"), "text-red-500");
           return false;
         });
       }
 
       function schedule() {
-        setState("● ungespeichert", "text-amber-600");
+        setState("● " + _("unsaved"), "text-amber-600");
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => { timer = null; flush(); }, 3000);
       }
@@ -770,7 +770,7 @@
       // data-updated-at) in Browser-Lokalzeit anzeigen — wie die Live-Anzeige.
       if (stateEl && stateEl.dataset.updatedAt) {
         const d = new Date(stateEl.dataset.updatedAt);
-        if (!isNaN(d.getTime())) setState("✓ gespeichert " + hm(d), "text-gray-400");
+        if (!isNaN(d.getTime())) setState("✓ " + _("saved {time}", { time: hm(d) }), "text-gray-400");
       }
 
       return { schedule, flush };
@@ -901,8 +901,8 @@
   function updateTaskChips(points, attempts) {
     const cp = document.getElementById('chip-points');
     const ca = document.getElementById('chip-attempts');
-    if (cp) cp.textContent = `${points} / {{ task.max_points }} Punkte`;
-    if (ca && attempts != null) ca.textContent = `${attempts}{% if task.max_attempts %} / {{ task.max_attempts }}{% endif %} Versuche`;
+    if (cp) cp.textContent = _("{n} / {m} points", { n: points, m: {{ task.max_points }} });
+    if (ca && attempts != null) ca.textContent = {% if task.max_attempts %}_("{n} / {m} attempts", { n: attempts, m: {{ task.max_attempts }} }){% else %}_("{n} attempts", { n: attempts }){% endif %};
   }
 
   // ─── Update Progress Bars After Submission ─────────────────
@@ -976,7 +976,7 @@
       btn.className = submitBtnOriginal.cls
         .replace("bg-green-600", "bg-red-600")
         .replace("hover:bg-green-700", "hover:bg-red-700");
-      btn.innerHTML = '<span>✋</span> Abbrechen (zählt nicht als Versuch)';
+      btn.innerHTML = '<span>✋</span> ' + _('Cancel (does not count as an attempt)');
     } else if (submitBtnOriginal) {
       btn.className = submitBtnOriginal.cls;
       btn.innerHTML = submitBtnOriginal.html;
@@ -1003,7 +1003,7 @@
       } else if (res.status === 409) {
         ok = false; // Grading ist parallel fertig geworden
       } else {
-        let detail = "Abbrechen fehlgeschlagen.";
+        let detail = _("Cancelling failed.");
         try { detail = (await res.json()).detail || detail; } catch {}
         st.cancelling = false;
         if (btn) btn.disabled = false;
@@ -1013,14 +1013,14 @@
     } catch {
       st.cancelling = false;
       if (btn) btn.disabled = false;
-      showToast("Abbrechen fehlgeschlagen — bitte erneut versuchen.", "error");
+      showToast(_("Cancelling failed — please try again."), "error");
       return;
     }
 
     if (!ok) {
       // 409: Grading war bereits beendet → Polling zeigt das Ergebnis an.
       st.cancelling = false;
-      showToast("Grading war bereits beendet — der Versuch zählt.", "info");
+      showToast(_("Grading had already finished — the attempt counts."), "info");
       return;
     }
 
@@ -1035,7 +1035,7 @@
     if (progressDiv) progressDiv.classList.add("hidden");
     resetSolveTimer();
     setSubmitBtnGradingMode(false);
-    showToast("Abgebrochen — diese Einreichung zählt nicht als Versuch.", "info");
+    showToast(_("Cancelled — this submission does not count as an attempt."), "info");
   }
 
   {% if task.task_type == 'mc' %}
@@ -1056,20 +1056,20 @@
       tn: "text-gray-400",
     };
     const statusTitle = {
-      tp: "Richtig beantwortet",
-      fp: "Falsche Antwort (fälschlich ausgewählt)",
-      fn: "Richtige Antwort, aber nicht ausgewählt",
-      tn: "Falsche Antwort (nicht ausgewählt)",
+      tp: _("Answered correctly"),
+      fp: _("Wrong answer (selected by mistake)"),
+      fn: _("Correct answer, but not selected"),
+      tn: _("Wrong answer (not selected)"),
     };
     let h = "";
     (res.questions || []).forEach((q) => {
-      const earned = q.correct ? "+" + q.points + " P"
-        : (q.earned < 0 ? q.earned + " P (Abzug)" : "+0 P");
+      const earned = q.correct ? "+" + _("{n} P", { n: q.points })
+        : (q.earned < 0 ? _("{n} P (deduction)", { n: q.earned }) : "+" + _("{n} P", { n: 0 }));
       h += '<div class="border rounded-lg p-3 mb-2 ' + (q.correct ? "border-green-500 bg-green-50/50" : "border-red-400 bg-red-50/50") + '">'
         + '<div class="flex items-center justify-between mb-2">'
         + '<span class="text-sm font-semibold ' + (q.correct ? "text-green-800" : "text-red-800") + '">'
-        + (q.correct ? "✅" : "❌") + " Frage " + (q.index + 1) + (q.multi_select ? " (Mehrfachauswahl)" : "") + '</span>'
-        + '<span class="text-xs font-medium ' + (q.correct ? "text-green-700" : "text-red-700") + '">' + earned + " von " + q.points + " P</span>"
+        + (q.correct ? "✅" : "❌") + " " + _("Question {n}", { n: q.index + 1 }) + (q.multi_select ? " " + _("(multiple selection)") : "") + '</span>'
+        + '<span class="text-xs font-medium ' + (q.correct ? "text-green-700" : "text-red-700") + '">' + _("{e} of {n} P", { e: earned, n: q.points }) + "</span>"
         + '</div><div class="space-y-1.5">';
       // Optionen in der gespeicherten Reihenfolge (= Originalreihenfolge
       // der Aufgabe bei Einreichung) — bleibt stabil, unabhängig von
@@ -1083,7 +1083,7 @@
         // tn (falsche Option korrekt nicht gewählt): dort nur explizites
         // Feedback, sonst gar keine Feedback-Zeile.
         const fbText = o.feedback
-          || (o.status === "tn" ? "" : (o.correct ? "Richtig" : "Falsch"));
+          || (o.status === "tn" ? "" : (o.correct ? _("Correct") : _("Wrong")));
         const showFb = q.multi_select ? !!fbText : !!o.selected;
         const fb = encodeURIComponent(JSON.stringify(fbText));
         h += '<div class="flex items-start gap-2 rounded-lg border p-2 ' + (statusCls[o.status] || statusCls.tn) + '" title="' + (statusTitle[o.status] || "") + '">'
@@ -1145,7 +1145,7 @@
         const saved = await window._workspaceFlush();
         if (!saved) {
           btn.disabled = false;
-          showToast("Einreichung abgebrochen — die Datei konnte nicht gespeichert werden.", "error");
+          showToast(_("Submission cancelled — the file could not be saved."), "error");
           return;
         }
       }
@@ -1157,7 +1157,7 @@
       body.mc_answers = Array.from(document.querySelectorAll(".mc-question")).map((qEl) =>
         Array.from(qEl.querySelectorAll("input:checked")).map((i) => parseInt(i.value, 10)));
       if (body.mc_answers.some((a) => a.length === 0)) {
-        showToast("Bitte beantworte alle Fragen.", "warning");
+        showToast(_("Please answer all questions."), "warning");
         btn.disabled = false;
         return;
       }
@@ -1176,7 +1176,7 @@
       const uploadFileInput = document.getElementById("upload-file-input");
       uploadFile = uploadFileInput && uploadFileInput.files ? uploadFileInput.files[0] : null;
       if (!uploadFile) {
-        showToast("Bitte wähle zuerst eine Datei aus.", "warning");
+        showToast(_("Please select a file first."), "warning");
         btn.disabled = false;
         return;
       }
@@ -1185,7 +1185,7 @@
 
     {% if task.task_type not in ('workspace', 'mc', 'upload', 'extern') %}
     if (!body.solution?.trim()) {
-      showToast("Bitte trage zuerst eine Lösung ein.", "warning");
+      showToast(_("Please enter a solution first."), "warning");
       btn.disabled = false;
       return;
     }
@@ -1234,14 +1234,14 @@
       try {
         submitData = await res.json();
       } catch {
-        submitData = { detail: "Server-Fehler — bitte versuche es erneut." };
+        submitData = { detail: _("Server error — please try again.") };
       }
 
       if (!res.ok) {
         clearInterval(gradingTimerInterval);
         progressDiv.classList.add("hidden");
         resetSolveTimer();
-        showToast(submitData.detail || "Fehler", "error");
+        showToast(submitData.detail || _("Error"), "error");
         btn.disabled = false;
         return;
       }
@@ -1273,7 +1273,7 @@
         // Schlanke Historie-Karte ohne Punkte/Feedback (nach Reload rendert
         // der Server dieselbe Ansicht aus der DB).
         const now = new Date();
-        const timeDisplay = String(now.getDate()).padStart(2,'0') + '.' + String(now.getMonth()+1).padStart(2,'0') + '.' + now.getFullYear() + ' um ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+        const timeDisplay = _('{date} at {time}', { date: now.toLocaleDateString(uiLang, { day: '2-digit', month: '2-digit', year: 'numeric' }), time: now.toLocaleTimeString(uiLang, { hour: '2-digit', minute: '2-digit' }) });
         let solveTimeDisplay = '';
         if (solvedTime > 0) {
           solveTimeDisplay = '<span class="text-sm font-mono text-blue-600 tabular-nums">🕐 ' + String(Math.floor(solvedTime/60)).padStart(2, '0') + ':' + String(Math.floor(solvedTime%60)).padStart(2, '0') + '</span>';
@@ -1283,10 +1283,10 @@
         solutionHtml = '<div class="solution-container"><template class="markdown-solution" type="application/json" data-raw="' + encodeURIComponent(JSON.stringify(submittedText)) + '"></template></div>';
         {% elif task.task_type == 'upload' %}
         solutionHtml = '<div class="text-sm bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg p-3 mb-3">📤 ' + escapeHtml(submittedText) +
-          '<span class="block text-xs text-indigo-500 mt-0.5">Eingereichte Datei — wird manuell korrigiert</span></div>';
+          '<span class="block text-xs text-indigo-500 mt-0.5">' + _('Submitted file — will be graded manually') + '</span></div>';
         {% else %}
         solutionHtml = '<div class="text-sm bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg p-3 mb-3">📦 ' + escapeHtml(submittedText) +
-          '<span class="block text-xs text-indigo-500 mt-0.5">Stand zum Einreichzeitpunkt</span></div>';
+          '<span class="block text-xs text-indigo-500 mt-0.5">' + _('State at submission time') + '</span></div>';
         {% endif %}
 
         const feedbackArea = document.getElementById("feedback-area");
@@ -1295,17 +1295,17 @@
         const noGradingHtml = `
           <div class="${cardClass}">
             <div class="flex items-center justify-between mb-3">
-              <h3 class="text-lg font-semibold text-gray-800">Versuch #${attemptNumber}</h3>
+              <h3 class="text-lg font-semibold text-gray-800">${_("Attempt #{n}", { n: attemptNumber })}</h3>
               <div class="flex items-center gap-3">
                 ${solveTimeDisplay}
                 <span class="text-sm text-gray-500">${timeDisplay}</span>
               </div>
             </div>
             <div class="mb-3">
-              <h4 class="text-sm font-semibold text-gray-600 mb-1">Eingereichte Lösung</h4>
+              <h4 class="text-sm font-semibold text-gray-600 mb-1">${_("Submitted solution")}</h4>
               ${solutionHtml}
             </div>
-            <div class="text-sm text-gray-500">👤 Diese Abgabe wird manuell korrigiert — Feedback folgt von der Lehrperson.</div>
+            <div class="text-sm text-gray-500">👤 ${_("This submission will be graded manually — feedback will follow from the lecturer.")}</div>
           </div>`;
         feedbackArea.insertAdjacentHTML('afterbegin', noGradingHtml);
 
@@ -1385,7 +1385,7 @@
         clearInterval(gradingTimerInterval);
         progressDiv.classList.add("hidden");
         resetSolveTimer();
-        showToast("Bewertung fehlgeschlagen — diese Einreichung zählt nicht als Versuch. Bitte versuche es erneut.", "error");
+        showToast(_("Grading failed — this submission does not count as an attempt. Please try again."), "error");
         setSubmitBtnGradingMode(false);
         return;
       }
@@ -1400,7 +1400,7 @@
       if (!data || (data.status !== "graded" && data.status !== "error" && data.status !== "overridden")) {
         progressDiv.classList.add("hidden");
         resetSolveTimer();
-        showToast("Grading Timeout — bitte versuche es spaeter erneut.", "error");
+        showToast(_("Grading timeout — please try again later."), "error");
         setSubmitBtnGradingMode(false);
         return;
       }
@@ -1408,7 +1408,7 @@
       if (data.status === "error") {
         progressDiv.classList.add("hidden");
         resetSolveTimer();
-        showToast(data.comment || data.message || "Grading-Fehler — bitte versuche es erneut.", "error");
+        showToast(data.comment || data.message || _("Grading error — please try again."), "error");
         setSubmitBtnGradingMode(false);
         return;
       }
@@ -1423,7 +1423,7 @@
       const badgeClass = data.points >= {{ task.max_points }} * 0.5 ? 'badge-pass' : 'badge-fail';
 
       const now = new Date();
-      const timeDisplay = String(now.getDate()).padStart(2,'0') + '.' + String(now.getMonth()+1).padStart(2,'0') + '.' + now.getFullYear() + ' um ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+      const timeDisplay = _('{date} at {time}', { date: now.toLocaleDateString(uiLang, { day: '2-digit', month: '2-digit', year: 'numeric' }), time: now.toLocaleTimeString(uiLang, { hour: '2-digit', minute: '2-digit' }) });
       const timeShort = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
 
       let feedbackJson = encodeURIComponent(JSON.stringify(data.comment));
@@ -1444,27 +1444,27 @@
       {% if task.task_type == 'upload' %}
       solutionHtml =
         '<div class="text-sm bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg p-3 mb-3">' +
-        '📤 Eingereichte Datei: ' + escapeHtml(submittedText) +
-        '<span class="block text-xs text-indigo-500 mt-0.5">Read-only — Stand zum Einreichzeitpunkt</span>' +
+        '📤 ' + _('Submitted file') + ': ' + escapeHtml(submittedText) +
+        '<span class="block text-xs text-indigo-500 mt-0.5">' + _('Read-only — state at submission time') + '</span>' +
         '</div>' +
         '<div class="mb-2">' +
         '<a href="/api/tasks/' + taskId + '/submissions/' + submissionId + '/upload/download" ' +
-        'class="text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-1.5 rounded-lg text-sm transition inline-flex items-center gap-1.5">⬇️ Datei herunterladen</a>' +
+        'class="text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-1.5 rounded-lg text-sm transition inline-flex items-center gap-1.5">⬇️ ' + _('Download file') + '</a>' +
         '</div>' +
         '<div class="ws-tree-editor-wrap flex flex-col sm:flex-row h-[540px] sm:h-[420px] border border-gray-200 rounded-lg overflow-hidden bg-white">' +
         '<div class="flex flex-col h-[220px] sm:h-auto sm:w-56 shrink-0 border-b sm:border-b-0 sm:border-r border-gray-200 bg-gray-50">' +
         '<div class="flex items-center gap-1 p-1.5 border-b border-gray-200 bg-gray-100">' +
-        '<span class="text-[11px] text-gray-500 truncate flex-1">Dateien zum Einreichzeitpunkt</span>' +
-        '<button type="button" id="ws-files-fullscreen-btn" title="Vollbild" class="ws-tree-btn">⛶</button>' +
+        '<span class="text-[11px] text-gray-500 truncate flex-1">' + _('Files at submission time') + '</span>' +
+        '<button type="button" id="ws-files-fullscreen-btn" title="' + _('Fullscreen') + '" class="ws-tree-btn">⛶</button>' +
         '</div>' +
         '<div id="ws-sub-' + submissionId + '-tree" class="flex-1 min-h-0 overflow-y-auto p-1 text-sm">' +
-        '<div class="text-gray-400 text-xs p-1">Dateien werden geladen …</div>' +
+        '<div class="text-gray-400 text-xs p-1">' + _('Loading files …') + '</div>' +
         '</div>' +
         '</div>' +
-        '<div id="ws-split-handle" class="ws-split-handle" role="separator" title="Ziehen: Baum/Editor vergrößern · Doppelklick: Standardgröße"></div>' +
+        '<div id="ws-split-handle" class="ws-split-handle" role="separator" title="' + _('Drag: resize tree/editor · Double-click: default size') + '"></div>' +
         '<div class="flex-1 min-h-0">' +
         '<div class="ws-editor w-full h-full min-h-0">' +
-        '<textarea id="ws-sub-' + submissionId + '-editor" class="w-full h-full font-mono text-sm" spellcheck="false" placeholder="Datei links auswählen, um sie anzusehen …"></textarea>' +
+        '<textarea id="ws-sub-' + submissionId + '-editor" class="w-full h-full font-mono text-sm" spellcheck="false" placeholder="' + _('Select a file on the left to view it …') + '"></textarea>' +
         '<div id="ws-sub-' + submissionId + '-media" class="hidden h-full"></div>' +
         '</div>' +
         '</div>' +
@@ -1473,7 +1473,7 @@
       solutionHtml =
         '<div class="p-4 text-sm text-gray-400 italic" ' +
         'data-ws-frag-url="/api/review/tasks/' + taskId + '/submissions/' + submissionId + '/workspace/ide?inst=dyn' + submissionId + '">' +
-        'Review-IDE wird geladen …</div>';
+        _('Loading review IDE …') + '</div>';
       {% endif %}
       {% else %}
       solutionHtml = '<div class="solution-container"><template class="markdown-solution" type="application/json" data-raw="' + solutionJson + '"></template></div>';
@@ -1495,22 +1495,22 @@
       let html = `
         <div class="${cardClass}">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="text-lg font-semibold text-gray-800">Versuch #${attemptNumber}</h3>
+            <h3 class="text-lg font-semibold text-gray-800">${_("Attempt #{n}", { n: attemptNumber })}</h3>
             <div class="flex items-center gap-3">
               ${solveTimeDisplay}
               <span class="text-sm text-gray-500">${timeDisplay}</span>
             </div>
           </div>
           <div class="mb-3">
-            <h4 class="text-sm font-semibold text-gray-600 mb-1">Eingereichte Lösung</h4>
+            <h4 class="text-sm font-semibold text-gray-600 mb-1">${_("Submitted solution")}</h4>
             ${solutionHtml}
           </div>
           <div class="space-y-2">
             <div class="feedback-box feedback-llm">
               <div class="flex items-center justify-between mb-2">
                 <div class="flex items-center gap-2">
-                  <span class="text-sm font-semibold">{% if task.task_type == 'mc' %}🎯 Auto-Bewertung{% else %}🤖 LLM{% endif %}</span>
-                  <span class="badge ${badgeClass}">${data.points} / {{ task.max_points }} Punkte</span>
+                  <span class="text-sm font-semibold">{% if task.task_type == 'mc' %}🎯 ${_("Auto grading")}{% else %}🤖 LLM{% endif %}</span>
+                  <span class="badge ${badgeClass}">${_("{n} / {m} points", { n: data.points, m: {{ task.max_points }} })}</span>
                 </div>
                 <span class="text-xs text-gray-400">${timeShort}</span>
               </div>
@@ -1519,7 +1519,7 @@
             </div>`;
 
       if (data.remaining_attempts !== undefined && data.remaining_attempts < 999) {
-        html += `<div class="mt-2 text-sm text-gray-500">Noch ${data.remaining_attempts} Versuch(e) moeglich.</div>`;
+        html += `<div class="mt-2 text-sm text-gray-500">${_("{n} more attempt(s) possible.", { n: data.remaining_attempts })}</div>`;
       }
 
       html += '</div></div>';
@@ -1581,7 +1581,7 @@
             mediaEl: wsMedia,
             apiBase: '/api/submissions/' + submissionId + '/upload',
             readOnlyCheck: function () { return true; },
-            emptyMsg: '(keine Dateien in dieser Abgabe)',
+            emptyMsg: _('(no files in this submission)'),
           });
           wsUi.refresh();
         }
@@ -1601,7 +1601,7 @@
     } catch (err) {
       clearInterval(gradingTimerInterval);
       progressDiv.classList.add("hidden");
-      showToast("Fehler: " + err.message, "error");
+      showToast(_("Error") + ": " + err.message, "error");
       gradingState = null;
       setSubmitBtnGradingMode(false);
     }
@@ -1686,7 +1686,7 @@
     // Inline progress bar (shown while waiting for LLM)
     const progressWrap = document.createElement('div');
     progressWrap.className = 'mt-2';
-    progressWrap.innerHTML = '<div class="flex items-center gap-2 text-sm text-blue-700"><span>⏳ Generiere Hinweis...</span><span class="font-mono hint-timer">0s</span></div><div class="mt-1.5 w-full bg-blue-200 rounded-full h-2"><div class="hint-progress-bar bg-blue-600 h-2 rounded-full transition-all" style="width:0%"></div></div>';
+    progressWrap.innerHTML = '<div class="flex items-center gap-2 text-sm text-blue-700"><span>⏳ ' + _('Generating hint...') + '</span><span class="font-mono hint-timer">0s</span></div><div class="mt-1.5 w-full bg-blue-200 rounded-full h-2"><div class="hint-progress-bar bg-blue-600 h-2 rounded-full transition-all" style="width:0%"></div></div>';
     responseDiv.appendChild(progressWrap);
     bubble.appendChild(responseDiv);
     hintHistory.appendChild(bubble);
@@ -1778,7 +1778,7 @@
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.detail || 'Fehler beim Abrufen des Hinweises');
+        throw new Error(errData.detail || _('Error retrieving the hint'));
       }
 
       const data = await res.json();
@@ -1796,12 +1796,12 @@
   {% endif %}
 
   // ─── Motivation: Popup + Partikel (static/js/motivation.js) ─────────
-  const NEXT_TASK_ACTION = {% if next_task %}{ label: 'Nächste Aufgabe →', href: '/courses/{{ course.id }}/tasks/{{ next_task.id }}' }{% else %}null{% endif %};
+  const NEXT_TASK_ACTION = {% if next_task %}{ label: _('Next task') + ' →', href: '/courses/{{ course.id }}/tasks/{{ next_task.id }}' }{% else %}null{% endif %};
   function showMotivation(points) {
     const t = AICampusMotivation.show({
       points, maxPoints: {{ task.max_points }},
       actions: [
-        { label: '📋 Feedback', primary: true, onClick: () => {
+        { label: '📋 ' + _('Feedback'), primary: true, onClick: () => {
           // zum LLM-Feedback der neuen Versuchs-Karte scrollen
           const box = document.getElementById('feedback-area').firstElementChild?.querySelector('.feedback-box.feedback-llm');
           if (box) setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
@@ -1815,7 +1815,7 @@
   // "Danke"-Popup für Einreichungen ohne automatische Korrektur
   function showThanksModal() {
     AICampusMotivation.show({
-      emoji: '✅', message: 'Danke für die Einreichung!', sub: 'Die Abgabe wird manuell korrigiert.',
+      emoji: '✅', message: _('Thanks for your submission!'), sub: _('The submission will be graded manually.'),
       actions: NEXT_TASK_ACTION ? [NEXT_TASK_ACTION] : undefined,
     });
     updateTierBadgeIcon(null);
@@ -1850,9 +1850,9 @@
     const btn = document.getElementById('reset-submissions-btn');
     if (!btn) return;
     btn.addEventListener('click', async () => {
-      if (!confirm('Wirklich alle eigenen Einreichungen fuer diese Aufgabe loeschen? Dies kann nicht rueckgaengig gemacht werden.')) return;
+      if (!confirm(_('Really delete all your own submissions for this task? This cannot be undone.'))) return;
       btn.disabled = true;
-      btn.textContent = '⏳ Loesche...';
+      btn.textContent = '⏳ ' + _('Deleting...');
       try {
         const res = await fetch('/api/tasks/{{ task.id }}/reset-own-submissions', {
           method: 'POST',
@@ -1861,15 +1861,15 @@
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          showToast(data.detail || 'Fehler beim Ruecksetzen', 'error');
+          showToast(data.detail || _('Error while resetting'), 'error');
           return;
         }
         location.reload();
       } catch (e) {
-        showToast('Netzwerkfehler', 'error');
+        showToast(_('Network error'), 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = '\u{1F5D1}\u200B Einreichungen zuruecksetzen';
+        btn.textContent = '\u{1F5D1}\u200B ' + _('Reset submissions');
       }
     });
   })();

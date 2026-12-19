@@ -7,8 +7,8 @@
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   const ITEMS = [
-    { key: "pdf", icon: "📄", title: "PDF", desc: "Zum Drucken/Lesen; Applets als Standbild." },
-    { key: "html", icon: "🌐", title: "HTML (ZIP)", desc: "Offline im Browser öffnen; Applets bleiben interaktiv." },
+    { key: "pdf", icon: "📄", title: "PDF", desc: _("For printing/reading; applets as still images.") },
+    { key: "html", icon: "🌐", title: "HTML (ZIP)", desc: _("Open offline in the browser; applets stay interactive.") },
   ];
   let menu = null;
 

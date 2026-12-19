@@ -56,7 +56,7 @@
         {% if is_tutor or is_admin %}
         <button type="button" onclick="finishEdit()"
                 class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
-          ✅ Fertig
+          ✅ {{ _("Done") }}
         </button>
         {# Autosave + Versions-History: window.AV (course/base.html) befüllt den Slot #}
         <span id="av-slides-slot" class="inline-flex items-center gap-2"></span>
@@ -72,7 +72,7 @@
           {{ eye_icon(true, 'h-4 w-4') }}
           {% endif %}
         </span>
-        {% if material.access == 'notes' %}Für alle Kursteilnehmenden sichtbar, mit Notizen{% elif material.is_visible %}Für alle Kursteilnehmenden sichtbar, ohne Notizen{% else %}Versteckt (nur Tutor/PROF){% endif %}
+        {% if material.access == 'notes' %}{{ _("Visible to all course participants, with notes") }}{% elif material.is_visible %}{{ _("Visible to all course participants, without notes") }}{% else %}{{ _("Hidden (tutor/lecturer only)") }}{% endif %}
       </p>
       {% endif %}
     </div>
@@ -84,36 +84,36 @@
       <div class="relative inline-flex" id="present-split">
         <button type="button" id="present-now-btn"
                 data-base="/courses/{{ course.id }}/slides/{{ material.id }}/present"
-                title="Ab der aktuellen Folie präsentieren"
+                title="{{ _('Present from the current slide') }}"
                 class="text-sm border border-blue-200 bg-blue-50 rounded-l-lg px-3 py-1.5 text-blue-700 hover:bg-blue-100 transition font-medium">
-          ▶ Präsentieren
+          ▶ {{ _("Present") }}
         </button>
         <button type="button" id="present-menu-btn" aria-haspopup="true" aria-expanded="false"
-                title="Andere Startpunkte"
+                title="{{ _('Other starting points') }}"
                 class="text-sm border border-l-0 border-blue-200 bg-blue-50 rounded-r-lg py-1.5 pl-1 pr-2 text-blue-700 hover:bg-blue-100 transition">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
         </button>
         <div id="present-menu" class="hidden absolute right-0 top-full mt-1 w-64 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50">
           <button type="button" data-present-start="begin"
                   class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-blue-50">
-            ▶ Von Beginn
+            ▶ {{ _("From the beginning") }}
           </button>
           <button type="button" data-present-start="begin-speaker"
                   class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-blue-50">
-            🎤 Von Beginn (mit Speaker-Modus)
+            🎤 {{ _("From the beginning (with speaker mode)") }}
           </button>
         </div>
       </div>
       <button type="button" data-download-menu
          data-pdf="/courses/{{ course.id }}/slides/{{ material.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ material.id }}/html"
          class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition inline-flex items-center gap-1.5"
-         title="Herunterladen (PDF / HTML)">{{ download_icon() }}</button>
+         title="{{ _('Download (PDF / HTML)') }}">{{ download_icon() }}</button>
       {% if is_tutor or is_admin %}
       <button type="button" data-deck-access data-course="{{ course.id }}" data-deck="{{ material.id }}" data-level="{{ material.access }}"
               class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-gray-50 transition inline-flex items-center gap-1.5"></button>
       {% endif %}
       {% if is_prof or is_admin %}
-      <button onclick="deleteMaterial()" title="Slide-Deck löschen"
+      <button onclick="deleteMaterial()" title="{{ _('Delete slide deck') }}"
               class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 transition">
         {{ trash_icon('h-4 w-4') }}
       </button>
@@ -187,42 +187,42 @@
 
       <!-- LLM-Box -->
       <div data-llm-box class="bg-purple-50 border-2 border-purple-300 rounded-xl p-4">
-        <h3 class="font-semibold text-gray-800 mb-3 text-sm">🤖 LLM-Deck generieren</h3>
+        <h3 class="font-semibold text-gray-800 mb-3 text-sm">🤖 {{ _("Generate LLM deck") }}</h3>
         <div class="flex flex-wrap gap-x-4 gap-y-2 mb-3">
           <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="slide-fg-title" checked class="rounded text-purple-600">Titel
+            <input type="checkbox" id="slide-fg-title" checked class="rounded text-purple-600">{{ _("Title") }}
           </label>
           <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="slide-fg-content" checked class="rounded text-purple-600">Inhalt
+            <input type="checkbox" id="slide-fg-content" checked class="rounded text-purple-600">{{ _("Content") }}
           </label>
-          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="Interne Zusammenfassung für die LLM-Konsistenz zwischen Decks (nicht für Studenten sichtbar)">
-            <input type="checkbox" id="slide-fg-summary" checked class="rounded text-purple-600">Zusammenfassung (intern)
+          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="{{ _('Internal summary for LLM consistency between decks (not visible to students)') }}">
+            <input type="checkbox" id="slide-fg-summary" checked class="rounded text-purple-600">{{ _("Summary (internal)") }}
           </label>
         </div>
         <textarea id="slide-topic" rows="2"
-                  placeholder="Thema / Anweisung (z.B. „Folien zu Kapitel 3: Rekursion erstellen“, „Übungen am Ende ergänzen“, „kürzer fassen“) — leer lassen, wenn das LLM frei überarbeiten soll."
+                  placeholder="{{ _('Topic / instruction (e.g. „Create slides for chapter 3: recursion“, „Add exercises at the end“, „Make it shorter“) — leave empty to let the LLM revise freely.') }}"
                   class="w-full border border-purple-300 rounded px-3 py-1.5 text-sm mb-3"></textarea>
         <div class="flex items-center gap-2 mb-3">
-          <label for="slide-minutes" class="text-sm text-gray-800 shrink-0">Dauer der Präsentation:</label>
+          <label for="slide-minutes" class="text-sm text-gray-800 shrink-0">{{ _("Presentation duration:") }}</label>
           <input type="number" id="slide-minutes" value="90" min="5" max="480" step="5"
                  class="w-20 border border-purple-300 rounded px-2 py-1 text-sm">
-          <span class="text-sm text-gray-500">Minuten</span>
+          <span class="text-sm text-gray-500">{{ _("minutes") }}</span>
         </div>
         <div id="slide-progress" class="hidden mb-3">
           <div class="flex items-center gap-2 text-sm text-purple-700">
-            <span id="slide-pstatus">⏳ LLM generiert/ändert Deck…</span>
+            <span id="slide-pstatus">⏳ {{ _("LLM is generating/editing the deck…") }}</span>
             <span id="slide-ptimer" class="font-mono">0s</span>
           </div>
           <div class="mt-2 w-full bg-purple-200 rounded-full h-2">
             <div id="slide-pbar" class="bg-purple-600 h-2 rounded-full transition-all" style="width: 0%"></div>
           </div>
-          <p class="mt-1.5 text-xs text-amber-600">⚠️ Warnung: LLMs können Fehler machen – prüfe das Ergebnis bitte selbst.</p>
+          <p class="mt-1.5 text-xs text-amber-600">⚠️ {{ _("Warning: LLMs can make mistakes – please check the result yourself.") }}</p>
         </div>
         <div class="flex items-center justify-end gap-2">
-          <span class="text-xs text-purple-400 select-none" title="Strg+Enter startet die Generierung">Strg+Enter</span>
+          <span class="text-xs text-purple-400 select-none" title="{{ _('Ctrl+Enter starts the generation') }}">{{ _("Ctrl+Enter") }}</span>
           <button type="button" id="slide-ai-btn" data-llm-generate-btn onclick="slideAiGenerate()"
                   class="bg-purple-600 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-purple-700 transition font-medium">
-            ✨ Generieren / Überarbeiten
+            ✨ {{ _("Generate / revise") }}
           </button>
         </div>
       </div>
@@ -230,7 +230,7 @@
       <!-- Slide-Preview (gerenderte Folien) -->
       <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
         <div class="flex items-center justify-between px-4 py-2.5 border-b border-gray-100">
-          <h3 class="text-sm font-semibold text-gray-700">Vorschau</h3>
+          <h3 class="text-sm font-semibold text-gray-700">{{ _("Preview") }}</h3>
           <span id="slide-count" class="text-xs text-gray-400"></span>
         </div>
         <div class="p-3">
@@ -243,7 +243,7 @@
               {# Overview-Button (unten links, spiegelbildlich zu Reveal's
                  < > Controls unten rechts). Als Kind von .reveal und AUSSERHALB
                  von .slides → Reveal's Klick-Navigation greift nicht (s. CSS). #}
-              <button type="button" class="slides-overview-btn" title="Folien-Übersicht (Overview) umschalten" aria-label="Folien-Übersicht umschalten">
+              <button type="button" class="slides-overview-btn" title="{{ _('Toggle slide overview') }}" aria-label="{{ _('Toggle slide overview') }}">
                 <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
                   <rect x="1" y="1" width="6" height="6" rx="1.2"></rect>
                   <rect x="9" y="1" width="6" height="6" rx="1.2"></rect>
@@ -254,12 +254,12 @@
             </div>
             <div id="slide-preview-empty"
                  class="hidden absolute inset-0 flex items-center justify-center p-6 text-center text-gray-400 text-sm leading-relaxed">
-              Noch keine Folien. Trenne Folien durch eine eigene Zeile <code>---</code>.
+              {{ _("No slides yet. Separate slides with a line containing only") }} <code>---</code>.
             </div>
           </div>
           {# Sprechernotiz der aktuellen Vorschau-Folie (per JS gefüllt) #}
           <div id="slide-notes" class="hidden mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-            <div class="text-xs font-semibold text-amber-700">🎤 Sprechernotiz</div>
+            <div class="text-xs font-semibold text-amber-700">🎤 {{ _("Speaker note") }}</div>
             <div id="slide-notes-text" class="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-gray-700"></div>
           </div>
         </div>
@@ -270,31 +270,31 @@
     <!-- Rechte Spalte: Titel + Markdown-Editor -->
     <div class="min-w-0">
       <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="material-title-input">Titel</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="material-title-input">{{ _("Title") }}</label>
         <input id="material-title-input" type="text" maxlength="300"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none mb-3">
         <details class="mb-3">
           <summary class="cursor-pointer select-none text-sm font-medium text-gray-700 hover:text-gray-900">
-            📝 Interne Zusammenfassung (für Studierende nicht sichtbar)
+            📝 {{ _("Internal summary (not visible to students)") }}
           </summary>
           <div id="slide-summary-container" class="mt-2">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-xs text-gray-400">(intern — für die LLM-Konsistenz zwischen Decks, nicht für Studierende)</span>
+              <span class="text-xs text-gray-400">({{ _("internal — for LLM consistency between decks, not for students") }})</span>
               <div id="slide-summary-anchor"></div>
             </div>
             <textarea id="material-summary-input" rows="4"
-                      placeholder="3–6 Sätze: wovon handelt das Deck, welche Themen/Kapitel werden abgedeckt — inkl. aller Referenz-Handles (z. B. {% raw %}{#sec:recursion{% endraw %}, {% raw %}{#fig:tree{% endraw %}), damit andere Kapitel/Decks korrekt referenzieren können."
+                      placeholder="{{ _('3–6 sentences: what is the deck about, which topics/chapters are covered — incl. all reference handles (e.g. {sec}, {fig}), so other chapters/decks can reference correctly.', sec='{#sec:recursion', fig='{#fig:tree') }}"
                       class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
           </div>
         </details>
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="material-textarea">Folien (Markdown)</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="material-textarea">{{ _("Slides (Markdown)") }}</label>
         <textarea id="material-textarea" rows="24"
-                  placeholder="Folien mit einer eigenen Zeile '---' trennen…"
+                  placeholder="{{ _("Separate slides with a line containing only '---'…") }}"
                   class="w-full h-[55vh] font-mono text-sm leading-relaxed border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-500 focus:outline-none resize-y"></textarea>
         <div class="flex items-center mt-2">
           <button type="button" id="md-help-btn" onclick="toggleMdHelp()"
                   class="text-sm border border-blue-200 bg-blue-50 rounded-lg px-3 py-1.5 text-blue-700 hover:bg-blue-100 transition font-medium">
-            ❓ Markdown-Hilfe
+            ❓ {{ _("Markdown help") }}
           </button>
         </div>
         <div id="md-help" class="hidden mt-2 bg-blue-50/60 border border-blue-200 rounded-lg p-4">
@@ -427,7 +427,7 @@
     const ta = document.getElementById("material-textarea");
     const ti = document.getElementById("material-title-input");
     if (ta && (contentGet() !== loadedContent || ti.value.trim() !== loadedTitle || summaryGet() !== loadedSummary)) {
-      if (!confirm("Ungespeicherte Änderungen verwerfen und zur Folien-Übersicht zurückkehren?")) return;
+      if (!confirm(_("Discard unsaved changes and return to the slide overview?"))) return;
     }
     window.location.href = `/courses/${courseId}/slides`;
   };
@@ -476,7 +476,7 @@
       initialDeckPayload = avPayload();
       renderPreview(contentGet());
     } catch (e) {
-      previewEmptyEl.textContent = "Fehler beim Laden des Inhalts.";
+      previewEmptyEl.textContent = _("Error loading the content.");
       previewEmptyEl.classList.remove("hidden");
     }
   }
@@ -777,7 +777,7 @@
       const lineMap = computeSlideLineMap(content || "");
       // Blatt-Folien zählen (Stack zählt seine Unterfolien, wie Reveal's Zähler).
       const total = countSlides(slides);
-      countEl.textContent = total ? `${total} Folie${total === 1 ? "" : "n"}` : "";
+      countEl.textContent = !total ? "" : total === 1 ? _("1 slide") : _("{n} slides", { n: total });
       if (slides.length === 0) {
         if (previewReveal) {
           // Vorherige Instanz zurückbauen (Reveal 4: destroy() entfernt die
@@ -788,7 +788,7 @@
         }
         previewSlidesEl.innerHTML = "";
         previewEmptyEl.innerHTML =
-          'Noch keine Folien. Trenne Folien durch eine eigene Zeile <code>---</code>.';
+          _("No slides yet. Separate slides with a line containing only") + ' <code>---</code>.';
         previewEmptyEl.classList.remove("hidden");
         updatePreviewNotes();
         return;
@@ -1156,11 +1156,11 @@
       summary: fieldSummary.checked,
     };
     if (!generateFields.title && !generateFields.content && !generateFields.summary) {
-      showToast("Wähle mindestens ein Feld aus.", "error");
+      showToast(_("Select at least one field."), "error");
       return;
     }
     aiBtn.disabled = true;
-    aiBtn.textContent = "⏳ Generiere…";
+    aiBtn.textContent = "⏳ " + _("Generating…");
     progress.classList.remove("hidden");
 
     // Timer + animierte Progressbar (asymptotisch bis ~95 %, dann 100 % bei Fertig)
@@ -1189,22 +1189,22 @@
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "LLM-Generierung fehlgeschlagen.");
+      if (!res.ok) throw new Error(data.detail || _("LLM generation failed."));
 
       // Nicht aktivierte Felder kommen gar nicht im Response → bleiben unverändert.
       // Leere Felder im Response = LLM hat das Feld nicht geändert.
       const changed = [], unchanged = [];
       if (generateFields.title) {
-        if (data.title) { titleInput.value = data.title; syncTitle(); changed.push("Titel"); }
-        else unchanged.push("Titel");
+        if (data.title) { titleInput.value = data.title; syncTitle(); changed.push(_("Title")); }
+        else unchanged.push(_("Title"));
       }
       if (generateFields.content) {
         if (data.content) {
           alignEditorContentFor = data.content;
           contentSet(data.content);
           renderPreview(data.content);
-          changed.push("Inhalt");
-        } else unchanged.push("Inhalt");
+          changed.push(_("Content"));
+        } else unchanged.push(_("Content"));
       }
       if (generateFields.summary) {
         if (data.summary) {
@@ -1217,16 +1217,16 @@
               if (!summaryEditor.isPreview()) summaryEditor.toggleBtn.click();
             })();
           }
-          changed.push("Zusammenfassung");
-        } else unchanged.push("Zusammenfassung");
+          changed.push(_("Summary"));
+        } else unchanged.push(_("Summary"));
       }
       // LLM-Änderungen sind ebenfalls Änderungen → Auto-Save-Trigger
       // (Titel-Set ohne input-Event hiermit zusätzlich abdecken)
       av.onChange();
-      let msg = "LLM-Deck generiert";
-      if (data.edits_applied > 0) msg += ` (${data.edits_applied} lokale Änderung${data.edits_applied > 1 ? "en" : ""} angewendet)`;
-      if (unchanged.length) msg += ` — ${unchanged.join(" & ")} unverändert gelassen`;
-      showToast(msg + " — bitte prüfen (wird automatisch gespeichert).", "success");
+      let msg = _("LLM deck generated");
+      if (data.edits_applied > 0) msg += " (" + (data.edits_applied === 1 ? _("1 local change applied") : _("{n} local changes applied", { n: data.edits_applied })) + ")";
+      if (unchanged.length) msg += " — " + _("{fields} left unchanged", { fields: unchanged.join(" & ") });
+      showToast(msg + " — " + _("please check (saved automatically)."), "success");
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -1234,7 +1234,7 @@
       clearInterval(barTimer);
       pBar.style.width = "100%";
       aiBtn.disabled = false;
-      aiBtn.textContent = "✨ Generieren / Überarbeiten";
+      aiBtn.textContent = "✨ " + _("Generate / revise");
       setTimeout(() => progress.classList.add("hidden"), 500);
     }
   };
@@ -1245,7 +1245,7 @@
   const mdHelpPanel = document.getElementById("md-help");
   window.toggleMdHelp = function () {
     const open = !mdHelpPanel.classList.toggle("hidden");
-    mdHelpBtn.textContent = open ? "Hilfe ausblenden" : "❓ Markdown-Hilfe";
+    mdHelpBtn.textContent = open ? _("Hide help") : "❓ " + _("Markdown help");
   };
 
   // ─── Speichern / Sichtbarkeit / Löschen ─────────────────────
@@ -1254,7 +1254,7 @@
     const title = titleInput.value.trim();
     const content = contentGet();
     if (!title) {
-      showToast("Titel darf nicht leer sein.", "error");
+      showToast(_("Title must not be empty."), "error");
       return;
     }
     try {
@@ -1266,25 +1266,25 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || "Fehler beim Speichern.", "error");
+        showToast(data.detail || _("Error saving."), "error");
         return;
       }
       // Nach erfolgreichem Speichern zurück zur Folien-Übersicht
       window.location.href = `/courses/${courseId}/slides`;
     } catch (err) {
-      showToast("Fehler: " + err.message, "error");
+      showToast(_("Error: {msg}", { msg: err.message }), "error");
     }
   };
 
   window.deleteMaterial = function () {
-    if (!confirm(`Slide-Deck "${titleInput.value || material.title}" wirklich in den Papierkorb verschieben?`)) return;
+    if (!confirm(_("Really move slide deck „{title}“ to the trash?", { title: titleInput.value || material.title }))) return;
     fetch(`/api/courses/${courseId}/materials/${material.id}`, {
       method: "DELETE",
       credentials: "same-origin",
     })
       .then(r => r.json().then(d => ({ ok: r.ok, d })))
       .then(({ ok, d }) => {
-        if (!ok) throw new Error(d.detail || "Fehler beim Löschen.");
+        if (!ok) throw new Error(d.detail || _("Error deleting."));
         window.location.href = `/courses/${courseId}/slides`;
       })
       .catch(err => showToast(err.message, "error"));
@@ -1427,7 +1427,7 @@
   window.finishEdit = async function () {
     const res = await av.finish();
     if (!res.ok) {
-      showToast("Das letzte Auto-Save ist noch nicht abgeschlossen – bitte kurz warten.", "warning");
+      showToast(_("The last auto-save has not finished yet – please wait a moment."), "warning");
       return;
     }
     if (isNewDeck && initialDeckPayload) {
@@ -1441,9 +1441,9 @@
             method: "DELETE",
             credentials: "same-origin",
           });
-          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Fehler beim Verwerfen.");
+          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || _("Error discarding."));
         } catch (err) {
-          showToast("Deck konnte nicht verworfen werden: " + (err.message || ""), "error");
+          showToast(_("Deck could not be discarded: {msg}", { msg: err.message || "" }), "error");
           return;
         }
       }
@@ -1497,8 +1497,8 @@
     }
     if (av.dirty) {
       showToast(force
-        ? "Eingebettetes Medium wurde aktualisiert — deine ungespeicherten Änderungen wurden beibehalten."
-        : "Dieses Deck wurde gerade extern aktualisiert — deine ungespeicherten Änderungen wurden beibehalten.", "info");
+        ? _("Embedded media was updated — your unsaved changes were kept.")
+        : _("This deck was just updated externally — your unsaved changes were kept."), "info");
       return;
     }
     loadContent();

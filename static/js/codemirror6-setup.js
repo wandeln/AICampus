@@ -365,26 +365,26 @@ const TA_BOX_TYPES = [
 ];
 
 const TA_COMMANDS = [
-  { label: "startbox:", detail: "Box öffnen (Typ: …)" },
-  { label: "endbox", detail: "Box schließen" },
-  { label: "startcolumn:", detail: "Spalten: erste" },
-  { label: "nextcolumn:", detail: "Spalten: nächste" },
-  { label: "endcolumn", detail: "Spalten: beenden" },
+  { label: "startbox:", detail: _("Open box (type: …)") },
+  { label: "endbox", detail: _("Close box") },
+  { label: "startcolumn:", detail: _("Columns: first") },
+  { label: "nextcolumn:", detail: _("Columns: next") },
+  { label: "endcolumn", detail: _("Columns: end") },
 ];
 
 const TA_REF_TYPES = [
-  { label: "fig", detail: "Abbildung" },
-  { label: "eq", detail: "Gleichung" },
-  { label: "tab", detail: "Tabelle" },
-  { label: "box", detail: "Box (Satz, Definition, …)" },
-  { label: "code", detail: "Code-Block" },
-  { label: "task", detail: "Aufgabe" },
-  { label: "task_mc", detail: "MC-Aufgabe interaktiv (eigene Zeile)" },
-  { label: "task_applet", detail: "Applet-Aufgabe interaktiv (eigene Zeile)" },
-  { label: "cite", detail: "Zitation [N]" },
-  { label: "citet", detail: "Zitation „Autor (Jahr)“" },
-  { label: "citep", detail: "Zitation „(Autor, Jahr)“" },
-  { label: "profile", detail: "User-Profilkachel (eigene Zeile)" },
+  { label: "fig", detail: _("Figure") },
+  { label: "eq", detail: _("Equation") },
+  { label: "tab", detail: _("Table") },
+  { label: "box", detail: _("Box (theorem, definition, …)") },
+  { label: "code", detail: _("Code block") },
+  { label: "task", detail: _("Task") },
+  { label: "task_mc", detail: _("Interactive MC task (own line)") },
+  { label: "task_applet", detail: _("Interactive applet task (own line)") },
+  { label: "cite", detail: _("Citation [N]") },
+  { label: "citet", detail: _("Citation „Author (Year)“") },
+  { label: "citep", detail: _("Citation „(Author, Year)“") },
+  { label: "profile", detail: _("User profile tile (own line)") },
 ];
 
 // @username / @profile:username → globale User-Suche (nur verweisbare Usernamen)
@@ -462,8 +462,8 @@ function ensureCourseRefData() {
       }
     };
     for (const kind of ["fig", "eq", "code", "box", "tab"]) {
-      addKind("Skript", kind, script && script.labels);
-      addKind("Slides", kind, slides && slides.labels);
+      addKind(_("Lecture notes"), kind, script && script.labels);
+      addKind(_("Slides"), kind, slides && slides.labels);
     }
     _courseRefData = {
       byKind,
@@ -502,7 +502,7 @@ const aicampusCompletion = (context) => {
     if (type === "startbox") {
       options = TA_BOX_TYPES
         .filter(t => t.startsWith(prefix))
-        .map(t => ({ label: t, type: "keyword", detail: "Box-Typ" }));
+        .map(t => ({ label: t, type: "keyword", detail: _("Box type") }));
     } else if (type === "startcolumn" || type === "nextcolumn") {
       options = []; // numerische Spalten-Indizes — kein Completion
     } else if (type === "task" || type === "task_mc" || type === "task_applet") {
@@ -701,7 +701,7 @@ const LATEX_WORDS = (
   "rceil ell circ star mid perp parallel top"
 ).split(" ");
 const LATEX_OPTIONS = [
-  { label: "\\begin", type: "keyword", detail: "Umgebung", apply: "\\begin{" },
+  { label: "\\begin", type: "keyword", detail: _("Environment"), apply: "\\begin{" },
   ...Object.entries(LATEX_SNIPPETS).map(([n, tpl]) =>
     ({ label: "\\" + n, type: "function", apply: latexSnippet("\\" + n + tpl) })),
   ...LATEX_WORDS.map((n) => ({ label: "\\" + n, type: "constant" })),
@@ -719,7 +719,7 @@ const latexCompletion = (context) => {
     validFor: /^[A-Za-z]*\*?$/,
     options: LATEX_ENVS.map((e) => (Array.isArray(e) ? e : [e, ""]))
       .filter(([name]) => math === "display" || !DISPLAY_ONLY_ENVS.has(name))
-      .map(([name, args]) => ({ label: name, type: "keyword", detail: "Umgebung",
+      .map(([name, args]) => ({ label: name, type: "keyword", detail: _("Environment"),
         apply: (view) => insertEnv(view, name, args) })),
   };
 };

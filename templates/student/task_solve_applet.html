@@ -9,12 +9,12 @@
           </div>
           {% if not task.applet_src %}
           <div class="text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm">
-            ⚠️ Für diese Aufgabe ist noch kein Applet hinterlegt. Bitte wende dich an deine Lehrperson.
+            ⚠️ {{ _("No applet has been set up for this task yet. Please contact your lecturer.") }}
           </div>
           {% else %}
           <div id="applet-task-frame"></div>
           <p class="text-xs text-gray-400 mt-2">
-            💡 Das Applet reicht dein Ergebnis selbst ein — Punkte und Feedback erscheinen danach unten als neuer Versuch.
+            💡 {{ _("The applet submits your result itself — points and feedback then appear below as a new attempt.") }}
           </p>
           {% endif %}
         </div>
@@ -45,8 +45,8 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          showToast(data.detail || "Einreichen fehlgeschlagen.", "error");
-          throw new Error(data.detail || "Einreichen fehlgeschlagen.");
+          showToast(data.detail || _("Submission failed."), "error");
+          throw new Error(data.detail || _("Submission failed."));
         }
         total = data.total_attempts;
         resetSolveTimer();
@@ -66,13 +66,13 @@
       const badge = data.points >= maxPoints * 0.5 ? "badge-pass" : "badge-fail";
       card.innerHTML =
         '<div class="flex items-center justify-between mb-3">' +
-          '<h3 class="text-lg font-semibold text-gray-800">Versuch #' + data.attempt_number + '</h3>' +
-          '<span class="text-sm text-gray-500">' + new Date().toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) + '</span>' +
+          '<h3 class="text-lg font-semibold text-gray-800">' + _("Attempt #{n}", { n: data.attempt_number }) + '</h3>' +
+          '<span class="text-sm text-gray-500">' + new Date().toLocaleString(uiLang, { dateStyle: "short", timeStyle: "short" }) + '</span>' +
         '</div>' +
-        '<div class="mb-3"><h4 class="text-sm font-semibold text-gray-600 mb-1">Eingereichte Lösung</h4><div class="applet-result"></div></div>' +
+        '<div class="mb-3"><h4 class="text-sm font-semibold text-gray-600 mb-1">' + _("Submitted solution") + '</h4><div class="applet-result"></div></div>' +
         '<div class="feedback-box feedback-llm">' +
-          '<div class="flex items-center gap-2 mb-2"><span class="text-sm font-semibold">🎮 Applet-Bewertung</span>' +
-          '<span class="badge ' + badge + '">' + data.points + ' / ' + maxPoints + ' Punkte</span></div>' +
+          '<div class="flex items-center gap-2 mb-2"><span class="text-sm font-semibold">🎮 ' + _("Applet grading") + '</span>' +
+          '<span class="badge ' + badge + '">' + _("{n} / {m} points", { n: data.points, m: maxPoints }) + '</span></div>' +
           '<div class="markdown-feedback"></div>' +
         '</div>';
       area.prepend(card);

@@ -8,7 +8,7 @@
   <div class="flex items-center gap-3 flex-1 min-w-0">
     <!-- Drag Handle -->
     <div class="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-2"
-         title="Ziehen zur Reihenfolge ändern">
+         title="{{ _('Drag to reorder') }}">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">
         <circle cx="9" cy="6" r="1.5"/>
         <circle cx="15" cy="6" r="1.5"/>
@@ -26,8 +26,8 @@
         </a>
       </div>
       <div class="text-sm text-gray-500 mt-1">
-        {{ task.max_points }} Punkte
-        {% if task.max_attempts is not none %}· {{ task.max_attempts }} Versuche{% endif %}
+        {{ _("{n} points", n=task.max_points) }}
+        {% if task.max_attempts is not none %}· {{ _("{n} attempts", n=task.max_attempts) }}{% endif %}
         {% if task.deadline %}· <span class="{{ 'line-through text-gray-400' if deadline_expired(task.deadline) else '' }}">⏰ <span data-ts="{{ deadline_iso(task.deadline) }}"></span></span>{% endif %}
         <span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium
           {% if task.task_type == 'workspace' %}bg-indigo-100 text-indigo-700
@@ -37,7 +37,7 @@
           {% elif task.task_type == 'applet' %}bg-cyan-100 text-cyan-700
           {% else %}bg-gray-100 text-gray-600
           {% endif %}" style="align-content: center;">
-          {{ '💻 Workspace' if task.task_type == 'workspace' else '🎯 Multiple Choice' if task.task_type == 'mc' else '📤 Upload' if task.task_type == 'upload' else '🔗 Extern' if task.task_type == 'extern' else '🎮 Applet' if task.task_type == 'applet' else '📄 Text' }}
+          {{ '💻 Workspace' if task.task_type == 'workspace' else '🎯 Multiple Choice' if task.task_type == 'mc' else '📤 Upload' if task.task_type == 'upload' else '🔗 ' ~ _('External') if task.task_type == 'extern' else '🎮 Applet' if task.task_type == 'applet' else '📄 Text' }}
         </span>
       </div>
     </div>
@@ -46,7 +46,7 @@
     <button type="button"
             onclick="toggleVisibility({{ task.id }}, this)"
             class="text-gray-400 hover:text-blue-600 transition text-lg p-1 rounded hover:bg-gray-100"
-            title="{% if task.is_visible %}Aufgabe verstecken{% else %}Aufgabe freischalten{% endif %}">
+            title="{% if task.is_visible %}{{ _('Hide task') }}{% else %}{{ _('Release task') }}{% endif %}">
       {% if task.is_visible %}
       {{ eye_icon(false, 'h-5 w-5') }}
       {% else %}
@@ -58,13 +58,13 @@
             data-task-id="{{ task.id }}"
             data-task-title="{{ task.title | e }}"
             class="text-gray-400 hover:text-blue-600 transition text-lg p-1 rounded hover:bg-gray-100"
-            title="Aufgabe duplizieren">
+            title="{{ _('Duplicate task') }}">
       {{ copy_icon('h-5 w-5') }}
     </button>
     <button type="button"
             onclick="confirmDeleteTask({{ task.id }}, '{{ task.title }}')"
             class="text-gray-400 hover:text-red-600 transition text-sm font-medium p-1 rounded hover:bg-red-50"
-            title="Aufgabe löschen">
+            title="{{ _('Delete task') }}">
       {{ trash_icon('h-5 w-5') }}
     </button>
   </div>

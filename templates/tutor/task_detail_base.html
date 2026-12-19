@@ -22,7 +22,7 @@
                   text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-colors mr-2" style="height:stretch">
           {{ chevron('left') }}
           <div class="flex flex-col items-start">
-            <span class="text-xs text-gray-500">Vorherige Aufgabe</span>
+            <span class="text-xs text-gray-500">{{ _("Previous task") }}</span>
             <span class="tex-title text-sm font-medium">{{ prev_task.title }}</span>
           </div>
         </a>
@@ -35,7 +35,7 @@
            class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-300
                   text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-colors ml-auto" style="height:stretch">
           <div class="flex flex-col items-end text-right">
-            <span class="text-xs text-gray-500">Nächste Aufgabe</span>
+            <span class="text-xs text-gray-500">{{ _("Next task") }}</span>
             <span class="tex-title text-sm font-medium">{{ next_task.title }}</span>
           </div>
           {{ chevron('right') }}
@@ -48,19 +48,20 @@
 
     <div class="flex flex-col gap-3">
       <h1 id="task-title-heading" class="tex-title text-2xl font-bold text-gray-900">
-        {% if task %}{{ task.title }} — Bearbeiten{% else %}Neue Aufgabe erstellen{% endif %}
+        {% if task %}{{ _("{title} — Edit", title=task.title) }}{% else %}{{ _("Create new task") }}{% endif %}
       </h1>
       {% if is_tutor %}
       <div class="flex items-center gap-2 flex-wrap">
         <button type="button" onclick="finishTask()"
                 class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
-          ✅ Fertig
+          ✅ {{ _("Done") }}
         </button>
         {# Autosave + Versions-History: window.AV (base.html) befüllt den Slot #}
         <span id="av-task-slot" class="inline-flex items-center gap-2"></span>
         <button type="button" id="visibility-btn"
                 class="ml-auto text-gray-400 hover:text-blue-600 transition text-lg p-1.5 rounded hover:bg-gray-100"
-                title="{% if task and task.is_visible %}Aufgabe verstecken{% else %}Aufgabe freischalten{% endif %}">
+                data-visible="{{ 1 if task and task.is_visible else 0 }}"
+                title="{% if task and task.is_visible %}{{ _('Hide task') }}{% else %}{{ _('Release task') }}{% endif %}">
           {% if task and task.is_visible %}
           {{ eye_icon(false, 'h-5 w-5') }}
           {% else %}
@@ -69,16 +70,16 @@
         </button>
         <a id="student-view-link" href="/courses/{{ course.id }}/tasks/{{ task.id if task else '' }}?as_student=1"
            class="bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition text-sm font-medium flex items-center gap-2">
-          👁️&#x200B; Student-View
+          👁️&#x200B; {{ _("Student view") }}
         </a>
         {% if task and task.id %}
         <a id="live-dashboard-link"
            href="{% if task.task_type == 'mc' %}/courses/{{ course.id }}/live/mc?task_id={{ task.id }}{% else %}/courses/{{ course.id }}/live?filter_text={{ task.title | urlencode }}{% endif %}"
            target="_blank" rel="noopener"
-           title="{% if task.task_type == 'mc' %}Anonymisiertes MC-Live-Dashboard: Antwortverteilung dieser Aufgabe in Echtzeit (nur PROF/Tutor){% else %}Anonymisiertes Live-Dashboard: Kurs-Stats, vorfiltert auf diese Aufgabe (nur PROF/Tutor){% endif %}"
+           title="{% if task.task_type == 'mc' %}{{ _('Anonymized MC live dashboard: answer distribution of this task in real time (lecturer/tutor only)') }}{% else %}{{ _('Anonymized live dashboard: course stats, pre-filtered to this task (lecturer/tutor only)') }}{% endif %}"
            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium
                   bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition">
-          <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> Live-Dashboard
+          <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> {{ _("Live dashboard") }}
         </a>
         {% endif %}
       </div>
@@ -93,93 +94,93 @@
 
     <!-- ─── LLM Task Generation (unified) ─────────────────────── -->
     <div data-llm-box class="bg-purple-50 border-2 border-purple-300 rounded-xl p-6">
-      <h2 class="font-semibold text-gray-800 mb-4">🤖 LLM-Aufgabe generieren</h2>
+      <h2 class="font-semibold text-gray-800 mb-4">🤖 {{ _("Generate task with LLM") }}</h2>
 
       <div class="flex flex-wrap gap-x-4 gap-y-2 mb-4">
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
           <input type="checkbox" id="field-title" checked class="rounded text-purple-600">
-          Titel
+          {{ _("Title") }}
         </label>
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
           <input type="checkbox" id="field-description" checked class="rounded text-purple-600">
-          Aufgabenstellung
+          {{ _("Task description") }}
         </label>
-        <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer ai-text-field {% if tpl_type != 'text' %}hidden{% endif %}" title="Markdown-Gerüst für die Studierenden-Antwort (Lückentext, Tabelle, …) — das LLM lässt den Schlüssel weg, wenn die Aufgabe keinen Nutzen durch ein Gerüst hat">
+        <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer ai-text-field {% if tpl_type != 'text' %}hidden{% endif %}" title="{{ _('Markdown scaffold for the student answer (cloze text, table, …) — the LLM omits it if the task does not benefit from a scaffold') }}">
           <input type="checkbox" id="field-text-template" checked class="rounded text-purple-600">
-          Text-Vorlage
+          {{ _("Text template") }}
         </label>
         {# MC: keine Musterlösung — korrekte Antworten + Feedback + Punkte je
            Frage geben die Bewertung eindeutig vor #}
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer{% if tpl_type == 'mc' %} hidden{% endif %}">
           <input type="checkbox" id="field-solution" checked class="rounded text-purple-600">
-          Musterlösung
+          {{ _("Sample solution") }}
         </label>
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer ai-workspace-field {% if tpl_type != 'workspace' %}hidden{% endif %}">
           <input type="checkbox" id="field-ws-env" checked class="rounded text-purple-600">
-          Umgebung (Timeout, Limits, Internet, Artefakte)
+          {{ _("Environment (timeout, limits, internet, artifacts)") }}
         </label>
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer ai-workspace-field {% if tpl_type != 'workspace' %}hidden{% endif %}">
           <input type="checkbox" id="field-ws-files" checked class="rounded text-purple-600">
-          Dateien (Starter, Skripte, Tests, Lösung)
+          {{ _("Files (starter, scripts, tests, solution)") }}
         </label>
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer ai-mc-field {% if tpl_type != 'mc' %}hidden{% endif %}">
           <input type="checkbox" id="field-mc-questions" checked class="rounded text-purple-600">
-          Fragen + Antworten + Feedback
+          {{ _("Questions + answers + feedback") }}
         </label>
         {# Applet-Aufgabe (nur PROF: Medien-API): Applet-Code + Titel + Beschreibung
            im selben LLM-Call wie die Aufgaben-Felder #}
         {% if tpl_type == 'applet' %}
-        <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="Hash-Parameter der Aufgabe (z. B. level=2) — Teil der Aufgabe, nicht des Applets">
+        <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="{{ _('Hash parameters of the task (e.g. level=2) — part of the task, not of the applet') }}">
           <input type="checkbox" id="field-applet-params" checked class="rounded text-purple-600">
-          Applet-Parameter
+          {{ _("Applet parameters") }}
         </label>
         {% endif %}
         {% if tpl_type == 'applet' and current_user.role == 'PROF' %}
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
           <input type="checkbox" id="field-applet-title" checked class="rounded text-purple-600">
-          Applet-Titel
+          {{ _("Applet title") }}
         </label>
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
           <input type="checkbox" id="field-applet-desc" checked class="rounded text-purple-600">
-          Applet-Beschreibung
+          {{ _("Applet description") }}
         </label>
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
           <input type="checkbox" id="field-applet-code" checked class="rounded text-purple-600">
-          Applet-Code
+          {{ _("Applet code") }}
         </label>
         {% endif %}
       </div>
 
-      <label class="block text-sm font-medium text-gray-700 mb-1" for="ai-topic">Thema / Änderungswunsch</label>
+      <label class="block text-sm font-medium text-gray-700 mb-1" for="ai-topic">{{ _("Topic / requested changes") }}</label>
       <textarea id="ai-topic" rows="3"
-                placeholder="Thema der Aufgabe (z.B. Rekursion) — oder konkrete Änderungswünsche an die bestehende Aufgabe (z.B. „Etwas schwieriger formulieren“, „ein Beispiel ergänzen“, „kürzer fassen“). Leer lassen, wenn das LLM frei überarbeiten soll."
+                placeholder="{{ _('Topic of the task (e.g. recursion) — or specific changes to the existing task (e.g. “make it a bit harder”, “add an example”, “shorten it”). Leave empty to let the LLM revise freely.') }}"
                 class="w-full border border-purple-300 rounded px-3 py-1.5 text-sm"></textarea>
 
       <div id="ai-generate-progress" class="hidden mt-4">
         <div class="flex items-center gap-2 text-sm text-purple-700">
-          <span id="ai-generate-status">⏳ LLM generiert/ändert Aufgabe...</span>
+          <span id="ai-generate-status">⏳ {{ _("LLM is generating/changing the task...") }}</span>
           <span id="ai-generate-timer" class="font-mono">0s</span>
         </div>
         <div class="mt-2 w-full bg-purple-200 rounded-full h-2">
           <div id="ai-generate-progress-bar" class="bg-purple-600 h-2 rounded-full transition-all" style="width: 0%"></div>
         </div>
-        <p class="mt-1.5 text-xs text-amber-600">⚠️ Warnung: LLMs können Fehler machen – prüfe das Ergebnis bitte selbst.</p>
+        <p class="mt-1.5 text-xs text-amber-600">⚠️ {{ _("Warning: LLMs can make mistakes – please check the result yourself.") }}</p>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-3 mt-4">
         <div class="flex items-center gap-2">
-          <label class="text-sm font-medium text-gray-700" for="ai-difficulty">Schwierigkeit:</label>
+          <label class="text-sm font-medium text-gray-700" for="ai-difficulty">{{ _("Difficulty:") }}</label>
           <select id="ai-difficulty" class="border border-purple-300 rounded px-3 py-1.5 text-sm">
-            <option value="einfach">Einfach</option>
-            <option value="mittel" selected>Mittel</option>
-            <option value="schwer">Schwer</option>
+            <option value="einfach">{{ _("Easy") }}</option>
+            <option value="mittel" selected>{{ _("Medium") }}</option>
+            <option value="schwer">{{ _("Hard") }}</option>
           </select>
         </div>
         <div class="flex items-center gap-2">
-          <span class="text-xs text-purple-400 select-none" title="Strg+Enter startet die Generierung">Strg+Enter</span>
+          <span class="text-xs text-purple-400 select-none" title="{{ _('Ctrl+Enter starts the generation') }}">{{ _("Ctrl+Enter") }}</span>
           <button type="button" id="ai-generate-btn" data-llm-generate-btn
                   class="bg-purple-600 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-purple-700 transition font-medium">
-            Generieren / Ändern
+            {{ _("Generate / change") }}
           </button>
         </div>
       </div>
@@ -187,40 +188,40 @@
 
     <!-- ─── Basic Info ─────────────────────────────────────────── -->
     <div class="card">
-      <h2 class="font-semibold text-gray-800 mb-4">Grundlegendes</h2>
+      <h2 class="font-semibold text-gray-800 mb-4">{{ _("Basics") }}</h2>
 
       <div class="grid md:grid-cols-6 gap-4">
 
         <div class="col-span-2">
           <label class="block text-sm font-medium text-gray-700 mb-1">
-            Aufgabentyp <span class="text-red-500">*</span>
+            {{ _("Task type") }} <span class="text-red-500">*</span>
           </label>
           <select name="task_type" required id="task_type_select"
                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
-            <option value="text" {% if tpl_type == 'text' %}selected{% endif %}>Textaufgabe</option>
+            <option value="text" {% if tpl_type == 'text' %}selected{% endif %}>{{ _("Text task") }}</option>
             <option value="mc" {% if tpl_type == 'mc' %}selected{% endif %}>Multiple Choice</option>
-            <option value="upload" {% if tpl_type == 'upload' %}selected{% endif %}>Upload-Aufgabe (Datei/Zip)</option>
-            <option value="workspace" {% if tpl_type == 'workspace' %}selected{% endif %}>Workspace-Aufgabe (Container)</option>
-            <option value="extern" {% if tpl_type == 'extern' %}selected{% endif %}>Externe Aufgabe (extern bewertet)</option>
-            <option value="applet" {% if tpl_type == 'applet' %}selected{% endif %}>Applet-Aufgabe (Applet bewertet)</option>
+            <option value="upload" {% if tpl_type == 'upload' %}selected{% endif %}>{{ _("Upload task (file/zip)") }}</option>
+            <option value="workspace" {% if tpl_type == 'workspace' %}selected{% endif %}>{{ _("Workspace task (container)") }}</option>
+            <option value="extern" {% if tpl_type == 'extern' %}selected{% endif %}>{{ _("External task (graded externally)") }}</option>
+            <option value="applet" {% if tpl_type == 'applet' %}selected{% endif %}>{{ _("Applet task (graded by applet)") }}</option>
           </select>
         </div>
 
         <div class="col-span-2">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Deadline</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Deadline") }}</label>
           <input type="datetime-local" name="deadline" value="{{ task.deadline or '' }}"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Max. Punkte</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Max. points") }}</label>
           <input type="number" name="max_points" min="0" required value="{{ task.max_points if task else 10 }}"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
         </div>
         <div class="max-attempts-section{% if tpl_type == 'extern' %} hidden{% endif %}">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Max. Versuche</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Max. attempts") }}</label>
           <input type="number" name="max_attempts" min="1" value="{{ task.max_attempts if task and task.max_attempts else '' }}"
-                 placeholder="Leer = unlimitiert"
+                 placeholder="{{ _('Empty = unlimited') }}"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
         </div>
       </div>
@@ -228,13 +229,13 @@
 
       <div class="mt-4">
         <label class="block text-sm font-medium text-gray-700 mb-1">
-          Titel <span class="text-red-500">*</span>
+          {{ _("Title") }} <span class="text-red-500">*</span>
         </label>
         <input type="text" name="title" required
                value="{{ task.title if task else '' }}"
-               placeholder="z.B. Blatt3-01: Rekursion"
+               placeholder="{{ _('e.g. Sheet3-01: Recursion') }}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-        <p class="text-xs text-gray-400 mt-1">Verwende BlattX-NN für Filterbarkeit</p>
+        <p class="text-xs text-gray-400 mt-1">{{ _("Use SheetX-NN for filterability") }}</p>
       </div>
 
       <div class="mt-4 pt-4">
@@ -242,8 +243,8 @@
           <input type="checkbox" name="hints_enabled" value="true"
                  {% if not task or task.hints_enabled %}checked{% endif %}
                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
-          💡 <span class="text-sm font-medium text-gray-700">Hinweise aktivieren</span>
-            <p class="text-xs text-gray-400 ml-2 mt-1">Studierende können gezielte Hinweise bei einem KI-Tutor einholen, ohne die Lösung zu sehen.</p>
+          💡 <span class="text-sm font-medium text-gray-700">{{ _("Enable hints") }}</span>
+            <p class="text-xs text-gray-400 ml-2 mt-1">{{ _("Students can ask an AI tutor for targeted hints without seeing the solution.") }}</p>
         </label>
         </div>
 
@@ -253,40 +254,40 @@
           <input type="checkbox" name="auto_grading_enabled" value="true"
                  {% if not task or task.auto_grading_enabled %}checked{% endif %}
                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
-          🤖 <span class="text-sm font-medium text-gray-700">Automatische Korrektur</span>
-          <p class="text-xs text-gray-400 ml-2 mt-1">Nach dem Einreichen wird die Abgabe automatisch von einem lokalen LLM korrigiert.</p>
+          🤖 <span class="text-sm font-medium text-gray-700">{{ _("Automatic grading") }}</span>
+          <p class="text-xs text-gray-400 ml-2 mt-1">{{ _("After submitting, the submission is graded automatically by a local LLM.") }}</p>
         </label>
       </div>
 
       <!-- Musterlösung für Studierende freigeben: bei MC ausgeblendet (keine Musterlösung) -->
       <div class="mt-4 pt-4 solution-release-section{% if tpl_type == 'mc' %} hidden{% endif %}">
         <label class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-          <span class="text-sm font-medium text-gray-700">🔑 Musterlösung für Studierende</span>
+          <span class="text-sm font-medium text-gray-700">🔑 {{ _("Sample solution for students") }}</span>
           <select name="solution_release"
                   class="w-full sm:w-auto max-w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500">
             {% set sr = task.solution_release if task and task.solution_release else 'never' %}
-            <option value="never" {% if sr == 'never' %}selected{% endif %}>nicht freigeben</option>
-            <option value="closed" {% if sr == 'closed' %}selected{% endif %}>freigeben, wenn nicht mehr bearbeitbar</option>
-            <option value="always" {% if sr == 'always' %}selected{% endif %}>freigegeben</option>
+            <option value="never" {% if sr == 'never' %}selected{% endif %}>{{ _("do not release") }}</option>
+            <option value="closed" {% if sr == 'closed' %}selected{% endif %}>{{ _("release when no longer editable") }}</option>
+            <option value="always" {% if sr == 'always' %}selected{% endif %}>{{ _("released") }}</option>
           </select>
         </label>
-        <p class="text-xs text-gray-400 mt-1">„Nicht mehr bearbeitbar“: Deadline verstrichen oder alle Versuche verbraucht.</p>
+        <p class="text-xs text-gray-400 mt-1">{{ _("“No longer editable”: deadline passed or all attempts used.") }}</p>
       </div>
     </div>
 
     <!-- Task Description -->
     <div id="description-editor-container" class="card">
-      <h2 class="font-semibold text-gray-800 mb-4">Aufgabenstellung</h2>
+      <h2 class="font-semibold text-gray-800 mb-4">{{ _("Task description") }}</h2>
 
       <div class="flex items-center justify-between mb-2">
-        <p id="description-hint" class="text-xs text-gray-400">💡 Markdown und LaTeX ($...$) werden unterstützt.</p>
+        <p id="description-hint" class="text-xs text-gray-400">💡 {{ _("Markdown and LaTeX ($...$) are supported.") }}</p>
         <!-- Edit/Preview-Toggle-Gruppe wird hier von createMdSplitView injiziert -->
         <div id="description-preview-anchor" class="flex items-center"></div>
       </div>
       <!-- createMdSplitView() baut um die Textarea die Edit/Preview-Split-View (s. markdown-renderer.js) -->
       <textarea id="description-textarea" name="description" required rows="8"
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
-                placeholder="Beschreibe die Aufgabe hier...&#10;&#10;Du kannst Markdown verwenden: **fett**, *kursiv*, - Listen, $Math$, $$Display-Math$$, etc.">{{ task.description if task else '' }}</textarea>
+                placeholder="{{ _('Describe the task here...') }}&#10;&#10;{{ _('You can use Markdown: **bold**, *italic*, - lists, $math$, $$display math$$, etc.') }}">{{ task.description if task else '' }}</textarea>
     </div>
 
     {# Text-Vorlage (task_detail_text.html): Antwort-Gerüst, zwischen
@@ -296,17 +297,17 @@
     <!-- ─── Model Solution (kein MC: Feedback + Punkte je Frage reichen) ─── -->
     {% if tpl_type != 'mc' %}
     <div id="model-solution-editor-container" class="card">
-      <h2 class="font-semibold text-gray-800 mb-4">Musterlösung <span class="text-xs text-gray-400">(optional, für Studierende nur nach Freigabe sichtbar)</span></h2>
+      <h2 class="font-semibold text-gray-800 mb-4">{{ _("Sample solution") }} <span class="text-xs text-gray-400">({{ _("optional, visible to students only after release") }})</span></h2>
 
       <div class="flex items-center justify-between mb-2">
-        <p id="model-solution-hint" class="text-xs text-gray-400">💡 Markdown und LaTeX ($...$) werden unterstützt. Beschreibe die Lösung, füge Code-Beispiele und Bewertungskriterien ein.</p>
+        <p id="model-solution-hint" class="text-xs text-gray-400">💡 {{ _("Markdown and LaTeX ($...$) are supported. Describe the solution, add code examples and grading criteria.") }}</p>
         <!-- Edit/Preview-Toggle-Gruppe wird hier von createMdSplitView injiziert -->
         <div id="solution-preview-anchor" class="flex items-center"></div>
       </div>
       <!-- createMdSplitView() baut um die Textarea die Edit/Preview-Split-View (s. markdown-renderer.js) -->
       <textarea id="model-solution-editor" name="model_solution" rows="6"
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
-                placeholder="Die korrekte Lösung...&#10;&#10;Markdown + LaTeX ($...$) werden unterstützt.">{{ task.model_solution if task and task.model_solution else '' }}</textarea>
+                placeholder="{{ _('The correct solution...') }}&#10;&#10;{{ _('Markdown + LaTeX ($...$) are supported.') }}">{{ task.model_solution if task and task.model_solution else '' }}</textarea>
     </div>
     {% endif %}
 
@@ -358,7 +359,7 @@
   const syncTaskTitle = AV.bindTitleSync(taskTitleInput, (v) => {
     const t = v.trim();
     const shown = t || savedTitle;
-    if (taskTitleHeading) taskTitleHeading.textContent = shown ? shown + " — Bearbeiten" : "Neue Aufgabe erstellen";
+    if (taskTitleHeading) taskTitleHeading.textContent = shown ? _("{title} — Edit", { title: shown }) : _("Create new task");
     document.title = shown ? "AICampus - " + shown : originalTab;
   });
   // Deadline-Input: Der Server liefert UTC (…Z), <input datetime-local>
@@ -413,7 +414,7 @@
         credentials: "same-origin",
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "Aufgabe konnte nicht angelegt werden (" + res.status + ")");
+      if (!res.ok) throw new Error(data.detail || _("Task could not be created ({status})", { status: res.status }));
       return data.task || data;
     },
     getPayload: buildTaskBody,
@@ -538,7 +539,7 @@
           return;
         }
         if (!(await flushBeforeTypeSwitch())) {
-          showToast("Speichern des Typ-Wechsels fehlgeschlagen – bitte erneut versuchen.", "error");
+          showToast(_("Saving the type change failed – please try again."), "error");
           return;
         }
         // Frisch angelegt (dieser Typ-Wechsel war der erste Save)? →
@@ -617,7 +618,7 @@
     // Model-Solution ist immer Markdown Editor — kein CodeMirror mehr
     const solHint = document.getElementById('model-solution-hint');
     if (solHint) {
-      solHint.textContent = '💡 Markdown und LaTeX ($...$) werden unterstützt. Beschreibe die Lösung, füge Code-Beispiele und Bewertungskriterien ein.';
+      solHint.textContent = '💡 ' + _('Markdown and LaTeX ($...$) are supported. Describe the solution, add code examples and grading criteria.');
       solHint.classList.remove('hidden');
     }
 
@@ -633,7 +634,7 @@
       if (!isPristine) {
         flushBeforeTypeSwitch().then((ok) => {
           if (!ok) {
-            showToast("Speichern des Typ-Wechsels fehlgeschlagen – bitte erneut versuchen.", "error");
+            showToast(_("Saving the type change failed – please try again."), "error");
             return;
           }
           if (window._wsUI) window._wsUI.refresh();
@@ -688,7 +689,7 @@
     const wantTaskFields = Object.values(generateFields).some(v => v);
 
     if (!wantTaskFields) {
-      showToast("Bitte mindestens ein Feld auswählen.", "error");
+      showToast(_("Please select at least one field."), "error");
       return;
     }
 
@@ -708,7 +709,7 @@
     const wantTextFields = generateFields.title || generateFields.description || generateFields.solution;
     if ((wantTextFields || generateFields.applet_code || (taskType === "mc" && generateFields.questions))
         && !topic && !title.trim() && !description.trim() && !modelSolution.trim()) {
-      showToast("Bitte ein Thema angeben, damit das LLM die Aufgabe generieren kann.", "error");
+      showToast(_("Please enter a topic so the LLM can generate the task."), "error");
       document.getElementById("ai-topic").focus();
       return;
     }
@@ -721,7 +722,7 @@
     // parallel zwei Aufgaben anlegen.
     if (!(await flushBeforeTypeSwitch()) || av.id == null
         || (typeof window._appletFlush === "function" && !(await window._appletFlush()))) {
-      showToast("Speichern fehlgeschlagen – bitte erneut versuchen.", "error");
+      showToast(_("Saving failed – please try again."), "error");
       return;
     }
 
@@ -734,8 +735,8 @@
     btn.disabled = true;
     progressDiv.classList.remove("hidden");
     statusSpan.textContent = generateFields.applet_code
-      ? "⏳ LLM generiert/ändert Aufgabe + Applet (kann einige Minuten dauern)..."
-      : "⏳ LLM generiert/ändert Aufgabe...";
+      ? "⏳ " + _("LLM is generating/changing the task + applet (may take a few minutes)...")
+      : "⏳ " + _("LLM is generating/changing the task...");
 
     let elapsed = 0;
     if (aiTimerInterval) clearInterval(aiTimerInterval);
@@ -773,7 +774,7 @@
       });
 
       const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || "LLM-Fehler");
+      if (!res.ok) throw new Error(d.detail || _("LLM error"));
       return d;
       })();
 
@@ -783,19 +784,19 @@
       if (generateFields.title && data.title) {
         document.querySelector('input[name="title"]').value = data.title;
         syncTaskTitle();
-        populated.push("Titel");
+        populated.push(_("Title"));
       }
 
       if (generateFields.description && data.description) {
         descEditor.setValue(data.description);
         descEditor.refreshPreview();
-        populated.push("Aufgabenstellung");
+        populated.push(_("Task description"));
       }
 
       if (generateFields.solution && solEditor && data.model_solution) {
         solEditor.setValue(data.model_solution);
         solEditor.refreshPreview();
-        populated.push("Musterlösung");
+        populated.push(_("Sample solution"));
       }
 
       if (generateFields.text_template && data.text_template) {
@@ -805,14 +806,14 @@
           const el = document.getElementById("text-template-editor");
           if (el) el.value = data.text_template;
         }
-        populated.push("Text-Vorlage");
+        populated.push(_("Text template"));
       }
 
       // Applet-Parameter (Teil der Aufgabe) übernimmt das Applet-Template
       if (generateFields.applet_params && typeof data.applet_params === "string"
           && typeof window._appletSetParams === "function") {
         window._appletSetParams(data.applet_params);
-        populated.push("Applet-Parameter");
+        populated.push(_("Applet parameters"));
       }
       // Applet (Titel/Beschreibung/Code) → Applet-Editor (eigene Versionen)
       if (taskType === "applet" && typeof window._appletAiApply === "function") {
@@ -844,14 +845,13 @@
       btn.disabled = false;
 
       if (populated.length) {
-        showToast(`Felder generiert: ${populated.join(", ")}`, "success");
+        showToast(_("Fields generated: {fields}", { fields: populated.join(", ") }), "success");
       } else {
-        showToast("LLM hat keine brauchbare Antwort geliefert. Bitte erneut versuchen.", "error");
+        showToast(_("The LLM did not return a usable answer. Please try again."), "error");
       }
 
       if (isWorkspace && data.proposed_image_spec) {
-        showToast("⚠️ Passende Image-Spec fehlt — LLM-Vorschlag \u201e" + data.proposed_image_spec.name +
-          "\u201c öffnet im Modal (prüfen + speichern, um sie zu verwenden).", "warning");
+        showToast("⚠️ " + _("Matching image spec missing — LLM suggestion “{name}” opens in the modal (check + save to use it).", { name: data.proposed_image_spec.name }), "warning");
       }
 
       // Aufgabe wurde durch die Generierung neu angelegt (from scratch) →
@@ -860,7 +860,7 @@
       if (data.task_created && data.task_id) {
         if (typeof window._appletFlush === "function") await window._appletFlush();
         await av.finish();
-        showToast(`Aufgabe angelegt und gespeichert (ID ${data.task_id}) — lade neu …`, "success");
+        showToast(_("Task created and saved (ID {id}) — reloading …", { id: data.task_id }), "success");
         setTimeout(() => {
           location.href = `/courses/{{ course.id }}/tasks/${data.task_id}`;
         }, 900);
@@ -869,7 +869,7 @@
 
     } catch (err) {
       clearInterval(aiTimerInterval);
-      showToast("Fehler: " + err.message, "error");
+      showToast(_("Error: {msg}", { msg: err.message }), "error");
       progressDiv.classList.add("hidden");
       btn.disabled = false;
     }
@@ -963,7 +963,7 @@
 
     // Visibility - after clicking toggle, title is reversed, so we invert
     const visBtn = document.getElementById("visibility-btn");
-    body.is_visible = !visBtn.title.includes('freischalten');
+    body.is_visible = visBtn.dataset.visible === '1';
 
     // Hints enabled - from checkbox
     const hintsCheckbox = document.querySelector('[name="hints_enabled"]');
@@ -1048,14 +1048,15 @@
     const btn = document.getElementById("visibility-btn");
     if (!btn) return;
     btn.innerHTML = visible ? EYE_ON : EYE_OFF;
-    btn.title = visible ? 'Aufgabe verstecken' : 'Aufgabe freischalten';
+    btn.dataset.visible = visible ? '1' : '0';
+    btn.title = visible ? _('Hide task') : _('Release task');
   }
 
   // ─── Fertig: Auto-Save abschließen + navigieren ─────────────
   window.finishTask = async function () {
     // Applet-Aufgabe: eingebettetes Applet (eigene AV) zuerst sichern
     if (typeof window._appletFlush === "function" && !(await window._appletFlush())) {
-      showToast("Das letzte Auto-Save des Applets ist noch nicht abgeschlossen – bitte kurz warten.", "warning");
+      showToast(_("The last auto-save of the applet has not finished yet – please wait a moment."), "warning");
       return;
     }
     const res = await av.finish();
@@ -1063,13 +1064,13 @@
       // Entwurf nie gespeichert: Ohne ausstehende Änderungen ist nichts
       // zu verlieren → einfach zurück. Warnen nur, wenn tatsächlich
       // ungespeicherte Änderungen drohen (z. B. fehlgeschlagener Save).
-      if (!av.dirty || confirm("Die Aufgabe hat ungespeicherte Änderungen. Verwerfen und zur Aufgabensammlung zurückkehren?")) {
+      if (!av.dirty || confirm(_("The task has unsaved changes. Discard them and return to the task collection?"))) {
         window.location.href = `/courses/${courseId}/tasks`;
       }
       return;
     }
     if (!res.ok) {
-      showToast("Das letzte Auto-Save ist noch nicht abgeschlossen – bitte kurz warten.", "warning");
+      showToast(_("The last auto-save has not finished yet – please wait a moment."), "warning");
       return;
     }
     // Bestehende Aufgabe oder bereits in-place angelegt (onSaved: Detail-URL
@@ -1088,7 +1089,7 @@
       e.preventDefault();
       const res = await av.finish();
       if (!res.id || !res.ok) {
-        showToast("Bitte zuerst die Aufgabe speichern, um die Student-View zu öffnen (Auto-Save läuft noch).", "warning");
+        showToast(_("Please save the task first to open the student view (auto-save still running)."), "warning");
         return;
       }
       window.location.href = `/courses/${courseId}/tasks/${res.id}?as_student=1`;
@@ -1097,7 +1098,7 @@
 
   // ─── Visibility Button Toggle (Header) ────────────────────
   document.getElementById("visibility-btn").addEventListener("click", function() {
-    const isCurrentlyVisible = !this.title.includes('freischalten');
+    const isCurrentlyVisible = this.dataset.visible === '1';
     setVisibilityToggle(!isCurrentlyVisible);
     av.onChange();
   });
@@ -1135,7 +1136,7 @@
     const json = JSON.stringify(snap);
     if (av.versionId == null && json === serverSnap) return;
     if (av.dirty) {
-      showToast("Die Aufgabe wurde extern bearbeitet — deine ungespeicherten Änderungen wurden beibehalten.", "info");
+      showToast(_("The task was edited elsewhere — your unsaved changes were kept."), "info");
       return;
     }
     // Anderer Typ (andere Template-Variante) oder neues, noch unbekanntes Applet → Reload

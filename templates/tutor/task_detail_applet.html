@@ -13,12 +13,11 @@
   {% set can_edit_applet = current_user.role == "PROF" %}
   {# Karte 1: Teil der AUFGABE (Auswahl, Parameter, Test-Vorschau) #}
   <div id="applet-section" class="card">
-    <h2 class="font-semibold text-gray-800 mb-1">🧩 Applet-Einbindung</h2>
+    <h2 class="font-semibold text-gray-800 mb-1">🧩 {{ _("Applet embedding") }}</h2>
     <p class="text-xs text-gray-400 mb-4">
-      Das Applet bewertet selbst: Es reicht per <code>AICampus.submit({points, feedback})</code>
-      ein (0 … Max. Punkte; der per <code>saveState</code> gespeicherte Zustand wird mit abgelegt). Die Bewertung läuft im Browser der Studierenden
-      und ist damit <span class="font-medium text-gray-500">nicht fälschungssicher</span> — gut für Übungen,
-      nicht für prüfungsrelevante Punkte.
+      {{ _("The applet grades itself: it submits via") }} <code>AICampus.submit({points, feedback})</code>
+      {{ _("(0 … max. points; the state saved via") }} <code>saveState</code> {{ _("is stored along with it). Grading runs in the students' browser and is therefore") }}
+      <span class="font-medium text-gray-500">{{ _("not tamper-proof") }}</span> {{ _("— good for exercises, not for exam-relevant points.") }}
     </p>
 
     <div class="grid md:grid-cols-3 gap-4">
@@ -26,40 +25,39 @@
         <label class="block text-sm font-medium text-gray-700 mb-1">Applet <span class="text-red-500">*</span></label>
         <select id="applet-select"
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
-          <option value="">{{ "➕ Neues Applet" if can_edit_applet else "— Applet wählen —" }}</option>
+          <option value="">{{ "➕ " ~ _("New applet") if can_edit_applet else "— " ~ _("Select applet") ~ " —" }}</option>
           {% for a in applet_options %}
           <option value="{{ a.url }}" data-id="{{ a.id }}" {% if a.url == cur_url %}selected{% endif %}>{{ a.title }}</option>
           {% endfor %}
           {% if cur_url and cur_url not in applet_options | map(attribute='url') | list %}
-          <option value="{{ cur_url }}" selected>⚠️ Nicht gefunden: {{ cur_url }}</option>
+          <option value="{{ cur_url }}" selected>⚠️ {{ _("Not found: {url}", url=cur_url) }}</option>
           {% endif %}
         </select>
         <p class="text-xs text-gray-400 mt-1">
           {% if can_edit_applet %}
-          Bestehendes Applet wählen (Änderungen wirken überall, wo es eingebunden ist) oder
-          „➕ Neues Applet“ — es wird angelegt, sobald Titel und Code vorliegen.
+          {{ _("Select an existing applet (changes apply everywhere it is embedded) or “➕ New applet” — it is created as soon as title and code are present.") }}
           {% else %}
-          Applets erstellt ein PROF (hier, im Media-Studio oder per MCP).
+          {{ _("Applets are created by a lecturer (here, in the media studio or via MCP).") }}
           {% endif %}
         </p>
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Parameter (optional)</label>
-        <input id="applet-params" type="text" value="{{ cur_params }}" placeholder="z. B. level=2"
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Parameters (optional)") }}</label>
+        <input id="applet-params" type="text" value="{{ cur_params }}" placeholder="{{ _('e.g. level=2') }}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
-        <p class="text-xs text-gray-400 mt-1">Als <code>#…</code> an die Applet-URL gehängt (<code>AICampus.params</code>).</p>
+        <p class="text-xs text-gray-400 mt-1">{{ _("Appended to the applet URL as {hash} ({params}).", hash="<code>#…</code>", params="<code>AICampus.params</code>") | safe }}</p>
       </div>
     </div>
 
     <div class="mt-4">
       <div class="flex items-center justify-between mb-1">
-        <span class="text-sm font-medium text-gray-700">Test-Vorschau</span>
-        <button type="button" id="applet-preview-reload" class="text-xs text-blue-600 hover:underline">↻ Neu laden</button>
+        <span class="text-sm font-medium text-gray-700">{{ _("Test preview") }}</span>
+        <button type="button" id="applet-preview-reload" class="text-xs text-blue-600 hover:underline">↻ {{ _("Reload") }}</button>
       </div>
       <div id="applet-preview" class="border border-gray-200 rounded-lg overflow-hidden">
-        <p class="text-sm text-gray-400 italic p-4">Kein Applet gewählt.</p>
+        <p class="text-sm text-gray-400 italic p-4">{{ _("No applet selected.") }}</p>
       </div>
-      <p class="text-xs text-gray-400 mt-1">Zeigt den gespeicherten Stand. Einreichungen in der Vorschau werden nur angezeigt, nicht gespeichert.</p>
+      <p class="text-xs text-gray-400 mt-1">{{ _("Shows the saved state. Submissions in the preview are only displayed, not saved.") }}</p>
     </div>
   </div>
 
@@ -68,26 +66,26 @@
   <div id="applet-editor" class="card">
     <div class="flex items-center gap-3 mb-1">
       <h2 class="font-semibold text-gray-800">🎮 Applet</h2>
-      <span id="av-applet-slot" class="inline-flex items-center gap-2" title="Versionen des Applets (getrennt von der Aufgabe)"></span>
+      <span id="av-applet-slot" class="inline-flex items-center gap-2" title="{{ _('Versions of the applet (separate from the task)') }}"></span>
     </div>
     <p class="text-xs text-gray-400 mb-4">
-      Das Medium selbst — eigene Versionen, Änderungen wirken überall, wo es eingebunden ist.
+      {{ _("The medium itself — own versions, changes apply everywhere it is embedded.") }}
     </p>
     <div class="space-y-3">
       <div class="space-y-3">
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Applet-Titel</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Applet title") }}</label>
           <input id="applet-title" type="text" maxlength="300"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Applet-Beschreibung</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Applet description") }}</label>
           <textarea id="applet-description" rows="2" maxlength="2000"
                     class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"></textarea>
         </div>
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Applet-Code (HTML)</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Applet code (HTML)") }}</label>
         <div class="applet-code-wrapper" style="height: 380px"><textarea id="applet-code"></textarea></div>
       </div>
     </div>
@@ -116,13 +114,13 @@
       if (!force && src === shownSrc) return;
       shownSrc = src;
       if (!src) {
-        preview.innerHTML = '<p class="text-sm text-gray-400 italic p-4">Kein Applet gewählt.</p>';
+        preview.innerHTML = '<p class="text-sm text-gray-400 italic p-4">' + _('No applet selected.') + '</p>';
         return;
       }
       const i = src.indexOf("#");
       const url = (i >= 0 ? src.slice(0, i) : src) + "?v=" + bust + (i >= 0 ? src.slice(i) : "");
       AppletTask.mount(preview, url, {
-        title: "Applet-Vorschau",
+        title: _("Applet preview"),
         ...AppletTask.testConfig(() => parseInt(document.querySelector('input[name="max_points"]').value, 10) || 0),
       });
     }
@@ -180,7 +178,7 @@
               body: JSON.stringify({ title: p.title.trim(), llm_description: p.llm_description.trim(), media: p.media, format: "html" }),
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.detail || "Fehler beim Anlegen des Applets.");
+            if (!res.ok) throw new Error(data.detail || _("Error while creating the applet."));
             createdUrl = data.media && data.media.url;
             return data.media || data;
           },
@@ -222,7 +220,7 @@
         if (id) {
           const res = await fetch(`/api/courses/${cid}/media/${id}/applet`, { credentials: "same-origin" });
           if (res.ok) d = await res.json();
-          else showToast("Applet konnte nicht geladen werden.", "error");
+          else showToast(_("Applet could not be loaded."), "error");
         }
         titleIn.value = d.title || "";
         descIn.value = d.llm_description || "";
@@ -241,7 +239,7 @@
         const pj = JSON.stringify(p);
         if (pj === JSON.stringify(appletAV.getBaseline()) || pj === JSON.stringify(payload())) return;  // eigener Stand
         if (appletAV.dirty) {
-          showToast("Das Applet wurde extern bearbeitet — deine ungespeicherten Änderungen wurden beibehalten.", "info");
+          showToast(_("The applet was edited elsewhere — your unsaved changes were kept."), "info");
           return;
         }
         loading = true;
@@ -281,9 +279,9 @@
       // sonst Werte setzen, Version übernehmen und normal auto-speichern.
       window._appletAiApply = async (data) => {
         const changed = [];
-        if (data.applet_title) changed.push("Applet-Titel");
-        if (data.applet_description) changed.push("Applet-Beschreibung");
-        if (data.applet_code) changed.push("Applet-Code");
+        if (data.applet_title) changed.push(_("Applet title"));
+        if (data.applet_description) changed.push(_("Applet description"));
+        if (data.applet_code) changed.push(_("Applet code"));
         if (data.applet_id != null && data.applet_id !== mediaId) {
           let opt = [...sel.options].find((o) => o.dataset.id === String(data.applet_id));
           if (!opt) {

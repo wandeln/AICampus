@@ -20,7 +20,7 @@
   <video {{ src_attr }}="{{ teaser.url }}" muted loop playsinline autoplay
          class="block {{ 'max-w-full max-h-80 w-auto' if fit == 'natural' else 'w-full h-full object-cover' }}"></video>
   {% elif teaser.media_type == "applet" and teaser.mime_type != "image/svg+xml" %}
-  <iframe {{ src_attr }}="{{ teaser.url }}" sandbox="allow-scripts" title="Kurs-Teaser"
+  <iframe {{ src_attr }}="{{ teaser.url }}" sandbox="allow-scripts" title="{{ _('Course teaser') }}"
           class="block {{ 'w-[35.5rem] max-w-full aspect-video' if fit == 'natural' else 'w-full h-full' }} border-0 bg-white{{ '' if interactive else ' pointer-events-none' }}"></iframe>
   {% else %}
   {% set svg = teaser.mime_type == "image/svg+xml" %}

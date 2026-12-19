@@ -25,18 +25,18 @@
   <!-- Neue Quelle -->
   <div class="min-w-0">
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-      <h2 class="font-bold text-gray-800 mb-3">📚 Neue Quelle</h2>
+      <h2 class="font-bold text-gray-800 mb-3">📚 {{ _("New reference") }}</h2>
       <form id="ref-form" class="space-y-3">
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-key">Citation-Key</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-key">{{ _("Citation key") }}</label>
           <input type="text" id="ref-key" name="key" required maxlength="100"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                 placeholder="z.B. forster2006">
-          <p class="text-xs text-gray-400 mt-1">Zitiert werden kann dann mit <code class="text-[11px]">@cite:forster2006</code>.</p>
+                 placeholder="{{ _('e.g. forster2006') }}">
+          <p class="text-xs text-gray-400 mt-1">{{ _("It can then be cited with") }} <code class="text-[11px]">@cite:forster2006</code>.</p>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-type">Typ</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-type">{{ _("Type") }}</label>
             <input type="text" id="ref-type" name="entry_type" maxlength="50" list="ref-types"
                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                    placeholder="book">
@@ -52,33 +52,33 @@
             </datalist>
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-year">Jahr</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-year">{{ _("Year") }}</label>
             <input type="text" id="ref-year" name="year" maxlength="10"
                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                    placeholder="2020">
           </div>
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-authors">Autoren</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-authors">{{ _("Authors") }}</label>
           <input type="text" id="ref-authors" name="authors" maxlength="500"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                  placeholder="Forster, Otto and Knill, Eva">
-          <p class="text-xs text-gray-400 mt-1">Mehrere Autoren mit „ and " trennen.</p>
+          <p class="text-xs text-gray-400 mt-1">{{ _("Separate multiple authors with „ and “.") }}</p>
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-title">Titel</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-title">{{ _("Title") }}</label>
           <input type="text" id="ref-title" name="title" maxlength="500"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                  placeholder="Analysis 1">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-venue">Journal / Konferenz / Verlag</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-venue">{{ _("Journal / conference / publisher") }}</label>
           <input type="text" id="ref-venue" name="venue" maxlength="300"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                  placeholder="Vieweg, Wiesbaden">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-detail">Details (Band, Seiten, Edition)</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-detail">{{ _("Details (volume, pages, edition)") }}</label>
           <input type="text" id="ref-detail" name="detail" maxlength="200"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                  placeholder="5(2), 10–20">
@@ -91,64 +91,62 @@
                    placeholder="10.1007/…">
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-url">Link</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-url">{{ _("Link") }}</label>
             <input type="text" id="ref-url" name="url" maxlength="500"
                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                    placeholder="https://…">
           </div>
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-note">Anmerkung</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-note">{{ _("Note") }}</label>
           <input type="text" id="ref-note" name="note" maxlength="500"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-description">Inhalt / Kernpunkte <span class="text-gray-400 font-normal">(wird dem LLM als Zitier-Hinweis vorgelegt)</span></label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="ref-description">{{ _("Content / key points") }} <span class="text-gray-400 font-normal">{{ _("(given to the LLM as a citation hint)") }}</span></label>
           <textarea id="ref-description" name="description" rows="4"
                     class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    placeholder="Worum geht es? Wann sollte diese Quelle zitiert werden?"></textarea>
+                    placeholder="{{ _('What is it about? When should this reference be cited?') }}"></textarea>
         </div>
         <button type="submit"
                 class="w-full bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">
-          Quelle hinzufügen
+          {{ _("Add reference") }}
         </button>
       </form>
 
       <hr class="my-4 border-gray-100">
 
-      <h3 class="text-sm font-semibold text-gray-700 mb-2">Aus BibTeX importieren</h3>
+      <h3 class="text-sm font-semibold text-gray-700 mb-2">{{ _("Import from BibTeX") }}</h3>
       <textarea id="bibtex-input" rows="6"
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 placeholder="@book{forster2006,&#10;  author = {Forster, Otto},&&#10;  title = {Analysis 1},&#10;  publisher = {Vieweg},&#10;  year = {2006}&#10;}"></textarea>
       <button type="button" id="bibtex-import-btn"
               class="mt-2 w-full border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg px-4 py-2 text-sm transition font-semibold">
-        📥 BibTeX-Entries importieren
+        📥 {{ _("Import BibTeX entries") }}
       </button>
-      <p class="text-xs text-gray-400 mt-1">Vorhandene Citation-Keys werden übersprungen.</p>
+      <p class="text-xs text-gray-400 mt-1">{{ _("Existing citation keys are skipped.") }}</p>
     </div>
 
     <!-- Hinweis: Zitieren -->
     <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mt-4 text-xs text-blue-900 leading-relaxed">
-      <strong>Zitieren:</strong> Kopiere einen der Citation-Snippets einer Quelle und baue ihn in
-      Skript, Aufgaben oder Slides ein:
+      <strong>{{ _("Citing:") }}</strong> {{ _("Copy one of the citation snippets of a reference and insert it into lecture notes, tasks or slides:") }}
       <code class="text-[11px]">@cite:key</code> = <code class="text-[11px]">[1]</code> (Superscript),
-      <code class="text-[11px]">@citet:key</code> = „Autor (Jahr)",
-      <code class="text-[11px]">@citep:key</code> = „(Autor, Jahr)".
-      Die Nummer ist kursweit stabil; am Ende von Skript-Kapiteln und
-      Aufgaben wird automatisch ein Quellenverzeichnis der zitierten Einträge angehängt.
+      <code class="text-[11px]">@citet:key</code> = „{{ _("Author (Year)") }}“,
+      <code class="text-[11px]">@citep:key</code> = „({{ _("Author, Year") }})“.
+      {{ _("The number is stable across the course; a list of the cited references is automatically appended at the end of lecture-notes chapters and tasks.") }}
     </div>
   </div>
 
   <!-- Quellen-Liste -->
   <div class="lg:col-span-2 min-w-0">
     <div class="flex items-center gap-3 mb-3">
-      <input type="search" id="ref-search" placeholder="Suche (Key/Titel/Autoren)…"
+      <input type="search" id="ref-search" placeholder="{{ _('Search (key/title/authors)…') }}"
              class="flex-1 min-w-40 text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white
                     focus:ring-2 focus:ring-blue-500 focus:outline-none">
       <span id="ref-count" class="text-xs text-gray-400 whitespace-nowrap"></span>
     </div>
     <div id="ref-list" class="space-y-3">
-      <p class="text-gray-400 text-sm">Wird geladen…</p>
+      <p class="text-gray-400 text-sm">{{ _("Loading…") }}</p>
     </div>
   </div>
 
@@ -157,45 +155,45 @@
 <!-- Edit-Modal -->
 <div id="ref-edit-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 mx-4 max-h-[90vh] overflow-y-auto">
-    <h2 class="text-xl font-bold text-gray-800 mb-4">Quelle bearbeiten</h2>
+    <h2 class="text-xl font-bold text-gray-800 mb-4">{{ _("Edit reference") }}</h2>
     <form id="ref-edit-form" class="space-y-3">
       <input type="hidden" id="edit-ref-id">
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-key">Citation-Key</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-key">{{ _("Citation key") }}</label>
           <input type="text" id="edit-key" required maxlength="100"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-type">Typ</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-type">{{ _("Type") }}</label>
           <input type="text" id="edit-type" maxlength="50" list="ref-types"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-authors">Autoren</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-authors">{{ _("Authors") }}</label>
         <input type="text" id="edit-authors" maxlength="500"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-title">Titel</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-title">{{ _("Title") }}</label>
         <input type="text" id="edit-title" maxlength="500"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-year">Jahr</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-year">{{ _("Year") }}</label>
           <input type="text" id="edit-year" maxlength="10"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-venue">Journal / Konferenz / Verlag</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-venue">{{ _("Journal / conference / publisher") }}</label>
           <input type="text" id="edit-venue" maxlength="300"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-detail">Details (Band, Seiten, Edition)</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-detail">{{ _("Details (volume, pages, edition)") }}</label>
         <input type="text" id="edit-detail" maxlength="200"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
       </div>
@@ -206,29 +204,29 @@
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-url">Link</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-url">{{ _("Link") }}</label>
           <input type="text" id="edit-url" maxlength="500"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-note">Anmerkung</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-note">{{ _("Note") }}</label>
         <input type="text" id="edit-note" maxlength="500"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-description">Inhalt / Kernpunkte</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="edit-description">{{ _("Content / key points") }}</label>
         <textarea id="edit-description" rows="4"
                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
       </div>
       <div class="flex items-center justify-end gap-3 mt-2">
         <button type="button" id="ref-edit-cancel"
                 class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition">
-          Abbrechen
+          {{ _("Cancel") }}
         </button>
         <button type="submit"
                 class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">
-          Speichern
+          {{ _("Save") }}
         </button>
       </div>
     </form>
@@ -259,7 +257,7 @@
       const res = await fetch(`/api/courses/${courseId}/references`, { credentials: 'same-origin' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        list.innerHTML = `<p class="text-red-500 text-sm">${escapeHtml(data.detail || 'Fehler beim Laden.')}</p>`;
+        list.innerHTML = `<p class="text-red-500 text-sm">${escapeHtml(data.detail || _("Error while loading."))}</p>`;
         return;
       }
       refList = data;
@@ -269,7 +267,7 @@
       // damit Skript/Aufgaben-Previews sofort die neue Nummerierung zeigen.
       if (typeof refreshCourseRefMap === 'function') refreshCourseRefMap();
     } catch (err) {
-      list.innerHTML = '<p class="text-red-500 text-sm">Fehler beim Laden.</p>';
+      list.innerHTML = '<p class="text-red-500 text-sm">' + _("Error while loading.") + '</p>';
     }
   }
 
@@ -289,14 +287,14 @@
     const numOf = {};
     refList.forEach((r, i) => { numOf[r.id] = i + 1; });
     count.textContent = refList.length
-      ? (visible.length === refList.length ? refList.length + ' Quellen' : visible.length + ' / ' + refList.length + ' Quellen')
+      ? (visible.length === refList.length ? _("{n} references", { n: refList.length }) : _("{n} / {m} references", { n: visible.length, m: refList.length }))
       : '';
     if (!refList.length) {
-      list.innerHTML = '<p class="text-gray-400 text-sm">Noch keine Quellen. Lege links eine an oder importiere BibTeX-Entries.</p>';
+      list.innerHTML = '<p class="text-gray-400 text-sm">' + _("No references yet. Create one on the left or import BibTeX entries.") + '</p>';
       return;
     }
     if (!visible.length) {
-      list.innerHTML = '<p class="text-gray-400 text-sm">Keine Quellen für die aktuelle Suche.</p>';
+      list.innerHTML = '<p class="text-gray-400 text-sm">' + _("No references for the current search.") + '</p>';
       return;
     }
     list.innerHTML = visible.map((r) => refCard(r, numOf[r.id])).join('');
@@ -305,19 +303,19 @@
   function refCard(r, num) {
     const authorsYear = r.authors_display
       ? (r.authors_display + (r.year ? ' (' + escapeHtml(r.year) + ')' : ''))
-      : '<span class="text-gray-400 italic">Keine Autoren</span>';
+      : '<span class="text-gray-400 italic">' + _("No authors") + '</span>';
     const urlHtml = r.url
-      ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="min-w-0 text-blue-600 hover:underline" title="Quelle nachschlagen">🔗 ${escapeHtml(r.url)}</a>`
+      ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener" class="min-w-0 text-blue-600 hover:underline" title="${_("Look up reference")}">🔗 ${escapeHtml(r.url)}</a>`
       : '';
     const desc = r.description
       ? `<p class="text-xs text-gray-500 mt-1.5">${escapeHtml(r.description)}</p>`
       : '';
     const note = r.note
-      ? `<p class="text-[11px] text-gray-400 mt-1" title="BibTeX-Anmerkung">📝 ${escapeHtml(r.note)}</p>`
+      ? `<p class="text-[11px] text-gray-400 mt-1" title="${_("BibTeX note")}">📝 ${escapeHtml(r.note)}</p>`
       : '';
     return `<div id="ref-card-${r.id}" data-ref-id="${r.id}" class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
       <div class="flex items-center gap-1">
-        <div class="ref-drag cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-1" title="Ziehen zur Reihenfolge ändern">
+        <div class="ref-drag cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-1" title="${_("Drag to change the order")}">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
             <circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>
             <circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
@@ -336,16 +334,16 @@
           ${desc}${note}
           <div class="flex flex-wrap items-center gap-1.5 mt-3">
             <button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1 text-gray-600 hover:bg-gray-50 transition font-mono"
-                    data-copy="${escapeHtml('@cite:' + r.key)}" title="Superscript-Zitation [N] kopieren">@cite:</button>
+                    data-copy="${escapeHtml('@cite:' + r.key)}" title="${_("Copy superscript citation [N]")}">@cite:</button>
             <button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1 text-gray-600 hover:bg-gray-50 transition font-mono"
-                    data-copy="${escapeHtml('@citet:' + r.key)}" title="„Autor (Jahr)“ kopieren">@citet:</button>
+                    data-copy="${escapeHtml('@citet:' + r.key)}" title="${_("Copy „Author (Year)“")}">@citet:</button>
             <button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1 text-gray-600 hover:bg-gray-50 transition font-mono"
-                    data-copy="${escapeHtml('@citep:' + r.key)}" title="„(Autor, Jahr)“ kopieren">@citep:</button>
+                    data-copy="${escapeHtml('@citep:' + r.key)}" title="${_("Copy „(Author, Year)“")}">@citep:</button>
             <span class="flex-1"></span>
             <button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-600 hover:bg-gray-50 transition"
-                    data-edit="${r.id}">✏️ Bearbeiten</button>
+                    data-edit="${r.id}">✏️ ${_("Edit")}</button>
             <button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
-                    data-del="${r.id}" title="Löschen">{{ trash_icon('h-4 w-4') }}</button>
+                    data-del="${r.id}" title="${_("Delete")}">{{ trash_icon('h-4 w-4') }}</button>
           </div>
         </div>
       </div>
@@ -374,8 +372,8 @@
 
     if (target.dataset.copy) {
       navigator.clipboard.writeText(target.dataset.copy)
-        .then(() => showToast('Citation-Snippet kopiert.', 'success'))
-        .catch(() => showToast('Kopieren fehlgeschlagen.', 'error'));
+        .then(() => showToast(_("Citation snippet copied."), 'success'))
+        .catch(() => showToast(_("Copy failed."), 'error'));
       return;
     }
     if (target.dataset.edit) {
@@ -390,17 +388,17 @@
   async function deleteRef(id) {
     const r = refList.find((x) => x.id === id);
     if (!r) return;
-    if (!confirm(`Quelle „${r.key}“ wirklich löschen?\n\nBestehende @cite:${r.key}-Referenzen im Inhalt zeigen danach ❓ an.`)) return;
+    if (!confirm(_("Really delete reference „{key}“?\n\nExisting @cite:{key} references in the content will then show ❓.", { key: r.key }))) return;
     try {
       const res = await fetch(`/api/courses/${courseId}/references/${id}`, {
         method: 'DELETE', credentials: 'same-origin',
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(data.detail || 'Löschen fehlgeschlagen.', 'error'); return; }
-      showToast(data.message || 'Quelle gelöscht.', 'success');
+      if (!res.ok) { showToast(data.detail || _("Delete failed."), 'error'); return; }
+      showToast(data.message || _("Reference deleted."), 'success');
       loadRefs();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -425,12 +423,12 @@
         body: JSON.stringify(readForm('ref')),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(data.detail || 'Quelle konnte nicht angelegt werden.', 'error'); return; }
-      showToast(`Quelle „${data.key}“ angelegt.`, 'success');
+      if (!res.ok) { showToast(data.detail || _("Reference could not be created."), 'error'); return; }
+      showToast(_("Reference „{key}“ created.", { key: data.key }), 'success');
       e.target.reset();
       loadRefs();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   });
 
@@ -438,7 +436,7 @@
 
   document.getElementById('bibtex-import-btn').addEventListener('click', async () => {
     const bibtex = document.getElementById('bibtex-input').value.trim();
-    if (!bibtex) { showToast('Bitte BibTeX-Entries einfügen.', 'error'); return; }
+    if (!bibtex) { showToast(_("Please paste BibTeX entries."), 'error'); return; }
     try {
       const res = await fetch(`/api/courses/${courseId}/references/import-bibtex`, {
         method: 'POST', credentials: 'same-origin',
@@ -446,15 +444,15 @@
         body: JSON.stringify({ bibtex }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(data.detail || 'Import fehlgeschlagen.', 'error'); return; }
-      showToast(data.message || 'Fertig.', 'success');
+      if (!res.ok) { showToast(data.detail || _("Import failed."), 'error'); return; }
+      showToast(data.message || _("Done."), 'success');
       if (data.errors && data.errors.length) {
         setTimeout(() => showToast(data.errors.slice(0, 3).join(' '), 'error'), 400);
       }
       document.getElementById('bibtex-input').value = '';
       loadRefs();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   });
 
@@ -506,12 +504,12 @@
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast(data.detail || 'Speichern fehlgeschlagen.', 'error'); return; }
-      showToast('Quelle gespeichert.', 'success');
+      if (!res.ok) { showToast(data.detail || _("Saving failed."), 'error'); return; }
+      showToast(_("Reference saved."), 'success');
       closeEditModal();
       loadRefs();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   });
 
@@ -536,7 +534,7 @@
       dragClass: 'shadow-xl',
       onEnd: async () => {
         if (getVisibleRefs().length !== refList.length) {
-          showToast('Suche zuerst aufheben, um die Reihenfolge zu ändern.', 'error');
+          showToast(_("Clear the search first to change the order."), 'error');
           renderList();
           return;
         }
@@ -552,14 +550,14 @@
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
-            showToast(data.detail || 'Fehler beim Verschieben.', 'error');
+            showToast(data.detail || _("Error while moving."), 'error');
             loadRefs();
             return;
           }
-          showToast('Reihenfolge aktualisiert (Zitations-Nummern angepasst).', 'success');
+          showToast(_("Order updated (citation numbers adjusted)."), 'success');
           loadRefs(); // neue Nummern + refmap-Refresh für Skript/Aufgaben
         } catch (err) {
-          showToast('Fehler: ' + err.message, 'error');
+          showToast(_("Error: {msg}", { msg: err.message }), 'error');
           loadRefs();
         }
       },

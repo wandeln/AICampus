@@ -4,14 +4,14 @@
         <!-- ─── MULTIPLE CHOICE ─────────────────────────────────── -->
         <div id="mc-solve-container" class="card">
           <div class="flex items-center justify-between mb-3">
-            <h2 class="font-semibold text-gray-800">🎯 Deine Antworten</h2>
+            <h2 class="font-semibold text-gray-800">🎯 {{ _("Your answers") }}</h2>
             <span id="solve-timer" class="text-sm font-mono text-blue-600 tabular-nums">00:00</span>
           </div>
 
           {% if not task.mc_data or not task.mc_data.questions %}
           <div class="text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm mb-4">
-            ⚠️ Diese Aufgabe hat noch keine Multiple-Choice-Fragen hinterlegt.
-            Bitte wende dich an deine Lehrperson.
+            ⚠️ {{ _("This task has no multiple-choice questions yet.") }}
+            {{ _("Please contact your lecturer.") }}
           </div>
           {% endif %}
 
@@ -19,18 +19,18 @@
 
           {% if task.mc_data and task.mc_data.penalty_enabled %}
           <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-4">
-            ⚖️ Achtung: Bei falscher Antwort gibt es Punktabzug (die Gesamtpunktzahl wird auf 0 begrenzt).
+            ⚖️ {{ _("Note: wrong answers lead to point deductions (the total score is capped at 0).") }}
           </p>
           {% endif %}
 
           {% if task.mc_data and task.mc_data.questions %}
           <p class="text-xs text-gray-400 mt-3">
-            💡 Nach dem Einreichen bekommst du sofort Feedback zu jeder Antwortoption.
+            💡 {{ _("After submitting, you immediately get feedback on each answer option.") }}
           </p>
 
           <button id="submit-btn"
                   class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition mt-4">
-            📤 Antworten einreichen
+            📤 {{ _("Submit answers") }}
           </button>
           {% endif %}
 
@@ -38,7 +38,7 @@
           <div id="grading-progress" class="hidden mt-4">
             <div class="flex items-center gap-2 text-sm text-green-700">
               <span class="animate-spin">⏳</span>
-              <span>Antworten werden gewertet...</span>
+              <span>{{ _("Grading answers...") }}</span>
               <span id="grading-timer" class="font-mono">0s</span>
             </div>
             <div class="mt-2 w-full bg-green-200 rounded-full h-2">
@@ -67,9 +67,9 @@
       card.dataset.qindex = qi;
 
       let html = '<div class="flex items-start justify-between gap-2 mb-3">' +
-        '<div class="text-sm text-gray-800"><span class="font-semibold text-gray-500 mr-1.5">Frage ' + (qi + 1) + ':</span><span class="mc-q-text inline-block align-top"></span></div>' +
+        '<div class="text-sm text-gray-800"><span class="font-semibold text-gray-500 mr-1.5">' + _("Question {n}", { n: qi + 1 }) + ':</span><span class="mc-q-text inline-block align-top"></span></div>' +
         '<span class="text-xs text-gray-500 whitespace-nowrap bg-gray-100 rounded px-2 py-0.5">' +
-          (q.points || 0) + ' P' + (q.multi_select ? ' · mehrere möglich' : '') +
+          _("{n} P", { n: q.points || 0 }) + (q.multi_select ? ' · ' + _("multiple possible") : '') +
         '</span>' +
       '</div>';
       html += '<div class="space-y-2">';

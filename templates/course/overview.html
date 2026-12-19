@@ -19,10 +19,10 @@
   <!-- Link zum anonymisierten Live-Dashboard -->
   <div class="mb-6">
     <a id="live-dashboard-link" href="/courses/{{ course.id }}/live" target="_blank" rel="noopener"
-       title="Anonymisiertes Live-Dashboard: Kurs-Stats in Echtzeit (nur Kennzahlen &amp; Verteilung, ohne Namen — ideal zum Zeigen in der Vorlesung). Öffnet mit den aktuellen Filtern."
+       title="{{ _('Anonymized live dashboard: course stats in real time (only key figures & distribution, no names — ideal for showing in the lecture). Opens with the current filters.') }}"
        class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium
               bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition">
-      <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> Live-Dashboard
+      <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> {{ _("Live dashboard") }}
     </a>
   </div>
 
@@ -31,13 +31,13 @@
   <div id="challenges-card" class="card mb-6 hidden">
     <div class="border border-gray-200 bg-gray-50/60 rounded-xl p-3">
       <div class="flex items-center justify-between mb-3 px-1">
-        <h3 class="font-semibold text-gray-800 text-sm">🏆 Challenges <span class="text-xs font-normal text-gray-400">— Klick übernimmt den Filter</span></h3>
+        <h3 class="font-semibold text-gray-800 text-sm">🏆 {{ _("Challenges") }} <span class="text-xs font-normal text-gray-400">— {{ _("click applies the filter") }}</span></h3>
       </div>
       <div id="challenges-list" class="space-y-1.5"></div>
       <div id="challenges-done" class="hidden mt-3">
         <button id="challenges-done-btn" type="button" aria-expanded="false"
                 class="w-full flex items-center justify-between px-1 text-xs font-semibold text-gray-500 hover:text-gray-700 transition">
-          <span>Erledigte Challenges (<span id="challenges-done-count">0</span>)</span>
+          <span>{{ _("Completed challenges") }} (<span id="challenges-done-count">0</span>)</span>
           <svg class="h-4 w-4 text-gray-400 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div id="challenges-done-list" class="hidden mt-2 space-y-1.5"></div>
@@ -48,14 +48,14 @@
   <!-- Filters -->
   <div class="card mb-6">
     <div class="flex items-stretch gap-2">
-      <input type="text" id="annotation-filter" placeholder="Gruppe"
-             title="Studenten nach ihrer Gruppe (wie in der Mitgliederübersicht hinterlegt) filtern. Mehrere Begriffe (leerzeichen-getrennt) werden mit UND verknüpft; ein Begriff matcht, wenn er irgendwo im Gruppennamen vorkommt (z.B. 'ÜG' → 'ÜG1' und 'ÜG-1'; '1' → 'Jahrgang 2001')."
+      <input type="text" id="annotation-filter" placeholder="{{ _('Group') }}"
+             title="{{ _("Filter students by their group (as stored in the member overview). Multiple terms (space-separated) are combined with AND; a term matches if it occurs anywhere in the group name (e.g. 'ÜG' → 'ÜG1' and 'ÜG-1'; '1' → 'Jahrgang 2001').") }}"
              class="w-[180px] shrink-0 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
-      <input type="text" id="filter-input" placeholder="Suche"
-             title="Aufgaben nach Titel filtern. Mehrere Begriffe (leerzeichen-getrennt) werden mit UND verknüpft; ein Begriff matcht, wenn er irgendwo im Titel vorkommt (z.B. 'Blatt rek' → 'Blatt 4: Rekursion'; '1' → 'Teil 12')."
+      <input type="text" id="filter-input" placeholder="{{ _('Search') }}"
+             title="{{ _("Filter tasks by title. Multiple terms (space-separated) are combined with AND; a term matches if it occurs anywhere in the title (e.g. 'Blatt rek' → 'Blatt 4: Rekursion'; '1' → 'Teil 12').") }}"
              class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
       <button id="filter-toggle-btn" type="button" aria-expanded="false" aria-controls="filter-panel"
-              title="Filter ein-/ausblenden"
+              title="{{ _('Show/hide filters') }}"
               class="shrink-0 flex items-center px-2.5 rounded-lg border border-gray-300 text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5">
           <rect x="3" y="5" width="18" height="2.5" rx="1.25"/>
@@ -68,7 +68,7 @@
       <div id="filter-chips" class="space-y-2"></div>
       <div class="flex justify-end mt-2">
         <button id="clear-filter-btn" type="button" class="text-gray-400 hover:text-gray-600 text-xs px-1 py-0.5">
-          ✕ Filter löschen
+          ✕ {{ _("Clear filters") }}
         </button>
       </div>
     </div>
@@ -79,7 +79,7 @@
   <div id="loading-state" class="hidden text-center py-12">
     <div class="inline-flex items-center gap-2 text-blue-600">
       <span class="animate-spin">⏳</span>
-      <span>Daten werden geladen...</span>
+      <span>{{ _("Loading data...") }}</span>
     </div>
   </div>
 
@@ -97,29 +97,29 @@
 
   <!-- Keine Treffer (nur bei aktivem Filter, per JS eingeblendet) -->
   <div id="filter-no-tasks" class="hidden text-center py-4">
-    <p class="text-gray-500 text-sm">🔍 Keine Aufgaben gefunden — Suchbegriff oder Typ anpassen.</p>
+    <p class="text-gray-500 text-sm">🔍 {{ _("No tasks found — adjust the search term or type.") }}</p>
   </div>
   <div id="filter-no-results" class="hidden text-center py-6">
     <div class="text-4xl mb-3">🔍</div>
-    <p class="text-gray-500 text-sm">Keine Studierenden gefunden — Filter anpassen oder löschen.</p>
+    <p class="text-gray-500 text-sm">{{ _("No students found — adjust or clear the filters.") }}</p>
   </div>
 
   <!-- Legend -->
   <div class="flex items-center gap-4 mt-2 text-sm text-gray-500">
-    <span>🖊️ = Tutor-Bewertung (Überschreibung)</span>
+    <span>🖊️ = {{ _("tutor grading (override)") }}</span>
     <span>·</span>
-    <span>Grün ≥ 80% · Gelb ≥ 50% · Rot < 50%</span>
+    <span>{{ _("Green") }} ≥ 80% · {{ _("Yellow") }} ≥ 50% · {{ _("Red") }} < 50%</span>
   </div>
 
   <!-- Action Buttons (unter der Tabelle) -->
   <div class="flex items-center gap-3 mt-6">
     <button id="generate-report-btn"
             class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition flex items-center gap-2 text-sm">
-      📝 Report generieren
+      📝 {{ _("Generate report") }}
     </button>
     <button id="export-excel-btn"
             class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2 text-sm">
-      📊 Excel exportieren
+      📊 {{ _("Export Excel") }}
     </button>
   </div>
 
@@ -128,11 +128,11 @@
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl my-8 flex flex-col" style="max-height: calc(100vh - 4rem);">
     <!-- Modal Header -->
     <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-      <h2 class="text-xl font-bold text-gray-900">📋 Kurs-Performance-Report</h2>
+      <h2 class="text-xl font-bold text-gray-900">📋 {{ _("Course performance report") }}</h2>
       <div class="flex items-center gap-2">
         <button id="report-pdf-btn"
                 class="text-gray-500 hover:text-gray-700 text-sm px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 transition inline-flex items-center gap-1">
-          📄 PDF exportieren
+          📄 {{ _("Export PDF") }}
         </button>
         <button id="report-close-btn"
                 class="text-gray-400 hover:text-gray-600 text-xl leading-none p-1 transition">
@@ -146,8 +146,8 @@
       <!-- Loading State -->
       <div id="report-loading" class="hidden flex flex-col items-center justify-center py-16">
         <div class="animate-spin text-3xl mb-4">⏳</div>
-        <p class="text-gray-600 font-medium">Report wird generiert...</p>
-        <p class="text-sm text-gray-400 mt-1">Dies kann bis zu einer Minute dauern</p>
+        <p class="text-gray-600 font-medium">{{ _("Generating report...") }}</p>
+        <p class="text-sm text-gray-400 mt-1">{{ _("This can take up to a minute") }}</p>
       </div>
 
       <!-- Report Content -->
@@ -223,7 +223,7 @@
       const data = await res.json();
 
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Laden.', 'error');
+        showToast(data.detail || _('Error loading.'), 'error');
         return;
       }
 
@@ -236,7 +236,7 @@
       applyOverviewFilter(); // rendert die Tabelle (nur sichtbare Spalten)
 
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     } finally {
       loading.classList.add('hidden');
       tableContainer.classList.remove('hidden');
@@ -254,9 +254,9 @@
 
     // Header
     let headerHtml = '<tr class="bg-gray-100">';
-    headerHtml += '<th data-sort="name" title="Klicken zum Sortieren" class="text-left py-3 px-4 font-semibold text-gray-700 border-b sticky left-0 bg-gray-100 z-10 min-w-[180px] cursor-pointer select-none hover:bg-gray-200">Name<span class="sort-ind text-sm"></span></th>';
-    headerHtml += '<th data-sort="username" title="Klicken zum Sortieren" class="text-left py-3 px-4 font-semibold text-gray-700 border-b min-w-[120px] cursor-pointer select-none hover:bg-gray-200">Matr.-Nr.<span class="sort-ind text-sm"></span></th>';
-    headerHtml += '<th data-sort="annotation" title="Klicken zum Sortieren" class="text-left py-3 px-4 font-semibold text-gray-700 border-b min-w-[120px] cursor-pointer select-none hover:bg-gray-200">Gruppe<span class="sort-ind text-sm"></span></th>';
+    headerHtml += '<th data-sort="name" title="' + _('Click to sort') + '" class="text-left py-3 px-4 font-semibold text-gray-700 border-b sticky left-0 bg-gray-100 z-10 min-w-[180px] cursor-pointer select-none hover:bg-gray-200">' + _('Name') + '<span class="sort-ind text-sm"></span></th>';
+    headerHtml += '<th data-sort="username" title="' + _('Click to sort') + '" class="text-left py-3 px-4 font-semibold text-gray-700 border-b min-w-[120px] cursor-pointer select-none hover:bg-gray-200">' + _('Student ID') + '<span class="sort-ind text-sm"></span></th>';
+    headerHtml += '<th data-sort="annotation" title="' + _('Click to sort') + '" class="text-left py-3 px-4 font-semibold text-gray-700 border-b min-w-[120px] cursor-pointer select-none hover:bg-gray-200">' + _('Group') + '<span class="sort-ind text-sm"></span></th>';
 
     visible.forEach(i => {
       const task = data.tasks[i];
@@ -264,13 +264,13 @@
         text: '📝', workspace: '💻', mc: '🎯', upload: '📤', extern: '🔗', applet: '🎮'
       }[task.task_type] || '📋';
       const title = escapeHtml(task.title);
-      headerHtml += '<th data-sort="task-' + task.id + '" data-task-idx="' + i + '" class="text-center py-3 px-3 font-semibold text-gray-700 border-b text-xs min-w-[120px] cursor-pointer select-none hover:bg-gray-200" title="' + title + ' — klicken zum Sortieren">' +
+      headerHtml += '<th data-sort="task-' + task.id + '" data-task-idx="' + i + '" class="text-center py-3 px-3 font-semibold text-gray-700 border-b text-xs min-w-[120px] cursor-pointer select-none hover:bg-gray-200" title="' + title + ' — ' + _('click to sort') + '">' +
         typeBadge + ' ' + title + ' ' + task.max_points + 'P<span class="sort-ind text-sm"></span>' +
       '</th>';
     });
 
-    headerHtml += '<th data-sort="sum" title="Klicken zum Sortieren" class="text-center py-3 px-4 font-bold text-gray-800 border-b bg-blue-50 min-w-[80px] cursor-pointer select-none hover:bg-blue-100">Summe<span class="sort-ind text-sm"></span></th>';
-    headerHtml += '<th data-sort="pct" title="Klicken zum Sortieren" class="text-center py-3 px-4 font-bold text-gray-800 border-b bg-blue-50 min-w-[80px] cursor-pointer select-none hover:bg-blue-100">Anteil<span class="sort-ind text-sm"></span></th>';
+    headerHtml += '<th data-sort="sum" title="' + _('Click to sort') + '" class="text-center py-3 px-4 font-bold text-gray-800 border-b bg-blue-50 min-w-[80px] cursor-pointer select-none hover:bg-blue-100">' + _('Total') + '<span class="sort-ind text-sm"></span></th>';
+    headerHtml += '<th data-sort="pct" title="' + _('Click to sort') + '" class="text-center py-3 px-4 font-bold text-gray-800 border-b bg-blue-50 min-w-[80px] cursor-pointer select-none hover:bg-blue-100">' + _('Percentage') + '<span class="sort-ind text-sm"></span></th>';
     headerHtml += '</tr>';
     thead.innerHTML = headerHtml;
 
@@ -324,8 +324,8 @@
     const submitted = overviewData.has_submitted?.[sid]?.[task.id];
     const graded = overviewData.has_feedback?.[sid]?.[task.id];
     td.title = submitted
-      ? (graded ? task.title + ': ' + points + '/' + task.max_points + (overridden ? ' (Tutor-Bewertung)' : '') : task.title + ': wird noch korrigiert')
-      : task.title + ': keine Einreichung';
+      ? (graded ? task.title + ': ' + points + '/' + task.max_points + (overridden ? ' (' + _('tutor grading') + ')' : '') : task.title + ': ' + _('still being graded'))
+      : task.title + ': ' + _('no submission');
   }
   document.getElementById('table-body').addEventListener('mouseover', (e) => {
     const td = e.target.closest('td.ov-cell');
@@ -345,7 +345,7 @@
     const rowClass = 'bg-amber-50 font-semibold';
     const labelBase = 'py-2 px-4 text-sm text-gray-700 border-b sticky left-0 bg-amber-50 z-10 min-w-[180px]';
     const labelCell = labelBase + ' cursor-pointer select-none hover:bg-amber-100';
-    const labelTitle = 'Klicken: Mittelwert / Median umschalten';
+    const labelTitle = _('Click: toggle mean / median');
     const emptyCell = 'py-2 px-4 border-b';
     const taskCell = 'py-2 px-3 text-center border-b font-mono text-sm text-gray-700';
     const sumCellCls = 'py-2 px-4 text-center font-mono text-sm border-b bg-blue-100';
@@ -361,28 +361,28 @@
     let html = '';
     // Zeile 1: Ø Punkte (Summe-Spalte = Ø Gesamtpunkte, nur Einreichungen)
     html += '<tr class="' + rowClass + '" data-avg-row="points">';
-    html += '<td data-avg-label="points" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + 'Punkte</td>';
+    html += '<td data-avg-label="points" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + _('Points') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td data-avg-sum class="' + sumCellCls + '"></td>';
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td></tr>';
     // Zeile 2: Ø Anteil (Anteil-Spalte = Ø Gesamtanteil, nur Einreichungen)
     html += '<tr class="' + rowClass + '" data-avg-row="pct">';
-    html += '<td data-avg-label="pct" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + 'Anteil</td>';
+    html += '<td data-avg-label="pct" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + _('Percentage') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td>';
     html += '<td data-avg-pct class="' + sumCellCls + '"></td></tr>';
     // Zeile 3: Ø Bearbeitungszeit (Summe-Spalte = Ø Gesamtzeit, nur Einreichungen)
     html += '<tr class="' + rowClass + '" data-avg-row="time">';
-    html += '<td data-avg-label="time" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + 'Zeit</td>';
+    html += '<td data-avg-label="time" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + _('Time') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td data-avg-time-sum class="' + sumCellCls + '"></td>';
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td></tr>';
     // Zeile 4: Anzahl Socratic-Hints (Summe über alle Studenten, kein Ø/Md)
     html += '<tr class="' + rowClass + '" data-avg-row="hints">';
-    html += '<td class="' + labelBase + '" title="Anzahl der Socratic-Hint-Requests (Summe über alle sichtbaren Studierenden)">Anzahl Hinweise</td>';
+    html += '<td class="' + labelBase + '" title="' + _('Number of Socratic hint requests (sum over all visible students)') + '">' + _('Number of hints') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td data-avg-hints-sum class="' + sumCellCls + '"></td>';
@@ -390,7 +390,7 @@
     // Zeile 5: Teilnahmequote (% der sichtbaren Studenten mit Einreichung).
     // Gesamtquote steht in der Anteil-Spalte (rechtste), da es ein %-Wert ist.
     html += '<tr class="' + rowClass + '" data-avg-row="part">';
-    html += '<td class="' + labelBase + '" title="Anteil der sichtbaren Studierenden mit mindestens einer Einreichung">Teilnahme</td>';
+    html += '<td class="' + labelBase + '" title="' + _('Share of visible students with at least one submission') + '">' + _('Participation') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td>';
@@ -503,7 +503,7 @@
   // Ø/Md umschalten (Klick auf die linke Label-Zelle) + Werte + Label neu
   function toggleAvgMode() {
     avgMode = avgMode === 'mean' ? 'median' : 'mean';
-    const names = { points: 'Punkte', pct: 'Anteil', time: 'Zeit' };
+    const names = { points: _('Points'), pct: _('Percentage'), time: _('Time') };
     const prefix = avgMode === 'mean' ? 'Ø ' : 'Md ';
     document.querySelectorAll('#table-body td[data-avg-label]').forEach(td => {
       td.textContent = prefix + names[td.dataset.avgLabel];
@@ -519,7 +519,7 @@
 
     if (count === 0) {
       statsDiv.innerHTML = '<p class="text-gray-400 col-span-4 text-center">' +
-        (filterActive ? 'Keine Studierenden gefunden.' : 'Keine Studenten im Kurs.') + '</p>';
+        (filterActive ? _('No students found.') : _('No students in the course.')) + '</p>';
       return;
     }
 
@@ -528,11 +528,11 @@
     statsDiv.innerHTML =
       '<div class="text-center p-3 rounded-lg bg-blue-50">' +
         '<div class="text-2xl font-bold text-blue-600">' + count + '</div>' +
-        '<div class="text-sm text-gray-500">Studenten</div>' +
+        '<div class="text-sm text-gray-500">' + _('Students') + '</div>' +
       '</div>' +
       '<div class="text-center p-3 rounded-lg bg-green-50">' +
         '<div class="text-2xl font-bold text-green-600">' + avgPoints.toFixed(1) + '</div>' +
-        '<div class="text-sm text-gray-500">Ø Punkte</div>' +
+        '<div class="text-sm text-gray-500">Ø ' + _('Points') + '</div>' +
       '</div>' +
       '<div class="text-center p-3 rounded-lg bg-purple-50">' +
         '<div class="text-2xl font-bold text-purple-600">' + maxPts + ' / ' + minPts + '</div>' +
@@ -540,7 +540,7 @@
       '</div>' +
       '<div class="text-center p-3 rounded-lg bg-orange-50">' +
         '<div class="text-2xl font-bold ' + (passed === count ? 'text-green-600' : 'text-orange-600') + '">' + passed + '</div>' +
-        '<div class="text-sm text-gray-500">≥ 50% erreicht</div>' +
+        '<div class="text-sm text-gray-500">' + _('≥ 50% achieved') + '</div>' +
       '</div>';
   }
 
@@ -556,18 +556,18 @@
 
   // Facetten-Chips: Typ (Multi-Select, innerhalb OR).
   const chipApi = initFilterChips(document.getElementById('filter-chips'), [
-    { id: 'type', label: 'Typ', multi: true, values: [
+    { id: 'type', label: _('Type'), multi: true, values: [
       { value: 'text', label: 'Text' },
       { value: 'mc', label: 'MC' },
       { value: 'upload', label: 'Upload' },
       { value: 'workspace', label: 'Workspace' },
-      { value: 'extern', label: 'Extern' },
+      { value: 'extern', label: _('External') },
       { value: 'applet', label: 'Applet' },
     ]},
   ], applyOverviewFilter, { type: _initTypes });
 
   // ─── Challenges (benannte Aufgaben-Filter; Klick = Filter übernehmen) ────
-  const CHALLENGE_TYPE_LABELS = { text: 'Text', mc: 'MC', upload: 'Upload', workspace: 'Workspace', extern: 'Extern', applet: 'Applet' };
+  const CHALLENGE_TYPE_LABELS = { text: 'Text', mc: 'MC', upload: 'Upload', workspace: 'Workspace', extern: _('External'), applet: 'Applet' };
   const challengesListEl = document.getElementById('challenges-list');
   const challengesDoneListEl = document.getElementById('challenges-done-list');
   const challengesDoneBtn = document.getElementById('challenges-done-btn');
@@ -588,10 +588,10 @@
 
   function challengeFilterSummary(ch) {
     const parts = [];
-    parts.push(ch.filter_text ? 'Suche „' + ch.filter_text + '“' : 'alle Titel');
+    parts.push(ch.filter_text ? _('Search "{q}"', { q: ch.filter_text }) : _('all titles'));
     parts.push(ch.type_filter
-      ? 'Typ: ' + ch.type_filter.split(',').filter(Boolean).map(t => CHALLENGE_TYPE_LABELS[t] || t).join(', ')
-      : 'alle Typen');
+      ? _('Type') + ': ' + ch.type_filter.split(',').filter(Boolean).map(t => CHALLENGE_TYPE_LABELS[t] || t).join(', ')
+      : _('all types'));
     return parts.join(' · ');
   }
 
@@ -625,8 +625,8 @@
       '<span class="hidden md:inline text-xs text-gray-400 truncate max-w-[35%]">' + escapeHtml(challengeFilterSummary(ch)) + '</span>' +
       '<span class="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full ' +
         (count ? 'bg-gray-100 text-gray-600' : 'bg-orange-100 text-orange-700') + '">' +
-        count + (count === 1 ? ' Aufgabe' : ' Aufgaben') + '</span>';
-    div.title = 'Klick: Filter anwenden (Suche + Typ) — erneut klicken hebt ihn auf';
+        (count === 1 ? _('1 task') : _('{n} tasks', { n: count })) + '</span>';
+    div.title = _('Click: apply filter (search + type) — click again to remove it');
     div.addEventListener('click', () => applyChallenge(ch));
     return div;
   }
@@ -830,7 +830,7 @@
       const sb = byId.get(b.dataset.studentId);
       const va = sa ? sortValue(sa, sortState.key, visible) : 0;
       const vb = sb ? sortValue(sb, sortState.key, visible) : 0;
-      const c = isText ? String(va).localeCompare(String(vb), 'de') : va - vb;
+      const c = isText ? String(va).localeCompare(String(vb), uiLang) : va - vb;
       return c * mul || parseInt(a.dataset.studentId, 10) - parseInt(b.dataset.studentId, 10);
     });
     rows.forEach(r => tbody.appendChild(r));
@@ -897,7 +897,7 @@
 
       if (!res.ok) {
         const data = await res.json();
-        showToast(data.detail || 'Export fehlgeschlagen.', 'error');
+        showToast(data.detail || _('Export failed.'), 'error');
         return;
       }
 
@@ -911,10 +911,10 @@
       a.click();
       window.URL.revokeObjectURL(url);
 
-      showToast('Excel-Datei "' + filename + '" heruntergeladen.', 'success');
+      showToast(_('Excel file "{name}" downloaded.', { name: filename }), 'success');
 
     } catch (err) {
-      showToast('Export-Fehler: ' + err.message, 'error');
+      showToast(_('Export error: {msg}', { msg: err.message }), 'error');
     }
   });
 
@@ -975,7 +975,7 @@
         reportLoading.classList.add('hidden');
         reportContent.classList.remove('hidden');
         reportContent.innerHTML = '<div class="p-4 bg-red-50 border border-red-300 rounded-lg text-red-700">' +
-          '<strong>❌ Fehler</strong><br/>' + (data.detail || 'Report-Generierung fehlgeschlagen.') + '</div>';
+          '<strong>❌ ' + _('Error') + '</strong><br/>' + (data.detail || _('Report generation failed.')) + '</div>';
         return;
       }
 
@@ -985,14 +985,14 @@
       // Render markdown with the existing renderMarkdown function
       await renderMarkdown(data.report, reportContent, { preview: true });
 
-      showToast('Report wurde generiert.', 'success');
+      showToast(_('Report has been generated.'), 'success');
 
     } catch (err) {
       reportLoading.classList.add('hidden');
       reportContent.classList.remove('hidden');
       reportContent.innerHTML = '<div class="p-4 bg-red-50 border border-red-300 rounded-lg text-red-700">' +
-        '<strong>❌ Fehler</strong><br/>' + err.message + '</div>';
-      showToast('Report-Generierung fehlgeschlagen.', 'error');
+        '<strong>❌ ' + _('Error') + '</strong><br/>' + err.message + '</div>';
+      showToast(_('Report generation failed.'), 'error');
     }
   });
 
@@ -1000,23 +1000,23 @@
   document.getElementById('report-pdf-btn').addEventListener('click', () => {
     const markdownPreview = document.querySelector('#report-content .markdown-preview');
     if (!markdownPreview) {
-      showToast('Kein Report zum Exportieren vorhanden.', 'warning');
+      showToast(_('No report available to export.'), 'warning');
       return;
     }
 
     const printWindow = window.open('', '_blank', 'width=800,height=900');
     if (!printWindow) {
-      showToast('Pop-up-Blocker verhindert den Export.', 'error');
+      showToast(_('Pop-up blocker prevents the export.'), 'error');
       return;
     }
 
     const courseName = '{{ course.name }}';
     printWindow.document.write(`
       <!DOCTYPE html>
-      <html lang="de">
+      <html lang="${uiLang}">
       <head>
         <meta charset="UTF-8">
-        <title>Kurs-Report: ${courseName}</title>
+        <title>${_('Course report: {name}', { name: courseName })}</title>
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
           body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11pt; line-height: 1.6; color: #1a1a1a; padding: 2cm 2.5cm; }
@@ -1050,7 +1050,7 @@
       </html>
     `);
     printWindow.document.close();
-    showToast('Print-Dialog wurde geöffnet. Wähle "Als PDF speichern".', 'success');
+    showToast(_('Print dialog has been opened. Choose "Save as PDF".'), 'success');
   });
 
   // ─── Initial Load ───────────────────────────────────────────

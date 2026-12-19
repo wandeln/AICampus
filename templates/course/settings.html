@@ -8,25 +8,25 @@
     <!-- ─── LEFT: Navigation ─────────────────────────────────── -->
     <div class="space-y-2">
       <button onclick="showSettingsTab('settings')" class="settings-tab w-full text-left px-4 py-3 rounded-lg bg-blue-50 text-blue-700 font-medium hover:bg-blue-100 transition" data-tab="settings">
-        📝 Kurs-Einstellungen
+        📝 {{ _("Course settings") }}
       </button>
       <button onclick="showSettingsTab('analytics')" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="analytics">
-        📊 Analytics
+        📊 {{ _("Analytics") }}
       </button>
       <button onclick="showSettingsTab('import')" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="import">
-        📦 Kurs-Material Import
+        📦 {{ _("Course material import") }}
       </button>
       <button onclick="showSettingsTab('export')" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="export">
-        📤 AICampus Export
+        📤 {{ _("AICampus export") }}
       </button>
       <button onclick="showSettingsTab('aicampus-import')" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="aicampus-import">
-        📥 AICampus Import
+        📥 {{ _("AICampus import") }}
       </button>
       <button onclick="showSettingsTab('compute')" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="compute">
-        💻 Compute / Workspace
+        💻 {{ _("Compute / workspace") }}
       </button>
       <button onclick="showSettingsTab('trash')" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="trash">
-        🗑️ Papierkorb (<span id="trash-count">{{ trash|length }}</span>)
+        🗑️ {{ _("Trash") }} (<span id="trash-count">{{ trash|length }}</span>)
       </button>
     </div>
 
@@ -41,17 +41,17 @@
         <div id="av-course-slot" class="flex items-center gap-2 mb-4"></div>
         <form id="course-settings-form" class="space-y-4" onsubmit="return false">
           <div>
-            <label for="settings-name" class="block text-sm font-medium text-gray-700 mb-1">Titel</label>
+            <label for="settings-name" class="block text-sm font-medium text-gray-700 mb-1">{{ _("Title") }}</label>
             <input id="settings-name" type="text"
                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
                    value="{{ course.name }}" maxlength="200" required>
           </div>
 
           <div>
-            <label for="settings-short-info" class="block text-sm font-medium text-gray-700 mb-1">Kurzbeschreibung</label>
+            <label for="settings-short-info" class="block text-sm font-medium text-gray-700 mb-1">{{ _("Short description") }}</label>
             <input id="settings-short-info" type="text"
                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                   value="{{ course.short_info }}" maxlength="50" placeholder="z.B. WS 2025/26 oder Modulnummer (optional)">
+                   value="{{ course.short_info }}" maxlength="50" placeholder="{{ _('e.g. WS 2025/26 or module number (optional)') }}">
           </div>
 
           <div>
@@ -67,7 +67,7 @@
 
           <div id="settings-description-container">
             <div class="flex items-center justify-between mb-1">
-              <label for="settings-description" class="block text-sm font-medium text-gray-700">Beschreibung <span class="text-gray-400 font-normal">(Markdown, wird im Info-Tab angezeigt)</span></label>
+              <label for="settings-description" class="block text-sm font-medium text-gray-700">{{ _("Description") }} <span class="text-gray-400 font-normal">({{ _("Markdown, shown in the info tab") }})</span></label>
               <div id="settings-description-anchor" class="flex items-center"></div>
             </div>
             <textarea id="settings-description" rows="6"
@@ -75,14 +75,14 @@
           </div>
 
           <div>
-            <label for="settings-teaser" class="block text-sm font-medium text-gray-700 mb-1">Teaser-Medium <span class="text-gray-400 font-normal">(optional)</span></label>
+            <label for="settings-teaser" class="block text-sm font-medium text-gray-700 mb-1">{{ _("Teaser medium") }} <span class="text-gray-400 font-normal">({{ _("optional") }})</span></label>
             <select id="settings-teaser"
                     class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-              <option value="">— kein Teaser —</option>
+              <option value="">— {{ _("no teaser") }} —</option>
             </select>
             <div id="teaser-preview" class="mt-2"></div>
             <p class="text-xs text-gray-400 mt-1">
-              Wird auf dem Dashboard (Kurs-Karte) und der Einladungsseite angezeigt.
+              {{ _("Shown on the dashboard (course card) and the invitation page.") }}
             </p>
           </div>
         </form>
@@ -90,29 +90,27 @@
 
       <!-- ─── Archivierung ─── -->
       <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mt-6">
-        <h3 class="text-sm font-semibold text-gray-700">Archivierung</h3>
+        <h3 class="text-sm font-semibold text-gray-700">{{ _("Archiving") }}</h3>
         <p class="text-xs text-gray-400 mt-1 mb-3">
-          Ab dem Archivierungsdatum erscheint der Kurs bei den Studierenden im „Archiv“.
-          Inhalte bleiben lesbar, aber Abgaben, Hinweise und Workspaces sind gesperrt und niemand kann mehr beitreten.
-          Du kannst den Kurs weiterhin bearbeiten (z. B. als Vorlage zum Duplizieren).
+          {{ _("From the archiving date on, the course appears in the students' \"Archive\". Content remains readable, but submissions, hints and workspaces are locked and nobody can join anymore. You can still edit the course (e.g. as a template for duplicating).") }}
         </p>
         <div class="flex flex-wrap items-end gap-2">
           <div>
-            <label for="archive-date" class="text-xs font-semibold text-gray-500 block mb-1">Archivieren ab (leer = nie)</label>
+            <label for="archive-date" class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Archive from (empty = never)") }}</label>
             <input type="date" id="archive-date" value="{{ archived_at }}" class="border rounded-lg px-2 py-1.5 text-sm">
           </div>
           <button type="button" onclick="saveArchive(document.getElementById('archive-date').value || null)"
-                  class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">Speichern</button>
+                  class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">{{ _("Save") }}</button>
           {% if is_archived %}
           <button type="button" onclick="saveArchive(null)"
-                  class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm hover:bg-gray-100 transition">Archivierung aufheben</button>
+                  class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm hover:bg-gray-100 transition">{{ _("Unarchive") }}</button>
           {% else %}
-          <button type="button" onclick="if (confirm('Kurs jetzt archivieren? Abgaben sind danach gesperrt.')) saveArchive('now')"
-                  class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm hover:bg-gray-100 transition">Jetzt archivieren</button>
+          <button type="button" onclick="if (confirm(_('Archive course now? Submissions will be locked afterwards.'))) saveArchive('now')"
+                  class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm hover:bg-gray-100 transition">{{ _("Archive now") }}</button>
           {% endif %}
         </div>
         <p class="text-xs mt-2 {{ 'text-amber-700' if is_archived else 'text-gray-400' }}">
-          {% if is_archived %}🗄️ Der Kurs ist archiviert.{% elif archived_at %}Der Kurs wird am {{ archived_at[8:10] }}.{{ archived_at[5:7] }}.{{ archived_at[:4] }} archiviert.{% else %}Der Kurs ist nicht archiviert.{% endif %}
+          {% if is_archived %}🗄️ {{ _("The course is archived.") }}{% elif archived_at %}{{ _("The course will be archived on {date}.", date=archived_at[8:10] ~ '.' ~ archived_at[5:7] ~ '.' ~ archived_at[:4]) }}{% else %}{{ _("The course is not archived.") }}{% endif %}
         </p>
       </div>
       <script>
@@ -123,7 +121,7 @@
             body: JSON.stringify({ archived_at: value }),
           });
           const data = await res.json().catch(() => ({}));
-          if (!res.ok) { showToast(data.detail || 'Fehler beim Speichern.', 'error'); return; }
+          if (!res.ok) { showToast(data.detail || _('Error saving.'), 'error'); return; }
           location.reload();
         }
       </script>
@@ -131,27 +129,22 @@
       <!-- ─── Kurs duplizieren (nur STAFF/ADMIN) ─── -->
       {% if can_create_courses %}
       <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mt-6">
-        <h3 class="text-sm font-semibold text-gray-700">Kurs duplizieren</h3>
+        <h3 class="text-sm font-semibold text-gray-700">{{ _("Duplicate course") }}</h3>
         <p class="text-xs text-gray-400 mt-1 mb-3">
-          Kopie dieses Kurses anlegen (z. B. für das nächste Semester):
-          Skript, Slides, Übungsaufgaben, Medien, Quellen, Dateien (Info-Tab) und Einstellungen
-          werden kopiert. Studierenden-Daten (Mitglieder, Einreichungen)
-          bleiben im Original.
+          {{ _("Create a copy of this course (e.g. for the next semester): lecture notes, slides, exercises, media, references, files (info tab) and settings are copied. Student data (members, submissions) stays in the original.") }}
         </p>
         <button type="button" onclick="showDuplicateCourseModal()"
                 class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">
-          📋 Kurs duplizieren
+          📋 {{ _("Duplicate course") }}
         </button>
       </div>
       {% endif %}
 
       <!-- ─── Dangerzone ─── -->
       <div class="bg-white rounded-xl shadow-md border border-red-200 p-6 mt-6">
-        <h3 class="text-sm font-semibold text-red-600">⚠️ Dangerzone</h3>
+        <h3 class="text-sm font-semibold text-red-600">⚠️ {{ _("Danger zone") }}</h3>
         <p class="text-xs text-gray-500 mt-1 mb-3">
-          Der Kurs wird in den Papierkorb gelegt (Soft Delete): alle Inhalte
-          bleiben erhalten und können bis zur endgültigen Löschung (nur per
-          CLI) von einem Admin wiederhergestellt werden.
+          {{ _("The course is moved to the trash (soft delete): all content is preserved and can be restored by an admin until it is permanently deleted (CLI only).") }}
         </p>
         <div class="flex flex-col sm:flex-row gap-3">
           <input
@@ -165,11 +158,11 @@
             type="button"
             onclick="deleteCourse()"
             class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition shrink-0">
-            Kurs löschen
+            {{ _("Delete course") }}
           </button>
         </div>
         <p class="text-xs text-gray-400 mt-2">
-          Gib <strong>DELETE</strong> ein, um die Löschung zu bestätigen.
+          {{ _("Type {word} to confirm the deletion.")|e|replace("{word}", "<strong>DELETE</strong>"|safe) }}
         </p>
       </div>
 
@@ -179,12 +172,12 @@
   <!-- Tab: Analytics (abgespeckt, nur dieser Kurs) -->
   <div id="settings-tab-analytics" class="settings-panel hidden">
     <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
-      <h2 class="text-xl font-semibold text-gray-800">Nutzungs-Analytics <span class="text-sm font-normal text-gray-400">({{ course.name }})</span></h2>
+      <h2 class="text-xl font-semibold text-gray-800">{{ _("Usage analytics") }} <span class="text-sm font-normal text-gray-400">({{ course.name }})</span></h2>
       <select id="ca-days" onchange="loadCourseAnalytics()" class="border rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-        <option value="7">Letzte 7 Tage</option>
-        <option value="14" selected>Letzte 14 Tage</option>
-        <option value="30">Letzte 30 Tage</option>
-        <option value="90">Letzte 90 Tage</option>
+        <option value="7">{{ _("Last {n} days", n=7) }}</option>
+        <option value="14" selected>{{ _("Last {n} days", n=14) }}</option>
+        <option value="30">{{ _("Last {n} days", n=30) }}</option>
+        <option value="90">{{ _("Last {n} days", n=90) }}</option>
       </select>
     </div>
 
@@ -192,29 +185,29 @@
     <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
       <div class="card p-4 text-center">
         <div id="ca-kpi-dau-today" class="text-2xl font-bold text-gray-900">–</div>
-        <div class="text-xs text-gray-500 mt-1">Aktive heute (DAU)</div>
+        <div class="text-xs text-gray-500 mt-1">{{ _("Active today (DAU)") }}</div>
       </div>
       <div class="card p-4 text-center">
         <div id="ca-kpi-dau-avg" class="text-2xl font-bold text-gray-900">–</div>
-        <div class="text-xs text-gray-500 mt-1">Ø DAU (Fenster)</div>
+        <div class="text-xs text-gray-500 mt-1">{{ _("Ø DAU (window)") }}</div>
       </div>
       <div class="card p-4 text-center">
         <div id="ca-kpi-mau" class="text-2xl font-bold text-gray-900">–</div>
-        <div class="text-xs text-gray-500 mt-1">MAU (30 Tage)</div>
+        <div class="text-xs text-gray-500 mt-1">{{ _("MAU (30 days)") }}</div>
       </div>
       <div class="card p-4 text-center">
         <div id="ca-kpi-active-7" class="text-2xl font-bold text-gray-900">–</div>
-        <div class="text-xs text-gray-500 mt-1">Aktive (7 Tage)</div>
+        <div class="text-xs text-gray-500 mt-1">{{ _("Active (7 days)") }}</div>
       </div>
       <div class="card p-4 text-center">
         <div id="ca-kpi-views" class="text-2xl font-bold text-gray-900">–</div>
-        <div class="text-xs text-gray-500 mt-1">Seitenaufrufe (Fenster)</div>
+        <div class="text-xs text-gray-500 mt-1">{{ _("Page views (window)") }}</div>
       </div>
     </div>
 
     <!-- DAU-Chart -->
     <div class="card p-4 mb-4">
-      <h3 class="font-semibold text-gray-800 mb-3">Aktive User pro Tag (DAU)</h3>
+      <h3 class="font-semibold text-gray-800 mb-3">{{ _("Active users per day (DAU)") }}</h3>
       <div class="h-64 relative">
         <canvas id="ca-dau-chart"></canvas>
       </div>
@@ -222,50 +215,50 @@
 
     <!-- Feedback Performance -->
     <div class="card p-4">
-      <h3 class="font-semibold text-gray-800 mb-3">Feedback Performance</h3>
+      <h3 class="font-semibold text-gray-800 mb-3">{{ _("Feedback performance") }}</h3>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-fb-kpi-submissions" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Einreichungen (Fenster)</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _("Submissions (window)") }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-fb-kpi-ai" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">KI-korrigiert</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _("AI-graded") }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-fb-kpi-human" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Menschen-korrigiert</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _("Human-graded") }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-fb-kpi-both" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">beide (KI + Mensch)</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _("both (AI + human)") }}</div>
         </div>
       </div>
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
         <div>
-          <h4 class="text-sm font-medium text-gray-600 mb-2">Einreichungen pro Tag</h4>
+          <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _("Submissions per day") }}</h4>
           <div class="h-56 relative"><canvas id="ca-fb-daily-chart"></canvas></div>
         </div>
         <div>
-          <h4 class="text-sm font-medium text-gray-600 mb-2">Ø-Leistung je Versuch <span class="text-gray-400 font-normal">(vom letzten Versuch gezählt; ±Std, % der erreichbaren Punkte)</span></h4>
+          <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _("Ø performance per attempt") }} <span class="text-gray-400 font-normal">({{ _("counted from the last attempt; ±std, % of achievable points") }})</span></h4>
           <div class="h-56 relative"><canvas id="ca-fb-attempts-chart"></canvas></div>
         </div>
       </div>
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div>
-          <h4 class="text-sm font-medium text-gray-600 mb-2">KI- vs. Menschen-Bewertung <span class="text-gray-400 font-normal">(je Abgabe, % der erreichbaren Punkte; Größe/Intensität = Anzahl gleicher Bewertungen)</span></h4>
+          <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _("AI vs. human grading") }} <span class="text-gray-400 font-normal">({{ _("per submission, % of achievable points; size/intensity = number of identical gradings") }})</span></h4>
           <div class="h-64 relative"><canvas id="ca-fb-scatter-chart"></canvas></div>
         </div>
         <div class="flex flex-col justify-center gap-3">
           <div class="bg-gray-50 rounded-lg p-4">
-            <div class="text-xs text-gray-500">Bias (Ø KI − Mensch)</div>
+            <div class="text-xs text-gray-500">{{ _("Bias (Ø AI − human)") }}</div>
             <div id="ca-fb-bias" class="text-2xl font-bold text-gray-900 mt-1">–</div>
-            <div class="text-xs text-gray-400 mt-1">% der erreichbaren Punkte; + = KI bewertet darüber</div>
+            <div class="text-xs text-gray-400 mt-1">{{ _("% of achievable points; + = AI grades higher") }}</div>
           </div>
           <div class="bg-gray-50 rounded-lg p-4">
-            <div class="text-xs text-gray-500">Standardabweichung (KI − Mensch)</div>
+            <div class="text-xs text-gray-500">{{ _("Standard deviation (AI − human)") }}</div>
             <div id="ca-fb-std" class="text-2xl font-bold text-gray-900 mt-1">–</div>
-            <div class="text-xs text-gray-400 mt-1">Streuung der Abweichung in % der erreichbaren Punkte</div>
+            <div class="text-xs text-gray-400 mt-1">{{ _("Spread of the deviation in % of achievable points") }}</div>
           </div>
         </div>
       </div>
@@ -274,34 +267,34 @@
     <!-- Sokratische Hints -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <h3 class="font-semibold text-gray-800">Sokratische Hints</h3>
-        <span class="text-xs text-gray-400">LLM-Hinweise bei der Aufgabenbearbeitung (nur dieser Kurs)</span>
+        <h3 class="font-semibold text-gray-800">{{ _("Socratic hints") }}</h3>
+        <span class="text-xs text-gray-400">{{ _("LLM hints while working on tasks (this course only)") }}</span>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-hint-kpi-hints" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Anfragen (Fenster)</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _("Requests (window)") }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-hint-kpi-students" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Aktive Studierende</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _("Active students") }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-hint-kpi-tasks" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Aufgaben mit Hints</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _("Tasks with hints") }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-hint-kpi-errors" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Fehler</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _("Errors") }}</div>
         </div>
       </div>
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div>
-          <h4 class="text-sm font-medium text-gray-600 mb-2">Hints pro Tag</h4>
+          <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _("Hints per day") }}</h4>
           <div class="h-56 relative"><canvas id="ca-hint-daily-chart"></canvas></div>
         </div>
         <div>
-          <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Aufgaben</h4>
+          <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _("Top tasks") }}</h4>
           <div id="ca-hint-top-tasks" class="overflow-x-auto"></div>
         </div>
       </div>
@@ -310,35 +303,35 @@
     <!-- Skript-Fragen -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <h3 class="font-semibold text-gray-800">Skript- &amp; Folien-Fragen</h3>
-        <span class="text-xs text-gray-400">Fragen im Skript und in der Präsentation (nur dieser Kurs)</span>
+        <h3 class="font-semibold text-gray-800">{{ _('Lecture notes & slides questions') }}</h3>
+        <span class="text-xs text-gray-400">{{ _('Questions in the lecture notes and in the presentation (this course only)') }}</span>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-sq-kpi-questions" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Fragen (Fenster)</div>
-          <div class="text-[11px] text-gray-400"><span id="ca-sq-kpi-slides">0</span> davon zu Folien</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('Questions (window)') }}</div>
+          <div class="text-[11px] text-gray-400">{{ _("{n} of them on slides")|replace("{n}", '<span id="ca-sq-kpi-slides">0</span>'|safe) }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-sq-kpi-students" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Fragende Studierende</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('Students asking') }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-sq-kpi-llm" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">KI-Antworten</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('AI answers') }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-sq-kpi-errors" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Fehler</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _("Errors") }}</div>
         </div>
       </div>
       <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div>
-          <h4 class="text-sm font-medium text-gray-600 mb-2">Fragen pro Tag</h4>
+          <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Questions per day') }}</h4>
           <div class="h-56 relative"><canvas id="ca-sq-daily-chart"></canvas></div>
         </div>
         <div>
-          <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Kapitel / Folien</h4>
+          <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Top chapters / slides') }}</h4>
           <div id="ca-sq-top-sections" class="overflow-x-auto"></div>
         </div>
       </div>
@@ -347,52 +340,52 @@
     <!-- Handschrift → LaTeX -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <h3 class="font-semibold text-gray-800">Handschrift → LaTeX</h3>
-        <span class="text-xs text-gray-400">Foto-/Zeichnung-Konvertierung (nur Metadaten)</span>
+        <h3 class="font-semibold text-gray-800">{{ _('Handwriting → LaTeX') }}</h3>
+        <span class="text-xs text-gray-400">{{ _('Photo/drawing conversion (metadata only)') }}</span>
       </div>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-hw-kpi-calls" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Konvertierungen (Fenster)</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('Conversions (window)') }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-hw-kpi-users" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Aktive User</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('Active users') }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-hw-kpi-source" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Foto / Zeichen</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('Photo / drawing') }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-hw-kpi-errors" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Fehlgeschlagen</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('Failed') }}</div>
         </div>
       </div>
       <div class="bg-gray-50 rounded-lg p-4">
-        <div class="text-xs text-gray-500">Text-Abgaben mit Handschrift</div>
+        <div class="text-xs text-gray-500">{{ _('Text submissions with handwriting') }}</div>
         <div id="ca-hw-adoption" class="text-2xl font-bold text-gray-900 mt-1">–</div>
-        <div class="text-xs text-gray-400 mt-1">Abgaben im Fenster mit ≥1 erfolgreicher Konvertierung</div>
+        <div class="text-xs text-gray-400 mt-1">{{ _('Submissions in the window with ≥1 successful conversion') }}</div>
       </div>
     </div>
 
     <!-- Zusatzmaterialien-Downloads -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-        <h3 class="font-semibold text-gray-800">Datei-Downloads</h3>
-        <span class="text-xs text-gray-400">Dateien im Info-Tab (nur Studierende, max. 1× je 10 min gezählt)</span>
+        <h3 class="font-semibold text-gray-800">{{ _('File downloads') }}</h3>
+        <span class="text-xs text-gray-400">{{ _('Files in the info tab (students only, counted max. once per 10 min)') }}</span>
       </div>
       <div class="grid grid-cols-3 gap-3 mb-3">
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-fd-kpi-downloads" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Downloads (Fenster)</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('Downloads (window)') }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-fd-kpi-students" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Studierende</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('Student users') }}</div>
         </div>
         <div class="bg-gray-50 rounded-lg p-3 text-center">
           <div id="ca-fd-kpi-files" class="text-xl font-bold text-gray-900">–</div>
-          <div class="text-xs text-gray-500 mt-1">Verschiedene Dateien</div>
+          <div class="text-xs text-gray-500 mt-1">{{ _('Different files') }}</div>
         </div>
       </div>
       <div id="ca-fd-top" class="overflow-x-auto"></div>
@@ -420,13 +413,11 @@
   <div id="settings-tab-export" class="settings-panel hidden">
     <div class="max-w-4xl">
       <div class="card py-6">
-        <h3 class="text-sm font-semibold text-gray-700">Kurs-Materialien exportieren</h3>
+        <h3 class="text-sm font-semibold text-gray-700">{{ _('Export course materials') }}</h3>
         <p class="text-xs text-gray-400 mt-1 mb-4">
-          Erzeugt eine ZIP-Datei mit human-readable JSON + Dateien (Skript-Kapitel,
-          Slides, Übungsaufgaben, Medien, Quellen, Dateien aus dem Info-Tab). Die ZIP kann über „AICampus
-          Import" in einen anderen Kurs importiert werden.
+          {{ _('Creates a ZIP file with human-readable JSON + files (lecture notes chapters, slides, exercises, media, references, files from the info tab). The ZIP can be imported into another course via "AICampus Import".') }}
         </p>
-        <div id="export-root" class="text-sm text-gray-400">Lädt…</div>
+        <div id="export-root" class="text-sm text-gray-400">{{ _('Loading…') }}</div>
       </div>
     </div>
   </div>
@@ -435,11 +426,9 @@
   <div id="settings-tab-aicampus-import" class="settings-panel hidden">
     <div class="max-w-4xl">
       <div class="card py-6">
-        <h3 class="text-sm font-semibold text-gray-700">Kurs-Materialien importieren</h3>
+        <h3 class="text-sm font-semibold text-gray-700">{{ _('Import course materials') }}</h3>
         <p class="text-xs text-gray-400 mt-1 mb-4">
-          Lädt eine ZIP aus dem „AICampus Export" eines anderen Kurses hoch und
-          importiert die ausgewählten Inhalte in diesen Kurs. Bestehende Inhalte
-          bleiben erhalten (neue Inhalte werden ans Ende der Reihenfolge angehängt).
+          {{ _('Uploads a ZIP from the "AICampus Export" of another course and imports the selected content into this course. Existing content is preserved (new content is appended to the end of the order).') }}
         </p>
         <div id="import-transfer-root"></div>
       </div>
@@ -452,25 +441,22 @@
       <div class="card">
         <div class="space-y-4">
           <div>
-            <h3 class="text-sm font-semibold text-gray-700">Workspace-Aufgaben</h3>
+            <h3 class="text-sm font-semibold text-gray-700">{{ _('Workspace tasks') }}</h3>
             <p class="text-xs text-gray-400 mt-1">
-              Komplexe Coding-Aufgaben (NN-Training, C++, Assembler, Server) laufen in
-              per-Student-Docker-Containern auf den Compute-Engines unten.
+              {{ _("Complex coding tasks (NN training, C++, assembler, servers) run in per-student Docker containers on the compute engines below.") }}
             </p>
           </div>
 
           <!-- ─── Compute-Engines (Kurs + global) ─── -->
           <div class="border-t border-gray-200 pt-4">
             <div class="flex items-center justify-between mb-2">
-              <h3 class="text-sm font-semibold text-gray-700">Compute-Engines (Kurs + global)</h3>
+              <h3 class="text-sm font-semibold text-gray-700">{{ _('Compute engines (course + global)') }}</h3>
               <button onclick="refreshCourseEngineStatus()" class="text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition">
-                ⟳ Status aktualisieren
+                ⟳ {{ _("Refresh status") }}
               </button>
             </div>
             <p class="text-xs text-gray-400 mb-3">
-              Kurs-Engines ergänzen die globalen (Admin-Konsole); bei Namenskonflikt hat der
-              Kurs Vorrang. Änderungen an Kurs-Engines werden direkt gespeichert. Globale Engines
-              sind hier read-only.
+              {{ _("Course engines complement the global ones (admin console); in case of a name conflict, the course takes precedence. Changes to course engines are saved directly. Global engines are read-only here.") }}
             </p>
             <style>
               /* Chevron der Compute-Engine-Zeilen: animiert (analog Kurs-Material-Import) */
@@ -479,7 +465,7 @@
             </style>
             <div id="course-engine-list"></div>
             <button type="button" onclick="addCourseEngine()" class="mt-2 text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition">
-              ＋ Engine hinzufügen
+              ＋ {{ _("Add engine") }}
             </button>
           </div>
 
@@ -498,80 +484,80 @@
       <div class="card py-6">
         <div class="space-y-6">
           <div>
-            <h3 class="text-sm font-semibold text-gray-700">Skriptkapitel</h3>
+            <h3 class="text-sm font-semibold text-gray-700">{{ _('Lecture notes chapters') }}</h3>
             {% set items = trash | selectattr('kind', 'eq', 'section') | list %}
             <ul id="trash-list-section" class="divide-y divide-gray-100 mt-2" {% if not items %}hidden{% endif %}>
               {% for item in items %}
               <li class="trash-item flex items-center justify-between py-2" data-kind="{{ item.kind }}" data-id="{{ item.id }}">
                 <div class="text-sm text-gray-700 truncate mr-3">
                   <span class="font-medium">{{ item.title }}</span>
-                  <span class="text-xs text-gray-400 ml-2">gelöscht am {{ item.deleted_at.strftime('%d.%m.%Y') if item.deleted_at else '—' }}</span>
+                  <span class="text-xs text-gray-400 ml-2">{{ _("deleted on {date}", date=item.deleted_at.strftime('%d.%m.%Y') if item.deleted_at else '—') }}</span>
                 </div>
                 <button type="button" onclick="restoreTrashItem('{{ item.kind }}', {{ item.id }}, this)"
                         class="shrink-0 text-xs px-2.5 py-1 rounded-lg border border-green-300 text-green-700 hover:bg-green-50 transition">
-                  ♻️ Wiederherstellen
+                  ♻️ {{ _("Restore") }}
                 </button>
               </li>
               {% endfor %}
             </ul>
-            <p id="trash-empty-section" class="text-sm text-gray-400 mt-2" {% if items %}hidden{% endif %}>Keine Skriptkapitel im Papierkorb.</p>
+            <p id="trash-empty-section" class="text-sm text-gray-400 mt-2" {% if items %}hidden{% endif %}>{{ _('No lecture notes chapters in the trash.') }}</p>
           </div>
           <div>
-            <h3 class="text-sm font-semibold text-gray-700">Slides</h3>
+            <h3 class="text-sm font-semibold text-gray-700">{{ _("Slide decks") }}</h3>
             {% set items = trash | selectattr('kind', 'eq', 'material') | list %}
             <ul id="trash-list-material" class="divide-y divide-gray-100 mt-2" {% if not items %}hidden{% endif %}>
               {% for item in items %}
               <li class="trash-item flex items-center justify-between py-2" data-kind="{{ item.kind }}" data-id="{{ item.id }}">
                 <div class="text-sm text-gray-700 truncate mr-3">
                   <span class="font-medium">{{ item.title }}</span>
-                  <span class="text-xs text-gray-400 ml-2">gelöscht am {{ item.deleted_at.strftime('%d.%m.%Y') if item.deleted_at else '—' }}</span>
+                  <span class="text-xs text-gray-400 ml-2">{{ _("deleted on {date}", date=item.deleted_at.strftime('%d.%m.%Y') if item.deleted_at else '—') }}</span>
                 </div>
                 <button type="button" onclick="restoreTrashItem('{{ item.kind }}', {{ item.id }}, this)"
                         class="shrink-0 text-xs px-2.5 py-1 rounded-lg border border-green-300 text-green-700 hover:bg-green-50 transition">
-                  ♻️ Wiederherstellen
+                  ♻️ {{ _("Restore") }}
                 </button>
               </li>
               {% endfor %}
             </ul>
-            <p id="trash-empty-material" class="text-sm text-gray-400 mt-2" {% if items %}hidden{% endif %}>Keine Slides im Papierkorb.</p>
+            <p id="trash-empty-material" class="text-sm text-gray-400 mt-2" {% if items %}hidden{% endif %}>{{ _('No slides in the trash.') }}</p>
           </div>
           <div>
-            <h3 class="text-sm font-semibold text-gray-700">Übungsaufgaben</h3>
+            <h3 class="text-sm font-semibold text-gray-700">{{ _('Exercises') }}</h3>
             {% set items = trash | selectattr('kind', 'eq', 'task') | list %}
             <ul id="trash-list-task" class="divide-y divide-gray-100 mt-2" {% if not items %}hidden{% endif %}>
               {% for item in items %}
               <li class="trash-item flex items-center justify-between py-2" data-kind="{{ item.kind }}" data-id="{{ item.id }}">
                 <div class="text-sm text-gray-700 truncate mr-3">
                   <span class="font-medium">{{ item.title }}</span>
-                  <span class="text-xs text-gray-400 ml-2">gelöscht am {{ item.deleted_at.strftime('%d.%m.%Y') if item.deleted_at else '—' }}</span>
+                  <span class="text-xs text-gray-400 ml-2">{{ _("deleted on {date}", date=item.deleted_at.strftime('%d.%m.%Y') if item.deleted_at else '—') }}</span>
                 </div>
                 <button type="button" onclick="restoreTrashItem('{{ item.kind }}', {{ item.id }}, this)"
                         class="shrink-0 text-xs px-2.5 py-1 rounded-lg border border-green-300 text-green-700 hover:bg-green-50 transition">
-                  ♻️ Wiederherstellen
+                  ♻️ {{ _("Restore") }}
                 </button>
               </li>
               {% endfor %}
             </ul>
-            <p id="trash-empty-task" class="text-sm text-gray-400 mt-2" {% if items %}hidden{% endif %}>Keine Übungsaufgaben im Papierkorb.</p>
+            <p id="trash-empty-task" class="text-sm text-gray-400 mt-2" {% if items %}hidden{% endif %}>{{ _('No exercises in the trash.') }}</p>
           </div>
           <div>
-            <h3 class="text-sm font-semibold text-gray-700">Medien</h3>
+            <h3 class="text-sm font-semibold text-gray-700">{{ _('Media') }}</h3>
             {% set items = trash | selectattr('kind', 'eq', 'media') | list %}
             <ul id="trash-list-media" class="divide-y divide-gray-100 mt-2" {% if not items %}hidden{% endif %}>
               {% for item in items %}
               <li class="trash-item flex items-center justify-between py-2" data-kind="{{ item.kind }}" data-id="{{ item.id }}">
                 <div class="text-sm text-gray-700 truncate mr-3">
                   <span class="font-medium">{{ item.title }}</span>
-                  <span class="text-xs text-gray-400 ml-2">gelöscht am {{ item.deleted_at.strftime('%d.%m.%Y') if item.deleted_at else '—' }}</span>
+                  <span class="text-xs text-gray-400 ml-2">{{ _("deleted on {date}", date=item.deleted_at.strftime('%d.%m.%Y') if item.deleted_at else '—') }}</span>
                 </div>
                 <button type="button" onclick="restoreTrashItem('{{ item.kind }}', {{ item.id }}, this)"
                         class="shrink-0 text-xs px-2.5 py-1 rounded-lg border border-green-300 text-green-700 hover:bg-green-50 transition">
-                  ♻️ Wiederherstellen
+                  ♻️ {{ _("Restore") }}
                 </button>
               </li>
               {% endfor %}
             </ul>
-            <p id="trash-empty-media" class="text-sm text-gray-400 mt-2" {% if items %}hidden{% endif %}>Keine Medien im Papierkorb.</p>
+            <p id="trash-empty-media" class="text-sm text-gray-400 mt-2" {% if items %}hidden{% endif %}>{{ _('No media in the trash.') }}</p>
           </div>
         </div>
       </div>
@@ -669,7 +655,7 @@
       data: {
         labels: (data.dau || []).map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Aktive User',
+          label: _('Active users'),
           data: (data.dau || []).map(d => d.count),
           borderColor: '#3b82f6',
           backgroundColor: 'rgba(59, 130, 246, 0.12)',
@@ -707,7 +693,7 @@
       data: {
         labels: (fb.daily || []).map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Einreichungen',
+          label: _('Submissions'),
           data: (fb.daily || []).map(d => d.count),
           backgroundColor: 'rgba(99, 102, 241, 0.55)',
           hoverBackgroundColor: 'rgba(99, 102, 241, 0.8)',
@@ -725,9 +711,9 @@
     });
 
     const attemptCap = fb.attempt_cap ?? 10;
-    const attemptLabel = (a) => a.offset === 0 ? 'Letzter'
-      : a.offset === 1 ? 'Vorletzter'
-      : a.offset >= attemptCap ? 'frühere'
+    const attemptLabel = (a) => a.offset === 0 ? _('Last')
+      : a.offset === 1 ? _('Second to last')
+      : a.offset >= attemptCap ? _('earlier')
       : (a.offset + 1) + '.';
     // Ränge ohne bewertete Abgaben im Fenster mit null auffüllen (lückenlose Skala)
     const attemptBuckets = {};
@@ -747,7 +733,7 @@
       data: {
         labels: attemptSeries.map(attemptLabel),
         datasets: [{
-          label: 'Ø-Leistung (%)',
+          label: _('Ø performance (%)'),
           data: attemptSeries.map(a => a.avg),
           errorBars: attemptSeries.map(a => a.std),
           borderColor: '#3b82f6',
@@ -774,7 +760,7 @@
           },
         },
         scales: {
-          y: { min: 0, max: 100, title: { display: true, text: '% der erreichbaren Punkte' } },
+          y: { min: 0, max: 100, title: { display: true, text: _('% of achievable points') } },
           x: { grid: { display: false } },
         },
       },
@@ -797,7 +783,7 @@
             pointRadius: 0,
           },
           {
-            label: 'Abgabe (KI + Mensch)',
+            label: _('Submission (AI + human)'),
             data: (fb.scatter || []).map(p => ({ x: p.x, y: p.y, n: p.n })),
             backgroundColor: (fb.scatter || []).map(p => p.n > 1 ? 'rgba(16, 185, 129, 0.9)' : 'rgba(16, 185, 129, 0.45)'),
             hoverBackgroundColor: 'rgba(16, 185, 129, 1)',
@@ -816,14 +802,14 @@
               label: (ctx) => {
                 const p = ctx.dataset.data[ctx.dataIndex];
                 if (!p || p.n == null) return '';
-                return ` Mensch ${p.x} % / KI ${p.y} % — ${p.n > 1 ? p.n + ' Abgaben' : '1 Abgabe'}`;
+                return ` ${_('Human')} ${p.x} % / ${_('AI')} ${p.y} % — ${p.n > 1 ? _('{n} submissions', { n: p.n }) : _('1 submission')}`;
               },
             },
           },
         },
         scales: {
-          x: { min: 0, max: 100, title: { display: true, text: 'Menschliche Bewertung (%)' } },
-          y: { min: 0, max: 100, title: { display: true, text: 'KI-Bewertung (%)' } },
+          x: { min: 0, max: 100, title: { display: true, text: _('Human grading (%)') } },
+          y: { min: 0, max: 100, title: { display: true, text: _('AI grading (%)') } },
         },
       },
     });
@@ -859,11 +845,11 @@
     });
     const hintTopEl = document.getElementById('ca-hint-top-tasks');
     if (!hint.top_tasks || !hint.top_tasks.length) {
-      hintTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Hints im gewählten Zeitraum.</div>';
+      hintTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">' + _('No hints in the selected period.') + '</div>';
     } else {
       const hintTotal = hint.top_tasks.reduce((s, r) => s + r.count, 0);
       hintTopEl.innerHTML = `<table class="w-full border-collapse">
-        <tr class="bg-gray-100">${['Aufgabe', 'Hints', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        <tr class="bg-gray-100">${[_('Task'), _('Hints'), _('Students')].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
         ${hint.top_tasks.map(r => `<tr class="hover:bg-gray-50 border-t">
           <td class="py-2 px-3 text-sm font-medium">${caEsc(r.title)}</td>
           <td class="py-2 px-3 text-sm text-center">${r.count} <span class="text-gray-400 text-xs">(${hintTotal ? Math.round(r.count / hintTotal * 100) : 0}%)</span></td>
@@ -885,13 +871,13 @@
       data: {
         labels: (sq.daily || []).map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Skript',
+          label: _('Lecture notes'),
           data: (sq.daily || []).map(d => d.script ?? d.count),
           backgroundColor: 'rgba(99, 102, 241, 0.55)',
           hoverBackgroundColor: 'rgba(99, 102, 241, 0.8)',
           borderRadius: 2,
         }, {
-          label: 'Folien',
+          label: _('Slides'),
           data: (sq.daily || []).map(d => d.slides ?? 0),
           backgroundColor: 'rgba(245, 158, 11, 0.55)',
           hoverBackgroundColor: 'rgba(245, 158, 11, 0.8)',
@@ -909,13 +895,13 @@
     });
     const sqTopEl = document.getElementById('ca-sq-top-sections');
     if (!sq.top_sections || !sq.top_sections.length) {
-      sqTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Fragen im gewählten Zeitraum.</div>';
+      sqTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">' + _('No questions in the selected period.') + '</div>';
     } else {
       const sqTotal = sq.top_sections.reduce((s, r) => s + r.count, 0);
       sqTopEl.innerHTML = `<table class="w-full border-collapse">
-        <tr class="bg-gray-100">${['Kapitel / Folien', 'Fragen', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        <tr class="bg-gray-100">${[_('Chapter / slides'), _('Questions'), _('Students')].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
         ${sq.top_sections.map(r => `<tr class="hover:bg-gray-50 border-t">
-          <td class="py-2 px-3 text-sm font-medium" title="${r.kind === 'slides' ? 'Folien' : 'Skript'}">${r.kind === 'slides' ? '🖼' : '📖'} ${caEsc(r.title)}</td>
+          <td class="py-2 px-3 text-sm font-medium" title="${r.kind === 'slides' ? _('Slides') : _('Lecture notes')}">${r.kind === 'slides' ? '🖼' : '📖'} ${caEsc(r.title)}</td>
           <td class="py-2 px-3 text-sm text-center">${r.count} <span class="text-gray-400 text-xs">(${sqTotal ? Math.round(r.count / sqTotal * 100) : 0}%)</span></td>
           <td class="py-2 px-3 text-sm text-center">${r.students}</td>
         </tr>`).join('')}
@@ -929,7 +915,7 @@
     document.getElementById('ca-hw-kpi-source').textContent = `${hw.photo ?? 0} / ${hw.draw ?? 0}`;
     document.getElementById('ca-hw-kpi-errors').textContent = hw.errors ?? 0;
     document.getElementById('ca-hw-adoption').textContent =
-      hw.adoption_pct == null ? '–' : `${hw.subs_with_handwriting ?? 0} von ${hw.text_submissions ?? 0} (${hw.adoption_pct} %)`;
+      hw.adoption_pct == null ? '–' : `${_('{n} of {m}', { n: hw.subs_with_handwriting ?? 0, m: hw.text_submissions ?? 0 })} (${hw.adoption_pct} %)`;
 
     // Zusatzmaterialien-Downloads
     const fd = data.file_downloads || {};
@@ -938,10 +924,10 @@
     document.getElementById('ca-fd-kpi-files').textContent = fd.files ?? 0;
     const fdTopEl = document.getElementById('ca-fd-top');
     if (!fd.top_files || !fd.top_files.length) {
-      fdTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Downloads im gewählten Zeitraum.</div>';
+      fdTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">' + _('No downloads in the selected period.') + '</div>';
     } else {
       fdTopEl.innerHTML = `<table class="w-full border-collapse">
-        <tr class="bg-gray-100">${['Datei', 'Downloads', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        <tr class="bg-gray-100">${[_('File'), _('Downloads'), _('Students')].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
         ${fd.top_files.map(r => `<tr class="hover:bg-gray-50 border-t">
           <td class="py-2 px-3 text-sm font-medium">📄 ${caEsc(r.name)}</td>
           <td class="py-2 px-3 text-sm text-center">${r.count}</td>
@@ -970,7 +956,7 @@
     if (m.mime_type && m.mime_type.startsWith('video/')) {
       box.innerHTML = `<video src="${m.url}" muted loop playsinline autoplay class="${frame}"></video>`;
     } else if (m.media_type === 'applet' && m.mime_type !== 'image/svg+xml') {
-      box.innerHTML = `<iframe src="${m.url}" sandbox="allow-scripts" title="Teaser-Vorschau" class="w-full aspect-video border rounded-lg bg-white"></iframe>`;
+      box.innerHTML = `<iframe src="${m.url}" sandbox="allow-scripts" title="${_('Teaser preview')}" class="w-full aspect-video border rounded-lg bg-white"></iframe>`;
     } else {
       const fit = m.mime_type === 'image/svg+xml' ? 'object-contain' : 'object-cover';
       box.innerHTML = `<img src="${m.url}" alt="" class="${frame.replace('object-cover', fit)}">`;
@@ -992,7 +978,7 @@
           : m.media_type === 'applet' ? '⚙️' : '🖼';
         const opt = document.createElement('option');
         opt.value = m.id;
-        opt.textContent = icon + ' ' + (m.title || ('Medium #' + m.id));
+        opt.textContent = icon + ' ' + (m.title || _('Medium #{id}', { id: m.id }));
         sel.appendChild(opt);
         teaserMediaMap[m.id] = { url: m.url, mime_type: m.mime_type, media_type: m.media_type };
       }
@@ -1014,11 +1000,11 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Wiederherstellung fehlgeschlagen.', 'error');
+        showToast(data.detail || _('Restore failed.'), 'error');
         btn.disabled = false;
         return;
       }
-      showToast(data.message || 'Wiederhergestellt.', 'success');
+      showToast(data.message || _('Restored.'), 'success');
       if (row) row.remove();
       const list = document.getElementById('trash-list-' + kind);
       const empty = document.getElementById('trash-empty-' + kind);
@@ -1029,7 +1015,7 @@
       const countEl = document.getElementById('trash-count');
       if (countEl) countEl.textContent = document.querySelectorAll('.trash-item').length;
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
       btn.disabled = false;
     }
   }
@@ -1094,7 +1080,7 @@
         renderCourseEngines();
         loadEngineSessions();
       } catch (err) {
-        showToast('Compute-Engines konnten nicht geladen werden: ' + err.message, 'error');
+        showToast(_('Compute engines could not be loaded: {msg}', { msg: err.message }), 'error');
       }
     }
 
@@ -1118,13 +1104,13 @@
         });
         const data = await res.json();
         if (!res.ok) {
-          showToast(data.detail || 'Fehler beim Speichern der Engines.', 'error');
+          showToast(data.detail || _('Error saving the engines.'), 'error');
           return;
         }
-        showToast('Engines gespeichert.', 'success');
+        showToast(_('Engines saved.'), 'success');
         await refreshCourseEngineStatus();
       } catch (err) {
-        showToast('Fehler: ' + err.message, 'error');
+        showToast(_('Error: {msg}', { msg: err.message }), 'error');
       } finally {
         saving = false;
       }
@@ -1174,14 +1160,14 @@
       if (s.active && s.mem != null) { parts.push('RAM ' + fmtBytes(s.mem)); }
       if (s.backed_up) {
         // Volume liegt als tar.gz auf dem Server (Sleep-Backup)
-        parts.push('💾 Backup auf Server');
+        parts.push('💾 ' + _('Backup on server'));
       } else if (s.disk != null) {
         const q = s.disk_quota_mb ? ' / ' + fmtBytes(s.disk_quota_mb * 1024 * 1024) : '';
         parts.push('Disk ' + fmtBytes(s.disk) + q);
       }
       if (!s.active) {
         const la = fmtLastActivity(s.last_activity);
-        if (la) { parts.push('zuletzt ' + la); }
+        if (la) { parts.push(_('last {time}', { time: la })); }
       }
       return parts.length ? '<span class="flex-shrink-0 text-gray-400 tabular-nums">' + parts.join(' · ') + '</span>' : '';
     }
@@ -1189,7 +1175,7 @@
       return '<div class="px-1.5 py-1 rounded hover:bg-gray-100">' +
         '<div class="flex items-baseline gap-2">' +
         '<span class="flex-shrink-0 text-[10px]">' + (s.active ? '🟢' : '⏸') + '</span>' +
-        '<span class="truncate text-gray-700" title="' + escHtml(s.task) + '">' + escHtml(s.task || '(unbekannte Aufgabe)') + '</span>' +
+        '<span class="truncate text-gray-700" title="' + escHtml(s.task) + '">' + escHtml(s.task || '(' + _('unknown task') + ')') + '</span>' +
         '<span class="min-w-0 truncate text-gray-500" title="' + escHtml(s.user) + '">' + escHtml(s.user || '?') + '</span>' +
         sessionUsageHtml(s) +
         '</div>' +
@@ -1204,24 +1190,24 @@
       const chip = wrap.querySelector('.eng-sess');
       if (chip) {
         chip.textContent = '▶ ' + active.length;
-        chip.title = active.length + (active.length === 1 ? ' aktive Session' : ' aktive Sessions') + ' (Kurs) auf dieser Engine';
+        chip.title = (active.length === 1 ? _('1 active session (course) on this engine') : _('{n} active sessions (course) on this engine', { n: active.length }));
         chip.classList.toggle('hidden', !active.length);
       }
       const idleChip = wrap.querySelector('.eng-sess-idle');
       if (idleChip) {
         idleChip.textContent = '⏸ ' + idle.length;
-        idleChip.title = idle.length + (idle.length === 1 ? ' inaktive Session' : ' inaktive Sessions') + ' (gestoppt — Dateien bleiben auf der Disk)';
+        idleChip.title = (idle.length === 1 ? _('1 inactive session (stopped — files remain on the disk)') : _('{n} inactive sessions (stopped — files remain on the disk)', { n: idle.length }));
         idleChip.classList.toggle('hidden', !idle.length);
       }
       const listEl = wrap.querySelector('.eng-sess-list');
       if (!listEl) { return; }
       if (!sessionsLoaded) { listEl.textContent = '…'; return; }
-      if (!sess.length) { listEl.textContent = 'Keine Sessions.'; return; }
+      if (!sess.length) { listEl.textContent = _('No sessions.'); return; }
       listEl.innerHTML =
-        '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-0.5">Aktiv (' + active.length + ')</div>' +
-        (active.length ? active.map(sessionRowHtml).join('') : '<div class="text-gray-400 px-1.5 py-0.5">Keine.</div>') +
-        '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mt-2 mb-0.5">Inaktiv (' + idle.length + ')</div>' +
-        (idle.length ? idle.map(sessionRowHtml).join('') : '<div class="text-gray-400 px-1.5 py-0.5">Keine.</div>');
+        '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-0.5">' + _('Active') + ' (' + active.length + ')</div>' +
+        (active.length ? active.map(sessionRowHtml).join('') : '<div class="text-gray-400 px-1.5 py-0.5">' + _('None.') + '</div>') +
+        '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mt-2 mb-0.5">' + _('Inactive') + ' (' + idle.length + ')</div>' +
+        (idle.length ? idle.map(sessionRowHtml).join('') : '<div class="text-gray-400 px-1.5 py-0.5">' + _('None.') + '</div>');
     }
 
     async function loadEngineSessions() {
@@ -1246,15 +1232,15 @@
       const ver = wrap.querySelector('.eng-ver');
       if (!dot) { return; }
       dot.textContent = st ? (st.healthy ? '🟢' : '🔴') : '⚪';
-      dot.title = st && !st.healthy ? (st.error || 'offline') : 'Engine-Status';
+      dot.title = st && !st.healthy ? (st.error || _('offline')) : _('Engine status');
       gpu.textContent = st ? (st.gpu_info || (st.gpu ? 'GPU' : '')) : '';
       gpu.classList.toggle('hidden', !gpu.textContent);
       if (ver) {
         if (st && st.version) {
           ver.textContent = st.version;
           ver.title = st.version_current
-            ? 'Agent-Version (Content-Hash des Agent-Quellcodes) — aktuell'
-            : 'Agent-Version VERALTET — Agent-Image neu bauen (deploy/compute-agent-update.sh)';
+            ? _('Agent version (content hash of the agent source code) — up to date')
+            : _('Agent version OUTDATED — rebuild the agent image (deploy/compute-agent-update.sh)');
           ver.className = 'eng-ver text-[10px] px-1.5 py-0.5 rounded font-mono whitespace-nowrap flex-shrink-0 ' +
             (st.version_current ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700');
         } else {
@@ -1272,22 +1258,21 @@
       box.innerHTML = '';
       const a = engines[i];
       if (!a) { return; }
-      const label = '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">GPU-Zugang</div>';
+      const label = '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">' + _('GPU access') + '</div>';
       const note = (txt) => {
         box.innerHTML = label + '<div class="text-xs text-gray-400">' + escHtml(txt) + '</div>';
       };
       if (!a.editable) {
-        if (!st) { note('GPU-Zugang wird in der Admin-Konsole verwaltet.'); return; }
+        if (!st) { note(_('GPU access is managed in the admin console.')); return; }
         if (st.gpu) {
-          note('GPUs erkannt: ' + (st.gpu_info || (st.gpus || []).map(n => 'GPU ' + n).join(', ')) +
-               ' — Zugangs-Regel in der Admin-Konsole.');
+          note(_('GPUs detected: {gpus} — access rule in the admin console.', { gpus: st.gpu_info || (st.gpus || []).map(n => 'GPU ' + n).join(', ') }));
         } else {
-          note('Keine GPUs auf dieser Engine (nur CPU).');
+          note(_('No GPUs on this engine (CPU only).'));
         }
         return;
       }
       const setGpus = (v) => { engines[i].gpus = v; saveCourseEngines(); };
-      if (!st) { note('Verbindung testen, um GPU-Details zu sehen.'); return; }
+      if (!st) { note(_('Test the connection to see GPU details.')); return; }
       const gpus = st.gpus || [];
       if (st.gpu && gpus.length) {
         const cur = a.gpus;
@@ -1316,7 +1301,7 @@
         box.appendChild(row);
         const hint = document.createElement('div');
         hint.className = 'text-[10px] text-gray-400 mt-1';
-        hint.textContent = 'Alle Container dieser Engine starten mit den erlaubten GPUs (keine = nur CPU).';
+        hint.textContent = _('All containers of this engine start with the allowed GPUs (none = CPU only).');
         box.appendChild(hint);
       } else if (st.gpu) {
         const allowed = a.gpus !== 'none';
@@ -1328,10 +1313,10 @@
         cb.checked = allowed;
         cb.addEventListener('change', () => setGpus(cb.checked ? undefined : 'none'));
         l.appendChild(cb);
-        l.appendChild(document.createTextNode('GPU-Zugang: alle GPUs erlauben'));
+        l.appendChild(document.createTextNode(_('GPU access: allow all GPUs')));
         box.appendChild(l);
       } else {
-        note('Keine GPUs auf dieser Engine (nur CPU).');
+        note(_('No GPUs on this engine (CPU only).'));
       }
     }
 
@@ -1344,7 +1329,7 @@
       });
       list.innerHTML = '';
       if (!engines.length) {
-        list.innerHTML = '<div class="text-xs text-gray-400">Noch keine Engines vorhanden — bitte eine hinzufügen (globale Engines aus der Admin-Konsole würden hier ebenfalls gelistet).</div>';
+        list.innerHTML = '<div class="text-xs text-gray-400">' + _('No engines yet — please add one (global engines from the admin console would also be listed here).') + '</div>';
         return;
       }
       engines.forEach((a, i) => {
@@ -1355,12 +1340,12 @@
         d.dataset.name = a.name || '';
         d.open = !!openByName[a.name];
         const badge = a.scope === 'global'
-          ? '<span class="text-[9px] px-1 py-0.5 rounded bg-gray-100 text-gray-500 whitespace-nowrap flex-shrink-0" title="Wird von der Admin-Konsole bereitgestellt (global) — hier read-only">global</span>'
+          ? '<span class="text-[9px] px-1 py-0.5 rounded bg-gray-100 text-gray-500 whitespace-nowrap flex-shrink-0" title="' + _('Provided by the admin console (global) — read-only here') + '">global</span>'
           : (a.scope === 'env'
-            ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap flex-shrink-0" title="Wird von .env/Compose deklariert (COMPUTE_AGENT_URL)">.env</span>'
+            ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap flex-shrink-0" title="' + _('Declared by .env/Compose (COMPUTE_AGENT_URL)') + '">.env</span>'
             : '');
         const nameField = isCourse
-          ? '<input class="eng-name w-full min-w-0 sm:w-52 border border-gray-300 rounded px-2 py-1 text-sm font-medium" placeholder="Name (z.B. gpu-1)" value="' + escHtml(a.name) + '" title="Engine-Name — speichert sich bei Enter/Tab/Blur">'
+          ? '<input class="eng-name w-full min-w-0 sm:w-52 border border-gray-300 rounded px-2 py-1 text-sm font-medium" placeholder="' + _('Name (e.g. gpu-1)') + '" value="' + escHtml(a.name) + '" title="' + _('Engine name — saved on Enter/Tab/blur') + '">'
           : '<span class="text-sm font-medium text-gray-700 min-w-0 truncate">' + escHtml(a.name) + '</span>';
         const urlField = isCourse
           ? '<div><label class="block text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">URL</label>' +
@@ -1369,31 +1354,31 @@
             '<div class="text-xs font-mono text-gray-600">' + escHtml(a.url) + '</div></div>';
         const keyField = isCourse
           ? '<div><label class="block text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">HMAC-Key</label>' +
-            '<input class="eng-key w-full border border-gray-300 rounded px-2 py-1.5 text-xs font-mono" type="password" placeholder="HMAC-Key (leer = offen/Dev)" value="' + escHtml(a.key) + '"></div>'
+            '<input class="eng-key w-full border border-gray-300 rounded px-2 py-1.5 text-xs font-mono" type="password" placeholder="' + _('HMAC key (empty = open/dev)') + '" value="' + escHtml(a.key) + '"></div>'
           : '<div><label class="block text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">HMAC-Key</label>' +
-            '<div class="text-xs text-gray-400">in der Admin-Konsole verwaltet</div></div>';
+            '<div class="text-xs text-gray-400">' + _('managed in the admin console') + '</div></div>';
         const installRow = isCourse
           ? '<div class="flex flex-wrap gap-2 items-center mt-2">' +
-            '<select class="eng-imgs-spec flex-1 min-w-[10rem] border border-gray-300 rounded px-2 py-1 text-xs bg-white"><option value="">(Image-Spec wählen …)</option></select>' +
-            '<button class="eng-imgs-add px-2 py-1 rounded bg-purple-600 text-white hover:bg-purple-700 whitespace-nowrap text-xs">＋ Image installieren</button>' +
+            '<select class="eng-imgs-spec flex-1 min-w-[10rem] border border-gray-300 rounded px-2 py-1 text-xs bg-white"><option value="">(' + _('Select image spec …') + ')</option></select>' +
+            '<button class="eng-imgs-add px-2 py-1 rounded bg-purple-600 text-white hover:bg-purple-700 whitespace-nowrap text-xs">＋ ' + _('Install image') + '</button>' +
             '</div>'
           : '';
         const delRow = isCourse
           ? '<div class="mt-3 pt-3 border-t border-gray-100 flex justify-end">' +
-            '<button class="eng-del text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50" title="Nur die Verbindung in diesem Kurs löschen — die Images bleiben auf der Engine">🗑 Engine entfernen…</button>' +
+            '<button class="eng-del text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50" title="' + _('Only delete the connection in this course — the images remain on the engine') + '">🗑 ' + _('Remove engine…') + '</button>' +
             '</div>'
           : '';
         d.innerHTML =
           '<summary class="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">' +
-          '<span class="eng-dot text-sm flex-shrink-0" title="Engine-Status">⚪</span>' +
+          '<span class="eng-dot text-sm flex-shrink-0" title="' + _('Engine status') + '">⚪</span>' +
           nameField +
           badge +
           '<span class="eng-gpu hidden text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 whitespace-nowrap flex-shrink-0"></span>' +
           '<span class="eng-ver hidden text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 font-mono whitespace-nowrap flex-shrink-0"></span>' +
-          '<span class="eng-sess hidden text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 whitespace-nowrap flex-shrink-0" title="Aktive Sessions"></span>' +
-          '<span class="eng-sess-idle hidden text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 whitespace-nowrap flex-shrink-0" title="Inaktive Sessions (Container gestoppt, Dateien bleiben auf der Disk)"></span>' +
+          '<span class="eng-sess hidden text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 whitespace-nowrap flex-shrink-0" title="' + _('Active sessions') + '"></span>' +
+          '<span class="eng-sess-idle hidden text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 whitespace-nowrap flex-shrink-0" title="' + _('Inactive sessions (container stopped, files remain on the disk)') + '"></span>' +
           '<span class="ml-auto flex items-center gap-2 flex-shrink-0">' +
-          '<button class="eng-test text-xs px-2 py-1 rounded border border-blue-200 text-blue-600 hover:bg-blue-50" title="Verbindung testen">🧪</button>' +
+          '<button class="eng-test text-xs px-2 py-1 rounded border border-blue-200 text-blue-600 hover:bg-blue-50" title="' + _('Test connection') + '">🧪</button>' +
           '<svg class="eng-chevron h-5 w-5 text-gray-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
           '</span>' +
           '</summary>' +
@@ -1401,13 +1386,13 @@
           '<div class="grid gap-2 sm:grid-cols-2 mb-3">' + urlField + keyField + '</div>' +
           '<div class="eng-gpus mb-3"></div>' +
           '<div class="flex items-center justify-between mb-1">' +
-          '<span class="text-xs font-medium text-gray-600">Sessions (Kurs)</span>' +
-          '<button class="eng-sess-refresh px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100" title="Sessions neu laden">⟳</button>' +
+          '<span class="text-xs font-medium text-gray-600">' + _('Sessions (course)') + '</span>' +
+          '<button class="eng-sess-refresh px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100" title="' + _('Reload sessions') + '">⟳</button>' +
           '</div>' +
           '<div class="eng-sess-list border border-gray-200 rounded bg-gray-50 p-2 text-xs text-gray-500 min-h-[2rem] mb-3">…</div>' +
           '<div class="flex items-center justify-between mb-1">' +
-          '<span class="text-xs font-medium text-gray-600">Images auf „' + escHtml(a.name || a.url) + '“' + (isCourse ? '' : ' (read-only)') + '</span>' +
-          '<button class="eng-imgs-refresh px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100" title="Images neu laden">⟳</button>' +
+          '<span class="text-xs font-medium text-gray-600">' + _('Images on "{name}"', { name: escHtml(a.name || a.url) }) + (isCourse ? '' : ' (read-only)') + '</span>' +
+          '<button class="eng-imgs-refresh px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100" title="' + _('Reload images') + '">⟳</button>' +
           '</div>' +
           '<div class="eng-imgs-list border border-gray-200 rounded bg-gray-50 p-2 text-xs text-gray-500 min-h-[2rem]">…</div>' +
           installRow +
@@ -1465,8 +1450,7 @@
     async function removeCourseEngine(i) {
       const a = engines[i];
       if (!a.editable) { return; }
-      if (!confirm('Engine „' + a.name + '“ entfernen?\n\nDie Images auf der Engine bleiben dabei erhalten — ' +
-                   'es wird nur die Verbindung in diesem Kurs gelöscht.')) { return; }
+      if (!confirm(_('Remove engine "{name}"?', { name: a.name }) + '\n\n' + _('The images on the engine are preserved — only the connection in this course is deleted.'))) { return; }
       engines.splice(i, 1);
       renderCourseEngines();
       await saveCourseEngines();
@@ -1479,7 +1463,7 @@
       if (!btn) { return; }
       let body;
       if (a.editable) {
-        if (!a.url) { showToast('Bitte zuerst eine URL eingeben.', 'warning'); return; }
+        if (!a.url) { showToast(_('Please enter a URL first.'), 'warning'); return; }
         body = { url: a.url, key: a.key };
       } else {
         body = { name: a.name };  // Key bleibt serverseitig (read-only-Engine)
@@ -1496,18 +1480,18 @@
         const data = await res.json();
         if (data.ok) {
           btn.textContent = '✅';
-          showToast('Engine erreichbar' + (data.gpu ? ' (GPU)' : ' (keine GPU)') + '.', 'success');
+          showToast(data.gpu ? _('Engine reachable (GPU).') : _('Engine reachable (no GPU).'), 'success');
           updateEngineStatus(wrap, {
             healthy: true, gpu: data.gpu, gpus: data.gpus || [],
             gpu_info: data.gpu_info || (data.gpu ? 'GPU' : ''),
           }, i);
         } else {
           btn.textContent = '❌';
-          showToast('Engine nicht erreichbar: ' + (data.error || 'unbekannter Fehler'), 'error');
+          showToast(_('Engine not reachable: {error}', { error: data.error || _('unknown error') }), 'error');
         }
       } catch (err) {
         btn.textContent = '❌';
-        showToast('Test fehlgeschlagen: ' + err.message, 'error');
+        showToast(_('Test failed: {msg}', { msg: err.message }), 'error');
       } finally {
         btn.disabled = false;
         setTimeout(() => { btn.textContent = '🧪'; }, 4000);
@@ -1531,7 +1515,7 @@
       specsCache.then(specs => {
         if (!panel.querySelector('.eng-imgs-spec')) { return; } // Panel weg
         const st = panel._specStatus || {};
-        sel.innerHTML = '<option value="">(Image-Spec wählen …)</option>';
+        sel.innerHTML = '<option value="">(' + _('Select image spec …') + ')</option>';
         specs.forEach(s => {
           const status = st[s.id];
           if (status && status.installed) { return; } // bereits installiert
@@ -1540,7 +1524,7 @@
           opt.textContent = s.name +
             (s.base ? ' · ' + s.base : '') +
             (s.scope === 'global' ? ' (global)' : '') +
-            (status && status.building ? ' (Build läuft …)' : '');
+            (status && status.building ? ' (' + _('build running …') + ')' : '');
           if (status && status.building) { opt.disabled = true; }
           sel.appendChild(opt);
         });
@@ -1551,7 +1535,7 @@
       const eng = engines[i];
       const sel = d.querySelector('.eng-imgs-spec');
       const specId = sel.value;
-      if (!specId) { showToast('Bitte eine Image-Spec wählen.', 'warning'); return; }
+      if (!specId) { showToast(_('Please select an image spec.'), 'warning'); return; }
       const specLabel = sel.options[sel.selectedIndex]
         ? sel.options[sel.selectedIndex].textContent
         : 'Spec ' + specId;
@@ -1568,16 +1552,16 @@
         const data = await res.json();
         if (!res.ok) { throw new Error(data.detail || res.status); }
         if (data.status === 'ready') {
-          showToast('„' + specLabel + '“ ist auf „' + eng.name + '“ bereits installiert.', 'success');
+          showToast(_('"{spec}" is already installed on "{engine}".', { spec: specLabel, engine: eng.name }), 'success');
         } else {
-          showToast('Build auf „' + eng.name + '“ gestartet — Fortschritt in der Image-Liste.', 'success');
+          showToast(_('Build on "{engine}" started — progress in the image list.', { engine: eng.name }), 'success');
         }
         loadEngineImages(d, i);
       } catch (err) {
-        showToast('Installation fehlgeschlagen: ' + err.message, 'error');
+        showToast(_('Installation failed: {msg}', { msg: err.message }), 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = '＋ Image installieren';
+        btn.textContent = '＋ ' + _('Install image');
       }
     }
 
@@ -1585,8 +1569,8 @@
       const a = engines[i];
       d.dataset.imgsLoaded = '1';
       const listEl = d.querySelector('.eng-imgs-list');
-      if (!a || !a.name || !a.url) { listEl.innerHTML = 'Engine unvollständig (Name + URL nötig).'; return; }
-      listEl.innerHTML = 'Lade …';
+      if (!a || !a.name || !a.url) { listEl.innerHTML = _('Engine incomplete (name + URL required).'); return; }
+      listEl.innerHTML = _('Loading …');
       let images;
       let specStatus = {};
       try {
@@ -1597,28 +1581,28 @@
         images = data.images || [];
         specStatus = data.spec_status || {};
       } catch (err) {
-        listEl.innerHTML = '<span class="text-red-500">Images nicht ladbar: ' + escHtml(err.message) + '</span>';
+        listEl.innerHTML = '<span class="text-red-500">' + _('Images could not be loaded: {msg}', { msg: escHtml(err.message) }) + '</span>';
         return;
       }
       updateEngineSpecOptions(d, specStatus);
       if (!images.length) {
-        listEl.innerHTML = '<span class="text-gray-400">(keine Images auf dieser Engine)</span>';
+        listEl.innerHTML = '<span class="text-gray-400">(' + _('no images on this engine') + ')</span>';
         return;
       }
       const canDelete = !!(a && a.editable);
       listEl.innerHTML = '';
       images.forEach(img => {
         let status = '';
-        if (img.building) { status = '<span class="px-1.5 rounded bg-blue-50 text-blue-600">🔄 buildet</span>'; }
-        else if (img.build_failed) { status = '<span class="px-1.5 rounded bg-red-50 text-red-600">❌ build fehlgeschlagen</span>'; }
+        if (img.building) { status = '<span class="px-1.5 rounded bg-blue-50 text-blue-600">🔄 ' + _('building') + '</span>'; }
+        else if (img.build_failed) { status = '<span class="px-1.5 rounded bg-red-50 text-red-600">❌ ' + _('build failed') + '</span>'; }
         const row = document.createElement('div');
         row.className = 'flex items-center gap-2 py-0.5';
         row.innerHTML =
           '<span class="font-mono text-gray-700">' + escHtml(img.ref) + '</span>' +
-          (img.spec_name ? '<span class="text-[10px] px-1 rounded bg-indigo-50 text-indigo-600" title="Spec-Name">spec: ' + escHtml(img.spec_name) + '</span>' : '') +
+          (img.spec_name ? '<span class="text-[10px] px-1 rounded bg-indigo-50 text-indigo-600" title="' + _('Spec name') + '">spec: ' + escHtml(img.spec_name) + '</span>' : '') +
           status +
           '<span class="text-gray-400 ml-auto">' + escHtml(img.size || '') + '</span>' +
-          (canDelete ? '<button class="eng-imgs-del text-gray-400 hover:text-red-600 px-1" title="Image von der Engine löschen (macht Speicher frei)">{{ trash_icon('h-4 w-4') }}</button>' : '');
+          (canDelete ? '<button class="eng-imgs-del text-gray-400 hover:text-red-600 px-1" title="' + _('Delete image from the engine (frees up storage)') + '">{{ trash_icon('h-4 w-4') }}</button>' : '');
         if (canDelete) {
           row.querySelector('.eng-imgs-del').onclick = async () => {
             const doDelete = async (force) => {
@@ -1632,20 +1616,20 @@
               if (!res.ok) { throw new Error(data.detail || res.status); }
               return data;
             };
-            if (!confirm('Image „' + img.ref + '“ von Engine „' + a.name + '“ löschen?')) { return; }
+            if (!confirm(_('Delete image "{image}" from engine "{engine}"?', { image: img.ref, engine: a.name }))) { return; }
             try {
               let data;
               try {
                 data = await doDelete(false);
               } catch (err) {
                 if (!/genutzt/.test(err.message || '')) { throw err; }
-                if (!confirm('Dieses Image wird von Workspace-Container(s) genutzt.\n\nGewaltsam löschen? Die betroffenen Container werden beendet und entfernt.\nWorkspace-Dateien bleiben in ihrem Volume erhalten; die Umgebungen sind danach\nnicht mehr startbar, bis ein neues Image für die Aufgabenstellung gesetzt ist —\ndanach sind die Daten wieder verfügbar.')) { throw err; }
+                if (!confirm(_('This image is used by workspace container(s).') + '\n\n' + _('Force delete? The affected containers will be stopped and removed. Workspace files are preserved in their volume; the environments can no longer be started until a new image is set for the task — after that, the data is available again.'))) { throw err; }
                 data = await doDelete(true);
               }
-              showToast('Image gelöscht.' + (data.removed_containers ? ' (' + data.removed_containers + ' Container beendet)' : ''), 'success');
+              showToast(_('Image deleted.') + (data.removed_containers ? ' (' + _('{n} containers stopped', { n: data.removed_containers }) + ')' : ''), 'success');
               loadEngineImages(d, i);
             } catch (err) {
-              showToast('Löschen fehlgeschlagen: ' + err.message, 'error');
+              showToast(_('Delete failed: {msg}', { msg: err.message }), 'error');
             }
           };
         }
@@ -1674,7 +1658,7 @@
     window.AICampusImageSpecs.init({
       mount: document.getElementById('course-specs-section'),
       specsUrl: api + '/image-specs',
-      title: '📦 Image-Specs (Kurs + global, global read-only)',
+      title: '📦 ' + _('Image specs (course + global, global read-only)'),
       readonlyScopes: ['global'],
       // Image-Installation/Löschung erfolgt pro Engine (in der
       // Engine-Liste oben) → kein 📦-Button/Install-Modal an der Spec
@@ -1716,23 +1700,23 @@
     let firstImportRender = true; // Bericht: beim ersten Render NICHT auto-öffnen
 
     const SECTIONS = [
-      { key: 'filemap',    icon: '📄', label: 'Dateianalyse' },
-      { key: 'media',      icon: '🖼️', label: 'Medien' },
-      { key: 'references', icon: '📚', label: 'Quellen' },
-      { key: 'script',     icon: '📖', label: 'Skript' },
-      { key: 'slides',     icon: '📽️', label: 'Folien' },
-      { key: 'tasks',      icon: '📝', label: 'Aufgaben' },
+      { key: 'filemap',    icon: '📄', label: _('File analysis') },
+      { key: 'media',      icon: '🖼️', label: _('Media') },
+      { key: 'references', icon: '📚', label: _('References') },
+      { key: 'script',     icon: '📖', label: _('Lecture notes') },
+      { key: 'slides',     icon: '📽️', label: _('Slides') },
+      { key: 'tasks',      icon: '📝', label: _('Tasks') },
     ];
 
     const STATUS = {
-      pending:     ['Wartet',      'bg-gray-100 text-gray-600'],
-      running:     ['Läuft',       'bg-blue-100 text-blue-700'],
-      paused:      ['Pausiert',    'bg-amber-100 text-amber-700'],
-      interrupted: ['Unterbrochen','bg-amber-100 text-amber-700'],
-      done:        ['Fertig',      'bg-green-100 text-green-700'],
-      skipped:     ['Übersprungen','bg-gray-100 text-gray-500'],
-      error:       ['Fehler',      'bg-red-100 text-red-700'],
-      cancelled:   ['Abgebrochen', 'bg-gray-100 text-gray-500'],
+      pending:     [_('Waiting'),      'bg-gray-100 text-gray-600'],
+      running:     [_('Running'),       'bg-blue-100 text-blue-700'],
+      paused:      [_('Paused'),    'bg-amber-100 text-amber-700'],
+      interrupted: [_('Interrupted'),'bg-amber-100 text-amber-700'],
+      done:        [_('Done'),      'bg-green-100 text-green-700'],
+      skipped:     [_('Skipped'),'bg-gray-100 text-gray-500'],
+      error:       [_('Error'),      'bg-red-100 text-red-700'],
+      cancelled:   [_('Cancelled'), 'bg-gray-100 text-gray-500'],
     };
 
     // ─── Helfer ─────────────────────────────────────────────────────
@@ -1762,7 +1746,7 @@
       }, opts || {}));
       let data = {};
       try { data = await res.json(); } catch (e) { /* leerer Body */ }
-      if (!res.ok) throw new Error(data.detail || 'Fehler (' + res.status + ')');
+      if (!res.ok) throw new Error(data.detail || _('Error ({status})', { status: res.status }));
       return data;
     }
 
@@ -1831,17 +1815,12 @@
     function renderUpload() {
       root.innerHTML = `
       <p class="text-sm text-gray-600 mb-3">
-        Importiere Kurs-Materialien: ganze Ordner als Zip-Archiv oder einzelne
-        Dateien (PDFs, TeX/Markdown-Quellen, Word-/PowerPoint-Dokumente, Bilder,
-        BibTeX). Die Dateien werden gestaged und klassifiziert; ein LLM-Wizard
-        importiert danach Medien und Quellen und erstellt Skript-Kapitel und
-        Slide-Decks. Weitere Dateien können später ergänzt, einzelne Dateien
-        entfernt werden.
+        ${_('Import course materials: entire folders as a zip archive or individual files (PDFs, TeX/Markdown sources, Word/PowerPoint documents, images, BibTeX). The files are staged and classified; an LLM wizard then imports media and references and creates lecture notes chapters and slide decks. More files can be added later, individual files can be removed.')}
       </p>
       <div id="dropzone" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 transition">
         <div class="text-3xl mb-2">📦</div>
-        <p class="text-sm font-medium text-gray-700">Zips oder Dateien hierher ziehen oder klicken zum Auswählen</p>
-        <p class="text-xs text-gray-400 mt-1">Max. 500 MB · .zip, .pdf, .tex, .md, .docx, .pptx, .bib, Bilder …</p>
+        <p class="text-sm font-medium text-gray-700">${_('Drag zips or files here or click to select')}</p>
+        <p class="text-xs text-gray-400 mt-1">Max. 500 MB · .zip, .pdf, .tex, .md, .docx, .pptx, .bib, ${_('images')} …</p>
         <input type="file" id="import-file" multiple accept="${FILE_INPUT_ACCEPT}" class="hidden">
       </div>
       <div id="upload-progress" class="hidden mt-4">
@@ -1894,18 +1873,18 @@
           let data = {};
           try { data = JSON.parse(xhr.responseText); } catch (e) { /* ignore */ }
           if (xhr.status === 202) {
-            showToast(data.message || 'Upload erfolgreich.', 'success');
+            showToast(data.message || _('Upload successful.'), 'success');
             await refresh();
             resolve(true);
           } else {
             progEl.classList.add('hidden');
-            showToast(data.detail || 'Upload fehlgeschlagen (' + xhr.status + ').', 'error');
+            showToast(data.detail || _('Upload failed ({status}).', { status: xhr.status }), 'error');
             resolve(false);
           }
         };
         xhr.onerror = () => {
           progEl.classList.add('hidden');
-          showToast('Upload fehlgeschlagen (Netzwerkfehler).', 'error');
+          showToast(_('Upload failed (network error).'), 'error');
           resolve(false);
         };
         xhr.send(post.body);
@@ -1926,7 +1905,7 @@
       const fd = new FormData();
       files.forEach((f) => fd.append('files', f, f.name));
       const total = files.reduce((s, f) => s + f.size, 0);
-      const label = files.length + (files.length === 1 ? ' Datei' : ' Dateien') + ' (' + fmtBytes(total) + ')';
+      const label = (files.length === 1 ? _('1 file') : _('{n} files', { n: files.length })) + ' (' + fmtBytes(total) + ')';
       return _xhrUpload({ url: API + '/files', body: fd }, label, p);
     }
 
@@ -1939,7 +1918,7 @@
       const ok = list.filter((f) => ACCEPTED_FILE_RE.test(f.name));
       const rejected = list.filter((f) => !ACCEPTED_FILE_RE.test(f.name));
       if (rejected.length) {
-        showToast('Nicht unterstützte Dateitypen (übersprungen): ' +
+        showToast(_('Unsupported file types (skipped):') + ' ' +
           rejected.slice(0, 4).map((f) => f.name).join(', ') + (rejected.length > 4 ? ' …' : ''), 'error');
       }
       if (!ok.length) return;
@@ -1958,7 +1937,7 @@
 
       if (st.has_active) {
         html += `<div class="mb-3 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-        ⚠️ Ein Import-Lauf ist aktiv – bitte den Kurs in dieser Zeit nicht parallel bearbeiten.</div>`;
+        ⚠️ ${_('An import run is active – please do not edit the course in parallel during this time.')}</div>`;
       }
 
       // Weitere Zips/Dateien: oberhalb/außerhalb der Stufen (analog zur initialen Upload-Dropzone)
@@ -2016,14 +1995,14 @@
       for (const k of keys) {
         const s = st[k + '_status'];
         if (s === 'running') {
-          html += `<button data-act="pause" data-stage="${k}" title="Pausieren"
+          html += `<button data-act="pause" data-stage="${k}" title="${_('Pause')}"
           class="text-sm border border-gray-300 rounded-md px-2 py-0.5 hover:bg-gray-100">⏸</button>
-          <button data-act="cancel" data-stage="${k}" title="Abbrechen"
+          <button data-act="cancel" data-stage="${k}" title="${_('Cancel')}"
           class="text-sm border border-gray-300 rounded-md px-2 py-0.5 text-red-600 hover:bg-red-50">✕</button>`;
         } else if (s === 'paused' || s === 'interrupted') {
-          html += `<button data-act="resume" data-stage="${k}" title="Fortsetzen"
+          html += `<button data-act="resume" data-stage="${k}" title="${_('Resume')}"
           class="text-sm border border-gray-300 rounded-md px-2 py-0.5 hover:bg-gray-100">▶</button>
-          <button data-act="cancel" data-stage="${k}" title="Abbrechen"
+          <button data-act="cancel" data-stage="${k}" title="${_('Cancel')}"
           class="text-sm border border-gray-300 rounded-md px-2 py-0.5 text-red-600 hover:bg-red-50">✕</button>`;
         }
       }
@@ -2099,11 +2078,11 @@
         ? `<span class="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 whitespace-nowrap">${errs.length} ✕</span>`
         : warns.length
           ? `<span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 whitespace-nowrap">${warns.length} !</span>`
-          : `<span class="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 whitespace-nowrap">keine</span>`;
+          : `<span class="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 whitespace-nowrap">${_('none')}</span>`;
       return `<details data-sec="report" class="border border-gray-200 rounded-lg bg-white mb-3"${isOpen ? ' open' : ''}>
         <summary class="flex items-center gap-3 px-4 py-3 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
           <span class="text-lg">📋</span>
-          <span class="text-sm font-semibold text-gray-700">Bericht</span>
+          <span class="text-sm font-semibold text-gray-700">${_('Report')}</span>
           ${badge}
           <span class="ml-auto flex items-center">
             <svg class="imp-chevron h-5 w-5 text-gray-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -2111,15 +2090,15 @@
         </summary>
         <div class="px-4 pb-4 pt-3 border-t border-gray-100">
           <div id="report-err-log" class="bg-red-50 border border-red-200 rounded-lg p-3 max-h-64 overflow-y-auto pr-2 space-y-1">
-            <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">Fehler</p>
-            ${errs.length ? errs.map(([t, m]) => `<p class="text-xs text-red-700">${ts(t)} ✕ ${esc(m)}</p>`).join('') : '<p class="text-xs text-gray-500">Keine Fehler.</p>'}
+            <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">${_('Errors')}</p>
+            ${errs.length ? errs.map(([t, m]) => `<p class="text-xs text-red-700">${ts(t)} ✕ ${esc(m)}</p>`).join('') : '<p class="text-xs text-gray-500">' + _('No errors.') + '</p>'}
           </div>
           <div id="report-warn-log" class="mt-2 bg-amber-50 border border-amber-200 rounded-lg p-3 max-h-64 overflow-y-auto pr-2 space-y-1">
-            <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">Warnungen</p>
-            ${warns.length ? warns.map(([t, m]) => `<p class="text-xs text-orange-700">${ts(t)} ! ${esc(m)}</p>`).join('') : '<p class="text-xs text-gray-500">Keine Warnungen.</p>'}
+            <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">${_('Warnings')}</p>
+            ${warns.length ? warns.map(([t, m]) => `<p class="text-xs text-orange-700">${ts(t)} ! ${esc(m)}</p>`).join('') : '<p class="text-xs text-gray-500">' + _('No warnings.') + '</p>'}
           </div>
           ${logs.length ? `<div class="mt-2 bg-gray-50 border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto pr-2 space-y-1">
-            <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">Debug-Log (Quellen pro Kapitel/Deck)</p>
+            <p class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">${_('Debug log (sources per chapter/deck)')}</p>
             ${logs.map(([t, m]) => `<p class="text-[11px] leading-snug text-gray-500">${ts(t)} › ${esc(m)}</p>`).join('')}
           </div>` : ''}
         </div>
@@ -2133,7 +2112,7 @@
       // Import löschen: unten in der Dateianalyse (Stage wird geleert); während
       // eines aktiven Laufs ausgeblendet (Backend lehnt es dann auch ab).
       const delHtml = st.has_active ? '' : `<div class="mt-3 flex justify-end">
-        <button data-act="delete-import" class="text-xs text-red-600 hover:underline">Import löschen</button>
+        <button data-act="delete-import" class="text-xs text-red-600 hover:underline">${_('Delete import')}</button>
       </div>`;
       if (p === 'done') {
         const manifest = st.manifest || [];
@@ -2143,21 +2122,21 @@
         const nFig = manifest.filter((m) => m.type === 'scan_figure').length;
         const nOther = manifest.length - nText - nMedia - nBib - nFig;
         let html = `<div class="text-sm text-green-700">
-          ✓ Analyse abgeschlossen: ${nText} Text-Datei(en), ${nMedia} Medium/Medien${nFig ? ', ' + nFig + ' gescannte Figur/en' : ''}${nBib ? ', ' + nBib + ' BibTeX-Datei(en)' : ''}${nOther ? ', ' + nOther + ' ignoriert' : ''}.</div>`;
+          ✓ ${_('Analysis complete: {n} text file(s), {m} medium/media', { n: nText, m: nMedia })}${nFig ? ', ' + _('{n} scanned figure(s)', { n: nFig }) : ''}${nBib ? ', ' + _('{n} BibTeX file(s)', { n: nBib }) : ''}${nOther ? ', ' + _('{n} ignored', { n: nOther }) : ''}.</div>`;
         html += fileList(st);
         html += delHtml;
         return html;
       }
       if (p === 'error') {
-        return `<div class="text-sm text-red-700">Analyse fehlgeschlagen (Details im Bericht unten).</div>` + delHtml;
+        return `<div class="text-sm text-red-700">${_('Analysis failed (details in the report below).')}</div>` + delHtml;
       }
       if (p === 'pending') {
-        return `<div class="text-xs text-gray-500">Startet automatisch nach dem Upload …</div>` + delHtml;
+        return `<div class="text-xs text-gray-500">${_('Starts automatically after the upload …')}</div>` + delHtml;
       }
 
       // running / paused / interrupted: Per-Datei-Progress
       const textFiles = (st.manifest || []).filter((m) => m.read_path);
-      const cur = (st.progress && st.progress.current) || 'Wird vorbereitet …';
+      const cur = (st.progress && st.progress.current) || _('Preparing …');
       if (!textFiles.length) return `<div class="text-xs text-gray-500">${esc(cur)}</div>` + delHtml;
 
       const units = (st.progress && st.progress.units) || {};
@@ -2175,7 +2154,7 @@
         if (fe.status === 'done') status = '<span class="text-green-600">✓</span>';
         else if (fe.status === 'error') status = `<span class="text-red-600" title="${esc(fe.error || '')}">✕</span>`;
         else if (done > 0 && total) status = scanning
-          ? `<span class="text-blue-600">${done}/${total} S.</span>`
+          ? `<span class="text-blue-600">${done}/${total} ${_('p.')}</span>`
           : `<span class="text-blue-600">${done}/${total}</span>`;
         else status = '<span class="text-gray-400">…</span>';
         const pctW = total ? Math.round((done / total) * 100) : 0;
@@ -2205,13 +2184,13 @@
             ? `<span class="text-red-600 text-[11px] whitespace-nowrap" title="${esc(fe.error || '')}">✕ Digest</span>`
             : `<span class="text-green-600 text-[11px] whitespace-nowrap">✓ Text</span>`;
         } else if (['image', 'figure_pdf', 'svg', 'eps'].includes(m.type)) {
-          badge = `<span class="text-blue-600 text-[11px] whitespace-nowrap">🖼️ Medium</span>`;
+          badge = `<span class="text-blue-600 text-[11px] whitespace-nowrap">🖼️ ${_('Media item')}</span>`;
         } else if (m.type === 'bib') {
           badge = `<span class="text-purple-600 text-[11px] whitespace-nowrap">📚 BibTeX</span>`;
         } else if (m.type === 'scan_figure') {
-          badge = `<span class="text-teal-600 text-[11px] whitespace-nowrap" title="Gescannte Figur — in der Medien-Stufe extrahierbar">📐 Figur</span>`;
+          badge = `<span class="text-teal-600 text-[11px] whitespace-nowrap" title="${_('Scanned figure — extractable in the media stage')}">📐 ${_('Figure')}</span>`;
         } else {
-          badge = `<span class="text-gray-400 text-[11px] whitespace-nowrap">– ignoriert</span>`;
+          badge = `<span class="text-gray-400 text-[11px] whitespace-nowrap">– ${_('ignored')}</span>`;
         }
         // M1/M3: PDF-Info-Zeile (Seiten, ohne Text, Bilder, Transkriptions-Status)
         let scanInfo = '';
@@ -2220,16 +2199,16 @@
           if (pagesArr && pagesArr.length) {
             const nDone = pagesArr.filter((p) => p && p.status === 'done').length;
             const nErr = pagesArr.filter((p) => p && p.status === 'error').length;
-            scanInfo = (nDone ? ` · ${nDone} transkribiert` : '') + (nErr ? ` · ${nErr} ⚠` : '');
+            scanInfo = (nDone ? ` · ${_('{n} transcribed', { n: nDone })}` : '') + (nErr ? ` · ${nErr} ⚠` : '');
           }
         }
         const pdfInfo = (m.type === 'pdf_doc' && m.pages)
-          ? `<span class="text-[10px] text-gray-400 whitespace-nowrap" title="PDF-Dokument">${m.pages} S.${m.no_text_pages ? ` · ${m.no_text_pages} ohne Text` : ''}${m.embedded_images ? ` · ${m.embedded_images} Bilder` : ''}${scanInfo}</span>
-            <a href="${API}/preview?path=${encodeURIComponent('sidecars/' + m.path + '.md')}" target="_blank" class="text-[10px] text-blue-600 hover:underline whitespace-nowrap" title="Transkript des PDFs ansehen (Qualitätsprüfung)">📄 Transkript</a>`
+          ? `<span class="text-[10px] text-gray-400 whitespace-nowrap" title="${_('PDF document')}">${m.pages} ${_('p.')}${m.no_text_pages ? ` · ${_('{n} without text', { n: m.no_text_pages })}` : ''}${m.embedded_images ? ` · ${_('{n} images', { n: m.embedded_images })}` : ''}${scanInfo}</span>
+            <a href="${API}/preview?path=${encodeURIComponent('sidecars/' + m.path + '.md')}" target="_blank" class="text-[10px] text-blue-600 hover:underline whitespace-nowrap" title="${_('View the PDF transcript (quality check)')}">📄 ${_('Transcript')}</a>`
           : '';
         const delBtn = st.has_active
           ? ''
-          : `<button data-act="file-del" data-path="${esc(m.path)}" class="text-gray-300 hover:text-red-600 text-xs" title="Datei aus der Stage entfernen">{{ trash_icon('h-3.5 w-3.5') }}</button>`;
+          : `<button data-act="file-del" data-path="${esc(m.path)}" class="text-gray-300 hover:text-red-600 text-xs" title="${_('Remove file from the stage')}">{{ trash_icon('h-3.5 w-3.5') }}</button>`;
         return `<div class="flex items-center gap-2 px-3 py-1.5">
           <span class="text-xs text-gray-700 truncate flex-1" title="${esc(m.path)}">${esc(m.path)}</span>
           ${pdfInfo}
@@ -2240,7 +2219,7 @@
       }).join('');
 
       return `<div class="mt-3 border border-gray-200 rounded-lg overflow-hidden">
-        <div class="px-3 py-2 bg-gray-50 border-b border-gray-100 text-[11px] font-semibold text-gray-500">Gefundene Dateien (${manifest.length})</div>
+        <div class="px-3 py-2 bg-gray-50 border-b border-gray-100 text-[11px] font-semibold text-gray-500">${_('Files found')} (${manifest.length})</div>
         <div id="filemap-list" class="max-h-64 overflow-y-auto divide-y divide-gray-50">${rows}</div>
       </div>`;
     }
@@ -2249,8 +2228,8 @@
       return `<div class="mb-4">
         <div id="add-dropzone" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-400 transition">
           <div class="text-3xl mb-2">📦</div>
-          <p class="text-sm font-medium text-gray-700">Weitere Zips/Dateien hierher ziehen oder klicken (wird in dieselbe Stage gemerged)</p>
-          <p class="text-xs text-gray-400 mt-1">Max. 500 MB · .zip, .pdf, .tex, .md, .docx, .pptx, .bib, Bilder …</p>
+          <p class="text-sm font-medium text-gray-700">${_('Drag more zips/files here or click (merged into the same stage)')}</p>
+          <p class="text-xs text-gray-400 mt-1">Max. 500 MB · .zip, .pdf, .tex, .md, .docx, .pptx, .bib, ${_('images')} …</p>
           <input type="file" id="add-file" multiple accept="${FILE_INPUT_ACCEPT}" class="hidden">
         </div>
         <div id="add-progress" class="hidden mt-3">
@@ -2269,21 +2248,21 @@
       const p = st[(kind === 'script' ? 'plan' : kind + '_plan') + '_status'];
       const [label, cls] = STATUS[p] || ['?', 'bg-gray-100 text-gray-600'];
       const act = kind === 'script' ? 'plan-generate' : kind + '-plan-generate';
-      const headLabel = kind === 'script' ? '📑 Kapitel vorschlagen' : kind === 'slides' ? '📽️ Decks vorschlagen' : '📝 Aufgaben vorschlagen';
-      const addLabel = kind === 'script' ? 'Kapitel' : kind === 'slides' ? 'Deck' : 'Aufgabe';
+      const headLabel = kind === 'script' ? '📑 ' + _('Suggest chapters') : kind === 'slides' ? '📽️ ' + _('Suggest decks') : '📝 ' + _('Suggest tasks');
+      const addLabel = kind === 'script' ? _('Chapter') : kind === 'slides' ? _('Deck') : _('Task');
       let html = `<div class="mb-3 border border-gray-200 rounded-lg p-3">
         <div class="flex items-center gap-3 flex-wrap">
-          <span class="text-sm font-semibold text-gray-700">${headLabel} <span class="text-gray-400 font-normal">(LLM-Planner)</span></span>
+          <span class="text-sm font-semibold text-gray-700">${headLabel} <span class="text-gray-400 font-normal">(${_('LLM planner')})</span></span>
           <span class="text-xs px-2 py-0.5 rounded-full ${cls}">${label}</span>`;
       if (p === 'running' || p === 'paused' || p === 'interrupted') {
-        html += `<p class="text-xs text-gray-500 w-full">${esc((st.progress && st.progress.current) || 'Planner läuft …')}</p>`;
+        html += `<p class="text-xs text-gray-500 w-full">${esc((st.progress && st.progress.current) || _('Planner running …'))}</p>`;
       } else {
         const noText = !(st.manifest || []).some((m) => m.read_path);
         if (noText) {
-          html += `<p class="text-xs text-gray-400">Keine Text-Dateien im Import — es können keine Vorschläge erstellt werden (manuelle Einträge per „+ ${addLabel}“ möglich).</p>`;
+          html += `<p class="text-xs text-gray-400">${_('No text files in the import — no suggestions can be created (manual entries via "+ {label}" possible).', { label: addLabel })}</p>`;
         } else {
-          const btnLabel = p === 'done' ? '✓ vorgeschlagen — erneut ausführen'
-            : (p === 'error' || p === 'cancelled' ? 'Vorschläge erneut generieren' : 'Vorschläge generieren');
+          const btnLabel = p === 'done' ? '✓ ' + _('suggested — run again')
+            : (p === 'error' || p === 'cancelled' ? _('Regenerate suggestions') : _('Generate suggestions'));
           html += `<button data-act="${act}" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 font-semibold">${btnLabel}</button>`;
         }
       }
@@ -2355,10 +2334,10 @@
       const btn = (f, label, count) =>
         `<button data-act="media-filter" data-filter="${f}" class="px-2 py-0.5 rounded-full text-xs ${mediaFilter === f ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}">${label} (${count})</button>`;
       return `<div class="flex gap-1.5 flex-wrap mb-2">
-        ${btn('all', 'Alle', groups.length)}
-        ${btn('import', '✓ Import', n('import'))}
-        ${btn('applet', '📐 Applet', n('applet'))}
-        ${btn('ignore', '📝 Nur Beschreibung', n('ignore'))}
+        ${btn('all', _('All'), groups.length)}
+        ${btn('import', '✓ ' + _('Import'), n('import'))}
+        ${btn('applet', '📐 ' + _('Applet'), n('applet'))}
+        ${btn('ignore', '📝 ' + _('Description only'), n('ignore'))}
       </div>`;
     }
 
@@ -2392,9 +2371,9 @@
       }
 
       if (!items.length) {
-        if (p === 'skipped' || p === 'done') return '<div class="text-sm text-gray-500">Keine Medien (Bilder/SVG/EPS/PDF-Figuren) im Import gefunden — nichts zu importieren.</div>';
-        return `<div class="text-sm text-gray-500">Keine Medien (Bilder/SVG/EPS/PDF-Figuren) im Import gefunden.
-        <div class="mt-2"><button data-act="media-skip" class="border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-100">Überspringen</button></div></div>`;
+        if (p === 'skipped' || p === 'done') return '<div class="text-sm text-gray-500">' + _('No media (images/SVG/EPS/PDF figures) found in the import — nothing to import.') + '</div>';
+        return `<div class="text-sm text-gray-500">${_('No media (images/SVG/EPS/PDF figures) found in the import.')}
+        <div class="mt-2"><button data-act="media-skip" class="border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-100">${_('Skip')}</button></div></div>`;
       }
 
       // Runde 3: Das Dropdown je Medium ist die einzige Quelle der Wahrheit
@@ -2406,20 +2385,20 @@
 
       let html = '<div>';
       if (p === 'done') {
-        html += `<div class="text-sm text-green-700 mb-2">✓ ${imported} von ${items.length} Medien importiert${failed ? ' · ' + failed + ' mit Fehler (✕)' : ''}.</div>`;
+        html += `<div class="text-sm text-green-700 mb-2">✓ ${_('{n} of {m} media imported', { n: imported, m: items.length })}${failed ? ' · ' + _('{n} with errors (✕)', { n: failed }) : ''}.</div>`;
       } else if (p === 'error' || p === 'cancelled') {
-        html += `<p class="text-sm text-amber-700 mb-2">⚠ Medien-Import ${p === 'cancelled' ? 'abgebrochen' : 'fehlgeschlagen'} — bitte erneut versuchen (Fehler im Bericht unten).</p>`;
+        html += `<p class="text-sm text-amber-700 mb-2">⚠ ${p === 'cancelled' ? _('Media import cancelled') : _('Media import failed')} — ${_('please try again (errors in the report below).')}</p>`;
       } else if (p === 'skipped') {
-        html += `<div class="text-sm text-gray-500 mb-2">Medien-Import übersprungen — unten können Medien nachträglich importiert werden.</div>`;
+        html += `<div class="text-sm text-gray-500 mb-2">${_('Media import skipped — media can be imported later below.')}</div>`;
       } else {
         html += `<div class="mb-2">
-          <h3 class="text-sm font-semibold text-gray-700">Medien-Triage <span class="text-gray-400 font-normal">(${groups.length} Medien — Dropdown je Medium)</span></h3>
+          <h3 class="text-sm font-semibold text-gray-700">${_('Media triage')} <span class="text-gray-400 font-normal">(${_('{n} media — dropdown per medium', { n: groups.length })})</span></h3>
         </div>`;
       }
       html += `<div id="media-filter-row">${mediaFilterRow(st, groups)}</div>`;
       html += `<div class="flex justify-end -mt-1 mb-1">
         <button data-act="media-retriage" class="text-[11px] text-gray-400 hover:text-blue-600 underline"
-                title="Setzt die LLM-Empfehlungen für alle noch nicht importierten Medien zurück und lässt die Dateianalyse idempotent neu laufen (Neu-Triage — z.B. nach Prompt-Verbesserungen oder um Bilder neu einstufen zu lassen).">⟲ Triage neu ausführen</button>
+                title="${_('Resets the LLM recommendations for all media not yet imported and reruns the file analysis idempotently (re-triage — e.g. after prompt improvements or to re-classify images).')}">⟲ ${_('Rerun triage')}</button>
       </div>`;
       html += `<div id="media-grid">${mediaGridHTML(st, groups, true)}</div>`;
       html += `<div id="media-actions">${mediaActionsHTML(st)}</div>`;
@@ -2434,18 +2413,18 @@
       const todo = mediaItems(st).filter((m) =>
         (itemRec(m) === 'import' || itemRec(m) === 'applet') && !(mm[m.path] || {}).url).length;
       if (!todo) return '';
-      const label = st.media_status === 'done' ? 'Weitere Medien importieren' : 'Medien importieren';
+      const label = st.media_status === 'done' ? _('Import more media') : _('Import media');
       let h = `<div class="flex gap-2 mt-3">
         <button data-act="media-start" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 font-semibold">${label}</button>`;
       if (st.media_status === 'pending') {
-        h += `<button data-act="media-skip" class="border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-100">Überspringen</button>`;
+        h += `<button data-act="media-skip" class="border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-100">${_('Skip')}</button>`;
       }
       return h + '</div>';
     }
 
     function mediaGridHTML(st, groups, editable) {
       const shown = groups.filter((g) => mediaFilter === 'all' || groupRec(g) === mediaFilter);
-      if (!shown.length) return '<div class="text-xs text-gray-400">Keine Medien in dieser Filter-Kategorie.</div>';
+      if (!shown.length) return '<div class="text-xs text-gray-400">' + _('No media in this filter category.') + '</div>';
       const mm = st.media_map || {};
       return `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-96 overflow-y-auto pr-1">
         ${shown.map((g) => mediaGroupCard(g, mm, editable)).join('')}
@@ -2473,29 +2452,29 @@
       const thumb = (t === 'image' || t === 'svg')
         ? `<img src="${url}" alt="" class="w-full h-24 object-cover bg-gray-100" loading="lazy">`
         : t === 'figure_pdf'
-          ? `<iframe src="${url}" title="PDF-Vorschau" class="w-full h-24 bg-white" loading="lazy"></iframe>`
-          : `<div class="w-full h-24 flex items-center justify-center bg-gray-100 text-[11px] text-gray-400">EPS — Vorschau n. V.</div>`;
+          ? `<iframe src="${url}" title="${_('PDF preview')}" class="w-full h-24 bg-white" loading="lazy"></iframe>`
+          : `<div class="w-full h-24 flex items-center justify-center bg-gray-100 text-[11px] text-gray-400">EPS — ${_('preview n/a')}</div>`;
       // M3b: editierbare Triage-Felder (Titel/Beschreibung + eingefärbtes
       // Dropdown); Änderungen gelten für alle Pfade der Hash-Gruppe.
       // Runde 3: kein separates Content-Feld — bei „Nur Beschreibung“ steht
       // der komplette Bildinhalt (Formeln als LaTeX, Tabellen als Markdown)
       // direkt in der Beschreibung.
       const inputs = (editable && !imported) ? `
-        <input data-media-title="${escAttr(g.paths[0])}" value="${escAttr(meta.title)}" placeholder="Titel"
+        <input data-media-title="${escAttr(g.paths[0])}" value="${escAttr(meta.title)}" placeholder="${_('Title')}"
                class="w-full mt-1.5 text-[11px] border border-gray-200 rounded px-1 py-0.5 bg-white">
-        <textarea data-media-desc="${escAttr(g.paths[0])}" rows="2" placeholder="Beschreibung"
+        <textarea data-media-desc="${escAttr(g.paths[0])}" rows="2" placeholder="${_('Description')}"
                   class="w-full mt-1 text-[10px] border border-gray-200 rounded px-1 py-0.5 bg-white resize-y">${esc(meta.description)}</textarea>
         <select data-media-rec="${escAttr(g.paths[0])}"
                 class="w-full mt-1.5 border rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 ${recCls}">
-          <option value="import" ${rec === 'import' ? 'selected' : ''}>✓ Import (Medien-Bibliothek)</option>
-          <option value="applet" ${rec === 'applet' ? 'selected' : ''}>📐 Als Applet erzeugen</option>
-          <option value="ignore" ${rec === 'ignore' ? 'selected' : ''}>📝 Nur Beschreibung</option>
+          <option value="import" ${rec === 'import' ? 'selected' : ''}>✓ ${_('Import (media library)')}</option>
+          <option value="applet" ${rec === 'applet' ? 'selected' : ''}>📐 ${_('Generate as applet')}</option>
+          <option value="ignore" ${rec === 'ignore' ? 'selected' : ''}>📝 ${_('Description only')}</option>
         </select>` : '';
       // Runde 3: Status-Zeile statt der (entfernten) Badge — für importierte
       // und fehlgeschlagene Einträge.
       const status = imported
-        ? `<p class="text-[10px] text-green-700 mt-1">✓ Importiert</p>`
-        : failed ? `<p class="text-[10px] text-red-700 mt-1 truncate" title="${esc(failedMember.error || '')}">✕ ${esc(failedMember.error || 'Fehler')}</p>` : '';
+        ? `<p class="text-[10px] text-green-700 mt-1">✓ ${_('Imported')}</p>`
+        : failed ? `<p class="text-[10px] text-red-700 mt-1 truncate" title="${esc(failedMember.error || '')}">✕ ${esc(failedMember.error || _('Error'))}</p>` : '';
       // Runde 3.1: Titel/Beschreibung nur noch in den Inputs anzeigen
       // (kein zweiter Anzeigeblock unter dem Thumbnail) — die Karte zeigt
       // den Dateinamen als Identifikation.
@@ -2504,7 +2483,7 @@
         <div class="p-1.5 bg-white">
           <div class="min-w-0">
             <p class="text-[11px] text-gray-700 truncate" title="${esc(m.path)}">${esc(m.path.split('/').pop())}</p>
-            <p class="text-[10px] text-gray-400">${fmtBytes(m.size)}${g.members.length > 1 ? ' · ×' + g.members.length + ' (gleicher Inhalt)' : ''}${m.pages ? ' · ' + m.pages + ' S.' : ''}</p>
+            <p class="text-[10px] text-gray-400">${fmtBytes(m.size)}${g.members.length > 1 ? ' · ×' + g.members.length + ' (' + _('same content') + ')' : ''}${m.pages ? ' · ' + m.pages + ' ' + _('p.') : ''}</p>
           </div>
           ${status}
           ${inputs}
@@ -2517,17 +2496,17 @@
       const [label, cls] = STATUS[p] || ['?', 'bg-gray-100 text-gray-600'];
       let html = `<div class="mb-3 border border-gray-200 rounded-lg p-3">
         <div class="flex items-center gap-3 flex-wrap">
-          <span class="text-sm font-semibold text-gray-700">🤖 Quellen mit LLM extrahieren <span class="text-gray-400 font-normal">(aus Text- und Bib-Dateien, mit Dedup)</span></span>
+          <span class="text-sm font-semibold text-gray-700">🤖 ${_('Extract references with LLM')} <span class="text-gray-400 font-normal">(${_('from text and bib files, with dedup')})</span></span>
           <span class="text-xs px-2 py-0.5 rounded-full ${cls}">${label}</span>`;
       if (p === 'running' || p === 'paused' || p === 'interrupted') {
-        html += `<p class="text-xs text-gray-500 w-full">${esc((st.progress && st.progress.current) || 'Extraktion läuft …')}</p>`;
+        html += `<p class="text-xs text-gray-500 w-full">${esc((st.progress && st.progress.current) || _('Extraction running …'))}</p>`;
       } else {
         const noText = !(st.manifest || []).some((m) => m.read_path || m.type === 'bib');
         if (noText) {
-          html += `<p class="text-xs text-gray-400">Keine Text-/Bib-Dateien im Import — keine LLM-Extraktion möglich.</p>`;
+          html += `<p class="text-xs text-gray-400">${_('No text/bib files in the import — no LLM extraction possible.')}</p>`;
         } else {
-          const btnLabel = p === 'done' ? '✓ extrahiert — erneut ausführen'
-            : (p === 'error' || p === 'cancelled' ? 'Extraktion erneut starten' : 'Quellen extrahieren');
+          const btnLabel = p === 'done' ? '✓ ' + _('extracted — run again')
+            : (p === 'error' || p === 'cancelled' ? _('Restart extraction') : _('Extract references'));
           html += `<button data-act="ref-extract" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 font-semibold">${btnLabel}</button>`;
         }
       }
@@ -2549,8 +2528,8 @@
       }
 
       if (!entries.length) {
-        html += `<div class="text-sm text-gray-500">Keine Quellen (keine .bib-Files, keine \\cite-Keys) im Import gefunden — ggf. oben per LLM-Extraktion aus den Text-Dateien erzeugen.
-        <div class="mt-2"><button data-act="references-skip" class="border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-100">Überspringen</button></div></div>`;
+        html += `<div class="text-sm text-gray-500">${_('No references (no .bib files, no \\cite keys) found in the import — if needed, create them above via LLM extraction from the text files.')}
+        <div class="mt-2"><button data-act="references-skip" class="border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-100">${_('Skip')}</button></div></div>`;
         return html;
       }
 
@@ -2570,17 +2549,17 @@
 
       let sel = '<div>';
       if (p === 'done') {
-        sel += `<div class="text-sm text-green-700 mb-2">✓ ${importedN} von ${entries.length} Quellen importiert (siehe Tab „Quellen“).</div>`;
+        sel += `<div class="text-sm text-green-700 mb-2">✓ ${_('{n} of {m} references imported (see the "References" tab).', { n: importedN, m: entries.length })}</div>`;
       } else if (p === 'error' || p === 'cancelled') {
-        sel += `<p class="text-sm text-amber-700 mb-2">⚠ Quellen-Import ${p === 'cancelled' ? 'abgebrochen' : 'fehlgeschlagen'} — bitte erneut versuchen (Fehler im Bericht unten).</p>`;
+        sel += `<p class="text-sm text-amber-700 mb-2">⚠ ${p === 'cancelled' ? _('Reference import cancelled') : _('Reference import failed')} — ${_('please try again (errors in the report below).')}</p>`;
       } else if (p === 'skipped') {
-        sel += `<div class="text-sm text-gray-500 mb-2">Quellen-Import übersprungen — unten können Quellen nachträglich importiert werden.</div>`;
+        sel += `<div class="text-sm text-gray-500 mb-2">${_('Reference import skipped — references can be imported later below.')}</div>`;
       } else {
         sel += `<div class="flex items-center justify-between mb-2">
-          <h3 class="text-sm font-semibold text-gray-700">Quellen auswählen <span class="text-gray-400 font-normal">(${entries.length} gefunden, Default: alle noch offenen · importierte anhaken = überschreiben)</span></h3>
+          <h3 class="text-sm font-semibold text-gray-700">${_('Select references')} <span class="text-gray-400 font-normal">(${_('{n} found, default: all still open · check imported ones = overwrite', { n: entries.length })})</span></h3>
           <div class="flex gap-3 text-xs">
-            <button data-act="references-all" class="text-blue-600 hover:underline">alle</button>
-            <button data-act="references-none" class="text-blue-600 hover:underline">keine</button>
+            <button data-act="references-all" class="text-blue-600 hover:underline">${_('all')}</button>
+            <button data-act="references-none" class="text-blue-600 hover:underline">${_('none')}</button>
           </div>
         </div>`;
       }
@@ -2599,11 +2578,11 @@
       const entries = Object.keys(refmap).map((k) => ({ key: k, ...(refmap[k] || {}) }));
       const todo = entries.filter((r) => (refSel || new Set()).has(r.key)).length;
       if (!todo) return '';
-      const label = st.references_status === 'done' ? `Weitere Quellen importieren (${todo})` : `Quellen importieren (${todo})`;
+      const label = (st.references_status === 'done' ? _('Import more references') : _('Import references')) + ` (${todo})`;
       let h = `<div class="flex gap-2 mt-3">
         <button data-act="references-start" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 font-semibold">${label}</button>`;
       if (st.references_status === 'pending') {
-        h += `<button data-act="references-skip" class="border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-100">Überspringen</button>`;
+        h += `<button data-act="references-skip" class="border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-100">${_('Skip')}</button>`;
       }
       return h + '</div>';
     }
@@ -2613,17 +2592,17 @@
       const checked = refSel ? refSel.has(r.key) : !imported;
       const title = r.title
         ? esc(r.title)
-        : '<span class="italic text-gray-400">keine Titel-Daten (Stub aus \\cite / .bbl — im Quellen-Tab auffüllen)</span>';
+        : '<span class="italic text-gray-400">' + _('no title data (stub from \\cite / .bbl — fill in on the references tab)') + '</span>';
       const meta = [(r.authors || []).join(' & '), r.year, r.venue].filter(Boolean).join(' · ');
       const srcs = (r.sources || []).join(', ');
       return `<label class="flex items-center gap-2 border border-gray-200 rounded-lg px-2.5 py-1.5 ${checked ? 'ring-1 ring-blue-400 bg-blue-50/40' : (imported ? 'bg-gray-50' : 'bg-white')} cursor-pointer">
         <input type="checkbox" data-ref="${esc(r.key)}" ${checked ? 'checked' : ''} class="accent-blue-600 shrink-0"
-          title="${imported ? 'Anhaken: erneut importieren (überschreibt die bestehende Quelle)' : 'Anhaken: in die Kurs-Quellenbibliothek importieren'}">
+          title="${imported ? _('Check: import again (overwrites the existing reference)') : _('Check: import into the course reference library')}">
         <div class="min-w-0 flex-1">
           <p class="text-xs text-gray-700 truncate"><code class="font-mono">${esc(r.key)}</code> — ${title}</p>
-          <p class="text-[10px] text-gray-400 truncate">${esc(meta)}${srcs ? ' · aus ' + esc(srcs) : ''}</p>
+          <p class="text-[10px] text-gray-400 truncate">${esc(meta)}${srcs ? ' · ' + _('from {src}', { src: esc(srcs) }) : ''}</p>
         </div>
-        ${imported ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap">✓ importiert</span>' : ''}
+        ${imported ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-green-100 text-green-700 whitespace-nowrap">✓ ' + _('imported') + '</span>' : ''}
       </label>`;
     }
 
@@ -2646,16 +2625,16 @@
 
     function scriptPanel(st) {
       if (st.filemap_status !== 'done') {
-        return `<div class="text-xs text-gray-500">Bitte zuerst die Dateianalyse abschließen.</div>`;
+        return `<div class="text-xs text-gray-500">${_('Please complete the file analysis first.')}</div>`;
       }
       return `
       ${planSuggestBlock(st, 'script')}
       <div class="flex items-center justify-between mb-2 mt-3">
-        <h3 class="text-sm font-semibold text-gray-700">Skript-Kapitel <span class="text-gray-400 font-normal">(je Eintrag ein Skript-Kapitel)</span></h3>
-        <button data-act="chapter-add" class="text-xs text-blue-600 hover:underline">+ Kapitel</button>
+        <h3 class="text-sm font-semibold text-gray-700">${_('Lecture notes chapters')} <span class="text-gray-400 font-normal">(${_('one lecture notes chapter per entry')})</span></h3>
+        <button data-act="chapter-add" class="text-xs text-blue-600 hover:underline">+ ${_('Chapter')}</button>
       </div>
       <div id="chapter-list" class="space-y-1.5 max-h-80 overflow-y-auto pr-1"></div>
-      <p class="text-[11px] text-gray-400 mt-2">Änderungen werden automatisch gespeichert · Reihenfolge per Ziehen (⠿) ändern · Checkbox: Auswahl (fertiges Kapitel anhaken = zum Neu-Generieren auswählen) · „Beschreibung“ (zeilenweise aufklappbar): LLM-Beschreibung einsehen/bearbeiten · Kapitel ohne Quellen („auto“): Quellen werden beim Generieren automatisch aus den Materialien ermittelt · </p>
+      <p class="text-[11px] text-gray-400 mt-2">${_('Changes are saved automatically')} · ${_('Change order by dragging (⠿)')} · ${_('Checkbox: selection (check a finished chapter = select for regeneration)')} · ${_('"Description" (expandable per row): view/edit the LLM description')} · ${_('Chapters without sources ("auto"): sources are determined automatically from the materials during generation')} · </p>
       <div id="script-actions" class="mt-3 border-t border-gray-100 pt-3">${scriptActionsHTML(st.chapter_plan || [])}</div>`;
     }
 
@@ -2669,15 +2648,15 @@
       if (p === 'running' || p === 'paused' || p === 'interrupted') {
         html += `<p class="text-xs text-gray-500">${esc((state.progress && state.progress.current) || '…')}</p>`;
       } else {
-        if (p === 'skipped') html += `<p class="text-sm text-gray-500">Skript-Generierung übersprungen.</p>`;
-        if (plan.length === 0) html += `<p class="text-xs text-gray-400 mt-2">Keine Kapitel im Plan — per „+ Kapitel“ anlegen oder Vorschläge generieren.</p>`;
+        if (p === 'skipped') html += `<p class="text-sm text-gray-500">${_('Lecture notes generation skipped.')}</p>`;
+        if (plan.length === 0) html += `<p class="text-xs text-gray-400 mt-2">${_('No chapters in the plan — create via "+ Chapter" or generate suggestions.')}</p>`;
         if (todo > 0) {
           html += `<div class="flex gap-2 mt-2">
-            <button data-act="script-start" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 font-semibold">Skript generieren (${todo})</button>
+            <button data-act="script-start" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 font-semibold">${_('Generate lecture notes')} (${todo})</button>
           </div>`;
         }
         if (doneN > 0) {
-          html += `<p class="mt-2 text-sm ${todo === 0 ? 'text-green-700' : 'text-gray-500'}">${todo === 0 ? '✓ ' : ''}${doneN}/${plan.length} Kapitel generiert${todo === 0 ? '.' : ' — Rest per „Skript generieren“.'}</p>`;
+          html += `<p class="mt-2 text-sm ${todo === 0 ? 'text-green-700' : 'text-gray-500'}">${todo === 0 ? '✓ ' : ''}${_('{n}/{m} chapters generated', { n: doneN, m: plan.length })}${todo === 0 ? '.' : ' — ' + _('rest via "Generate lecture notes".')}</p>`;
         }
       }
       return html;
@@ -2685,16 +2664,16 @@
 
     function slidesPanel(st) {
       if (st.filemap_status !== 'done') {
-        return `<div class="text-xs text-gray-500">Bitte zuerst die Dateianalyse abschließen.</div>`;
+        return `<div class="text-xs text-gray-500">${_('Please complete the file analysis first.')}</div>`;
       }
       return `
       ${planSuggestBlock(st, 'slides')}
       <div class="flex items-center justify-between mb-2 mt-3">
-        <h3 class="text-sm font-semibold text-gray-700">Folien-Plan <span class="text-gray-400 font-normal">(je Eintrag ein Slide-Deck — kurze Kapitel zusammenfügbar, lange aufteilbar)</span></h3>
-        <button data-act="deck-add" class="text-xs text-blue-600 hover:underline">+ Deck</button>
+        <h3 class="text-sm font-semibold text-gray-700">${_('Slides plan')} <span class="text-gray-400 font-normal">(${_('one slide deck per entry — short chapters can be merged, long ones split')})</span></h3>
+        <button data-act="deck-add" class="text-xs text-blue-600 hover:underline">+ ${_('Deck')}</button>
       </div>
       <div id="deck-list" class="space-y-1.5 max-h-80 overflow-y-auto pr-1"></div>
-      <p class="text-[11px] text-gray-400 mt-2">Änderungen werden automatisch gespeichert · Reihenfolge per Ziehen (⠿) ändern · Checkbox: Auswahl (fertiges Deck anhaken = zum Neu-Generieren auswählen) · „Beschreibung“ (zeilenweise aufklappbar): LLM-Beschreibung einsehen/bearbeiten · Deck ohne Quellen: Quellen werden beim Generieren automatisch aus den Materialien ermittelt · </p>
+      <p class="text-[11px] text-gray-400 mt-2">${_('Changes are saved automatically')} · ${_('Change order by dragging (⠿)')} · ${_('Checkbox: selection (check a finished deck = select for regeneration)')} · ${_('"Description" (expandable per row): view/edit the LLM description')} · ${_('Decks without sources: sources are determined automatically from the materials during generation')} · </p>
       <div id="slides-actions" class="mt-3 border-t border-gray-100 pt-3">${slidesActionsHTML(st.slides_plan || [])}</div>`;
     }
 
@@ -2708,32 +2687,32 @@
       if (p === 'running' || p === 'paused' || p === 'interrupted') {
         html += `<p class="text-xs text-gray-500">${esc((state.progress && state.progress.current) || '…')}</p>`;
       } else {
-        if (p === 'skipped') html += `<p class="text-sm text-gray-500">Folien-Generierung übersprungen.</p>`;
-        if (plan.length === 0) html += `<p class="text-xs text-gray-400 mt-2">Keine Decks im Plan — per „+ Deck“ anlegen oder Vorschläge generieren.</p>`;
+        if (p === 'skipped') html += `<p class="text-sm text-gray-500">${_('Slides generation skipped.')}</p>`;
+        if (plan.length === 0) html += `<p class="text-xs text-gray-400 mt-2">${_('No decks in the plan — create via "+ Deck" or generate suggestions.')}</p>`;
         if (todo > 0) {
           const curDecks = state.decks || [];
           let mode;
           if (curDecks.length === 0) {
-            mode = '<p class="text-xs text-gray-500 mt-2 mb-2">Es existieren noch keine Slide-Decks – es wird <b>ein neues Deck je aktivem Folien-Plan-Eintrag</b> angelegt.</p>';
+            mode = '<p class="text-xs text-gray-500 mt-2 mb-2">' + _('No slide decks exist yet – {b}one new deck per active slides plan entry{eb} will be created.', { b: '<b>', eb: '</b>' }) + '</p>';
           } else if (curDecks.length === 1) {
             const d = curDecks[0];
-            mode = `<p class="text-xs text-gray-500 mt-2 mb-2">Bestehendes Deck: <b>${esc(d.title)}</b> (${d.slide_count} Folien) – es wird durch die Decks aus dem Folien-Plan ersetzt (siehe Checkbox).</p>
+            mode = `<p class="text-xs text-gray-500 mt-2 mb-2">${_('Existing deck:')} <b>${esc(d.title)}</b> (${_('{n} slides', { n: d.slide_count })}) – ${_('it will be replaced by the decks from the slides plan (see checkbox).')}</p>
               <label class="flex items-center gap-2 text-xs text-gray-600 mb-2 cursor-pointer">
                 <input type="checkbox" id="slides-del-cb" ${deleteOriginal !== false ? 'checked' : ''} class="accent-blue-600">
-                Original-Deck nach erfolgreichem Import löschen
+                ${_('Delete original deck after successful import')}
               </label>`;
           } else {
-            mode = `<p class="text-xs text-gray-500 mt-2 mb-2">${curDecks.length} bestehende Decks – sie bleiben unverändert, neue Decks werden angehängt.</p>`;
+            mode = `<p class="text-xs text-gray-500 mt-2 mb-2">${_('{n} existing decks – they remain unchanged, new decks are appended.', { n: curDecks.length })}</p>`;
           }
           html += mode + `
             <div class="flex gap-2">
               <button data-act="slides-start" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-blue-700 font-semibold">
-                Folien generieren (${todo})
+                ${_('Generate slides')} (${todo})
               </button>
             </div>`;
         }
         if (doneN > 0) {
-          html += `<p class="mt-2 text-sm ${todo === 0 ? 'text-green-700' : 'text-gray-500'}">${todo === 0 ? '✓ ' : ''}${doneN}/${plan.length} Slide-Decks generiert${todo === 0 ? '.' : ' — Rest per „Folien generieren“.'}</p>`;
+          html += `<p class="mt-2 text-sm ${todo === 0 ? 'text-green-700' : 'text-gray-500'}">${todo === 0 ? '✓ ' : ''}${_('{n}/{m} slide decks generated', { n: doneN, m: plan.length })}${todo === 0 ? '.' : ' — ' + _('rest via "Generate slides".')}</p>`;
         }
       }
       return html;
@@ -2751,20 +2730,20 @@
 
     function tasksPanel(st) {
       if (st.filemap_status !== 'done') {
-        return `<div class="text-xs text-gray-500">Bitte zuerst die Dateianalyse abschließen.</div>`;
+        return `<div class="text-xs text-gray-500">${_('Please complete the file analysis first.')}</div>`;
       }
       return `
       ${planSuggestBlock(st, 'tasks')}
       <div class="flex items-center justify-between mb-2 mt-3">
-        <h3 class="text-sm font-semibold text-gray-700">Aufgaben-Plan <span class="text-gray-400 font-normal">(je Eintrag eine Übungsaufgabe — Titel, Punkte und Art anpassbar)</span></h3>
+        <h3 class="text-sm font-semibold text-gray-700">${_('Tasks plan')} <span class="text-gray-400 font-normal">(${_('one exercise per entry — title, points and type adjustable')})</span></h3>
         <div class="flex items-center gap-2">
-          <button data-act="tasks-all" class="text-xs text-blue-600 hover:underline">Alle</button>
-          <button data-act="tasks-none" class="text-xs text-blue-600 hover:underline">Keine</button>
-          <button data-act="task-add" class="text-xs text-blue-600 hover:underline">+ Aufgabe</button>
+          <button data-act="tasks-all" class="text-xs text-blue-600 hover:underline">${_('All')}</button>
+          <button data-act="tasks-none" class="text-xs text-blue-600 hover:underline">${_('None')}</button>
+          <button data-act="task-add" class="text-xs text-blue-600 hover:underline">+ ${_('Task')}</button>
         </div>
       </div>
       <div id="task-list" class="space-y-1.5 max-h-80 overflow-y-auto pr-1"></div>
-      <p class="text-[11px] text-gray-400 mt-2">Änderungen werden automatisch gespeichert · Reihenfolge per Ziehen (⠿) ändern · Checkbox: Auswahl (importierte Aufgabe anhaken = zum Neu-Generieren auswählen) · „Beschreibung“ (zeilenweise aufklappbar): Quellenangabe für das LLM einsehen/bearbeiten · </p>
+      <p class="text-[11px] text-gray-400 mt-2">${_('Changes are saved automatically')} · ${_('Change order by dragging (⠿)')} · ${_('Checkbox: selection (check an imported task = select for regeneration)')} · ${_('"Description" (expandable per row): view/edit the source reference for the LLM')} · </p>
       <div id="tasks-actions" class="mt-3 border-t border-gray-100 pt-3">${tasksActionsHTML(st.tasks_plan || [])}</div>`;
     }
 
@@ -2778,18 +2757,18 @@
       if (p === 'running' || p === 'paused' || p === 'interrupted') {
         html += `<p class="text-xs text-gray-500">${esc((state.progress && state.progress.current) || '…')}</p>`;
       } else {
-        if (p === 'skipped') html += `<p class="text-sm text-gray-500">Aufgaben-Import übersprungen.</p>`;
-        if (plan.length === 0) html += `<p class="text-xs text-gray-400 mt-2">Keine Aufgaben im Plan — per „+ Aufgabe“ anlegen oder Vorschläge generieren.</p>`;
+        if (p === 'skipped') html += `<p class="text-sm text-gray-500">${_('Task import skipped.')}</p>`;
+        if (plan.length === 0) html += `<p class="text-xs text-gray-400 mt-2">${_('No tasks in the plan — create via "+ Task" or generate suggestions.')}</p>`;
         if (todo > 0) {
-          html += `<p class="text-xs text-gray-500 mt-2 mb-2">Importierte Aufgaben sind zunächst <b>versteckt</b> — im Aufgaben-Editor des Kurses publizieren.</p>
+          html += `<p class="text-xs text-gray-500 mt-2 mb-2">${_('Imported tasks are initially {b}hidden{eb} — publish them in the course task editor.', { b: '<b>', eb: '</b>' })}</p>
             <div class="flex gap-2">
               <button data-act="tasks-start" class="bg-green-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-green-700 font-semibold">
-                Aufgaben importieren (${todo})
+                ${_('Import tasks')} (${todo})
               </button>
             </div>`;
         }
         if (doneN > 0) {
-          html += `<p class="mt-2 text-sm ${todo === 0 ? 'text-green-700' : 'text-gray-500'}">${todo === 0 ? '✓ ' : ''}${doneN}/${plan.length} Aufgaben importiert${todo === 0 ? '.' : ' — Rest per „Aufgaben importieren“.'}</p>`;
+          html += `<p class="mt-2 text-sm ${todo === 0 ? 'text-green-700' : 'text-gray-500'}">${todo === 0 ? '✓ ' : ''}${_('{n}/{m} tasks imported', { n: doneN, m: plan.length })}${todo === 0 ? '.' : ' — ' + _('rest via "Import tasks".')}</p>`;
         }
       }
       return html;
@@ -2811,25 +2790,25 @@
     function chapterRow(c, i) {
       const isDone = c.script_status === 'done';
       const nSrc = c.sources ? c.sources.length : 0;
-      const srcInfo = nSrc ? nSrc + ' Quelle(n)' : 'auto';
+      const srcInfo = nSrc ? _('{n} source(s)', { n: nSrc }) : 'auto';
       const descOpen = chaptersDescOpen.has(i);
       return `<div class="plan-row border border-gray-200 rounded-lg px-2 py-1.5 bg-white" data-list="chapters" data-idx="${i}"${c.regen ? ' data-regen="1"' : ''}>
         <div class="flex items-center gap-2">
-          <span class="plan-drag cursor-grab text-gray-300 select-none" title="Ziehen zum Sortieren">⠿</span>
-          <input type="checkbox" data-ch="enabled" ${c.enabled ? 'checked' : ''} class="accent-blue-600" title="${isDone ? 'Kapitel auswählen (neu generieren)' : 'Kapitel aktivieren'}">
+          <span class="plan-drag cursor-grab text-gray-300 select-none" title="${_('Drag to sort')}">⠿</span>
+          <input type="checkbox" data-ch="enabled" ${c.enabled ? 'checked' : ''} class="accent-blue-600" title="${isDone ? _('Select chapter (regenerate)') : _('Enable chapter')}">
           <input type="text" data-ch="title" value="${esc(c.title)}" maxlength="300"
                  class="flex-1 min-w-0 text-sm border border-transparent hover:border-gray-200 focus:border-blue-400 rounded px-1.5 py-0.5 focus:outline-none"
-                 placeholder="Kapitel-Titel">
-          ${c.section_id ? '' : `<span class="text-[10px] text-gray-400 whitespace-nowrap hidden sm:inline"${nSrc ? '' : ' title="Keine Quellen gewählt — beim Generieren automatisch aus den Materialien ermittelt"'}>${srcInfo}</span>`}
-          <span title="Skript-Status">${statusBadge(c.script_status, c.script_error)}</span>
-          ${c.section_id ? '' : `<button data-act="chapter-del" data-idx="${i}" class="text-gray-400 hover:text-red-600" title="Kapitel entfernen">✕</button>`}
+                 placeholder="${_('Chapter title')}">
+          ${c.section_id ? '' : `<span class="text-[10px] text-gray-400 whitespace-nowrap hidden sm:inline"${nSrc ? '' : ` title="${_('No sources selected — determined automatically from the materials during generation')}"`}>${srcInfo}</span>`}
+          <span title="${_('Lecture notes status')}">${statusBadge(c.script_status, c.script_error)}</span>
+          ${c.section_id ? '' : `<button data-act="chapter-del" data-idx="${i}" class="text-gray-400 hover:text-red-600" title="${_('Remove chapter')}">✕</button>`}
         </div>
         <details class="plan-desc mt-1.5"${descOpen ? ' open' : ''}>
-          <summary class="text-[11px] text-gray-400 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">Beschreibung ${descOpen ? '▾' : '▸'}</summary>
+          <summary class="text-[11px] text-gray-400 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">${_('Description')} ${descOpen ? '▾' : '▸'}</summary>
           <div class="pt-1.5">
             <textarea data-ch="description" data-idx="${i}" rows="3"
               class="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:border-blue-400 focus:outline-none resize-y"
-              placeholder="Beschreibung für das LLM (Umfang, Stil, zu verwendende Quellen/Medien …)">${esc(c.description || '')}</textarea>
+              placeholder="${_('Description for the LLM (scope, style, sources/media to use …)')}">${esc(c.description || '')}</textarea>
           </div>
         </details>
       </div>`;
@@ -2842,28 +2821,28 @@
       const descOpen = decksDescOpen.has(i);
       return `<div class="plan-row border border-blue-100 rounded-lg px-2 py-1.5 bg-white" data-list="decks" data-idx="${i}"${d.regen ? ' data-regen="1"' : ''}>
         <div class="flex items-center gap-2">
-          <span class="plan-drag cursor-grab text-gray-300 select-none" title="Ziehen zum Sortieren">⠿</span>
-          <input type="checkbox" data-deck="enabled" ${d.enabled ? 'checked' : ''} class="accent-blue-600" title="${isDone ? 'Deck auswählen (neu generieren)' : 'Deck aktivieren'}">
+          <span class="plan-drag cursor-grab text-gray-300 select-none" title="${_('Drag to sort')}">⠿</span>
+          <input type="checkbox" data-deck="enabled" ${d.enabled ? 'checked' : ''} class="accent-blue-600" title="${isDone ? _('Select deck (regenerate)') : _('Enable deck')}">
           <input type="text" data-deck="title" value="${esc(d.title)}" maxlength="300"
                  class="flex-1 min-w-0 text-sm border border-transparent hover:border-gray-200 focus:border-blue-400 rounded px-1.5 py-0.5 focus:outline-none"
-                 placeholder="Deck-Titel">
+                 placeholder="${_('Deck title')}">
           ${srcParts.length ? `<span class="text-[10px] text-gray-400 whitespace-nowrap hidden md:inline">${srcParts.join(' · ')}</span>` : ''}
-          <span title="Folien-Status">${statusBadge(d.slides_status, d.slides_error)}</span>
-          ${d.material_id ? '' : `<button data-act="deck-del" data-idx="${i}" class="text-gray-400 hover:text-red-600" title="Deck entfernen">✕</button>`}
+          <span title="${_('Slides status')}">${statusBadge(d.slides_status, d.slides_error)}</span>
+          ${d.material_id ? '' : `<button data-act="deck-del" data-idx="${i}" class="text-gray-400 hover:text-red-600" title="${_('Remove deck')}">✕</button>`}
         </div>
         <details class="plan-desc mt-1.5"${descOpen ? ' open' : ''}>
-          <summary class="text-[11px] text-gray-400 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">Beschreibung ${descOpen ? '▾' : '▸'}</summary>
+          <summary class="text-[11px] text-gray-400 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">${_('Description')} ${descOpen ? '▾' : '▸'}</summary>
           <div class="pt-1.5">
             <textarea data-deck="description" data-idx="${i}" rows="3"
               class="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:border-blue-400 focus:outline-none resize-y"
-              placeholder="Beschreibung für das LLM (Umfang, Fokus, Stil …)">${esc(d.description || '')}</textarea>
+              placeholder="${_('Description for the LLM (scope, focus, style …)')}">${esc(d.description || '')}</textarea>
           </div>
         </details>
       </div>`;
     }
 
     function taskDelBtn(i) {
-      return `<button data-act="task-del" data-idx="${i}" class="text-gray-400 hover:text-red-600" title="Aufgabe entfernen">✕</button>`;
+      return `<button data-act="task-del" data-idx="${i}" class="text-gray-400 hover:text-red-600" title="${_('Remove task')}">✕</button>`;
     }
 
     function taskRow(t, i) {
@@ -2871,29 +2850,29 @@
       const descOpen = tasksDescOpen.has(i);
       return `<div class="plan-row border border-green-100 rounded-lg px-2 py-1.5 bg-white" data-list="tasks" data-idx="${i}"${t.regen ? ' data-regen="1"' : ''}>
         <div class="flex items-center gap-2">
-          <span class="plan-drag cursor-grab text-gray-300 select-none" title="Ziehen zum Sortieren">⠿</span>
-          <input type="checkbox" data-task="enabled" ${t.enabled ? 'checked' : ''} class="accent-blue-600" title="${isDone ? 'Aufgabe auswählen (neu generieren)' : 'Aufgabe aktivieren'}">
+          <span class="plan-drag cursor-grab text-gray-300 select-none" title="${_('Drag to sort')}">⠿</span>
+          <input type="checkbox" data-task="enabled" ${t.enabled ? 'checked' : ''} class="accent-blue-600" title="${isDone ? _('Select task (regenerate)') : _('Enable task')}">
           <input type="text" data-task="title" value="${esc(t.title)}" maxlength="300"
                  class="flex-1 min-w-0 text-sm border border-transparent hover:border-gray-200 focus:border-blue-400 rounded px-1.5 py-0.5 focus:outline-none"
-                 placeholder="Aufgaben-Titel">
-          <select data-task="type" class="${taskTypeClass(t.task_type)} focus:outline-none focus:ring-2 focus:ring-blue-500" title="Aufgabenart">
+                 placeholder="${_('Task title')}">
+          <select data-task="type" class="${taskTypeClass(t.task_type)} focus:outline-none focus:ring-2 focus:ring-blue-500" title="${_('Task type')}">
             <option value="text" ${t.task_type === 'text' ? 'selected' : ''}>Text</option>
             <option value="mc" ${t.task_type === 'mc' ? 'selected' : ''}>MC</option>
             <option value="workspace" ${t.task_type === 'workspace' ? 'selected' : ''}>Workspace</option>
-            <option value="extern" ${t.task_type === 'extern' ? 'selected' : ''}>Extern</option>
+            <option value="extern" ${t.task_type === 'extern' ? 'selected' : ''}>${_('External')}</option>
           </select>
           <input type="number" data-task="points" value="${esc(t.points != null ? t.points : 0)}" min="0" max="1000"
                  class="w-14 text-xs border border-gray-200 rounded px-1.5 py-0.5 focus:border-blue-400 focus:outline-none"
-                 title="Punkte (Vorschlag — wird beim Import als max_points übernommen)">
-          <span title="Aufgaben-Status">${statusBadge(t.tasks_status, t.tasks_error)}</span>
+                 title="${_('Points (suggestion — adopted as max_points on import)')}">
+          <span title="${_('Task status')}">${statusBadge(t.tasks_status, t.tasks_error)}</span>
           ${t.task_id ? '' : taskDelBtn(i)}
         </div>
         <details class="plan-desc mt-1.5"${descOpen ? ' open' : ''}>
-          <summary class="text-[11px] text-gray-400 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">Beschreibung ${descOpen ? '▾' : '▸'}</summary>
+          <summary class="text-[11px] text-gray-400 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">${_('Description')} ${descOpen ? '▾' : '▸'}</summary>
           <div class="pt-1.5">
             <textarea data-task="description" data-idx="${i}" rows="3"
               class="w-full text-xs border border-gray-200 rounded px-2 py-1.5 focus:border-blue-400 focus:outline-none resize-y"
-              placeholder="Quellenangabe für das LLM (Datei + Zeilenbereich + Aufgaben-Kennung)">${esc(t.description || '')}</textarea>
+              placeholder="${_('Source reference for the LLM (file + line range + task identifier)')}">${esc(t.description || '')}</textarea>
           </div>
         </details>
       </div>`;
@@ -2906,7 +2885,7 @@
       const arr = isChap ? chapters : decks;
       const rowFn = isChap ? chapterRow : deckRow;
       let html = arr.map(rowFn).join('');
-      if (!html) html = `<p class="text-xs text-gray-400 py-2">Keine Einträge — „+ ${isChap ? 'Kapitel' : 'Deck'}“.</p>`;
+      if (!html) html = `<p class="text-xs text-gray-400 py-2">${_('No entries — "+ {label}".', { label: isChap ? _('Chapter') : _('Deck') })}</p>`;
       return html;
     }
 
@@ -3037,7 +3016,7 @@
         (k.desc != null && k.desc !== ((server[i] || {}).description || '')) ||
         (k.regen && (server[i] || {}).tasks_status === 'done')
       ));
-      el.innerHTML = tasks.map(taskRow).join('') || '<p class="text-xs text-gray-400 py-2">Keine Einträge — „+ Aufgabe“ oder Vorschläge generieren.</p>';
+      el.innerHTML = tasks.map(taskRow).join('') || '<p class="text-xs text-gray-400 py-2">' + _('No entries — "+ Task" or generate suggestions.') + '</p>';
       updateTasksActions();
     }
 
@@ -3059,7 +3038,7 @@
         await api('/plan', { method: 'PUT', body: JSON.stringify(body) });
       } catch (err) {
         if (isChap) chaptersDirty = true; else if (isTask) tasksDirty = true; else decksDirty = true;
-        showToast('Plan konnte nicht gespeichert werden: ' + err.message, 'error');
+        showToast(_('Plan could not be saved: {msg}', { msg: err.message }), 'error');
       }
     }
 
@@ -3118,7 +3097,7 @@
       });
       tasksDescOpen.clear();
       snap.forEach((i) => tasksDescOpen.add(i));
-      el.innerHTML = tasks.map(taskRow).join('') || '<p class="text-xs text-gray-400 py-2">Keine Einträge — „+ Aufgabe“ oder Vorschläge generieren.</p>';
+      el.innerHTML = tasks.map(taskRow).join('') || '<p class="text-xs text-gray-400 py-2">' + _('No entries — "+ Task" or generate suggestions.') + '</p>';
       el.scrollTop = top;
     }
 
@@ -3139,15 +3118,15 @@
       try {
         switch (act) {
           case 'delete-import':
-            if (!confirm('Import wirklich löschen? (hochgeladene Dateien und Import-Plan; bereits generierte Skript-/Folien-Inhalte bleiben erhalten)')) return;
+            if (!confirm(_('Really delete the import? (uploaded files and import plan; already generated lecture notes/slides content is preserved)'))) return;
             await api('', { method: 'DELETE' });
             state = null;
-            showToast('Import gelöscht.', 'success');
+            showToast(_('Import deleted.'), 'success');
             render();
             break;
           case 'pause':
             await api('/pause', { method: 'POST', body: JSON.stringify({ stage: btn.dataset.stage }) });
-            showToast('Stufe pausiert.', 'success');
+            showToast(_('Stage paused.'), 'success');
             await refresh();
             break;
           case 'resume':
@@ -3155,27 +3134,27 @@
             await refresh();
             break;
           case 'cancel':
-            if (!confirm('Stufe wirklich abbrechen? Fertige Teilergebnisse bleiben erhalten.')) return;
+            if (!confirm(_('Really cancel the stage? Finished partial results are preserved.'))) return;
             await api('/cancel', { method: 'POST', body: JSON.stringify({ stage: btn.dataset.stage }) });
             await refresh();
             break;
           case 'file-del': {
             const path = btn.dataset.path;
-            if (!confirm(`Datei „${path}“ aus der Stage entfernen?\n(Bereits importierte Inhalte bleiben erhalten.)`)) return;
+            if (!confirm(_('Remove file "{path}" from the stage?', { path }) + '\n(' + _('Already imported content is preserved.') + ')')) return;
             const data = await api('/files', { method: 'DELETE', body: JSON.stringify({ paths: [path] }) });
-            showToast(data.message || 'Datei entfernt.', 'success');
+            showToast(data.message || _('File removed.'), 'success');
             await refresh();
             break;
           }
           case 'ref-extract':
             await api('/ref_extract', { method: 'POST', body: JSON.stringify({}) });
-            showToast('Quellen-Extraktion gestartet.', 'success');
+            showToast(_('Reference extraction started.'), 'success');
             await refresh();
             break;
           case 'slides-plan-generate':
             await savePlan('chapters'); await savePlan('decks');
             await api('/slides_plan', { method: 'POST', body: JSON.stringify({}) });
-            showToast('Folien-Planner gestartet.', 'success');
+            showToast(_('Slides planner started.'), 'success');
             await refresh();
             break;
           case 'media-filter':
@@ -3189,21 +3168,21 @@
             const paths = mediaItems(state).filter((m) =>
               (itemRec(m) === 'import' || itemRec(m) === 'applet') && !(mm[m.path] || {}).url)
               .map((m) => m.path);
-            if (!paths.length) { showToast('Keine Medien als „Import“ oder „Applet“ markiert (Dropdown).', 'error'); return; }
+            if (!paths.length) { showToast(_('No media marked as "Import" or "Applet" (dropdown).'), 'error'); return; }
             await api('/media', { method: 'POST', body: JSON.stringify({ paths }) });
-            showToast('Medien-Import gestartet.', 'success');
+            showToast(_('Media import started.'), 'success');
             await refresh();
             break;
           }
           case 'media-skip':
-            if (!confirm('Medien-Import wirklich überspringen?')) return;
+            if (!confirm(_('Really skip the media import?'))) return;
             await api('/media', { method: 'POST', body: JSON.stringify({ skip: true }) });
             await refresh();
             break;
           case 'media-retriage': {
-            if (!confirm('Die LLM-Triage wird für alle noch nicht importierten Medien zurückgesetzt und neu ausgeführt.\nDazu läuft die Dateianalyse idempotent erneut (fertige Teilergebnisse bleiben erhalten).\n\nFortsetzen?')) return;
+            if (!confirm(_('The LLM triage will be reset and rerun for all media not yet imported.') + '\n' + _('For this, the file analysis runs again idempotently (finished partial results are preserved).') + '\n\n' + _('Continue?'))) return;
             const data = await api('/media/triage/reset', { method: 'POST' });
-            showToast(data.message || 'Triage-Neulauf gestartet.', 'success');
+            showToast(data.message || _('Triage rerun started.'), 'success');
             await refresh();
             break;
           }
@@ -3217,26 +3196,26 @@
             const refmap = state.reference_map || {};
             // Auch bereits importierte Keys senden = Re-Import (überschreibt die bestehende Quelle)
             const keys = Array.from(refSel || []).filter((k) => refmap[k] != null);
-            if (!keys.length) { showToast('Keine Quellen ausgewählt.', 'error'); return; }
+            if (!keys.length) { showToast(_('No references selected.'), 'error'); return; }
             await api('/references', { method: 'POST', body: JSON.stringify({ keys }) });
-            showToast('Quellen-Import gestartet.', 'success');
+            showToast(_('Reference import started.'), 'success');
             await refresh();
             break;
           }
           case 'references-skip':
-            if (!confirm('Quellen-Import wirklich überspringen?')) return;
+            if (!confirm(_('Really skip the reference import?'))) return;
             await api('/references', { method: 'POST', body: JSON.stringify({ skip: true }) });
             await refresh();
             break;
           case 'plan-generate':
             await savePlan('chapters'); await savePlan('decks');
             await api('/plan', { method: 'POST' });
-            showToast('Skript-Planner gestartet.', 'success');
+            showToast(_('Lecture notes planner started.'), 'success');
             await refresh();
             break;
           case 'chapter-add':
             chapters.push({
-              title: 'Neues Kapitel', enabled: true, sources: [],
+              title: _('New chapter'), enabled: true, sources: [],
               section_id: null, script_status: 'pending', script_error: null,
             });
             markDirty('chapters');
@@ -3244,7 +3223,7 @@
             break;
           case 'deck-add':
             decks.push({
-              title: 'Neues Deck', enabled: true, script_chapters: [], sources: [], slides: null,
+              title: _('New deck'), enabled: true, script_chapters: [], sources: [], slides: null,
               material_id: null, slides_status: 'pending', slides_error: null,
             });
             markDirty('decks');
@@ -3252,8 +3231,8 @@
             break;
           case 'chapter-del': {
             const i = parseInt(btn.dataset.idx, 10);
-            if (chapters[i] && chapters[i].section_id) { showToast('Import-generierte Kapitel können nicht aus der Liste entfernt werden (Kapitel im Skript-Tab löschen, dann erneut vorschlagen).', 'error'); return; }
-            if (chapters[i] && !confirm(`Kapitel „${chapters[i].title}“ entfernen?`)) return;
+            if (chapters[i] && chapters[i].section_id) { showToast(_('Import-generated chapters cannot be removed from the list (delete the chapter in the lecture notes tab, then suggest again).'), 'error'); return; }
+            if (chapters[i] && !confirm(_('Remove chapter "{title}"?', { title: chapters[i].title }))) return;
             chapters.splice(i, 1);
             markDirty('chapters');
             rerenderList('chapters');
@@ -3261,8 +3240,8 @@
           }
           case 'deck-del': {
             const i = parseInt(btn.dataset.idx, 10);
-            if (decks[i] && decks[i].material_id) { showToast('Import-generierte Decks können nicht aus der Liste entfernt werden (Deck im Folien-Tab löschen, dann erneut vorschlagen).', 'error'); return; }
-            if (decks[i] && !confirm(`Deck „${decks[i].title}“ entfernen?`)) return;
+            if (decks[i] && decks[i].material_id) { showToast(_('Import-generated decks cannot be removed from the list (delete the deck in the slides tab, then suggest again).'), 'error'); return; }
+            if (decks[i] && !confirm(_('Remove deck "{title}"?', { title: decks[i].title }))) return;
             decks.splice(i, 1);
             markDirty('decks');
             rerenderList('decks');
@@ -3271,12 +3250,12 @@
           case 'tasks-plan-generate':
             await savePlan('tasks');
             await api('/tasks_plan', { method: 'POST', body: JSON.stringify({}) });
-            showToast('Aufgaben-Planner gestartet.', 'success');
+            showToast(_('Tasks planner started.'), 'success');
             await refresh();
             break;
           case 'task-add':
             tasks.push({
-              title: 'Neue Aufgabe', enabled: true, points: 5, task_type: 'text',
+              title: _('New task'), enabled: true, points: 5, task_type: 'text',
               description: '', task_id: null, tasks_status: 'pending', tasks_error: null,
             });
             markDirty('tasks');
@@ -3284,8 +3263,8 @@
             break;
           case 'task-del': {
             const i = parseInt(btn.dataset.idx, 10);
-            if (tasks[i] && tasks[i].task_id) { showToast('Import-generierte Aufgaben können nicht aus der Liste entfernt werden (Aufgabe im Aufgaben-Tab löschen, dann erneut vorschlagen).', 'error'); return; }
-            if (tasks[i] && !confirm(`Aufgabe „${tasks[i].title}“ entfernen?`)) return;
+            if (tasks[i] && tasks[i].task_id) { showToast(_('Import-generated tasks cannot be removed from the list (delete the task in the tasks tab, then suggest again).'), 'error'); return; }
+            if (tasks[i] && !confirm(_('Remove task "{title}"?', { title: tasks[i].title }))) return;
             tasks.splice(i, 1);
             markDirty('tasks');
             rerenderTasks();
@@ -3316,7 +3295,7 @@
           case 'tasks-start': {
             await savePlan('tasks');
             await api('/tasks', { method: 'POST', body: JSON.stringify({ skip: false }) });
-            showToast('Aufgaben-Import gestartet.', 'success');
+            showToast(_('Task import started.'), 'success');
             await refresh();
             break;
           }
@@ -3529,25 +3508,25 @@
   <!-- ─── Duplicate Course Modal ─── -->
   <div id="duplicate-course-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
     <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
-      <h3 class="text-lg font-bold text-gray-900 mb-2">Kurs duplizieren</h3>
-      <p class="text-sm text-gray-500 mb-4">Original: {{ course.name }}</p>
+      <h3 class="text-lg font-bold text-gray-900 mb-2">{{ _("Duplicate course") }}</h3>
+      <p class="text-sm text-gray-500 mb-4">{{ _("Original:") }} {{ course.name }}</p>
 
       <div class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Kursname <span class="text-red-500">*</span></label>
-          <input type="text" id="duplicate-course-name" placeholder="Einführung in die Informatik (Kopie)"
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Course name") }} <span class="text-red-500">*</span></label>
+          <input type="text" id="duplicate-course-name" placeholder="{{ _('Introduction to Computer Science (copy)') }}"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Kurzbeschreibung</label>
-          <input type="text" id="duplicate-course-short-info" placeholder="z.B. WS 2025/26 oder Modulnummer (optional)"
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Short description") }}</label>
+          <input type="text" id="duplicate-course-short-info" placeholder="{{ _('e.g. WS 2025/26 or module number (optional)') }}"
                  maxlength="50" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
         </div>
       </div>
 
       <div class="flex justify-end gap-3 mt-6">
-        <button onclick="closeDuplicateCourseModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">Abbrechen</button>
-        <button onclick="duplicateCourse()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Duplizieren</button>
+        <button onclick="closeDuplicateCourseModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">{{ _("Cancel") }}</button>
+        <button onclick="duplicateCourse()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">{{ _("Duplicate") }}</button>
       </div>
     </div>
   </div>
@@ -3560,7 +3539,7 @@
   };
 
   function showDuplicateCourseModal() {
-    document.getElementById('duplicate-course-name').value = duplicateDefaults.name + ' (Kopie)';
+    document.getElementById('duplicate-course-name').value = _('{name} (copy)', { name: duplicateDefaults.name });
     document.getElementById('duplicate-course-short-info').value = duplicateDefaults.short_info;
     document.getElementById('duplicate-course-modal').classList.remove('hidden');
   }
@@ -3576,7 +3555,7 @@
     const shortInfo = document.getElementById('duplicate-course-short-info').value.trim();
 
     if (!name) {
-      showToast('Kursname ist erforderlich.', 'error');
+      showToast(_('Course name is required.'), 'error');
       return;
     }
 
@@ -3590,23 +3569,23 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Duplizieren.', 'error');
+        showToast(data.detail || _('Error duplicating.'), 'error');
         return;
       }
 
       const c = data.course || {};
       const parts = [];
-      if (c.section_count) parts.push(c.section_count + ' Skript-Kapitel');
-      if (c.material_count) parts.push(c.material_count + ' Slide-Decks');
-      if (c.task_count) parts.push(c.task_count + ' Aufgaben');
-      if (c.media_count) parts.push(c.media_count + ' Medien');
-      showToast('Kurs "' + name + '" dupliziert!' + (parts.length ? ' (' + parts.join(', ') + ' kopiert)' : ''), 'success');
+      if (c.section_count) parts.push(_('{n} lecture notes chapters', { n: c.section_count }));
+      if (c.material_count) parts.push(_('{n} slide decks', { n: c.material_count }));
+      if (c.task_count) parts.push(_('{n} tasks', { n: c.task_count }));
+      if (c.media_count) parts.push(_('{n} media', { n: c.media_count }));
+      showToast(_('Course "{name}" duplicated!', { name }) + (parts.length ? ' (' + _('{list} copied', { list: parts.join(', ') }) + ')' : ''), 'success');
       closeDuplicateCourseModal();
 
       // Kurs-Liste (Header) + ggf. neue Kurs-Option neu laden
       window.location.reload();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -3614,10 +3593,10 @@
   async function deleteCourse() {
     const confirmValue = document.getElementById('delete_course_confirm').value.trim();
     if (confirmValue !== 'DELETE') {
-      showToast("Bitte 'DELETE' eingeben, um die Löschung zu bestätigen.", 'warning');
+      showToast(_("Please enter 'DELETE' to confirm the deletion."), 'warning');
       return;
     }
-    if (!confirm('Kurs "' + duplicateDefaults.name + '" in den Papierkorb legen?\n\nAlle Inhalte bleiben erhalten und können von einem Admin wiederhergestellt werden. Eine endgültige Löschung ist nur per CLI möglich.')) return;
+    if (!confirm(_('Move course "{name}" to the trash?', { name: duplicateDefaults.name }) + '\n\n' + _('All content is preserved and can be restored by an admin. Permanent deletion is only possible via CLI.'))) return;
 
     try {
       const res = await fetch('/api/courses/' + courseId, {
@@ -3630,17 +3609,17 @@
       let data = {};
       try {
         data = await res.json();
-      } catch (_) { /* Nicht-JSON-Antwort (z. B. 500 Plain-Text) */ }
+      } catch (_e) { /* Nicht-JSON-Antwort (z. B. 500 Plain-Text) */ }
 
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Löschen.', 'error');
+        showToast(data.detail || _('Error deleting.'), 'error');
         return;
       }
 
-      showToast(data.message || 'Kurs in den Papierkorb gelegt.', 'success');
+      showToast(data.message || _('Course moved to the trash.'), 'success');
       setTimeout(() => { window.location.href = '/'; }, 1200);
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
   </script>
@@ -3653,13 +3632,13 @@
     const API = '/api/courses/' + courseId + '/transfer';
     const SECTION_ORDER = ['course', 'script', 'slides', 'tasks', 'media', 'references', 'files'];
     const SECTION_META = {
-      course:     { icon: 'ℹ️', label: 'Kurs-Info' },
-      script:     { icon: '📖', label: 'Skript-Kapitel' },
-      slides:     { icon: '📽️', label: 'Slides' },
-      tasks:      { icon: '🧩', label: 'Übungsaufgaben' },
-      media:      { icon: '🖼️', label: 'Medien' },
-      references: { icon: '📚', label: 'Quellen' },
-      files:      { icon: '📁', label: 'Dateien (Info-Tab)' },
+      course:     { icon: 'ℹ️', label: _('Course info') },
+      script:     { icon: '📖', label: _('Lecture notes chapters') },
+      slides:     { icon: '📽️', label: _('Slide decks') },
+      tasks:      { icon: '🧩', label: _('Exercises') },
+      media:      { icon: '🖼️', label: _('Media') },
+      references: { icon: '📚', label: _('References') },
+      files:      { icon: '📁', label: _('Files (info tab)') },
     };
     // media used_by-Typ → Sektions-Key (für „Nur verwendete auswählen")
     const MEDIA_KEYMAP = { course: 'course', task: 'tasks', slide_deck: 'slides', script_section: 'script' };
@@ -3721,8 +3700,8 @@
           const mediaBytes = (data.sections.media || [])
             .filter(it => selSet('media').has(String(it.id)))
             .reduce((sum, it) => sum + (it.size || 0), 0);
-          tot.textContent = totalSelected() + ' Inhalte ausgewählt' +
-            (mediaBytes ? ' · Medien: ' + fmtBytes(mediaBytes) : '');
+          tot.textContent = _('{n} items selected', { n: totalSelected() }) +
+            (mediaBytes ? ' · ' + _('Media: {size}', { size: fmtBytes(mediaBytes) }) : '');
         }
         const btn = root.querySelector('.at-action');
         if (btn) {
@@ -3752,9 +3731,9 @@
         let badge = '';
         if (key === 'media') {
           badge = it.usage_count > 0
-            ? '<span class="text-xs px-1.5 py-0.5 rounded bg-green-100 text-green-700 shrink-0">verwendet ×' + it.usage_count + '</span>'
-            : '<span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 shrink-0">nicht verwendet</span>';
-          if (it.file_present === false) badge += ' <span class="text-xs px-1.5 py-0.5 rounded bg-red-100 text-red-700 shrink-0">Datei fehlt</span>';
+            ? '<span class="text-xs px-1.5 py-0.5 rounded bg-green-100 text-green-700 shrink-0">' + _('used ×{n}', { n: it.usage_count }) + '</span>'
+            : '<span class="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 shrink-0">' + _('not used') + '</span>';
+          if (it.file_present === false) badge += ' <span class="text-xs px-1.5 py-0.5 rounded bg-red-100 text-red-700 shrink-0">' + _('File missing') + '</span>';
         } else if (key === 'tasks') {
           badge = '<span class="text-xs text-gray-400 shrink-0">' + esc(it.type || '') + '</span>';
         } else if (key === 'references') {
@@ -3777,11 +3756,11 @@
         const allChecked = items.length > 0 && items.every(it => s.has(String(it.id)));
         let extra = '';
         if (key === 'media' && items.length) {
-          extra = '<button type="button" class="at-usedonly text-xs px-2 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100 transition" title="Nur Medien auswählen, die in den aktuell ausgewählten Kapiteln, Foliensätzen oder Aufgaben referenziert werden">Nur verwendete auswählen</button>';
+          extra = '<button type="button" class="at-usedonly text-xs px-2 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100 transition" title="' + _('Only select media referenced in the currently selected chapters, slide decks or tasks') + '">' + _('Select only used ones') + '</button>';
         }
         const rows = items.length
           ? items.map(it => itemRow(key, it)).join('')
-          : '<p class="text-sm text-gray-400 px-3 py-2">Keine Inhalte.</p>';
+          : '<p class="text-sm text-gray-400 px-3 py-2">' + _('No content.') + '</p>';
         return '<details class="border border-gray-200 rounded-lg mb-2" data-sec="' + key + '" ' + (open[key] ? 'open' : '') + '>' +
           '<summary class="flex items-center gap-2 px-3 py-2 cursor-pointer select-none bg-gray-50 rounded-t-lg">' +
           '<span class="text-sm">' + meta.icon + '</span>' +
@@ -3789,7 +3768,7 @@
             ' <span class="text-gray-400 font-normal at-count">(' + s.size + '/' + items.length + ')</span></span>' +
           extra +
           '<label class="flex items-center gap-1 text-xs text-gray-500 cursor-pointer">' +
-            '<input type="checkbox" class="at-selall" data-sec="' + key + '" ' + (allChecked ? 'checked' : '') + '> alle</label>' +
+            '<input type="checkbox" class="at-selall" data-sec="' + key + '" ' + (allChecked ? 'checked' : '') + '> ' + _('all') + '</label>' +
           '</summary>' +
           '<div class="divide-y divide-gray-100 max-h-80 overflow-y-auto">' + rows + '</div>' +
           '</details>';
@@ -3804,20 +3783,20 @@
         let action = '';
         if (mode === 'export') {
           action = '<div class="flex items-center justify-between pt-3 border-t border-gray-200">' +
-            '<span class="text-xs text-gray-500 at-total">' + n + ' Inhalte ausgewählt' +
-            (mediaBytes ? ' · Medien: ' + fmtBytes(mediaBytes) : '') + '</span>' +
+            '<span class="text-xs text-gray-500 at-total">' + _('{n} items selected', { n }) +
+            (mediaBytes ? ' · ' + _('Media: {size}', { size: fmtBytes(mediaBytes) }) : '') + '</span>' +
             '<button type="button" class="at-action bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold" ' + (busy || !n ? 'disabled' : '') + '>' +
-            (busy ? 'Erzeugt…' : '📤 ZIP exportieren') + '</button></div>';
+            (busy ? _('Creating…') : '📤 ' + _('Export ZIP')) + '</button></div>';
         } else {
           action = '<div class="flex items-center justify-between pt-3 border-t border-gray-200">' +
-            '<button type="button" class="at-newzip text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 transition">ZIP erneut wählen</button>' +
+            '<button type="button" class="at-newzip text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 transition">' + _('Choose ZIP again') + '</button>' +
             '<button type="button" class="at-action bg-green-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-700 transition font-semibold" ' + (busy || !n ? 'disabled' : '') + '>' +
-            (busy ? 'Importiert…' : '📥 In Kurs importieren (<span class="at-ncount">' + n + '</span>)') + '</button></div>';
+            (busy ? _('Importing…') : '📥 ' + _('Import into course') + ' (<span class="at-ncount">' + n + '</span>)') + '</button></div>';
         }
         let metaLine = '';
         if (mode === 'import' && manifest) {
-          metaLine = '<p class="text-xs text-gray-500 mb-3">Quelle: <strong>' + esc(manifest.source_course_name || 'unbekannter Kurs') +
-            '</strong> · Format-Version ' + esc(manifest.version) + '</p>';
+          metaLine = '<p class="text-xs text-gray-500 mb-3">' + _('Source:') + ' <strong>' + esc(manifest.source_course_name || _('unknown course')) +
+            '</strong> · ' + _('Format version') + ' ' + esc(manifest.version) + '</p>';
         }
         root.innerHTML = metaLine + SECTION_ORDER.map(sectionBlock).join('') + action;
       }
@@ -3882,15 +3861,15 @@
         try {
           const res = await fetch(API + '/export-preview', { credentials: 'same-origin' });
           let d = {};
-          try { d = await res.json(); } catch (_) {}
-          if (!res.ok) throw new Error(d.detail || 'Fehler (' + res.status + ')');
+          try { d = await res.json(); } catch (_e) {}
+          if (!res.ok) throw new Error(d.detail || _('Error ({status})', { status: res.status }));
           initFromPreview(d);
           loaded = true;
           setBusy(false);
           render();
         } catch (err) {
           setBusy(false);
-          root.innerHTML = '<p class="text-sm text-red-600">Fehler beim Laden: ' + esc(err.message) + '</p>';
+          root.innerHTML = '<p class="text-sm text-red-600">' + _('Error loading: {msg}', { msg: esc(err.message) }) + '</p>';
         }
       }
 
@@ -3904,8 +3883,8 @@
           });
           if (!res.ok) {
             let d = {};
-            try { d = await res.json(); } catch (_) {}
-            throw new Error(d.detail || 'Fehler (' + res.status + ')');
+            try { d = await res.json(); } catch (_e) {}
+            throw new Error(d.detail || _('Error ({status})', { status: res.status }));
           }
           const blob = await res.blob();
           const m = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
@@ -3917,10 +3896,10 @@
           a.remove();
           setTimeout(() => URL.revokeObjectURL(a.href), 5000);
           setBusy(false);
-          showToast('Export erstellt (' + (blob.size / 1024 / 1024).toFixed(1) + ' MB) — Download gestartet.', 'success');
+          showToast(_('Export created ({size} MB) — download started.', { size: (blob.size / 1024 / 1024).toFixed(1) }), 'success');
         } catch (err) {
           setBusy(false);
-          showError('Export fehlgeschlagen: ' + err.message);
+          showError(_('Export failed: {msg}', { msg: err.message }));
         }
       }
 
@@ -3930,8 +3909,8 @@
         root.innerHTML =
           '<label class="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-gray-300 rounded-xl py-10 cursor-pointer hover:bg-gray-50 transition">' +
           '<span class="text-3xl">📥</span>' +
-          '<span class="text-sm font-medium text-gray-700">ZIP-Datei auswählen (aus einem AICampus-Export)</span>' +
-          '<span class="text-xs text-gray-400">max. 500 MB</span>' +
+          '<span class="text-sm font-medium text-gray-700">' + _('Select ZIP file (from an AICampus export)') + '</span>' +
+          '<span class="text-xs text-gray-400">' + _('max. 500 MB') + '</span>' +
           '<input type="file" accept=".zip,application/zip" class="at-file hidden">' +
           '</label>' +
           (report ? renderReport() : '');
@@ -3945,7 +3924,7 @@
           .join(' · ');
         const warns = (report.warnings || []).map(w => '<li>' + esc(w) + '</li>').join('');
         return '<div class="mt-4 bg-green-50 border border-green-200 rounded-lg px-4 py-3">' +
-          '<p class="text-sm text-green-800 font-medium">✅ Import abgeschlossen — ' + (counts || 'nichts') + '</p>' +
+          '<p class="text-sm text-green-800 font-medium">✅ ' + _('Import complete') + ' — ' + (counts || _('nothing')) + '</p>' +
           (warns ? '<ul class="text-xs text-amber-800 mt-2 list-disc pl-4 space-y-0.5">' + warns + '</ul>' : '') +
           '</div>';
       }
@@ -3957,14 +3936,14 @@
 
       async function uploadZip(file) {
         setBusyQuiet(true);
-        root.innerHTML = '<p class="text-sm text-gray-500 py-6">Lädt „' + esc(file.name) + '“…</p>';
+        root.innerHTML = '<p class="text-sm text-gray-500 py-6">' + _('Loading "{name}"…', { name: esc(file.name) }) + '</p>';
         try {
           const fd = new FormData();
           fd.append('file', file);
           const res = await fetch(API + '/import-upload', { method: 'POST', credentials: 'same-origin', body: fd });
           let d = {};
-          try { d = await res.json(); } catch (_) {}
-          if (!res.ok) throw new Error(d.detail || 'Fehler (' + res.status + ')');
+          try { d = await res.json(); } catch (_e) {}
+          if (!res.ok) throw new Error(d.detail || _('Error ({status})', { status: res.status }));
           token = d.token;
           manifest = d.manifest;
           report = null;
@@ -3974,7 +3953,7 @@
         } catch (err) {
           setBusyQuiet(false);
           renderUpload();
-          showError('Upload fehlgeschlagen: ' + err.message);
+          showError(_('Upload failed: {msg}', { msg: err.message }));
         }
       }
 
@@ -3989,15 +3968,15 @@
             body: JSON.stringify(Object.assign({ token: token }, collection())),
           });
           let d = {};
-          try { d = await res.json(); } catch (_) {}
-          if (!res.ok) throw new Error(d.detail || 'Fehler (' + res.status + ')');
+          try { d = await res.json(); } catch (_e) {}
+          if (!res.ok) throw new Error(d.detail || _('Error ({status})', { status: res.status }));
           report = d;
           setBusy(false);
           renderUpload();
-          showToast('Import abgeschlossen.', 'success');
+          showToast(_('Import complete.'), 'success');
         } catch (err) {
           setBusy(false);
-          showError('Import fehlgeschlagen: ' + err.message);
+          showError(_('Import failed: {msg}', { msg: err.message }));
         }
       }
 

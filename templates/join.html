@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %} - Kurs beitreten{% endblock %}
+{% block title %} - {{ _("Join course") }}{% endblock %}
 
 {% block extra_head %}
 {# Invite-Seiten zeigen den Kursnamen und sind per-Invite — nie indexieren #}
@@ -14,10 +14,10 @@
   <div class="mb-6">
     <a href="/courses/{{ course.id }}"
        class="text-sm text-blue-600 hover:underline flex items-center gap-1 mb-2">
-      ← Zurück zum Kurs
+      ← {{ _("Back to the course") }}
     </a>
     <h1 class="text-2xl font-bold text-gray-800">
-      🎓 Kurs beitreten
+      🎓 {{ _("Join course") }}
     </h1>
   </div>
 
@@ -30,14 +30,14 @@
     <div class="text-center py-8">
       <div class="text-5xl mb-4">👍</div>
       <h2 class="text-xl font-bold text-gray-800 mb-2">
-        Du bist bereits in {{ course.name }}
+        {{ _("You are already in {course}", course=course.name) }}
       </h2>
       <p class="text-gray-500 mb-6">
-        Du bist bereits als <strong>{{ current_user.role }}</strong> in diesem Kurs angemeldet.
+        {{ _("You are already enrolled in this course as {role}.", role='<strong>%s</strong>'|format(current_user.role|e))|safe }}
       </p>
       <a href="/courses/{{ course.id }}"
          class="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition text-sm font-medium">
-        Zum Kurs
+        {{ _("Go to course") }}
       </a>
     </div>
   </div>
@@ -48,17 +48,17 @@
     <div class="text-center py-8">
       <div class="text-5xl mb-4">🎉</div>
       <h2 class="text-xl font-bold text-gray-800 mb-2">
-        Willkommen in <span class="text-blue-600">{{ course.name }}</span>!
+        {{ _("Welcome to {course}!", course='<span class="text-blue-600">%s</span>'|format(course.name|e))|safe }}
       </h2>
       {% if course.short_info %}
       <p class="text-gray-500 mb-6">{{ course.short_info }}</p>
       {% endif %}
       <div class="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 mb-6 text-sm">
-        ✅ Du bist dem Kurs als <strong>{{ join_role or 'Student' }}</strong> beigetreten.
+        ✅ {{ _("You joined the course as {role}.", role='<strong>%s</strong>'|format((join_role or 'Student')|e))|safe }}
       </div>
       <a href="/courses/{{ course.id }}"
          class="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition text-sm font-medium">
-        Kursübersicht ansehen
+        {{ _("View course overview") }}
       </a>
     </div>
   </div>

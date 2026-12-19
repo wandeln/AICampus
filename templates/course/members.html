@@ -15,7 +15,7 @@
         <input
           type="text"
           id="member-search"
-          placeholder="Mitglieder filtern..."
+          placeholder="{{ _('Filter members...') }}"
           class="w-full border rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           oninput="filterMembers()"
         />
@@ -27,14 +27,14 @@
         <table class="w-full text-sm {% if member_view == 'full' %}min-w-[760px]{% elif member_view == 'tutor' %}min-w-[520px]{% endif %}">
           <thead id="member-table-header" class="bg-gray-100 text-gray-600">
             <tr>
-              <th data-sort="name" title="Klicken zum Sortieren" class="text-left px-4 py-2 font-semibold cursor-pointer select-none hover:bg-gray-200 transition">Name<span class="sort-ind text-sm"></span></th>
+              <th data-sort="name" title="{{ _('Click to sort') }}" class="text-left px-4 py-2 font-semibold cursor-pointer select-none hover:bg-gray-200 transition">{{ _("Name") }}<span class="sort-ind text-sm"></span></th>
               {% if member_view != 'student' %}
-              <th data-sort="username" title="Klicken zum Sortieren" class="text-left px-4 py-2 font-semibold cursor-pointer select-none hover:bg-gray-200 transition">Username<span class="sort-ind text-sm"></span></th>
-              <th data-sort="annotation" title="Klicken zum Sortieren" class="text-left px-4 py-2 font-semibold cursor-pointer select-none hover:bg-gray-200 transition">Gruppe<span class="sort-ind text-sm"></span></th>
+              <th data-sort="username" title="{{ _('Click to sort') }}" class="text-left px-4 py-2 font-semibold cursor-pointer select-none hover:bg-gray-200 transition">{{ _("Username") }}<span class="sort-ind text-sm"></span></th>
+              <th data-sort="annotation" title="{{ _('Click to sort') }}" class="text-left px-4 py-2 font-semibold cursor-pointer select-none hover:bg-gray-200 transition">{{ _("Group") }}<span class="sort-ind text-sm"></span></th>
               {% endif %}
-              <th data-sort="role" title="Klicken zum Sortieren" class="text-center px-4 py-2 font-semibold cursor-pointer select-none hover:bg-gray-200 transition">Rolle<span class="sort-ind text-sm"></span></th>
+              <th data-sort="role" title="{{ _('Click to sort') }}" class="text-center px-4 py-2 font-semibold cursor-pointer select-none hover:bg-gray-200 transition">{{ _("Role") }}<span class="sort-ind text-sm"></span></th>
               {% if member_view == 'full' %}
-              <th class="text-center px-4 py-2 font-semibold">Aktionen</th>
+              <th class="text-center px-4 py-2 font-semibold">{{ _("Actions") }}</th>
               {% endif %}
             </tr>
           </thead>
@@ -57,14 +57,14 @@
                   {% if member.username != 'unknown' %}
                   <a href="/u/{{ member.username }}" target="_blank"
                      class="hover:underline transition"
-                     title="Steckbrief von {{ member.name }}{% if member_view != 'student' %} ({{ member.username }}){% endif %}">{{ member.name }}</a>
+                     title="{{ _('Profile card of {name}', name=member.name) }}{% if member_view != 'student' %} ({{ member.username }}){% endif %}">{{ member.name }}</a>
                   {% else %}
                   {{ member.name }}
                   {% endif %}
                   {% if member.user_id != current_user.id and member.username != 'unknown' %}
                   <button type="button" onclick="dmStartChat({{ member.user_id }})"
                           class="text-gray-300 hover:text-blue-600 transition"
-                          title="Nachricht an {{ member.name }} senden">
+                          title="{{ _('Send message to {name}', name=member.name) }}">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
                   </button>
                   {% endif %}
@@ -80,9 +80,9 @@
                   type="text"
                   class="annotation-input w-full border rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[140px]"
                   value="{{ member.annotation or '' }}"
-                  placeholder="z.B. ÜG-1"
+                  placeholder="{{ _('e.g. ÜG-1') }}"
                   data-user-id="{{ member.user_id }}"
-                  title="Gruppe (z.B. Übungsgruppe) – wird beim Tippen automatisch gespeichert"
+                  title="{{ _('Group (e.g. tutorial group) – saved automatically while typing') }}"
                   oninput="onAnnotationInput(this)">
                 {% else %}
                 {# Read-only (Tutor): Wert per data-Attribut für die Sortierung #}
@@ -111,7 +111,7 @@
                   {% if member.role_in_course == 'PROF' %}bg-red-100 text-red-700
                   {% elif member.role_in_course == 'TUTOR' %}bg-blue-100 text-blue-700
                   {% else %}bg-green-100 text-green-700{% endif %}">
-                  {{ member.role_in_course }}{% if member.user_id == current_user.id %} (Du){% endif %}
+                  {{ member.role_in_course }}{% if member.user_id == current_user.id %} ({{ _("you") }}){% endif %}
                 </span>
                 {% endif %}
               </td>
@@ -121,7 +121,7 @@
                 <button
                   onclick="removeMember({{ course.id }}, {{ member.user_id }}, '{{ member.username }}', this)"
                   class="text-red-500 hover:text-red-700 transition text-xs font-medium px-2 py-1"
-                  title="Entfernen"
+                  title="{{ _('Remove') }}"
                 >
                   ✕
                 </button>
@@ -138,26 +138,26 @@
 
         {% if not members %}
         <div class="text-center py-8 text-gray-400">
-          <p>Noch keine Mitglieder im Kurs.</p>
+          <p>{{ _("No members in the course yet.") }}</p>
         </div>
         {% endif %}
       </div>
 
       <div class="mt-2 text-xs text-gray-400">
-        {{ members|length }} Mitglieder gesamt
+        {{ _("{n} members in total", n=members|length) }}
       </div>
 
       {% if member_view == 'full' and departures %}
       {# Ausgetretene Studis (course_departures): dürfen jederzeit wieder beitreten, Daten bleiben erhalten #}
       <details class="mt-4 text-sm">
-        <summary class="cursor-pointer text-gray-500 hover:text-gray-700">Ausgetreten ({{ departures|length }})</summary>
+        <summary class="cursor-pointer text-gray-500 hover:text-gray-700">{{ _("Left") }} ({{ departures|length }})</summary>
         <ul class="mt-2 space-y-1 text-gray-600">
           {% for d in departures %}
           <li>{{ d.name }} <span class="text-gray-400 font-mono text-xs">{{ d.username }}</span>
             <span class="text-gray-400 text-xs">· {{ d.left_at.strftime('%d.%m.%Y') }}</span></li>
           {% endfor %}
         </ul>
-        <p class="text-xs text-gray-400 mt-2">Abgaben und Punkte bleiben gespeichert; bei einem Wiederbeitritt ist alles wieder da.</p>
+        <p class="text-xs text-gray-400 mt-2">{{ _("Submissions and points remain saved; everything is restored upon rejoining.") }}</p>
       </details>
       {% endif %}
     </div>
@@ -168,14 +168,14 @@
     {% if member_view == 'full' %}
     <div>
       <div class="card bg-white border border-gray-200 rounded-xl shadow-sm p-5">
-        <h2 class="text-lg font-bold text-gray-800 mb-4">➕ Mitglieder hinzufügen</h2>
+        <h2 class="text-lg font-bold text-gray-800 mb-4">➕ {{ _("Add members") }}</h2>
 
         <!-- Suche -->
         <div class="mb-4">
           <input
             type="text"
             id="add-search"
-            placeholder="User suchen..."
+            placeholder="{{ _('Search users...') }}"
             class="w-full border rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             oninput="searchUsers()"
           />
@@ -184,19 +184,19 @@
         <!-- Suchergebnisse -->
         <div id="search-results" class="max-h-60 overflow-y-auto space-y-1 mb-4">
           <div class="text-gray-400 text-sm text-center py-4" id="search-placeholder">
-            Tippe, um User zu finden...
+            {{ _("Type to find users...") }}
           </div>
         </div>
 
         <!-- Ausgewählte User -->
         <div id="selected-users" class="mb-4 hidden">
-          <label class="text-xs font-semibold text-gray-500 block mb-1">Ausgewählt:</label>
+          <label class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Selected:") }}</label>
           <div id="selected-list" class="flex flex-wrap gap-2"></div>
         </div>
 
         <!-- Rolle wählen -->
         <div class="mb-4">
-          <label class="text-xs font-semibold text-gray-500 block mb-1">Rolle im Kurs</label>
+          <label class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Role in course") }}</label>
           <select id="add-role" class="w-full border rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 border-green-200 bg-green-50 text-green-700" onchange="colorRoleSelect(this)">
             <option value="PROF">PROF</option>
             <option value="TUTOR">TUTOR</option>
@@ -211,33 +211,33 @@
           disabled
           class="w-full bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition text-sm disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          Hinzufügen
+          {{ _("Add") }}
         </button>
 
         <!-- Hinweis -->
-        <p class="mt-3 text-xs text-gray-400">💡 Nur registrierte User können hinzugefügt werden. Neue User müssen erst in der Admin-Konsole erstellt werden.</p>
+        <p class="mt-3 text-xs text-gray-400">💡 {{ _("Only registered users can be added. New users must first be created in the admin console.") }}</p>
       </div>
 
       <!-- Selbst-Beitritt (Kurs freigeben) -->
       <div class="card bg-white border border-gray-200 rounded-xl shadow-sm p-5 mt-6">
-        <h2 class="text-lg font-bold text-gray-800 mb-1">🚪 Selbst-Beitritt</h2>
-        <p class="text-xs text-gray-400 mb-4">Freigegebene Kurse erscheinen auf der Startseite unter „Entdecken“; alle angemeldeten Nutzer können als Studierende beitreten.</p>
+        <h2 class="text-lg font-bold text-gray-800 mb-1">🚪 {{ _("Self-enrollment") }}</h2>
+        <p class="text-xs text-gray-400 mb-4">{{ _("Open courses appear on the start page under \"Discover\"; all logged-in users can join as students.") }}</p>
         <label class="flex items-center gap-2 text-sm font-medium text-gray-700 mb-3 cursor-pointer">
           <input type="checkbox" id="enroll-open" {% if enrollment.enroll_open %}checked{% endif %} class="h-4 w-4">
-          Kurs zum Beitritt freigeben
+          {{ _("Open course for enrollment") }}
         </label>
         <div class="grid grid-cols-2 gap-3 mb-3">
           <div>
-            <label for="enroll-until" class="text-xs font-semibold text-gray-500 block mb-1">Anmeldung bis (optional)</label>
+            <label for="enroll-until" class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Enrollment until (optional)") }}</label>
             <input type="date" id="enroll-until" value="{{ enrollment.enroll_until }}" class="w-full border rounded-lg px-2 py-1.5 text-sm">
           </div>
           <div>
-            <label for="enroll-max" class="text-xs font-semibold text-gray-500 block mb-1">Max. Teilnehmende (optional)</label>
-            <input type="number" min="1" id="enroll-max" value="{{ enrollment.max_participants }}" placeholder="unbegrenzt" class="w-full border rounded-lg px-2 py-1.5 text-sm">
+            <label for="enroll-max" class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Max. participants (optional)") }}</label>
+            <input type="number" min="1" id="enroll-max" value="{{ enrollment.max_participants }}" placeholder="{{ _('unlimited') }}" class="w-full border rounded-lg px-2 py-1.5 text-sm">
           </div>
         </div>
-        <p class="text-xs text-gray-400 mb-3"><span id="enroll-count">{{ enrollment.student_count }}</span> Studierende im Kurs. Einladungslinks funktionieren unabhängig von Freigabe und Höchstzahl.</p>
-        <button type="button" onclick="saveEnrollment({{ course.id }})" class="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm">Speichern</button>
+        <p class="text-xs text-gray-400 mb-3"><span id="enroll-count">{{ enrollment.student_count }}</span> {{ _("students in the course.") }} {{ _("Invite links work regardless of enrollment status and maximum number.") }}</p>
+        <button type="button" onclick="saveEnrollment({{ course.id }})" class="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm">{{ _("Save") }}</button>
       </div>
 
       <!-- ═══════════════════════════════════════════════════════ -->
@@ -245,21 +245,21 @@
       <!-- ═══════════════════════════════════════════════════════ -->
       <div class="card bg-white border border-gray-200 rounded-xl shadow-sm p-5 mt-6">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="text-lg font-bold text-gray-800">🔗 Einladungslinks</h2>
+          <h2 class="text-lg font-bold text-gray-800">🔗 {{ _("Invite links") }}</h2>
           <button
             onclick="showInviteForm()"
             class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition font-medium"
           >
-            + Erstellen
+            + {{ _("Create") }}
           </button>
         </div>
 
         <!-- Erstellen-Formular (initial versteckt) -->
         <div id="invite-form" class="hidden mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-          <h3 class="text-sm font-bold text-gray-700 mb-3">Neuer Einladungslink</h3>
+          <h3 class="text-sm font-bold text-gray-700 mb-3">{{ _("New invite link") }}</h3>
 
           <div class="mb-3">
-            <label class="text-xs font-semibold text-gray-500 block mb-1">Beitritt als</label>
+            <label class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Join as") }}</label>
             <select id="invite-role" class="w-full border rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 border-green-200 bg-green-50 text-green-700" onchange="colorRoleSelect(this)">
               <option value="PROF">PROF</option>
               <option value="TUTOR">TUTOR</option>
@@ -268,7 +268,7 @@
           </div>
 
           <div class="mb-3">
-            <label class="text-xs font-semibold text-gray-500 block mb-1">Gültigkeitsdauer (Tage)</label>
+            <label class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Validity (days)") }}</label>
             <input
               type="number"
               id="invite-expires-days"
@@ -280,11 +280,11 @@
           </div>
 
           <div class="mb-3">
-            <label class="text-xs font-semibold text-gray-500 block mb-1">Max. Nutzungen (optional)</label>
+            <label class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Max. uses (optional)") }}</label>
             <input
               type="number"
               id="invite-max-uses"
-              placeholder="Leer = unbegrenzt"
+              placeholder="{{ _('Empty = unlimited') }}"
               min="1"
               class="w-full border rounded-lg px-3 py-2 text-sm"
             />
@@ -295,13 +295,13 @@
               onclick="createInvite({{ course.id }})"
               class="flex-1 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition text-sm font-medium"
             >
-              Erstellen
+              {{ _("Create") }}
             </button>
             <button
               onclick="hideInviteForm()"
               class="px-3 py-2 border rounded-lg hover:bg-gray-50 transition text-sm"
             >
-              Abbrechen
+              {{ _("Cancel") }}
             </button>
           </div>
         </div>
@@ -309,7 +309,7 @@
         <!-- Erstellt: neuer Link -->
         <div id="new-invite-result" class="hidden mb-4 p-3 bg-green-50 rounded-lg border border-green-200">
           <div class="flex items-center justify-between mb-1">
-            <span class="text-xs font-semibold text-green-700">✅ Link erstellt</span>
+            <span class="text-xs font-semibold text-green-700">✅ {{ _("Link created") }}</span>
             <button onclick="document.getElementById('new-invite-result').classList.add('hidden')" class="text-green-500 hover:text-green-700 text-sm">✕</button>
           </div>
           <div class="flex items-center gap-2">
@@ -323,7 +323,7 @@
               onclick="copyInviteUrl()"
               class="bg-green-600 text-white px-3 py-1.5 rounded text-xs hover:bg-green-700 transition font-medium whitespace-nowrap"
             >
-              📋 Kopieren
+              📋 {{ _("Copy") }}
             </button>
           </div>
         </div>
@@ -331,13 +331,13 @@
         <!-- Einladungslinks-Liste -->
         <div id="invite-list" class="space-y-2">
           <div class="text-gray-400 text-sm text-center py-4" id="invite-placeholder">
-            Laden...
+            {{ _("Loading...") }}
           </div>
         </div>
 
         <!-- Hinweis -->
         <div class="mt-4 text-xs text-gray-400">
-          <p>🔗 Über diesen Link tritt man dem Kurs direkt mit der gewählten Rolle bei (bestehende Mitglieder werden ggf. hochgestuft, nie herabgestuft). Der Link muss vorher geteilt werden.</p>
+          <p>🔗 {{ _("Via this link, users join the course directly with the selected role (existing members are upgraded if necessary, never downgraded). The link must be shared first.") }}</p>
         </div>
       </div>
     </div>
@@ -393,7 +393,7 @@
     rows.sort((a, b) => {
       const va = memberSortValue(a, memberSortState.key);
       const vb = memberSortValue(b, memberSortState.key);
-      const c = isText ? String(va).localeCompare(String(vb), 'de') : va - vb;
+      const c = isText ? String(va).localeCompare(String(vb), uiLang) : va - vb;
       return c * mul;
     });
     rows.forEach(r => tbody.appendChild(r));
@@ -446,7 +446,7 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Rollenwechsel.', 'error');
+        showToast(data.detail || _('Error changing role.'), 'error');
         location.reload();
         return;
       }
@@ -466,15 +466,15 @@
         if (memberSortState) applyMemberSort();
       }
 
-      showToast(data.message || 'Rolle geändert.', 'success');
+      showToast(data.message || _('Role changed.'), 'success');
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
   // ─── Mitglied entfernen ───────────────────────────────────────
   async function removeMember(courseId, userId, username, btnEl) {
-    if (!confirm('Möchtest du "' + username + '" wirklich aus dem Kurs entfernen?')) return;
+    if (!confirm(_('Do you really want to remove "{name}" from the course?', { name: username }))) return;
 
     try {
       const res = await fetch('/api/courses/' + courseId + '/members/' + userId, {
@@ -484,7 +484,7 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Entfernen.', 'error');
+        showToast(data.detail || _('Error removing.'), 'error');
         return;
       }
 
@@ -494,9 +494,9 @@
       row.style.transition = 'opacity 0.3s';
       setTimeout(() => row.remove(), 300);
 
-      showToast(data.message || 'Mitglied entfernt.', 'success');
+      showToast(data.message || _('Member removed.'), 'success');
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -518,7 +518,7 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Gruppe konnte nicht gespeichert werden.', 'error');
+        showToast(data.detail || _('Group could not be saved.'), 'error');
         return;
       }
       // data-search des Rows aktualisieren (Annotation ist suchbar)
@@ -534,7 +534,7 @@
       el.classList.add('bg-green-100');
       setTimeout(() => el.classList.remove('bg-green-100'), 800);
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -560,13 +560,13 @@
         );
         const data = await res.json();
         if (!res.ok) {
-          showToast(data.detail || 'Suche fehlgeschlagen.', 'error');
+          showToast(data.detail || _('Search failed.'), 'error');
           return;
         }
         availableUsers = data.users || [];
         renderSearchResults(availableUsers);
       } catch (err) {
-        showToast('Fehler: ' + err.message, 'error');
+        showToast(_('Error: {msg}', { msg: err.message }), 'error');
       }
     }, 250);
   }
@@ -576,7 +576,7 @@
     const placeholder = document.getElementById('search-placeholder');
 
     if (!users.length) {
-      container.innerHTML = '<div class="text-gray-400 text-sm text-center py-4">Keine User gefunden.</div>';
+      container.innerHTML = '<div class="text-gray-400 text-sm text-center py-4">' + _('No users found.') + '</div>';
       return;
     }
 
@@ -651,16 +651,16 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Hinzufügen.', 'error');
+        showToast(data.detail || _('Error adding.'), 'error');
         return;
       }
 
-      showToast(data.message || 'Mitglieder hinzugefügt.', 'success');
+      showToast(data.message || _('Members added.'), 'success');
 
       // Seite neu laden, um die neuen Mitglieder anzuzeigen
       location.reload();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -677,9 +677,9 @@
       }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { showToast(data.detail || 'Fehler beim Speichern.', 'error'); return; }
+    if (!res.ok) { showToast(data.detail || _('Error saving.'), 'error'); return; }
     document.getElementById('enroll-count').textContent = data.student_count;
-    showToast(data.message || 'Gespeichert.', 'success');
+    showToast(data.message || _('Saved.'), 'success');
   }
 
   let invites = [];
@@ -711,7 +711,7 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Erstellen.', 'error');
+        showToast(data.detail || _('Error creating.'), 'error');
         return;
       }
 
@@ -722,12 +722,12 @@
       document.getElementById('new-invite-result').classList.remove('hidden');
       document.getElementById('invite-form').classList.add('hidden');
 
-      showToast(data.message || 'Einladungslink erstellt.', 'success');
+      showToast(data.message || _('Invite link created.'), 'success');
 
       // Liste aktualisieren
       loadInvites(courseId);
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -736,11 +736,11 @@
     const input = document.getElementById('new-invite-url');
     input.select();
     navigator.clipboard.writeText(input.value).then(() => {
-      showToast('Link in Zwischenablage kopiert!', 'success');
+      showToast(_('Link copied to clipboard!'), 'success');
     }).catch(() => {
       // Fallback für ältere Browser
       document.execCommand('copy');
-      showToast('Link kopiert!', 'success');
+      showToast(_('Link copied!'), 'success');
     });
   }
 
@@ -749,16 +749,16 @@
     const baseUrl = window.location.origin;
     const url = baseUrl + '/join/' + token;
     navigator.clipboard.writeText(url).then(() => {
-      showToast('Link in Zwischenablage kopiert!', 'success');
+      showToast(_('Link copied to clipboard!'), 'success');
     }).catch(() => {
       document.execCommand('copy');
-      showToast('Link kopiert!', 'success');
+      showToast(_('Link copied!'), 'success');
     });
   }
 
   // Link löschen
   async function deleteInvite(courseId, inviteId, element) {
-    if (!confirm('Möchtest du diesen Einladungslink wirklich löschen?')) return;
+    if (!confirm(_('Do you really want to delete this invite link?'))) return;
 
     try {
       const res = await fetch('/api/courses/' + courseId + '/invites/' + inviteId, {
@@ -768,7 +768,7 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Löschen.', 'error');
+        showToast(data.detail || _('Error deleting.'), 'error');
         return;
       }
 
@@ -778,9 +778,9 @@
       element.style.transform = 'translateX(20px)';
       setTimeout(() => element.remove(), 300);
 
-      showToast(data.message || 'Einladungslink gelöscht.', 'success');
+      showToast(data.message || _('Invite link deleted.'), 'success');
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -793,14 +793,14 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Laden.', 'error');
+        showToast(data.detail || _('Error loading.'), 'error');
         return;
       }
 
       invites = data;
       renderInviteList(invites);
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -810,7 +810,7 @@
     const placeholder = document.getElementById('invite-placeholder');
 
     if (!invites.length) {
-      container.innerHTML = '<div class="text-gray-400 text-sm text-center py-4">Keine Einladungslinks vorhanden.</div>';
+      container.innerHTML = '<div class="text-gray-400 text-sm text-center py-4">' + _('No invite links available.') + '</div>';
       return;
     }
 
@@ -822,21 +822,21 @@
 
       let statusBadge = '';
       if (isExpired) {
-        statusBadge = '<span class="text-red-500 text-xs">⏰ Abgelaufen</span>';
+        statusBadge = '<span class="text-red-500 text-xs">⏰ ' + _('Expired') + '</span>';
       } else if (isUsedUp) {
-        statusBadge = '<span class="text-orange-500 text-xs">🚫 Aufgebraucht</span>';
+        statusBadge = '<span class="text-orange-500 text-xs">🚫 ' + _('Used up') + '</span>';
       } else {
         const daysLeft = inv.expires_at
           ? Math.ceil((new Date(inv.expires_at) - now) / (1000 * 60 * 60 * 24))
           : '∞';
-        statusBadge = '<span class="text-green-600 text-xs">✓ Aktiv (' + daysLeft + 'd)</span>';
+        statusBadge = '<span class="text-green-600 text-xs">✓ ' + _('Active') + ' (' + daysLeft + 'd)</span>';
       }
 
       const usesText = inv.max_uses
-        ? inv.used_count + '/' + inv.max_uses + ' Nutzungen'
-        : inv.used_count + ' Nutzungen';
+        ? _('{n}/{max} uses', { n: inv.used_count, max: inv.max_uses })
+        : _('{n} uses', { n: inv.used_count });
 
-      const createdText = new Date(inv.created_at).toLocaleDateString('de-DE', {
+      const createdText = new Date(inv.created_at).toLocaleDateString(uiLang, {
         day: '2-digit', month: '2-digit', year: 'numeric'
       });
 
@@ -847,14 +847,14 @@
         '<div class="flex items-center gap-2">' +
         '<span class="font-mono text-xs text-gray-600 truncate max-w-[150px]">' + escapeHtml(inv.token) + '</span>' +
         '<span class="text-xs px-1.5 py-0.5 rounded ' + ({TUTOR: 'bg-blue-100 text-blue-700', PROF: 'bg-red-100 text-red-700'}[inv.role] || 'bg-green-100 text-green-700') + '">' +
-          ({STUDENT: 'Student', TUTOR: 'Tutor', PROF: 'Prof'}[inv.role] || 'Student') + '</span>' +
+          ({STUDENT: _('Student'), TUTOR: _('Tutor'), PROF: _('Lecturer')}[inv.role] || _('Student')) + '</span>' +
         '</div>' +
         statusBadge +
         '</div>' +
-        '<div class="text-xs text-gray-400 mb-2">Erstellt: ' + createdText + ' • ' + usesText + '</div>' +
+        '<div class="text-xs text-gray-400 mb-2">' + _('Created:') + ' ' + createdText + ' • ' + usesText + '</div>' +
         '<div class="flex gap-1">' +
-        '<button onclick="copyInviteLink(\'' + escapeHtml(inv.token) + '\')" class="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition font-medium">📋 Kopieren</button>' +
-        '<button onclick="deleteInvite(' + courseId + ', ' + inv.id + ', document.getElementById(\'invite-' + inv.id + '\'))" class="px-2 py-1 text-xs bg-red-100 text-red-700 rounded hover:bg-red-200 transition font-medium">🗑 Löschen</button>' +
+        '<button onclick="copyInviteLink(\'' + escapeHtml(inv.token) + '\')" class="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200 transition font-medium">📋 ' + _('Copy') + '</button>' +
+        '<button onclick="deleteInvite(' + courseId + ', ' + inv.id + ', document.getElementById(\'invite-' + inv.id + '\'))" class="px-2 py-1 text-xs bg-red-100 text-red-700 rounded hover:bg-red-200 transition font-medium">🗑 ' + _('Delete') + '</button>' +
         '</div>' +
         '</div>';
     }).join('');

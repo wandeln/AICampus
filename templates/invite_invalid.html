@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %} - Link ungültig{% endblock %}
+{% block title %} - {{ _("Invalid link") }}{% endblock %}
 
 {% block extra_head %}
 <meta name="robots" content="noindex, nofollow">
@@ -9,9 +9,9 @@
 {% block content %}
 <div class="min-h-[60vh] flex items-center justify-center">
   <div class="card w-full max-w-md text-center">
-    <h1 class="text-xl font-bold text-gray-800 mb-2">Link nicht mehr gültig</h1>
-    <p class="text-gray-600 mb-4">Dieser Einladungslink wurde deaktiviert oder erneuert. Bitte frag die vortragende Person nach dem aktuellen Link.</p>
-    <a href="/login" class="text-blue-600 hover:underline">Zu AICampus</a>
+    <h1 class="text-xl font-bold text-gray-800 mb-2">{{ _("Link no longer valid") }}</h1>
+    <p class="text-gray-600 mb-4">{{ _("This invite link has been deactivated or renewed. Please ask the presenter for the current link.") }}</p>
+    <a href="/login" class="text-blue-600 hover:underline">{{ _("Go to AICampus") }}</a>
   </div>
 </div>
 {% endblock %}

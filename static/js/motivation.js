@@ -11,29 +11,29 @@
 (function () {
   const MESSAGES = {
     below50: [
-      "Nächstes Mal klappt's besser! 💪",
-      "Es ist noch kein Meister vom Himmel gefallen",
-      "Übung macht den Meister! ✨",
-      "Gib nicht auf – du schaffst das!",
-      "Mit jedem Versuch kommst du einen Schritt weiter! 🚀",
-      "Mach weiter so – der Lernaufwand zahlt sich aus!",
+      _("You'll do better next time! 💪"),
+      _("Practice makes perfect — nobody starts as a master"),
+      _("Practice makes perfect! ✨"),
+      _("Don't give up – you can do it!"),
+      _("Every attempt takes you a step further! 🚀"),
+      _("Keep going – the effort pays off!"),
     ],
     "50to70": [
-      "Yeah, geschafft! Aber da geht noch was! 🎯",
-      "Puh, immerhin bestanden! 🙌",
-      "Guter Anfang – mit Übung wird's perfekt!",
-      "Bestanden! Noch ein bisschen und du bist top! ⭐",
-      "Solides Ergebnis – du bist auf dem richtigen Weg! 📈",
+      _("Yeah, done! But there's room for more! 🎯"),
+      _("Phew, at least you passed! 🙌"),
+      _("Good start – with practice it'll be perfect!"),
+      _("Passed! A little more and you're at the top! ⭐"),
+      _("Solid result – you're on the right track! 📈"),
     ],
-    "70to80": ["Gratulation! Bronze verdient!", "Gut gemacht! Bronze gewonnen!", "Super Leistung – Bronze gesichert!"],
-    "80to90": ["Super! Silber verdient!", "Ausgezeichnet! Du bist ein Profi!", "Bravo! Silberne Leistung!"],
-    "90to99": ["Grandios! Gold verdient!", "Herausragend! Du rockst das!", "Fantastisch! Goldene Leistung!", "Außergewöhnlich! Fast perfekt!"],
+    "70to80": [_("Congratulations! Bronze earned!"), _("Well done! Bronze won!"), _("Great job – bronze secured!")],
+    "80to90": [_("Super! Silver earned!"), _("Excellent! You're a pro!"), _("Bravo! A silver performance!")],
+    "90to99": [_("Brilliant! Gold earned!"), _("Outstanding! You rock!"), _("Fantastic! A golden performance!"), _("Exceptional! Almost perfect!")],
     "100": [
-      "Absolute Perfektion! 💎 Meisterhaft!",
-      "Platin! Du bist unschlagbar! 💎",
-      "Perfekt! Ein wahrer Meister! 💎",
-      "Volltreffer! Legendäre Leistung! 💎",
-      "100% – Du hast es dominiert! 💎",
+      _("Absolute perfection! 💎 Masterful!"),
+      _("Platinum! You're unbeatable! 💎"),
+      _("Perfect! A true master! 💎"),
+      _("Bull's-eye! Legendary performance! 💎"),
+      _("100% – You dominated it! 💎"),
     ],
   };
 
@@ -84,8 +84,8 @@
       q(".badge-tier-wrap").innerHTML = "";
     } else if (!o.maxPoints) {  // 0-Punkte-Aufgabe (z. B. Warmup): Prozent sinnlos
       q(".badge-emoji").textContent = "✅";
-      q(".badge-message").textContent = "Aufgabe eingereicht!";
-      q(".badge-sub").textContent = "Diese Aufgabe gibt keine Punkte.";
+      q(".badge-message").textContent = _("Task submitted!");
+      q(".badge-sub").textContent = _("This task gives no points.");
       q(".badge-tier-wrap").innerHTML = "";
     } else {
       const pct = (o.points / o.maxPoints) * 100;
@@ -93,7 +93,7 @@
       q(".badge-emoji").textContent = t.emoji;
       q(".badge-message").textContent = pick(t.key);
       const name = t.badge ? t.badge.slice(6, 7).toUpperCase() + t.badge.slice(7) : "";
-      q(".badge-sub").textContent = `${o.points} / ${o.maxPoints} Punkte · ${Math.round(pct)} %` + (name ? ` · ${name} Badge` : "");
+      q(".badge-sub").textContent = _("{n} / {m} points", { n: o.points, m: o.maxPoints }) + ` · ${Math.round(pct)} %` + (name ? " · " + _("{name} badge", { name }) : "");
       q(".badge-tier-wrap").innerHTML = t.badge
         ? `<span class="badge-tier ${t.badge}">${t.emoji} ${name.toUpperCase()}</span>` : "";
       if (t.badge && o.animate !== false) animate(t.animation);
@@ -116,14 +116,14 @@
       }
       (acts.querySelector(".badge-action-primary") || acts.firstChild)?.focus({ preventScroll: true });
     };
-    const main = o.actions || [{ label: "Schließen", primary: true }];
+    const main = o.actions || [{ label: _("Close"), primary: true }];
     const summary = () => {
       modal.classList.remove("badge-fb-view");
       setActions(o.feedback ? [{ label: "📋 Feedback", keep: true, onClick: details }, ...main] : main);
     };
     const details = () => {
       modal.classList.add("badge-fb-view");
-      setActions([{ label: "← Zurück", keep: true, onClick: summary }, { label: "Schließen", primary: true }]);
+      setActions([{ label: "← " + _("Back"), keep: true, onClick: summary }, { label: _("Close"), primary: true }]);
     };
     summary();
     // Emoji-Animation bei jedem Öffnen neu abspielen

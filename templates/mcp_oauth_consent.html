@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %} - MCP-Zugriff bestätigen{% endblock %}
+{% block title %} - {{ _("Confirm MCP access") }}{% endblock %}
 
 {% block extra_head %}
 {# Kein Indexierungswert (kein öffentlicher Content) — doppelt mit robots.txt #}
@@ -16,7 +16,7 @@
         <h1 class="text-2xl font-bold text-gray-800 flex items-center justify-center gap-2">
           <img src="{{ asset('aicampus_icon.png') }}" alt="" class="h-9 w-9 rounded-md"> AICampus
         </h1>
-        <p class="text-gray-500 mt-1">MCP-Zugriff bestätigen</p>
+        <p class="text-gray-500 mt-1">{{ _("Confirm MCP access") }}</p>
       </div>
 
       {% if error %}
@@ -31,50 +31,45 @@
         <input type="hidden" name="session" value="{{ code }}">
 
         <p class="text-sm text-gray-700">
-          <strong>{{ client_name or "Dieses MCP-Tool" }}</strong> möchte über das
-          Model Context Protocol (MCP) auf deine AICampus-Kursinhalte zugreifen —
-          Skripte, Folien und Übungsaufgaben, jeweils mit deiner Kursrolle.
-          Personenbezogene Studierendendaten (Einreichungen, Punkte, Feedback,
-          Mitgliederlisten) sind über MCP nicht erreichbar.
+          <strong>{{ client_name or _("This MCP tool") }}</strong> {{ _("wants to access your AICampus course content via the Model Context Protocol (MCP) — lecture notes, slides and exercises, each with your course role. Personal student data (submissions, points, feedback, member lists) is not accessible via MCP.") }}
         </p>
 
         <p class="block text-sm font-medium text-gray-600 mt-5 mb-2">
-          Zugriff von {{ client_name or "dem Tool" }} pro Kurs
+          {{ _("Access of {client} per course", client=client_name or _("the tool")) }}
         </p>
         <div class="space-y-2 max-h-60 overflow-y-auto border border-gray-200 rounded-lg p-3">
           {% for c in courses %}
           <label class="flex items-center justify-between gap-3 text-sm text-gray-700">
             <span class="min-w-0">{{ c.name }}{% if c.short_info %} <span class="text-gray-400 text-xs">({{ c.short_info }})</span>{% endif %}</span>
             <select name="access_{{ c.id }}" class="shrink-0 border border-gray-300 rounded-lg px-2 py-1 text-sm">
-              <option value="none">Kein Zugriff</option>
-              <option value="read" selected>Lesezugriff</option>
-              {% if c.role_in_course in ("PROF", "TUTOR") %}<option value="write">Schreibzugriff</option>{% endif %}
+              <option value="none">{{ _("No access") }}</option>
+              <option value="read" selected>{{ _("Read access") }}</option>
+              {% if c.role_in_course in ("PROF", "TUTOR") %}<option value="write">{{ _("Write access") }}</option>{% endif %}
             </select>
           </label>
           {% else %}
-          <p class="text-sm text-gray-400">Du bist aktuell Mitglied in keinem Kurs.</p>
+          <p class="text-sm text-gray-400">{{ _("You are currently not a member of any course.") }}</p>
           {% endfor %}
         </div>
         <p class="text-xs text-gray-500 mt-2">
-          Schreibzugriff (Inhalte bearbeiten, Applets generieren) gibt es nur in Kursen,
-          in denen du Tutor:in oder Professor:in bist.
+          {{ _("Write access (edit content, generate applets) is only available in courses where you are a tutor or professor.") }}
         </p>
 
         <div class="flex gap-3 mt-6">
           <button type="submit" formaction="/mcp/oauth/deny"
                   class="flex-1 border border-gray-300 text-gray-700 py-2 rounded-lg hover:bg-gray-100 transition font-medium">
-            Ablehnen
+            {{ _("Deny") }}
           </button>
           <button type="submit"
                   class="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition font-medium">
-            Zulassen
+            {{ _("Allow") }}
           </button>
         </div>
       </form>
       {% endif %}
 
       <div class="mt-6 pt-4 border-t border-gray-200 text-center text-sm text-gray-500">
-        <p>Zugriffe kannst du später unter Einstellungen → MCP anpassen oder trennen.</p>
+        <p>{{ _("You can adjust or revoke access later under Settings → MCP.") }}</p>
       </div>
     </div>
 

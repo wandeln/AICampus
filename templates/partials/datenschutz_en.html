@@ -1,0 +1,260 @@
+<div class="max-w-3xl mx-auto px-4 py-8">
+
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold text-gray-800 flex items-center gap-3">
+      <img src="{{ asset('aicampus_icon.png') }}" alt="" class="h-10 w-10 rounded-lg">
+      Privacy Policy
+    </h1>
+    <p class="text-gray-500 text-sm mt-2">Last updated: 09.12.2026 &middot; AICampus &mdash; AI platform for STEM teaching</p>
+    <p class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 mt-4">
+      This English version is a convenience translation. Only the German version of this privacy
+      policy is legally binding.
+    </p>
+  </header>
+
+  <div class="bg-white border border-gray-200 rounded-xl shadow-sm divide-y divide-gray-100">
+
+    <!-- ─── 1. Controller ───────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">1. Controller</h2>
+      <p class="{{ p }}">
+        The controller responsible for the processing of personal data on this platform is the
+        Rheinische Friedrich-Wilhelms-Universität Bonn (University of Bonn). Responsible department and contact:
+      </p>
+      <p class="{{ p }} mt-2">
+        AICampus &middot; Institute of Computer Science II, University of Bonn<br>
+        Contact: <a class="{{ a }}" href="mailto:wandeln@cs.uni-bonn.de">wandeln@cs.uni-bonn.de</a>
+      </p>
+      <p class="{{ p }} mt-2">
+        Data protection officer of the University of Bonn:
+        <a class="{{ a }}" href="mailto:datenschutz@uni-bonn.de">datenschutz@uni-bonn.de</a>
+      </p>
+    </section>
+
+    <!-- ─── 2. Principles ───────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">2. Principles</h2>
+      <p class="{{ p }}">
+        AICampus processes personal data exclusively on its own servers at the
+        University of Bonn. <strong>No</strong> data is transferred to cloud services, AI model vendors,
+        advertising networks or external tracking services. All libraries used
+        (including HTMX, Tailwind, KaTeX, Chart.js, Mermaid) are served from our own servers.
+        The only exceptions are optional features that you activate yourself
+        (Section 8).
+      </p>
+    </section>
+
+    <!-- ─── 3. Registration & login ─────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">3. Registration and login</h2>
+      <p class="{{ p }}">
+        You log in with an AICampus account, your computer science account (LDAP) or your
+        university ID (Shibboleth). The following is stored:
+      </p>
+      <ul class="{{ ul }}">
+        <li>Username, first and last name, email address</li>
+        <li>for AICampus accounts: the password, exclusively as an irreversible, salted hash</li>
+        <li>for logins via LDAP or university ID: the technical identifier of the account and the
+            information transmitted by the identity provider (name, email, university ID and, where
+            applicable, status such as “student” or “employee”)</li>
+        <li>Role and course memberships, including course role</li>
+        <li>optional: profile picture and profile description</li>
+      </ul>
+      <p class="{{ p }} mt-2">
+        Legal basis: Art. 6(1)(e) GDPR in conjunction with § 3 of the Higher Education Act of North
+        Rhine-Westphalia (Hochschulgesetz NRW; provision of teaching).
+      </p>
+    </section>
+
+    <!-- ─── 4. Course participation ─────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">4. Participation in courses</h2>
+      <p class="{{ p }}">
+        When you use courses, the data required for teaching is processed, in particular:
+        submitted solutions and drafts, grading and feedback, forum posts, questions and notes on
+        the lecture notes, direct messages, hints used, code in programming environments and
+        uploaded files. Legal basis: Art. 6(1)(e) GDPR in conjunction with § 3 Hochschulgesetz NRW.
+      </p>
+      <p class="{{ p }} mt-2">
+        Submissions and grades can be accessed by the lecturers and tutors of the respective
+        course as well as by platform admins &mdash; also after the course has ended, for queries and
+        examination matters. The contents of direct messages are visible only to the participants.
+      </p>
+      <p class="{{ p }} mt-2">
+        <strong>AI gradings</strong> of submissions are suggestions. Tutors can review and correct
+        them, and you can have any AI grading reviewed by the tutors of your course. Exercise points
+        may count towards exam admission; admission is decided by the teaching staff, and borderline
+        cases are reviewed manually. No decision based solely on automated processing within the
+        meaning of Art. 22 GDPR takes place.
+      </p>
+    </section>
+
+    <!-- ─── 5. Usage tracking ───────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">5. Usage statistics</h2>
+      <p class="{{ p }}">
+        For quality assurance and the further development of teaching, the platform logs on the
+        server side which pages are opened by which account:
+      </p>
+      <ul class="{{ ul }}">
+        <li>your user ID (no IP address, no browser, no device)</li>
+        <li>the page visited or the open course module</li>
+        <li>a timestamp</li>
+      </ul>
+      <p class="{{ p }} mt-2">
+        If you use the conversion of handwritten formulas into LaTeX, additional metadata is
+        logged (course, task, time, type of input, success, duration, image size).
+        <strong>The image itself and the recognized text are not stored.</strong>
+      </p>
+      <p class="{{ p }} mt-2">
+        Lecturers only see aggregated figures for their course; individual personal data is
+        accessible only to platform admins. The entries are automatically deleted after
+        <strong>24 months</strong> (comparison with the previous year's cohort).
+        Legal basis: Art. 6(1)(e) GDPR in conjunction with §§ 3, 7 Hochschulgesetz NRW
+        (teaching, quality assurance).
+      </p>
+    </section>
+
+    <!-- ─── 6. Accompanying research ────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">6. Accompanying research (learning analytics)</h2>
+      <p class="{{ p }}">
+        Data is used for scientific research accompanying teaching only if you have given
+        <strong>separate and voluntary consent</strong> (Art. 6(1)(a) GDPR). The analysis is
+        carried out within the university using pseudonymized data; publications contain only
+        anonymized results. You can withdraw your consent at any time; declining has no
+        disadvantages whatsoever in the course.
+      </p>
+    </section>
+
+    <!-- ─── 7. AI features (LLM) ────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">7. AI features (LLM)</h2>
+      <p class="{{ p }}">
+        The platform's AI features (feedback on submissions, questions about the lecture notes,
+        handwriting recognition, generation of learning materials) run on AI models operated on
+        servers of the University of Bonn. Freely available open-weight models (e.g. Qwen) are used,
+        running locally; there is <strong>no transfer to cloud services or to the model vendors</strong>.
+        Depending on the feature, task descriptions, your submitted solutions or uploaded images
+        are processed. A technical log of the requests is accessible only to platform admins and
+        is deleted after 7 days.
+      </p>
+    </section>
+
+    <!-- ─── 8. Optional features ────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">8. Optional features</h2>
+      <p class="{{ p }}">
+        The following features are voluntary, are only activated at your request and can be
+        deactivated again at any time (Art. 6(1)(a) GDPR):
+      </p>
+      <ul class="{{ ul }}">
+        <li><strong>Push notifications:</strong> Delivery is handled by the push service of your
+            browser vendor (e.g. Google, Mozilla, Apple). The content is end-to-end encrypted;
+            the service only sees the time and the recipient address.</li>
+        <li><strong>Connecting your own AI assistant (MCP):</strong> If you connect an external
+            AI assistant to AICampus, its provider receives the course content retrieved and your
+            current page context &mdash; possibly also outside the EU. Data of other users is not
+            transmitted. You can revoke the connection at any time in the settings.</li>
+        <li><strong>Calendar subscription:</strong> a personal, secret link to the course events.</li>
+      </ul>
+      <p class="{{ p }} mt-2">
+        In-app notifications (e.g. new forum posts or feedback) are part of course operations
+        (Section 4).
+      </p>
+    </section>
+
+    <!-- ─── 9. Session & browser storage ────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">9. Session and browser storage</h2>
+      <p class="{{ p }}">
+        For login, the platform sets its own session cookie (<code class="text-xs bg-gray-100 rounded px-1">access_token</code>,
+        valid for 8&nbsp;hours, HttpOnly, Secure, SameSite=Lax). It is technically necessary
+        and therefore does not require consent. Purely functional display preferences
+        (e.g. panel sizes, selected tabs, whiteboard content during a presentation)
+        are stored locally in your browser and are not used for tracking.
+        <strong>No third-party cookies</strong> are used.
+      </p>
+    </section>
+
+    <!-- ─── 10. Server logs ─────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">10. Server logs (technical)</h2>
+      <p class="{{ p }}">
+        For operational and security purposes (troubleshooting, abuse prevention), technical
+        server logs are kept (including IP address, timestamp, requested page). These are
+        automatically deleted after <strong>14 days</strong>.
+        Legal basis: Art. 6(1)(e) in conjunction with Art. 32 GDPR.
+      </p>
+    </section>
+
+    <!-- ─── 11. Retention ───────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">11. Retention period</h2>
+      <ul class="{{ ul }}">
+        <li>Account, submissions, feedback and posts: until your account is deleted. After a course
+            ends, it remains archived so that you can still access your materials and submissions
+            later. You can delete your account yourself at any time in the settings.</li>
+        <li>Usage statistics (Section 5): 24 months</li>
+        <li>AI request log (Section 7): 7 days</li>
+        <li>Server logs with IP addresses (Section 10): 14 days</li>
+        <li>Deleted course content (trash): permanently deleted after 90 days</li>
+        <li>Encrypted backups: rotating, at most approx. 5 weeks</li>
+      </ul>
+    </section>
+
+    <!-- ─── 12. Your rights ─────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">12. Your rights</h2>
+      <p class="{{ p }}">
+        You have the following rights vis-à-vis the controller:
+      </p>
+      <ul class="{{ ul }}">
+        <li>Right of access to the personal data concerning you (Art. 15 GDPR)</li>
+        <li>Right to rectification of inaccurate data (Art. 16 GDPR)</li>
+        <li>Right to erasure (Art. 17 GDPR)</li>
+        <li>Right to restriction of processing (Art. 18 GDPR)</li>
+        <li>Right to data portability (Art. 20 GDPR)</li>
+        <li>Right to object to processing (Art. 21 GDPR)</li>
+        <li>Right to withdraw consent with effect for the future (Art. 7(3) GDPR)</li>
+      </ul>
+      <p class="{{ p }} mt-2">
+        To exercise your rights, an informal message to
+        <a class="{{ a }}" href="mailto:wandeln@cs.uni-bonn.de">wandeln@cs.uni-bonn.de</a>
+        or to the data protection officer
+        (<a class="{{ a }}" href="mailto:datenschutz@uni-bonn.de">datenschutz@uni-bonn.de</a>) is sufficient.
+      </p>
+      <p class="{{ p }} mt-2">
+        You also have the right to lodge a complaint with the competent supervisory
+        authority (Art. 77 GDPR):<br>
+        Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen
+        (State Commissioner for Data Protection and Freedom of Information of North Rhine-Westphalia),<br>
+        Kavalleriestraße 2&ndash;4, 40213 Düsseldorf, Germany &mdash;
+        <a class="{{ a }}" href="https://www.ldi.nrw">www.ldi.nrw</a>
+      </p>
+    </section>
+
+    <!-- ─── 13. Data security ───────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">13. Data security</h2>
+      <ul class="{{ ul }}">
+        <li>Encrypted transmission via TLS (HTTPS)</li>
+        <li>Passwords only as irreversible, salted hashes; limit on failed login attempts</li>
+        <li>Role-based access: lecturers only see data from their own courses</li>
+        <li>Student code runs in isolated containers</li>
+        <li>Encrypted, regularly verified backups</li>
+        <li>Data processing exclusively on our own servers (exceptions only for optional features, Section 8)</li>
+      </ul>
+    </section>
+
+    <!-- ─── 14. Changes ─────────────────────────────────────────── -->
+    <section class="px-6 py-5">
+      <h2 class="{{ h }}">14. Changes to this policy</h2>
+      <p class="{{ p }}">
+        This privacy policy may be updated in the event of changes to the platform or the legal
+        situation. The German version published here is always authoritative.
+      </p>
+    </section>
+
+  </div>
+</div>

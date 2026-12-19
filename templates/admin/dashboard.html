@@ -4,7 +4,7 @@
 {% block content %}
 <div class="max-w-6xl mx-auto">
 
-  <h1 class="text-2xl font-bold text-gray-900 mb-6">Admin-Konsole</h1>
+  <h1 class="text-2xl font-bold text-gray-900 mb-6">{{ _('Admin console') }}</h1>
 
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
@@ -13,29 +13,29 @@
       {# Warnungen: Rahmen + Zähler, sobald services/admin_warnings.py etwas meldet #}
       {% set has_critical = admin_warnings | selectattr("level", "equalto", "critical") | list | length > 0 %}
       <button onclick="showSection('warnings')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition {% if has_critical %}ring-2 ring-red-500{% elif admin_warnings %}ring-2 ring-amber-400{% endif %}" data-section="warnings">
-        ⚠️ Warnungen
+        ⚠️ {{ _('Warnings') }}
         {% if admin_warnings %}<span class="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold text-white {{ 'bg-red-600' if has_critical else 'bg-amber-500' }}">{{ admin_warnings | length }}</span>{% endif %}
       </button>
       <button onclick="showSection('analytics')" class="admin-nav w-full text-left px-4 py-3 rounded-lg bg-blue-50 text-blue-700 font-medium hover:bg-blue-100 transition" data-section="analytics">
         📊 Analytics
       </button>
       <button onclick="showSection('courses')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="courses">
-        📋 Kurse verwalten
+        📋 {{ _('Manage courses') }}
       </button>
       <button onclick="showSection('users')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="users">
-        👥 User verwalten
+        👥 {{ _('Manage users') }}
       </button>
       <button onclick="showSection('ldap')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="ldap">
-        🔐 LDAP-Einrichtung
+        🔐 {{ _('LDAP setup') }}
       </button>
       <button onclick="showSection('oidc')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="oidc">
-        🎓 OIDC-Einrichtung (Shibboleth)
+        🎓 {{ _('OIDC setup (Shibboleth)') }}
       </button>
       <button onclick="showSection('llm')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="llm">
-        🤖 LLM-Konfiguration
+        🤖 {{ _('LLM configuration') }}
       </button>
       <button onclick="showSection('llm-debug')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="llm-debug">
-        🐛 LLM-Debug-Log
+        🐛 {{ _('LLM debug log') }}
       </button>
       <button onclick="showSection('compute')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-section="compute">
         💻 Compute / Workspace
@@ -47,24 +47,24 @@
 
       <!-- ═══ WARNUNGEN ═══ -->
       <div id="section-warnings" class="admin-section hidden">
-        <h2 class="text-xl font-semibold text-gray-800 mb-4">Warnungen</h2>
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">{{ _('Warnings') }}</h2>
         {% for w in admin_warnings %}
         <div class="mb-3 px-4 py-3 rounded-lg border {{ 'bg-red-50 border-red-300' if w.level == 'critical' else 'bg-amber-50 border-amber-300' }}">
           <div class="font-semibold {{ 'text-red-800' if w.level == 'critical' else 'text-amber-800' }}">{{ '🔴' if w.level == 'critical' else '🟠' }} {{ w.title }}</div>
           <div class="text-sm text-gray-700 mt-1">{{ w.detail }}</div>
         </div>
         {% else %}
-        <div class="px-4 py-3 rounded-lg border bg-green-50 border-green-300 text-green-800">✅ Keine Warnungen.</div>
+        <div class="px-4 py-3 rounded-lg border bg-green-50 border-green-300 text-green-800">✅ {{ _('No warnings.') }}</div>
         {% endfor %}
-        <p class="text-xs text-gray-500 mt-4">Geprüft bei jedem Laden dieser Seite: Alter des letzten erfolgreichen Backups, freier Speicherplatz, Papierkorb-Bereinigung, sicherheitsrelevante Konfiguration.</p>
+        <p class="text-xs text-gray-500 mt-4">{{ _('Checked each time this page is loaded: age of the last successful backup, free disk space, trash cleanup, security-relevant configuration.') }}</p>
       </div>
 
       <!-- ═══ KURSE ═══ -->
       <div id="section-courses" class="admin-section hidden">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="text-xl font-semibold text-gray-800">Kurse</h2>
+          <h2 class="text-xl font-semibold text-gray-800">{{ _('Courses') }}</h2>
           <button onclick="showCreateCourseModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition">
-            + Neuer Kurs
+            + {{ _('New course') }}
           </button>
         </div>
 
@@ -74,7 +74,7 @@
             <div>
               {% if course.deleted %}
               <span class="font-semibold text-gray-400">{{ course.name }}
-                <span class="text-xs font-normal">(im Papierkorb)</span></span>
+                <span class="text-xs font-normal">{{ _('(in trash)') }}</span></span>
               {% elif course.is_member %}
               <a href="/courses/{{ course.id }}" class="font-semibold text-blue-600 hover:underline">{{ course.name }}</a>
               {% else %}
@@ -87,7 +87,7 @@
             <div class="flex items-center gap-3">
               {% if course.deleted %}
               <button onclick="restoreCourse({{ course.id }})"
-                      class="text-green-600 hover:text-green-800 text-sm transition" title="Kurs wiederherstellen">
+                      class="text-green-600 hover:text-green-800 text-sm transition" title="{{ _('Restore course') }}">
                 ♻️
               </button>
               {% else %}
@@ -95,11 +95,11 @@
                       data-course-id="{{ course.id }}"
                       data-course-name="{{ course.name | e }}"
                        data-course-short-info="{{ course.short_info | e }}"
-                      class="text-gray-400 hover:text-blue-600 text-sm transition" title="Kurs duplizieren">
+                      class="text-gray-400 hover:text-blue-600 text-sm transition" title="{{ _('Duplicate course') }}">
                 {{ copy_icon('h-4 w-4') }}
               </button>
               <button onclick="deleteCourse({{ course.id }}, '{{ course.name }}')"
-                      class="text-gray-400 hover:text-red-600 text-sm transition" title="Kurs in den Papierkorb legen">
+                      class="text-gray-400 hover:text-red-600 text-sm transition" title="{{ _('Move course to trash') }}">
                 {{ trash_icon('h-4 w-4') }}
               </button>
               {% endif %}
@@ -107,7 +107,7 @@
           </div>
           {% else %}
           <div class="text-center py-8 text-gray-400">
-            Noch keine Kurse erstellt. Klicke auf "+ Neuer Kurs".
+            {{ _('No courses created yet. Click "+ New course".') }}
           </div>
           {% endfor %}
         </div>
@@ -118,7 +118,7 @@
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-xl font-semibold text-gray-800">User</h2>
           <button onclick="showCreateUserModal()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition">
-            + Neuer User
+            + {{ _('New user') }}
           </button>
         </div>
 
@@ -129,21 +129,21 @@
                 <th class="text-left py-2 px-4 text-sm font-semibold">Name</th>
                 <th class="text-left py-2 px-4 text-sm font-semibold">Username</th>
                 <th class="text-left py-2 px-4 text-sm font-semibold">Email</th>
-                <th class="text-center py-2 px-4 text-sm font-semibold">Rolle</th>
-                <th class="text-center py-2 px-4 text-sm font-semibold">Aktionen</th>
+                <th class="text-center py-2 px-4 text-sm font-semibold">{{ _('Role') }}</th>
+                <th class="text-center py-2 px-4 text-sm font-semibold">{{ _('Actions') }}</th>
               </tr>
             </thead>
             <tbody>
               {% for user in all_users %}
               <tr class="hover:bg-gray-50 border-t {% if user.deleted %}opacity-60{% endif %}">
                 <td class="py-2 px-4 text-sm {% if user.deleted %}text-gray-400{% endif %}">
-                  {% if user.deleted %}{{ user.name }} <span class="text-xs font-normal">(im Papierkorb)</span>{% else %}{{ user.name }}{% endif %}
+                  {% if user.deleted %}{{ user.name }} <span class="text-xs font-normal">{{ _('(in trash)') }}</span>{% else %}{{ user.name }}{% endif %}
                 </td>
                 <td class="py-2 px-4 text-sm font-mono {% if user.deleted %}text-gray-400{% endif %}">{{ user.username }}</td>
                 <td class="py-2 px-4 text-sm text-gray-500">{{ user.email or '—' }}</td>
                 <td class="py-2 px-4 text-center">
                   {% if user.deleted %}
-                  <span class="inline-block px-2 py-1 rounded text-xs font-semibold bg-gray-100 text-gray-500">gelöscht</span>
+                  <span class="inline-block px-2 py-1 rounded text-xs font-semibold bg-gray-100 text-gray-500">{{ _('deleted') }}</span>
                   {% elif user.id != current_user.id %}
                   <select
                     class="role-select border rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500
@@ -158,21 +158,21 @@
                   {% else %}
                   <span class="inline-block px-2 py-1 rounded text-xs font-semibold
                     {% if user.role.lower() == 'admin' %}bg-red-100 text-red-700{% elif user.role.lower() == 'staff' %}bg-orange-100 text-orange-700{% else %}bg-gray-100 text-gray-700{% endif %}">
-                    {{ user.role }} (du)
+                    {{ user.role }} {{ _("(you)") }}
                   </span>
                   {% endif %}
                 </td>
                 <td class="py-2 px-4 text-center">
                   {% if user.deleted %}
                   <button onclick="restoreUser({{ user.id }})"
-                          title="User wiederherstellen"
+                          title="{{ _('Restore user') }}"
                           class="text-green-600 hover:text-green-800 text-sm">♻️</button>
                   {% else %}
                   <button onclick="editUser({{ user.id }}, '{{ user.username }}', '{{ user.name }}', '{{ user.email }}', '{{ user.role }}')"
                           class="text-blue-600 hover:text-blue-800 text-sm mr-2">✏️</button>
                   {% if user.id != current_user.id %}
                   <button onclick="deleteUser({{ user.id }}, '{{ user.username }}')"
-                          class="text-gray-400 hover:text-red-600 text-sm" title="Nutzer löschen">{{ trash_icon('h-4 w-4') }}</button>
+                          class="text-gray-400 hover:text-red-600 text-sm" title="{{ _('Delete user') }}">{{ trash_icon('h-4 w-4') }}</button>
                   {% endif %}
                   {% endif %}
                 </td>
@@ -186,57 +186,57 @@
       <!-- ═══ ANALYTICS (Default-Sektion) ═══ -->
       <div id="section-analytics" class="admin-section">
         <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
-          <h2 class="text-xl font-semibold text-gray-800">Nutzungs-Analytics</h2>
+          <h2 class="text-xl font-semibold text-gray-800">{{ _('Usage analytics') }}</h2>
           <select id="analytics-days" onchange="loadAnalytics()" class="border rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option value="7">Letzte 7 Tage</option>
-            <option value="14" selected>Letzte 14 Tage</option>
-            <option value="30">Letzte 30 Tage</option>
-            <option value="90">Letzte 90 Tage</option>
+            <option value="7">{{ _("Last {n} days", n=7) }}</option>
+            <option value="14" selected>{{ _("Last {n} days", n=14) }}</option>
+            <option value="30">{{ _("Last {n} days", n=30) }}</option>
+            <option value="90">{{ _("Last {n} days", n=90) }}</option>
           </select>
         </div>
 
         <div class="flex items-start gap-2 text-xs text-gray-500 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 mb-4">
-          🔒 In-house-Tracking: Alle Daten bleiben in der lokalen Datenbank (keine externen Dienste).
-          Gespeichert werden nur User-ID, Seite, Kurs und Zeitstempel — keine IP-Adressen oder User-Agents.
+          🔒 {{ _("In-house tracking: all data stays in the local database (no external services).") }}
+          {{ _("Only user ID, page, course and timestamp are stored — no IP addresses or user agents.") }}
         </div>
 
         <!-- KPIs -->
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
           <div class="card p-4 text-center">
             <div id="kpi-dau-today" class="text-2xl font-bold text-gray-900">–</div>
-            <div class="text-xs text-gray-500 mt-1">Aktive heute (DAU)</div>
+            <div class="text-xs text-gray-500 mt-1">{{ _('Active today (DAU)') }}</div>
           </div>
           <div class="card p-4 text-center">
             <div id="kpi-dau-avg" class="text-2xl font-bold text-gray-900">–</div>
-            <div class="text-xs text-gray-500 mt-1">Ø DAU (Fenster)</div>
+            <div class="text-xs text-gray-500 mt-1">{{ _('Ø DAU (window)') }}</div>
           </div>
           <div class="card p-4 text-center">
             <div id="kpi-mau" class="text-2xl font-bold text-gray-900">–</div>
-            <div class="text-xs text-gray-500 mt-1">MAU (30 Tage)</div>
+            <div class="text-xs text-gray-500 mt-1">{{ _('MAU (30 days)') }}</div>
           </div>
           <div class="card p-4 text-center">
             <div id="kpi-active-7" class="text-2xl font-bold text-gray-900">–</div>
-            <div class="text-xs text-gray-500 mt-1">Aktive (7 Tage)</div>
+            <div class="text-xs text-gray-500 mt-1">{{ _('Active (7 days)') }}</div>
           </div>
           <div class="card p-4 text-center">
             <div id="kpi-views" class="text-2xl font-bold text-gray-900">–</div>
-            <div class="text-xs text-gray-500 mt-1">Seitenaufrufe (Fenster)</div>
+            <div class="text-xs text-gray-500 mt-1">{{ _('Page views (window)') }}</div>
           </div>
         </div>
 
         <!-- DAU-Chart -->
         <div class="card p-4 mb-4">
-          <h3 class="font-semibold text-gray-800 mb-3">Aktive User pro Tag (DAU)</h3>
+          <h3 class="font-semibold text-gray-800 mb-3">{{ _('Active users per day (DAU)') }}</h3>
           <div class="h-64 relative">
             <canvas id="dau-chart"></canvas>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4">
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Ø aktive User je Wochentag</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Ø active users per weekday') }}</h4>
               <div class="h-40 relative"><canvas id="dau-weekday-chart"></canvas></div>
             </div>
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Ø aktive User je Uhrzeit</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Ø active users per hour of day') }}</h4>
               <div class="h-40 relative"><canvas id="dau-hour-chart"></canvas></div>
             </div>
           </div>
@@ -248,46 +248,46 @@
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="fb-kpi-submissions" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Einreichungen (Fenster)</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Submissions (window)') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="fb-kpi-ai" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">KI-korrigiert</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('AI-graded') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="fb-kpi-human" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Menschen-korrigiert</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Human-graded') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="fb-kpi-both" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">beide (KI + Mensch)</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('both (AI + human)') }}</div>
             </div>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Einreichungen pro Tag</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Submissions per day') }}</h4>
               <div class="h-56 relative"><canvas id="fb-daily-chart"></canvas></div>
             </div>
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Ø-Leistung je Versuch <span class="text-gray-400 font-normal">(vom letzten Versuch gezählt; ±Std, % der erreichbaren Punkte)</span></h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _("Ø performance per attempt") }} <span class="text-gray-400 font-normal">{{ _("(counted from the last attempt; ±SD, % of achievable points)") }}</span></h4>
               <div class="h-56 relative"><canvas id="fb-attempts-chart"></canvas></div>
             </div>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">KI- vs. Menschen-Bewertung <span class="text-gray-400 font-normal">(je Abgabe, % der erreichbaren Punkte; Größe/Intensität = Anzahl gleicher Bewertungen)</span></h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _("AI vs. human grading") }} <span class="text-gray-400 font-normal">{{ _("(per submission, % of achievable points; size/intensity = number of identical gradings)") }}</span></h4>
               <div class="h-64 relative"><canvas id="fb-scatter-chart"></canvas></div>
             </div>
             <div class="flex flex-col justify-center gap-3">
               <div class="bg-gray-50 rounded-lg p-4">
-                <div class="text-xs text-gray-500">Bias (Ø KI − Mensch)</div>
+                <div class="text-xs text-gray-500">{{ _('Bias (Ø AI − human)') }}</div>
                 <div id="fb-bias" class="text-2xl font-bold text-gray-900 mt-1">–</div>
-                <div class="text-xs text-gray-400 mt-1">% der erreichbaren Punkte; + = KI bewertet darüber</div>
+                <div class="text-xs text-gray-400 mt-1">{{ _('% of achievable points; + = AI grades higher') }}</div>
               </div>
               <div class="bg-gray-50 rounded-lg p-4">
-                <div class="text-xs text-gray-500">Standardabweichung (KI − Mensch)</div>
+                <div class="text-xs text-gray-500">{{ _('Standard deviation (AI − human)') }}</div>
                 <div id="fb-std" class="text-2xl font-bold text-gray-900 mt-1">–</div>
-                <div class="text-xs text-gray-400 mt-1">Streuung der Abweichung in % der erreichbaren Punkte</div>
+                <div class="text-xs text-gray-400 mt-1">{{ _('Spread of the deviation in % of achievable points') }}</div>
               </div>
             </div>
           </div>
@@ -296,34 +296,34 @@
         <!-- Sokratische Hints -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <h3 class="font-semibold text-gray-800">Sokratische Hints</h3>
-            <span class="text-xs text-gray-400">LLM-Hinweise bei der Aufgabenbearbeitung</span>
+            <h3 class="font-semibold text-gray-800">{{ _('Socratic hints') }}</h3>
+            <span class="text-xs text-gray-400">{{ _('LLM hints while working on tasks') }}</span>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="hint-kpi-hints" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Anfragen (Fenster)</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Requests (window)') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="hint-kpi-students" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Aktive Studierende</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Active students') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="hint-kpi-tasks" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Aufgaben mit Hints</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Tasks with hints') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="hint-kpi-errors" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Fehler</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Errors') }}</div>
             </div>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Hints pro Tag</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Hints per day') }}</h4>
               <div class="h-56 relative"><canvas id="hint-daily-chart"></canvas></div>
             </div>
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Aufgaben</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Top tasks') }}</h4>
               <div id="hint-top-tasks" class="overflow-x-auto"></div>
             </div>
           </div>
@@ -332,35 +332,35 @@
         <!-- Skript-Fragen -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <h3 class="font-semibold text-gray-800">Skript- &amp; Folien-Fragen</h3>
-            <span class="text-xs text-gray-400">Fragen im Skript und in der Präsentation</span>
+            <h3 class="font-semibold text-gray-800">{{ _('Lecture notes & slide questions') }}</h3>
+            <span class="text-xs text-gray-400">{{ _('Questions in the lecture notes and in the presentation') }}</span>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sq-kpi-questions" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Fragen (Fenster)</div>
-              <div class="text-[11px] text-gray-400"><span id="sq-kpi-slides">0</span> davon zu Folien</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Questions (window)') }}</div>
+              <div class="text-[11px] text-gray-400"><span id="sq-kpi-slides">0</span> {{ _("of them on slides") }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sq-kpi-students" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Fragende Studierende</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Students asking') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sq-kpi-llm" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">KI-Antworten</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('AI answers') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sq-kpi-errors" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Fehler</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Errors') }}</div>
             </div>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Fragen pro Tag</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Questions per day') }}</h4>
               <div class="h-56 relative"><canvas id="sq-daily-chart"></canvas></div>
             </div>
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Kapitel / Folien</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Top chapters / slides') }}</h4>
               <div id="sq-top-sections" class="overflow-x-auto"></div>
             </div>
           </div>
@@ -369,37 +369,37 @@
         <!-- Private Notizen / Markierungen (nur Zahlen, keine Inhalte) -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <h3 class="font-semibold text-gray-800">Private Notizen &amp; Markierungen</h3>
-            <span class="text-xs text-gray-400">Skript und Präsentation — nur Anzahlen, Inhalte bleiben privat</span>
+            <h3 class="font-semibold text-gray-800">{{ _('Private notes & highlights') }}</h3>
+            <span class="text-xs text-gray-400">{{ _('Lecture notes and presentation — counts only, contents stay private') }}</span>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sn-kpi-notes" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Neue Notizen (Fenster)</div>
-              <div class="text-[11px] text-gray-400"><span id="sn-kpi-slides">0</span> davon zu Folien</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('New notes (window)') }}</div>
+              <div class="text-[11px] text-gray-400"><span id="sn-kpi-slides">0</span> {{ _("of them on slides") }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sn-kpi-users" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Nutzer:innen (Fenster)</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Users (window)') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sn-kpi-text" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Mit Text</div>
-              <div class="text-[11px] text-gray-400"><span id="sn-kpi-marks">0</span> reine Markierungen</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('With text') }}</div>
+              <div class="text-[11px] text-gray-400"><span id="sn-kpi-marks">0</span> {{ _("highlights only") }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="sn-kpi-total" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Notizen gesamt</div>
-              <div class="text-[11px] text-gray-400">von <span id="sn-kpi-total-users">0</span> Nutzer:innen</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Notes total') }}</div>
+              <div class="text-[11px] text-gray-400">{{ _("by") }} <span id="sn-kpi-total-users">0</span> {{ _("users") }}</div>
             </div>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Neue Notizen pro Tag</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('New notes per day') }}</h4>
               <div class="h-56 relative"><canvas id="sn-daily-chart"></canvas></div>
             </div>
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Kurse</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Top courses') }}</h4>
               <div id="sn-top-courses" class="overflow-x-auto"></div>
             </div>
           </div>
@@ -409,37 +409,37 @@
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 class="font-semibold text-gray-800">Content Gallery</h3>
-            <span class="text-xs text-gray-400">Geteilte Medien unter Lehrenden (Startseite + Medienbibliothek)</span>
+            <span class="text-xs text-gray-400">{{ _('Media shared among lecturers (home page + media library)') }}</span>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="gal-kpi-views" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Aufrufe (Fenster)</div>
-              <div class="text-[11px] text-gray-400">von <span id="gal-kpi-viewers">0</span> Nutzer:innen</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Views (window)') }}</div>
+              <div class="text-[11px] text-gray-400">{{ _("by") }} <span id="gal-kpi-viewers">0</span> {{ _("users") }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="gal-kpi-shared" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Neu geteilt (Fenster)</div>
-              <div class="text-[11px] text-gray-400">von <span id="gal-kpi-sharers">0</span> Personen</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Newly shared (window)') }}</div>
+              <div class="text-[11px] text-gray-400">{{ _("by") }} <span id="gal-kpi-sharers">0</span> {{ _("people") }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="gal-kpi-imports" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Übernahmen (Fenster)</div>
-              <div class="text-[11px] text-gray-400">in <span id="gal-kpi-import-courses">0</span> Kurse, <span id="gal-kpi-likes">0</span> 👍</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Imports (window)') }}</div>
+              <div class="text-[11px] text-gray-400">in <span id="gal-kpi-import-courses">0</span> {{ _("courses") }}, <span id="gal-kpi-likes">0</span> 👍</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="gal-kpi-total" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Medien in der Gallery</div>
-              <div class="text-[11px] text-gray-400">von <span id="gal-kpi-total-sharers">0</span> Personen</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Media in the gallery') }}</div>
+              <div class="text-[11px] text-gray-400">{{ _("by") }} <span id="gal-kpi-total-sharers">0</span> {{ _("people") }}</div>
             </div>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Geteilt / übernommen pro Tag</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Shared / imported per day') }}</h4>
               <div class="h-56 relative"><canvas id="gal-daily-chart"></canvas></div>
             </div>
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Meist übernommen (Fenster)</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Most imported (window)') }}</h4>
               <div id="gal-top-items" class="overflow-x-auto"></div>
             </div>
           </div>
@@ -448,34 +448,34 @@
         <!-- DM-Nutzung -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <h3 class="font-semibold text-gray-800">Nachrichten (DM)</h3>
-            <span class="text-xs text-gray-400">1:1- und Gruppenchats</span>
+            <h3 class="font-semibold text-gray-800">{{ _('Messages (DM)') }}</h3>
+            <span class="text-xs text-gray-400">{{ _('1:1 and group chats') }}</span>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="dm-kpi-messages" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Nachrichten (Fenster)</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Messages (window)') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="dm-kpi-senders" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Aktive Sender</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Active senders') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="dm-kpi-chats" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Aktive Chats</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Active chats') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="dm-kpi-total-chats" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Chats gesamt</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Chats total') }}</div>
             </div>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">DMs pro Tag</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('DMs per day') }}</h4>
               <div class="h-56 relative"><canvas id="dm-daily-chart"></canvas></div>
             </div>
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Chat-Größen (aktuell)</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Chat sizes (current)') }}</h4>
               <div class="h-56 relative"><canvas id="dm-sizes-chart"></canvas></div>
             </div>
           </div>
@@ -484,9 +484,9 @@
         <!-- Top-Seiten -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <h3 class="font-semibold text-gray-800">Top-Seiten</h3>
+            <h3 class="font-semibold text-gray-800">{{ _('Top pages') }}</h3>
             <select id="analytics-course" onchange="loadAnalytics()" class="border rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-0 max-w-full">
-              <option value="">Alle Kurse</option>
+              <option value="">{{ _('All courses') }}</option>
               {% for course in courses %}
               <option value="{{ course.id }}">{{ course.name }}</option>
               {% endfor %}
@@ -498,12 +498,12 @@
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
           <!-- Top-Kurse -->
           <div class="card p-4">
-            <h3 class="font-semibold text-gray-800 mb-3">Top-Kurse</h3>
+            <h3 class="font-semibold text-gray-800 mb-3">{{ _('Top courses') }}</h3>
             <div id="top-courses-table"></div>
           </div>
           <!-- Top-User -->
           <div class="card p-4">
-            <h3 class="font-semibold text-gray-800 mb-3">Aktivste User</h3>
+            <h3 class="font-semibold text-gray-800 mb-3">{{ _('Most active users') }}</h3>
             <div id="top-users-table"></div>
           </div>
         </div>
@@ -511,34 +511,34 @@
         <!-- MCP-Nutzung (ChatGPT & Co.) -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <h3 class="font-semibold text-gray-800">MCP-Nutzung (ChatGPT &amp; Co.)</h3>
-            <span class="text-xs text-gray-400">Tool-Calls über die MCP-Anbindung</span>
+            <h3 class="font-semibold text-gray-800">{{ _('MCP usage (ChatGPT & co.)') }}</h3>
+            <span class="text-xs text-gray-400">{{ _('Tool calls via the MCP connection') }}</span>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="mcp-kpi-calls" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Calls (Fenster)</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Calls (window)') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="mcp-kpi-users" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Aktive User</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Active users') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="mcp-kpi-writes" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Write-Calls</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Write calls') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="mcp-kpi-errors" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Fehler</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Errors') }}</div>
             </div>
           </div>
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Tools</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Top tools') }}</h4>
               <div id="mcp-top-tools" class="overflow-x-auto"></div>
             </div>
             <div>
-              <h4 class="text-sm font-medium text-gray-600 mb-2">Top-Clients</h4>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Top clients') }}</h4>
               <div id="mcp-top-clients" class="overflow-x-auto"></div>
             </div>
           </div>
@@ -546,46 +546,46 @@
 
         <!-- Letzte MCP-Calls -->
         <div class="card p-4 mb-4">
-          <h3 class="font-semibold text-gray-800 mb-3">Letzte MCP-Calls</h3>
+          <h3 class="font-semibold text-gray-800 mb-3">{{ _('Recent MCP calls') }}</h3>
           <div id="mcp-recent-table" class="overflow-x-auto"></div>
         </div>
 
         <!-- Handschrift → LaTeX -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <h3 class="font-semibold text-gray-800">Handschrift → LaTeX</h3>
-            <span class="text-xs text-gray-400">Foto-/Zeichnung-Konvertierung (nur Metadaten)</span>
+            <h3 class="font-semibold text-gray-800">{{ _('Handwriting → LaTeX') }}</h3>
+            <span class="text-xs text-gray-400">{{ _('Photo/drawing conversion (metadata only)') }}</span>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="hw-kpi-calls" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Konvertierungen (Fenster)</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Conversions (window)') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="hw-kpi-users" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Aktive User</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Active users') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="hw-kpi-source" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Foto / Zeichen</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Photo / drawing') }}</div>
             </div>
             <div class="bg-gray-50 rounded-lg p-3 text-center">
               <div id="hw-kpi-errors" class="text-xl font-bold text-gray-900">–</div>
-              <div class="text-xs text-gray-500 mt-1">Fehlgeschlagen</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Failed') }}</div>
             </div>
           </div>
           <div class="bg-gray-50 rounded-lg p-4">
-            <div class="text-xs text-gray-500">Text-Abgaben mit Handschrift</div>
+            <div class="text-xs text-gray-500">{{ _('Text submissions with handwriting') }}</div>
             <div id="hw-adoption" class="text-2xl font-bold text-gray-900 mt-1">–</div>
-            <div class="text-xs text-gray-400 mt-1">Abgaben im Fenster mit ≥1 erfolgreicher Konvertierung</div>
+            <div class="text-xs text-gray-400 mt-1">{{ _('Submissions in the window with ≥1 successful conversion') }}</div>
           </div>
         </div>
 
         <!-- Letzte Aktivität -->
         <div class="card p-4">
           <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
-            <h3 class="font-semibold text-gray-800">Letzte Aktivität <span id="analytics-user-filter-label" class="text-sm font-normal text-gray-400"></span></h3>
-            <button id="analytics-show-all" onclick="selectAnalyticsUser(null, '')" class="hidden text-xs text-blue-600 hover:text-blue-800">→ alle User anzeigen</button>
+            <h3 class="font-semibold text-gray-800">{{ _("Recent activity") }} <span id="analytics-user-filter-label" class="text-sm font-normal text-gray-400"></span></h3>
+            <button id="analytics-show-all" onclick="selectAnalyticsUser(null, '')" class="hidden text-xs text-blue-600 hover:text-blue-800">→ {{ _('show all users') }}</button>
           </div>
           <div id="recent-activity-table" class="overflow-x-auto"></div>
         </div>
@@ -596,15 +596,14 @@
 
       <!-- ═══ LLM CONFIG ═══ -->
       <div id="section-llm" class="admin-section hidden">
-        <h2 class="text-xl font-semibold text-gray-800 mb-4">LLM-Konfiguration</h2>
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">{{ _('LLM configuration') }}</h2>
 
         <div class="card">
             <div class="space-y-4">
               <div>
                 <h3 class="text-sm font-semibold text-gray-700">Private Endpoint</h3>
                 <p class="text-xs text-gray-400 mt-1">
-                  Für LLM-Aufgaben <strong>mit</strong> sensitiven Studentendaten
-                  (z. B. Korrektur, Hinweise, Reports).
+                  {{ _("For LLM tasks") }} <strong>{{ _("with") }}</strong> {{ _("sensitive student data (e.g. grading, hints, reports).") }}
                 </p>
               </div>
               <div>
@@ -612,12 +611,12 @@
                 <input type="text" id="setting-llm-url"
                        placeholder="http://llm-server.uni.de:8001/v1"
                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
-                <p class="text-xs text-gray-400 mt-1">OpenAI-kompatibler Endpoint (z.B. Ollama, vLLM)</p>
+                <p class="text-xs text-gray-400 mt-1">{{ _('OpenAI-compatible endpoint (e.g. Ollama, vLLM)') }}</p>
               </div>
 
               <div class="grid grid-cols-2 gap-4">
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Modell</label>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Model') }}</label>
                   <input type="text" id="setting-llm-model"
                          placeholder="Qwen3-32B"
                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
@@ -631,7 +630,7 @@
 
               <div class="flex gap-3">
                 <button onclick="testLlmConnection()" class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
-                  🧪 Private Endpoint testen
+                  🧪 {{ _('Test private endpoint') }}
                 </button>
               </div>
               <div id="llm-test-result" class="hidden text-sm"></div>
@@ -639,37 +638,36 @@
               <div class="border-t border-gray-200 pt-4">
                 <h3 class="text-sm font-semibold text-gray-700">Public Endpoint (optional)</h3>
                 <p class="text-xs text-gray-400 mt-1 mb-3">
-                  Für LLM-Aufgaben <strong>ohne</strong> sensitive Studentendaten
-                  (z. B. Generierung neuer Aufgaben oder Musterlösungen).
-                  Leer lassen = Private Endpoint wird verwendet.
+                  {{ _("For LLM tasks") }} <strong>{{ _("without") }}</strong> {{ _("sensitive student data (e.g. generating new tasks or sample solutions).") }}
+                  {{ _("Leave empty = the private endpoint is used.") }}
                 </p>
 
                 <div class="space-y-4">
                   <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">API-Endpoint</label>
                     <input type="text" id="setting-llm-url-public"
-                           placeholder="Leer = Private Endpoint"
+                           placeholder="{{ _('Empty = private endpoint') }}"
                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
                   </div>
 
                   <div class="grid grid-cols-2 gap-4">
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 mb-1">Modell</label>
+                      <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Model') }}</label>
                       <input type="text" id="setting-llm-model-public"
-                             placeholder="Leer = Modell wie oben"
+                             placeholder="{{ _('Empty = same model as above') }}"
                              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
                     </div>
                     <div>
                       <label class="block text-sm font-medium text-gray-700 mb-1">API-Key</label>
                       <input type="password" id="setting-llm-key-public"
-                             placeholder="Leer = Key wie oben"
+                             placeholder="{{ _('Empty = same key as above') }}"
                              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
                     </div>
                   </div>
 
                   <div class="flex gap-3">
                     <button onclick="testLlmConnection('public')" class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
-                      🧪 Public Endpoint testen
+                      🧪 {{ _('Test public endpoint') }}
                     </button>
                   </div>
                   <div id="llm-test-result-public" class="hidden text-sm"></div>
@@ -679,10 +677,10 @@
               <div class="border-t border-gray-200 pt-4">
                 <h3 class="text-sm font-semibold text-gray-700">Image Endpoint (optional)</h3>
                 <p class="text-xs text-gray-400 mt-1 mb-3">
-                  Für die <strong>Erstellung &amp; Bearbeitung von Bildern</strong>
-                  (z. B. Qwen-Image via vLLM-Omni). OpenAI-kompatibler
-                  <code>/v1</code> mit <code>/v1/images/generations</code>.
-                  Leer lassen = Defaults aus <code>config.py</code> werden verwendet.
+                  {{ _("For the") }} <strong>{{ _("creation & editing of images") }}</strong>
+                  {{ _("(e.g. Qwen-Image via vLLM-Omni). OpenAI-compatible") }}
+                  <code>/v1</code> {{ _("with") }} <code>/v1/images/generations</code>.
+                  {{ _("Leave empty = defaults from") }} <code>config.py</code> {{ _("are used.") }}
                 </p>
 
                 <div class="space-y-4">
@@ -695,7 +693,7 @@
 
                   <div class="grid grid-cols-2 gap-4">
                     <div>
-                      <label class="block text-sm font-medium text-gray-700 mb-1">Modell</label>
+                      <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Model') }}</label>
                       <input type="text" id="setting-llm-model-image"
                              placeholder="qwen-image-turbo"
                              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
@@ -710,7 +708,7 @@
 
                   <div class="flex gap-3">
                     <button onclick="testLlmImageConnection()" class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
-                      🧪 Image Endpoint testen
+                      🧪 {{ _('Test image endpoint') }}
                     </button>
                   </div>
                   <div id="llm-test-result-image" class="hidden text-sm"></div>
@@ -719,7 +717,7 @@
 
               <div class="flex gap-3">
                 <button onclick="saveLlmSettings()" class="bg-green-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-700 transition">
-                  💾 LLM-Einstellungen speichern
+                  💾 {{ _('Save LLM settings') }}
                 </button>
               </div>
             </div>
@@ -728,14 +726,14 @@
 
       <!-- ═══ LDAP ═══ -->
       <div id="section-ldap" class="admin-section hidden">
-        <h2 class="text-xl font-semibold text-gray-800 mb-4">LDAP-Einrichtung</h2>
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">{{ _('LDAP setup') }}</h2>
 
         <div class="card">
             <div class="space-y-4">
               <div>
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" id="setting-ldap-enabled" class="w-4 h-4 text-blue-600">
-                  <span class="text-sm font-medium text-gray-700">LDAP-Authentifizierung aktivieren</span>
+                  <span class="text-sm font-medium text-gray-700">{{ _('Enable LDAP authentication') }}</span>
                 </label>
               </div>
 
@@ -744,40 +742,40 @@
                   <label class="block text-sm font-medium text-gray-700 mb-1">LDAP-Server</label>
                   <input type="text" id="setting-ldap-server" placeholder="ldap://ldap.uni.de"
                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
-                  <p class="text-xs text-gray-400 mt-0.5">Mit Protokoll: <code class="font-mono">ldap://...</code> oder <code class="font-mono">ldaps://...</code></p>
+                  <p class="text-xs text-gray-400 mt-0.5">{{ _("With protocol:") }} <code class="font-mono">ldap://...</code> {{ _("or") }} <code class="font-mono">ldaps://...</code></p>
                 </div>
                 <div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">Base DN (Suchbasis)</label>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Base DN (search base)') }}</label>
                   <input type="text" id="setting-ldap-base" placeholder="dc=informatik,dc=uni-bonn,dc=de"
                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
-                  <p class="text-xs text-gray-400 mt-0.5">Startpunkt der Usersuche — i.d.R. die Domänen-Root des LDAP</p>
+                  <p class="text-xs text-gray-400 mt-0.5">{{ _('Starting point of the user search — usually the domain root of the LDAP') }}</p>
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-gray-700 mb-1">Bind DN (Service-Account)</label>
                   <input type="text" id="setting-ldap-bind" placeholder="cn=ldapbrowse,cn=Users,dc=informatik,dc=uni-bonn,dc=de"
                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
-                  <p class="text-xs text-gray-400 mt-0.5">Account zum Durchsuchen des LDAP (vor der User-Authentifizierung)</p>
+                  <p class="text-xs text-gray-400 mt-0.5">{{ _('Account for searching the LDAP (before user authentication)') }}</p>
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-gray-700 mb-1">Bind Password</label>
-                  <input type="password" id="setting-ldap-bind-pw" placeholder="LDAP-Bind-Passwort"
+                  <input type="password" id="setting-ldap-bind-pw" placeholder="{{ _('LDAP bind password') }}"
                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
-                  <p class="text-xs text-gray-400 mt-0.5">Leer lassen, um das bestehende Passwort zu behalten.</p>
+                  <p class="text-xs text-gray-400 mt-0.5">{{ _('Leave empty to keep the existing password.') }}</p>
                 </div>
                 <div>
                   <label class="block text-sm font-medium text-gray-700 mb-1">Search Filter (optional)</label>
                   <input type="text" id="setting-ldap-search-filter" placeholder="(sAMAccountName={username})"
                          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
-                  <p class="text-xs text-gray-400 mt-0.5">Leer = Standard <code class="font-mono">(uid={username})</code>. Bei Active Directory: <code class="font-mono">(sAMAccountName={username})</code></p>
+                  <p class="text-xs text-gray-400 mt-0.5">{{ _("Empty = default") }} <code class="font-mono">(uid={username})</code>. {{ _("For Active Directory:") }} <code class="font-mono">(sAMAccountName={username})</code></p>
                 </div>
               </div>
               <div id="ldap-test-area" class="mt-3">
                 <div class="flex gap-3">
                   <button onclick="testLdapConnection()" id="ldap-test-btn" class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition">
-                    🧪 LDAP-Verbindung testen
+                    🧪 {{ _('Test LDAP connection') }}
                   </button>
                   <button onclick="saveLdapSettings()" class="text-sm bg-green-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 transition">
-                    💾 LDAP-Einstellungen speichern
+                    💾 {{ _('Save LDAP settings') }}
                   </button>
                 </div>
                 <div id="ldap-test-result" class="hidden mt-2 text-sm p-2 rounded-lg"></div>
@@ -788,14 +786,14 @@
 
       <!-- ═══ OIDC (Shibboleth) ═══ -->
       <div id="section-oidc" class="admin-section hidden">
-        <h2 class="text-xl font-semibold text-gray-800 mb-4">OIDC-Einrichtung (Shibboleth)</h2>
+        <h2 class="text-xl font-semibold text-gray-800 mb-4">{{ _('OIDC setup (Shibboleth)') }}</h2>
         <div class="card space-y-3">
           <label class="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" id="setting-oidc-enabled" class="w-4 h-4 text-blue-600">
-            <span class="text-sm font-medium text-gray-700">Login per OIDC aktivieren (Button auf der Login-Seite)</span>
+            <span class="text-sm font-medium text-gray-700">{{ _('Enable login via OIDC (button on the login page)') }}</span>
           </label>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Redirect-URI (beim Identity-Provider eintragen lassen)</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Redirect URI (have it registered with the identity provider)') }}</label>
             <input type="text" id="oidc-redirect-uri" readonly onclick="this.select()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono bg-gray-50">
           </div>
           <div>
@@ -809,24 +807,24 @@
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Client-Secret</label>
             <input type="password" id="setting-oidc-secret" autocomplete="new-password" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
-            <p class="text-xs text-gray-400 mt-0.5" id="oidc-secret-hint">Leer lassen, um das bestehende Secret zu behalten.</p>
+            <p class="text-xs text-gray-400 mt-0.5" id="oidc-secret-hint">{{ _('Leave empty to keep the existing secret.') }}</p>
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Scopes (optional)</label>
             <input type="text" id="setting-oidc-scopes" placeholder="openid profile email" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Erlaubte Affiliations (optional)</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Allowed affiliations (optional)') }}</label>
             <input type="text" id="setting-oidc-affiliations" placeholder="student, employee, faculty" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
-            <p class="text-xs text-gray-400 mt-0.5">Kommagetrennt (eduPersonAffiliation). Leer = alle Accounts des IdP dürfen sich anmelden.</p>
+            <p class="text-xs text-gray-400 mt-0.5">{{ _('Comma-separated (eduPersonAffiliation). Empty = all accounts of the IdP may log in.') }}</p>
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Button-Beschriftung (optional)</label>
-            <input type="text" id="setting-oidc-label" placeholder="Mit Uni-ID anmelden" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
+            <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Button label (optional)') }}</label>
+            <input type="text" id="setting-oidc-label" placeholder="{{ _('Log in with university ID') }}" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
           </div>
           <div class="flex gap-3">
-            <button onclick="testOidc()" id="oidc-test-btn" class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition">🧪 Discovery testen</button>
-            <button onclick="saveOidcSettings()" class="text-sm bg-green-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 transition">💾 OIDC-Einstellungen speichern</button>
+            <button onclick="testOidc()" id="oidc-test-btn" class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition">🧪 {{ _('Test discovery') }}</button>
+            <button onclick="saveOidcSettings()" class="text-sm bg-green-600 text-white px-3 py-1.5 rounded-lg hover:bg-green-700 transition">💾 {{ _('Save OIDC settings') }}</button>
           </div>
           <div id="oidc-test-result" class="hidden text-sm p-2 rounded-lg"></div>
         </div>
@@ -839,27 +837,23 @@
         <div class="card">
             <div class="space-y-4">
               <div>
-                <h3 class="text-sm font-semibold text-gray-700">Workspace-Aufgaben</h3>
+                <h3 class="text-sm font-semibold text-gray-700">{{ _('Workspace tasks') }}</h3>
                 <p class="text-xs text-gray-400 mt-1">
-                  Komplexe Coding-Aufgaben (NN-Training, C++, Assembler, Server) in per-Student-
-                  Docker-Containern. Ausführungen laufen auf den unten konfigurierten Compute-Engines.
+                  {{ _("Complex coding tasks (NN training, C++, assembler, servers) in per-student Docker containers. Runs are executed on the compute engines configured below.") }}
                 </p>
               </div>
 
               <!-- ─── Globale Compute-Engines ─── -->
               <div class="border-t border-gray-200 pt-4">
                 <div class="flex items-center justify-between mb-2">
-                  <h3 class="text-sm font-semibold text-gray-700">Globale Compute-Engines</h3>
+                  <h3 class="text-sm font-semibold text-gray-700">{{ _('Global compute engines') }}</h3>
                   <button onclick="refreshEngineStatus()" class="text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition">
-                    ⟳ Status aktualisieren
+                    ⟳ {{ _('Refresh status') }}
                   </button>
                 </div>
                 <p class="text-xs text-gray-400 mb-3">
-                  Änderungen werden direkt gespeichert. Routing: erste gesunde Engine des
-                  Aufgaben-Pools (ohne Pool: „local“, sonst erste gesunde). GPU-Fähigkeit wird
-                  automatisch erkannt (Engine-Health) — der GPU-Bedarf einer Aufgabe kommt aus der
-                  Image-Spec. Remote-Engines sind per SSH-Tunnel auf einem lokalen Port erreichbar
-                  (s. <code class="font-mono">deploy/README.md</code>).
+                  {{ _("Changes are saved immediately. Routing: first healthy engine of the task's pool (without pool: „local“, otherwise first healthy one). GPU capability is detected automatically (engine health) — a task's GPU requirement comes from the image spec. Remote engines are reachable via SSH tunnel on a local port") }}
+                  ({{ _("see") }} <code class="font-mono">deploy/README.md</code>).
                 </p>
                 <style>
                   /* Chevron der Compute-Engine-Zeilen: animiert (analog Kurs-Material-Import) */
@@ -868,7 +862,7 @@
                 </style>
                 <div id="compute-engine-list"></div>
                 <button type="button" onclick="addComputeEngine()" class="mt-2 text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition">
-                  ＋ Engine hinzufügen
+                  ＋ {{ _('Add engine') }}
                 </button>
               </div>
 
@@ -885,27 +879,27 @@
       <!-- ═══ LLM-DEBUG-LOG ═══ -->
       <div id="section-llm-debug" class="admin-section hidden">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="text-xl font-semibold text-gray-800">LLM-Debug-Log</h2>
+          <h2 class="text-xl font-semibold text-gray-800">{{ _('LLM debug log') }}</h2>
           <button onclick="loadLlmDebugLog()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition">
-            🔄 Aktualisieren
+            🔄 {{ _('Refresh') }}
           </button>
         </div>
 
         <p class="text-sm text-gray-500 mb-3">
-          Alle LLM-Calls der letzten 7 Tage (persistent in der Datenbank gespeichert).
+          {{ _("All LLM calls of the last 7 days (stored persistently in the database).") }}
         </p>
 
-        <input type="text" id="llm-debug-search" placeholder="Suchen (Label, Nutzer, Modell, URL, Fehler, Datum/Uhrzeit …)"
+        <input type="text" id="llm-debug-search" placeholder="{{ _('Search (label, user, model, URL, error, date/time …)') }}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-2"
                oninput="renderLlmDebugLog()">
         <select id="llm-debug-user-filter" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-2 bg-white"
                 onchange="loadLlmDebugLog()">
-          <option value="">Nutzer: alle</option>
+          <option value="">{{ _('User: all') }}</option>
         </select>
         <div id="llm-debug-count" class="text-xs text-gray-400 mb-3"></div>
 
         <div id="llm-debug-list" class="space-y-2">
-          <div class="text-center py-8 text-gray-400">Log wird geladen …</div>
+          <div class="text-center py-8 text-gray-400">{{ _('Loading log …') }}</div>
         </div>
         <div id="llm-debug-sentinel" class="text-center py-2 text-xs text-gray-400"></div>
       </div>
@@ -917,24 +911,24 @@
 <!-- ─── Create Course Modal ──────────────────────────────────── -->
 <div id="create-course-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
   <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
-    <h3 class="text-lg font-bold text-gray-900 mb-4">Neuen Kurs erstellen</h3>
+    <h3 class="text-lg font-bold text-gray-900 mb-4">{{ _('Create new course') }}</h3>
 
     <div class="space-y-4">
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Kursname <span class="text-red-500">*</span></label>
-        <input type="text" id="new-course-name" placeholder="Einführung in die Informatik"
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Course name") }} <span class="text-red-500">*</span></label>
+        <input type="text" id="new-course-name" placeholder="{{ _('Introduction to Computer Science') }}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Kurzbeschreibung</label>
-        <input type="text" id="new-course-short-info" placeholder="z.B. WS 2025/26 oder Modulnummer (optional)"
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Short description') }}</label>
+        <input type="text" id="new-course-short-info" placeholder="{{ _('e.g. WS 2025/26 or module number (optional)') }}"
                maxlength="50" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
       </div>
     </div>
 
     <div class="flex justify-end gap-3 mt-6">
-      <button onclick="closeCreateCourseModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">Abbrechen</button>
-      <button onclick="createCourse()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Erstellen</button>
+      <button onclick="closeCreateCourseModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">{{ _('Cancel') }}</button>
+      <button onclick="createCourse()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">{{ _('Create') }}</button>
     </div>
   </div>
 </div>
@@ -942,26 +936,26 @@
 <!-- ─── Duplicate Course Modal ───────────────────────────────────── -->
 <div id="duplicate-course-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
   <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
-    <h3 class="text-lg font-bold text-gray-900 mb-2">Kurs duplizieren</h3>
+    <h3 class="text-lg font-bold text-gray-900 mb-2">{{ _('Duplicate course') }}</h3>
     <p id="duplicate-source-name" class="text-sm text-gray-500 mb-4"></p>
 
     <div class="space-y-4">
       <input type="hidden" id="duplicate-source-id">
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Kursname <span class="text-red-500">*</span></label>
-        <input type="text" id="duplicate-course-name" placeholder="Einführung in die Informatik (Kopie)"
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Course name") }} <span class="text-red-500">*</span></label>
+        <input type="text" id="duplicate-course-name" placeholder="{{ _('Introduction to Computer Science (copy)') }}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Kurzbeschreibung</label>
-        <input type="text" id="duplicate-course-short-info" placeholder="z.B. WS 2025/26 oder Modulnummer (optional)"
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Short description') }}</label>
+        <input type="text" id="duplicate-course-short-info" placeholder="{{ _('e.g. WS 2025/26 or module number (optional)') }}"
                maxlength="50" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
       </div>
     </div>
 
     <div class="flex justify-end gap-3 mt-6">
-      <button onclick="closeDuplicateCourseModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">Abbrechen</button>
-      <button onclick="duplicateCourse()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Duplizieren</button>
+      <button onclick="closeDuplicateCourseModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">{{ _('Cancel') }}</button>
+      <button onclick="duplicateCourse()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">{{ _('Duplicate') }}</button>
     </div>
   </div>
 </div>
@@ -969,7 +963,7 @@
 <!-- ─── Create User Modal ────────────────────────────────────── -->
 <div id="create-user-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
   <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
-    <h3 class="text-lg font-bold text-gray-900 mb-4">Neuen User erstellen</h3>
+    <h3 class="text-lg font-bold text-gray-900 mb-4">{{ _('Create new user') }}</h3>
 
     <div class="space-y-4">
       <div>
@@ -988,23 +982,23 @@
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Globale Rolle</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Global role') }}</label>
         <select id="new-user-role" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
           <option value="user">User</option>
           <option value="admin">Administrator</option>
         </select>
       </div>
-      <p class="text-xs text-gray-400">Kurs-spezifische Rollen (PROF/TUTOR/STUDENT) werden bei der Kurs-Zuordnung festgelegt.</p>
+      <p class="text-xs text-gray-400">{{ _('Course-specific roles (PROF/TUTOR/STUDENT) are set when assigning users to courses.') }}</p>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Password <span class="text-red-500">*</span></label>
-        <input type="password" id="new-user-password" placeholder="Sicheres Password..."
+        <input type="password" id="new-user-password" placeholder="{{ _('Secure password...') }}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
       </div>
     </div>
 
     <div class="flex justify-end gap-3 mt-6">
-      <button onclick="closeCreateUserModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">Abbrechen</button>
-      <button onclick="createUser()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Erstellen</button>
+      <button onclick="closeCreateUserModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">{{ _('Cancel') }}</button>
+      <button onclick="createUser()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">{{ _('Create') }}</button>
     </div>
   </div>
 </div>
@@ -1056,8 +1050,8 @@
     const name = decodeHtml(btn.getAttribute('data-course-name') || '');
     const shortInfo = decodeHtml(btn.getAttribute('data-course-short-info') || '');
     document.getElementById('duplicate-source-id').value = id;
-    document.getElementById('duplicate-source-name').textContent = 'Original: ' + name;
-    document.getElementById('duplicate-course-name').value = name + ' (Kopie)';
+    document.getElementById('duplicate-source-name').textContent = _("Original: {title}", { title: name });
+    document.getElementById('duplicate-course-name').value = _("{title} (copy)", { title: name });
     document.getElementById('duplicate-course-short-info').value = shortInfo;
     document.getElementById('duplicate-course-modal').classList.remove('hidden');
   }
@@ -1078,7 +1072,7 @@
     const shortInfo = document.getElementById('duplicate-course-short-info').value.trim();
 
     if (!name) {
-      showToast('Kursname ist erforderlich.', 'error');
+      showToast(_("Course name is required."), 'error');
       return;
     }
 
@@ -1093,21 +1087,21 @@
       const data = await res.json();
 
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Duplizieren.', 'error');
+        showToast(data.detail || _("Error while duplicating."), 'error');
         return;
       }
 
       const parts = [];
-      if (data.course.task_count) parts.push(`${data.course.task_count} Aufgaben`);
-      if (data.course.section_count) parts.push(`${data.course.section_count} Skript-Kapitel`);
-      if (data.course.material_count) parts.push(`${data.course.material_count} Slide-Decks`);
-      showToast(`Kurs "${name}" dupliziert!` + (parts.length ? ` (${parts.join(', ')} kopiert)` : ''), 'success');
+      if (data.course.task_count) parts.push(_("{n} tasks", { n: data.course.task_count }));
+      if (data.course.section_count) parts.push(_("{n} lecture-notes chapters", { n: data.course.section_count }));
+      if (data.course.material_count) parts.push(_("{n} slide decks", { n: data.course.material_count }));
+      showToast(_("Course „{name}“ duplicated!", { name }) + (parts.length ? ' ' + _("({items} copied)", { items: parts.join(', ') }) : ''), 'success');
       closeDuplicateCourseModal();
 
       window.location.reload();
 
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -1116,7 +1110,7 @@
     const shortInfo = document.getElementById('new-course-short-info').value.trim();
 
     if (!name) {
-      showToast('Kursname ist erforderlich.', 'error');
+      showToast(_("Course name is required."), 'error');
       return;
     }
 
@@ -1131,18 +1125,18 @@
       const data = await res.json();
 
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Erstellen.', 'error');
+        showToast(data.detail || _("Error while creating."), 'error');
         return;
       }
 
-      showToast(`Kurs "${name}" erstellt!`, 'success');
+      showToast(_("Course „{name}“ created!", { name }), 'success');
       closeCreateCourseModal();
 
       // Reload page to show new course
       window.location.reload();
 
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -1167,7 +1161,7 @@
     const password = document.getElementById('new-user-password').value;
 
     if (!username || !name || !email) {
-      showToast('Username, Name und Email sind erforderlich.', 'error');
+      showToast(_("Username, name and email are required."), 'error');
       return;
     }
 
@@ -1182,26 +1176,26 @@
       const data = await res.json();
 
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Erstellen.', 'error');
+        showToast(data.detail || _("Error while creating."), 'error');
         return;
       }
 
-      showToast(`User "${username}" erstellt! Füge ihn nun einem Kurs zu.`, 'success');
+      showToast(_("User „{username}“ created! Now add them to a course.", { username }), 'success');
       closeCreateUserModal();
       window.location.reload();
 
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
   // ─── Edit User ───────────────────────────────────────────────
   async function editUser(userId, username, name, email, role) {
-    const newName = prompt('Name:', name);
+    const newName = prompt(_("Name:"), name);
     if (!newName) return;
     const newEmail = prompt('Email:', email);
     if (!newEmail) return;
-    const newRole = prompt('Globale Rolle (admin/staff/user):', role);
+    const newRole = prompt(_("Global role (admin/staff/user):"), role);
     if (!newRole) return;
 
     try {
@@ -1215,21 +1209,21 @@
       const data = await res.json();
 
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Aktualisieren.', 'error');
+        showToast(data.detail || _("Error while updating."), 'error');
         return;
       }
 
-      showToast('User aktualisiert!', 'success');
+      showToast(_("User updated!"), 'success');
       window.location.reload();
 
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
   // ─── Delete User ─────────────────────────────────────────────
   async function deleteUser(userId, username) {
-    if (!confirm(`User "${username}" in den Papierkorb legen?\n\nDer User wird anonymisiert, seine persönlichen Daten (Einreichungen, Foren-Posts, …) endgültig gelöscht. Von ihm erstellte Kurse bleiben erhalten.`)) return;
+    if (!confirm(_("Move user „{username}“ to the trash?\n\nThe user will be anonymized and their personal data (submissions, forum posts, …) permanently deleted. Courses created by them are kept.", { username }))) return;
 
     try {
       const res = await fetch(`/api/admin/users/${userId}`, {
@@ -1245,20 +1239,20 @@
       }
 
       if (!res.ok) {
-        showToast(detail || `Fehler beim Löschen (HTTP ${res.status}).`, 'error');
+        showToast(detail || _("Error while deleting (HTTP {status}).", { status: res.status }), 'error');
         return;
       }
 
-      showToast(`User "${username}" in den Papierkorb gelegt.`, 'success');
+      showToast(_("User „{username}“ moved to the trash.", { username }), 'success');
       window.location.reload();
 
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
   async function restoreUser(userId) {
-    if (!confirm('User wiederherstellen?\n\nAchtung: der Account bleibt anonymisiert — Name, Email und Zugangsdaten müssen anschließend per Bearbeiten-Dialog wieder eingetragen werden.')) return;
+    if (!confirm(_("Restore user?\n\nNote: the account stays anonymized — name, email and credentials must then be entered again via the edit dialog."))) return;
 
     try {
       const res = await fetch(`/api/admin/users/${userId}/restore`, {
@@ -1274,15 +1268,15 @@
       }
 
       if (!res.ok) {
-        showToast(detail || `Fehler bei der Wiederherstellung (HTTP ${res.status}).`, 'error');
+        showToast(detail || _("Error while restoring (HTTP {status}).", { status: res.status }), 'error');
         return;
       }
 
-      showToast('User wiederhergestellt.', 'success');
+      showToast(_("User restored."), 'success');
       window.location.reload();
 
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -1324,7 +1318,7 @@
       document.getElementById('setting-oidc-discovery').value = data.oidc_discovery_url || '';
       document.getElementById('setting-oidc-client-id').value = data.oidc_client_id || '';
       document.getElementById('setting-oidc-secret').value = '';
-      document.getElementById('setting-oidc-secret').placeholder = data.oidc_secret_set ? '•••••• (gesetzt)' : 'noch nicht gesetzt';
+      document.getElementById('setting-oidc-secret').placeholder = data.oidc_secret_set ? '•••••• ' + _("(set)") : _("not set yet");
       document.getElementById('setting-oidc-scopes').value = data.oidc_scopes || '';
       document.getElementById('setting-oidc-affiliations').value = data.oidc_allowed_affiliations || '';
       document.getElementById('setting-oidc-label').value = data.oidc_button_label || '';
@@ -1356,7 +1350,7 @@
             }));
           }
         } catch (e) {
-          showToast('Engine-Registry (JSON) ist ungültig — bitte korrigieren.', 'error');
+          showToast(_("Engine registry (JSON) is invalid — please fix it."), 'error');
         }
       }
       // Keine gespeicherten Engines + .env/Compose deklariert lokalen Agent
@@ -1400,10 +1394,10 @@
       });
       if (!res.ok) {
         const data = await res.json();
-        showToast(data.detail || 'Fehler beim Speichern der Engines.', 'error');
+        showToast(data.detail || _("Error while saving the engines."), 'error');
         return false;
       }
-      showToast('Engines gespeichert.', 'success');
+      showToast(_("Engines saved."), 'success');
       // Leere Liste + .env/Compose-Agent: Fallback bleibt aktiv → Zeile wiederherstellen
       if (!valid.length && envDefault) {
         computeEngines = [{ ...envDefault }];
@@ -1412,7 +1406,7 @@
       refreshEngineStatus();
       return true;
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
       return false;
     }
   }
@@ -1423,15 +1417,15 @@
     const ver = wrap.querySelector('.eng-ver');
     if (!dot) return;
     dot.textContent = st ? (st.healthy ? '🟢' : '🔴') : '⚪';
-    dot.title = st && !st.healthy ? (st.error || 'offline') : 'Engine-Status';
+    dot.title = st && !st.healthy ? (st.error || 'offline') : _("Engine status");
     gpu.textContent = st ? (st.gpu_info || (st.gpu ? 'GPU' : '')) : '';
     gpu.classList.toggle('hidden', !gpu.textContent);
     if (ver) {
       if (st && st.version) {
         ver.textContent = st.version;
         ver.title = st.version_current
-          ? 'Agent-Version (Content-Hash des Agent-Quellcodes) — aktuell'
-          : 'Agent-Version VERALTET — Agent-Image neu bauen (deploy/compute-agent-update.sh)';
+          ? _("Agent version (content hash of the agent source code) — up to date")
+          : _("Agent version OUTDATED — rebuild the agent image (deploy/compute-agent-update.sh)");
         ver.className = 'eng-ver text-[10px] px-1.5 py-0.5 rounded font-mono whitespace-nowrap flex-shrink-0 ' +
           (st.version_current ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700');
       } else {
@@ -1465,14 +1459,14 @@
     if (s.active && s.mem != null) { parts.push('RAM ' + fmtBytes(s.mem)); }
     if (s.backed_up) {
       // Volume liegt als tar.gz auf dem Server (Sleep-Backup)
-      parts.push('💾 Backup auf Server');
+      parts.push('💾 ' + _("Backup on server"));
     } else if (s.disk != null) {
       const q = s.disk_quota_mb ? ' / ' + fmtBytes(s.disk_quota_mb * 1024 * 1024) : '';
       parts.push('Disk ' + fmtBytes(s.disk) + q);
     }
     if (!s.active) {
       const la = fmtLastActivity(s.last_activity);
-      if (la) { parts.push('zuletzt ' + la); }
+      if (la) { parts.push(_("last {time}", { time: la })); }
     }
     return parts.length ? '<span class="flex-shrink-0 text-gray-400 tabular-nums">' + parts.join(' · ') + '</span>' : '';
   }
@@ -1482,7 +1476,7 @@
     return '<div class="px-1.5 py-1 rounded hover:bg-gray-100">' +
       '<div class="flex items-baseline gap-2">' +
       '<span class="flex-shrink-0 text-[10px]">' + (s.active ? '🟢' : '⏸') + '</span>' +
-      '<span class="truncate text-gray-700" title="' + escHtml(s.task) + '">' + escHtml(s.task || '(unbekannte Aufgabe)') + '</span>' +
+      '<span class="truncate text-gray-700" title="' + escHtml(s.task) + '">' + escHtml(s.task || _("(unknown task)")) + '</span>' +
       '<span class="min-w-0 truncate text-gray-500" title="' + whoTitle + '">' + who + '</span>' +
       sessionUsageHtml(s) +
       '</div>' +
@@ -1497,24 +1491,24 @@
     const chip = wrap.querySelector('.eng-sess');
     if (chip) {
       chip.textContent = '▶ ' + active.length;
-      chip.title = active.length + (active.length === 1 ? ' aktive Session' : ' aktive Sessions') + ' auf dieser Engine';
+      chip.title = active.length === 1 ? _("1 active session on this engine") : _("{n} active sessions on this engine", { n: active.length });
       chip.classList.toggle('hidden', !active.length);
     }
     const idleChip = wrap.querySelector('.eng-sess-idle');
     if (idleChip) {
       idleChip.textContent = '⏸ ' + idle.length;
-      idleChip.title = idle.length + (idle.length === 1 ? ' inaktive Session' : ' inaktive Sessions') + ' (gestoppt — Dateien bleiben auf der Disk)';
+      idleChip.title = idle.length === 1 ? _("1 inactive session (stopped — files remain on the disk)") : _("{n} inactive sessions (stopped — files remain on the disk)", { n: idle.length });
       idleChip.classList.toggle('hidden', !idle.length);
     }
     const listEl = wrap.querySelector('.eng-sess-list');
     if (!listEl) { return; }
     if (!sessionsLoaded) { listEl.textContent = '…'; return; }
-    if (!sess.length) { listEl.textContent = 'Keine Sessions.'; return; }
+    if (!sess.length) { listEl.textContent = _("No sessions."); return; }
     listEl.innerHTML =
-      '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-0.5">Aktiv (' + active.length + ')</div>' +
-      (active.length ? active.map(sessionRowHtml).join('') : '<div class="text-gray-400 px-1.5 py-0.5">Keine.</div>') +
-      '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mt-2 mb-0.5">Inaktiv (' + idle.length + ')</div>' +
-      (idle.length ? idle.map(sessionRowHtml).join('') : '<div class="text-gray-400 px-1.5 py-0.5">Keine.</div>');
+      '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-0.5">' + _("Active ({n})", { n: active.length }) + '</div>' +
+      (active.length ? active.map(sessionRowHtml).join('') : '<div class="text-gray-400 px-1.5 py-0.5">' + _("None.") + '</div>') +
+      '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold mt-2 mb-0.5">' + _("Inactive ({n})", { n: idle.length }) + '</div>' +
+      (idle.length ? idle.map(sessionRowHtml).join('') : '<div class="text-gray-400 px-1.5 py-0.5">' + _("None.") + '</div>');
   }
 
   async function loadEngineSessions() {
@@ -1541,12 +1535,12 @@
     box.innerHTML = '';
     const a = computeEngines[i];
     if (!a) { return; }
-    const label = '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">GPU-Zugang</div>';
+    const label = '<div class="text-[10px] uppercase tracking-wide text-gray-400 font-semibold">' + _("GPU access") + '</div>';
     const note = (txt) => {
       box.innerHTML = label + '<div class="text-xs text-gray-400">' + escHtml(txt) + '</div>';
     };
     const setGpus = (v) => { computeEngines[i].gpus = v; saveEngines(); };
-    if (!st) { note('Verbindung testen, um GPU-Details zu sehen.'); return; }
+    if (!st) { note(_("Test the connection to see GPU details.")); return; }
     const gpus = st.gpus || [];
     if (st.gpu && gpus.length) {
       const cur = a.gpus;
@@ -1575,7 +1569,7 @@
       box.appendChild(row);
       const hint = document.createElement('div');
       hint.className = 'text-[10px] text-gray-400 mt-1';
-      hint.textContent = 'Alle Container dieser Engine starten mit den erlaubten GPUs (keine = nur CPU).';
+      hint.textContent = _("All containers of this engine start with the allowed GPUs (none = CPU only).");
       box.appendChild(hint);
     } else if (st.gpu) {
       // GPU da, aber Liste nicht sichtbar (Agent ohne nvidia-smi-Sichtbarkeit)
@@ -1588,10 +1582,10 @@
       cb.checked = allowed;
       cb.addEventListener('change', () => setGpus(cb.checked ? undefined : 'none'));
       l.appendChild(cb);
-      l.appendChild(document.createTextNode('GPU-Zugang: alle GPUs erlauben'));
+      l.appendChild(document.createTextNode(_("GPU access: allow all GPUs")));
       box.appendChild(l);
     } else {
-      note('Keine GPUs auf dieser Engine (nur CPU).');
+      note(_("No GPUs on this engine (CPU only)."));
     }
   }
 
@@ -1606,7 +1600,7 @@
     });
     list.innerHTML = '';
     if (!computeEngines.length) {
-      list.innerHTML = '<div class="text-xs text-gray-400">Noch keine Engines vorhanden.</div>';
+      list.innerHTML = '<div class="text-xs text-gray-400">' + _("No engines yet.") + '</div>';
       return;
     }
     computeEngines.forEach((a, i) => {
@@ -1617,15 +1611,15 @@
       d.open = !!openByName[a.name];
       d.innerHTML =
         '<summary class="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">' +
-        '<span class="eng-dot text-sm flex-shrink-0" title="Engine-Status">⚪</span>' +
-        '<input class="eng-name w-full min-w-0 sm:w-52 border border-gray-300 rounded px-2 py-1 text-sm font-medium" placeholder="Name (z.B. local)" value="' + escHtml(a.name) + '" title="Engine-Name — speichert sich bei Enter/Tab/Blur">' +
-        (a.env ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap flex-shrink-0" title="Wird von .env/Compose deklariert (COMPUTE_AGENT_URL) — gilt, solange die Engine-Liste leer ist">.env</span>' : '') +
+        '<span class="eng-dot text-sm flex-shrink-0" title="' + _("Engine status") + '">⚪</span>' +
+        '<input class="eng-name w-full min-w-0 sm:w-52 border border-gray-300 rounded px-2 py-1 text-sm font-medium" placeholder="' + _("Name (e.g. local)") + '" value="' + escHtml(a.name) + '" title="' + _("Engine name — saved on Enter/Tab/blur") + '">' +
+        (a.env ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-700 whitespace-nowrap flex-shrink-0" title="' + _("Declared by .env/Compose (COMPUTE_AGENT_URL) — applies as long as the engine list is empty") + '">.env</span>' : '') +
         '<span class="eng-gpu hidden text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 whitespace-nowrap flex-shrink-0"></span>' +
         '<span class="eng-ver hidden text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 font-mono whitespace-nowrap flex-shrink-0"></span>' +
-        '<span class="eng-sess hidden text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 whitespace-nowrap flex-shrink-0" title="Aktive Sessions"></span>' +
-        '<span class="eng-sess-idle hidden text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 whitespace-nowrap flex-shrink-0" title="Inaktive Sessions (Container gestoppt, Dateien bleiben auf der Disk)"></span>' +
+        '<span class="eng-sess hidden text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 whitespace-nowrap flex-shrink-0" title="' + _("Active sessions") + '"></span>' +
+        '<span class="eng-sess-idle hidden text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 whitespace-nowrap flex-shrink-0" title="' + _("Inactive sessions (container stopped, files remain on the disk)") + '"></span>' +
         '<span class="ml-auto flex items-center gap-2 flex-shrink-0">' +
-        '<button class="eng-test text-xs px-2 py-1 rounded border border-blue-200 text-blue-600 hover:bg-blue-50" title="Verbindung testen">🧪</button>' +
+        '<button class="eng-test text-xs px-2 py-1 rounded border border-blue-200 text-blue-600 hover:bg-blue-50" title="' + _("Test connection") + '">🧪</button>' +
         '<svg class="eng-chevron h-5 w-5 text-gray-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
         '</span>' +
         '</summary>' +
@@ -1634,25 +1628,25 @@
         '<div><label class="block text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">URL</label>' +
         '<input class="eng-url w-full border border-gray-300 rounded px-2 py-1.5 text-xs font-mono" placeholder="http://127.0.0.1:8700" value="' + escHtml(a.url) + '"></div>' +
         '<div><label class="block text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">HMAC-Key</label>' +
-        '<input class="eng-key w-full border border-gray-300 rounded px-2 py-1.5 text-xs font-mono" type="password" placeholder="HMAC-Key (leer = offen/Dev)" value="' + escHtml(a.key) + '"></div>' +
+        '<input class="eng-key w-full border border-gray-300 rounded px-2 py-1.5 text-xs font-mono" type="password" placeholder="' + _("HMAC key (empty = open/dev)") + '" value="' + escHtml(a.key) + '"></div>' +
         '</div>' +
         '<div class="eng-gpus mb-3"></div>' +
         '<div class="flex items-center justify-between mb-1">' +
-        '<span class="text-xs font-medium text-gray-600">Sessions (aktiv + inaktiv)</span>' +
-        '<button class="eng-sess-refresh px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100" title="Sessions neu laden">⟳</button>' +
+        '<span class="text-xs font-medium text-gray-600">' + _("Sessions (active + inactive)") + '</span>' +
+        '<button class="eng-sess-refresh px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100" title="' + _("Reload sessions") + '">⟳</button>' +
         '</div>' +
         '<div class="eng-sess-list border border-gray-200 rounded bg-gray-50 p-2 text-xs text-gray-500 min-h-[2rem] mb-3">…</div>' +
         '<div class="flex items-center justify-between mb-1">' +
-        '<span class="text-xs font-medium text-gray-600">Images auf „' + escHtml(a.name || a.url) + '“</span>' +
-        '<button class="eng-imgs-refresh px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100" title="Images neu laden">⟳</button>' +
+        '<span class="text-xs font-medium text-gray-600">' + _("Images on „{engine}“", { engine: escHtml(a.name || a.url) }) + '</span>' +
+        '<button class="eng-imgs-refresh px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100" title="' + _("Reload images") + '">⟳</button>' +
         '</div>' +
         '<div class="eng-imgs-list border border-gray-200 rounded bg-gray-50 p-2 text-xs text-gray-500 min-h-[2rem]">…</div>' +
         '<div class="flex flex-wrap gap-2 items-center mt-2">' +
-        '<select class="eng-imgs-spec flex-1 min-w-[10rem] border border-gray-300 rounded px-2 py-1 text-xs bg-white"><option value="">(Globale Image-Spec wählen …)</option></select>' +
-        '<button class="eng-imgs-add px-2 py-1 rounded bg-purple-600 text-white hover:bg-purple-700 whitespace-nowrap text-xs">＋ Image installieren</button>' +
+        '<select class="eng-imgs-spec flex-1 min-w-[10rem] border border-gray-300 rounded px-2 py-1 text-xs bg-white"><option value="">' + _("(select global image spec …)") + '</option></select>' +
+        '<button class="eng-imgs-add px-2 py-1 rounded bg-purple-600 text-white hover:bg-purple-700 whitespace-nowrap text-xs">＋ ' + _("Install image") + '</button>' +
         '</div>' +
         '<div class="mt-3 pt-3 border-t border-gray-100 flex justify-end">' +
-        '<button class="eng-del text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50" title="' + (a.env ? '.env/Compose-Engine — kann hier nicht entfernt werden' : 'Nur die Verbindung in AICampus löschen — die Images bleiben auf der Engine') + '">🗑 Engine entfernen…</button>' +
+        '<button class="eng-del text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50" title="' + (a.env ? _(".env/Compose engine — cannot be removed here") : _("Only delete the connection in AICampus — the images remain on the engine")) + '">🗑 ' + _("Remove engine…") + '</button>' +
         '</div>' +
         '</div>';
       // Interaktive Elemente im Summary dürfen das Details nicht umklappen
@@ -1705,13 +1699,10 @@
   async function removeComputeEngine(i) {
     const a = computeEngines[i];
     if (a.env) {
-      showToast('„' + a.name + '“ wird von .env/Compose deklariert (COMPUTE_AGENT_URL) und ' +
-                'kann hier nicht entfernt werden. Füge eigene Engines hinzu, um sie zu ' +
-                'verdrängen — die gespeicherte Liste hat dann Vorrang.', 'warning');
+      showToast(_("„{name}“ is declared by .env/Compose (COMPUTE_AGENT_URL) and cannot be removed here. Add your own engines to replace it — the saved list then takes precedence.", { name: a.name }), 'warning');
       return;
     }
-    if (!confirm('Engine „' + a.name + '“ entfernen?\n\nDie Images auf der Engine bleiben dabei erhalten — ' +
-                 'es wird nur die Verbindung in AICampus gelöscht.')) { return; }
+    if (!confirm(_("Remove engine „{name}“?\n\nThe images on the engine are kept — only the connection in AICampus is deleted.", { name: a.name }))) { return; }
     computeEngines.splice(i, 1);
     renderComputeEngines();
     await saveEngines();
@@ -1719,7 +1710,7 @@
 
   async function testComputeEngine(i) {
     const a = computeEngines[i];
-    if (!a.url) { showToast('Bitte zuerst eine URL eingeben.', 'warning'); return; }
+    if (!a.url) { showToast(_("Please enter a URL first."), 'warning'); return; }
     const wrap = document.getElementById('compute-engine-list').children[i];
     const btn = wrap && wrap.querySelector('.eng-test');
     if (!btn) { return; }
@@ -1735,14 +1726,14 @@
       const data = await res.json();
       if (data.ok) {
         btn.textContent = '✅';
-        showToast('Engine erreichbar' + (data.gpu ? ' (GPU)' : ' (keine GPU)') + '.', 'success');
+        showToast(data.gpu ? _("Engine reachable (GPU).") : _("Engine reachable (no GPU)."), 'success');
       } else {
         btn.textContent = '❌';
-        showToast('Engine nicht erreichbar: ' + (data.error || 'unbekannter Fehler'), 'error');
+        showToast(_("Engine not reachable: {msg}", { msg: data.error || _("unknown error") }), 'error');
       }
     } catch (err) {
       btn.textContent = '❌';
-      showToast('Test fehlgeschlagen: ' + err.message, 'error');
+      showToast(_("Test failed: {msg}", { msg: err.message }), 'error');
     } finally {
       btn.disabled = false;
       setTimeout(() => { btn.textContent = '🧪'; }, 4000);
@@ -1787,7 +1778,7 @@
     globalSpecsCache.then(specs => {
       if (!panel.querySelector('.eng-imgs-spec')) { return; } // Panel weg
       const st = panel._specStatus || {};
-      sel.innerHTML = '<option value="">(Globale Image-Spec wählen …)</option>';
+      sel.innerHTML = '<option value="">' + _("(select global image spec …)") + '</option>';
       specs.filter(s => s.scope === 'global').forEach(s => {
         const status = st[s.id];
         if (status && status.installed) { return; } // bereits installiert
@@ -1795,7 +1786,7 @@
         opt.value = String(s.id);
         opt.textContent = s.name +
           (s.base ? ' · ' + s.base : '') +
-          (status && status.building ? ' (Build läuft …)' : '');
+          (status && status.building ? ' ' + _("(build running …)") : '');
         if (status && status.building) { opt.disabled = true; }
         sel.appendChild(opt);
       });
@@ -1806,7 +1797,7 @@
     const eng = computeEngines[i];
     const sel = d.querySelector('.eng-imgs-spec');
     const specId = sel.value;
-    if (!specId) { showToast('Bitte eine Image-Spec wählen.', 'warning'); return; }
+    if (!specId) { showToast(_("Please select an image spec."), 'warning'); return; }
     const specLabel = sel.options[sel.selectedIndex]
       ? sel.options[sel.selectedIndex].textContent
       : 'Spec ' + specId;
@@ -1823,16 +1814,16 @@
       const data = await res.json();
       if (!res.ok) { throw new Error(data.detail || res.status); }
       if (data.status === 'ready') {
-        showToast('„' + specLabel + '“ ist auf „' + eng.name + '“ bereits installiert.', 'success');
+        showToast(_("„{spec}“ is already installed on „{engine}“.", { spec: specLabel, engine: eng.name }), 'success');
       } else {
-        showToast('Build auf „' + eng.name + '“ gestartet — Fortschritt in der Image-Liste.', 'success');
+        showToast(_("Build on „{engine}“ started — progress in the image list.", { engine: eng.name }), 'success');
       }
       loadEngineImages(d, i);
     } catch (err) {
-      showToast('Installation fehlgeschlagen: ' + err.message, 'error');
+      showToast(_("Installation failed: {msg}", { msg: err.message }), 'error');
     } finally {
       btn.disabled = false;
-      btn.textContent = '＋ Image installieren';
+      btn.textContent = '＋ ' + _("Install image");
     }
   }
 
@@ -1840,8 +1831,8 @@
     const a = computeEngines[i];
     d.dataset.imgsLoaded = '1';
     const listEl = d.querySelector('.eng-imgs-list');
-    if (!a || !a.name || !a.url) { listEl.innerHTML = 'Engine unvollständig (Name + URL nötig).'; return; }
-    listEl.innerHTML = 'Lade …';
+    if (!a || !a.name || !a.url) { listEl.innerHTML = _("Engine incomplete (name + URL required)."); return; }
+    listEl.innerHTML = _("Loading …");
     let images;
     let specStatus = {};
     try {
@@ -1852,27 +1843,27 @@
       images = data.images || [];
       specStatus = data.spec_status || {};
     } catch (err) {
-      listEl.innerHTML = '<span class="text-red-500">Images nicht ladbar: ' + escHtml(err.message) + '</span>';
+      listEl.innerHTML = '<span class="text-red-500">' + _("Images could not be loaded: {msg}", { msg: escHtml(err.message) }) + '</span>';
       return;
     }
     updateEngineSpecOptions(d, specStatus);
     if (!images.length) {
-      listEl.innerHTML = '<span class="text-gray-400">(keine Images auf dieser Engine)</span>';
+      listEl.innerHTML = '<span class="text-gray-400">' + _("(no images on this engine)") + '</span>';
       return;
     }
     listEl.innerHTML = '';
     images.forEach(img => {
       let status = '';
-      if (img.building) { status = '<span class="px-1.5 rounded bg-blue-50 text-blue-600">🔄 buildet</span>'; }
-      else if (img.build_failed) { status = '<span class="px-1.5 rounded bg-red-50 text-red-600">❌ build fehlgeschlagen</span>'; }
+      if (img.building) { status = '<span class="px-1.5 rounded bg-blue-50 text-blue-600">🔄 ' + _("building") + '</span>'; }
+      else if (img.build_failed) { status = '<span class="px-1.5 rounded bg-red-50 text-red-600">❌ ' + _("build failed") + '</span>'; }
       const row = document.createElement('div');
       row.className = 'flex items-center gap-2 py-0.5';
       row.innerHTML =
         '<span class="font-mono text-gray-700">' + escHtml(img.ref) + '</span>' +
-        (img.spec_name ? '<span class="text-[10px] px-1 rounded bg-indigo-50 text-indigo-600" title="Spec-Name">spec: ' + escHtml(img.spec_name) + '</span>' : '') +
+        (img.spec_name ? '<span class="text-[10px] px-1 rounded bg-indigo-50 text-indigo-600" title="' + _("Spec name") + '">spec: ' + escHtml(img.spec_name) + '</span>' : '') +
         status +
         '<span class="text-gray-400 ml-auto">' + escHtml(img.size || '') + '</span>' +
-        '<button class="eng-imgs-del text-gray-400 hover:text-red-600 px-1" title="Image von der Engine löschen (macht Speicher frei)">{{ trash_icon('h-4 w-4') }}</button>';
+        '<button class="eng-imgs-del text-gray-400 hover:text-red-600 px-1" title="' + _("Delete image from the engine (frees up space)") + '">{{ trash_icon('h-4 w-4') }}</button>';
       row.querySelector('.eng-imgs-del').onclick = async () => {
         const doDelete = async (force) => {
           const res = await fetch('/api/admin/compute/engines/' + encodeURIComponent(computeEngines[i].name) + '/images', {
@@ -1885,20 +1876,20 @@
           if (!res.ok) { throw new Error(data.detail || res.status); }
           return data;
         };
-        if (!confirm('Image „' + img.ref + '“ von Engine „' + a.name + '“ löschen?')) { return; }
+        if (!confirm(_("Delete image „{ref}“ from engine „{engine}“?", { ref: img.ref, engine: a.name }))) { return; }
         try {
           let data;
           try {
             data = await doDelete(false);
           } catch (err) {
             if (!/genutzt/.test(err.message || '')) { throw err; }
-            if (!confirm('Dieses Image wird von Workspace-Container(s) genutzt.\n\nGewaltsam löschen? Die betroffenen Container werden beendet und entfernt.\nWorkspace-Dateien bleiben in ihrem Volume erhalten; die Umgebungen sind danach\nnicht mehr startbar, bis ein neues Image für die Aufgabenstellung gesetzt ist —\ndanach sind die Daten wieder verfügbar.')) { throw err; }
+            if (!confirm(_("This image is used by workspace container(s).\n\nForce delete? The affected containers will be stopped and removed.\nWorkspace files remain in their volume; the environments can then\nno longer be started until a new image is set for the task —\nafter that the data is available again."))) { throw err; }
             data = await doDelete(true);
           }
-          showToast('Image gelöscht.' + (data.removed_containers ? ' (' + data.removed_containers + ' Container beendet)' : ''), 'success');
+          showToast(_("Image deleted.") + (data.removed_containers ? ' ' + _("({n} containers stopped)", { n: data.removed_containers }) : ''), 'success');
           loadEngineImages(d, i);
         } catch (err) {
-          showToast('Löschen fehlgeschlagen: ' + err.message, 'error');
+          showToast(_("Delete failed: {msg}", { msg: err.message }), 'error');
         }
       };
       listEl.appendChild(row);
@@ -1944,13 +1935,13 @@
 
       if (!res.ok) {
         const data = await res.json();
-        showToast(data.detail || 'Fehler beim Speichern.', 'error');
+        showToast(data.detail || _("Error while saving."), 'error');
         return;
       }
 
-      showToast('LLM-Einstellungen gespeichert!', 'success');
+      showToast(_("LLM settings saved!"), 'success');
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -1977,13 +1968,13 @@
 
       if (!res.ok) {
         const data = await res.json();
-        showToast(data.detail || 'Fehler beim Speichern.', 'error');
+        showToast(data.detail || _("Error while saving."), 'error');
         return;
       }
 
-      showToast('LDAP-Einstellungen gespeichert!', 'success');
+      showToast(_("LDAP settings saved!"), 'success');
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -1999,7 +1990,7 @@
       oidc_button_label: val('setting-oidc-label'),
     };
     if (settings.use_oidc && (!settings.oidc_discovery_url || !settings.oidc_client_id)) {
-      showToast('Zum Aktivieren Discovery-URL und Client-ID angeben.', 'error');
+      showToast(_("To enable, enter discovery URL and client ID."), 'error');
       return;
     }
     const secret = val('setting-oidc-secret');
@@ -2011,13 +2002,13 @@
       });
       if (!res.ok) {
         const data = await res.json();
-        showToast(data.detail || 'Fehler beim Speichern.', 'error');
+        showToast(data.detail || _("Error while saving."), 'error');
         return;
       }
-      showToast('OIDC-Einstellungen gespeichert!', 'success');
+      showToast(_("OIDC settings saved!"), 'success');
       loadSettings();
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -2025,7 +2016,7 @@
     const result = document.getElementById('oidc-test-result');
     const btn = document.getElementById('oidc-test-btn');
     result.className = 'text-sm p-2 rounded-lg bg-blue-50 text-blue-600';
-    result.textContent = '⏳ Discovery wird abgerufen...';
+    result.textContent = '⏳ ' + _("Fetching discovery...");
     btn.disabled = true;
     try {
       const res = await fetch('/api/admin/oidc/test', {
@@ -2041,7 +2032,7 @@
           (data.claims.length ? ` · Claims: ${data.claims.join(', ')}` : '');
       } else {
         result.className = 'text-sm p-2 rounded-lg bg-red-50 text-red-700';
-        result.textContent = `❌ ${data.error || 'Fehler'}`;
+        result.textContent = `❌ ${data.error || _("Error")}`;
       }
     } catch (err) {
       result.className = 'text-sm p-2 rounded-lg bg-red-50 text-red-700';
@@ -2063,7 +2054,7 @@
     result.classList.remove('hidden');
     result.className = 'hidden mt-2 text-sm p-2 rounded-lg bg-blue-50 text-blue-600';
     result.classList.remove('hidden');
-    result.innerHTML = '<span class="animate-spin">⏳</span> Verbindung wird getestet...';
+    result.innerHTML = '<span class="animate-spin">⏳</span> ' + _("Testing connection...");
     btn.disabled = true;
 
     try {
@@ -2078,14 +2069,14 @@
 
       if (data.success) {
         result.className = 'mt-2 text-sm p-2 rounded-lg bg-green-50 text-green-700';
-        result.innerHTML = `✅ Verbindung erfolgreich! ${data.detail || ''}`;
+        result.innerHTML = `✅ ${_("Connection successful!")} ${data.detail || ''}`;
       } else {
         result.className = 'mt-2 text-sm p-2 rounded-lg bg-red-50 text-red-700';
-        result.innerHTML = `❌ Fehler: ${data.error || 'Keine Verbindung'}`;
+        result.innerHTML = `❌ ${_("Error: {msg}", { msg: data.error || _("No connection") })}`;
       }
     } catch (err) {
       result.className = 'mt-2 text-sm p-2 rounded-lg bg-red-50 text-red-700';
-      result.innerHTML = `❌ Fehler: ${err.message}`;
+      result.innerHTML = `❌ ${_("Error: {msg}", { msg: err.message })}`;
     } finally {
       btn.disabled = false;
     }
@@ -2100,7 +2091,7 @@
     const result = document.getElementById(isPublic ? 'llm-test-result-public' : 'llm-test-result');
 
     result.classList.remove('hidden');
-    result.innerHTML = '<span class="text-blue-600"><span class="animate-spin">⏳</span> Verbindung wird getestet...</span>';
+    result.innerHTML = '<span class="text-blue-600"><span class="animate-spin">⏳</span> ' + _("Testing connection...") + '</span>';
 
     try {
       const res = await fetch('/api/admin/llm/test', {
@@ -2110,17 +2101,17 @@
         credentials: 'same-origin',
       });
 
-      if (!res.ok) throw new Error('HTTP ' + res.status + ' — App nicht erreichbar (gerade neu gestartet? Bitte erneut versuchen).');
+      if (!res.ok) throw new Error(_("HTTP {status} — app not reachable (just restarted? Please try again).", { status: res.status }));
       const data = await res.json();
 
       if (data.success) {
-        result.innerHTML = `<span class="text-green-600">✅ Verbindung erfolgreich! (${data.latency_ms}ms)</span>`;
+        result.innerHTML = `<span class="text-green-600">✅ ${_("Connection successful! ({ms}ms)", { ms: data.latency_ms })}</span>`;
       } else {
-        result.innerHTML = `<span class="text-red-600">❌ Fehler: ${data.error || 'Keine Verbindung'}</span>`;
+        result.innerHTML = `<span class="text-red-600">❌ ${_("Error: {msg}", { msg: data.error || _("No connection") })}</span>`;
       }
 
     } catch (err) {
-      result.innerHTML = `<span class="text-red-600">❌ Fehler: ${err.message}</span>`;
+      result.innerHTML = `<span class="text-red-600">❌ ${_("Error: {msg}", { msg: err.message })}</span>`;
     }
   }
 
@@ -2132,7 +2123,7 @@
     const result = document.getElementById('llm-test-result-image');
 
     result.classList.remove('hidden');
-    result.innerHTML = '<span class="text-blue-600"><span class="animate-spin">⏳</span> Bild wird generiert (512×512, ~2-30 s)...</span>';
+    result.innerHTML = '<span class="text-blue-600"><span class="animate-spin">⏳</span> ' + _("Generating image (512×512, ~2-30 s)...") + '</span>';
 
     try {
       const res = await fetch('/api/admin/llm/test-image', {
@@ -2142,24 +2133,24 @@
         credentials: 'same-origin',
       });
 
-      if (!res.ok) throw new Error('HTTP ' + res.status + ' — App nicht erreichbar (gerade neu gestartet? Bitte erneut versuchen).');
+      if (!res.ok) throw new Error(_("HTTP {status} — app not reachable (just restarted? Please try again).", { status: res.status }));
       const data = await res.json();
 
       if (data.success) {
-        result.innerHTML = `<span class="text-green-600">✅ Bild erfolgreich erzeugt! (${data.latency_ms}ms, ${data.size})</span>`;
+        result.innerHTML = `<span class="text-green-600">✅ ${_("Image generated successfully! ({ms}ms, {size})", { ms: data.latency_ms, size: data.size })}</span>`;
       } else {
-        result.innerHTML = `<span class="text-red-600">❌ Fehler: ${data.error || 'Keine Verbindung'}</span>`;
+        result.innerHTML = `<span class="text-red-600">❌ ${_("Error: {msg}", { msg: data.error || _("No connection") })}</span>`;
       }
 
     } catch (err) {
-      result.innerHTML = `<span class="text-red-600">❌ Fehler: ${err.message}</span>`;
+      result.innerHTML = `<span class="text-red-600">❌ ${_("Error: {msg}", { msg: err.message })}</span>`;
     }
   }
 
 
   // ─── Delete Course ───────────────────────────────────────────────
   async function deleteCourse(courseId, courseName) {
-    if (!confirm(`Kurs "${courseName}" in den Papierkorb legen?\n\nAlle Daten bleiben erhalten und der Kurs kann später wiederhergestellt werden. Eine endgültige Löschung ist nur per CLI möglich.`)) return;
+    if (!confirm(_("Move course „{name}“ to the trash?\n\nAll data is kept and the course can be restored later. Permanent deletion is only possible via CLI.", { name: courseName }))) return;
 
     try {
       const res = await fetch(`/api/admin/courses/${courseId}`, {
@@ -2175,21 +2166,21 @@
       }
 
       if (!res.ok) {
-        showToast(detail || `Fehler beim Löschen (HTTP ${res.status}).`, 'error');
+        showToast(detail || _("Error while deleting (HTTP {status}).", { status: res.status }), 'error');
         return;
       }
 
-      showToast(`Kurs "${courseName}" in den Papierkorb gelegt.`, 'success');
+      showToast(_("Course „{name}“ moved to the trash.", { name: courseName }), 'success');
       window.location.reload();
 
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
   // ─── Restore Course ──────────────────────────────────────────────
   async function restoreCourse(courseId) {
-    if (!confirm('Kurs wiederherstellen?')) return;
+    if (!confirm(_("Restore course?"))) return;
 
     try {
       const res = await fetch(`/api/admin/courses/${courseId}/restore`, {
@@ -2205,15 +2196,15 @@
       }
 
       if (!res.ok) {
-        showToast(detail || `Fehler bei der Wiederherstellung (HTTP ${res.status}).`, 'error');
+        showToast(detail || _("Error while restoring (HTTP {status}).", { status: res.status }), 'error');
         return;
       }
 
-      showToast('Kurs wiederhergestellt.', 'success');
+      showToast(_("Course restored."), 'success');
       window.location.reload();
 
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -2231,7 +2222,7 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Rollenwechsel.', 'error');
+        showToast(data.detail || _("Error while changing the role."), 'error');
         // Rollback: Select auf den vorherigen Wert zuruecksetzen
         const row = selectEl.closest('tr');
         const editBadge = row.querySelector('td:nth-child(4) span:not(.role-select)');
@@ -2256,9 +2247,9 @@
         selectEl.className = 'role-select border border-gray-200 rounded px-2 py-1 text-xs font-semibold bg-gray-50 text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
       }
 
-      showToast(data.message || 'Rolle geaendert.', 'success');
+      showToast(data.message || _("Role changed."), 'success');
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -2288,7 +2279,7 @@
       llmDebugDetails = {};
       llmDebugDone = false;
       llmDebugTotal = 0;
-      list.innerHTML = '<div class="text-center py-8 text-gray-400">Log wird geladen …</div>';
+      list.innerHTML = '<div class="text-center py-8 text-gray-400">' + _("Loading log …") + '</div>';
     }
     llmDebugLoading = true;
     updateLlmDebugSentinel();
@@ -2309,11 +2300,11 @@
       renderLlmDebugLog();
     } catch (err) {
       if (reset !== false) {
-        list.innerHTML = '<div class="text-center py-8 text-red-500">Fehler beim Laden: ' + llmDebugEsc(err.message) + '</div>';
+        list.innerHTML = '<div class="text-center py-8 text-red-500">' + _("Error while loading: {msg}", { msg: llmDebugEsc(err.message) }) + '</div>';
       } else {
         const sentinel = document.getElementById('llm-debug-sentinel');
         if (sentinel) {
-          sentinel.innerHTML = '<div class="text-center py-2 text-xs text-red-400">Fehler beim Laden weiterer Einträge: ' + llmDebugEsc(err.message) + '</div>';
+          sentinel.innerHTML = '<div class="text-center py-2 text-xs text-red-400">' + _("Error while loading more entries: {msg}", { msg: llmDebugEsc(err.message) }) + '</div>';
         }
       }
     } finally {
@@ -2328,7 +2319,7 @@
     if (!sel) return;
     const prev = sel.value;
     // Distinct Nutzer server-seitig (kompletttes Retention-Fenster)
-    sel.innerHTML = '<option value="">Nutzer: alle</option>'
+    sel.innerHTML = '<option value="">' + _("User: all") + '</option>'
       + llmDebugUsers.map(u =>
           '<option value="' + u.id + '">' + llmDebugEsc(u.name) + '</option>').join('');
     if (prev && llmDebugUsers.some(u => String(u.id) === prev)) sel.value = prev;
@@ -2338,9 +2329,9 @@
     const sentinel = document.getElementById('llm-debug-sentinel');
     if (!sentinel) return;
     if (llmDebugLoading) {
-      sentinel.innerHTML = '<div class="text-center py-2 text-xs text-gray-400">Lade weitere Einträge …</div>';
+      sentinel.innerHTML = '<div class="text-center py-2 text-xs text-gray-400">' + _("Loading more entries …") + '</div>';
     } else if (llmDebugDone && llmDebugTotal > 0) {
-      sentinel.innerHTML = '<div class="text-center py-2 text-xs text-gray-400">Alle ' + llmDebugTotal + ' Einträge geladen</div>';
+      sentinel.innerHTML = '<div class="text-center py-2 text-xs text-gray-400">' + _("All {n} entries loaded", { n: llmDebugTotal }) + '</div>';
     } else {
       sentinel.innerHTML = '';
     }
@@ -2362,15 +2353,15 @@
   function llmDebugBodyHTML(d) {
     let html = '';
     if (d.error) {
-      html += '<div class="mb-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"><strong>Fehler:</strong> ' + llmDebugEsc(d.error) + '</div>';
+      html += '<div class="mb-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"><strong>' + _("Error:") + '</strong> ' + llmDebugEsc(d.error) + '</div>';
     }
     html += '<details class="mt-2"><summary class="cursor-pointer text-xs font-semibold text-gray-500 hover:text-gray-700">System-Prompt</summary><pre class="mt-2 p-3 bg-gray-50 border rounded-lg text-xs whitespace-pre-wrap break-words max-h-96 overflow-y-auto">' + llmDebugEsc(d.system_prompt) + '</pre></details>';
     html += '<details class="mt-2"><summary class="cursor-pointer text-xs font-semibold text-gray-500 hover:text-gray-700">Prompt</summary><pre class="mt-2 p-3 bg-gray-50 border rounded-lg text-xs whitespace-pre-wrap break-words max-h-96 overflow-y-auto">' + llmDebugEsc(d.prompt) + '</pre></details>';
     const thinkingBlock = d.thinking
-      ? '<details class="mb-2"><summary class="cursor-pointer text-xs font-semibold text-purple-600 hover:text-purple-800">💭 Thinking anzeigen</summary><pre class="mt-2 p-3 bg-purple-50 border border-purple-200 rounded-lg text-xs whitespace-pre-wrap break-words max-h-96 overflow-y-auto">' + llmDebugEsc(d.thinking) + '</pre></details>'
+      ? '<details class="mb-2"><summary class="cursor-pointer text-xs font-semibold text-purple-600 hover:text-purple-800">💭 ' + _("Show thinking") + '</summary><pre class="mt-2 p-3 bg-purple-50 border border-purple-200 rounded-lg text-xs whitespace-pre-wrap break-words max-h-96 overflow-y-auto">' + llmDebugEsc(d.thinking) + '</pre></details>'
       : '';
     if (d.response || d.thinking) {
-      html += '<details class="mt-2"><summary class="cursor-pointer text-xs font-semibold text-gray-500 hover:text-gray-700">Antwort</summary><div class="mt-2 p-3 bg-gray-50 border rounded-lg max-h-96 overflow-y-auto">'
+      html += '<details class="mt-2"><summary class="cursor-pointer text-xs font-semibold text-gray-500 hover:text-gray-700">' + _("Answer") + '</summary><div class="mt-2 p-3 bg-gray-50 border rounded-lg max-h-96 overflow-y-auto">'
         + thinkingBlock
         + (d.response ? '<pre class="text-xs whitespace-pre-wrap break-words">' + llmDebugEsc(d.response) + '</pre>' : '')
         + '</div></details>';
@@ -2381,22 +2372,22 @@
   function llmDebugEntryHTML(e) {
     const badge = e.is_public
       ? '<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">🌐 public</span>'
-      : '<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-700">🔒 privat</span>';
+      : '<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-700">🔒 ' + _("private") + '</span>';
     const status = e.success
-      ? '<span class="text-green-600 font-semibold" title="Erfolgreich">✓</span>'
-      : '<span class="text-red-600 font-semibold" title="' + llmDebugEsc(e.error || 'Fehler') + '">✕</span>';
-    const time = new Date(e.ts).toLocaleString('de-DE');
+      ? '<span class="text-green-600 font-semibold" title="' + _("Successful") + '">✓</span>'
+      : '<span class="text-red-600 font-semibold" title="' + llmDebugEsc(e.error || _("Error")) + '">✕</span>';
+    const time = new Date(e.ts).toLocaleString(uiLang);
     const cached = llmDebugDetails[e.id];
     const bodyContent = cached
       ? llmDebugBodyHTML(cached)
-      : '<div class="text-xs text-gray-400">Inhalt (Prompts, Antwort, …) wird beim Aufklappen geladen.</div>';
+      : '<div class="text-xs text-gray-400">' + _("Content (prompts, answer, …) is loaded when expanded.") + '</div>';
     // Fehlgeschlagener Call, der trotzdem Output (z. B. partiell vor Timeout) geloggt hat
     let outputChip = '';
     if (!e.success && (e.response_chars || e.thinking_chars)) {
       const bits = [];
-      if (e.response_chars) bits.push(e.response_chars + ' Z. Antwort');
-      if (e.thinking_chars) bits.push(e.thinking_chars + ' Z. Thinking');
-      outputChip = '<span class="text-xs text-amber-600 font-medium" title="Vor dem Fehler geloggte Ausgabe — im Detail anzeigen">⚡ ' + bits.join(' · ') + '</span>';
+      if (e.response_chars) bits.push(_("{n} chars answer", { n: e.response_chars }));
+      if (e.thinking_chars) bits.push(_("{n} chars thinking", { n: e.thinking_chars }));
+      outputChip = '<span class="text-xs text-amber-600 font-medium" title="' + _("Output logged before the error — show in detail") + '">⚡ ' + bits.join(' · ') + '</span>';
     }
 
     return '<div class="border rounded-lg bg-white overflow-clip">'
@@ -2411,7 +2402,7 @@
       + status
       + '</summary>'
       + '<div class="px-4 pb-4 pt-2 border-t">'
-      + '<div class="text-xs text-gray-500 mb-1">Modell: <span class="font-mono">' + llmDebugEsc(e.model) + '</span> · URL: <span class="font-mono break-all">' + llmDebugEsc(e.url) + '</span> · Latenz: ' + e.latency_ms + ' ms · Versuche: ' + e.attempts + '</div>'
+      + '<div class="text-xs text-gray-500 mb-1">' + _("Model:") + ' <span class="font-mono">' + llmDebugEsc(e.model) + '</span> · URL: <span class="font-mono break-all">' + llmDebugEsc(e.url) + '</span> · ' + _("Latency: {ms} ms", { ms: e.latency_ms }) + ' · ' + _("Attempts: {n}", { n: e.attempts }) + '</div>'
       + '<div class="llm-debug-body mt-2">' + bodyContent + '</div>'
       + '</div>'
       + '</details>'
@@ -2427,7 +2418,7 @@
     if (!id || llmDebugDetails[id]) return;
     const body = det.querySelector('.llm-debug-body');
     if (!body) return;
-    body.innerHTML = '<div class="text-xs text-gray-400">Lade Inhalt …</div>';
+    body.innerHTML = '<div class="text-xs text-gray-400">' + _("Loading content …") + '</div>';
     try {
       const res = await fetch('/api/admin/llm-debug-log/' + id);
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -2436,7 +2427,7 @@
       if (body.isConnected) body.innerHTML = llmDebugBodyHTML(d);
     } catch (err) {
       if (body.isConnected) {
-        body.innerHTML = '<div class="text-xs text-red-500">Inhalt konnte nicht geladen werden: ' + llmDebugEsc(err.message) + '</div>';
+        body.innerHTML = '<div class="text-xs text-red-500">' + _("Content could not be loaded: {msg}", { msg: llmDebugEsc(err.message) }) + '</div>';
       }
     }
   }
@@ -2452,18 +2443,18 @@
     const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
     // NUR Metadaten filtern (Prompt/Antwort/Thinking werden erst lazy geladen
     // und sind deshalb nicht durchsuchbar); Timestamp als de-DE-String + roh.
-    const tsStr = e => { try { return new Date(e.ts).toLocaleString('de-DE'); } catch { return ''; } };
+    const tsStr = e => { try { return new Date(e.ts).toLocaleString(uiLang); } catch { return ''; } };
     const filtered = llmDebugEntries.filter(e =>
       !q || [e.label, e.user, e.model, e.url, e.error, tsStr(e), e.ts]
             .some(v => v && String(v).toLowerCase().includes(q)));
 
-    countEl.textContent = filtered.length + ' von ' + llmDebugTotal + ' Einträgen'
-      + (llmDebugDone ? '' : ' (' + llmDebugEntries.length + ' geladen)');
+    countEl.textContent = _("{n} of {total} entries", { n: filtered.length, total: llmDebugTotal })
+      + (llmDebugDone ? '' : ' ' + _("({n} loaded)", { n: llmDebugEntries.length }));
     if (filtered.length === 0) {
-      const hint = q
-        ? ' für diese Suche'
-        : (llmDebugDone && llmDebugTotal === 0 ? ' (noch keine LLM-Calls getätigt)' : '');
-      list.innerHTML = '<div class="text-center py-8 text-gray-400">Keine Einträge' + hint + '</div>';
+      const msg = q
+        ? _("No entries for this search")
+        : (llmDebugDone && llmDebugTotal === 0 ? _("No entries (no LLM calls made yet)") : _("No entries"));
+      list.innerHTML = '<div class="text-center py-8 text-gray-400">' + msg + '</div>';
       updateLlmDebugSentinel();
       return;
     }
@@ -2479,7 +2470,7 @@
     window.AICampusImageSpecs.init({
       mount: document.getElementById('admin-specs-section'),
       specsUrl: '/api/admin/image-specs',
-      title: '📦 Globale Image-Specs (für alle Kurse)',
+      title: '📦 ' + _("Global image specs (for all courses)"),
       // Image-Installation/Löschung erfolgt pro Engine (📦 in der Engine-Liste oben)
       installModal: false,
       onSpecSaved: () => { globalSpecsCache = null; },
@@ -2488,39 +2479,39 @@
 
   // ─── Analytics (in-house Nutzungs-Tracking) ──────────────────
   const ANALYTICS_PAGE_LABELS = {
-    home: 'Startseite',
-    home_dashboard: 'Startseite: Dashboard',
-    home_calendar: 'Startseite: Kalender',
-    home_gallery: 'Gallery',
-    course: 'Kurs-Start',
-    info: 'Kurs-Info',
-    tasks: 'Aufgabenliste',
-    task: 'Aufgabe',
-    task_new: 'Aufgabe anlegen',
-    review: 'Bewertung',
-    script: 'Skript',
-    script_section: 'Skript-Kapitel',
-    script_pdf: 'Skript-Kapitel PDF',
-    script_full_pdf: 'Skript PDF (komplett)',
-    script_html: 'Skript-Kapitel HTML',
-    script_full_html: 'Skript HTML (komplett)',
-    task_pdf: 'Aufgaben-PDF',
-    slides: 'Folien',
-    slides_html: 'Folien HTML',
-    media: 'Medien',
-    references: 'Quellen',
-    applet: 'Media-Studio',
-    forum: 'Forum',
-    members: 'Mitglieder',
-    course_settings: 'Kurseinstellungen',
-    overview: 'Punkte-Übersicht',
-    live: 'Live-Dashboard',
-    join: 'Kurs-Beitritt',
-    user_settings: 'Benutzer-Einstellungen',
-    notifications: 'Nachrichten-Archiv',
-    messages: 'Nachrichten (DM)',
-    profile: 'Profil',
-    admin: 'Admin-Konsole',
+    home: _("Home page"),
+    home_dashboard: _("Home page: dashboard"),
+    home_calendar: _("Home page: calendar"),
+    home_gallery: _("Gallery"),
+    course: _("Course start"),
+    info: _("Course info"),
+    tasks: _("Task list"),
+    task: _("Task"),
+    task_new: _("Create task"),
+    review: _("Grading"),
+    script: _("Lecture notes"),
+    script_section: _("Lecture-notes chapter"),
+    script_pdf: _("Lecture-notes chapter PDF"),
+    script_full_pdf: _("Lecture notes PDF (complete)"),
+    script_html: _("Lecture-notes chapter HTML"),
+    script_full_html: _("Lecture notes HTML (complete)"),
+    task_pdf: _("Task PDF"),
+    slides: _("Slides"),
+    slides_html: _("Slides HTML"),
+    media: _("Media"),
+    references: _("References"),
+    applet: _("Media studio"),
+    forum: _("Forum"),
+    members: _("Members"),
+    course_settings: _("Course settings"),
+    overview: _("Points overview"),
+    live: _("Live dashboard"),
+    join: _("Course enrollment"),
+    user_settings: _("User settings"),
+    notifications: _("Notification archive"),
+    messages: _("Messages (DM)"),
+    profile: _("Profile"),
+    admin: _("Admin console"),
   };
   let analyticsDauChart = null;
   let analyticsDauWeekdayChart = null;
@@ -2611,7 +2602,7 @@
       data: {
         labels: ov.dau.map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Aktive User',
+          label: _("Active users"),
           data: ov.dau.map(d => d.count),
           borderColor: '#3b82f6',
           backgroundColor: 'rgba(59, 130, 246, 0.12)',
@@ -2637,9 +2628,9 @@
     analyticsDauWeekdayChart = new Chart(dauWeekdayCanvas, {
       type: 'bar',
       data: {
-        labels: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+        labels: [_("Mon"), _("Tue"), _("Wed"), _("Thu"), _("Fri"), _("Sat"), _("Sun")],
         datasets: [{
-          label: 'Ø aktive User',
+          label: _("Ø active users"),
           data: (ov.users_by_weekday || []).map(w => w.avg ?? 0),
           backgroundColor: 'rgba(59, 130, 246, 0.55)',
           hoverBackgroundColor: 'rgba(59, 130, 246, 0.8)',
@@ -2662,7 +2653,7 @@
       data: {
         labels: Array.from({ length: 24 }, (_, h) => String(h)),
         datasets: [{
-          label: 'Ø aktive User',
+          label: _("Ø active users"),
           data: (ov.users_by_hour || []).map(h => h.avg ?? 0),
           backgroundColor: 'rgba(59, 130, 246, 0.55)',
           hoverBackgroundColor: 'rgba(59, 130, 246, 0.8)',
@@ -2675,13 +2666,13 @@
           legend: { display: false },
           tooltip: {
             callbacks: {
-              title: (items) => `${items[0].label} – ${Number(items[0].label) + 1} Uhr`,
+              title: (items) => _("{from} – {to} o'clock", { from: items[0].label, to: Number(items[0].label) + 1 }),
             },
           },
         },
         scales: {
           y: { beginAtZero: true },
-          x: { grid: { display: false }, title: { display: true, text: 'Uhrzeit' } },
+          x: { grid: { display: false }, title: { display: true, text: _("Time of day") } },
         },
       },
     });
@@ -2704,7 +2695,7 @@
       data: {
         labels: (fb.daily || []).map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Einreichungen',
+          label: _("Submissions"),
           data: (fb.daily || []).map(d => d.count),
           backgroundColor: 'rgba(99, 102, 241, 0.55)',
           hoverBackgroundColor: 'rgba(99, 102, 241, 0.8)',
@@ -2722,9 +2713,9 @@
     });
 
     const attemptCap = fb.attempt_cap ?? 10;
-    const attemptLabel = (a) => a.offset === 0 ? 'Letzter'
-      : a.offset === 1 ? 'Vorletzter'
-      : a.offset >= attemptCap ? 'frühere'
+    const attemptLabel = (a) => a.offset === 0 ? _("Last attempt")
+      : a.offset === 1 ? _("Second-to-last attempt")
+      : a.offset >= attemptCap ? _("Earlier attempts")
       : (a.offset + 1) + '.';
     // Ränge ohne bewertete Abgaben im Fenster mit null auffüllen (lückenlose Skala)
     const attemptBuckets = {};
@@ -2744,7 +2735,7 @@
       data: {
         labels: attemptSeries.map(attemptLabel),
         datasets: [{
-          label: 'Ø-Leistung (%)',
+          label: _("Ø performance (%)"),
           data: attemptSeries.map(a => a.avg),
           errorBars: attemptSeries.map(a => a.std),
           borderColor: '#3b82f6',
@@ -2771,7 +2762,7 @@
           },
         },
         scales: {
-          y: { min: 0, max: 100, title: { display: true, text: '% der erreichbaren Punkte' } },
+          y: { min: 0, max: 100, title: { display: true, text: _("% of achievable points") } },
           x: { grid: { display: false } },
         },
       },
@@ -2794,7 +2785,7 @@
             pointRadius: 0,
           },
           {
-            label: 'Abgabe (KI + Mensch)',
+            label: _("Submission (AI + human)"),
             data: (fb.scatter || []).map(p => ({ x: p.x, y: p.y, n: p.n })),
             backgroundColor: (fb.scatter || []).map(p => p.n > 1 ? 'rgba(16, 185, 129, 0.9)' : 'rgba(16, 185, 129, 0.45)'),
             hoverBackgroundColor: 'rgba(16, 185, 129, 1)',
@@ -2813,14 +2804,14 @@
               label: (ctx) => {
                 const p = ctx.dataset.data[ctx.dataIndex];
                 if (!p || p.n == null) return '';
-                return ` Mensch ${p.x} % / KI ${p.y} % — ${p.n > 1 ? p.n + ' Abgaben' : '1 Abgabe'}`;
+                return ' ' + _("Human {x} % / AI {y} %", { x: p.x, y: p.y }) + ' — ' + (p.n > 1 ? _("{n} submissions", { n: p.n }) : _("1 submission"));
               },
             },
           },
         },
         scales: {
-          x: { min: 0, max: 100, title: { display: true, text: 'Menschliche Bewertung (%)' } },
-          y: { min: 0, max: 100, title: { display: true, text: 'KI-Bewertung (%)' } },
+          x: { min: 0, max: 100, title: { display: true, text: _("Human grading (%)") } },
+          y: { min: 0, max: 100, title: { display: true, text: _("AI grading (%)") } },
         },
       },
     });
@@ -2834,7 +2825,7 @@
     renderAnalyticsTable('top-courses-table', courses, (r, total) =>
       `<tr class="hover:bg-gray-50 border-t">
         <td class="py-2 px-3 text-sm">
-          <span class="font-medium">${escHtml(r.name || '(gelöschter Kurs)')}</span>
+          <span class="font-medium">${escHtml(r.name || _("(deleted course)"))}</span>
           <div class="text-xs text-gray-400">${escHtml(r.short_info || '')}</div>
         </td>
         <td class="py-2 px-3 text-sm text-center">${r.views} <span class="text-gray-400 text-xs">(${total ? Math.round(r.views / total * 100) : 0}%)</span></td>
@@ -2847,7 +2838,7 @@
           <div class="text-xs text-gray-400 font-mono">${escHtml(r.username)}</div>
         </td>
         <td class="py-2 px-3 text-sm text-center">${r.views}</td>
-        <td class="py-2 px-3 text-sm text-center" title="Anzahl verschiedener Seiten">${r.pages}</td>
+        <td class="py-2 px-3 text-sm text-center" title="${_("Number of different pages")}">${r.pages}</td>
       </tr>`);
 
     // MCP-Nutzung
@@ -2861,13 +2852,13 @@
         <td class="py-2 px-3 text-sm text-center">${r.calls} <span class="text-gray-400 text-xs">(${total ? Math.round(r.calls / total * 100) : 0}%)</span></td>
         <td class="py-2 px-3 text-sm text-center">${r.users}</td>
         <td class="py-2 px-3 text-sm text-center">${r.writes}</td>
-      </tr>`, ['Tool', 'Aufrufe', 'User', 'Writes']);
+      </tr>`, ['Tool', _("Views"), 'User', 'Writes']);
     renderMcpTable('mcp-top-clients', mcp.clients, (r, total) =>
       `<tr class="hover:bg-gray-50 border-t">
         <td class="py-2 px-3 text-sm font-medium">${escHtml(r.client)}</td>
         <td class="py-2 px-3 text-sm text-center">${r.calls} <span class="text-gray-400 text-xs">(${total ? Math.round(r.calls / total * 100) : 0}%)</span></td>
         <td class="py-2 px-3 text-sm text-center">${r.users}</td>
-      </tr>`, ['Client', 'Aufrufe', 'User']);
+      </tr>`, ['Client', _("Views"), 'User']);
     document.getElementById('mcp-recent-table').innerHTML = renderMcpRecentRows(mcpRecent);
 
     // Sokratische Hints
@@ -2900,11 +2891,11 @@
     });
     const hintTopEl = document.getElementById('hint-top-tasks');
     if (!hint.top_tasks || !hint.top_tasks.length) {
-      hintTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Hints im gewählten Zeitraum.</div>';
+      hintTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">' + _("No hints in the selected period.") + '</div>';
     } else {
       const hintTotal = hint.top_tasks.reduce((s, r) => s + r.count, 0);
       hintTopEl.innerHTML = `<table class="w-full border-collapse">
-        <tr class="bg-gray-100">${['Aufgabe', 'Hints', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        <tr class="bg-gray-100">${[_("Task"), 'Hints', _("Students")].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
         ${hint.top_tasks.map(r => `<tr class="hover:bg-gray-50 border-t">
           <td class="py-2 px-3 text-sm font-medium">${escHtml(r.title)}</td>
           <td class="py-2 px-3 text-sm text-center">${r.count} <span class="text-gray-400 text-xs">(${hintTotal ? Math.round(r.count / hintTotal * 100) : 0}%)</span></td>
@@ -2926,13 +2917,13 @@
       data: {
         labels: (sq.daily || []).map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Skript',
+          label: _("Lecture notes"),
           data: (sq.daily || []).map(d => d.script ?? d.count),
           backgroundColor: 'rgba(99, 102, 241, 0.55)',
           hoverBackgroundColor: 'rgba(99, 102, 241, 0.8)',
           borderRadius: 2,
         }, {
-          label: 'Folien',
+          label: _("Slides"),
           data: (sq.daily || []).map(d => d.slides ?? 0),
           backgroundColor: 'rgba(245, 158, 11, 0.55)',
           hoverBackgroundColor: 'rgba(245, 158, 11, 0.8)',
@@ -2950,13 +2941,13 @@
     });
     const sqTopEl = document.getElementById('sq-top-sections');
     if (!sq.top_sections || !sq.top_sections.length) {
-      sqTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Fragen im gewählten Zeitraum.</div>';
+      sqTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">' + _("No questions in the selected period.") + '</div>';
     } else {
       const sqTotal = sq.top_sections.reduce((s, r) => s + r.count, 0);
       sqTopEl.innerHTML = `<table class="w-full border-collapse">
-        <tr class="bg-gray-100">${['Kapitel / Folien', 'Fragen', 'Studenten'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        <tr class="bg-gray-100">${[_("Chapter / slides"), _("Questions"), _("Students")].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
         ${sq.top_sections.map(r => `<tr class="hover:bg-gray-50 border-t">
-          <td class="py-2 px-3 text-sm font-medium" title="${r.kind === 'slides' ? 'Folien' : 'Skript'}">${r.kind === 'slides' ? '🖼' : '📖'} ${escHtml(r.title)}</td>
+          <td class="py-2 px-3 text-sm font-medium" title="${r.kind === 'slides' ? _("Slides") : _("Lecture notes")}">${r.kind === 'slides' ? '🖼' : '📖'} ${escHtml(r.title)}</td>
           <td class="py-2 px-3 text-sm text-center">${r.count} <span class="text-gray-400 text-xs">(${sqTotal ? Math.round(r.count / sqTotal * 100) : 0}%)</span></td>
           <td class="py-2 px-3 text-sm text-center">${r.students}</td>
         </tr>`).join('')}
@@ -2978,13 +2969,13 @@
       data: {
         labels: (sn.daily || []).map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Skript',
+          label: _("Lecture notes"),
           data: (sn.daily || []).map(d => d.script),
           backgroundColor: 'rgba(234, 179, 8, 0.55)',
           hoverBackgroundColor: 'rgba(234, 179, 8, 0.8)',
           borderRadius: 2,
         }, {
-          label: 'Folien',
+          label: _("Slides"),
           data: (sn.daily || []).map(d => d.slides),
           backgroundColor: 'rgba(245, 158, 11, 0.85)',
           hoverBackgroundColor: 'rgba(217, 119, 6, 0.9)',
@@ -3002,11 +2993,11 @@
     });
     const snTopEl = document.getElementById('sn-top-courses');
     if (!sn.top_courses || !sn.top_courses.length) {
-      snTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Notizen im gewählten Zeitraum.</div>';
+      snTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">' + _("No notes in the selected period.") + '</div>';
     } else {
       const snTotal = sn.top_courses.reduce((s, r) => s + r.count, 0);
       snTopEl.innerHTML = `<table class="w-full border-collapse">
-        <tr class="bg-gray-100">${['Kurs', 'Notizen', 'Nutzer:innen'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        <tr class="bg-gray-100">${[_("Course"), _("Notes"), _("Users")].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
         ${sn.top_courses.map(r => `<tr class="hover:bg-gray-50 border-t">
           <td class="py-2 px-3 text-sm font-medium">${escHtml(r.title)}</td>
           <td class="py-2 px-3 text-sm text-center">${r.count} <span class="text-gray-400 text-xs">(${snTotal ? Math.round(r.count / snTotal * 100) : 0}%)</span></td>
@@ -3027,13 +3018,13 @@
       data: {
         labels: (gal.daily || []).map(d => d.date.slice(5).replace('-', '.')),
         datasets: [{
-          label: 'Geteilt',
+          label: _("Shared"),
           data: (gal.daily || []).map(d => d.shared),
           backgroundColor: 'rgba(59, 130, 246, 0.55)',
           hoverBackgroundColor: 'rgba(59, 130, 246, 0.8)',
           borderRadius: 2,
         }, {
-          label: 'Übernommen',
+          label: _("Imported"),
           data: (gal.daily || []).map(d => d.imports),
           backgroundColor: 'rgba(16, 185, 129, 0.7)',
           hoverBackgroundColor: 'rgba(5, 150, 105, 0.9)',
@@ -3051,11 +3042,11 @@
     });
     const galTopEl = document.getElementById('gal-top-items');
     if (!gal.top_items || !gal.top_items.length) {
-      galTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine Übernahmen im gewählten Zeitraum.</div>';
+      galTopEl.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">' + _("No imports in the selected period.") + '</div>';
     } else {
-      const galType = { applet: 'Applet', image: 'Bild', video: 'Video' };
+      const galType = { applet: _("Applet"), image: _("Image"), video: _("Video") };
       galTopEl.innerHTML = `<table class="w-full border-collapse">
-        <tr class="bg-gray-100">${['Medium', 'Übernahmen', 'Kurse', '👍'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
+        <tr class="bg-gray-100">${[_("Media item"), _("Imports"), _("Courses"), '👍'].map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
         ${gal.top_items.map(r => `<tr class="hover:bg-gray-50 border-t">
           <td class="py-2 px-3 text-sm font-medium">${escHtml(r.title)} <span class="text-gray-400 text-xs">${galType[r.media_type] || ''}</span></td>
           <td class="py-2 px-3 text-sm text-center">${r.imports}</td>
@@ -3098,7 +3089,7 @@
     analyticsDmSizesChart = new Chart(dmSizesCanvas, {
       type: 'bar',
       data: {
-        labels: (dm.sizes || []).map(s => s.size + (s.size === 2 ? ' (1:1)' : ' (Gruppe)')),
+        labels: (dm.sizes || []).map(s => s.size + (s.size === 2 ? ' (1:1)' : ' (' + _("Group") + ')')),
         datasets: [{
           label: 'Chats',
           data: (dm.sizes || []).map(s => s.chats),
@@ -3115,13 +3106,13 @@
           tooltip: {
             callbacks: { label: (ctx) => {
               const total = (dm.sizes || []).reduce((s, x) => s + x.chats, 0) || 1;
-              return ` ${ctx.parsed.x} Chats (${Math.round(ctx.parsed.x / total * 100)}%)`;
+              return ' ' + _("{n} chats ({pct}%)", { n: ctx.parsed.x, pct: Math.round(ctx.parsed.x / total * 100) });
             } },
           },
         },
         scales: {
-          x: { beginAtZero: true, ticks: { stepSize: 1 }, title: { display: true, text: 'Anzahl Chats' } },
-          y: { grid: { display: false }, title: { display: true, text: 'Größe (Mitglieder)' } },
+          x: { beginAtZero: true, ticks: { stepSize: 1 }, title: { display: true, text: _("Number of chats") } },
+          y: { grid: { display: false }, title: { display: true, text: _("Size (members)") } },
         },
       },
     });
@@ -3132,7 +3123,7 @@
   function renderMcpTable(elId, rows, rowFn, head) {
     const el = document.getElementById(elId);
     if (!rows || !rows.length) {
-      el.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">Keine MCP-Calls im gewählten Zeitraum.</div>';
+      el.innerHTML = '<div class="text-center py-4 text-gray-400 text-xs">' + _("No MCP calls in the selected period.") + '</div>';
       return;
     }
     const total = rows.reduce((sum, r) => sum + r.calls, 0);
@@ -3144,18 +3135,18 @@
 
   function renderMcpRecentRows(recent) {
     if (!recent.length) {
-      return '<div class="text-center py-6 text-gray-400 text-sm">Noch keine MCP-Calls aufgezeichnet.</div>';
+      return '<div class="text-center py-6 text-gray-400 text-sm">' + _("No MCP calls recorded yet.") + '</div>';
     }
     const rows = recent.map(v => {
       const when = v.created_at
-        ? new Date(v.created_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+        ? new Date(v.created_at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
         : '';
       const who = (v.username !== undefined && v.username !== null)
         ? `<span class="font-medium">${escHtml(v.name || v.username)}</span> <span class="text-gray-400 font-mono text-xs">${escHtml(v.username)}</span>`
-        : '<span class="text-gray-400">(gelöschter User)</span>';
+        : '<span class="text-gray-400">' + _("(deleted user)") + '</span>';
       const tool = `<span class="font-mono text-xs">${escHtml(v.tool_name)}</span>`
         + (v.is_write ? ' <span class="text-xs text-blue-600">write</span>' : '')
-        + (v.ok ? '' : ' <span class="text-xs text-red-500 font-semibold">Fehler</span>')
+        + (v.ok ? '' : ' <span class="text-xs text-red-500 font-semibold">' + _("Error") + '</span>')
         + (v.error ? `<div class="text-xs text-red-500 whitespace-normal max-w-md">${escHtml(v.error)}</div>` : '');
       return `<tr class="hover:bg-gray-50 border-t">
         <td class="py-2 px-3 text-sm whitespace-nowrap">${when}</td>
@@ -3165,7 +3156,7 @@
         <td class="py-2 px-3 text-sm text-gray-500">${v.course_name ? escHtml(v.course_name) : '—'}</td>
       </tr>`;
     }).join('');
-    const header = '<tr class="bg-gray-100"><th class="text-left py-2 px-3 text-sm font-semibold">Zeit</th><th class="text-left py-2 px-3 text-sm font-semibold">User</th><th class="text-left py-2 px-3 text-sm font-semibold">Client</th><th class="text-left py-2 px-3 text-sm font-semibold">Tool</th><th class="text-left py-2 px-3 text-sm font-semibold">Kurs</th></tr>';
+    const header = '<tr class="bg-gray-100"><th class="text-left py-2 px-3 text-sm font-semibold">' + _("Time") + '</th><th class="text-left py-2 px-3 text-sm font-semibold">User</th><th class="text-left py-2 px-3 text-sm font-semibold">Client</th><th class="text-left py-2 px-3 text-sm font-semibold">Tool</th><th class="text-left py-2 px-3 text-sm font-semibold">' + _("Course") + '</th></tr>';
     return `<table class="w-full border-collapse">${header}${rows}</table>`;
   }
 
@@ -3179,15 +3170,15 @@
 
   function renderRecentRows(recent) {
     if (!recent.length) {
-      return '<div class="text-center py-6 text-gray-400 text-sm">Noch keine Page-Views aufgezeichnet.</div>';
+      return '<div class="text-center py-6 text-gray-400 text-sm">' + _("No page views recorded yet.") + '</div>';
     }
     const rows = recent.map(v => {
       const when = v.created_at
-        ? new Date(v.created_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+        ? new Date(v.created_at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
         : '';
       const who = (v.username !== undefined && v.username !== null)
         ? `<span class="font-medium">${escHtml(v.name || v.username)}</span> <span class="text-gray-400 font-mono text-xs">${escHtml(v.username)}</span>`
-        : '<span class="text-gray-400">(gelöschter User)</span>';
+        : '<span class="text-gray-400">' + _("(deleted user)") + '</span>';
       const page = `${escHtml(analyticsPageLabel(v.page_key))} <span class="text-gray-400 font-mono text-xs">${escHtml(v.path || '')}</span>`;
       return `<tr class="hover:bg-gray-50 border-t">
         <td class="py-2 px-3 text-sm whitespace-nowrap">${when}</td>
@@ -3196,20 +3187,20 @@
         <td class="py-2 px-3 text-sm text-gray-500">${v.course_name ? escHtml(v.course_name) : '—'}</td>
       </tr>`;
     }).join('');
-    const header = '<tr class="bg-gray-100"><th class="text-left py-2 px-3 text-sm font-semibold">Zeit</th><th class="text-left py-2 px-3 text-sm font-semibold">User</th><th class="text-left py-2 px-3 text-sm font-semibold">Seite</th><th class="text-left py-2 px-3 text-sm font-semibold">Kurs</th></tr>';
+    const header = '<tr class="bg-gray-100"><th class="text-left py-2 px-3 text-sm font-semibold">' + _("Time") + '</th><th class="text-left py-2 px-3 text-sm font-semibold">User</th><th class="text-left py-2 px-3 text-sm font-semibold">' + _("Page") + '</th><th class="text-left py-2 px-3 text-sm font-semibold">' + _("Course") + '</th></tr>';
     return `<table class="w-full border-collapse">${header}${rows}</table>`;
   }
 
   function renderAnalyticsTable(elId, rows, rowFn) {
     const el = document.getElementById(elId);
     if (!rows || !rows.length) {
-      el.innerHTML = '<div class="text-center py-6 text-gray-400 text-sm">Keine Daten im gewählten Zeitraum.</div>';
+      el.innerHTML = '<div class="text-center py-6 text-gray-400 text-sm">' + _("No data in the selected period.") + '</div>';
       return;
     }
     const total = rows.reduce((sum, r) => sum + (r.views || 0), 0);
     const head = rows[0].page_key !== undefined
-      ? ['Seitentyp', 'Aufrufe', 'User']
-      : (rows[0].course_id !== undefined ? ['Kurs', 'Aufrufe', 'User'] : ['User', 'Aufrufe', 'Seiten']);
+      ? [_("Page type"), _("Views"), 'User']
+      : (rows[0].course_id !== undefined ? [_("Course"), _("Views"), 'User'] : ['User', _("Views"), _("Pages")]);
     el.innerHTML = `<table class="w-full border-collapse">
       <tr class="bg-gray-100">${head.map(h => `<th class="text-left py-2 px-3 text-sm font-semibold">${h}</th>`).join('')}</tr>
       ${rows.map(r => rowFn(r, total)).join('')}
@@ -3221,7 +3212,7 @@
     const label = document.getElementById('analytics-user-filter-label');
     const showAll = document.getElementById('analytics-show-all');
     if (userId) {
-      label.textContent = `— nur: ${username}`;
+      label.textContent = '— ' + _("only: {username}", { username });
       showAll.classList.remove('hidden');
     } else {
       label.textContent = '';

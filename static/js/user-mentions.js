@@ -44,13 +44,13 @@
     if (!u) {
       if (el.classList.contains("aicampus-usercard")) {
         el.classList.add("aicampus-user-unknown");
-        el.title = "User unbekannt";
+        el.title = _("Unknown user");
       }
       return;
     }
     const dmBtn = (inner) =>
       `<button type="button" class="aicampus-user-dm" data-username="${esc(name)}" ` +
-      `title="Nachricht an ${esc(u.name)}">${inner}${DM_ICON}</button>`;
+      `title="${_("Message to {name}", { name: esc(u.name) })}">${inner}${DM_ICON}</button>`;
     if (el.classList.contains("aicampus-user")) {
       // Inline: ganzer Name ist der DM-Knopf (kein Profil-Link)
       const label = `<span class="aicampus-user-name">${esc(u.name)}</span>`;
@@ -61,7 +61,7 @@
     // Kachel: Profil-Link nur für eingeloggte (u.username fehlt bei Gästen)
     const link = u.username && !isStatic()
       ? `<a class="aicampus-usercard-link" href="/u/${encodeURIComponent(u.username)}" target="_blank" ` +
-        `title="Profil von ${esc(u.name)}" aria-label="Profil von ${esc(u.name)}"></a>`
+        `title="${_("Profile of {name}", { name: esc(u.name) })}" aria-label="${_("Profile of {name}", { name: esc(u.name) })}"></a>`
       : "";
     el.innerHTML =
       `<img class="aicampus-usercard-avatar" src="${esc(u.avatar)}" alt="">` +

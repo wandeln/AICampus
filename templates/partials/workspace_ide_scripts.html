@@ -56,7 +56,7 @@
     // Listen wachsen nach oben (Sektionen sind unten fixiert) →
     // Chevron zeigt geöffnet nach unten, zugeklappt nach oben.
     if (chev) { chev.style.transform = wsSecs[sec] ? "" : "rotate(180deg)"; }
-    btn.title = wsSecs[sec] ? "Liste einklappen" : "Liste aufklappen";
+    btn.title = wsSecs[sec] ? _("Collapse list") : _("Expand list");
     // (Re)Render = Sektionshöhe kann sich geändert haben → Snap/Flush
     // der Aufgabenstellung nachziehen (idempotent, Doppelaufruf über
     // wsSecToggle/wsLoadStatus ist beabsichtigt).
@@ -290,7 +290,7 @@
     moveGate: (src, dst) =>
       (wsUI.accessOf(src) === "edit" && wsUI.accessOf(dst) === "edit")
         ? { ok: true }
-        : { ok: false, reason: "Verschieben ist nur innerhalb der editierbaren Bereiche möglich." },
+        : { ok: false, reason: _("Moving is only possible within the editable areas.") },
     onViewChanged: (view) => wsSetView(view),
     onRunScript: wsRunScript,
     onStopScript: wsStopScript,
@@ -388,8 +388,8 @@
           if (stopped && !fromBackup) {
             const tree = $w("ws-filetree");
             if (tree) tree.innerHTML =
-              '<div class="text-gray-400 text-xs p-1">⏸ Arbeitsumgebung ist ' +
-              'gestoppt — die Dateien erscheinen nach <b>▶ Starten</b>.</div>';
+              '<div class="text-gray-400 text-xs p-1">⏸ ' +
+              _("Work environment is stopped — the files appear after {start}.", { start: "<b>▶ " + _("Run") + "</b>" }) + '</div>';
           } else {
             await wsUI.refresh();
           }
@@ -404,7 +404,7 @@
         setWsToolbarEnabled(false);
       }
     } catch (err) {
-      banner.innerHTML = "⚠️ Status nicht abrufbar — Arbeitsumgebung derzeit nicht verfügbar.";
+      banner.innerHTML = "⚠️ " + _("Status unavailable — work environment currently not available.");
       const dot = $w("ws-status-dot");
       if (dot) dot.className = "h-2.5 w-2.5 shrink-0 rounded-full bg-red-500";
       setWsToolbarEnabled(false);
@@ -430,42 +430,41 @@
     const dotBase = "h-2.5 w-2.5 shrink-0 rounded-full ";
     if (s.degraded) {
       if (dot) dot.className = dotBase + "bg-red-500";
-      banner.innerHTML = "⚠️ <strong>Compute-Server nicht erreichbar</strong> — " +
+      banner.innerHTML = "⚠️ <strong>" + _("Compute server unreachable") + "</strong> — " +
         (wsEsc(s.error || "")) +
-        " Ausführung und Abgabe erst wieder möglich, wenn er online ist.";
+        " " + _("Running and submitting will only be possible again once it is online.");
     } else if (s.container && s.container.state === "running") {
       if (dot) dot.className = dotBase + "bg-green-500";
-      let txt = "✅ Arbeitsumgebung bereit";
-      if (s.container.fresh) txt += " (neue Umgebung — Starter-Dateien wurden entpackt)";
+      let txt = "✅ " + _("Work environment ready");
+      if (s.container.fresh) txt += " " + _("(new environment — starter files were unpacked)");
       banner.innerHTML = txt;
     } else if (s.container && s.container.held === "quota") {
       if (dot) dot.className = dotBase + "bg-amber-500";
       const d = s.disk || {};
       const lim = (d.usage != null && d.quota_mb)
-        ? " (" + wsBytesGb(d.usage) + " von " + (+((d.quota_mb / 1024).toFixed(1))) + " GB)"
+        ? " " + _("({used} of {total} GB)", { used: wsBytesGb(d.usage), total: +((d.quota_mb / 1024).toFixed(1)) })
         : "";
       const purged = (d.purged && d.purged.count)
-        ? " Automatisch aufgeräumt: " + d.purged.count + " neueste Datei(en) " +
-          "(" + wsBytesGb(d.purged.bytes) + ") gelöscht. "
+        ? " " + _("Automatically cleaned up: {n} newest file(s) ({size}) deleted.", { n: d.purged.count, size: wsBytesGb(d.purged.bytes) }) + " "
         : "";
-      banner.innerHTML = "<strong>Gestoppt: Disk-Limit um mehr als 50% überschritten</strong>" +
-        lim + purged + "Deine (älteren) Dateien bleiben erhalten.";
+      banner.innerHTML = "<strong>" + _("Stopped: disk limit exceeded by more than 50%") + "</strong>" +
+        lim + purged + _("Your (older) files are kept.");
     } else if (s.container && s.container.held === "user") {
       if (dot) dot.className = dotBase + "bg-gray-400";
-      banner.innerHTML = "⏸ Gestoppt (manuell) — deine Dateien bleiben erhalten.";
+      banner.innerHTML = "⏸ " + _("Stopped (manually) — your files are kept.");
     } else if (s.container && s.container.state === "stopped") {
       if (dot) dot.className = dotBase + "bg-gray-400";
       banner.innerHTML = WS_REVIEW_ID != null
-        ? "⏸ Gestoppt — <b>▶ Starten</b> für die Einreichungs-Dateien."
-        : "⏸ Gestoppt — deine Dateien bleiben erhalten. " +
-          "<b>▶ Starten</b>, um fortzufahren.";
+        ? "⏸ " + _("Stopped — {start} for the submission files.", { start: "<b>▶ " + _("Run") + "</b>" })
+        : "⏸ " + _("Stopped — your files are kept.") + " " +
+          _("{start} to continue.", { start: "<b>▶ " + _("Run") + "</b>" });
     } else if (s.container && s.container.state === "absent") {
       if (dot) dot.className = dotBase + "bg-gray-400";
-      banner.innerHTML = "⏸ Nicht gestartet — Dateien aus der Einreichung " +
-        "(read-only). <b>▶ Starten</b>, um die Lösung live auszutesten.";
+      banner.innerHTML = "⏸ " + _("Not started — files from the submission (read-only).") + " " +
+        _("{start} to test the solution live.", { start: "<b>▶ " + _("Run") + "</b>" });
     } else {
       if (dot) dot.className = dotBase + "bg-blue-400 animate-pulse";
-      banner.innerHTML = '<span class="animate-spin inline-block">⏳</span> Arbeitsumgebung wird vorbereitet …';
+      banner.innerHTML = '<span class="animate-spin inline-block">⏳</span> ' + _("Preparing work environment …");
     }
     wsRenderUsage();
     setWsToolbarEnabled(!s.degraded && !wsIsCold(), !wsFromBackup());
@@ -475,12 +474,12 @@
       const running = !s.degraded && s.container && s.container.state === "running";
       toggle.disabled = !!s.degraded;
       $w("ws-toggle-icon").innerHTML = running ? WS_STOP_SVG : WS_PLAY_SVG;
-      $w("ws-toggle-label").textContent = running ? "Stoppen" : "Starten";
+      $w("ws-toggle-label").textContent = running ? _("Stop") : _("Run");
       toggle.title = running
         ? (WS_REVIEW_ID != null
-          ? "Review-Container stoppen (Test-Edits gehen verloren — nächster Start = frische Einreichung)"
-          : "Container stoppen (Deine Dateien bleiben erhalten)")
-        : "Container starten";
+          ? _("Stop review container (test edits will be lost — next start = fresh submission)")
+          : _("Stop container (your files are kept)"))
+        : _("Start container");
     }
   }
 
@@ -506,8 +505,8 @@
     const over = !!(s.disk && s.disk.over);
     el.textContent = (over ? "⚠️ " : "") + parts.join(" · ");
     el.title = over
-      ? "Disk-Limit erreicht — ab 50% Überschreitung wird der Container gestoppt und die neuesten Dateien (z. B. Checkpoints/Logs) automatisch gelöscht, bis das Limit wieder eingehalten ist. Ältere Dateien bleiben erhalten; danach einfach „▶ Starten“."
-      : "RAM/Disk = Container-Nutzung / Limit";
+      ? _("Disk limit reached — when exceeded by 50%, the container is stopped and the newest files (e.g. checkpoints/logs) are deleted automatically until the limit is met again. Older files are kept; then simply „▶ Start“.")
+      : _("RAM/disk = container usage / limit");
     el.classList.toggle("text-red-600", over);
     el.classList.toggle("font-semibold", over);
     el.classList.toggle("text-gray-500", !over);
@@ -585,7 +584,7 @@
       const x = document.createElement("button");
       x.type = "button";
       x.className = "text-gray-400 hover:text-red-600";
-      x.title = "Terminal schließen";
+      x.title = _("Close terminal");
       x.textContent = "×";
       x.addEventListener("click", (e) => { e.stopPropagation(); wsTermClose(s); });
       row.appendChild(label);
@@ -629,7 +628,7 @@
 
   function wsTermNew(opts) {
     if (typeof Terminal === "undefined" || !window.FitAddon) {
-      showToast("Terminal-Bibliothek nicht geladen — Seite neu laden (Strg+Shift+R).", "error");
+      showToast(_("Terminal library not loaded — reload the page (Ctrl+Shift+R)."), "error");
       return null;
     }
     wsTerm.seq += 1;
@@ -673,7 +672,7 @@
         s.dead = true;
         wsTermClearRun(s);
         if (s.scriptPath) wsUI.refresh();  // Skript-Artefakte im Baum
-        s.term.write("\r\n[Prozess beendet" + (ctrl.code != null ? " (exit " + ctrl.code + ")" : "") + "]\r\n");
+        s.term.write("\r\n[" + _("Process ended") + (ctrl.code != null ? " (exit " + ctrl.code + ")" : "") + "]\r\n");
         wsTermRenderList();
         wsTreeAutoRefreshUpdate();
       } else if (ctrl && ctrl.type === "error") {
@@ -690,7 +689,7 @@
       wsTermClearRun(s);
       if (!s.dead) {
         s.dead = true;
-        s.term.write("\r\n[Verbindung getrennt]\r\n");
+        s.term.write("\r\n[" + _("Connection lost") + "]\r\n");
       }
       wsTermRenderList();
       wsTreeAutoRefreshUpdate();
@@ -885,7 +884,7 @@
     const ports = s.ports || [];
     list.innerHTML = "";
     if (!ports.length) {
-      list.innerHTML = '<div class="px-1.5 py-1 text-gray-400">Keine Ports</div>';
+      list.innerHTML = '<div class="px-1.5 py-1 text-gray-400">' + _("No ports") + '</div>';
       wsSecSync("ports");
       return;
     }
@@ -897,11 +896,11 @@
       const label = document.createElement("span");
       label.className = "truncate flex-1";
       label.textContent = "🌐 Port " + p.port;
-      label.title = "Vorschau öffnen";
+      label.title = _("Open preview");
       const x = document.createElement("button");
       x.type = "button";
       x.className = "text-gray-400 hover:text-red-600";
-      x.title = "Prozess beenden";
+      x.title = _("End process");
       x.textContent = "×";
       x.addEventListener("click", (e) => { e.stopPropagation(); wsPortKill(p.port); });
       row.appendChild(label);
@@ -994,16 +993,16 @@
   // danach noch (409) → 2. Schritt: erzwungene Beendigung (SIGKILL).
   async function wsPortKill(port, force) {
     const msg = force
-      ? "Port " + port + " reagiert nicht auf den Stop-Versuch.\n"
-        + "Prozessbaum erzwungen beenden (Kill)?"
-      : "Prozess auf Port " + port + " beenden?";
+      ? _("Port {port} does not respond to the stop attempt.", { port }) + "\n"
+        + _("Force-kill the process tree (kill)?")
+      : _("End process on port {port}?", { port });
     if (!confirm(msg)) return;
     try {
       const res = await fetch(
         WS_API + "/ports/" + port + "/kill" + (force ? "?force=true" : ""),
         { method: "POST", credentials: "same-origin" });
       if (res.ok) {
-        if (force) showToast("Port " + port + " erzwungen beendet", "success");
+        if (force) showToast(_("Port {port} force-killed", { port }), "success");
       } else if (res.status === 404) {
         /* Port ist (inzwischen) frei — nichts zu tun */
       } else if (res.status === 409 && !force) {
@@ -1011,11 +1010,10 @@
         return;
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast("Port " + port + " nicht beendet: "
-                  + (data.detail || res.status), "error");
+        showToast(_("Port {port} not ended: {error}", { port, error: data.detail || res.status }), "error");
       }
     } catch (err) {
-      showToast("Port " + port + " nicht beendet: " + err.message, "error");
+      showToast(_("Port {port} not ended: {error}", { port, error: err.message }), "error");
     }
     if (wsPrev.port === port) {
       $w("ws-preview-frame").src = "about:blank";
@@ -1049,7 +1047,7 @@
     const running = !!(s && !s.degraded && s.container && s.container.state === "running");
     btn.disabled = true;
     wsToggling = true;
-    $w("ws-toggle-label").textContent = running ? "Stoppt …" : "Startet …";
+    $w("ws-toggle-label").textContent = running ? _("Stopping …") : _("Starting …");
     try {
       const res = await fetch(WS_API + (running ? "/stop" : "/start"), {
         method: "POST", credentials: "same-origin",
@@ -1058,7 +1056,7 @@
       if (!res.ok) throw new Error(data.detail || res.status);
       await wsLoadStatus(running ? { refreshFiles: false } : {});
     } catch (err) {
-      showToast((running ? "Stoppen" : "Starten") + " fehlgeschlagen: " + err.message, "error");
+      showToast((running ? _("Stopping failed: {error}", { error: err.message }) : _("Starting failed: {error}", { error: err.message })), "error");
     } finally {
       wsToggling = false;
       btn.disabled = false;
@@ -1069,14 +1067,14 @@
   async function wsResetWorkspace() {
     const NL = "\n";
     const warn = WS_REVIEW_ID != null
-      ? "ALLES auf die EINGEREICHTE Lösung zurücksetzen?" + NL + NL +
-        "• Alle deine Änderungen in der Review gehen verloren." + NL +
-        "• Laufende Berechnungen werden gestoppt." + NL +
-        "• Die Einreichung selbst bleibt unverändert."
-      : "ALLES zurücksetzen auf die Vorlage?" + NL + NL +
-        "• Alle deine Dateien und Änderungen gehen verloren." + NL +
-        "• Laufende Berechnungen werden gestoppt." + NL +
-        "• Bereits eingereichte Versuche bleiben unverändert.";
+      ? _("Reset EVERYTHING to the SUBMITTED solution?") + NL + NL +
+        "• " + _("All your changes in the review will be lost.") + NL +
+        "• " + _("Running computations will be stopped.") + NL +
+        "• " + _("The submission itself remains unchanged.")
+      : _("Reset EVERYTHING to the template?") + NL + NL +
+        "• " + _("All your files and changes will be lost.") + NL +
+        "• " + _("Running computations will be stopped.") + NL +
+        "• " + _("Already submitted attempts remain unchanged.");
     if (!confirm(warn)) return;
     const btn = $w("ws-reset-btn");
     btn.disabled = true;
@@ -1085,10 +1083,10 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || res.status);
       wsUI.clearEditorState();
-      showToast("Workspace zurückgesetzt — Umgebung wird neu angelegt …", "success");
+      showToast(_("Workspace reset — environment is being recreated …"), "success");
       await wsLoadStatus();
     } catch (err) {
-      showToast("Zurücksetzen fehlgeschlagen: " + err.message, "error");
+      showToast(_("Reset failed: {error}", { error: err.message }), "error");
     } finally {
       btn.disabled = false;
     }

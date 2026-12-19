@@ -98,7 +98,7 @@
   <!-- Kapitel (alle Rollen): Überschrift, Inhalt per Klick ausklappbar.
        space-y nur ab sm: mobil haben die Karten keinen Vertikalabstand -->
   <div id="script-reading" class="sm:space-y-4">
-    <p class="text-gray-400 text-sm">Wird geladen…</p>
+    <p class="text-gray-400 text-sm">{{ _("Loading…") }}</p>
   </div>
 
   {% if is_tutor or is_admin %}
@@ -106,13 +106,13 @@
   <button id="new-section-btn" type="button"
           class="w-full mt-4 py-4 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-blue-400 hover:text-blue-500 transition">
     {{ plus_icon("h-5 w-5") }}
-    <span class="text-sm font-medium">Neues Kapitel</span>
+    <span class="text-sm font-medium">{{ _("New chapter") }}</span>
   </button>
   {% endif %}
 
   <!-- Fragen + private Notizen: Buttons + Dialoge (Logik: static/js/content-qa.js) -->
   {% if not preview %}{# Vorschau (Nicht-Mitglied): keine Fragen/Notizen #}
-  {% with qa_small=false, qa_fabs_pos='bottom-10 right-6', qa_dialog_pos='bottom-28 right-6', qa_z='z-40', qa_question_title='Frage zum Skript stellen' %}
+  {% with qa_small=false, qa_fabs_pos='bottom-10 right-6', qa_dialog_pos='bottom-28 right-6', qa_z='z-40', qa_question_title=_('Ask a question about the lecture notes') %}
   {% include "partials/content_qa.html" %}
   {% endwith %}
   {% endif %}
@@ -178,14 +178,14 @@
           });
           const data = await res.json();
           if (!res.ok) {
-            showToast(data.detail || 'Fehler beim Verschieben.', 'error');
+            showToast(data.detail || _('Error while moving.'), 'error');
             location.reload(); // Reihenfolge zuruecksetzen bei Fehler
             return;
           }
-          showToast('Reihenfolge aktualisiert.', 'success');
+          showToast(_('Order updated.'), 'success');
           sqRenumberChapters(); // Kapitelnummern haben sich verschoben
         } catch (err) {
-          showToast('Fehler: ' + err.message, 'error');
+          showToast(_('Error: {error}', { error: err.message }), 'error');
           location.reload();
         }
       }
@@ -205,16 +205,16 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Umschalten.', 'error');
+        showToast(data.detail || _('Error while toggling.'), 'error');
         return;
       }
       sqSetCardVisibility(card, data.is_visible);
-      showToast(data.message || 'Sichtbarkeit aktualisiert.', 'success');
+      showToast(data.message || _('Visibility updated.'), 'success');
       // „versteckt“-Badge im TOC aktualisieren
       refreshCourseRefMap();
       sqBuildToc();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {error}', { error: err.message }), 'error');
     }
   }
 
@@ -228,13 +228,13 @@
     } else if (!visible && !badge && titleWrap) {
       badge = document.createElement('span');
       badge.className = 'sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0';
-      badge.textContent = 'versteckt';
+      badge.textContent = _('hidden');
       titleWrap.appendChild(badge);
     }
     const visBtn = card.querySelector('.sq-vis-btn');
     if (visBtn) {
       visBtn.innerHTML = sqEyeIcon(visible);
-      visBtn.title = visible ? 'Kapitel verstecken' : 'Kapitel freischalten';
+      visBtn.title = visible ? _('Hide chapter') : _('Release chapter');
       visBtn.className = 'sq-vis-btn p-1.5 rounded hover:bg-gray-100 transition ' + (visible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300');
     }
   }
@@ -242,9 +242,9 @@
   // ─── Tutor: Kapitel löschen (Fragen des Kapitels → „Allgemein“) ──
   async function sqDeleteSection(card) {
     const sectionId = card.getAttribute('data-section-id');
-    const title = card.getAttribute('data-section-title') || 'dieses Kapitel';
+    const title = card.getAttribute('data-section-title') || _('this chapter');
 
-    const msg = 'Möchtest du "' + title + '" wirklich in den Papierkorb verschieben?\n\nDer Inhalt und die zugehörigen Fragen bleiben erhalten. Der PROF kann das Kapitel über Kurs-Einstellungen → Papierkorb wiederherstellen.';
+    const msg = _('Do you really want to move "{title}" to the trash?', { title }) + '\n\n' + _('The content and its questions are kept. The PROF can restore the chapter via course settings → trash.');
     if (!confirm(msg)) return;
 
     try {
@@ -255,11 +255,11 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Löschen.', 'error');
+        showToast(data.detail || _('Error while deleting.'), 'error');
         return;
       }
 
-      showToast(data.message || 'Kapitel gelöscht.', 'success');
+      showToast(data.message || _('Chapter deleted.'), 'success');
 
       // Nummern verschieben sich → Refmap + TOC + Kapitel-Nummern aktualisieren
       refreshCourseRefMap();
@@ -271,7 +271,7 @@
       card.style.transition = 'opacity 0.3s';
       setTimeout(() => card.remove(), 300);
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {error}', { error: err.message }), 'error');
     }
   }
 
@@ -311,57 +311,57 @@
   function sqEditFormHtml(key) {
     return `
       <div data-llm-box class="bg-purple-50 border-2 border-purple-300 rounded-xl p-4 mb-4">
-        <h3 class="font-semibold text-gray-800 mb-3 text-sm">🤖 LLM-Kapitel generieren</h3>
+        <h3 class="font-semibold text-gray-800 mb-3 text-sm">🤖 ${_("Generate chapter with LLM")}</h3>
         <div class="flex flex-wrap gap-x-4 gap-y-2 mb-3">
           <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="sqe-ft-${key}" checked class="rounded text-purple-600">Titel
+            <input type="checkbox" id="sqe-ft-${key}" checked class="rounded text-purple-600">${_("Title")}
           </label>
           <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="sqe-fc-${key}" checked class="rounded text-purple-600">Inhalt
+            <input type="checkbox" id="sqe-fc-${key}" checked class="rounded text-purple-600">${_("Content")}
           </label>
-          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="Interne Zusammenfassung für die LLM-Konsistenz zwischen Kapiteln (nicht für Studierende sichtbar)">
-            <input type="checkbox" id="sqe-fs-${key}" checked class="rounded text-purple-600">Zusammenfassung (intern)
+          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="${_("Internal summary for LLM consistency between chapters (not visible to students)")}">
+            <input type="checkbox" id="sqe-fs-${key}" checked class="rounded text-purple-600">${_("Summary (internal)")}
           </label>
         </div>
-        <textarea id="sqe-topic-${key}" rows="2" placeholder="Thema / Änderungswunsch (z.B. „Beispiel mit Baumdiagramm ergänzen“, „kürzer fassen“) — leer lassen, wenn das LLM frei überarbeiten soll."
+        <textarea id="sqe-topic-${key}" rows="2" placeholder="${_("Topic / requested change (e.g. „add an example with a tree diagram“, „make it shorter“) — leave empty to let the LLM revise freely.")}"
                   class="w-full border border-purple-300 rounded px-3 py-1.5 text-sm mb-3"></textarea>
         <div id="sqe-progress-${key}" class="hidden mb-3">
           <div class="flex items-center gap-2 text-sm text-purple-700">
-            <span id="sqe-pstatus-${key}">⏳ LLM generiert/ändert Kapitel…</span>
+            <span id="sqe-pstatus-${key}">⏳ ${_("LLM is generating/changing the chapter…")}</span>
             <span id="sqe-ptimer-${key}" class="font-mono">0s</span>
           </div>
           <div class="mt-2 w-full bg-purple-200 rounded-full h-2">
             <div id="sqe-pbar-${key}" class="bg-purple-600 h-2 rounded-full transition-all" style="width: 0%"></div>
           </div>
-          <p class="mt-1.5 text-xs text-amber-600">⚠️ Warnung: LLMs können Fehler machen – prüfe das Ergebnis bitte selbst.</p>
+          <p class="mt-1.5 text-xs text-amber-600">⚠️ ${_("Warning: LLMs can make mistakes – please check the result yourself.")}</p>
         </div>
         <div class="flex items-center justify-end gap-2">
-          <span class="text-xs text-purple-400 select-none" title="Strg+Enter startet die Generierung">Strg+Enter</span>
-          <button type="button" id="sqe-ai-${key}" data-llm-generate-btn class="bg-purple-600 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-purple-700 transition font-medium">Generieren / Ändern</button>
+          <span class="text-xs text-purple-400 select-none" title="${_("Ctrl+Enter starts the generation")}">${_("Ctrl+Enter")}</span>
+          <button type="button" id="sqe-ai-${key}" data-llm-generate-btn class="bg-purple-600 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-purple-700 transition font-medium">${_("Generate / Change")}</button>
         </div>
       </div>
       <div class="mb-4">
-        <h3 class="font-semibold text-gray-800 mb-2 text-sm">Titel <span class="text-red-500">*</span></h3>
-        <input type="text" id="sqe-title-${key}" maxlength="300" placeholder="z.B. Kapitel 1: Grundlagen"
+        <h3 class="font-semibold text-gray-800 mb-2 text-sm">${_("Title")} <span class="text-red-500">*</span></h3>
+        <input type="text" id="sqe-title-${key}" maxlength="300" placeholder="${_("e.g. Chapter 1: Basics")}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
       </div>
       <details class="mb-3">
         <summary class="cursor-pointer select-none text-sm font-medium text-gray-700 hover:text-gray-900">
-          📝 Interne Zusammenfassung (für Studierende nicht sichtbar)
+          📝 ${_("Internal summary (not visible to students)")}
         </summary>
         <div id="sqe-summary-${key}" class="mt-2">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs text-gray-400">(intern — für die LLM-Konsistenz zwischen Kapiteln, nicht für Studierende)</span>
+            <span class="text-xs text-gray-400">${_("(internal — for LLM consistency between chapters, not for students)")}</span>
             <div id="sqe-summary-anchor-${key}"></div>
           </div>
           <textarea id="sqe-summary-ta-${key}" rows="4"
-                    placeholder="Wird vom LLM erstellt (3-6 Sätze): zentrale Begriffe, Notation, wichtige Definitionen/Sätze."
+                    placeholder="${_("Created by the LLM (3-6 sentences): key terms, notation, important definitions/theorems.")}"
                     class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
         </div>
       </details>
       <div id="sqe-content-${key}" class="mb-4">
         <div class="flex items-center justify-between gap-2 mb-2">
-          <h3 class="font-semibold text-gray-800 text-sm">Inhalt</h3>
+          <h3 class="font-semibold text-gray-800 text-sm">${_("Content")}</h3>
           <!-- Edit/Preview-Toggle-Gruppe wird hier von createMdSplitView
                injiziert (mindestens ein Modus ist immer aktiv) -->
           <div id="sqe-content-anchor-${key}" class="flex items-center"></div>
@@ -370,9 +370,9 @@
              (Toggle, Panes mit Trenner, Höhen-Grip, Scroll-Sync, Dblclick;
              s. markdown-renderer.js + .md-split-* in main.css) -->
         <textarea id="sqe-content-ta-${key}" rows="18"
-                  placeholder="Markdown-Inhalt des Kapitels (fett, kursiv, Listen, $Math$, Mermaid)…"
+                  placeholder="${_("Markdown content of the chapter (bold, italic, lists, $Math$, Mermaid)…")}"
                   class="w-full h-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-        <p class="text-xs text-gray-400 mt-2">💡 Markdown und LaTeX werden unterstützt (Medien: <code>{height=X}</code> = Max-Höhe in px, Applets zusätzlich <code>{zoom=X}</code>).</p>
+        <p class="text-xs text-gray-400 mt-2">💡 ${_("Markdown and LaTeX are supported (media: {height} = max. height in px, applets additionally {zoom}).", { height: "<code>{height=X}</code>", zoom: "<code>{zoom=X}</code>" })}</p>
       </div>`;
   }
 
@@ -383,7 +383,7 @@
     if (!toolbar) return;
     // Fertig + Versions-History schwebend links; Auge + Bin rechts im Body
     toolbar.innerHTML =
-      '<button type="button" class="sq-finish-btn bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✅ Fertig</button>' +
+      '<button type="button" class="sq-finish-btn bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✅ ' + _('Done') + '</button>' +
       '<span class="av-slot inline-flex items-center gap-2"></span>';
     toolbar.querySelector('.sq-finish-btn').addEventListener('click', () => sqFinishEdit(card));
     sqSetSideButtons(card);
@@ -395,13 +395,13 @@
     const side = card.querySelector('.sq-toolbar-side');
     if (!side) return;
     const dlBtn = withPdf
-      ? sqDownloadBtn('/courses/' + courseId + '/script/' + card.getAttribute('data-section-id'), 'Kapitel herunterladen (PDF / HTML)')
+      ? sqDownloadBtn('/courses/' + courseId + '/script/' + card.getAttribute('data-section-id'), _('Download chapter (PDF / HTML)'))
       : '';
     if (!SQ_IS_TUTOR) { side.innerHTML = '<span class="flex-1"></span>' + dlBtn; return; }
     const visible = !!card._visible;
     side.innerHTML = '<span class="flex-1"></span>' + dlBtn +
-      '<button type="button" class="sq-vis-btn p-1.5 rounded hover:bg-gray-100 transition ' + (visible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300') + '" title="' + (visible ? 'Kapitel verstecken' : 'Kapitel freischalten') + '">' + sqEyeIcon(visible) + '</button>' +
-      '<button type="button" class="sq-del-btn text-gray-400 hover:text-red-600 transition p-1.5 rounded hover:bg-red-50 text-sm" title="Kapitel löschen">{{ trash_icon('h-5 w-5') }}</button>';
+      '<button type="button" class="sq-vis-btn p-1.5 rounded hover:bg-gray-100 transition ' + (visible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300') + '" title="' + (visible ? _('Hide chapter') : _('Release chapter')) + '">' + sqEyeIcon(visible) + '</button>' +
+      '<button type="button" class="sq-del-btn text-gray-400 hover:text-red-600 transition p-1.5 rounded hover:bg-red-50 text-sm" title="' + _('Delete chapter') + '">{{ trash_icon('h-5 w-5') }}</button>';
     side.querySelector('.sq-vis-btn').addEventListener('click', () => sqToggleVisibility(card));
     side.querySelector('.sq-del-btn').addEventListener('click', () => sqDeleteSection(card));
   }
@@ -412,7 +412,7 @@
     if (!toolbar) return;
     if (SQ_IS_TUTOR) {
       toolbar.innerHTML =
-        '<button type="button" class="sq-edit-btn bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✏️ Bearbeiten</button>';
+        '<button type="button" class="sq-edit-btn bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✏️ ' + _('Edit') + '</button>';
       toolbar.querySelector('.sq-edit-btn').addEventListener('click', () => sqEnterEditMode(card));
     }
     sqSetSideButtons(card, true);
@@ -441,7 +441,7 @@
     // Inhalt + interne Zusammenfassung laden (Tutor-API liefert beides),
     // dann Markdown-Editoren initialisieren und in den Edit-Modus wechseln.
     fetch('/api/script-sections/' + sectionId, { credentials: 'same-origin' })
-      .then((r) => { if (!r.ok) throw new Error('Nicht geladen'); return r.json(); })
+      .then((r) => { if (!r.ok) throw new Error(_('Not loaded')); return r.json(); })
       .then((data) => {
         contentTa.value = data.content || '';
         summaryTa.value = data.summary || '';
@@ -529,7 +529,7 @@
       .catch(() => {
         form.remove();
         if (editBtn) editBtn.disabled = false;
-        showToast('Fehler beim Laden des Kapitels.', 'error');
+        showToast(_('Error loading the chapter.'), 'error');
       });
   }
 
@@ -616,7 +616,7 @@
     try {
       res = await card._av.finish();
     } catch (err) {
-      showToast(err.message || 'Fehler beim Speichern.', 'error');
+      showToast(err.message || _('Error while saving.'), 'error');
       if (finishBtn) finishBtn.disabled = false;
       return;
     }
@@ -626,7 +626,7 @@
         // Kein Titel eingegeben → nichts gespeichert; Karte verwerfen
         // (mit Hinweis, wenn bereits Inhalt tippt wurde).
         const content = mdEditorVal(edit.contentEditor, edit.contentTa) || '';
-        if (!content.trim() || confirm('Kein Titel eingegeben – das Kapitel bleibt ungespeichert. Verwerfen?')) {
+        if (!content.trim() || confirm(_('No title entered – the chapter remains unsaved. Discard?'))) {
           if (card._av) { card._av.destroy(); card._av = null; }
           card.remove();
         } else if (finishBtn) finishBtn.disabled = false;
@@ -636,7 +636,7 @@
       return;
     }
     if (!res.ok) {
-      showToast('Das letzte Auto-Save ist noch nicht abgeschlossen – bitte kurz warten und erneut auf „Fertig“ klicken.', 'warning');
+      showToast(_('The last auto-save has not finished yet – please wait a moment and click „Done“ again.'), 'warning');
       if (finishBtn) finishBtn.disabled = false;
       return;
     }
@@ -679,12 +679,12 @@
       summary: edit.fieldSummary.checked,
     };
     if (!generateFields.title && !generateFields.content && !generateFields.summary) {
-      showToast('Wähle mindestens ein Feld aus.', 'error');
+      showToast(_('Select at least one field.'), 'error');
       return;
     }
 
     edit.aiBtn.disabled = true;
-    edit.aiBtn.textContent = '⏳ Generiere…';
+    edit.aiBtn.textContent = '⏳ ' + _('Generating…');
     edit.progress.classList.remove('hidden');
 
     // Timer + animierte Progressbar (asymptotisch bis ~95 %, dann 100 % bei Fertig)
@@ -712,7 +712,7 @@
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'LLM-Generierung fehlgeschlagen.');
+      if (!res.ok) throw new Error(data.detail || _('LLM generation failed.'));
 
       if (generateFields.title && data.title) {
         edit.titleInput.value = data.title;
@@ -745,16 +745,16 @@
       if (card._av) card._av.onChange();
       // Leere Felder im Response = LLM hat das Feld nicht geändert
       const changed = [], unchanged = [];
-      if (generateFields.title) (data.title ? changed : unchanged).push('Titel');
-      if (generateFields.content) (data.content ? changed : unchanged).push('Inhalt');
-      if (generateFields.summary) (data.summary ? changed : unchanged).push('Zusammenfassung');
+      if (generateFields.title) (data.title ? changed : unchanged).push(_('Title'));
+      if (generateFields.content) (data.content ? changed : unchanged).push(_('Content'));
+      if (generateFields.summary) (data.summary ? changed : unchanged).push(_('Summary'));
       let msg = data.edits_applied
-        ? `LLM: ${data.edits_applied} stellenweise Edits angewendet`
-        : 'LLM-Inhalt generiert';
+        ? _('LLM: {n} local edits applied', { n: data.edits_applied })
+        : _('LLM content generated');
       if (edit.sectionId !== null && unchanged.length) {
-        msg += ` — ${unchanged.join(' & ')} unverändert gelassen`;
+        msg += ' — ' + _('{fields} left unchanged', { fields: unchanged.join(' & ') });
       }
-      showToast(msg + ' — bitte prüfen (wird automatisch gespeichert).', 'success');
+      showToast(msg + ' — ' + _('please check (saved automatically).'), 'success');
       if (Array.isArray(data.warnings) && data.warnings.length) {
         showToast('⚠️ ' + data.warnings.join(' '), 'warning');
       }
@@ -765,7 +765,7 @@
       clearInterval(edit.aiBarTimer);
       edit.progressBar.style.width = '100%';
       edit.aiBtn.disabled = false;
-      edit.aiBtn.textContent = 'Generieren / Ändern';
+      edit.aiBtn.textContent = _('Generate / Change');
       setTimeout(() => edit.progress.classList.add('hidden'), 500);
     }
   }
@@ -780,7 +780,7 @@
     const card = document.createElement('div');
     card.className = 'script-chapter-card bg-white border border-dashed border-blue-300 shadow-sm overflow-clip -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl';
     card.setAttribute('data-new', '1');
-    card.setAttribute('data-section-title', 'Neues Kapitel');
+    card.setAttribute('data-section-title', _('New chapter'));
     card._visible = false;
 
     const header = document.createElement('div');
@@ -789,7 +789,7 @@
     titleWrap.className = 'sq-title-wrap flex items-center gap-2 min-w-0 flex-1';
     const title = document.createElement('span');
     title.className = 'sq-title text-lg font-semibold text-gray-400';
-    title.textContent = 'Neues Kapitel';
+    title.textContent = _('New chapter');
     titleWrap.appendChild(title);
     header.appendChild(titleWrap);
     const toolbar = document.createElement('div');
@@ -853,11 +853,11 @@
       const t = v.trim();
       const el = card.querySelector('.sq-title');
       if (el) {
-        el.innerHTML = renderCaptionMath(t || 'Neues Kapitel');
+        el.innerHTML = renderCaptionMath(t || _('New chapter'));
         el.classList.toggle('text-gray-400', !t);
         el.classList.toggle('text-blue-600', !!t);
       }
-      card.setAttribute('data-section-title', t || 'Neues Kapitel');
+      card.setAttribute('data-section-title', t || _('New chapter'));
     });
     card._edit.modes = contentEditor && contentEditor.modes;
     card._edit.applyModes = contentEditor && contentEditor.applyModes;
@@ -865,10 +865,10 @@
     // Toolbar: „Fertig“ + Versions-History schwebend links, Auge (Sichtbarkeit)
     // rechts im Body — konsistent zum Edit-Modus bestehender Kapitel
     toolbar.innerHTML =
-      '<button type="button" class="sq-finish-btn bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✅ Fertig</button>' +
+      '<button type="button" class="sq-finish-btn bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✅ ' + _('Done') + '</button>' +
       '<span class="av-slot inline-flex items-center gap-2"></span>';
     side.innerHTML =
-      '<button type="button" class="sq-vis-btn p-1.5 rounded hover:bg-gray-100 transition text-gray-300" title="Kapitel für Studierende sichtbar machen">' + sqEyeIcon(false) + '</button>';
+      '<button type="button" class="sq-vis-btn p-1.5 rounded hover:bg-gray-100 transition text-gray-300" title="' + _('Make chapter visible to students') + '">' + sqEyeIcon(false) + '</button>';
     side.querySelector('.sq-vis-btn').addEventListener('click', () => {
       // Neukapitel ist noch nicht in der DB → nur lokalen Zustand umschalten
       sqSetCardVisibility(card, !card._visible);
@@ -893,7 +893,7 @@
           }),
         });
         const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.detail || 'Fehler beim Erstellen des Kapitels.');
+        if (!r.ok) throw new Error(data.detail || _('Error creating the chapter.'));
         return data.section || data;
       },
       getPayload: () => ({
@@ -913,7 +913,7 @@
         card.setAttribute('data-section-id', id);
         if (created) {
           const t = card.querySelector('.sq-title');
-          if (t) t.textContent = card._edit.titleInput.value.trim() || 'Neues Kapitel';
+          if (t) t.textContent = card._edit.titleInput.value.trim() || _('New chapter');
         }
       },
       hostEl: toolbar.querySelector('.av-slot'),
@@ -943,17 +943,17 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Umschalten.', 'error');
+        showToast(data.detail || _('Error while toggling.'), 'error');
         return;
       }
-      showToast(data.message || 'Inhaltsverzeichnis aktualisiert.', 'success');
+      showToast(data.message || _('Table of contents updated.'), 'success');
       // Wie der Kapitel-Toggle: neuen Zustand (authoritativer PATCH-Response) sofort
       // in die bestehende Karte schreiben, danach TOC aus frischer Refmap aktualisieren.
       sqApplyTocVisibility(data.is_visible);
       await refreshCourseRefMap();
       sqBuildToc();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {error}', { error: err.message }), 'error');
     } finally {
       _tocToggling = false;
     }
@@ -967,7 +967,7 @@
     const eye = card.querySelector('.sq-toc-eye');
     if (eye) {
       eye.innerHTML = sqEyeIcon(visible);
-      eye.title = visible ? 'Inhaltsverzeichnis für Studierende verstecken' : 'Inhaltsverzeichnis für Studierende einblenden';
+      eye.title = visible ? _('Hide table of contents from students') : _('Show table of contents to students');
       eye.className = 'sq-toc-eye p-1.5 rounded hover:bg-gray-100 transition ' + (visible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300');
     }
     let badge = card.querySelector('.sq-hidden-badge');
@@ -976,7 +976,7 @@
     } else if (!badge) {
       badge = document.createElement('span');
       badge.className = 'sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0';
-      badge.textContent = 'versteckt';
+      badge.textContent = _('hidden');
       const titleWrap = card.querySelector('.sq-toc-titlewrap');
       if (titleWrap) titleWrap.appendChild(badge);
     }
@@ -1028,7 +1028,7 @@
     return '<button type="button" class="sq-toc-toggle sq-chapter-header w-full flex items-center gap-3 px-6 py-4 text-left hover:bg-gray-50 transition">' +
       (SQ_IS_TUTOR ? '<span class="w-5 flex-shrink-0" aria-hidden="true"></span>' : '') +
       '<span class="sq-toc-titlewrap flex items-center gap-2 min-w-0 flex-1"><span class="w-12 text-xl text-center flex-shrink-0" aria-hidden="true">📑</span><span class="text-lg font-semibold text-blue-600 truncate">Inhaltsverzeichnis</span>' +
-      (SQ_IS_TUTOR && !tocVisible ? '<span class="sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0">versteckt</span>' : '') +
+      (SQ_IS_TUTOR && !tocVisible ? '<span class="sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0">' + _('hidden') + '</span>' : '') +
       '</span>' +
       '<svg class="sq-toc-chevron h-5 w-5 text-gray-400 flex-shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
       '</button>' +
@@ -1036,9 +1036,9 @@
       // Toolbar rechts: Download (ganzes Skript, alle Rollen) + Auge (nur Tutor/Prof)
       '<div class="sq-toolbar flex items-center gap-2 pt-4 pb-2">' +
         '<span class="flex-1"></span>' +
-        sqDownloadBtn('/courses/' + courseId + '/script', 'Ganzes Skript herunterladen (PDF / HTML)') +
+        sqDownloadBtn('/courses/' + courseId + '/script', _('Download entire lecture notes (PDF / HTML)')) +
         (SQ_IS_TUTOR
-          ? '<button type="button" class="sq-toc-eye p-1.5 rounded hover:bg-gray-100 transition ' + (tocVisible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300') + '" title="' + (tocVisible ? 'Inhaltsverzeichnis für Studierende verstecken' : 'Inhaltsverzeichnis für Studierende einblenden') + '">' + sqEyeIcon(tocVisible) + '</button>'
+          ? '<button type="button" class="sq-toc-eye p-1.5 rounded hover:bg-gray-100 transition ' + (tocVisible ? 'text-gray-400 hover:text-blue-600' : 'text-gray-300') + '" title="' + (tocVisible ? _('Hide table of contents from students') : _('Show table of contents to students')) + '">' + sqEyeIcon(tocVisible) + '</button>'
           : '') +
       '</div>' +
       '</div>';
@@ -1058,7 +1058,7 @@
     const body = card.querySelector('.script-toc-body');
     const p = document.createElement('p');
     p.className = 'text-gray-400 text-sm py-0.5';
-    p.textContent = 'Wird geladen…';
+    p.textContent = _('Loading…');
     body.appendChild(p);
     sqAttachTocToggle(card);
     container.prepend(card);
@@ -1174,7 +1174,7 @@
       if (SQ_IS_TUTOR && !ch.visible) {
         const badge = document.createElement('span');
         badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0';
-        badge.textContent = 'versteckt';
+        badge.textContent = _('hidden');
         row.appendChild(badge);
       }
       body.appendChild(row);
@@ -1195,7 +1195,7 @@
     if (!figs.length) {
       const p = document.createElement('p');
       p.className = 'text-gray-400 text-sm py-0.5';
-      p.textContent = 'Noch keine nummerierten Abbildungen.';
+      p.textContent = _('No numbered figures yet.');
       body.appendChild(p);
     } else {
       for (const f of figs) {
@@ -1216,7 +1216,7 @@
     if (!codeList.length) {
       const p = document.createElement('p');
       p.className = 'text-gray-400 text-sm py-0.5';
-      p.textContent = 'Noch keine beschrifteten Code-Blöcke.';
+      p.textContent = _('No captioned code blocks yet.');
       body.appendChild(p);
     } else {
       for (const c of codeList) {
@@ -1234,7 +1234,7 @@
     if (!tabList.length) {
       const p = document.createElement('p');
       p.className = 'text-gray-400 text-sm py-0.5';
-      p.textContent = 'Noch keine beschrifteten Tabellen.';
+      p.textContent = _('No captioned tables yet.');
       body.appendChild(p);
     } else {
       for (const t of tabList) {
@@ -1358,7 +1358,7 @@
     if (SQ_IS_TUTOR) {
       const handle = document.createElement("div");
       handle.className = "sq-drag-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-1 -m-1";
-      handle.title = "Ziehen zur Reihenfolge ändern";
+      handle.title = _("Drag to change order");
       handle.innerHTML =
         '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">' +
         '<circle cx="9" cy="5" r="1.5"></circle><circle cx="15" cy="5" r="1.5"></circle>' +
@@ -1391,7 +1391,7 @@
     if (SQ_IS_TUTOR && !s.is_visible) {
       const badge = document.createElement("span");
       badge.className = "sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0";
-      badge.textContent = "versteckt";
+      badge.textContent = _("hidden");
       titleWrap.appendChild(badge);
     }
 
@@ -1420,7 +1420,7 @@
     toolbar.className = "sq-toolbar flex items-center gap-2 px-6 py-2";
     const md = document.createElement("div");
     md.className = "markdown-preview";
-    md.textContent = "Wird geladen…";
+    md.textContent = _("Loading…");
     body.appendChild(md);
 
     header.addEventListener("click", async () => {
@@ -1431,7 +1431,7 @@
       if (!md.hasAttribute("data-loaded")) {
         try {
           const r = await fetch(`/api/script-sections/${s.id}`, { credentials: "same-origin" });
-          if (!r.ok) throw new Error("Nicht geladen");
+          if (!r.ok) throw new Error(_("Not loaded"));
           const data = await r.json();
           // Tracking: Kapitel-Inhalt wurde geöffnet (Dedupe läuft serverseitig)
           try { navigator.sendBeacon(`/api/analytics/script-section?course_id=${courseId}&section_id=${s.id}`); } catch (e) { /* unkritisch */ }
@@ -1440,7 +1440,7 @@
           md.setAttribute("data-loaded", "1");
           card._lastContent = data.content || "";
         } catch (e) {
-          md.textContent = "Fehler beim Laden des Kapitels.";
+          md.textContent = _("Error loading the chapter.");
           return;
         }
       }
@@ -1513,10 +1513,10 @@
         container.innerHTML =
           '<div class="sq-empty-state text-center py-6">' +
           '<div class="text-4xl mb-3">📖</div>' +
-          '<p class="text-gray-500 text-sm">Noch keine Kapitel im Skript.</p>' +
+          '<p class="text-gray-500 text-sm">' + _('No chapters in the lecture notes yet.') + '</p>' +
           '</div>';
       } else {
-        container.innerHTML = '<p class="text-gray-400 text-sm">Noch keine Kapitel freigeschaltet.</p>';
+        container.innerHTML = '<p class="text-gray-400 text-sm">' + _('No chapters released yet.') + '</p>';
       }
       return;
     }
@@ -1645,8 +1645,8 @@
       // Echte externe Änderung, während dieses Kapitel bearbeitet wird
       // → nicht überschreiben.
       showToast(force
-        ? 'Eingebettetes Medium wurde aktualisiert — Live-Update übersprungen (Kapitel wird bearbeitet).'
-        : 'Dieses Kapitel wurde extern geändert — Live-Update übersprungen.', 'info');
+        ? _('Embedded media was updated — live update skipped (chapter is being edited).')
+        : _('This chapter was changed externally — live update skipped.'), 'info');
       return true;
     }
     if (!force && card._lastContent != null &&
@@ -1809,8 +1809,8 @@
     me: {{ current_user | tojson }},
     keyPrefix: 'aicampus-script',
     listQuery: '',
-    inContent: 'im Skript',
-    ofContent: 'zum Skript',
+    inContent: _("in the lecture notes"),
+    ofContent: _("about the lecture notes"),
     readingRoot: () => document.getElementById('script-reading'),
     selectionTarget(range) {
       let el = range.commonAncestorContainer;
@@ -1856,7 +1856,7 @@
     if (!q.quote || q.section_id == null) return;
     const card = document.querySelector(`#script-reading .script-chapter-card[data-section-id="${q.section_id}"]`);
     if (!card) {
-      showToast('Kapitel ist nicht (mehr) im Skript sichtbar.', 'error');
+      showToast(_('Chapter is not (or no longer) visible in the lecture notes.'), 'error');
       return;
     }
     const edit = card._edit;
@@ -1873,12 +1873,12 @@
       if (mdEl && !body.classList.contains('hidden')) {
         sqTemporaryFlash(mdEl, 'sec:' + q.section_id, q, () => {
           // Stelle nicht auffindbar → Skript wurde vermutlich geändert (nur Warnung, kein Scrollen)
-          showToast('Stelle konnte nicht gefunden werden – das Skript wurde vermutlich geändert.', 'error');
+          showToast(_('Passage could not be found – the lecture notes were probably changed.'), 'error');
         }, kind);
         return;
       }
       if (left <= 0) {
-        showToast('Zur Stelle springen fehlgeschlagen.', 'error');
+        showToast(_('Jumping to the passage failed.'), 'error');
         return;
       }
       setTimeout(() => attempt(left - 1), 150);

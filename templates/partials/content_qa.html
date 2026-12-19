@@ -69,7 +69,7 @@
        direkt eine private Markierung -->
   <button id="script-mark-fab" type="button" onmousedown="event.preventDefault()"
           class="sn-fab-off relative z-0 {{ qa_fab_size }} rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg flex items-center justify-center"
-          title="Auswahl privat markieren">
+          title="{{ _('Mark selection privately') }}">
     <!-- Textmarker-Icon: schräger Marker (Schaft, Ring, schräg angeschnittene Keilspitze) + Strich darunter -->
     <svg viewBox="0 0 24 24" width="{{ qa_icon }}" height="{{ qa_icon }}" fill="currentColor" aria-hidden="true">
       <g transform="rotate(45 12 12)">
@@ -84,7 +84,7 @@
   <!-- Notiz-Button -->
   <button id="script-note-fab" type="button" onmousedown="event.preventDefault()"
           class="relative z-10 {{ qa_fab_size }} rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg transition flex items-center justify-center"
-          title="Private Notizen">
+          title="{{ _('Private notes') }}">
     <!-- Post-it-Icon: gefüllter Zettel, Ecke unten rechts umgeknickt -->
     <svg viewBox="0 0 24 24" width="{{ qa_icon - 2 }}" height="{{ qa_icon - 2 }}" fill="currentColor" aria-hidden="true">
       <path d="M5 4h14a1 1 0 0 1 1 1v8h-6a1 1 0 0 0-1 1v6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path>
@@ -101,25 +101,25 @@
   <!-- Fragen-Dialog: eigene + alle Fragen, Composer mit Auswahl-Bezug, Markierungs-Modus -->
   <div id="sq-dialog" class="hidden fixed {{ qa_dialog_pos }} {{ qa_z }} w-[440px] max-w-[calc(100vw-2rem)] h-[70vh] max-h-[min(640px,calc(100dvh_-_13rem))] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-clip">
     <div class="flex items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-gray-50">
-      <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="Fragen im Text markieren – ob eigene oder alle hängt von der Registerkarte ab">
-        <span class="text-xs text-gray-600">Markierungen</span>
+      <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="{{ _('Highlight questions in the text – own or all depends on the tab') }}">
+        <span class="text-xs text-gray-600">{{ _("Highlights") }}</span>
         <span class="relative inline-block w-9 h-5">
           <input id="sq-mark-toggle" type="checkbox" class="sr-only peer">
           <span class="absolute inset-0 rounded-full bg-gray-300 peer-checked:bg-blue-500 peer-focus:ring-2 peer-focus:ring-blue-300 transition"></span>
           <span class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition peer-checked:translate-x-4"></span>
         </span>
       </label>
-      <select id="sq-status-filter" class="text-xs border border-gray-200 rounded-lg px-1.5 py-1 bg-white text-gray-600 shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500" title="Fragen nach Status filtern">
-        <option value="all">Alle</option>
-        <option value="open">Offen</option>
-        <option value="addressed">Behandelt</option>
+      <select id="sq-status-filter" class="text-xs border border-gray-200 rounded-lg px-1.5 py-1 bg-white text-gray-600 shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500" title="{{ _('Filter questions by status') }}">
+        <option value="all">{{ _("All") }}</option>
+        <option value="open">{{ _("Pending") }}</option>
+        <option value="addressed">{{ _("Addressed") }}</option>
       </select>
       <span class="flex-1"></span>
-      <button id="sq-close" type="button" class="text-gray-400 hover:text-gray-700 text-lg leading-none px-1" title="Schließen">✕</button>
+      <button id="sq-close" type="button" class="text-gray-400 hover:text-gray-700 text-lg leading-none px-1" title="{{ _('Close') }}">✕</button>
     </div>
     <div class="flex border-b border-gray-100 shrink-0">
-      <button id="sq-tab-mine" type="button" class="flex-1 py-2 text-sm font-semibold text-gray-400 border-b-2 border-transparent hover:text-gray-600 transition">Meine Fragen</button>
-      <button id="sq-tab-all" type="button" class="flex-1 py-2 text-sm font-semibold text-blue-600 border-b-2 border-blue-600 transition">Alle Fragen</button>
+      <button id="sq-tab-mine" type="button" class="flex-1 py-2 text-sm font-semibold text-gray-400 border-b-2 border-transparent hover:text-gray-600 transition">{{ _("My questions") }}</button>
+      <button id="sq-tab-all" type="button" class="flex-1 py-2 text-sm font-semibold text-blue-600 border-b-2 border-blue-600 transition">{{ _("All questions") }}</button>
     </div>
     <!-- Tab „Meine“: Threads -->
     <div id="sq-body-mine" class="hidden flex-1 overflow-y-auto p-3 space-y-3"></div>
@@ -129,16 +129,16 @@
     <div class="border-t border-gray-100 p-3 shrink-0">
       <div id="sq-quote-chip" class="hidden mb-2 flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700">
         <span class="flex-1 min-w-0 break-words">📖 <span id="sq-quote-text"></span> <span id="sq-quote-section" class="text-gray-400"></span></span>
-        <button id="sq-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="Auswahl entfernen">✕</button>
+        <button id="sq-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="{{ _('Remove selection') }}">✕</button>
       </div>
       <div class="flex items-end gap-2">
         <!-- Höhe = beiden Buttons rechts (40 + 6 + 40 px); wächst beim Tippen weiter -->
-        <textarea id="sq-input" rows="2" maxlength="2000" placeholder="Frage… (Markdown & LaTeX)" style="height:86px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        <textarea id="sq-input" rows="2" maxlength="2000" placeholder="{{ _('Question… (Markdown & LaTeX)') }}" style="height:86px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
         <div class="flex flex-col items-center gap-1.5 shrink-0">
-          <button id="sq-anon-chip" type="button" title="Frage anonym stellen" class="w-10 h-10 rounded-full border border-gray-300 bg-white flex items-center justify-center transition hover:bg-gray-50">
+          <button id="sq-anon-chip" type="button" title="{{ _('Ask question anonymously') }}" class="w-10 h-10 rounded-full border border-gray-300 bg-white flex items-center justify-center transition hover:bg-gray-50">
             <span class="text-lg leading-none">👤</span>
           </button>
-          <button id="sq-send" type="button" class="bg-blue-600 hover:bg-blue-700 text-white w-10 h-10 rounded-lg text-lg transition shrink-0" title="Frage stellen">➤</button>
+          <button id="sq-send" type="button" class="bg-blue-600 hover:bg-blue-700 text-white w-10 h-10 rounded-lg text-lg transition shrink-0" title="{{ _('Ask question') }}">➤</button>
         </div>
       </div>
     </div>
@@ -147,30 +147,30 @@
   <!-- Notizen-Dialog: private Notizen/Markierungen (nur für einen selbst sichtbar) -->
   <div id="sn-dialog" class="hidden fixed {{ qa_dialog_pos }} {{ qa_z }} w-[440px] max-w-[calc(100vw-2rem)] h-[70vh] max-h-[min(640px,calc(100dvh_-_13rem))] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-clip">
     <div class="flex items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-yellow-50">
-      <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="Eigene Notizen/Markierungen im Text anzeigen">
-        <span class="text-xs text-gray-600">Markierungen</span>
+      <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="{{ _('Show own notes/highlights in the text') }}">
+        <span class="text-xs text-gray-600">{{ _("Highlights") }}</span>
         <span class="relative inline-block w-9 h-5">
           <input id="sn-mark-toggle" type="checkbox" class="sr-only peer">
           <span class="absolute inset-0 rounded-full bg-gray-300 peer-checked:bg-yellow-400 peer-focus:ring-2 peer-focus:ring-yellow-300 transition"></span>
           <span class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition peer-checked:translate-x-4"></span>
         </span>
       </label>
-      <select id="sn-sort" class="text-xs border border-gray-200 rounded-lg px-1.5 py-1 bg-white text-gray-600 shrink-0 focus:outline-none focus:ring-2 focus:ring-yellow-400" title="Notizen sortieren">
-        <option value="pos">Position im Text</option>
-        <option value="new">Neueste zuerst</option>
+      <select id="sn-sort" class="text-xs border border-gray-200 rounded-lg px-1.5 py-1 bg-white text-gray-600 shrink-0 focus:outline-none focus:ring-2 focus:ring-yellow-400" title="{{ _('Sort notes') }}">
+        <option value="pos">{{ _("Position in text") }}</option>
+        <option value="new">{{ _("Newest first") }}</option>
       </select>
-      <span class="flex-1 text-sm font-semibold text-gray-700 text-center">Notizen</span>
-      <button id="sn-close" type="button" class="text-gray-400 hover:text-gray-700 text-lg leading-none px-1" title="Schließen">✕</button>
+      <span class="flex-1 text-sm font-semibold text-gray-700 text-center">{{ _("Notes") }}</span>
+      <button id="sn-close" type="button" class="text-gray-400 hover:text-gray-700 text-lg leading-none px-1" title="{{ _('Close') }}">✕</button>
     </div>
     <div id="sn-body" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
     <div class="border-t border-gray-100 p-3 shrink-0">
       <div id="sn-quote-chip" class="hidden mb-2 flex items-start gap-2 bg-yellow-50 border border-yellow-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700">
         <span class="flex-1 min-w-0 break-words">📖 <span id="sn-quote-text"></span> <span id="sn-quote-section" class="text-gray-400"></span></span>
-        <button id="sn-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="Auswahl entfernen">✕</button>
+        <button id="sn-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="{{ _('Remove selection') }}">✕</button>
       </div>
       <div class="flex items-end gap-2">
-        <textarea id="sn-input" rows="1" maxlength="8000" placeholder="Private Notiz… (Markdown & LaTeX)" style="height:40px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
-        <button id="sn-send" type="button" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 w-10 h-10 rounded-lg text-lg transition shrink-0" title="Notiz speichern">➤</button>
+        <textarea id="sn-input" rows="1" maxlength="8000" placeholder="{{ _('Private note… (Markdown & LaTeX)') }}" style="height:40px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400"></textarea>
+        <button id="sn-send" type="button" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 w-10 h-10 rounded-lg text-lg transition shrink-0" title="{{ _('Save note') }}">➤</button>
       </div>
     </div>
   </div>

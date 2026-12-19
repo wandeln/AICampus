@@ -19,10 +19,10 @@
   <!-- Upload -->
   <div>
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-      <h2 class="font-bold text-gray-800 mb-3">🖼️ Medien erstellen</h2>
+      <h2 class="font-bold text-gray-800 mb-3">🖼️ {{ _("Create media") }}</h2>
       <div class="space-y-3">
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Datei hochladen</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Upload file") }}</label>
           <input type="file" id="media-file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.svg,.mp4,.webm"
                  class="block w-full text-sm text-gray-600
                         file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0
@@ -36,7 +36,7 @@
         </div>
 
         <div id="upload-preview" class="hidden">
-          <img id="upload-preview-img" alt="Vorschau"
+          <img id="upload-preview-img" alt="{{ _('Preview') }}"
                class="w-full max-h-44 object-contain bg-gray-100 rounded-lg border border-gray-200">
           <video id="upload-preview-video" controls preload="metadata" class="hidden w-full max-h-44 bg-black rounded-lg border border-gray-200"></video>
         </div>
@@ -53,20 +53,20 @@
         <div class="grid grid-cols-1 gap-2">
           <button type="button" data-llm-format="html"
                   class="media-llm-generate w-full bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition font-semibold">
-            🧩 Interaktives Applet generieren
+            🧩 {{ _("Generate interactive applet") }}
           </button>
           <button type="button" data-llm-format="svg"
                   class="media-llm-generate w-full bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition font-semibold">
-            📐 Vektorgrafik generieren
+            📐 {{ _("Generate vector graphic") }}
           </button>
           <button type="button" data-llm-format="image"
                   class="media-llm-generate w-full bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition font-semibold">
-            🖼️ Rastergrafik generieren
+            🖼️ {{ _("Generate raster graphic") }}
           </button>
           {% if can_use_gallery %}
           <button type="button" id="gallery-browse"
                   class="w-full bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">
-            🖼️ Gallery durchstöbern
+            🖼️ {{ _("Browse gallery") }}
           </button>
           {% endif %}
         </div>
@@ -74,8 +74,7 @@
 
       <!-- Hinweis: Einbinden -->
       <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mt-4 text-xs text-blue-900 leading-relaxed">
-        <strong>Einbinden:</strong> Kopiere das Markdown-Snippet eines Mediums in Aufgaben,
-        Skript oder Slides.
+        <strong>{{ _("Embedding:") }}</strong> {{ _("Copy the Markdown snippet of a medium into tasks, lecture notes or slides.") }}
       </div>
     </div>
 
@@ -84,31 +83,31 @@
   <!-- Medien-Grid -->
   <div class="lg:col-span-2">
     <div class="flex flex-wrap items-center gap-2 mb-3">
-      <input type="search" id="media-search" placeholder="Suche (Titel/Beschreibung)…"
+      <input type="search" id="media-search" placeholder="{{ _('Search (title/description)…') }}"
              class="flex-1 min-w-40 text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white
                     focus:ring-2 focus:ring-blue-500 focus:outline-none">
-      <select id="media-filter" title="Filtern"
+      <select id="media-filter" title="{{ _('Filter') }}"
               class="text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white
                      focus:ring-2 focus:ring-blue-500 focus:outline-none">
-        <option value="all">Alle</option>
-        <option value="duplicate">Duplikat-Warnung</option>
-        <option value="no-desc">Keine Beschreibung</option>
-        <option value="none">Nicht eingebunden</option>
-        <option value="exactly-1">Eingebunden (×1)</option>
-        <option value="at-least-1">Eingebunden (≥1)</option>
-        <option value="more-than-1">Eingebunden (&gt;1)</option>
+        <option value="all">{{ _("All") }}</option>
+        <option value="duplicate">{{ _("Duplicate warning") }}</option>
+        <option value="no-desc">{{ _("No description") }}</option>
+        <option value="none">{{ _("Not embedded") }}</option>
+        <option value="exactly-1">{{ _("Embedded (×1)") }}</option>
+        <option value="at-least-1">{{ _("Embedded (≥1)") }}</option>
+        <option value="more-than-1">{{ _("Embedded (>1)") }}</option>
       </select>
-      <select id="media-sort" title="Sortieren"
+      <select id="media-sort" title="{{ _('Sort') }}"
               class="text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white
                      focus:ring-2 focus:ring-blue-500 focus:outline-none">
-        <option value="newest" selected>Neueste zuerst</option>
-        <option value="oldest">Älteste zuerst</option>
-        <option value="title-asc">Titel A–Z</option>
-        <option value="title-desc">Titel Z–A</option>
+        <option value="newest" selected>{{ _("Newest first") }}</option>
+        <option value="oldest">{{ _("Oldest first") }}</option>
+        <option value="title-asc">{{ _("Title A–Z") }}</option>
+        <option value="title-desc">{{ _("Title Z–A") }}</option>
       </select>
     </div>
     <div id="media-grid" class="grid gap-4 sm:grid-cols-2">
-      <p class="text-gray-400 text-sm col-span-2">Wird geladen…</p>
+      <p class="text-gray-400 text-sm col-span-2">{{ _("Loading…") }}</p>
     </div>
     <!-- Infinite-Scroll-Sentinel: der Observer lädt die nächste Seite, wenn
          dieser Bereich (mit Puffer) in den Viewport scrollt. -->
@@ -122,11 +121,11 @@
 <!-- Edit-Modal -->
 <div id="media-edit-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 mx-4">
-    <h2 class="text-xl font-bold text-gray-800 mb-4">Medium bearbeiten</h2>
+    <h2 class="text-xl font-bold text-gray-800 mb-4">{{ _("Edit medium") }}</h2>
 
     <div class="space-y-4">
       <div class="relative">
-        <img id="edit-preview-img" alt="Vorschau" title="Klicken, um die Datei zu ersetzen"
+        <img id="edit-preview-img" alt="{{ _('Preview') }}" title="{{ _('Click to replace the file') }}"
              class="w-full max-h-48 object-contain bg-gray-100 rounded-lg border border-gray-200 cursor-pointer hover:opacity-90">
         <!-- Video-Vorschau: Klick auf den Player würde mit „Datei ersetzen“ kollidieren
              → für Videos gibt es stattdessen den Button unter der Vorschau. -->
@@ -135,7 +134,7 @@
 
       <button id="edit-replace-file-btn" type="button"
               class="hidden w-full text-sm text-gray-600 border border-gray-300 hover:bg-gray-50 rounded-lg px-3 py-2 transition">
-        📁 Datei ersetzen
+        📁 {{ _("Replace file") }}
       </button>
 
 
@@ -147,12 +146,12 @@
       </div>
 
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Titel</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Title") }}</label>
         <input id="edit-media-title" type="text" maxlength="300"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Beschreibung</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Description") }}</label>
         <textarea id="edit-media-description" rows="4" maxlength="2000"
                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
       </div>
@@ -160,17 +159,17 @@
 
     <button id="edit-modal-generate" type="button"
             class="text-sm text-purple-700 border border-purple-200 bg-purple-50 hover:bg-purple-100 rounded-lg px-3 py-2 transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed mt-2">
-      🤖 Titel &amp; Beschreibung generieren
+      🤖 {{ _("Generate title & description") }}
     </button>
 
     <div class="flex items-center justify-end gap-3 mt-2">
       <button id="edit-modal-cancel" type="button"
               class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition">
-        Abbrechen
+        {{ _("Cancel") }}
       </button>
       <button id="edit-modal-save" type="button"
               class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">
-        Speichern
+        {{ _("Save") }}
       </button>
     </div>
   </div>
@@ -179,21 +178,21 @@
 <!-- Applet-Duplizieren-Modal -->
 <div id="media-duplicate-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 mx-4">
-    <h2 class="text-xl font-bold text-gray-800 mb-2">Medium duplizieren</h2>
+    <h2 class="text-xl font-bold text-gray-800 mb-2">{{ _("Duplicate medium") }}</h2>
     <p id="duplicate-source" class="text-sm text-gray-500 mb-4"></p>
     <div>
-      <label class="block text-sm font-medium text-gray-700 mb-1">Titel der Kopie</label>
+      <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Title of the copy") }}</label>
       <input id="duplicate-media-title" type="text" maxlength="300"
              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
     </div>
     <div class="flex items-center justify-end gap-3 mt-6">
       <button id="duplicate-modal-cancel" type="button"
               class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition">
-        Abbrechen
+        {{ _("Cancel") }}
       </button>
       <button id="duplicate-modal-confirm" type="button"
               class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
-        Duplizieren
+        {{ _("Duplicate") }}
       </button>
     </div>
   </div>
@@ -247,7 +246,7 @@
     hasMore = true;
     reqSeq++;
     inflight = 0;
-    grid.innerHTML = '<p class="text-gray-400 text-sm col-span-2">Wird geladen…</p>';
+    grid.innerHTML = '<p class="text-gray-400 text-sm col-span-2">' + _("Loading…") + '</p>';
     sentinelText.textContent = "";
     await fetchPage(0, false);
   }
@@ -290,10 +289,10 @@
       hasMore = !!data.has_more;
       if (!items.length) {
         grid.innerHTML = filtersActive()
-          ? '<p class="text-gray-400 text-sm col-span-2">Keine Medien für die aktuelle Filterung/Suche.</p>'
-          : '<p class="text-gray-400 text-sm col-span-2">Noch keine Medien. Lade links ein Bild oder Video hoch oder generiere ein Applet mit dem LLM.</p>';
+          ? '<p class="text-gray-400 text-sm col-span-2">' + _("No media for the current filter/search.") + '</p>'
+          : '<p class="text-gray-400 text-sm col-span-2">' + _("No media yet. Upload an image or video on the left or generate an applet with the LLM.") + '</p>';
       }
-      sentinelText.textContent = hasMore ? "" : (items.length ? `Alle ${data.total} Medien geladen.` : "");
+      sentinelText.textContent = hasMore ? "" : (items.length ? _("All {n} media loaded.", { n: data.total }) : "");
     } catch { /* still: nächstes Event / manueller Reload */ }
     finally { if (inflight === seq) inflight = 0; }
   }
@@ -307,7 +306,7 @@
     if (inflight) return;
     const seq = ++reqSeq;
     inflight = seq;
-    if (append) sentinelText.textContent = "Weitere Medien werden geladen…";
+    if (append) sentinelText.textContent = _("Loading more media…");
     try {
       const f = currentFilters();
       const params = new URLSearchParams();
@@ -321,7 +320,7 @@
       if (seq !== reqSeq) return; // veraltet (Filterwechsel/Reset in der Zwischenzeit)
       if (!res.ok) {
         if (!append) {
-          grid.innerHTML = `<p class="text-red-500 text-sm col-span-2">${escapeHtml(data.detail || "Fehler beim Laden.")}</p>`;
+          grid.innerHTML = `<p class="text-red-500 text-sm col-span-2">${escapeHtml(data.detail || _("Error while loading."))}</p>`;
         }
         sentinelText.textContent = "";
         return;
@@ -340,15 +339,15 @@
       hasMore = !!data.has_more;
       if (mediaList.length === 0) {
         grid.innerHTML = filtersActive()
-          ? '<p class="text-gray-400 text-sm col-span-2">Keine Medien für die aktuelle Filterung/Suche.</p>'
-          : '<p class="text-gray-400 text-sm col-span-2">Noch keine Medien. Lade links ein Bild oder Video hoch oder generiere ein Applet mit dem LLM.</p>';
+          ? '<p class="text-gray-400 text-sm col-span-2">' + _("No media for the current filter/search.") + '</p>'
+          : '<p class="text-gray-400 text-sm col-span-2">' + _("No media yet. Upload an image or video on the left or generate an applet with the LLM.") + '</p>';
       }
       sentinelText.textContent = hasMore
         ? ""
-        : (mediaList.length > 0 ? `Alle ${data.total} Medien geladen.` : "");
+        : (mediaList.length > 0 ? _("All {n} media loaded.", { n: data.total }) : "");
     } catch (err) {
       if (seq === reqSeq) {
-        if (!append) grid.innerHTML = '<p class="text-red-500 text-sm col-span-2">Fehler beim Laden.</p>';
+        if (!append) grid.innerHTML = '<p class="text-red-500 text-sm col-span-2">' + _("Error while loading.") + '</p>';
         sentinelText.textContent = "";
       }
     } finally {
@@ -385,7 +384,7 @@
     } else if (m.media_type === "applet" && !isSvg) {
       preview = document.createElement("div");
       preview.className = "relative w-full h-36 bg-white cursor-pointer";
-      preview.title = "Klick zum Vergrößern";
+      preview.title = _("Click to enlarge");
       preview.onclick = () => openAppletOverlay(m.url, m.title, m.id);
       const frame = document.createElement("iframe");
       frame.src = m.url + "?t=" + ts;
@@ -400,7 +399,7 @@
       preview.loading = "lazy";
       preview.decoding = "async";
       preview.alt = m.title;
-      preview.title = "Klick zum Vergrößern";
+      preview.title = _("Click to enlarge");
       // Hier landen Raster-Bilder + SVG-Applets (SVG rendert im <img> inkl. Animation)
       preview.onclick = () => openImageOverlay(m.url, m.title, m.id);
       preview.className = isSvg
@@ -424,28 +423,28 @@
       ? m.usages.map(u => {
           const isDup = dupLocs.includes(u.location);
           const label = isDup
-            ? `⚠️ Duplikat in: ${escapeHtml(u.location)}`
+            ? `⚠️ ${_("Duplicate in: {location}", { location: escapeHtml(u.location) })}`
             : `📍 ${escapeHtml(u.location)}`;
           const href = usageHref(u);
           const cls = isDup ? "text-red-600" : "text-blue-600";
           return href
-            ? `<a href="${href}" class="block truncate ${cls} hover:underline" title="Öffnen">${label}</a>`
+            ? `<a href="${href}" class="block truncate ${cls} hover:underline" title="${_("Open")}">${label}</a>`
             : `<div class="truncate ${cls}">${label}</div>`;
         }).join("")
-      : '<div class="italic text-orange-500">Noch nicht eingebunden</div>';
+      : '<div class="italic text-orange-500">' + _("Not embedded yet") + '</div>';
 
     body.innerHTML = `
       <h3 class="font-semibold text-gray-800 text-sm break-words">${escapeHtml(m.title)}${CAN_GALLERY && m.gallery_item_id
-        ? ' <span class="ml-1 align-middle text-[10px] font-semibold bg-blue-50 border border-blue-200 text-blue-700 rounded px-1.5 py-0.5" title="In der Gallery geteilt">{{ share_icon("h-3 w-3 inline -mt-px") }} In Gallery</span>'
+        ? ' <span class="ml-1 align-middle text-[10px] font-semibold bg-blue-50 border border-blue-200 text-blue-700 rounded px-1.5 py-0.5" title="' + _("Shared in the gallery") + '">{{ share_icon("h-3 w-3 inline -mt-px") }} ' + _("In gallery") + '</span>'
         : ''}</h3>
-      <p class="text-xs text-gray-500">${m.llm_description ? escapeHtml(m.llm_description) : '<span class="italic text-gray-400">Keine Beschreibung</span>'}</p>
+      <p class="text-xs text-gray-500">${m.llm_description ? escapeHtml(m.llm_description) : '<span class="italic text-gray-400">' + _("No description") + '</span>'}</p>
       <div class="text-xs text-gray-600 space-y-0.5">${usagesHtml}</div>
       <div class="mt-auto">
         <div class="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5">
           <code class="text-xs flex-1 overflow-hidden text-ellipsis whitespace-nowrap">![${escapeHtml(m.title)}](${m.url})</code>
           <button type="button" class="text-xs text-blue-600 hover:underline shrink-0"
-                  data-copy="${escapeHtml(`![${m.title}](${m.url})`)}" title="Markdown-Snippet kopieren">
-            Kopieren
+                  data-copy="${escapeHtml(`![${m.title}](${m.url})`)}" title="${_("Copy Markdown snippet")}">
+            ${_("Copy")}
           </button>
         </div>
       </div>`;
@@ -454,16 +453,16 @@
     actions.className = "flex gap-2 px-4 pb-3";
     const dupBtn = (m.media_type === "applet" || m.media_type === "image")
       ? `<button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition"
-               data-dup="${m.id}" title="Duplizieren">{{ copy_icon('h-4 w-4') }}</button>`
+               data-dup="${m.id}" title="${_("Duplicate")}">{{ copy_icon('h-4 w-4') }}</button>`
       : "";
     actions.innerHTML = `
       <button type="button" class="flex-1 text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-600 hover:bg-gray-50 transition"
-              data-edit="${m.id}">✏️ Bearbeiten</button>
+              data-edit="${m.id}">✏️ ${_("Edit")}</button>
       ${dupBtn}
       ${CAN_SHARE ? `<button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition"
-              data-share="${m.id}" title="${m.gallery_item_id ? 'Gallery-Eintrag aktualisieren' : 'In Gallery teilen'}">{{ share_icon('h-4 w-4') }}</button>` : ""}
+              data-share="${m.id}" title="${m.gallery_item_id ? _("Update gallery entry") : _("Share in gallery")}">{{ share_icon('h-4 w-4') }}</button>` : ""}
       <button type="button" class="text-xs border border-gray-300 rounded-lg px-2 py-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
-              data-del="${m.id}" title="Löschen">{{ trash_icon('h-4 w-4') }}</button>`;
+              data-del="${m.id}" title="${_("Delete")}">{{ trash_icon('h-4 w-4') }}</button>`;
 
     card.appendChild(preview);
     card.appendChild(body);
@@ -520,8 +519,8 @@
 
     if (target.dataset.copy) {
       navigator.clipboard.writeText(target.dataset.copy)
-        .then(() => showToast("Markdown-Snippet kopiert.", "success"))
-        .catch(() => showToast("Kopieren fehlgeschlagen.", "error"));
+        .then(() => showToast(_("Markdown snippet copied."), "success"))
+        .catch(() => showToast(_("Copy failed."), "error"));
       return;
     }
     if (target.dataset.edit) {
@@ -598,14 +597,14 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || "Fehler beim Speichern.", "error");
+        showToast(data.detail || _("Error while saving."), "error");
         return;
       }
       closeMediaModal();
-      showToast(data.message || "Medium aktualisiert.", "success");
+      showToast(data.message || _("Medium updated."), "success");
       loadMedia();
     } catch (err) {
-      showToast("Fehler: " + err.message, "error");
+      showToast(_("Error: {msg}", { msg: err.message }), "error");
     }
   }
 
@@ -615,7 +614,7 @@
     if (editingId === null) return;
     const original = btn.textContent;
     btn.disabled = true;
-    btn.textContent = "Generiere…";
+    btn.textContent = _("Generating…");
     try {
       const res = await fetch(`/api/courses/${courseId}/media/${editingId}/generate-metadata`, {
         method: "POST",
@@ -623,15 +622,15 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showToast(data.detail || "LLM-Generierung fehlgeschlagen.", "error");
+        showToast(data.detail || _("LLM generation failed."), "error");
         return;
       }
       document.getElementById("edit-media-title").value = data.media.title;
       document.getElementById("edit-media-description").value = data.media.llm_description || "";
-      showToast("Titel & Beschreibung generiert.", "success");
+      showToast(_("Title & description generated."), "success");
       loadMedia();
     } catch (err) {
-      showToast("Fehler: " + err.message, "error");
+      showToast(_("Error: {msg}", { msg: err.message }), "error");
     } finally {
       btn.disabled = false;
       btn.textContent = original;
@@ -644,8 +643,8 @@
 
   function openDuplicateAppletModal(id, title) {
     duplicatingId = id;
-    document.getElementById("duplicate-source").textContent = "Original: " + title;
-    document.getElementById("duplicate-media-title").value = title + " (Kopie)";
+    document.getElementById("duplicate-source").textContent = _("Original: {title}", { title });
+    document.getElementById("duplicate-media-title").value = _("{title} (copy)", { title });
     document.getElementById("media-duplicate-modal").classList.remove("hidden");
     document.getElementById("duplicate-media-title").focus();
   }
@@ -659,7 +658,7 @@
     if (duplicatingId === null) return;
     const title = document.getElementById("duplicate-media-title").value.trim();
     if (!title) {
-      showToast("Titel darf nicht leer sein.", "error");
+      showToast(_("Title must not be empty."), "error");
       return;
     }
     const btn = document.getElementById("duplicate-modal-confirm");
@@ -672,8 +671,8 @@
         body: JSON.stringify({ title: title }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "Fehler beim Duplizieren.");
-      showToast(data.message || "Applet dupliziert.", "success");
+      if (!res.ok) throw new Error(data.detail || _("Error while duplicating."));
+      showToast(data.message || _("Applet duplicated."), "success");
       window.location.reload();
     } catch (err) {
       showToast(err.message, "error");
@@ -785,13 +784,13 @@
     // Extension-Fallback: manche Systeme melden für .svg/.mp4/.webm keinen MIME-Type
     const typeOk = video || ALLOWED_TYPES.includes(file.type) || file.name.toLowerCase().endsWith(".svg");
     if (!typeOk) {
-      return "Dateityp nicht erlaubt. Erlaubt: PNG, JPG, WebP, GIF, SVG, MP4, WebM.";
+      return _("File type not allowed. Allowed: PNG, JPG, WebP, GIF, SVG, MP4, WebM.");
     }
     const isSvg = file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
     const maxSize = video ? MAX_SIZE_VIDEO : (isSvg ? MAX_SIZE_SVG : MAX_SIZE_IMAGE);
     if (file.size > maxSize) {
-      if (video) return "Video zu groß (max. 500 MB).";
-      return isSvg ? "SVG zu groß (max. 5 MB)." : "Bild zu groß (max. 20 MB).";
+      if (video) return _("Video too large (max. 500 MB).");
+      return isSvg ? _("SVG too large (max. 5 MB).") : _("Image too large (max. 20 MB).");
     }
     return null;
   }
@@ -808,7 +807,7 @@
         try { body = JSON.parse(xhr.responseText || "{}"); } catch { /* leer */ }
         resolve({ status: xhr.status, body });
       };
-      xhr.onerror = () => reject(new Error("Netzwerkfehler beim Upload."));
+      xhr.onerror = () => reject(new Error(_("Network error during upload.")));
       xhr.send(formData);
     });
   }
@@ -828,7 +827,7 @@
     objectUrl = URL.createObjectURL(file);
     setPreviewElement(ui, objectUrl, isVideoFile(file));
     if (ui.preview) ui.preview.classList.remove("hidden");
-    showStage(ui, 0, label + "Lade Datei hoch…");
+    showStage(ui, 0, label + _("Uploading file…"));
     if (report) report("upload");
 
     const fd = new FormData();
@@ -838,9 +837,9 @@
     try {
       res = mediaId !== null
         ? await xhrUpload("PUT", `/api/courses/${courseId}/media/${mediaId}/file`, fd,
-            (p) => showStage(ui, p * uploadMax, label + "Lade Datei hoch…"))
+            (p) => showStage(ui, p * uploadMax, label + _("Uploading file…")))
         : await xhrUpload("POST", `/api/courses/${courseId}/media`, fd,
-            (p) => showStage(ui, p * uploadMax, label + "Lade Datei hoch…"));
+            (p) => showStage(ui, p * uploadMax, label + _("Uploading file…")));
     } catch (err) {
       hideStage(ui);
       if (ui.preview) ui.preview.classList.add("hidden");
@@ -855,14 +854,14 @@
       const detail = res.body && res.body.detail;
       const msg = detail && detail !== "Not Found"
         ? detail
-        : `Upload/Ersatz fehlgeschlagen (HTTP ${res.status}) — ggf. Server neu starten.`;
+        : _("Upload/replacement failed (HTTP {status}) — restart the server if necessary.", { status: res.status });
       if (report) report("error");
       showToast(msg, "error");
       return;
     }
 
     if (regenerate) {
-      showStage(ui, 0.6, label + "Erzeuge Titel & Beschreibung (LLM)…", true);
+      showStage(ui, 0.6, label + _("Generating title & description (LLM)…"), true);
       if (report) report("llm");
       try {
         const r = await fetch(`/api/courses/${courseId}/media/${res.body.media.id}/generate-metadata`, {
@@ -871,10 +870,10 @@
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) {
-          showToast(d.detail || "LLM-Generierung fehlgeschlagen — Titel/Beschreibung manuell ergänzen.", "warning");
+          showToast(d.detail || _("LLM generation failed — add title/description manually."), "warning");
         }
       } catch {
-        showToast("LLM-Generierung fehlgeschlagen — Titel/Beschreibung manuell ergänzen.", "warning");
+        showToast(_("LLM generation failed — add title/description manually."), "warning");
       }
     }
 
@@ -886,7 +885,7 @@
     finishStage(ui);
     if (report) report("done");
     if (ui.preview) ui.preview.classList.add("hidden");
-    showToast(mediaId !== null ? "Datei ersetzt." : "Medium hochgeladen.", "success");
+    showToast(mediaId !== null ? _("File replaced.") : _("Medium uploaded."), "success");
     loadMedia();
     setTimeout(() => hideStage(ui), 400);
   }
@@ -906,12 +905,12 @@
     const m = mediaList.find(x => x.id === editingId);
     const mediaIsVideo = m && m.media_type === "video";
     if (mediaIsVideo !== isVideoFile(file)) {
-      showToast(mediaIsVideo ? "Nur Videos erlaubt (MP4/WebM)." : "Nur Bilder erlaubt (PNG, JPG, WebP, GIF, SVG).", "error");
+      showToast(mediaIsVideo ? _("Only videos allowed (MP4/WebM).") : _("Only images allowed (PNG, JPG, WebP, GIF, SVG)."), "error");
       return;
     }
     const err = validateFile(file);
     if (err) { showToast(err, "error"); return; }
-    if (!confirm("Aktuelle Datei ersetzen? Die bisherige Datei wird überschrieben.")) return;
+    if (!confirm(_("Replace current file? The previous file will be overwritten."))) return;
     await uploadAndGenerate(file, editingId, editUI, false);
   });
 
@@ -931,8 +930,8 @@
     if (!m) return;
     const used = m.usages.length > 0;
     const msg = used
-      ? `"${m.title}" wird in ${m.usages.length} Stelle(n) verwendet: ${m.usages.map(u => u.location).join(", ")}. Trotzdem in den Papierkorb verschieben?`
-      : `"${m.title}" wirklich in den Papierkorb verschieben?`;
+      ? _("„{title}“ is used in {n} place(s): {places}. Move to trash anyway?", { title: m.title, n: m.usages.length, places: m.usages.map(u => u.location).join(", ") })
+      : _("Really move „{title}“ to the trash?", { title: m.title });
     if (!confirm(msg)) return;
 
     fetch(`/api/courses/${courseId}/media/${id}`, {
@@ -941,8 +940,8 @@
     })
       .then(r => r.json().then(d => ({ ok: r.ok, d })))
       .then(({ ok, d }) => {
-        if (!ok) throw new Error(d.detail || "Fehler beim Löschen.");
-        showToast(d.message || "Medium in den Papierkorb gelegt.", "success");
+        if (!ok) throw new Error(d.detail || _("Error while deleting."));
+        showToast(d.message || _("Medium moved to the trash."), "success");
         removeMediaTile(id);
       })
       .catch(err => showToast(err.message, "error"));
@@ -961,7 +960,7 @@
       tile.remove();
       if (!grid.querySelector("[data-media-id]")) {
         grid.innerHTML =
-          '<p class="text-gray-400 text-sm col-span-2">Noch keine Medien. Lade links ein Bild oder Video hoch oder generiere ein Applet mit dem LLM.</p>';
+          '<p class="text-gray-400 text-sm col-span-2">' + _("No media yet. Upload an image or video on the left or generate an applet with the LLM.") + '</p>';
       }
     }, 300);
   }
@@ -972,9 +971,9 @@
   const queueList = document.getElementById("upload-queue");
   let batchRunning = false;
   const QUEUE_STAGES = {
-    wait: { text: "wartend…", cls: "text-gray-400" },
-    upload: { text: "lädt hoch…", cls: "text-blue-600" },
-    llm: { text: "Titel & Beschreibung…", cls: "text-purple-600" },
+    wait: { text: _("waiting…"), cls: "text-gray-400" },
+    upload: { text: _("uploading…"), cls: "text-blue-600" },
+    llm: { text: _("Title & description…"), cls: "text-purple-600" },
     done: { text: "✓", cls: "text-green-600" },
     error: { text: "✗", cls: "text-red-600" },
   };

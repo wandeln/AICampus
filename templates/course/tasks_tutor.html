@@ -13,14 +13,14 @@
       <div class="flex items-center justify-between mb-3 px-1">
         <h3 class="font-semibold text-gray-800 text-sm">🏆 Challenges</h3>
         <button id="challenge-new-btn" class="text-indigo-600 hover:text-indigo-800 text-sm font-medium transition">
-          + Neue Challenge
+          + {{ _("New challenge") }}
         </button>
       </div>
       <div id="challenges-list" class="space-y-1.5"></div>
       <div id="challenges-done" class="hidden mt-3">
         <button id="challenges-done-btn" type="button" aria-expanded="false"
                 class="w-full flex items-center justify-between px-1 text-xs font-semibold text-gray-500 hover:text-gray-700 transition">
-          <span>Erledigte Challenges (<span id="challenges-done-count">0</span>)</span>
+          <span>{{ _("Completed challenges") }} (<span id="challenges-done-count">0</span>)</span>
           <svg class="h-4 w-4 text-gray-400 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div id="challenges-done-list" class="hidden mt-2 space-y-1.5"></div>
@@ -31,11 +31,11 @@
   <!-- Filter -->
   <div class="card mb-6">
     <div class="flex items-stretch gap-2">
-      <input type="text" id="filter-input" placeholder="Suche"
-             title="Aufgaben nach Titel filtern. Mehrere Begriffe (leerzeichen-getrennt) werden mit UND verknüpft; ein Begriff matcht, wenn er irgendwo im Titel vorkommt (z.B. 'Blatt rek' → 'Blatt 4: Rekursion'; '1' → 'Teil 12')."
+      <input type="text" id="filter-input" placeholder="{{ _('Search') }}"
+             title="{{ _("Filter tasks by title. Multiple terms (space-separated) are combined with AND; a term matches if it occurs anywhere in the title (e.g. 'sheet rec' → 'Sheet 4: Recursion'; '1' → 'Part 12').") }}"
              class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
       <button id="filter-toggle-btn" type="button" aria-expanded="false" aria-controls="filter-panel"
-              title="Filter ein-/ausblenden"
+              title="{{ _('Show/hide filters') }}"
               class="shrink-0 flex items-center px-2.5 rounded-lg border border-gray-300 text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5">
           <rect x="3" y="5" width="18" height="2.5" rx="1.25"/>
@@ -48,7 +48,7 @@
       <div id="filter-chips" class="space-y-2"></div>
       <div class="flex justify-end mt-2">
         <button id="clear-filter-btn" type="button" class="text-gray-400 hover:text-gray-600 text-xs px-1 py-0.5">
-          ✕ Filter löschen
+          ✕ {{ _("Clear filters") }}
         </button>
       </div>
     </div>
@@ -63,11 +63,11 @@
   <!-- Keine Treffer (nur bei aktivem Filter, per JS eingeblendet) -->
   <div id="filter-no-results" class="hidden text-center py-6">
     <div class="text-4xl mb-3">🔍</div>
-    <p class="text-gray-500 text-sm">Keine Aufgaben gefunden — Filter anpassen oder löschen.</p>
+    <p class="text-gray-500 text-sm">{{ _("No tasks found — adjust or clear the filters.") }}</p>
   </div>
 
   <!-- Neue Aufgabe: schwebender +-Button unten rechts (wie Startseite) -->
-  <a id="new-task-link" href="/courses/{{ course.id }}/tasks/new" title="Neue Aufgabe" aria-label="Neue Aufgabe"
+  <a id="new-task-link" href="/courses/{{ course.id }}/tasks/new" title="{{ _('New task') }}" aria-label="{{ _('New task') }}"
      class="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-[14px] bg-blue-600 text-white shadow-lg hover:bg-blue-700 transition flex items-center justify-center">
     {{ plus_icon("h-7 w-7") }}
   </a>
@@ -75,27 +75,27 @@
 <!-- ═══ Aufgabe-Duplizieren-Modal ═══ -->
 <div id="duplicate-task-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 mx-4">
-    <h2 class="text-xl font-bold text-gray-800 mb-2">Aufgabe duplizieren</h2>
+    <h2 class="text-xl font-bold text-gray-800 mb-2">{{ _("Duplicate task") }}</h2>
     <p id="duplicate-source-name" class="text-sm text-gray-500 mb-4"></p>
 
     <div class="space-y-4">
       <input type="hidden" id="duplicate-source-id">
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Titel <span class="text-red-500">*</span></label>
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Title") }} <span class="text-red-500">*</span></label>
         <input id="duplicate-task-title" type="text"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-               placeholder="Aufgabe (Kopie)" maxlength="300">
+               placeholder="{{ _('Task (copy)') }}" maxlength="300">
       </div>
     </div>
 
     <div class="flex justify-end gap-3 mt-6">
       <button onclick="closeDuplicateTaskModal()"
               class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition">
-        Abbrechen
+        {{ _("Cancel") }}
       </button>
       <button onclick="duplicateTask()"
               class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">
-        Duplizieren
+        {{ _("Duplicate") }}
       </button>
     </div>
   </div>
@@ -105,25 +105,25 @@
 <div id="challenge-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 flex flex-col" style="max-height:85vh">
     <div class="flex items-center justify-between px-6 pt-5">
-      <h2 id="challenge-modal-title" class="text-lg font-bold text-gray-800">Neue Challenge</h2>
+      <h2 id="challenge-modal-title" class="text-lg font-bold text-gray-800">{{ _("New challenge") }}</h2>
       <button id="challenge-close-btn" class="text-gray-400 hover:text-gray-600 text-xl leading-none p-1 transition">✕</button>
     </div>
     <div class="overflow-y-auto px-6 py-4">
       <input type="hidden" id="challenge-id">
       <div class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Name <span class="text-red-500">*</span></label>
-          <input id="challenge-name" type="text" maxlength="100" placeholder="z.B. Coding-Hero"
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Name") }} <span class="text-red-500">*</span></label>
+          <input id="challenge-name" type="text" maxlength="100" placeholder="{{ _('e.g. Coding hero') }}"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1"
-                 title="Wie die Suche oben: alle Begriffe (leerzeichen-getrennt) müssen im Titel vorkommen.">Suche (Aufgabentitel)</label>
-          <input id="challenge-filter-text" type="text" placeholder="z.B. Übungsaufgabe"
+                 title="{{ _('Like the search above: all terms (space-separated) must occur in the title.') }}">{{ _("Search (task title)") }}</label>
+          <input id="challenge-filter-text" type="text" placeholder="{{ _('e.g. Exercise') }}"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Typ <span class="text-xs font-normal text-gray-400">(leer = alle)</span></label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Type") }} <span class="text-xs font-normal text-gray-400">({{ _("empty = all") }})</span></label>
           <div id="challenge-form-chips" class="space-y-2"></div>
         </div>
         <p id="challenge-preview" class="text-xs text-gray-500"></p>
@@ -131,11 +131,11 @@
       <div class="flex justify-end gap-3 mt-5">
         <button id="challenge-cancel-btn"
                 class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition">
-          Abbrechen
+          {{ _("Cancel") }}
         </button>
         <button id="challenge-save-btn"
                 class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-indigo-700 transition font-semibold">
-          Speichern
+          {{ _("Save") }}
         </button>
       </div>
     </div>
@@ -160,16 +160,16 @@
 
   // Facetten-Chips: Sichtbarkeit (Single-Select) + Typ (Multi-Select, OR).
   const chipApi = initFilterChips(document.getElementById('filter-chips'), [
-    { id: 'visibility', label: 'Sichtbarkeit', multi: false, values: [
-      { value: 'visible', label: 'Sichtbar' },
-      { value: 'hidden', label: 'Versteckt' },
+    { id: 'visibility', label: _('Visibility'), multi: false, values: [
+      { value: 'visible', label: _('Visible') },
+      { value: 'hidden', label: _('Hidden') },
     ]},
-    { id: 'type', label: 'Typ', multi: true, values: [
+    { id: 'type', label: _('Type'), multi: true, values: [
       { value: 'text', label: 'Text' },
       { value: 'mc', label: 'MC' },
       { value: 'upload', label: 'Upload' },
       { value: 'workspace', label: 'Workspace' },
-      { value: 'extern', label: 'Extern' },
+      { value: 'extern', label: _('External') },
       { value: 'applet', label: 'Applet' },
     ]},
   ], applyTaskFilter, storedFilter.chips);
@@ -276,14 +276,14 @@
 
           const data = await res.json();
           if (!res.ok) {
-            showToast(data.detail || 'Fehler beim Verschieben.', 'error');
+            showToast(data.detail || _('Error while moving.'), 'error');
             location.reload(); // Reihenfolge zuruecksetzen bei Fehler
             return;
           }
 
-          showToast('Reihenfolge aktualisiert.', 'success');
+          showToast(_('Order updated.'), 'success');
         } catch (err) {
-          showToast('Fehler: ' + err.message, 'error');
+          showToast(_('Error: {msg}', { msg: err.message }), 'error');
           location.reload();
         }
       }
@@ -319,7 +319,7 @@
   }
 
   async function confirmDeleteTask(taskId, title) {
-    const msg = 'Möchtest du "' + title + '" wirklich in den Papierkorb legen?\n\nTest-Cases, Einreichungen und Feedback bleiben erhalten. Der PROF kann die Aufgabe über Kurs-Einstellungen → Papierkorb wiederherstellen.';
+    const msg = _('Do you really want to move "{title}" to the trash?', { title }) + '\n\n' + _('Test cases, submissions and feedback are kept. The LECTURER can restore the task via course settings → trash.');
     if (!confirm(msg)) {
       return;
     }
@@ -333,11 +333,11 @@
       const data = await res.json();
 
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Löschen.', 'error');
+        showToast(data.detail || _('Error while deleting.'), 'error');
         return;
       }
 
-      showToast(data.message || 'Aufgabe gelöscht.', 'success');
+      showToast(data.message || _('Task deleted.'), 'success');
 
       // Eintrag mit Fade-Out entfernen (danach Filter-State aktualisieren,
       // z. B. für die "Keine Aufgaben gefunden"-Meldung)
@@ -354,7 +354,7 @@
       }
 
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -363,8 +363,8 @@
     const id = parseInt(btn.getAttribute('data-task-id'));
     const title = decodeHtml(btn.getAttribute('data-task-title') || '');
     document.getElementById('duplicate-source-id').value = id;
-    document.getElementById('duplicate-source-name').textContent = 'Original: ' + title;
-    document.getElementById('duplicate-task-title').value = title + ' (Kopie)';
+    document.getElementById('duplicate-source-name').textContent = _('Original: {title}', { title });
+    document.getElementById('duplicate-task-title').value = _('{title} (copy)', { title });
     document.getElementById('duplicate-task-modal').classList.remove('hidden');
   }
 
@@ -382,7 +382,7 @@
     const title = document.getElementById('duplicate-task-title').value.trim();
 
     if (!title) {
-      showToast('Titel darf nicht leer sein.', 'error');
+      showToast(_('Title must not be empty.'), 'error');
       return;
     }
 
@@ -396,15 +396,15 @@
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Duplizieren.', 'error');
+        showToast(data.detail || _('Error while duplicating.'), 'error');
         return;
       }
 
-      showToast(data.message || 'Aufgabe dupliziert.', 'success');
+      showToast(data.message || _('Task duplicated.'), 'success');
       closeDuplicateTaskModal();
       window.location.reload();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -418,7 +418,7 @@
       const button = row.querySelector('button[onclick*="toggleVisibility"]');
       if (button) {
         button.innerHTML = isNowVisible ? EYE_ICONS.visible : EYE_ICONS.hidden;
-        button.title = isNowVisible ? 'Aufgabe verstecken' : 'Aufgabe freischalten';
+        button.title = isNowVisible ? _('Hide task') : _('Release task');
       }
       row.dataset.visible = isNowVisible ? '1' : '0';
     }
@@ -429,12 +429,12 @@
          method: 'PATCH',
          credentials: 'same-origin',
          headers: { 'Content-Type': 'application/json' },
-         body: JSON.stringify({ is_visible: button.title.includes('freischalten') }),
+         body: JSON.stringify({ is_visible: button.closest('[data-task-id]').dataset.visible !== '1' }),
        });
 
        const data = await res.json();
        if (!res.ok) {
-         showToast(data.detail || 'Fehler beim Umschalten.', 'error');
+         showToast(data.detail || _('Error while toggling.'), 'error');
          return;
        }
 
@@ -445,9 +445,9 @@
        applyTaskFilter();
        loadChallenges();
 
-       showToast(data.message || 'Sichtbarkeit aktualisiert.', 'success');
+       showToast(data.message || _('Visibility updated.'), 'success');
      } catch (err) {
-       showToast('Fehler: ' + err.message, 'error');
+       showToast(_('Error: {msg}', { msg: err.message }), 'error');
      }
    }
 
@@ -467,13 +467,13 @@
     }
 
    // ─── Challenges (benannte Aufgaben-Filter, inline) ────────────
-   const TYPE_LABELS = { text: 'Text', mc: 'MC', upload: 'Upload', workspace: 'Workspace', extern: 'Extern', applet: 'Applet' };
+   const TYPE_LABELS = { text: 'Text', mc: 'MC', upload: 'Upload', workspace: 'Workspace', extern: _('External'), applet: 'Applet' };
    const TYPE_VALUES = [
      { value: 'text', label: 'Text' },
      { value: 'mc', label: 'MC' },
      { value: 'upload', label: 'Upload' },
      { value: 'workspace', label: 'Workspace' },
-     { value: 'extern', label: 'Extern' },
+     { value: 'extern', label: _('External') },
       { value: 'applet', label: 'Applet' },
    ];
 
@@ -501,13 +501,13 @@
      try {
        const res = await fetch('/api/courses/' + courseId + '/challenges', { credentials: 'same-origin' });
        const data = await res.json();
-       if (!res.ok) throw new Error(data.detail || 'Fehler beim Laden.');
+       if (!res.ok) throw new Error(data.detail || _('Error while loading.'));
        challengesData = data.challenges;
        challengesListEl.innerHTML = '';
        challengesDoneListEl.innerHTML = '';
        if (!challengesData.length) {
          challengesListEl.innerHTML =
-           '<p class="text-sm text-gray-400 px-3 py-2">Noch keine Challenges — oben mit „+ Neue Challenge" anlegen.</p>';
+           '<p class="text-sm text-gray-400 px-3 py-2">' + _('No challenges yet — create one above with “+ New challenge”.') + '</p>';
        } else {
          for (const ch of challengesData) {
            (ch.completed ? challengesDoneListEl : challengesListEl).appendChild(challengeItem(ch));
@@ -518,16 +518,16 @@
        challengesDoneEl.classList.toggle('hidden', doneCount === 0);
        markActiveChallenge();
      } catch (err) {
-       showToast('Challenges: ' + err.message, 'error');
+       showToast(_('Challenges: {msg}', { msg: err.message }), 'error');
      }
    }
 
    function challengeFilterSummary(ch) {
      const parts = [];
-     parts.push(ch.filter_text ? 'Suche „' + ch.filter_text + '“' : 'alle Titel');
+     parts.push(ch.filter_text ? _('Search “{q}”', { q: ch.filter_text }) : _('all titles'));
      parts.push(ch.type_filter
-       ? 'Typ: ' + ch.type_filter.split(',').filter(Boolean).map(t => TYPE_LABELS[t] || t).join(', ')
-       : 'alle Typen');
+       ? _('Type: {types}', { types: ch.type_filter.split(',').filter(Boolean).map(t => TYPE_LABELS[t] || t).join(', ') })
+       : _('all types'));
      return parts.join(' · ');
    }
 
@@ -555,11 +555,11 @@
        }).catch(() => null);
        if (!res || !res.ok) {
          const d = res ? await res.json().catch(() => ({})) : {};
-         showToast(d.detail || 'Fehler beim Verschieben.', 'error');
+         showToast(d.detail || _('Error while moving.'), 'error');
          loadChallenges();
          return;
        }
-       showToast('Reihenfolge aktualisiert.', 'success');
+       showToast(_('Order updated.'), 'success');
      },
    }); }
    sortableChallenges(challengesListEl);
@@ -571,7 +571,7 @@
      div.className = 'flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer border border-gray-200 bg-white hover:border-indigo-300 transition';
      const count = ch.matched_count || 0;
      div.innerHTML =
-       '<span data-ch-drag class="shrink-0 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none -ml-1" title="Ziehen zur Reihenfolge ändern">' +
+       '<span data-ch-drag class="shrink-0 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none -ml-1" title="' + _('Drag to reorder') + '">' +
          '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">' +
          '<circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/>' +
          '<circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>' +
@@ -579,10 +579,10 @@
        '<span class="hidden md:inline text-xs text-gray-400 truncate max-w-[35%]">' + escapeHtml(challengeFilterSummary(ch)) + '</span>' +
        '<span class="shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full ' +
          (count ? 'bg-gray-100 text-gray-600' : 'bg-orange-100 text-orange-700') + '">' +
-         count + (count === 1 ? ' Aufgabe' : ' Aufgaben') + '</span>' +
+         (count === 1 ? _('1 task') : _('{n} tasks', { n: count })) + '</span>' +
        '<span class="shrink-0 flex items-center gap-1">' +
-         '<button data-edit class="text-blue-500 hover:text-blue-700 text-sm px-1.5 py-0.5 rounded hover:bg-blue-100" title="Bearbeiten">✏️</button>' +
-         '<button data-del class="text-gray-400 hover:text-red-600 text-sm px-1.5 py-0.5 rounded hover:bg-red-50" title="Löschen">{{ trash_icon('h-4 w-4') }}</button>' +
+         '<button data-edit class="text-blue-500 hover:text-blue-700 text-sm px-1.5 py-0.5 rounded hover:bg-blue-100" title="' + _('Edit') + '">✏️</button>' +
+         '<button data-del class="text-gray-400 hover:text-red-600 text-sm px-1.5 py-0.5 rounded hover:bg-red-50" title="' + _('Delete') + '">{{ trash_icon('h-4 w-4') }}</button>' +
        '</span>';
      div.addEventListener('click', () => applyChallenge(ch));
      div.querySelector('[data-ch-drag]').addEventListener('click', (e) => e.stopPropagation());
@@ -592,17 +592,17 @@
      });
      div.querySelector('[data-del]').addEventListener('click', async (e) => {
        e.stopPropagation();
-       if (!confirm('Challenge „' + ch.name + '" wirklich löschen?')) return;
+       if (!confirm(_('Really delete challenge “{name}”?', { name: ch.name }))) return;
        const res = await fetch('/api/courses/' + courseId + '/challenges/' + ch.id, {
          method: 'DELETE',
          credentials: 'same-origin',
        });
        if (!res.ok) {
          const d = await res.json().catch(() => ({}));
-         showToast(d.detail || 'Löschen fehlgeschlagen.', 'error');
+         showToast(d.detail || _('Delete failed.'), 'error');
          return;
        }
-       showToast('Challenge gelöscht.', 'success');
+       showToast(_('Challenge deleted.'), 'success');
        loadChallenges();
      });
      return div;
@@ -657,7 +657,7 @@
    function openChallengeForm(ch) {
      challengeModal.classList.remove('hidden');
      document.body.style.overflow = 'hidden';
-     document.getElementById('challenge-modal-title').textContent = ch ? 'Challenge bearbeiten' : 'Neue Challenge';
+     document.getElementById('challenge-modal-title').textContent = ch ? _('Edit challenge') : _('New challenge');
      document.getElementById('challenge-id').value = ch ? ch.id : '';
      document.getElementById('challenge-name').value = ch ? ch.name : '';
      // Prefill: beim Anlegen aus dem aktuellen Seiten-Filter übernehmen
@@ -690,11 +690,11 @@
      const el = document.getElementById('challenge-preview');
      if (!matched.length) {
        el.className = 'text-xs text-orange-600';
-       el.textContent = '⚠️ Keine Aufgaben matchen — die Challenge wäre für Studenten unsichtbar.';
+       el.textContent = '⚠️ ' + _('No tasks match — the challenge would be invisible to students.');
     } else {
       el.className = 'text-xs text-gray-500';
-      el.textContent = matched.length + (matched.length === 1 ? ' Aufgabe matcht' : ' Aufgaben matchen') +
-        (matched.length <= 5 ? ': ' + matched.join(', ') : ' (erste: ' + matched.slice(0, 5).join(', ') + ' …)');
+      el.textContent = (matched.length === 1 ? _('1 task matches') : _('{n} tasks match', { n: matched.length })) +
+        (matched.length <= 5 ? ': ' + matched.join(', ') : ' (' + _('first: {list}', { list: matched.slice(0, 5).join(', ') }) + ' …)');
     }
   }
 
@@ -723,10 +723,10 @@
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      showToast(data.detail || 'Speichern fehlgeschlagen.', 'error');
+      showToast(data.detail || _('Save failed.'), 'error');
       return;
     }
-    showToast(id ? 'Challenge aktualisiert.' : 'Challenge erstellt.', 'success');
+    showToast(id ? _('Challenge updated.') : _('Challenge created.'), 'success');
     closeChallengeForm();
     if (!id) {
       // Neu angelegt: der Filter stand beim Anlegen auf der Seite (Prefill)

@@ -35,11 +35,11 @@
 
 <div class="mb-4 flex items-center gap-2">
   <button id="applet-finish" type="button"
-          class="bg-green-600 hover:bg-green-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold transition">✅ Fertig</button>
+          class="bg-green-600 hover:bg-green-700 text-white px-4 py-1.5 rounded-lg text-sm font-semibold transition">✅ {{ _("Done") }}</button>
   <span id="av-applet-slot" class="inline-flex items-center gap-2"></span>
   {% if can_share_gallery %}
-  <button id="applet-share" type="button" title="Dieses Medium mit anderen Lehrenden teilen"
-          class="ml-auto inline-flex items-center gap-1.5 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-sm font-semibold transition">{{ share_icon('h-4 w-4') }} In Gallery teilen</button>
+  <button id="applet-share" type="button" title="{{ _('Share this media item with other lecturers') }}"
+          class="ml-auto inline-flex items-center gap-1.5 border border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100 px-3 py-1.5 rounded-lg text-sm font-semibold transition">{{ share_icon('h-4 w-4') }} {{ _("Share in gallery") }}</button>
   {% endif %}
 </div>
 
@@ -51,52 +51,52 @@
   <div class="lg:col-span-2 min-w-0 space-y-4">
 
     <div data-llm-box class="bg-purple-50 border-2 border-purple-300 rounded-xl p-6">
-      <h2 class="font-semibold text-gray-800 mb-4">🤖 Mit LLM erzeugen</h2>
+      <h2 class="font-semibold text-gray-800 mb-4">🤖 {{ _("Create with LLM") }}</h2>
       <div class="space-y-3">
         {# Bearbeitbare Felder: das LLM generiert nur die aktivierten,
            nicht aktivierte bleiben unverändert (analog Skript/Folien/Aufgaben,
            dort ebenfalls über dem Eingabefeld) #}
         <div id="applet-gen-checkboxes" class="flex flex-wrap gap-x-4 gap-y-2">
           <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="applet-gen-title" checked class="rounded text-purple-600">Titel
+            <input type="checkbox" id="applet-gen-title" checked class="rounded text-purple-600">{{ _("Title") }}
           </label>
           <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="applet-gen-desc" checked class="rounded text-purple-600">Beschreibung
+            <input type="checkbox" id="applet-gen-desc" checked class="rounded text-purple-600">{{ _("Description") }}
           </label>
           <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="applet-gen-html" checked class="rounded text-purple-600">Code
+            <input type="checkbox" id="applet-gen-html" checked class="rounded text-purple-600">{{ _("Code") }}
           </label>
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">
-            {{ "Änderungswunsch" if media else "Was soll das Applet zeigen?" }}
+            {{ _("Requested change") if media else _("What should the applet show?") }}
           </label>
           <textarea id="applet-prompt" rows="4"
-                    placeholder="z. B. „Interaktive Visualisierung der Entropie H(X) mit Slider für die Wahrscheinlichkeitsverteilung“, „Wandle das angehängte Medium in ein interaktives Applet um“ oder „Einfache, nicht-interaktive Skizze der angehängten Figur als SVG“"
+                    placeholder="{{ _('e.g. „Interactive visualization of the entropy H(X) with a slider for the probability distribution“, „Convert the attached media item into an interactive applet“ or „Simple, non-interactive sketch of the attached figure as SVG“') }}"
                     class="w-full border border-purple-300 rounded px-3 py-1.5 text-sm"></textarea>
         </div>
 
         {# ── Referenzbild: Medium aus der Bibliothek ODER Foto/Zeichnung (nur Code-Modus) ── #}
         <div id="applet-ref-controls">
           <label class="block text-sm font-medium text-gray-700 mb-1">
-            Referenzbild <span class="font-normal text-gray-400">(optional)</span>
+            {{ _("Reference image") }} <span class="font-normal text-gray-400">({{ _("optional") }})</span>
           </label>
           <select id="applet-media-select"
                   class="w-full border border-purple-300 rounded px-3 py-1.5 text-sm bg-white">
-            <option value="">– kein Medium –</option>
+            <option value="">– {{ _("no media") }} –</option>
           </select>
           <div class="flex items-center gap-2 mt-2">
-            <span class="text-xs text-gray-400">oder hochladen:</span>
+            <span class="text-xs text-gray-400">{{ _("or upload:") }}</span>
             <div class="flex items-center rounded-lg border border-purple-300 overflow-hidden">
               <button id="applet-toggle-photo" type="button"
                       class="text-gray-500 hover:text-gray-700 text-sm px-3 py-1.5 transition inline-flex items-center gap-1.5"
-                      title="Foto einer Figur hochladen">
-                <span>📷</span> Foto
+                      title="{{ _('Upload a photo of a figure') }}">
+                <span>📷</span> {{ _("Photo") }}
               </button>
               <button id="applet-toggle-draw" type="button"
                       class="text-gray-500 hover:text-gray-700 text-sm px-3 py-1.5 border-l border-purple-300 transition inline-flex items-center gap-1.5"
-                      title="Figur per Hand zeichnen">
-                <span>✏️</span> Zeichnen
+                      title="{{ _('Draw a figure by hand') }}">
+                <span>✏️</span> {{ _("Draw") }}
               </button>
             </div>
           </div>
@@ -108,13 +108,13 @@
               <div class="border-2 border-dashed border-purple-300 rounded-lg p-4 text-center bg-purple-50/50">
                 <div id="applet-drop-zone" class="cursor-pointer" onclick="document.getElementById('applet-file-input').click()">
                   <div class="text-2xl mb-1">📸</div>
-                  <p class="text-xs text-purple-600 font-medium">Klicke oder ziehe ein Bild herein</p>
-                  <p class="text-xs text-gray-500">PNG, JPEG, WebP — max. 10 MB</p>
+                  <p class="text-xs text-purple-600 font-medium">{{ _("Click or drag an image here") }}</p>
+                  <p class="text-xs text-gray-500">{{ _("PNG, JPEG, WebP — max. 10 MB") }}</p>
                 </div>
                 <input type="file" id="applet-file-input" accept="image/png,image/jpeg,image/webp" class="hidden" />
                 <input type="file" id="applet-camera-input" accept="image/*" capture="environment" class="hidden" />
                 <button id="applet-camera-btn" type="button" class="mt-3 w-full flex items-center justify-center gap-2 text-xs bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700 transition">
-                  <span>📷</span><span>Foto mit Kamera machen</span>
+                  <span>📷</span><span>{{ _("Take a photo with the camera") }}</span>
                 </button>
               </div>
             </div>
@@ -128,10 +128,10 @@
                 <div class="flex items-center justify-between mt-2">
                   <div class="flex flex-wrap items-center gap-2">
                     <button id="applet-clear-canvas-btn" type="button" class="text-xs bg-red-100 text-red-700 px-2.5 py-1.5 rounded-lg hover:bg-red-200 transition">
-                      🗑️ Löschen
+                      🗑️ {{ _("Delete") }}
                     </button>
                     <button id="applet-eraser-btn" type="button" class="text-xs bg-gray-200 text-gray-600 px-2.5 py-1.5 rounded-lg transition">
-                      <span id="applet-eraser-icon">🧽</span> <span id="applet-eraser-label">Radierer</span>
+                      <span id="applet-eraser-icon">🧽</span> <span id="applet-eraser-label">{{ _("Eraser") }}</span>
                     </button>
                     <div id="applet-stroke-width-btns" class="flex items-center gap-0.5 bg-white border border-gray-300 rounded p-0.5">
                       <button type="button" data-width="2" class="stroke-width-btn w-8 h-8 flex items-center justify-center rounded hover:bg-gray-100">
@@ -145,17 +145,17 @@
                       </button>
                     </div>
                     <div class="flex items-center gap-0.5 bg-white border border-gray-300 rounded p-0.5">
-                      <button id="applet-undo-btn" type="button" class="text-gray-300 w-8 h-8 flex items-center justify-center rounded text-sm font-bold transition cursor-default" title="Undo">
+                      <button id="applet-undo-btn" type="button" class="text-gray-300 w-8 h-8 flex items-center justify-center rounded text-sm font-bold transition cursor-default" title="{{ _('Undo') }}">
                         <
                       </button>
                       <div class="w-px h-5 bg-gray-300"></div>
-                      <button id="applet-redo-btn" type="button" class="text-gray-300 w-8 h-8 flex items-center justify-center rounded text-sm font-bold transition cursor-default" title="Redo">
+                      <button id="applet-redo-btn" type="button" class="text-gray-300 w-8 h-8 flex items-center justify-center rounded text-sm font-bold transition cursor-default" title="{{ _('Redo') }}">
                         >
                       </button>
                     </div>
                   </div>
                   <button id="applet-use-drawing-btn" type="button" class="text-xs bg-purple-600 text-white px-3 py-1.5 rounded-lg hover:bg-purple-700 transition">
-                    ✅ Als Referenz verwenden
+                    ✅ {{ _("Use as reference") }}
                   </button>
                 </div>
               </div>
@@ -168,48 +168,43 @@
               <img id="applet-image-thumb" class="max-h-28 max-w-[160px] object-contain rounded border border-gray-200 bg-white" />
               <div class="flex-1 min-w-0">
                 <p id="applet-image-name" class="text-xs text-gray-600 truncate font-medium"></p>
-                <p class="text-xs text-purple-600 mt-1">Wird der Generierung als Referenz übergeben.</p>
+                <p class="text-xs text-purple-600 mt-1">{{ _("Passed to the generation as a reference.") }}</p>
               </div>
-              <button id="applet-image-remove" type="button" class="text-gray-400 hover:text-gray-600 text-lg flex-shrink-0" title="Referenzbild entfernen">✕</button>
+              <button id="applet-image-remove" type="button" class="text-gray-400 hover:text-gray-600 text-lg flex-shrink-0" title="{{ _('Remove reference image') }}">✕</button>
             </div>
           </div>
         </div>
         <div id="applet-image-size-row" class="hidden items-center gap-2">
-          <label class="text-sm font-medium text-gray-700" for="applet-image-size">Größe</label>
+          <label class="text-sm font-medium text-gray-700" for="applet-image-size">{{ _("Size") }}</label>
           <select id="applet-image-size" class="flex-1 border border-purple-300 rounded px-3 py-1.5 text-sm bg-white">
-            <option value="1024x1024">1024 × 1024 (quadratisch)</option>
-            <option value="1024x768">1024 × 768 (Querformat)</option>
-            <option value="768x1024">768 × 1024 (Hochformat)</option>
-            <option value="768x768">768 × 768 (klein)</option>
-            <option value="512x512">512 × 512 (sehr klein)</option>
+            <option value="1024x1024">1024 × 1024 ({{ _("square") }})</option>
+            <option value="1024x768">1024 × 768 ({{ _("landscape") }})</option>
+            <option value="768x1024">768 × 1024 ({{ _("portrait") }})</option>
+            <option value="768x768">768 × 768 ({{ _("small") }})</option>
+            <option value="512x512">512 × 512 ({{ _("very small") }})</option>
           </select>
         </div>
         <button id="applet-edit" type="button"
                 class="hidden w-full bg-teal-600 text-white px-5 py-1.5 rounded-lg text-sm hover:bg-teal-700 transition font-medium disabled:opacity-50 disabled:cursor-not-allowed mb-1.5">
-          🖌️ Bild editieren
+          🖌️ {{ _("Edit image") }}
         </button>
         <button id="applet-generate" type="button" data-llm-generate-btn
                 class="w-full bg-purple-600 text-white px-5 py-1.5 rounded-lg text-sm hover:bg-purple-700 transition font-medium disabled:opacity-50 disabled:cursor-not-allowed">
-          ✨ {{ "Applet anpassen" if media else "Applet generieren" }}
+          ✨ {{ _("Adjust applet") if media else _("Generate applet") }}
         </button>
         <div id="applet-llm-status" class="hidden text-xs text-gray-600 flex items-center gap-2">
           <span class="inline-block w-3 h-3 border-2 border-purple-500 border-t-transparent rounded-full animate-spin"></span>
           <span id="applet-llm-status-text"></span>
         </div>
         <p id="applet-help" class="text-xs text-gray-400">
-          {{ "Der aktuelle Code wird als Kontext übergeben. " if media }}
-          Die Checkboxen wählen aus, welche Felder (Titel, Beschreibung, Code) das
-          LLM ändern darf — standardmäßig alle; nicht angehakten Felder bleiben
-          unverändert (das LLM muss auch bei angehakten Feldern nicht zwingend
-          Änderungen liefern). Bitte das Ergebnis prüfen (wird automatisch gespeichert).
-          Chart.js, Three.js, Plotly &amp; KaTeX (lokal) stehen dem LLM im
-          HTML-Format zur Verfügung. Als Referenz: ein Medium aus der Bibliothek
-          oder ein Foto/Zeichnung.
+          {{ _("The current code is passed as context.") ~ " " if media }}
+          {{ _("The checkboxes select which fields (title, description, code) the LLM may change — all by default; unchecked fields stay unchanged (the LLM does not necessarily have to change checked fields either). Please check the result (saved automatically).") }}
+          {{ _("Chart.js, Three.js, Plotly & KaTeX (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.") }}
         </p>
         <p id="image-help" class="hidden text-xs text-gray-400">
-          Erzeugt per LLM ein Bild (Text→Bild) über den konfigurierten Image-Endpoint.
-          Titel und Beschreibung werden per LLM aus dem Bild generiert (beides editierbar).
-          Mit „💾 Bild speichern“ wird das Bild als neues Medium in der Bibliothek angelegt.
+          {{ _("Creates an image via LLM (text→image) using the configured image endpoint.") }}
+          {{ _("Title and description are generated from the image via LLM (both editable).") }}
+          {{ _("With „💾 Save image“ the image is created as a new media item in the library.") }}
         </p>
       </div>
     </div>
@@ -217,35 +212,34 @@
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
       <div class="space-y-3">
         <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1" for="applet-format">Format</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1" for="applet-format">{{ _("Format") }}</label>
             <select id="applet-format"
                     class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white">
-              <option value="html">HTML — interaktives Applet</option>
-              <option value="svg">SVG — statisch oder animiert</option>
-              <option id="applet-format-image-opt" value="image">Bild — per LLM erzeugt (Raster)</option>
+              <option value="html">{{ _("HTML — interactive applet") }}</option>
+              <option value="svg">{{ _("SVG — static or animated") }}</option>
+              <option id="applet-format-image-opt" value="image">{{ _("Image — generated by LLM (raster)") }}</option>
             </select>
             <p class="text-xs text-gray-400 mt-2">
-              HTML: JavaScript &amp; Libraries (Chart.js, Plotly, …). SVG: Vektorgrafik,
-              optional SMIL/CSS-Animationen — rendert überall als Bild.
-              {% if media %}Der Wechsel benennt die Datei um und repariert alle Referenzen — der Code muss danach angepasst werden (z.&nbsp;B. per LLM: „Bitte konvertiere …“).{% else %}Das Format kann nach dem Speichern im Edit-Modus gewechselt werden.{% endif %}
+              {{ _("HTML: JavaScript & libraries (Chart.js, Plotly, …). SVG: vector graphics, optionally SMIL/CSS animations — renders as an image everywhere.") }}
+              {% if media %}{{ _("Switching renames the file and repairs all references — the code must be adjusted afterwards (e.g. via LLM: „Please convert …“).") }}{% else %}{{ _("The format can be changed in edit mode after saving.") }}{% endif %}
             </p>
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Titel</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Title") }}</label>
           <input id="applet-title" type="text" maxlength="300"
                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Beschreibung</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Description") }}</label>
           <textarea id="applet-description" rows="3" maxlength="2000"
                     class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
         </div>
         <p class="text-xs text-gray-400">
-          {{ "Wird automatisch als neues Medium (Typ Applet) in der Medienbibliothek angelegt, sobald Titel und Code vorliegen." if not media else "Änderungen werden automatisch gespeichert — der Code bleibt am gleichen Pfad, Markdown-Referenzen bleiben gültig." }}
-          Einbetten über <code class="text-[11px] bg-gray-100 rounded px-1">![Titel]({{ media.url if media else '/media/' ~ course.id ~ '/…' }})</code>
-          → rendert in Skript &amp; Aufgaben als interaktive Vorschau (HTML) bzw. als Bild (SVG).
+          {{ _("Automatically created as a new media item (type applet) in the media library as soon as title and code are present.") if not media else _("Changes are saved automatically — the code stays at the same path, Markdown references remain valid.") }}
+          {{ _("Embed via") }} <code class="text-[11px] bg-gray-100 rounded px-1">![{{ _("Title") }}]({{ media.url if media else '/media/' ~ course.id ~ '/…' }})</code>
+          → {{ _("renders in lecture notes & tasks as an interactive preview (HTML) or as an image (SVG).") }}
         </p>
       </div>
     </div>
@@ -258,31 +252,31 @@
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
       <div class="flex items-center justify-between mb-3">
         <div class="flex items-center gap-2">
-          <h2 class="font-bold text-gray-800">👁️ Live-Preview</h2>
+          <h2 class="font-bold text-gray-800">👁️ {{ _("Live preview") }}</h2>
           <span id="applet-error-badge" class="hidden text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5" title="">
-            ⚠️ <span id="applet-error-count"></span> Konsole-Fehler
+            ⚠️ <span id="applet-error-count"></span> {{ _("console errors") }}
           </span>
         </div>
         <button id="applet-preview-refresh" type="button"
-                class="text-xs text-blue-600 hover:underline" title="Preview aus dem HTML-Code unten neu laden">
-          ⟳ Vorschau aktualisieren
+                class="text-xs text-blue-600 hover:underline" title="{{ _('Reload preview from the HTML code below') }}">
+          ⟳ {{ _("Refresh preview") }}
         </button>
       </div>
       <!-- Auto-Size: Iframe passt sich an die gemeldete Applet-Höhe an (150–600 px);
            SVG rendert statt im Iframe als <img> (SMIL/CSS-Animationen laufen auch dort) -->
       <div style="max-height: 600px">
         <iframe id="applet-preview" class="aicampus-applet" sandbox="allow-scripts"
-                title="Applet-Vorschau"></iframe>
+                title="{{ _('Applet preview') }}"></iframe>
         <div id="applet-preview-svg" class="hidden flex flex-col items-center justify-center bg-gray-50 rounded"
              style="max-height: 600px">
           <div id="svg-img-wrap" class="hidden relative inline-block">
-            <img id="applet-preview-svg-img" class="block max-w-full" style="max-height: 560px" alt="Medien-Vorschau">
+            <img id="applet-preview-svg-img" class="block max-w-full" style="max-height: 560px" alt="{{ _('Media preview') }}">
             <div id="svg-img-toolbar" class="absolute bottom-2 right-2 flex items-center gap-1.5">
-              <button id="svg-replace-btn" type="button" title="Bild ersetzen"
+              <button id="svg-replace-btn" type="button" title="{{ _('Replace image') }}"
                       class="w-9 h-9 flex items-center justify-center rounded-lg bg-white/60 backdrop-blur-sm text-lg opacity-50 hover:opacity-100 shadow-sm transition">
                 📁
               </button>
-              <button id="svg-crop-btn" type="button" title="Bild zuschneiden"
+              <button id="svg-crop-btn" type="button" title="{{ _('Crop image') }}"
                       class="w-9 h-9 flex items-center justify-center rounded-lg bg-white/60 backdrop-blur-sm text-lg opacity-50 hover:opacity-100 shadow-sm transition">
                 ✂️
               </button>
@@ -290,12 +284,12 @@
           </div>
           <div id="svg-empty" class="flex flex-col items-center justify-center text-gray-400 gap-3 py-16">
             <span class="text-6xl">🖼️</span>
-            <p class="text-sm font-medium">Noch kein Bild</p>
+            <p class="text-sm font-medium">{{ _("No image yet") }}</p>
             <button id="svg-upload-btn" type="button"
                     class="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
-              📁 Eigenes Bild hochladen
+              📁 {{ _("Upload your own image") }}
             </button>
-            <p class="text-xs">…oder links: „✨ Bild generieren"</p>
+            <p class="text-xs">…{{ _("or on the left: „✨ Generate image“") }}</p>
           </div>
         </div>
       </div>
@@ -303,9 +297,9 @@
     </div>
 
     <div id="applet-code-card" class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
-      <h2 id="code-heading" class="font-bold text-gray-800 mb-1">📝 HTML-Code</h2>
+      <h2 id="code-heading" class="font-bold text-gray-800 mb-1">📝 {{ _("HTML code") }}</h2>
       <p class="text-xs text-gray-400 mb-3">
-        Kann auch manuell editiert werden — „⟳ Vorschau aktualisieren“ lädt den Code neu.
+        {{ _("Can also be edited manually — „⟳ Refresh preview“ reloads the code.") }}
       </p>
       <div class="applet-code-wrapper" style="height: 320px">
         <textarea id="applet-html"
@@ -357,7 +351,7 @@
   let imageToken = 0;  // Cache-Bust: steigt bei jeder neuen Bild-Datei (gleicher Pfad)
   // SVG rendert nicht (defekte Grafik)? → sichtbar machen statt leere Box.
   svgImg.onerror = () => {
-    if (appletFormat === "svg") showToast("SVG konnte nicht gerendert werden — bitte Code prüfen.", "error");
+    if (appletFormat === "svg") showToast(_("SVG could not be rendered — please check the code."), "error");
   };
 
   // Preview-URL mit Cache-Bust (2. Generierung/Upload/Crop → gleiche URL, neues Bild).
@@ -422,12 +416,12 @@
     document.getElementById("applet-help").classList.toggle("hidden", isImage);
     document.getElementById("image-help").classList.toggle("hidden", !isImage);
     document.getElementById("applet-preview-refresh").classList.toggle("hidden", isImage);
-    generateBtn.textContent = isImage ? "✨ Bild generieren" : (mediaId !== null ? "✨ Applet anpassen" : "✨ Applet generieren");
+    generateBtn.textContent = "✨ " + (isImage ? _("Generate image") : (mediaId !== null ? _("Adjust applet") : _("Generate applet")));
     if (isImage) {
       updateImagePreview();
     } else {
       codeCM.setOption("mode", fmt === "svg" ? "xml" : "htmlmixed");
-      document.getElementById("code-heading").textContent = fmt === "svg" ? "📝 SVG-Code" : "📝 HTML-Code";
+      document.getElementById("code-heading").textContent = "📝 " + (fmt === "svg" ? _("SVG code") : _("HTML code"));
       if (fmt === "svg") clearAppletErrors();  // SVG-Preview hat keine Konsole
       updatePreview();
     }
@@ -474,7 +468,7 @@
   async function setImageFile(file, generateMeta = true) {
     if (!file) return;
     if (!file.type || !file.type.startsWith("image/")) {
-      showToast(`Bitte ein Bild — erkannter Dateityp: „${file.type || "leer"}“`, "error"); return;
+      showToast(_("Please choose an image — detected file type: „{type}“", { type: file.type || _("empty") }), "error"); return;
     }
     const fd = new FormData();
     fd.append("file", file);
@@ -488,12 +482,12 @@
     } else {
       method = "PUT"; url = `/api/courses/${courseId}/media/${mediaId}/file`;
     }
-    setBusy(true, "Bild wird hochgeladen…");
+    setBusy(true, _("Uploading image…"));
     if (generateMeta) setUploadBtnsBusy(true);  // Button zeigt "Bild wird analysiert …" + gesperrt
     try {
       const res = await fetch(url, { method, body: fd });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Upload fehlgeschlagen.");
+      if (!res.ok) throw new Error(data.detail || _("Upload failed."));
       const m = data.media;
       mediaId = m.id; mediaType = "image";
       imageDataUrl = m.url;
@@ -504,7 +498,7 @@
       av.adopt(m.id, m.version_id || null, avPayload());   // baseline = aktueller Titel
       updateEditBtnVisibility();  // jetzt existiert ein Bild → „Bild editieren" anzeigen
       updateImagePreview();
-      showToast("Bild gespeichert.", "success");
+      showToast(_("Image saved."), "success");
     } catch (e) { showToast(e.message, "error"); }
     finally { setBusy(false); setUploadBtnsBusy(false); }
   }
@@ -512,8 +506,8 @@
   // Zuschnitt (gleiche Logik wie Medienübersicht → Bearbeiten → Zuschneiden).
   // MIME/Extension wird aus der URL übernommen (PNG/JPEG/WebP/GIF).
   function openImageCrop() {
-    if (typeof ImageCrop === "undefined") { showToast("Crop-Modul nicht geladen — Seite bitte neu laden (Strg+Shift+R).", "error"); return; }
-    if (!imageDataUrl) { showToast("Kein Bild zum Zuschneiden vorhanden.", "error"); return; }
+    if (typeof ImageCrop === "undefined") { showToast(_("Crop module not loaded — please reload the page (Ctrl+Shift+R)."), "error"); return; }
+    if (!imageDataUrl) { showToast(_("No image to crop."), "error"); return; }
     const ext = (imageDataUrl.match(/\.(png|jpe?g|webp|gif)/i) || ["png"])[0];
     const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
     ImageCrop.open({
@@ -523,7 +517,7 @@
       onCropped: (blob, m) => {
         const fext = m === "image/jpeg" ? "jpg" : m === "image/webp" ? "webp" : m === "image/gif" ? "gif" : "png";
         const file = new File([blob], `zugeschnitten-${mediaId || "bild"}.${fext}`, { type: m || mime });
-        if (mediaId !== null && !confirm("Aktuelles Bild durch den Zuschnitt ersetzen?")) return;
+        if (mediaId !== null && !confirm(_("Replace the current image with the cropped one?"))) return;
         setImageFile(file, false);  // Zuschnitt: Metadaten (Titel/Beschreibung) belassen
       },
     });
@@ -554,16 +548,16 @@
     if (fmt === "image" || appletFormat === "image") {
       formatSelect.value = appletFormat;
       updateFormatSelectState();
-      showToast("Format für bestehende Medien nicht änderbar (Code ↔ Bild).", "warning");
+      showToast(_("Format of existing media cannot be changed (code ↔ image)."), "warning");
       return;
     }
     const old = appletFormat;
-    const target = fmt === "svg" ? "ein SVG" : "ein HTML-Applet";
-    const ok = confirm(`Format von „${old}“ auf „${fmt}“ wechseln?\n\nDie Datei wird umbenannt und alle Markdown-Referenzen werden repariert. Der Code bleibt unverändert — bitte anschließend anpassen (z. B. per LLM: „Bitte konvertiere das folgende ${old} möglichst getreu in ${target}“).`);
+    const target = fmt === "svg" ? _("an SVG") : _("an HTML applet");
+    const ok = confirm(_("Switch format from „{old}“ to „{fmt}“?", { old, fmt }) + "\n\n" + _("The file will be renamed and all Markdown references repaired. The code stays unchanged — please adjust it afterwards (e.g. via LLM: „Please convert the following {from} as faithfully as possible into {target}“).", { from: old, target }));
     if (!ok) { formatSelect.value = old; return; }
     const flush = await av.finish();
     if (!flush.ok) {
-      showToast("Das letzte Auto-Save ist noch nicht abgeschlossen – bitte kurz warten.", "warning");
+      showToast(_("The last auto-save has not finished yet – please wait a moment."), "warning");
       formatSelect.value = old;
       return;
     }
@@ -575,7 +569,7 @@
         body: JSON.stringify({ format: fmt }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "Fehler beim Formatwechsel.");
+      if (!res.ok) throw new Error(data.detail || _("Error while switching format."));
       location.href = `${location.pathname}?switched=${fmt}`;
     } catch (err) {
       showToast(err.message, "error");
@@ -613,7 +607,7 @@
         if (type === "image") {
           // Bilder legt der Image-Endpoint an (serverseitig) + adopt() übernimmt
           // sie → dieser Pfad kommt für Bilder nicht zum Zug.
-          throw new Error("Bitte zuerst ein Bild generieren (Button ✨ Bild generieren).");
+          throw new Error(_("Please generate an image first (button ✨ Generate image)."));
         }
         const res = await fetch(`/api/courses/${courseId}/media/applet`, {
           method: "POST",
@@ -627,7 +621,7 @@
           }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || "Fehler beim Anlegen des Applets.");
+        if (!res.ok) throw new Error(data.detail || _("Error creating the applet."));
         return data.media || data;
       },
       getPayload: avPayload,
@@ -724,7 +718,7 @@
     errorBadge.classList.toggle("hidden", n === 0);
     if (n > 0) {
       errorCountEl.textContent = n;
-      errorBadge.title = "Gemeldete Konsole-Fehler der Preview — werden beim nächsten Generieren als Kontext an das LLM mitgegeben:\n\n" + appletErrors.join("\n");
+      errorBadge.title = _("Console errors reported by the preview — passed to the LLM as context on the next generation:") + "\n\n" + appletErrors.join("\n");
     } else {
       errorBadge.title = "";
     }
@@ -921,18 +915,18 @@
   function handleAppletImageFile(file) {
     const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
     if (!allowedTypes.includes(file.type)) {
-      showToast("Nicht unterstütztes Format. Verwende PNG, JPEG oder WebP.", "error");
+      showToast(_("Unsupported format. Use PNG, JPEG or WebP."), "error");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      showToast("Bild zu groß. Maximum sind 10 MB.", "error");
+      showToast(_("Image too large. The maximum is 10 MB."), "error");
       return;
     }
     const reader = new FileReader();
     reader.onload = (e) => {
       setImage({ source: "upload", name: file.name, url: e.target.result, dataUrl: e.target.result });
       closeAppletUpload();
-      showToast("Bild als Referenz hinterlegt — jetzt generieren.", "success");
+      showToast(_("Image set as reference — now generate."), "success");
     };
     reader.readAsDataURL(file);
   }
@@ -1156,21 +1150,21 @@
   document.getElementById("applet-use-drawing-btn").addEventListener("click", () => {
     if (!drawCanvas) return;
     const dataUrl = drawCanvas.toDataURL("image/jpeg", 0.92);
-    setImage({ source: "upload", name: "Gezeichnete Figur", url: dataUrl, dataUrl: dataUrl });
+    setImage({ source: "upload", name: _("Drawn figure"), url: dataUrl, dataUrl: dataUrl });
     closeAppletUpload();
-    showToast("Zeichnung als Referenz hinterlegt — jetzt generieren.", "success");
+    showToast(_("Drawing set as reference — now generate."), "success");
   });
 
   eraserBtn?.addEventListener("click", () => {
     isErasing = !isErasing;
     if (isErasing) {
       eraserIcon.textContent = "✏️";
-      eraserLabel.textContent = "Stift";
+      eraserLabel.textContent = _("Pen");
       eraserBtn.classList.remove("bg-gray-200", "text-gray-600");
       eraserBtn.classList.add("bg-purple-600", "text-white");
     } else {
       eraserIcon.textContent = "🧽";
-      eraserLabel.textContent = "Radierer";
+      eraserLabel.textContent = _("Eraser");
       eraserBtn.classList.remove("bg-purple-600", "text-white");
       eraserBtn.classList.add("bg-gray-200", "text-gray-600");
     }
@@ -1187,7 +1181,7 @@
     try {
       const res = await fetch(`/api/courses/${courseId}/media/${mediaId}/applet`, { credentials: "same-origin" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "Fehler beim Laden des Mediums.");
+      if (!res.ok) throw new Error(data.detail || _("Error loading the media item."));
       // Zuerst Code laden, damit setFormat→updatePreview die volle Preview rendert
       // (nur ein srcdoc-Write — sonst raced der leere First-Load gegen den echten).
       codeCM.setValue(data.media || "");
@@ -1214,7 +1208,7 @@
   async function generateApplet() {
     const prompt = promptInput.value.trim();
     if (!prompt) {
-      showToast("Bitte beschreibe, was das Applet zeigen soll.", "error");
+      showToast(_("Please describe what the applet should show."), "error");
       return;
     }
     const generateFields = {
@@ -1223,10 +1217,10 @@
       media: genHtmlCb.checked,
     };
     if (!generateFields.title && !generateFields.description && !generateFields.media) {
-      showToast("Wähle mindestens ein Feld aus.", "error");
+      showToast(_("Select at least one field."), "error");
       return;
     }
-    setBusy(true, "Applet wird generiert — das kann bis zu 2 Minuten dauern …");
+    setBusy(true, _("Generating applet — this can take up to 2 minutes …"));
     try {
       const genBody = {
         prompt: prompt,
@@ -1248,34 +1242,34 @@
         body: JSON.stringify(genBody),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "LLM-Fehler.");
+      if (!res.ok) throw new Error(data.detail || _("LLM error."));
       // Nicht aktivierte Felder kommen gar nicht im Response → bleiben unverändert.
       // Leere Felder im Response = LLM hat das Feld nicht geändert.
       const changed = [], unchanged = [];
       if (generateFields.title) {
-        if (data.title) { titleInput.value = data.title; syncAppletTitle(); changed.push("Titel"); }
-        else unchanged.push("Titel");
+        if (data.title) { titleInput.value = data.title; syncAppletTitle(); changed.push(_("Title")); }
+        else unchanged.push(_("Title"));
       }
       if (generateFields.description) {
-        if (data.description) { descInput.value = data.description; changed.push("Beschreibung"); }
-        else unchanged.push("Beschreibung");
+        if (data.description) { descInput.value = data.description; changed.push(_("Description")); }
+        else unchanged.push(_("Description"));
       }
       if (generateFields.media) {
         if (data.media) {
           codeCM.setValue(data.media);
           updatePreview();
-          changed.push("Code");
-        } else unchanged.push("Code");
+          changed.push(_("Code"));
+        } else unchanged.push(_("Code"));
       }
       if (changed.length) {
         // Felder wurden programmatisch gesetzt (keine input-Events)
         // → Auto-Save explizit anstoßen.
         av.onChange();
       }
-      const editsMsg = data.edits_applied > 0 ? ` (${data.edits_applied} stellenweise Edits angewendet)` : "";
-      let msg = "Applet generiert" + editsMsg;
-      if (mediaId !== null && unchanged.length) msg += ` — ${unchanged.join(" & ")} unverändert gelassen`;
-      showToast(msg + " — bitte prüfen (wird automatisch gespeichert).", "success");
+      const editsMsg = data.edits_applied > 0 ? " (" + _("{n} local edits applied", { n: data.edits_applied }) + ")" : "";
+      let msg = _("Applet generated") + editsMsg;
+      if (mediaId !== null && unchanged.length) msg += " — " + _("{fields} left unchanged", { fields: unchanged.join(" & ") });
+      showToast(msg + " — " + _("please check (saved automatically)."), "success");
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -1288,9 +1282,9 @@
   // und liefert eine URL. Der AV-Controller übernimmt das Medium per adopt().
   async function generateImage() {
     const prompt = promptInput.value.trim();
-    if (!prompt) { showToast("Bitte beschreibe das Bild, das erzeugt werden soll.", "error"); return; }
+    if (!prompt) { showToast(_("Please describe the image to be generated."), "error"); return; }
     const size = document.getElementById("applet-image-size").value;
-    setBusy(true, "Bild wird generiert und gespeichert — das kann ein paar Minuten dauern …");
+    setBusy(true, _("Generating and saving image — this can take a few minutes …"));
     try {
       const genBody = { prompt: prompt, size: size };
       if (mediaId !== null) genBody.media_id = mediaId;  // Neugenerierung → bestehendes Medium ersetzen
@@ -1301,7 +1295,7 @@
         body: JSON.stringify(genBody),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "Image-Fehler.");
+      if (!res.ok) throw new Error(data.detail || _("Image error."));
       const saved = data.media || {};
       mediaId = saved.id != null ? saved.id : mediaId;
       mediaType = "image";
@@ -1322,7 +1316,7 @@
       if (av) av.adopt(mediaId, saved.version_id != null ? saved.version_id : null, avPayload());
       updateEditBtnVisibility();  // jetzt existiert ein Bild → „Bild editieren" anzeigen
       const secs = data.latency_ms ? (data.latency_ms / 1000).toFixed(0) + " s" : "";
-      showToast("Bild generiert und gespeichert" + (secs ? ` (${secs})` : "") + ".", "success");
+      showToast(_("Image generated and saved") + (secs ? ` (${secs})` : "") + ".", "success");
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -1334,11 +1328,11 @@
   // Gleicher Weg wie generateImage, aber edit=true: das aktuelle Bild des
   // Mediums ist die Basis, der Prompt beschreibt die gewünschte Änderung.
   async function editImage() {
-    if (mediaId === null) { showToast("Es gibt noch kein Bild zum Bearbeiten.", "error"); return; }
+    if (mediaId === null) { showToast(_("There is no image to edit yet."), "error"); return; }
     const prompt = promptInput.value.trim();
-    if (!prompt) { showToast("Bitte beschreibe die gewünschte Änderung am Bild.", "error"); return; }
+    if (!prompt) { showToast(_("Please describe the desired change to the image."), "error"); return; }
     const size = document.getElementById("applet-image-size").value;
-    setBusy(true, "Bild wird bearbeitet — das kann ein paar Minuten dauern …");
+    setBusy(true, _("Editing image — this can take a few minutes …"));
     try {
       const genBody = { prompt: prompt, size: size, media_id: mediaId, edit: true };
       const res = await fetch(`/api/courses/${courseId}/media/image-llm`, {
@@ -1348,7 +1342,7 @@
         body: JSON.stringify(genBody),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "Bildbearbeitung fehlgeschlagen.");
+      if (!res.ok) throw new Error(data.detail || _("Image editing failed."));
       const saved = data.media || {};
       mediaId = saved.id != null ? saved.id : mediaId;
       mediaType = "image";
@@ -1362,7 +1356,7 @@
       if (av) av.adopt(mediaId, saved.version_id != null ? saved.version_id : null, avPayload());
       updateEditBtnVisibility();
       const secs = data.latency_ms ? ` (${(data.latency_ms / 1000).toFixed(0)} s)` : "";
-      showToast("Bild bearbeitet und gespeichert" + secs + ".", "success");
+      showToast(_("Image edited and saved") + secs + ".", "success");
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -1378,13 +1372,13 @@
     if (mediaId === null && res.id == null) {
       // Neues Medium wurde nie gespeichert (Titel fehlt bzw. kein Bild/Code).
       const hasContent = (appletFormat === "image" && imageDataUrl) || codeCM.getValue().trim() || titleInput.value.trim();
-      if (!hasContent || confirm("Das Medium wurde nicht gespeichert (Titel oder Inhalt fehlt). Verwerfen?")) {
+      if (!hasContent || confirm(_("The media item was not saved (title or content missing). Discard?"))) {
         window.location.href = `/courses/${courseId}/media`;
       }
       return;
     }
     if (!res.ok) {
-      showToast("Das letzte Auto-Save ist noch nicht abgeschlossen – bitte kurz warten.", "warning");
+      showToast(_("The last auto-save has not finished yet – please wait a moment."), "warning");
       return;
     }
     window.location.href = `/courses/${courseId}/media`;
@@ -1398,7 +1392,7 @@
     const res = await av.finish();
     const id = mediaId ?? res.id;
     if (id == null || !res.ok) {
-      showToast("Bitte das Medium zuerst speichern (Titel und Inhalt).", "warning");
+      showToast(_("Please save the media item first (title and content)."), "warning");
       return;
     }
     GalleryUI.share({ courseId, mediaId: id });
@@ -1416,9 +1410,9 @@
   const switchedTo = new URLSearchParams(location.search).get("switched");
   if (switchedTo === "html" || switchedTo === "svg") {
     const from = switchedTo === "svg" ? "html" : "svg";
-    const target = switchedTo === "svg" ? "ein SVG" : "ein HTML-Applet";
-    promptInput.placeholder = `z. B. „Bitte konvertiere das folgende ${from} möglichst getreu in ${target}“`;
-    showToast("Format gewechselt — bitte passe den Code entsprechend an (manuell oder per LLM).", "info");
+    const target = switchedTo === "svg" ? _("an SVG") : _("an HTML applet");
+    promptInput.placeholder = _("e.g. „Please convert the following {from} as faithfully as possible into {target}“", { from, target });
+    showToast(_("Format switched — please adjust the code accordingly (manually or via LLM)."), "info");
     history.replaceState(null, "", location.pathname);  // Param nur einmalig wirksam
   }
 
@@ -1447,7 +1441,7 @@
                  (d.media || "") === (base.media || "") &&
                  (d.llm_description || "").trim() === (base.llm_description || "").trim()) return;
     if (av.dirty) {
-      showToast("Dieses Applet wurde gerade extern aktualisiert — deine ungespeicherten Änderungen wurden beibehalten.", "info");
+      showToast(_("This applet was just updated externally — your unsaved changes were kept."), "info");
       return;
     }
     if (!statusBox.classList.contains("hidden")) return; // LLM-Generierung läuft

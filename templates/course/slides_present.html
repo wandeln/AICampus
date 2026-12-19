@@ -82,21 +82,21 @@ body.aicampus-laser * {
 
 {% block content %}
 <div class="present-toolbar">
-  {% if not is_guest %}<a href="/courses/{{ course.id }}/slides" aria-label="Alle Folien" title="Alle Folien (Q)">{{ chevron('left', 'h-5 w-5 align-middle') }}</a>{% endif %}
+  {% if not is_guest %}<a href="/courses/{{ course.id }}/slides" aria-label="{{ _('All slides') }}" title="{{ _('All slides (Q)') }}">{{ chevron('left', 'h-5 w-5 align-middle') }}</a>{% endif %}
   <span class="present-title tex-title">{{ deck.title }}</span>
   {% if is_tutor %}
-  <a id="invite-qr-link" href="#" onclick="aicampusInvite(); return false;" title="Einladungslink (QR) anzeigen (I)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:inline-block;vertical-align:-3px"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1v1h-1z"/></svg> Invite</a>
-  {% if not export_html %}<a id="speaker-link" href="#" onclick="try { aicampusCurrentReveal.getPlugin('notes').open(); } catch (e) {} return false;" title="Speaker-View öffnen (S)">🎤 Speaker</a>{% endif %}
-  <a id="edit-deck-link" href="/courses/{{ course.id }}/slides/{{ deck.id }}" title="Slide-Deck bearbeiten (E)">✏️ Edit</a>
+  <a id="invite-qr-link" href="#" onclick="aicampusInvite(); return false;" title="{{ _('Show invite link (QR) (I)') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:inline-block;vertical-align:-3px"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1v1h-1z"/></svg> Invite</a>
+  {% if not export_html %}<a id="speaker-link" href="#" onclick="try { aicampusCurrentReveal.getPlugin('notes').open(); } catch (e) {} return false;" title="{{ _('Open speaker view (S)') }}">🎤 Speaker</a>{% endif %}
+  <a id="edit-deck-link" href="/courses/{{ course.id }}/slides/{{ deck.id }}" title="{{ _('Edit slide deck (E)') }}">✏️ Edit</a>
   {% endif %}
-  {% if not is_guest %}<a id="pdf-link" href="#" data-download-menu data-pdf="/courses/{{ course.id }}/slides/{{ deck.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ deck.id }}/html" title="Herunterladen (PDF / HTML)">{{ download_icon('h-4 w-4 inline-block align-middle') }}</a>{% endif %}
-  <button id="fullscreen-btn" title="Vollbild (F)">⛶</button>
+  {% if not is_guest %}<a id="pdf-link" href="#" data-download-menu data-pdf="/courses/{{ course.id }}/slides/{{ deck.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ deck.id }}/html" title="{{ _('Download (PDF / HTML)') }}">{{ download_icon('h-4 w-4 inline-block align-middle') }}</a>{% endif %}
+  <button id="fullscreen-btn" title="{{ _('Full screen (F)') }}">⛶</button>
 </div>
 <div class="present-shell" id="present-shell">
   {# Lade-Meldung: sichtbar, bis das Deck gefitet ist (Present: Startfolie
      stabil, Print: doPrint) — die rohen Sections wären sonst kurz als
      aufgestapelte Folien zu sehen. #}
-  <div class="present-message" id="present-loading">Slides werden geladen …</div>
+  <div class="present-message" id="present-loading">{{ _("Loading slides …") }}</div>
   <div class="reveal{% if slides_theme.template %} theme-{{ slides_theme.template }}{% endif %}{% if slides_has_logo %} slides-has-logo slides-logo-{{ slides_theme.logo_position }}{% endif %}"
        id="reveal-root">
     <div class="slides" id="reveal-slides"></div>
@@ -109,12 +109,12 @@ body.aicampus-laser * {
         defekt). #}
      {# Tutoren: Stift/Whiteboard-Zustände. Studierende: Notizen des Dozenten an/aus (Viewer
         zeigt den Button nur bei freigegebenen Notizen). #}
-     <button type="button" class="slides-pen-btn"{% if is_tutor %} title="Stift (Taste C) umschalten"{% else %} style="display:none"{% endif %} aria-label="{% if is_tutor %}Stiftmodus umschalten{% else %}Notizen des Dozenten ein-/ausblenden{% endif %}">
+     <button type="button" class="slides-pen-btn"{% if is_tutor %} title="{{ _('Toggle pen (key C)') }}"{% else %} style="display:none"{% endif %} aria-label="{% if is_tutor %}{{ _('Toggle pen mode') }}{% else %}{{ _("Show/hide the lecturer's notes") }}{% endif %}">
        <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true">
          <path d="M11.33 2a1.89 1.89 0 1 1 2.67 2.67L5 13.67 1.33 14.67l1-3.67L11.33 2z"></path>
        </svg>
      </button>
-      <button type="button" class="slides-overview-btn" title="Folien-Übersicht (Overview, Taste O) umschalten" aria-label="Folien-Übersicht umschalten">
+      <button type="button" class="slides-overview-btn" title="{{ _('Toggle slide overview (key O)') }}" aria-label="{{ _('Toggle slide overview') }}">
         <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true">
           <rect x="1" y="1" width="6" height="6" rx="1.2"></rect>
           <rect x="9" y="1" width="6" height="6" rx="1.2"></rect>
@@ -124,7 +124,7 @@ body.aicampus-laser * {
       </button>
       {# Fullscreen-Button (oben rechts, analog Overview): dieselbe
          Dokument-Fullscreen-Funktion wie Taste F / Toolbar-Button. #}
-      <button type="button" class="slides-fullscreen-btn" title="Vollbild (oder F) umschalten" aria-label="Vollbild umschalten">
+      <button type="button" class="slides-fullscreen-btn" title="{{ _('Toggle full screen (or F)') }}" aria-label="{{ _('Toggle full screen') }}">
         <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true">
           <path d="M2 2h5v2H4V7H2z M9 2h5v5h-2V4H9z M2 9h2v3H7V14H2z M12 9H14v5h-5v-2h3z"></path>
         </svg>
@@ -133,7 +133,7 @@ body.aicampus-laser * {
          und der Browser das Popup blockiert hat — s. JS nach dem Mount). #}
       {% if is_tutor %}
       <button type="button" id="speaker-fallback-btn" class="slides-speaker-btn"
-              title="Speaker-View öffnen (Notizen + Folie)" aria-label="Speaker-View öffnen">
+              title="{{ _('Open speaker view (notes + slide)') }}" aria-label="{{ _('Open speaker view') }}">
         <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true">
           <path d="M10 5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1a2 2 0 0 1 2 2zm1-3a3 3 0 0 0-3-3h-1a3 3 0 0 0-3 3v2a3 3 0 0 0 3 3h1a3 3 0 0 0 3-3zM12 6a1 1 0 1 0-2 0v1a1 1 0 1 0 2 0zm-9 5a7 7 0 0 0 5.39 6.78l.02.01A1 1 0 0 0 9 15v-1a1 1 0 0 0-.89-.99l-.01-.01A5 5 0 0 1 4 7H3zm4.4 7.46A1 1 0 0 0 8 15v-1a1 1 0 0 0-1-1z"></path>
         </svg>
@@ -143,7 +143,7 @@ body.aicampus-laser * {
   {# Shortcuts-Panel: erscheint in der Reveal-Overview (Esc) oben rechts
      unterhalb der dunklen Toolbar (Toggling + Aktionen: s. JS unten). #}
   <div class="present-shortcuts" id="present-shortcuts">
-    <button type="button" class="present-shortcuts-title" id="present-shortcuts-toggle" aria-expanded="true" aria-controls="present-shortcuts-list" title="Shortcuts ein-/ausklappen">
+    <button type="button" class="present-shortcuts-title" id="present-shortcuts-toggle" aria-expanded="true" aria-controls="present-shortcuts-list" title="{{ _('Expand/collapse shortcuts') }}">
       <span>Shortcuts</span>
       <svg class="present-shortcuts-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
     </button>
@@ -154,22 +154,22 @@ body.aicampus-laser * {
       {% endif %}
       <button type="button" data-key="66"><kbd>B</kbd><span>Break</span></button>
       {% if is_tutor %}
-      <button type="button" data-key="67"><kbd>C</kbd><span>Stift (Folie)</span></button>
+      <button type="button" data-key="67"><kbd>C</kbd><span>{{ _("Pen (slide)") }}</span></button>
       <button type="button" data-key="87"><kbd>W</kbd><span>Whiteboard</span></button>
       <button type="button" data-key="76"><kbd>L</kbd><span>Laser-Pointer</span></button>
-      <button type="button" data-key="86"><kbd>V</kbd><span id="shortcut-live-label">Live verfolgbar: aus</span></button>
-      <button type="button" data-key="73"><kbd>I</kbd><span>Einladungslink (QR)</span></button>
-      <button type="button" data-key="69"><kbd>E</kbd><span>Slides bearbeiten</span></button>
-      <button type="button" data-action="undo"><kbd>Strg</kbd><kbd>Z</kbd><span>Zug zurücknehmen</span></button>
-      <button type="button" data-action="redo"><kbd>Strg</kbd><kbd>Y</kbd><span>Zug wiederholen</span></button>
+      <button type="button" data-key="86"><kbd>V</kbd><span id="shortcut-live-label">{{ _("Live following: off") }}</span></button>
+      <button type="button" data-key="73"><kbd>I</kbd><span>{{ _("Invite link (QR)") }}</span></button>
+      <button type="button" data-key="69"><kbd>E</kbd><span>{{ _("Edit slides") }}</span></button>
+      <button type="button" data-action="undo"><kbd>{{ _("Ctrl") }}</kbd><kbd>Z</kbd><span>{{ _("Undo stroke") }}</span></button>
+      <button type="button" data-action="redo"><kbd>{{ _("Ctrl") }}</kbd><kbd>Y</kbd><span>{{ _("Redo stroke") }}</span></button>
       {% endif %}
       <button type="button" data-key="79"><kbd>O</kbd><kbd>Esc</kbd><span>Overview</span></button>
-      <button type="button" data-key="71"><kbd>G</kbd><span>Zu Folie springen</span></button>
+      <button type="button" data-key="71"><kbd>G</kbd><span>{{ _("Jump to slide") }}</span></button>
       {% if qa_member %}
-      <button type="button" data-key="77"><kbd>M</kbd><span>Fragen &amp; Notizen ein/aus</span></button>
+      <button type="button" data-key="77"><kbd>M</kbd><span>{{ _("Questions & notes on/off") }}</span></button>
       {% endif %}
       {% if not is_guest %}
-      <button type="button" data-key="81"><kbd>Q</kbd><span>Zurück zu „Alle Folien“</span></button>
+      <button type="button" data-key="81"><kbd>Q</kbd><span>{{ _("Back to „All slides“") }}</span></button>
       {% endif %}
       <button type="button" data-key="80"><kbd>←</kbd><kbd>P</kbd><span>Previous Slide</span></button>
       <button type="button" data-key="78"><kbd>→</kbd><kbd>N</kbd><span>Next Slide</span></button>
@@ -199,18 +199,18 @@ body.aicampus-laser * {
   #qa-fabs, #qa-layer-toggle { bottom: 24px; right: 115px; }
   body:has(.reveal.has-vertical-slides) :is(#qa-fabs, #qa-layer-toggle) { bottom: 42px; right: 124px; }
 </style>
-{% with qa_small=true, qa_fabs_pos='', qa_dialog_pos='bottom-[124px] right-3', qa_z='z-[60]', qa_question_title='Frage zu den Folien stellen' %}
+{% with qa_small=true, qa_fabs_pos='', qa_dialog_pos='bottom-[124px] right-3', qa_z='z-[60]', qa_question_title=_('Ask a question about the slides') %}
 {% include "partials/content_qa.html" %}
 {% endwith %}
 <div id="qa-layer-toggle" class="fixed z-[60] items-center gap-3">
-  <button id="qa-toggle-sn" type="button" title="Notizen ein-/ausblenden" aria-label="Notizen ein-/ausblenden"
+  <button id="qa-toggle-sn" type="button" title="{{ _('Show/hide notes') }}" aria-label="{{ _('Show/hide notes') }}"
           class="w-10 h-10 rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg flex items-center justify-center">
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
       <path fill="currentColor" d="M5 4h14a1 1 0 0 1 1 1v8h-6a1 1 0 0 0-1 1v6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path>
       <path fill="currentColor" d="M14.8 20v-5.2H20z"></path>
     </svg>
   </button>
-  <button id="qa-toggle-sq" type="button" title="Fragen ein-/ausblenden" aria-label="Fragen ein-/ausblenden"
+  <button id="qa-toggle-sq" type="button" title="{{ _('Show/hide questions') }}" aria-label="{{ _('Show/hide questions') }}"
           class="relative w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xl font-bold shadow-lg flex items-center justify-center">?<span class="sq-unread-badge hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 items-center justify-center rounded-full bg-red-500 text-white text-[11px] font-bold leading-none"></span></button>
 </div>
 {% endif %}
@@ -787,7 +787,7 @@ const aicampusLaser = HAS_NOTES ? (function () {
       if (!ul.querySelector("li[data-laser]")) {
         const li = document.createElement("li");
         li.setAttribute("data-laser", "true");
-        li.title = "Laser-Pointer (L)";
+        li.title = _("Laser pointer (L)");
         li.innerHTML = '<span class="cb-swatch"></span>';
         // Wie die anderen Einträge: click UND touchstart (auf Touch-Geräten
         // wird click hier nicht zuverlässig ausgelöst — das Plugin bindet
@@ -821,13 +821,13 @@ const aicampusLaser = HAS_NOTES ? (function () {
           else RevealChalkboard.clear();
         };
         [
-          ["board", "Zwischen Zeichnen auf Folien (C) und Whiteboard (W) wechseln",
+          ["board", _("Switch between drawing on slides (C) and whiteboard (W)"),
             '<svg viewBox="0 0 16 16" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1"></rect><path d="M1.5 13.5h13"></path></svg>'],
-          ["undo", "Zug zurücknehmen (Strg+Z)",
+          ["undo", _("Undo stroke (Ctrl+Z)"),
             '<svg viewBox="0 0 16 16" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5 2.5 6.5l3 3"></path><path d="M2.5 6.5H9a3.5 3.5 0 0 1 0 7H5"></path></svg>'],
-          ["redo", "Zug wiederholen (Strg+Y)",
+          ["redo", _("Redo stroke (Ctrl+Y)"),
             '<svg viewBox="0 0 16 16" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5l3 3-3 3"></path><path d="M13.5 6.5H7a3.5 3.5 0 0 0 0 7h4"></path></svg>'],
-          ["clear", "Alle Zeichnungen löschen (Entf)",
+          ["clear", _("Delete all drawings (Del)"),
             '<svg viewBox="0 0 16 16" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5h11"></path><path d="M5.5 4.5v-2h5v2"></path><path d="M4 4.5l.8 9h6.4l.8-9"></path></svg>'],
         ].forEach(([a, title, svg]) => {
           const b = document.createElement("button");
@@ -937,7 +937,7 @@ function aicampusLiveTutorBind() {
     toPlugin(m);
     // gemeinsame History: Hinweis, wenn MEIN Undo/Redo etwas eines anderen Dozenten betraf
     if (m.author && String(m.by) === L.userKey) {
-      aicampusToast(`${m.kind === "remove" ? "undo" : "redo"}: ${m.what} von ${m.author}`);
+      aicampusToast(_("{action}: {what} by {author}", { action: m.kind === "remove" ? "undo" : "redo", what: m.what, author: m.author }));
     }
   });
   // Zeilen vom Server übernehmen, deren rev vom lokalen Stand abweicht
@@ -969,20 +969,20 @@ function aicampusLiveTutorBind() {
   // Offline-Hinweis (Striche werden nicht gespeichert)
   const badge = document.createElement("div");
   badge.className = "slive-offline";
-  badge.textContent = "⚠ Offline – Notizen werden nicht gespeichert";
+  badge.textContent = "⚠ " + _("Offline – notes are not saved");
   badge.style.display = "none";
   document.body.appendChild(badge);
   L.on("status", (st) => { badge.style.display = st === "offline" && L.active ? "" : "none"; });
 
   // Live verfolgbar (der Dozent entscheidet; Zustand gilt pro Verbindung): Taste V
   const liveLabel = document.getElementById("shortcut-live-label");
-  L.on("live", (on) => { if (liveLabel) liveLabel.textContent = "Live verfolgbar: " + (on ? "an" : "aus"); });
+  L.on("live", (on) => { if (liveLabel) liveLabel.textContent = on ? _("Live following: on") : _("Live following: off"); });
   document.addEventListener("keydown", (e) => {
     if (e.keyCode !== 86 || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;   // V (Strg+V = Einfügen)
     const t = e.target;
     if (t && (t.isContentEditable || /^(input|select|textarea)$/i.test(t.tagName || ""))) return;
     L.setLive(!L.live);
-    aicampusToast(L.live ? "Live verfolgbar: an – Studierende können dir folgen" : "Live verfolgbar: aus");
+    aicampusToast(L.live ? _("Live following: on – students can follow you") : _("Live following: off"));
   });
 }
 
@@ -1004,10 +1004,10 @@ function aicampusAskLive() {
   box.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:sans-serif";
   const card = document.createElement("div");
   card.style.cssText = "background:#fff;color:#111;border-radius:12px;padding:20px 24px;max-width:440px;box-shadow:0 10px 40px rgba(0,0,0,.4)";
-  card.innerHTML = '<div style="font-weight:600;font-size:17px;margin-bottom:8px">Live verfolgbar machen?</div>'
-    + '<div style="font-size:14px;color:#444;margin-bottom:16px">Studierende können dir dann live folgen '
-    + '(Folie, Laserpointer, bei freigegebenen Notizen auch Stift und Whiteboard). '
-    + 'Mit der Taste <b>V</b> kannst du das jederzeit ändern.</div>';
+  card.innerHTML = '<div style="font-weight:600;font-size:17px;margin-bottom:8px">' + _("Allow live following?") + '</div>'
+    + '<div style="font-size:14px;color:#444;margin-bottom:16px">'
+    + _("Students can then follow you live (slide, laser pointer, with released notes also pen and whiteboard).") + ' '
+    + _("You can change this at any time with the {key} key.", { key: "<b>V</b>" }) + '</div>';
   const row = document.createElement("div");
   row.style.cssText = "display:flex;gap:8px;justify-content:flex-end";
   const close = (on) => {
@@ -1025,7 +1025,7 @@ function aicampusAskLive() {
     b.addEventListener("click", () => close(on));
     return b;
   };
-  row.append(btn("Nein", false, false), btn("Ja, live verfolgbar", true, true));
+  row.append(btn(_("No"), false, false), btn(_("Yes, allow live following"), true, true));
   card.appendChild(row);
   box.appendChild(card);
   box.addEventListener("click", (ev) => { if (ev.target === box) close(false); });
@@ -1045,14 +1045,14 @@ async function aicampusInvite() {
   const api = async (method) => {
     const r = await fetch(base, { method, credentials: "same-origin" });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.detail || "Fehler.");
+    if (!r.ok) throw new Error(d.detail || _("Error."));
     return d;
   };
   let data;
   try {
     data = await api("GET");
     if (!data.url) data = await api("POST");   // noch kein Link → automatisch anlegen
-  } catch (e) { aicampusToast("Einladungslink: " + e.message); return; }
+  } catch (e) { aicampusToast(_("Invite link: {msg}", { msg: e.message })); return; }
 
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:sans-serif";
@@ -1060,14 +1060,14 @@ async function aicampusInvite() {
   card.style.cssText = "background:#fff;color:#111;border-radius:12px;padding:18px 20px;width:340px;max-width:92vw;box-shadow:0 10px 40px rgba(0,0,0,.4)";
   const iconBtn = "border:0;background:none;cursor:pointer;padding:4px;display:inline-flex;color:#9ca3af";
   card.innerHTML = '<div style="display:flex;align-items:center;gap:6px;margin-bottom:12px">'
-    + '<div style="font-weight:600;font-size:17px;flex:1">Zuschauer einladen</div>'
+    + '<div style="font-weight:600;font-size:17px;flex:1">' + _("Invite viewers") + '</div>'
     + `<button type="button" data-deck-access data-no-reload data-course="${courseId}" data-deck="${DECK_ID}" data-level="${data.access}" style="${iconBtn}"></button>`
-    + `<button type="button" id="inv-regen" title="Neuen Link erzeugen (der alte wird ungültig)" style="${iconBtn}">`
+    + `<button type="button" id="inv-regen" title="${_("Create new link (the old one becomes invalid)")}" style="${iconBtn}">`
     + '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg></button>'
-    + `<button type="button" id="inv-del" title="Link löschen (ungültig, Zuschauer werden getrennt)" style="${iconBtn}">${(window.AICAMPUS_ICONS || {}).trash || "🗑"}</button></div>`
+    + `<button type="button" id="inv-del" title="${_("Delete link (invalid, viewers are disconnected)")}" style="${iconBtn}">${(window.AICAMPUS_ICONS || {}).trash || "🗑"}</button></div>`
     + '<div id="inv-qr" style="width:100%;aspect-ratio:1;box-sizing:border-box;padding:10px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;color:#6b7280;font-size:14px"></div>'
     + '<div id="inv-row" style="display:flex;gap:6px;margin-top:12px"><input id="inv-url" readonly style="flex:1;min-width:0;font-size:12px;padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;color:#374151">'
-    + '<button type="button" id="inv-copy" style="padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid #d1d5db;background:#fff">Kopieren</button></div>'
+    + '<button type="button" id="inv-copy" style="padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid #d1d5db;background:#fff">' + _("Copy") + '</button></div>'
     + '<div id="inv-info" style="font-size:12px;color:#6b7280;margin-top:10px;text-align:center"></div>';
   box.appendChild(card);
   const $ = (id) => card.querySelector(id);
@@ -1076,8 +1076,8 @@ async function aicampusInvite() {
   const renderInfo = () => {
     const n = L.guests || 0;
     let text = "", color = "#6b7280";
-    if (data.url && data.access === "hidden") [text, color] = ["Deck ist versteckt – mit dem Link kann niemand beitreten", "#b45309"];
-    else if (data.url) text = n === 1 ? "1 Zuschauer verbunden" : `${n} Zuschauer verbunden`;
+    if (data.url && data.access === "hidden") [text, color] = [_("Deck is hidden – nobody can join with the link"), "#b45309"];
+    else if (data.url) text = n === 1 ? _("1 viewer connected") : _("{n} viewers connected", { n });
     info.textContent = text;
     info.style.color = color;
     if (data.url && data.access === "hidden") {   // geschlossenes Auge davor (Pfade: partials/icons.html)
@@ -1093,10 +1093,10 @@ async function aicampusInvite() {
     row.style.display = has ? "flex" : "none";   // "" würde das Inline-display:flex löschen
     qr.innerHTML = "";
     if (!has) {
-      qr.innerHTML = '<div>Es gibt noch keinen Einladungslink.</div>'
-        + '<button type="button" id="inv-create" style="padding:8px 16px;border-radius:8px;font-size:14px;cursor:pointer;border:0;background:#2563eb;color:#fff">Einladungslink erstellen</button>';
+      qr.innerHTML = '<div>' + _("There is no invite link yet.") + '</div>'
+        + '<button type="button" id="inv-create" style="padding:8px 16px;border-radius:8px;font-size:14px;cursor:pointer;border:0;background:#2563eb;color:#fff">' + _("Create invite link") + '</button>';
       $("#inv-create").addEventListener("click", async () => {
-        try { data = await api("POST"); render(); } catch (e) { aicampusToast("Fehler: " + e.message); }
+        try { data = await api("POST"); render(); } catch (e) { aicampusToast(_("Error: {msg}", { msg: e.message })); }
       });
     } else {
       url.value = data.url;
@@ -1114,18 +1114,18 @@ async function aicampusInvite() {
   $("[data-deck-access]").addEventListener("access-change", (e) => { data.access = e.detail.level; render(); });
   const confirmRun = async (question, method, done) => {
     if (!confirm(question)) return;
-    try { data = await api(method); render(); aicampusToast(done); } catch (e) { aicampusToast("Fehler: " + e.message); }
+    try { data = await api(method); render(); aicampusToast(done); } catch (e) { aicampusToast(_("Error: {msg}", { msg: e.message })); }
   };
   regen.addEventListener("click", () => confirmRun(
-    "Neuen Einladungslink erzeugen?\n\nDer alte Link wird sofort ungültig, verbundene Zuschauer werden getrennt.",
-    "POST", "Neuer Link erzeugt"));
+    _("Create a new invite link?") + "\n\n" + _("The old link becomes invalid immediately, connected viewers are disconnected."),
+    "POST", _("New link created")));
   del.addEventListener("click", () => confirmRun(
-    "Einladungslink löschen?\n\nDer Link wird sofort ungültig, verbundene Zuschauer werden getrennt.",
-    "DELETE", "Link gelöscht"));
+    _("Delete invite link?") + "\n\n" + _("The link becomes invalid immediately, connected viewers are disconnected."),
+    "DELETE", _("Link deleted")));
   $("#inv-copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(data.url); }
     catch { url.select(); document.execCommand("copy"); }
-    aicampusToast("Link kopiert");
+    aicampusToast(_("Link copied"));
   });
   url.addEventListener("focus", () => url.select());
   const onGuests = () => { if (box.isConnected) renderInfo(); };
@@ -1167,10 +1167,10 @@ function aicampusGuestBind() {
     const o = document.createElement("div");
     o.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(17,24,39,.94);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-family:sans-serif;padding:24px";
     o.innerHTML = '<div><div style="font-size:20px;font-weight:600;margin-bottom:8px"></div><div style="color:#d1d5db"></div></div>';
-    o.firstChild.firstChild.textContent = code === 4429 ? "Zu viele Zuschauer" : "Einladungslink nicht mehr gültig";
+    o.firstChild.firstChild.textContent = code === 4429 ? _("Too many viewers") : _("Invite link no longer valid");
     o.firstChild.lastChild.textContent = code === 4429
-      ? "Für diese Präsentation sind gerade zu viele Zuschauer verbunden. Bitte versuche es später erneut."
-      : "Der Link wurde gelöscht oder erneuert, oder das Deck ist nicht mehr freigegeben. Bitte frag die vortragende Person nach dem aktuellen Link.";
+      ? _("Too many viewers are currently connected to this presentation. Please try again later.")
+      : _("The link was deleted or renewed, or the deck is no longer shared. Please ask the presenter for the current link.");
     document.body.appendChild(o);
   });
 }
@@ -1221,7 +1221,7 @@ async function aicampusDoMount(force = false) {
     slideUids = data.slide_uids || null; // Folien-IDs der Live-Notizen
   } catch (e) {
     if (isLive) { location.reload(); return; }
-    shell.innerHTML = '<div class="present-message">Fehler beim Laden des Slide-Decks.</div>';
+    shell.innerHTML = '<div class="present-message">' + _("Error loading the slide deck.") + '</div>';
     return;
   }
   // Live-Update ohne inhaltliche Änderung (z. B. Versions-Snapshot,
@@ -1243,7 +1243,7 @@ async function aicampusDoMount(force = false) {
   const slides = await parseSlides(content, slideUids);
   if (slides.length === 0) {
     if (isLive) { location.reload(); return; }
-    shell.innerHTML = '<div class="present-message">Dieses Deck enthält noch keine Folien.</div>';
+    shell.innerHTML = '<div class="present-message">' + _("This deck has no slides yet.") + '</div>';
     return;
   }
 
@@ -1747,7 +1747,7 @@ async function aicampusMountDeck(force = false) {
     const shell = document.getElementById("present-shell");
     const root = document.getElementById("reveal-root");
     if (root) root.style.visibility = "";
-    if (shell) shell.innerHTML = '<div class="present-message">Fehler beim Laden des Slide-Decks.</div>';
+    if (shell) shell.innerHTML = '<div class="present-message">' + _("Error loading the slide deck.") + '</div>';
     console.error("Slide-Deck-Mount fehlgeschlagen:", e);
   } finally {
     aicampusDeckMounting = false;
@@ -1866,7 +1866,10 @@ function qaItemIdx(it) {
   const sec = qaItemSection(it);
   return sec && aicampusCurrentReveal ? qaSlideIdx(sec) : { h: it.slide_h || 0, v: it.slide_v || 0 };
 }
-function qaLabel(i) { return "Folie " + (i.h + 1) + (i.v ? "." + (i.v + 1) : ""); }
+// qaLabel wird mit der Frage gespeichert (Server) → bleibt vorerst Deutsch; Anzeige: qaUiLabel
+const qaNum = (i) => (i.h + 1) + (i.v ? "." + (i.v + 1) : "");
+function qaLabel(i) { return "Folie " + qaNum(i); }
+function qaUiLabel(i) { return _("Slide {n}", { n: qaNum(i) }); }
 
 // Zur Folie einer Markierung bzw. Frage/Notiz wechseln + kurz umranden
 // (kein scrollIntoView — das würde Reveal's Layout verschieben)
@@ -1889,7 +1892,7 @@ function qaJumpTo(item, kind) {
   if (m) { qaShowMark(m); return; }
   sqTemporaryFlash(qaSlidesEl(), "deck", item, () => {
     goSlide();
-    showToast("Stelle konnte nicht gefunden werden – die Folien wurden vermutlich geändert.", "error");
+    showToast(_("Position could not be found – the slides were probably changed."), "error");
   }, kind, qaShowMark);
 }
 
@@ -1897,8 +1900,8 @@ const QA_CFG = {
   me: {{ current_user | tojson }},
   keyPrefix: "aicampus-slides",
   listQuery: "?deck_id=" + DECK_ID,
-  inContent: "auf den Folien",
-  ofContent: "zu diesen Folien",
+  inContent: _("on the slides"),
+  ofContent: _("about these slides"),
   readingRoot: qaSlidesEl,
   selectionTarget(range) {
     let el = range.commonAncestorContainer;
@@ -1911,7 +1914,7 @@ const QA_CFG = {
   forEachRoot(fn) { if (aicampusCurrentReveal && qaSlidesEl().children.length) fn(qaSlidesEl(), "deck"); },
   itemKey: () => "deck",
   canJump: () => true,
-  itemLabel: (it) => "🖼 " + qaLabel(qaItemIdx(it)),
+  itemLabel: (it) => "🖼 " + qaUiLabel(qaItemIdx(it)),
   sortKey: (it) => { const i = qaItemIdx(it); return [i.h, i.v, it.pos || 0]; },
   jumpTo: qaJumpTo,
   iconContainer: (root, m) => m.closest("section"),   // Icon am rechten Folienrand
@@ -1938,7 +1941,7 @@ function qaSlidesToggle() {   // Taste M: eine Ebene an → beide aus, sonst bei
   qaSlidesSet("sq", on);
   qaSlidesSet("sn", on);
   qaSlidesApplyLayer();
-  aicampusToast("Fragen & Notizen: " + (on ? "an" : "aus"));
+  aicampusToast(on ? _("Questions & notes: on") : _("Questions & notes: off"));
 }
 function qaSlidesRefresh() {
   if (QA_SLIDES_OFF || !aicampusCurrentReveal) return;
@@ -1952,7 +1955,7 @@ for (const k of ["sq", "sn"]) {
     e.currentTarget.blur();
     qaSlidesSet(k, !qaOn[k]);
     qaSlidesApplyLayer();
-    aicampusToast((k === "sq" ? "Fragen: " : "Notizen: ") + (qaOn[k] ? "an" : "aus"));
+    aicampusToast(k === "sq" ? (qaOn[k] ? _("Questions: on") : _("Questions: off")) : (qaOn[k] ? _("Notes: on") : _("Notes: off")));
   });
 }
 

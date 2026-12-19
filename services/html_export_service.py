@@ -12,6 +12,7 @@ Siehe docs/LLM-plans/html-export.md.
 """
 
 import base64
+import json
 import mimetypes
 import posixpath
 import re
@@ -23,7 +24,7 @@ from sqlmodel import Session, select
 
 from config import BASE_DIR
 from database.models import CourseMedia
-from services import media_service
+from services import i18n, media_service
 
 STATIC_DIR = (BASE_DIR / "static").resolve()
 
@@ -116,10 +117,21 @@ class _Packer:
         return _ABS_RE.sub(repl, text)
 
 
+_I18N_SCRIPT_RE = re.compile(r'<script src="/i18n/([a-z]{2,3})\.js[^"]*"></script>')
+
+
+def _inline_i18n(html: str) -> str:
+    """UI dictionary (/i18n/<lang>.js) inline → works offline (file://)."""
+    def repl(m: re.Match) -> str:
+        data = {"lang": m.group(1), "dict": i18n.js_dict(m.group(1))}
+        return "<script>window.I18N = " + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + ";</script>"
+    return _I18N_SCRIPT_RE.sub(repl, html)
+
+
 def build_zip(session: Session, course_id: int, html: str, extra: dict[str, str] | None = None):
     """index.html + Assets als ZIP (SpooledTemporaryFile, auf Position 0)."""
     packer = _Packer(session, course_id)
-    index = packer.rewrite(html, "index.html")
+    index = packer.rewrite(_inline_i18n(html), "index.html")
     out = tempfile.SpooledTemporaryFile(max_size=50 * 1024 * 1024)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("index.html", index)

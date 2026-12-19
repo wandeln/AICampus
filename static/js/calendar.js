@@ -21,10 +21,10 @@
     pink:   { bg: '#fce7f3', bd: '#ec4899', fg: '#831843' },
     gray:   { bg: '#f3f4f6', bd: '#9ca3af', fg: '#374151' },
   };
-  const PRESETS = [['blue', 'Vorlesung'], ['green', 'Übung'], ['orange', 'Praktikum'],
-                   ['red', 'Klausur'], ['gray', 'Sonstiges'], ['purple', ''], ['teal', ''], ['pink', '']];
+  const PRESETS = [['blue', _('Lecture')], ['green', _('Tutorial')], ['orange', _('Lab')],
+                   ['red', _('Exam')], ['gray', _('Other')], ['purple', ''], ['teal', ''], ['pink', '']];
   // Kursfarben (Dashboard-Streifen) — kräftig, gut unterscheidbar
-  const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+  const DAYS = [_('Mon'), _('Tue'), _('Wed'), _('Thu'), _('Fri'), _('Sat'), _('Sun')];
   const HOUR_PX = 40;
   const LIST_CHUNK = 120;  // Tage pro Nachlade-Schritt in der Liste
   const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -38,7 +38,7 @@
   const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
   const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const localInput = (d) => `${dkey(d)}T${hm(d)}`;
-  const fmtDate = (d, opts) => d.toLocaleDateString('de-DE', opts);
+  const fmtDate = (d, opts) => d.toLocaleDateString(uiLang, opts);
   const color = (k) => COLORS[k] || COLORS.blue;
 
   function injectStyle() {
@@ -101,7 +101,7 @@
   async function api(url, opts = {}) {
     const res = await fetch(url, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...opts });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || `Fehler ${res.status}`);
+    if (!res.ok) throw new Error(data.detail || _('Error {status}', { status: res.status }));
     return data;
   }
   const toast = (msg, type) => (window.showToast ? window.showToast(msg, type) : alert(msg));
@@ -145,19 +145,19 @@
 
     el.innerHTML = `
       <div class="flex items-center gap-1 flex-wrap mb-2">
-        <button class="cal-btn !px-1" data-a="prev" title="Zurück">${window.AICAMPUS_ICONS?.chevronLeft || '‹'}</button>
-        <button class="cal-btn" data-a="today">Heute</button>
-        <button class="cal-btn !px-1" data-a="next" title="Weiter">${window.AICAMPUS_ICONS?.chevronRight || '›'}</button>
+        <button class="cal-btn !px-1" data-a="prev" title="${_('Back')}">${window.AICAMPUS_ICONS?.chevronLeft || '‹'}</button>
+        <button class="cal-btn" data-a="today">${_('Today')}</button>
+        <button class="cal-btn !px-1" data-a="next" title="${_('Next')}">${window.AICAMPUS_ICONS?.chevronRight || '›'}</button>
         <span class="cal-title text-sm font-semibold text-gray-700 mx-1"></span>
         <span class="flex-1"></span>
-        <select class="cal-btn cal-view" title="Ansicht">
-          <option value="week">Woche</option><option value="month">Monat</option><option value="list">Liste</option>
+        <select class="cal-btn cal-view" title="${_('View')}">
+          <option value="week">${_('Week')}</option><option value="month">${_('Month')}</option><option value="list">${_('List')}</option>
         </select>
-        <button class="cal-btn" data-a="feed" title="Kalender in Outlook/Google/Handy abonnieren (ICS)">🔗 Abo</button>
+        <button class="cal-btn" data-a="feed" title="${_('Subscribe to the calendar in Outlook/Google/phone (ICS)')}">🔗 ${_('Subscribe')}</button>
       </div>
       <div class="cal-opts flex items-center gap-1 flex-wrap mb-2 text-xs text-gray-600"></div>
       <div class="relative"><div class="cal-body"></div>
-        ${opts.canEdit ? `<button class="cal-fab" data-a="new" title="Neuen Termin anlegen" aria-label="Neuen Termin anlegen">${window.AICAMPUS_ICONS?.plus || '+'}</button>` : ''}</div>`;
+        ${opts.canEdit ? `<button class="cal-fab" data-a="new" title="${_('Create new event')}" aria-label="${_('Create new event')}">${window.AICAMPUS_ICONS?.plus || '+'}</button>` : ''}</div>`;
     el.querySelector('.cal-view').addEventListener('change', (e) => { st.view = e.target.value; save(); load(); });
     const body = el.querySelector('.cal-body');
     const optsBar = el.querySelector('.cal-opts');
@@ -167,7 +167,7 @@
       if (opts.courseId) {
         const others = opts.courses.filter((c) => c.id !== opts.courseId).length;
         optsBar.innerHTML = others ? `<label class="inline-flex items-center gap-1 cursor-pointer select-none">
-          <input type="checkbox" class="cal-ov" ${st.overlay ? 'checked' : ''}> Termine aller Kurse anzeigen</label>` : '';
+          <input type="checkbox" class="cal-ov" ${st.overlay ? 'checked' : ''}> ${_('Show events of all courses')}</label>` : '';
         optsBar.querySelector('.cal-ov')?.addEventListener('change', (e) => { st.overlay = e.target.checked; save(); load(); });
       } else {
         // Nur Kurse mit Terminen im angezeigten Zeitraum
@@ -294,14 +294,14 @@
         title.textContent = fmtDate(st.anchor, { month: 'long', year: 'numeric' });
         renderMonth(s);
       } else {
-        title.textContent = 'Termine';
+        title.textContent = _('Events');
         renderList();
       }
       dim();
     }
 
     function renderWeek(s) {
-      const days = [...Array(7)].map((_, i) => addDays(s, i));
+      const days = [...Array(7)].map((_x, i) => addDays(s, i));
       const evs = visible();
       const today = dkey(new Date());
       // Stundenbereich: 8–18, erweitert um Termine der Woche
@@ -345,8 +345,8 @@
         `<span class="cal-chip${evClass(ev)}" data-cid="${ev.course_id}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}" title="${esc(ev.title)}">${evLabel(ev)}</span>`).join('')}</div>`).join('');
       body.innerHTML = `<div class="cal-frame"><div class="cal-scroll"><div class="cal-week">
         <div class="cal-wtop"><div class="cal-whead"><div></div>${days.map((d, i) => `<div class="${dkey(d) === today ? 'today' : ''}">${DAYS[i]} ${d.getDate()}.${d.getMonth() + 1}.</div>`).join('')}</div>
-        <div class="cal-allday"><div>ganzt.</div>${allday}</div></div>
-        <div class="cal-grid" style="margin-top:6px"><div class="cal-hours">${[...Array(h1 - h0)].map((_, i) => `<div>${i ? `${h0 + i}:00` : ''}</div>`).join('')}</div>${cols.join('')}</div>
+        <div class="cal-allday"><div>${_('All-day')}</div>${allday}</div></div>
+        <div class="cal-grid" style="margin-top:6px"><div class="cal-hours">${[...Array(h1 - h0)].map((_x, i) => `<div>${i ? `${h0 + i}:00` : ''}</div>`).join('')}</div>${cols.join('')}</div>
       </div></div></div>`;
       bindEvents(evs);
       if (opts.canEdit) {
@@ -362,13 +362,13 @@
     function renderMonth(s) {
       const evs = visible();
       const today = dkey(new Date()), m = st.anchor.getMonth();
-      const cells = [...Array(42)].map((_, i) => {
+      const cells = [...Array(42)].map((_x, i) => {
         const d = addDays(s, i);
         const list = evs.filter((ev) => onDay(ev, d)).sort((a, b) => (b.all_day - a.all_day) || (a.s - b.s));
         const max = 3;
         const chips = list.slice(0, list.length > max ? max - 1 : max).map((ev) =>
           `<span class="cal-chip${evClass(ev)}" data-cid="${ev.course_id}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}" title="${esc(ev.title)}">${ev.all_day ? '' : `<b>${hm(ev.s)}</b> `}${evLabel(ev)}</span>`).join('');
-        const more = list.length > max ? `<div class="cal-more" data-day="${dkey(d)}">+${list.length - max + 1} weitere</div>` : '';
+        const more = list.length > max ? `<div class="cal-more" data-day="${dkey(d)}">${_('+{n} more', { n: list.length - max + 1 })}</div>` : '';
         return `<div class="cal-mc${d.getMonth() !== m ? ' other' : ''}${dkey(d) === today ? ' today' : ''}" data-day="${dkey(d)}"><span class="dnum">${d.getDate()}</span>${chips}${more}</div>`;
       });
       body.innerHTML = `<div class="cal-frame"><div class="cal-month">${DAYS.map((d) => `<div class="cal-mh">${d}</div>`).join('')}${cells.join('')}</div></div>`;
@@ -389,7 +389,7 @@
       if (ev.all_day) {
         const a = fromKey(ev.sk), b = fromKey(ev.ek);
         const f = (d) => fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-        return ev.sk === ev.ek ? `${f(a)} · ganztägig` : `${f(a)} – ${f(b)} · ganztägig`;
+        return ev.sk === ev.ek ? `${f(a)} · ${_('all-day')}` : `${f(a)} – ${f(b)} · ${_('all-day')}`;
       }
       const f = (d) => fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
       return dkey(ev.s) === dkey(ev.e) || (ev.e - dayStart(ev.e) === 0 && dkey(addDays(ev.e, -1)) === dkey(ev.s))
@@ -404,17 +404,17 @@
         || (b.all_day - a.all_day) || (a.s - b.s));
       const prevTop = body.querySelector('.cal-list')?.scrollTop;  // nur aus der Liste (nicht Woche)  // Live-Update: Position halten
       if (!evs.length) {
-        body.innerHTML = '<div class="cal-frame"><div class="cal-scroll cal-list" style="padding:4px 10px">' + more(-1) + '<p class="text-sm text-gray-400 py-4 text-center">Keine Termine.</p>' + more(1) + '</div></div>';
+        body.innerHTML = '<div class="cal-frame"><div class="cal-scroll cal-list" style="padding:4px 10px">' + more(-1) + '<p class="text-sm text-gray-400 py-4 text-center">' + _('No events.') + '</p>' + more(1) + '</div></div>';
       } else {
         let last = '';
         body.innerHTML = '<div class="cal-frame"><div class="cal-scroll cal-list" style="padding:4px 10px">' + more(-1) + evs.map((ev) => {
           const k = day(ev);
-          const head = k !== last ? `<div class="cal-day text-xs font-semibold mb-1${last ? ' mt-3' : ''} ${k === today ? 'text-blue-600' : 'text-gray-500'}" data-day="${k}">${k === today ? 'Heute · ' : ''}${fmtDate(fromKey(k), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>` : '';
+          const head = k !== last ? `<div class="cal-day text-xs font-semibold mb-1${last ? ' mt-3' : ''} ${k === today ? 'text-blue-600' : 'text-gray-500'}" data-day="${k}">${k === today ? _('Today') + ' · ' : ''}${fmtDate(fromKey(k), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>` : '';
           last = k;
           const live = !ev.all_day && ev.s <= now && now < ev.e;
           const done = ev.all_day ? ev.ek < today : ev.e <= now;
           return `${head}<div class="cal-chip${evClass(ev)}${done ? ' cal-done' : ''}" data-cid="${ev.course_id}" data-i="${evs.indexOf(ev)}" style="${evStyle(ev)}font-size:.8rem;line-height:1.3rem;padding:3px 8px;white-space:normal">
-            <span class="inline-block w-24 font-semibold">${live ? '<span class="cal-live" title="läuft gerade"></span>' : ''}${ev.all_day ? 'ganztägig' : `${hm(ev.s)}–${hm(ev.e)}`}</span>${evLabel(ev)}
+            <span class="inline-block w-24 font-semibold">${live ? `<span class="cal-live" title="${_('in progress')}"></span>` : ''}${ev.all_day ? _('all-day') : `${hm(ev.s)}–${hm(ev.e)}`}</span>${evLabel(ev)}
             ${ev.location ? `<span class="opacity-80"> · 📍 ${esc(ev.location)}</span>` : ''}
             ${ev.group_filter && opts.canEdit ? `<span class="opacity-80"> · 👥 ${esc(ev.group_filter)}</span>` : ''}</div>`;
         }).join('') + more(1) + '</div></div>';
@@ -437,7 +437,7 @@
     const more = (dir) => {
       const d = dir < 0 ? st.lr[0] : addDays(st.lr[1], -1);
       return `<button type="button" data-more="${dir}" class="block w-full text-center text-xs text-gray-400 hover:text-blue-600 py-1.5">
-        ${dir < 0 ? '↑ Frühere' : '↓ Spätere'} Termine laden (${dir < 0 ? 'vor' : 'nach'} ${fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' })})</button>`;
+        ${dir < 0 ? '↑ ' + _('Load earlier events (before {date})', { date: fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' }) }) : '↓ ' + _('Load later events (after {date})', { date: fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' }) })}</button>`;
     };
 
     // Liste: zum ersten Tag ab heute scrollen
@@ -468,23 +468,23 @@
         </div>
         <div class="text-sm text-gray-700 mt-3 space-y-1">
           <div>🕒 ${esc(whenText(ev))}</div>
-          ${ev.repeat_until ? `<div>🔁 wöchentlich bis ${fmtDate(fromKey(ev.repeat_until), { day: 'numeric', month: 'long', year: 'numeric' })}</div>` : ''}
+          ${ev.repeat_until ? `<div>🔁 ${_('weekly until {date}', { date: fmtDate(fromKey(ev.repeat_until), { day: 'numeric', month: 'long', year: 'numeric' }) })}</div>` : ''}
           ${ev.location ? `<div>📍 ${esc(ev.location)}</div>` : ''}
-          ${ev.group_filter ? `<div>👥 nur Gruppe: ${esc(ev.group_filter)}</div>` : ''}
+          ${ev.group_filter ? `<div>👥 ${_('group only:')} ${esc(ev.group_filter)}</div>` : ''}
         </div>
         ${ev.description ? '<div class="cal-desc markdown-preview text-sm mt-3 border-t pt-3"></div>' : ''}
         ${editable ? `<div class="flex justify-end gap-2 mt-4">
           ${ev.repeat_until ? `<div class="relative inline-flex">
-            <button class="px-3 py-1.5 text-sm text-red-600 border border-red-200 rounded-l-md hover:bg-red-50" data-del="one" title="Nur diesen Termin der Serie löschen">Löschen</button>
-            <button class="px-1.5 text-red-600 border border-l-0 border-red-200 rounded-r-md hover:bg-red-50" data-delmenu title="Weitere Lösch-Optionen" aria-haspopup="true">
+            <button class="px-3 py-1.5 text-sm text-red-600 border border-red-200 rounded-l-md hover:bg-red-50" data-del="one" title="${_('Delete only this event of the series')}">${_('Delete')}</button>
+            <button class="px-1.5 text-red-600 border border-l-0 border-red-200 rounded-r-md hover:bg-red-50" data-delmenu title="${_('More delete options')}" aria-haspopup="true">
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
             <div class="hidden fixed w-64 bg-white border border-gray-200 rounded-lg shadow-lg py-1" style="z-index:70" data-menu>
-              <button class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-red-50" data-del="one">Nur diesen Termin</button>
-              <button class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-red-50" data-del="following">Diesen und alle folgenden Termine</button>
-              <button class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-red-50" data-del="all">Alle Termine der Serie</button>
+              <button class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-red-50" data-del="one">${_('Only this event')}</button>
+              <button class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-red-50" data-del="following">${_('This and all following events')}</button>
+              <button class="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-red-50" data-del="all">${_('All events of the series')}</button>
             </div></div>`
-          : '<button class="px-3 py-1.5 text-sm text-red-600 border border-red-200 rounded-md hover:bg-red-50" data-del="all">Löschen</button>'}
-          <button class="px-3 py-1.5 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700" data-edit>Bearbeiten</button></div>` : ''}`);
+          : '<button class="px-3 py-1.5 text-sm text-red-600 border border-red-200 rounded-md hover:bg-red-50" data-del="all">' + _('Delete') + '</button>'}
+          <button class="px-3 py-1.5 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700" data-edit>${_('Edit')}</button></div>` : ''}`);
       m.querySelector('[data-x]').onclick = () => m.remove();
       const desc = m.querySelector('.cal-desc');
       if (desc) (window.renderMarkdown ? window.renderMarkdown(ev.description, desc) : (desc.textContent = ev.description));
@@ -496,8 +496,8 @@
           m.remove(); load();
         } catch (err) { toast(err.message, 'error'); }
       };
-      const ASK = { one: ev.repeat_until ? 'Diesen Termin der Serie löschen?' : 'Termin löschen?',
-                    following: 'Diesen und alle folgenden Termine löschen?', all: ev.repeat_until ? 'Alle Termine der Serie löschen?' : 'Termin löschen?' };
+      const ASK = { one: ev.repeat_until ? _('Delete this event of the series?') : _('Delete event?'),
+                    following: _('Delete this and all following events?'), all: ev.repeat_until ? _('Delete all events of the series?') : _('Delete event?') };
       m.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { if (confirm(ASK[b.dataset.del])) del(b.dataset.del); }));
       const menu = m.querySelector('[data-menu]');
       // fixed + am Button ausgerichtet: sonst schneidet das scrollbare Modal das Menü ab
@@ -526,28 +526,28 @@
       const groups = opts.groups.map((g) => `<option value="${esc(g)}">`).join('');
       const sel = ev?.color || (isNew ? 'blue' : '');
       const m = modal(`
-        <h3 class="text-lg font-semibold text-gray-800">${isNew ? 'Neuer Termin' : 'Termin bearbeiten'}</h3>
-        ${ev?.repeat_until ? '<p class="text-xs text-amber-700 mt-1">Änderungen gelten für die ganze Serie.</p>' : ''}
-        <label>Titel *</label><input type="text" name="title" maxlength="200" value="${esc(ev?.title || '')}">
-        <label class="!inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="all_day" ${allDay ? 'checked' : ''}> ganztägig</label>
+        <h3 class="text-lg font-semibold text-gray-800">${isNew ? _('New event') : _('Edit event')}</h3>
+        ${ev?.repeat_until ? `<p class="text-xs text-amber-700 mt-1">${_('Changes apply to the whole series.')}</p>` : ''}
+        <label>${_('Title')} *</label><input type="text" name="title" maxlength="200" value="${esc(ev?.title || '')}">
+        <label class="!inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="all_day" ${allDay ? 'checked' : ''}> ${_('all-day')}</label>
         <div class="grid grid-cols-2 gap-2">
-          <div><label>Beginn${ev?.repeat_until ? ' (erster Termin)' : ''}</label>
+          <div><label>${_('Start')}${ev?.repeat_until ? ' (' + _('first event') + ')' : ''}</label>
             <input type="datetime-local" name="start_dt" value="${localInput(s)}"><input type="date" name="start_d" value="${dkey(s)}"></div>
-          <div><label>Ende</label>
+          <div><label>${_('End')}</label>
             <input type="datetime-local" name="end_dt" value="${localInput(e)}"><input type="date" name="end_d" value="${dkey(e)}"></div>
         </div>
-        <label class="!inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="repeat" ${ev?.repeat_until ? 'checked' : ''}> wöchentlich wiederholen bis</label>
+        <label class="!inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" name="repeat" ${ev?.repeat_until ? 'checked' : ''}> ${_('repeat weekly until')}</label>
         <input type="date" name="repeat_until" value="${esc(ev?.repeat_until || '')}">
-        <label>Ort</label><input type="text" name="location" maxlength="200" value="${esc(ev?.location || '')}">
-        <label>Nur für Gruppe <span class="text-gray-400">(Filter wie in der Punkteübersicht; leer = alle)</span></label>
+        <label>${_('Location')}</label><input type="text" name="location" maxlength="200" value="${esc(ev?.location || '')}">
+        <label>${_('Only for group')} <span class="text-gray-400">(${_('filter as in the points overview; empty = all')})</span></label>
         <input type="text" name="group_filter" maxlength="200" list="cal-groups" value="${esc(ev?.group_filter || '')}"><datalist id="cal-groups">${groups}</datalist>
-        <label>Farbe</label>
+        <label>${_('Color')}</label>
         <div class="cal-sws">${PRESETS.map(([k, l]) => `<span class="cal-sw${k === sel ? ' sel' : ''}" data-c="${k}" title="${l || k}"><i style="background:${COLORS[k].bd}"></i>${l}</span>`).join('')}</div>
-        <label>Beschreibung <span class="text-gray-400">(Markdown, optional)</span></label>
+        <label>${_('Description')} <span class="text-gray-400">(${_('Markdown, optional')})</span></label>
         <textarea name="description" rows="3" maxlength="5000">${esc(ev?.description || '')}</textarea>
         <div class="flex justify-end gap-2 mt-4">
-          <button class="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50" data-x>Abbrechen</button>
-          <button class="px-3 py-1.5 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700" data-save>Speichern</button>
+          <button class="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50" data-x>${_('Cancel')}</button>
+          <button class="px-3 py-1.5 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700" data-save>${_('Save')}</button>
         </div>`);
       const f = (n) => m.querySelector(`[name=${n}]`);
       let colorSel = sel;
@@ -593,7 +593,7 @@
           description: f('description').value,
           tz: TZ,
         };
-        if (!data.title.trim()) { toast('Bitte einen Titel angeben.', 'error'); return; }
+        if (!data.title.trim()) { toast(_('Please enter a title.'), 'error'); return; }
         try {
           await api(`/api/courses/${opts.courseId}/events${isNew ? '' : `/${ev.id}`}`,
             { method: isNew ? 'POST' : 'PUT', body: JSON.stringify(data) });
@@ -608,26 +608,24 @@
       let token;
       try { token = (await api('/api/calendar/feed-token')).token; } catch (err) { toast(err.message, 'error'); return; }
       const m = modal(`
-        <h3 class="text-lg font-semibold text-gray-800">Kalender abonnieren</h3>
-        <p class="text-xs text-gray-500 mt-1">Link in Outlook, Google Kalender, Apple Kalender o. Ä. als Internet-Kalender
-          abonnieren. Er enthält die Termine (inkl. Gruppenfilter) der gewählten Kurse und aktualisiert sich automatisch.
-          Der Link ist geheim — nicht weitergeben.</p>
-        <label class="!flex items-center gap-1 cursor-pointer mt-3"><input type="checkbox" name="all" checked> <b>Alle meine Kurse</b> <span class="text-gray-400">(auch künftige)</span></label>
+        <h3 class="text-lg font-semibold text-gray-800">${_('Subscribe to calendar')}</h3>
+        <p class="text-xs text-gray-500 mt-1">${_('Subscribe to the link as an internet calendar in Outlook, Google Calendar, Apple Calendar or similar. It contains the events (incl. group filter) of the selected courses and updates automatically. The link is secret — do not share it.')}</p>
+        <label class="!flex items-center gap-1 cursor-pointer mt-3"><input type="checkbox" name="all" checked> <b>${_('All my courses')}</b> <span class="text-gray-400">(${_('including future ones')})</span></label>
         <div class="cal-fc cal-scroll pl-5" style="max-height:11rem">${opts.courses.map((c) => `<label class="!flex items-center gap-1 cursor-pointer !my-0.5"><input type="checkbox" value="${c.id}" checked> ${esc(c.name)}</label>`).join('')}</div>
-        <label>Abo-Link</label>
-        <div class="flex gap-1"><input type="text" name="url" readonly class="font-mono !text-xs"><button class="cal-btn" data-copy>Kopieren</button></div>
-        <label>Direkt hinzufügen</label>
+        <label>${_('Subscription link')}</label>
+        <div class="flex gap-1"><input type="text" name="url" readonly class="font-mono !text-xs"><button class="cal-btn" data-copy>${_('Copy')}</button></div>
+        <label>${_('Add directly')}</label>
         <div class="flex gap-1 flex-wrap">
-          <a class="cal-btn" target="_blank" rel="noopener" data-app="google">Google Kalender</a>
+          <a class="cal-btn" target="_blank" rel="noopener" data-app="google">${_('Google Calendar')}</a>
           <a class="cal-btn" target="_blank" rel="noopener" data-app="o365">Outlook (Uni/Microsoft 365)</a>
           <a class="cal-btn" target="_blank" rel="noopener" data-app="outlook">Outlook.com</a>
-          <a class="cal-btn" data-app="webcal" title="Öffnet die Standard-Kalender-App (z. B. Apple Kalender, Outlook-Desktop) — nur, wenn das Betriebssystem eine dafür registriert hat">Kalender-App (webcal)</a>
+          <a class="cal-btn" data-app="webcal" title="${_('Opens the default calendar app (e.g. Apple Calendar, Outlook desktop) — only if the operating system has one registered')}">${_('Calendar app (webcal)')}</a>
         </div>
-        <p class="text-xs text-gray-400 mt-1">Andere Apps (z. B. Thunderbird, Android): Link kopieren und dort als Internet-/Netzwerk-Kalender abonnieren.</p>
+        <p class="text-xs text-gray-400 mt-1">${_('Other apps (e.g. Thunderbird, Android): copy the link and subscribe to it there as an internet/network calendar.')}</p>
         <div class="flex items-center justify-between gap-2 mt-4 flex-wrap">
-          <button class="text-xs text-red-600 hover:underline" data-regen title="Alle bisherigen Abo-Links werden ungültig">Neuen Link erzeugen</button>
+          <button class="text-xs text-red-600 hover:underline" data-regen title="${_('All previous subscription links become invalid')}">${_('Generate new link')}</button>
           <span class="flex gap-2">
-            <button class="px-3 py-1.5 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700" data-x>Fertig</button>
+            <button class="px-3 py-1.5 text-sm text-white bg-blue-600 rounded-md hover:bg-blue-700" data-x>${_('Done')}</button>
           </span>
         </div>`);
       const all = m.querySelector('[name=all]');
@@ -650,12 +648,12 @@
       m.querySelector('[data-x]').onclick = () => m.remove();
       m.querySelector('[data-copy]').onclick = async () => {
         const inp = m.querySelector('[name=url]');
-        try { await navigator.clipboard.writeText(inp.value); toast('Link kopiert.', 'success'); }
+        try { await navigator.clipboard.writeText(inp.value); toast(_('Link copied.'), 'success'); }
         catch { inp.select(); document.execCommand('copy'); }
       };
       m.querySelector('[data-regen]').onclick = async () => {
-        if (!confirm('Neuen Link erzeugen? Alle bisherigen Abo-Links funktionieren dann nicht mehr.')) return;
-        try { token = (await api('/api/calendar/feed-token', { method: 'POST' })).token; upd(); toast('Neuer Link erzeugt.', 'success'); }
+        if (!confirm(_('Generate a new link? All previous subscription links will then stop working.'))) return;
+        try { token = (await api('/api/calendar/feed-token', { method: 'POST' })).token; upd(); toast(_('New link generated.'), 'success'); }
         catch (err) { toast(err.message, 'error'); }
       };
     }

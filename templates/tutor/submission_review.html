@@ -19,7 +19,7 @@
                   text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-colors mr-2" style="height:stretch">
           {{ chevron('left') }}
           <div class="flex flex-col items-start">
-            <span class="text-xs text-gray-500">Vorherige Aufgabe</span>
+            <span class="text-xs text-gray-500">{{ _("Previous task") }}</span>
             <span class="tex-title text-sm font-medium">{{ prev_task.title }}</span>
           </div>
         </a>
@@ -32,7 +32,7 @@
            class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-300
                   text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-colors ml-auto" style="height:stretch">
           <div class="flex flex-col items-end text-right">
-            <span class="text-xs text-gray-500">Nächste Aufgabe</span>
+            <span class="text-xs text-gray-500">{{ _("Next task") }}</span>
             <span class="tex-title text-sm font-medium">{{ next_task.title }}</span>
           </div>
           {{ chevron('right') }}
@@ -46,7 +46,7 @@
 
     <div class="flex gap-2 mt-3">
       <span class="badge text-gray-600">
-        Max. {{ max_points }} Punkte
+        {{ _("Max. {n} points", n=max_points) }}
       </span>
       <span class="px-2 py-0.5 rounded text-xs font-medium
         {% if task_type == 'workspace' %}bg-indigo-100 text-indigo-700
@@ -56,14 +56,14 @@
         {% elif task_type == 'applet' %}bg-cyan-100 text-cyan-700
         {% else %}bg-gray-100 text-gray-600
         {% endif %}" style="align-content: center;">
-        {{ '💻 Workspace' if task_type == 'workspace' else '🎯 Multiple Choice' if task_type == 'mc' else '📤 Upload' if task_type == 'upload' else '🔗 Extern' if task_type == 'extern' else '🎮 Applet' if task_type == 'applet' else '📄 Text' }}
+        {{ '💻 Workspace' if task_type == 'workspace' else '🎯 Multiple Choice' if task_type == 'mc' else '📤 Upload' if task_type == 'upload' else '🔗 ' ~ _('External') if task_type == 'extern' else '🎮 Applet' if task_type == 'applet' else '📄 Text' }}
       </span>
       <a href="{% if task_type == 'mc' %}/courses/{{ course_id }}/live/mc?task_id={{ task_id }}{% else %}/courses/{{ course_id }}/live?filter_text={{ task_title | urlencode }}{% endif %}"
          target="_blank" rel="noopener"
-         title="{% if task_type == 'mc' %}Anonymisiertes MC-Live-Dashboard: Antwortverteilung dieser Aufgabe in Echtzeit (nur PROF/Tutor){% else %}Anonymisiertes Live-Dashboard: Kurs-Stats, vorfiltert auf diese Aufgabe (nur PROF/Tutor){% endif %}"
+         title="{% if task_type == 'mc' %}{{ _('Anonymized MC live dashboard: answer distribution of this task in real time (lecturer/tutor only)') }}{% else %}{{ _('Anonymized live dashboard: course stats, pre-filtered to this task (lecturer/tutor only)') }}{% endif %}"
          class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium
                 bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition">
-        <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> Live-Dashboard
+        <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> {{ _("Live dashboard") }}
       </a>
     </div>
   </div>
@@ -76,7 +76,7 @@
 
       <!-- Aufgabenstellung -->
       <div class="card">
-        <h2 class="text-lg font-semibold text-gray-800 mb-3">Aufgabenstellung</h2>
+        <h2 class="text-lg font-semibold text-gray-800 mb-3">{{ _("Task description") }}</h2>
         <div id="task-description" class="markdown-preview-area"></div>
       </div>
 
@@ -84,7 +84,7 @@
       <div id="model-solution-card" class="card hidden">
         <details id="model-solution-details" open>
           <summary class="flex items-center gap-3 cursor-pointer select-none list-none text-sm font-semibold text-purple-700 hover:text-purple-900 [&::-webkit-details-marker]:hidden">
-            <span>🔑 Musterlösung</span>
+            <span>🔑 {{ _("Sample solution") }}</span>
             <svg class="ms-chevron ml-auto h-5 w-5 text-gray-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </summary>
           <div id="model-solution" class="markdown-preview-area mt-3"></div>
@@ -96,30 +96,30 @@
     <!-- Ziehbarer Trenner (Aufgabenstellung ↔ Einreichungen; nur lg+;
          Doppelklick = Standardbreite) -->
     <div id="solve-split-handle" role="separator"
-         title="Ziehen: Spaltenbreiten verstellen · Doppelklick: Standardbreite"></div>
+         title="{{ _('Drag: adjust column widths · double-click: default width') }}"></div>
 
     <!-- ─── RIGHT: Student Submissions + Evaluations ───────── -->
     <div class="flex-1 min-w-0 space-y-4" id="right-col">
 
         <div class="card">
-          <h2 class="text-lg font-semibold text-gray-800 mb-1">Einreichungen</h2>
+          <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ _("Submissions") }}</h2>
         </div>
 
         <!-- Student Navigation -->
         <div class="card mb-6">
           <div class="flex items-end justify-start gap-3 flex-wrap">
             <div class="min-w-[180px]" style="max-width: calc(100% - 105px)">
-              <label class="block text-xs font-medium text-gray-500 mb-1">Student</label>
+              <label class="block text-xs font-medium text-gray-500 mb-1">{{ _("Student") }}</label>
               <select id="student-select" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500" style="background:transparent">
-                <option value="">— Lade Studenten... —</option>
+                <option value="">— {{ _("Loading students...") }} —</option>
               </select>
             </div>
             <div class="flex gap-2 flex-shrink-0">
-              <button id="prev-student-btn" disabled aria-label="Vorheriger Student"
+              <button id="prev-student-btn" disabled aria-label="{{ _('Previous student') }}"
                       class="px-2 py-2 rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:border-gray-400 transition disabled:opacity-40 disabled:cursor-not-allowed">
                 {{ chevron('left') }}
               </button>
-              <button id="next-student-btn" disabled aria-label="Nächster Student"
+              <button id="next-student-btn" disabled aria-label="{{ _('Next student') }}"
                       class="px-2 py-2 rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:border-gray-400 transition disabled:opacity-40 disabled:cursor-not-allowed">
                 {{ chevron('right') }}
               </button>
@@ -135,7 +135,7 @@
           <!-- Punkte -->
           <div id="points-progress">
             <div class="flex justify-between mb-1">
-              <span class="text-gray-600">Punkte</span>
+              <span class="text-gray-600">{{ _("Points") }}</span>
               <span id="points-text" class="font-semibold {% if latest_points >= max_points * 0.8 %}text-green-600{% elif latest_points >= max_points * 0.5 %}text-yellow-600{% else %}text-red-600{% endif %}">
                 {{ latest_points }} / {{ max_points }}
               </span>
@@ -149,7 +149,7 @@
           <!-- Versuche -->
           <div id="attempts-progress">
             <div class="flex justify-between mb-1">
-              <span class="text-gray-600">Versuche</span>
+              <span class="text-gray-600">{{ _("Attempts") }}</span>
               <span id="attempts-text">{{ total_attempts }}</span>
             </div>
           </div>
@@ -161,7 +161,7 @@
       {% if hints_enabled %}
       <div class="card mb-6 bg-red-50 border-blue-200 p-5 rounded-2xl">
         <div class="flex items-center justify-between cursor-pointer pt-2 pb-2" onclick="toggleHintSection()">
-          <h2 class="text-lg font-semibold text-gray-800">💡 Hinweise</h2>
+          <h2 class="text-lg font-semibold text-gray-800">💡 {{ _("Hints") }}</h2>
           <svg id="hint-chevron" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
         </div>
         <div id="hint-body" class="hidden">
@@ -169,7 +169,7 @@
             <!-- Hints werden per JS geladen -->
           </div>
           {% if not hints %}
-          <p class="text-sm text-gray-500 pt-2">Keine Hinweise abgerufen.</p>
+          <p class="text-sm text-gray-500 pt-2">{{ _("No hints requested.") }}</p>
           {% endif %}
         </div>
       </div>
@@ -361,11 +361,11 @@
 
   function appliedSortLabel() {
     if (!reviewState.sortKey) return '';
-    var dir = reviewState.sortDir === 'desc' ? 'absteigend' : 'aufsteigend';
-    if (reviewState.sortKey === 'name') return 'Name ' + dir;
-    if (reviewState.sortKey === 'username') return 'Matr.-Nr. ' + dir;
-    if (reviewState.sortKey === 'annotation') return 'Gruppe ' + dir;
-    if (reviewState.sortKey === 'task-' + taskId) return 'Punkten ' + dir;
+    var desc = reviewState.sortDir === 'desc';
+    if (reviewState.sortKey === 'name') return desc ? _('name descending') : _('name ascending');
+    if (reviewState.sortKey === 'username') return desc ? _('student ID descending') : _('student ID ascending');
+    if (reviewState.sortKey === 'annotation') return desc ? _('group descending') : _('group ascending');
+    if (reviewState.sortKey === 'task-' + taskId) return desc ? _('points descending') : _('points ascending');
     return '';
   }
 
@@ -373,18 +373,18 @@
     var note = document.getElementById('review-filter-note');
     if (!note) return;
     var parts = [];
-    if (reviewState.annotationFilter) parts.push('Gruppe \u201E' + reviewState.annotationFilter + '\u201C');
+    if (reviewState.annotationFilter) parts.push(_('group “{name}”', { name: reviewState.annotationFilter }));
     var sortLabel = appliedSortLabel();
-    if (sortLabel) parts.push('sortiert nach ' + sortLabel);
-    if (reviewState.filterText) parts.push('Aufgabensuche \u201E' + reviewState.filterText + '\u201C (Aufgaben-Navigation)');
-    if (reviewState.typeFilter) parts.push('Typ \u201E' + reviewState.typeFilter + '\u201C (Aufgaben-Navigation)');
+    if (sortLabel) parts.push(_('sorted by {label}', { label: sortLabel }));
+    if (reviewState.filterText) parts.push(_('task search “{q}” (task navigation)', { q: reviewState.filterText }));
+    if (reviewState.typeFilter) parts.push(_('type “{type}” (task navigation)', { type: reviewState.typeFilter }));
     if (!parts.length) {
       note.classList.add('hidden');
       return;
     }
-    note.innerHTML = '🔍 Aus der Übersicht übernommen: ' + parts.join(' · ') +
+    note.innerHTML = '🔍 ' + _('Taken over from the overview: {list}', { list: parts.join(' · ') }) +
       ' — <a href="/courses/' + courseId + '/tasks/' + taskId + '/students/' + studentId + '/review"' +
-      ' class="text-blue-600 hover:underline">✕ zurücksetzen</a>';
+      ' class="text-blue-600 hover:underline">✕ ' + _('reset') + '</a>';
     note.classList.remove('hidden');
   }
 
@@ -401,7 +401,7 @@
 
     // Kein persistiertes Ergebnis (z. B. alte Einreichung) → Fallback
     if (!res || !Array.isArray(res.questions)) {
-      renderMarkdown(sub.solution || '(kein Ergebnis vorhanden)', container);
+      renderMarkdown(sub.solution || '(' + _('no result available') + ')', container);
       return;
     }
 
@@ -418,20 +418,20 @@
       tn: 'text-gray-400',
     };
     var statusTitle = {
-      tp: 'Richtig beantwortet',
-      fp: 'Falsche Antwort (fälschlich ausgewählt)',
-      fn: 'Richtige Antwort, aber nicht ausgewählt',
-      tn: 'Falsche Antwort (nicht ausgewählt)',
+      tp: _('Answered correctly'),
+      fp: _('Wrong answer (wrongly selected)'),
+      fn: _('Correct answer, but not selected'),
+      tn: _('Wrong answer (not selected)'),
     };
     var html = '';
     res.questions.forEach(function (q) {
       var earned = q.correct ? '+' + q.points + ' P'
-        : (q.earned < 0 ? q.earned + ' P (Abzug)' : '+0 P');
+        : (q.earned < 0 ? _('{n} P (deduction)', { n: q.earned }) : '+0 P');
       html += '<div class="border rounded-lg p-3 mb-2 ' + (q.correct ? 'border-green-500 bg-green-50/50' : 'border-red-400 bg-red-50/50') + '">'
         + '<div class="flex items-center justify-between mb-2">'
         + '<span class="text-sm font-semibold ' + (q.correct ? 'text-green-800' : 'text-red-800') + '">'
-        + (q.correct ? '✅' : '❌') + ' Frage ' + (q.index + 1) + (q.multi_select ? ' (Mehrfachauswahl)' : '') + '</span>'
-        + '<span class="text-xs font-medium ' + (q.correct ? 'text-green-700' : 'text-red-700') + '">' + earned + ' von ' + q.points + ' P</span>'
+        + (q.correct ? '✅' : '❌') + ' ' + _('Question {n}', { n: q.index + 1 }) + (q.multi_select ? ' (' + _('multiple choice') + ')' : '') + '</span>'
+        + '<span class="text-xs font-medium ' + (q.correct ? 'text-green-700' : 'text-red-700') + '">' + _('{earned} of {max} P', { earned: earned, max: q.points }) + '</span>'
         + '</div><div class="space-y-1.5">';
       (q.options || []).forEach(function (o) {
         var oMd = encodeURIComponent(JSON.stringify(o.text || ''));
@@ -441,7 +441,7 @@
         // tn (falsche Option korrekt nicht gewählt): dort nur explizites
         // Feedback, sonst gar keine Feedback-Zeile.
         var fbText = o.feedback
-          || (o.status === 'tn' ? '' : (o.correct ? 'Richtig' : 'Falsch'));
+          || (o.status === 'tn' ? '' : (o.correct ? _('Correct') : _('Wrong')));
         var showFb = q.multi_select ? !!fbText : !!o.selected;
         var fb = encodeURIComponent(JSON.stringify(fbText));
         html += '<div class="flex items-start gap-2 rounded-lg border p-2 ' + (statusCls[o.status] || statusCls.tn) + '" title="' + (statusTitle[o.status] || '') + '">'
@@ -473,7 +473,7 @@
       var res = await fetch(url, { credentials: 'same-origin' });
       if (!res.ok) {
         var data = await res.json();
-        showToast(data.detail || 'Fehler beim Laden der Studenten.', 'error');
+        showToast(data.detail || _('Error while loading the students.'), 'error');
         return;
       }
       var data = await res.json();
@@ -490,7 +490,7 @@
         if (s.has_submissions) {
           displayText += ' · ' + s.latest_points + 'P' + overrideBadge;
         } else {
-          displayText += ' · keine Einreichung';
+          displayText += ' · ' + _('no submission');
         }
         opt.textContent = displayText;
         if (s.id == studentId) {
@@ -517,7 +517,7 @@
       });
 
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -548,13 +548,13 @@
       var res = await fetch(url, { credentials: 'same-origin' });
       if (!res.ok) {
         var data = await res.json();
-        showToast(data.detail || 'Fehler beim Laden.', 'error');
+        showToast(data.detail || _('Error while loading.'), 'error');
         return;
       }
       var data = await res.json();
       render(data);
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -577,7 +577,7 @@
       modelFileDiv.innerHTML =
         '<a href="/api/tasks/' + data.task.id + '/upload/solution"' +
         '   class="text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-2.5 py-1 rounded-lg text-xs transition inline-flex items-center gap-1">' +
-        '⬇️ Musterlösungs-Datei</a>' +
+        '⬇️ ' + _('Sample solution file') + '</a>' +
         '<span class="text-xs text-gray-400 truncate max-w-[220px]">' + escapeHtml(data.task.upload_solution_file || '') + '</span>';
       modelCard.appendChild(modelFileDiv);
     }
@@ -609,9 +609,9 @@
         overridden: 'bg-green-100 text-green-800',
       };
       var statusLabels = {
-        pending: 'Ausstehend',
-        graded: 'Bewertet (LLM)',
-        overridden: 'Von Tutor bewertet',
+        pending: _('Pending'),
+        graded: _('Graded (LLM)'),
+        overridden: _('Graded by tutor'),
       };
       var statusClass = statusColors[sub.status] || 'bg-gray-100 text-gray-800';
       var statusLabel = statusLabels[sub.status] || sub.status;
@@ -621,7 +621,7 @@
 
       // Header
       card.innerHTML = '<div class="flex items-center justify-between mb-4">' +
-        '<h3 class="text-lg font-semibold text-gray-800">Versuch #' + sub.attempt_number + '</h3>' +
+        '<h3 class="text-lg font-semibold text-gray-800">' + _('Attempt #{n}', { n: sub.attempt_number }) + '</h3>' +
         '<div class="flex items-center gap-3">' +
           '<span class="text-sm text-gray-500">' + formatDate(sub.submitted_at) + '</span>' +
           '<span class="badge ' + statusClass + '">' + statusLabel + '</span>' +
@@ -637,7 +637,7 @@
         var s = Math.floor(sub.solve_time_seconds % 60);
         timeHtml = ' <span class="text-xs font-mono text-blue-600 ml-auto tabular-nums">🕐 ' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '</span>';
       }
-      solSection.innerHTML = '<h4 class="text-sm font-semibold text-gray-600 mb-2 flex items-baseline gap-2">' + (isExtern ? 'Externe Abgabe' : 'Lösung des Students') + timeHtml + '</h4>';
+      solSection.innerHTML = '<h4 class="text-sm font-semibold text-gray-600 mb-2 flex items-baseline gap-2">' + (isExtern ? _('External submission') : _("Student's solution")) + timeHtml + '</h4>';
 
       var isEmptySub = !sub.solution && !sub.upload_file && !sub.workspace_snapshot && !sub.mc_result;
 
@@ -648,13 +648,13 @@
           var fragWrap = document.createElement('div');
           fragWrap.className = 'p-4 text-sm text-gray-400 italic';
           fragWrap.dataset.wsFragUrl = '/api/review/tasks/' + taskId + '/submissions/' + sub.id + '/workspace/ide?inst=tut' + sub.id;
-          fragWrap.textContent = 'Review-IDE wird geladen …';
+          fragWrap.textContent = _('Loading review IDE …');
           solSection.appendChild(fragWrap);
           if (window.loadWsFrag) loadWsFrag(fragWrap);
         } else {
           var noSnap = document.createElement('p');
           noSnap.className = 'text-gray-400 text-sm italic';
-          noSnap.textContent = 'Kein Snapshot erhalten.';
+          noSnap.textContent = _('No snapshot received.');
           solSection.appendChild(noSnap);
         }
       } else if (isMc) {
@@ -668,8 +668,8 @@
         // Upload: eingereichte Datei (read-only Ansicht; Zip → Baum)
         var upBox = document.createElement('div');
         upBox.className = 'text-sm bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg p-3 mb-3';
-        upBox.innerHTML = '📤 Eingereichte Datei: ' + escapeHtml(sub.upload_file || 'unbekannt') +
-          '<span class="block text-xs text-indigo-500 mt-0.5">Read-only — Stand zum Einreichzeitpunkt</span>';
+        upBox.innerHTML = '📤 ' + _('Submitted file: {name}', { name: escapeHtml(sub.upload_file || _('unknown')) }) +
+          '<span class="block text-xs text-indigo-500 mt-0.5">' + _('Read-only — state at submission time') + '</span>';
         solSection.appendChild(upBox);
 
         if (sub.upload_file) {
@@ -678,17 +678,17 @@
           upWrap.innerHTML =
             '<div class="flex flex-col h-[220px] sm:h-auto sm:w-56 shrink-0 border-b sm:border-b-0 sm:border-r border-gray-200 bg-gray-50">' +
             '<div class="flex items-center gap-1 p-1.5 border-b border-gray-200 bg-gray-100">' +
-            '<span class="text-[11px] text-gray-500 truncate flex-1">Dateien zum Einreichzeitpunkt</span>' +
-            '<button type="button" id="ws-files-fullscreen-btn" title="Vollbild" class="ws-tree-btn">⛶</button>' +
+            '<span class="text-[11px] text-gray-500 truncate flex-1">' + _('Files at submission time') + '</span>' +
+            '<button type="button" id="ws-files-fullscreen-btn" title="' + _('Full screen') + '" class="ws-tree-btn">⛶</button>' +
             '</div>' +
             '<div id="ws-sub-' + sub.id + '-tree" class="flex-1 min-h-0 overflow-y-auto p-1 text-sm">' +
-            '<div class="text-gray-400 text-xs p-1">Dateien werden geladen …</div>' +
+            '<div class="text-gray-400 text-xs p-1">' + _('Loading files …') + '</div>' +
             '</div>' +
             '</div>' +
-            '<div id="ws-split-handle" class="ws-split-handle" role="separator" title="Ziehen: Baum/Editor vergrößern · Doppelklick: Standardgröße"></div>' +
+            '<div id="ws-split-handle" class="ws-split-handle" role="separator" title="' + _('Drag: resize tree/editor · double-click: default size') + '"></div>' +
             '<div class="flex-1 min-h-0">' +
             '<div class="ws-editor w-full h-full min-h-0">' +
-            '<textarea id="ws-sub-' + sub.id + '-editor" class="w-full h-full font-mono text-sm" spellcheck="false" placeholder="Datei links auswählen, um sie anzusehen …"></textarea>' +
+            '<textarea id="ws-sub-' + sub.id + '-editor" class="w-full h-full font-mono text-sm" spellcheck="false" placeholder="' + _('Select a file on the left to view it …') + '"></textarea>' +
             '<div id="ws-sub-' + sub.id + '-media" class="hidden h-full"></div>' +
             '</div>' +
             '</div>' +
@@ -701,14 +701,14 @@
               mediaEl: upWrap.querySelector('#ws-sub-' + sub.id + '-media'),
               apiBase: '/api/submissions/' + sub.id + '/upload',
               readOnlyCheck: function () { return true; },
-              emptyMsg: '(keine Dateien in dieser Abgabe)',
+              emptyMsg: '(' + _('no files in this submission') + ')',
             });
             upUi.refresh();
           }
         } else {
           var noFile = document.createElement('p');
           noFile.className = 'text-gray-400 text-sm italic';
-          noFile.textContent = 'Keine Datei erhalten.';
+          noFile.textContent = _('No file received.');
           solSection.appendChild(noFile);
         }
       } else if (isApplet && sub.applet_result) {
@@ -716,8 +716,8 @@
         var res = sub.applet_result;
         var apBox = document.createElement('div');
         apBox.className = 'text-sm bg-cyan-50 border border-cyan-200 text-cyan-800 rounded-lg p-3 mb-2';
-        apBox.innerHTML = '🎮 Vom Applet bewertet: <span class="font-semibold">' + res.points + ' / ' + data.task.max_points + ' Punkte</span>' +
-          '<span class="block text-xs text-cyan-600 mt-0.5">Bewertung im Browser des Students — nicht fälschungssicher</span>';
+        apBox.innerHTML = '🎮 ' + _('Graded by the applet:') + ' <span class="font-semibold">' + _('{n} / {max} points', { n: res.points, max: data.task.max_points }) + '</span>' +
+          '<span class="block text-xs text-cyan-600 mt-0.5">' + _("Graded in the student's browser — not tamper-proof") + '</span>';
         solSection.appendChild(apBox);
         var apFrame = document.createElement('div');
         if (data.task.applet_src && window.AppletTask) {
@@ -728,14 +728,14 @@
         // Externe Bewertung: keine Einreichung (z. B. Vortrag, Notenübertragung)
         var extBox = document.createElement('div');
         extBox.className = 'text-sm bg-rose-50 border border-rose-200 text-rose-800 rounded-lg p-3 mb-3';
-        extBox.innerHTML = '🔗 Externe Aufgabe — keine Einreichung' +
-          '<span class="block text-xs text-rose-600 mt-0.5">Bewertung erfolgt extern (z. B. Vortrag, Notenübertragung) — Punkte &amp; Feedback vom Tutor/Prof</span>';
+        extBox.innerHTML = '🔗 ' + _('External task — no submission') +
+          '<span class="block text-xs text-rose-600 mt-0.5">' + _('Grading is done externally (e.g. talk, grade transfer) — points & feedback from the tutor/lecturer') + '</span>';
         solSection.appendChild(extBox);
       } else if (isEmptySub) {
         // Manuell bewertete leere Submission (keine Einreichung vorhanden)
         var emptyBox = document.createElement('div');
         emptyBox.className = 'text-sm bg-gray-50 border border-gray-200 text-gray-600 rounded-lg p-3 mb-3';
-        emptyBox.innerHTML = '📝 Keine Einreichung vorhanden — diese Bewertung wurde manuell vom Tutor/Prof vergeben.';
+        emptyBox.innerHTML = '📝 ' + _('No submission available — this grade was assigned manually by the tutor/lecturer.');
         solSection.appendChild(emptyBox);
       } else {
         // Preview (Default) ↔ Raw-Text (zum Herauskopieren, z. B. LaTeX)
@@ -753,7 +753,7 @@
         rawBtn.type = 'button';
         rawBtn.className = 'absolute top-2 right-2 z-10 text-xs px-2 py-0.5 rounded border border-gray-300 bg-white/90 text-gray-600 hover:bg-gray-100';
         rawBtn.textContent = 'Raw';
-        rawBtn.title = 'Zwischen gerenderter Vorschau und Rohtext umschalten';
+        rawBtn.title = _('Toggle between rendered preview and raw text');
         rawBtn.addEventListener('click', function() {
           var showRaw = solRaw.classList.toggle('hidden') === false;
           solContainer.classList.toggle('hidden', showRaw);
@@ -783,16 +783,16 @@
         var dlSection = document.createElement('div');
         dlSection.className = 'mb-4';
         dlSection.innerHTML = '<div class="flex items-center gap-3">' +
-          '<span class="text-xs text-gray-500">📦 Download (diese Einreichung):</span>' +
+          '<span class="text-xs text-gray-500">📦 ' + _('Download (this submission):') + '</span>' +
           '<a href="/api/tasks/' + data.task.id + '/submissions/' + sub.id + '/package"' +
           '  class="text-indigo-700 hover:text-indigo-900 border border-indigo-300 hover:border-indigo-500 px-3 py-1.5 rounded-lg transition text-sm"' +
-          '  title="Vollpaket: Student-Dateien + .solution/ + .tests/ + docker-compose (workspace + verify) — lokal lauffähig">' +
-          '  ⬇️ Lösung + Umgebung (Tutor)' +
+          '  title="' + _('Full package: student files + .solution/ + .tests/ + docker-compose (workspace + verify) — runs locally') + '">' +
+          '  ⬇️ ' + _('Solution + environment (tutor)') +
           '</a>' +
           '<a href="/api/tasks/' + data.task.id + '/submissions/' + sub.id + '/package?role=student"' +
           '  class="text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-1.5 rounded-lg transition text-sm"' +
-          '  title="Studenten-Version: ohne Musterlösung, private Tests und verify-Befehl">' +
-          '  ⬇️ Studenten-Version' +
+          '  title="' + _('Student version: without sample solution, private tests and verify command') + '">' +
+          '  ⬇️ ' + _('Student version') +
           '</a>' +
           '</div>';
         card.appendChild(dlSection);
@@ -803,10 +803,10 @@
         var upDl = document.createElement('div');
         upDl.className = 'mb-4';
         upDl.innerHTML = '<div class="flex items-center gap-3">' +
-          '<span class="text-xs text-gray-500">⬇️ Download (diese Einreichung):</span>' +
+          '<span class="text-xs text-gray-500">⬇️ ' + _('Download (this submission):') + '</span>' +
           '<a href="/api/tasks/' + data.task.id + '/submissions/' + sub.id + '/upload/download"' +
           '  class="text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-1.5 rounded-lg transition text-sm"' +
-          '  title="Originaldatei wie eingereicht">' +
+          '  title="' + _('Original file as submitted') + '">' +
           '  ⬇️ ' + escapeHtml(sub.upload_file) +
           '</a>' +
           '</div>';
@@ -828,11 +828,11 @@
       fbSection.className = 'space-y-3';
 
       if (llmFeedbacks.length === 0 && !humanFeedback) {
-        fbSection.innerHTML = '<p class="text-gray-400 text-sm italic">Noch kein Feedback.</p>' +
+        fbSection.innerHTML = '<p class="text-gray-400 text-sm italic">' + _('No feedback yet.') + '</p>' +
           '<div class="flex justify-end mt-2">' +
             '<button onclick="openEditPanel(' + sub.id + ', 0, \'\')"' +
             '        class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700 transition">' +
-            '  ✏️ Korrektur bearbeiten' +
+            '  ✏️ ' + _('Edit correction') +
             '</button>' +
           '</div>';
       } else {
@@ -843,7 +843,7 @@
 
           fbBox.innerHTML =
             '<div class="flex items-center justify-between mb-2">' +
-              '<h5 class="text-sm font-semibold text-purple-700">🤖 LLM-Bewertung</h5>' +
+              '<h5 class="text-sm font-semibold text-purple-700">🤖 ' + _('LLM grading') + '</h5>' +
               '<div class="flex items-center gap-2">' +
                 '<span class="text-sm font-mono font-bold">' + fb.points_earned + ' / ' + data.task.max_points + ' P</span>' +
                 '<span class="text-xs text-gray-400">' + fb.giver + ' · ' + formatDate(fb.created_at) + '</span>' +
@@ -860,11 +860,11 @@
           actionsDiv.innerHTML =
             '<button onclick="approveLlm(' + sub.id + ', ' + fb.points_earned + ', \'' + escapeForAttr(fb.comment) + '\')"' +
             '      class="text-sm bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 transition">' +
-            '  ✓ LLM-Bewertung übernehmen' +
+            '  ✓ ' + _('Adopt LLM grading') +
             '</button>' +
             '<button onclick="openEditPanel(' + sub.id + ', ' + fb.points_earned + ', \'' + escapeForAttr(fb.comment) + '\')"' +
             '      class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700 transition">' +
-            '  ✏️ Korrektur bearbeiten' +
+            '  ✏️ ' + _('Edit correction') +
             '</button>';
           fbBox.appendChild(actionsDiv);
 
@@ -878,7 +878,7 @@
 
           hBox.innerHTML =
             '<div class="flex items-center justify-between mb-2">' +
-              '<h5 class="text-sm font-semibold text-blue-700">👤 Tutor-Bewertung (aktiv)</h5>' +
+              '<h5 class="text-sm font-semibold text-blue-700">👤 ' + _('Tutor grading (active)') + '</h5>' +
               '<div class="flex items-center gap-2">' +
                 '<span class="text-sm font-mono font-bold">' + humanFeedback.points_earned + ' / ' + data.task.max_points + ' P</span>' +
                 '<span class="text-xs text-gray-400">' + humanFeedback.giver + ' · ' + formatDate(humanFeedback.created_at) + '</span>' +
@@ -895,7 +895,7 @@
           hActions.innerHTML =
             '<button onclick="openEditPanel(' + sub.id + ', ' + humanFeedback.points_earned + ', \'' + escapeForAttr(humanFeedback.comment) + '\')"' +
             '      class="text-sm bg-blue-600 text-white px-3 py-1.5 rounded hover:bg-blue-700 transition">' +
-            '  ✏️ Korrektur bearbeiten' +
+            '  ✏️ ' + _('Edit correction') +
             '</button>';
           hBox.appendChild(hActions);
           fbSection.appendChild(hBox);
@@ -910,19 +910,19 @@
       editPanel.className = 'hidden mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl shadow-sm';
       var defaultPoints = humanFeedback ? humanFeedback.points_earned : (llmFeedbacks.length ? llmFeedbacks[llmFeedbacks.length - 1].points_earned : 0);
       var defaultComment = humanFeedback ? escapeHtml(humanFeedback.comment) : '';
-      var editLabel = humanFeedback ? 'Korrektur bearbeiten' : 'Korrektur anlegen';
-      var editBtnLabel = humanFeedback ? '💾 Aktualisieren & speichern' : '💾 Speichern';
+      var editLabel = humanFeedback ? _('Edit correction') : _('Create correction');
+      var editBtnLabel = '💾 ' + (humanFeedback ? _('Update & save') : _('Save'));
 
       editPanel.innerHTML =
         '<h5 class="text-sm font-bold text-blue-800 mb-3">' + editLabel + '</h5>' +
         '<div class="space-y-3">' +
           '<div>' +
-            '<label class="block text-xs font-medium text-gray-600 mb-1">Punkte (0 — ' + data.task.max_points + ')</label>' +
+            '<label class="block text-xs font-medium text-gray-600 mb-1">' + _('Points (0 — {max})', { max: data.task.max_points }) + '</label>' +
             '<input type="number" id="edit-points-' + sub.id + '" min="0" max="' + data.task.max_points + '" step="0.5"' +
                    ' value="' + defaultPoints + '" class="w-32 border border-gray-300 rounded-lg px-3 py-2 text-sm">' +
           '</div>' +
           '<div>' +
-            '<label class="block text-xs font-medium text-gray-600 mb-1">Feedback-Text (Markdown + LaTeX)</label>' +
+            '<label class="block text-xs font-medium text-gray-600 mb-1">' + _('Feedback text (Markdown + LaTeX)') + '</label>' +
             '<textarea id="edit-comment-' + sub.id + '" rows="4" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-y">' + defaultComment + '</textarea>' +
           '</div>' +
           '<div class="flex items-center gap-2 pt-1">' +
@@ -930,7 +930,7 @@
             '      class="text-sm bg-green-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-700 transition shadow-sm">' +
               editBtnLabel +
             '</button>' +
-            '<button onclick="closeEditPanel(' + sub.id + ')" class="text-sm text-gray-500 hover:text-gray-700 px-3 py-2 font-medium transition">Abbrechen</button>' +
+            '<button onclick="closeEditPanel(' + sub.id + ')" class="text-sm text-gray-500 hover:text-gray-700 px-3 py-2 font-medium transition">' + _('Cancel') + '</button>' +
           '</div>' +
         '</div>';
       card.appendChild(editPanel);
@@ -1011,7 +1011,7 @@
   }
 
   async function approveLlm(subId, points, comment) {
-    if (!confirm('LLM-Bewertung (' + points + ' Punkte) als Tutor-Bewertung übernehmen?')) return;
+    if (!confirm(_('Adopt LLM grading ({n} points) as tutor grading?', { n: points }))) return;
 
     try {
       var url = '/api/tasks/' + taskId + '/submissions/' + subId + '/feedback';
@@ -1024,17 +1024,17 @@
 
       var data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Übernehmen.', 'error');
+        showToast(data.detail || _('Error while adopting.'), 'error');
         return;
       }
 
       // Update score from server response
       updateScoreFromServer(data.latest_points, data.max_points);
 
-      showToast('LLM-Bewertung wurde übernommen.', 'success');
+      showToast(_('LLM grading was adopted.'), 'success');
       loadData();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -1044,13 +1044,13 @@
 
     var points = parseFloat(pointsInput.value);
     if (isNaN(points) || points < 0 || points > maxPoints) {
-      showToast('Punkte müssen zwischen 0 und ' + maxPoints + ' liegen.', 'error');
+      showToast(_('Points must be between 0 and {max}.', { max: maxPoints }), 'error');
       return;
     }
 
     var comment = commentInput.value.trim();
     if (!comment) {
-      showToast('Bitte gib einen Feedback-Text ein.', 'error');
+      showToast(_('Please enter a feedback text.'), 'error');
       return;
     }
 
@@ -1065,17 +1065,17 @@
 
       var data = await res.json();
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Speichern.', 'error');
+        showToast(data.detail || _('Error while saving.'), 'error');
         return;
       }
 
       // Update score from server response
       updateScoreFromServer(data.latest_points, data.max_points);
 
-      showToast('Tutor-Bewertung gespeichert.', 'success');
+      showToast(_('Tutor grading saved.'), 'success');
       loadData();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
@@ -1083,30 +1083,28 @@
   function renderManualGradeForm(container, maxPoints, isExtern) {
     var info = isExtern
       ? '<div class="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg p-3 mb-4">' +
-          '🔗 <span class="font-medium">Externe Aufgabe</span> — die Bewertung erfolgt extern ' +
-          '(z. B. Vortrag, Notenübertragung aus anderen Systemen). Lege hier die Bewertung an.' +
+          '🔗 <span class="font-medium">' + _('External task') + '</span> ' + _('— grading is done externally (e.g. talk, grades transferred from other systems). Create the grade here.') +
         '</div>'
       : '<div class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">' +
-          '📝 <span class="font-medium">Keine Einreichung</span> — der Student hat nichts eingereicht. ' +
-          'Du kannst trotzdem manuell Punkte + Feedback vergeben.</div>';
+          '📝 <span class="font-medium">' + _('No submission') + '</span> ' + _('— the student has not submitted anything. You can still assign points + feedback manually.') + '</div>';
     container.innerHTML =
       '<div class="card p-6">' +
         info +
         '<div class="space-y-3">' +
           '<div>' +
-            '<label class="block text-xs font-medium text-gray-600 mb-1">Punkte (0 — ' + maxPoints + ')</label>' +
+            '<label class="block text-xs font-medium text-gray-600 mb-1">' + _('Points (0 — {max})', { max: maxPoints }) + '</label>' +
             '<input type="number" id="manual-points" min="0" max="' + maxPoints + '" step="0.5" value="0"' +
                    ' class="w-32 border border-gray-300 rounded-lg px-3 py-2 text-sm">' +
           '</div>' +
           '<div>' +
-            '<label class="block text-xs font-medium text-gray-600 mb-1">Feedback-Text (Markdown + LaTeX)</label>' +
-            '<textarea id="manual-comment" rows="4" placeholder="z. B. Sehr gute Gruppenlösung, ..."' +
+            '<label class="block text-xs font-medium text-gray-600 mb-1">' + _('Feedback text (Markdown + LaTeX)') + '</label>' +
+            '<textarea id="manual-comment" rows="4" placeholder="' + _('e.g. Very good group solution, ...') + '"' +
                     ' class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-y"></textarea>' +
           '</div>' +
           '<div class="flex items-center gap-2 pt-1">' +
             '<button id="manual-submit-btn"' +
                     ' class="text-sm bg-green-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-700 transition shadow-sm">' +
-              (isExtern ? '🔗 Bewertung anlegen' : '📝 Bewertung anlegen') +
+              (isExtern ? '🔗 ' : '📝 ') + _('Create grade') +
             '</button>' +
           '</div>' +
         '</div>' +
@@ -1120,11 +1118,11 @@
     var points = parseFloat(document.getElementById('manual-points').value || '0');
     var comment = document.getElementById('manual-comment').value.trim();
     if (!comment) {
-      showToast('Bitte gib einen Feedback-Text ein.', 'error');
+      showToast(_('Please enter a feedback text.'), 'error');
       return;
     }
     if (isNaN(points) || points < 0 || points > maxPoints) {
-      showToast('Punkte müssen zwischen 0 und ' + maxPoints + ' liegen.', 'error');
+      showToast(_('Points must be between 0 and {max}.', { max: maxPoints }), 'error');
       return;
     }
     var btn = document.getElementById('manual-submit-btn');
@@ -1138,15 +1136,15 @@
       });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Speichern.', 'error');
+        showToast(data.detail || _('Error while saving.'), 'error');
         btn.disabled = false;
         return;
       }
       updateScoreFromServer(data.latest_points, data.max_points);
-      showToast('Bewertung angelegt.', 'success');
+      showToast(_('Grade created.'), 'success');
       loadData();
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
       btn.disabled = false;
     }
   }
@@ -1185,7 +1183,7 @@
   function formatDate(isoStr) {
     if (!isoStr) return '—';
     var d = new Date(isoStr);
-    return d.toLocaleString('de-DE', {
+    return d.toLocaleString(uiLang, {
       day: '2-digit', month: '2-digit', year: 'numeric',
       hour: '2-digit', minute: '2-digit',
     });
@@ -1211,7 +1209,7 @@
       document.body.appendChild(sc);
     } catch (e) {
       console.warn('Review-IDE-Fragment:', e);
-      el.textContent = 'Review-IDE konnte nicht geladen werden.';
+      el.textContent = _('Review IDE could not be loaded.');
     }
   }
 
@@ -1305,7 +1303,7 @@
       timeout: 'bg-red-100 text-red-800',
       killed: 'bg-gray-200 text-gray-700',
     };
-    var labels = { running: 'läuft …', timeout: 'Timeout', killed: 'Fehler' };
+    var labels = { running: _('running …'), timeout: 'Timeout', killed: _('Error') };
     // Kein Badge für "done": es bedeutet nur "der Lauf ist abgeschlossen",
     // nicht "alle Tests bestanden" — dafür steht der Exit-Code.
     if (!styles[status]) return '';
@@ -1325,7 +1323,7 @@
     }
     var runs = data.runs || [];
     if (runs.length === 0) {
-      box.innerHTML = '<div class="text-xs text-gray-400">Noch keine Test-Ergebnisse für diese Einreichung.</div>';
+      box.innerHTML = '<div class="text-xs text-gray-400">' + _('No test results for this submission yet.') + '</div>';
       return;
     }
     box.innerHTML = '';
@@ -1335,7 +1333,7 @@
       var ec = (r.exit_code === null || r.exit_code === undefined) ? '—' : r.exit_code;
       d.innerHTML =
         '<summary class="cursor-pointer px-3 py-2 text-sm flex items-center gap-2 flex-wrap">' +
-          '<span class="font-semibold text-gray-600">🧪 Test-Ergebnisse:</span>' +
+          '<span class="font-semibold text-gray-600">🧪 ' + _('Test results:') + '</span>' +
           wsRunBadge(r.status) +
           '<span class="text-gray-600">' + formatDate(r.started_at) + '</span>' +
           '<span class="text-xs text-gray-400 font-mono">exit ' + ec + '</span>' +

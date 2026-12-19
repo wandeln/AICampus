@@ -17,9 +17,9 @@
   const EYE_PEN = '<g transform="translate(1.5 .5) scale(.8)">' + EYE + '</g><g transform="translate(11 11) scale(.5)" stroke-width="3.4"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></g>';
 
   const LEVELS = [
-    { key: "hidden", icon: SVG(EYE_OFF), color: "#d1d5db", title: "Versteckt", desc: "Nur Tutor/Prof sehen das Deck (auch kein Zugriff per Einladungslink)." },
-    { key: "visible", icon: SVG(EYE), color: "#9ca3af", title: "Sichtbar ohne Notizen", desc: "Alle Kursteilnehmenden und Eingeladenen sehen das Deck, aber keine Notizen." },
-    { key: "notes", icon: SVG(EYE_PEN), color: "#9ca3af", title: "Sichtbar mit Notizen", desc: "Zusätzlich sehen sie deine Stift-, Whiteboard- und Laser-Notizen." },
+    { key: "hidden", icon: SVG(EYE_OFF), color: "#d1d5db", title: _("Hidden"), desc: _("Only tutors/lecturers can see the deck (no access via invite link either).") },
+    { key: "visible", icon: SVG(EYE), color: "#9ca3af", title: _("Visible without notes"), desc: _("All course participants and invitees can see the deck, but no notes.") },
+    { key: "notes", icon: SVG(EYE_PEN), color: "#9ca3af", title: _("Visible with notes"), desc: _("They also see your pen, whiteboard and laser notes.") },
   ];
   const lookup = (key) => LEVELS.find((l) => l.key === key) || LEVELS[1];
   let menu = null;
@@ -36,7 +36,7 @@
     const l = lookup(btn.dataset.level);
     btn.innerHTML = l.icon;
     btn.style.color = l.color;
-    btn.title = l.title + " – Zugriff ändern";
+    btn.title = _("{level} – change access", { level: l.title });
   }
 
   async function setLevel(btn, level) {
@@ -50,14 +50,14 @@
         body: JSON.stringify({ level }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.detail || "Fehler.");
+      if (!r.ok) throw new Error(d.detail || _("Error."));
       if (!btn.hasAttribute("data-no-reload")) return window.location.reload();
       btn.dataset.level = level;
       paint(btn);
       btn.dispatchEvent(new CustomEvent("access-change", { bubbles: true, detail: { level, data: d } }));
     } catch (err) {
-      if (typeof showToast === "function") showToast("Fehler: " + err.message, "error");
-      else alert("Fehler: " + err.message);
+      if (typeof showToast === "function") showToast(_("Error: {msg}", { msg: err.message }), "error");
+      else alert(_("Error: {msg}", { msg: err.message }));
     }
   }
 

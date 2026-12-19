@@ -115,16 +115,16 @@
 
     const cfg = f.__appletTask;
     if (!cfg || !cfg.onSubmit || cfg.info().mode !== "solve") {
-      reply({ error: "Einreichen ist hier nicht möglich." });
+      reply({ error: _("Submitting is not possible here.") });
       return;
     }
-    if (cfg.busy) { reply({ error: "Es läuft bereits eine Einreichung." }); return; }
+    if (cfg.busy) { reply({ error: _("A submission is already in progress.") }); return; }
     cfg.busy = true;
     try {
       const state = d.state !== undefined ? d.state : currentState(f);
       reply(await cfg.onSubmit({ points: d.points, feedback: d.feedback, state }));
     } catch (err) {
-      reply({ error: (err && err.message) || "Einreichen fehlgeschlagen." });
+      reply({ error: (err && err.message) || _("Submission failed.") });
     } finally {
       cfg.busy = false;
     }
@@ -152,7 +152,7 @@
     /** Review-Ansicht einer Abgabe (read-only, mit dem eingereichten State). */
     review(container, src, state, maxPoints) {
       return this.mount(container, src, {
-        title: "Abgabe", lazy: true, state,
+        title: _("Submission"), lazy: true, state,
         info: () => ({ mode: "review", maxPoints, attemptsLeft: 0 }),
       });
     },
@@ -164,9 +164,9 @@
         onSubmit: async (r) => {
           const maxPoints = getMaxPoints();
           const points = Math.round(Number(r.points) * 10) / 10;
-          if (!(points >= 0 && points <= maxPoints)) throw new Error(`points muss zwischen 0 und ${maxPoints} liegen.`);
+          if (!(points >= 0 && points <= maxPoints)) throw new Error(_("points must be between 0 and {max}.", { max: maxPoints }));
           if (window.showToast) {
-            showToast(`🧪 Test-Einreichung (nicht gespeichert): ${points} / ${maxPoints} Punkte` +
+            showToast("🧪 " + _("Test submission (not saved): {points} / {max} points", { points, max: maxPoints }) +
               (r.feedback ? ` — ${String(r.feedback).slice(0, 200)}` : ""), "info");
           }
           console.info("Applet-Test-Einreichung", r);

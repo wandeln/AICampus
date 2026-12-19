@@ -57,9 +57,9 @@ function sqEscapeHtml(s) {
 
 function sqTimeLabel(iso) {
   const d = new Date(iso);
-  const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(uiLang, { hour: '2-digit', minute: '2-digit' });
   if (d.toDateString() === new Date().toDateString()) return time;
-  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + time;
+  return d.toLocaleDateString(uiLang, { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + time;
 }
 
 function sqAvatarHtml(u, sizeCls) {
@@ -77,13 +77,13 @@ function sqStatusBadge(q) {
   const addressed = q.status === 'addressed';
   if (!q.can_set_status) {
     return addressed
-      ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700 shrink-0">behandelt</span>'
-      : '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-yellow-100 text-yellow-700 shrink-0">offen</span>';
+      ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-700 shrink-0">' + _('addressed') + '</span>'
+      : '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-yellow-100 text-yellow-700 shrink-0">' + _('open') + '</span>';
   }
   const colors = addressed ? 'bg-green-50 border-green-200 text-green-700' : 'bg-yellow-50 border-yellow-200 text-yellow-700';
-  return `<select class="sq-status-select border rounded px-1.5 py-0.5 text-[10px] font-bold shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500 ${colors}" data-id="${q.id}" title="Status ändern (offen / behandelt)">` +
-    `<option value="open"${addressed ? '' : ' selected'}>offen</option>` +
-    `<option value="addressed"${addressed ? ' selected' : ''}>behandelt</option>` +
+  return `<select class="sq-status-select border rounded px-1.5 py-0.5 text-[10px] font-bold shrink-0 focus:outline-none focus:ring-2 focus:ring-blue-500 ${colors}" data-id="${q.id}" title="${_('Change status (open / addressed)')}">` +
+    `<option value="open"${addressed ? '' : ' selected'}>${_('open')}</option>` +
+    `<option value="addressed"${addressed ? ' selected' : ''}>${_('addressed')}</option>` +
     `</select>`;
 }
 
@@ -146,10 +146,10 @@ async function sqRenderTab(which) {
   if (!items.length) {
     const hasAny = which === 'mine' ? sqData.some((q) => q.is_mine) : sqData.length > 0;
     list.innerHTML = hasAny && sqFilter !== 'all'
-      ? '<p class="text-center text-sm text-gray-400 py-6">Keine Fragen mit diesem Status.</p>'
+      ? '<p class="text-center text-sm text-gray-400 py-6">' + _('No questions with this status.') + '</p>'
       : which === 'mine'
-        ? `<p class="text-center text-sm text-gray-400 py-6">Du hast noch keine Fragen gestellt.<br>Text ${QA_CFG.inContent} markieren und unten die Frage schreiben — oder einfach direkt fragen.</p>`
-        : `<p class="text-center text-sm text-gray-400 py-6">Noch keine Fragen ${QA_CFG.ofContent}.</p>`;
+        ? `<p class="text-center text-sm text-gray-400 py-6">${_("You haven't asked any questions yet.")}<br>${_('Select text {where} and write the question below — or simply ask directly.', { where: QA_CFG.inContent })}</p>`
+        : `<p class="text-center text-sm text-gray-400 py-6">${_('No questions {about} yet.', { about: QA_CFG.ofContent })}</p>`;
     return;
   }
   for (const q of items) list.appendChild(await sqThreadEl(q));
@@ -163,7 +163,7 @@ async function sqThreadEl(q) {
   const roleClass = SQ_ROLE_STYLES[q.student.role] || 'bg-gray-100 text-gray-600';
   const jumpable = QA_CFG.canJump(q);
   const jumpCls = jumpable ? ' cursor-pointer transition' : '';
-  const jumpTitle = jumpable ? ' title="Zur Stelle springen"' : '';
+  const jumpTitle = jumpable ? ' title="' + _('Jump to location') + '"' : '';
   // Anonyme Frage: für alle (auch die/der Autor:in — deren Payload hat
   // noch die echten Daten) 👤-Avatar + „anonym". Umschaltbar nur von der/
   // dem Autor:in selbst: Hover über Avatar, Name ODER Rolle blendet ein
@@ -174,14 +174,14 @@ async function sqThreadEl(q) {
   // als Tooltip doppelte angezeigt) — der Wrapper-Title „Anonymisieren
   // — Name ausblenden" gilt für Avatar, Name und Rolle.
   const nameHtml = isAnon
-    ? '<span class="text-sm font-semibold text-gray-500 min-w-0 truncate">anonym</span>'
+    ? '<span class="text-sm font-semibold text-gray-500 min-w-0 truncate">' + _('anonymous') + '</span>'
     : `<span class="text-sm font-semibold text-gray-800 min-w-0 truncate"${q.student.can_toggle_anonymous ? '' : ` title="${sqEscapeHtml(q.student.name)}"`}>${sqEscapeHtml(q.student.name)}</span>`;
   const chipHtml = isAnon
-    ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-500 shrink-0">anonym</span>'
+    ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-500 shrink-0">' + _('anonymous') + '</span>'
     : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${roleClass} shrink-0">${sqEscapeHtml(q.student.role)}</span>`;
   let identityHtml;
   if (q.student.can_toggle_anonymous) {
-    const t = isAnon ? 'Deanonymisieren — Name wieder sichtbar machen' : 'Anonymisieren — Name ausblenden';
+    const t = isAnon ? _('De-anonymize — make name visible again') : _('Anonymize — hide name');
     identityHtml = `<div class="sq-anon-toggle flex items-center gap-2 cursor-pointer select-none" data-id="${q.id}" title="${t}"><div class="sq-anon-avatar relative shrink-0">${avatarHtml}<div class="sq-anon-avatar-overlay absolute inset-0 rounded-full bg-black/50 flex items-center justify-center text-sm">🎭</div></div>${nameHtml}${chipHtml}</div>`;
   } else {
     identityHtml = `${avatarHtml}${nameHtml}${chipHtml}`;
@@ -191,15 +191,15 @@ async function sqThreadEl(q) {
       ${identityHtml}
       ${sqStatusBadge(q)}
       <span class="text-[11px] text-gray-400 ml-auto shrink-0">${sqTimeLabel(q.created_at)}</span>
-      ${q.can_delete ? `<button type="button" class="sq-delete opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 transition text-sm leading-none shrink-0" data-id="${q.id}" title="Frage löschen">✕</button>` : ''}
+      ${q.can_delete ? `<button type="button" class="sq-delete opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 transition text-sm leading-none shrink-0" data-id="${q.id}" title="${_('Delete question')}">✕</button>` : ''}
     </div>
     ${QA_CFG.itemLabel(q) ? `<div class="mt-1.5"><span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-semibold text-gray-500">${sqEscapeHtml(QA_CFG.itemLabel(q))}</span></div>` : ''}
     ${q.quote ? `<div class="sq-quote-block mt-2 bg-blue-50 border-l-4 border-blue-300 rounded-r-lg px-2.5 py-1.5 text-xs text-gray-600 break-words${jumpCls} hover:bg-blue-100"${jumpTitle}>📖 „${sqEscapeHtml(q.quote)}“</div>` : ''}
     <div class="sq-question-text mt-1.5 text-sm text-gray-800 break-words${jumpCls} hover:text-blue-700"${jumpTitle}></div>
     <div class="sq-responses"></div>
     <div class="mt-2 flex items-center gap-2">
-      <textarea rows="1" maxlength="8000" placeholder="Antwort… (Markdown & LaTeX)" class="sq-answer-input flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-1.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-      <button type="button" class="sq-answer-send shrink-0 w-9 h-9 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-lg flex items-center justify-center transition" data-id="${q.id}" title="Antwort senden">➤</button>
+      <textarea rows="1" maxlength="8000" placeholder="${_('Answer… (Markdown & LaTeX)')}" class="sq-answer-input flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-1.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      <button type="button" class="sq-answer-send shrink-0 w-9 h-9 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-lg flex items-center justify-center transition" data-id="${q.id}" title="${_('Send answer')}">➤</button>
     </div>
   `;
   // Frage: Markdown + LaTeX (breaks: Zeilenumbrüche bleiben erhalten);
@@ -249,9 +249,9 @@ async function sqTempThreadEl(tempId, question, selection) {
   el.innerHTML = `
     <div class="flex items-center gap-2 flex-wrap">
       ${isAnon ? sqAvatarHtml({ avatar: null, role: 'STUDENT' }, 'w-8 h-8') : sqAvatarHtml(sqMe, 'w-8 h-8')}
-      <span class="text-sm font-semibold ${isAnon ? 'text-gray-500' : 'text-gray-800'}">${isAnon ? 'anonym' : sqEscapeHtml(sqMe.name)}</span>
-      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isAnon ? 'bg-gray-100 text-gray-500' : roleClass}">${isAnon ? 'anonym' : sqEscapeHtml(sqMe.role)}</span>
-      <span class="text-[11px] text-gray-400 ml-auto shrink-0">gerade eben</span>
+      <span class="text-sm font-semibold ${isAnon ? 'text-gray-500' : 'text-gray-800'}">${isAnon ? _('anonymous') : sqEscapeHtml(sqMe.name)}</span>
+      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isAnon ? 'bg-gray-100 text-gray-500' : roleClass}">${isAnon ? _('anonymous') : sqEscapeHtml(sqMe.role)}</span>
+      <span class="text-[11px] text-gray-400 ml-auto shrink-0">${_('just now')}</span>
     </div>
     ${selection && selection.quote ? `<div class="mt-2 bg-blue-50 border-l-4 border-blue-300 rounded-r-lg px-2.5 py-1.5 text-xs text-gray-600 break-words">📖 „${sqEscapeHtml(selection.quote)}“${selection.label ? ` <span class="text-gray-400">— ${sqEscapeHtml(selection.label)}</span>` : ''}</div>` : ''}
     <div class="sq-temp-question mt-1.5 text-sm text-gray-800 break-words"></div>
@@ -293,12 +293,12 @@ async function sqSend() {
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      showToast(data.detail || 'Frage konnte nicht gesendet werden.', 'error');
+      showToast(data.detail || _('Question could not be sent.'), 'error');
       const tmp = list.querySelector(`[data-sq-id="${tempId}"]`);
       if (tmp) tmp.remove();
     }
   } catch (err) {
-    showToast('Fehler: ' + err.message, 'error');
+    showToast(_('Error: {message}', { message: err.message }), 'error');
     const tmp = list.querySelector(`[data-sq-id="${tempId}"]`);
     if (tmp) tmp.remove();
   } finally {
@@ -338,11 +338,11 @@ for (const container of [document.getElementById('sq-body-mine'), document.getEl
       } else {
         const data = await res.json().catch(() => ({}));
         sel.value = prev;
-        showToast(data.detail || 'Status konnte nicht geändert werden.', 'error');
+        showToast(data.detail || _('Status could not be changed.'), 'error');
       }
     } catch (err) {
       sel.value = prev;
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {message}', { message: err.message }), 'error');
     }
   });
   container.addEventListener('click', async (e) => {
@@ -363,16 +363,16 @@ for (const container of [document.getElementById('sq-body-mine'), document.getEl
           await sqLoad();
         } else {
           const data = await res.json().catch(() => ({}));
-          showToast(data.detail || 'Anonymität konnte nicht geändert werden.', 'error');
+          showToast(data.detail || _('Anonymity could not be changed.'), 'error');
         }
       } catch (err) {
-        showToast('Fehler: ' + err.message, 'error');
+        showToast(_('Error: {message}', { message: err.message }), 'error');
       }
       return;
     }
     const delBtn = e.target.closest('.sq-delete');
     if (delBtn) {
-      if (!confirm('Diese Frage inkl. aller Antworten wirklich löschen?')) return;
+      if (!confirm(_('Really delete this question including all answers?'))) return;
       try {
         const res = await fetch('/api/script-questions/' + delBtn.dataset.id, {
           method: 'DELETE',
@@ -382,10 +382,10 @@ for (const container of [document.getElementById('sq-body-mine'), document.getEl
           await sqLoad();
         } else {
           const data = await res.json().catch(() => ({}));
-          showToast(data.detail || 'Löschen fehlgeschlagen.', 'error');
+          showToast(data.detail || _('Delete failed.'), 'error');
         }
       } catch (err) {
-        showToast('Fehler: ' + err.message, 'error');
+        showToast(_('Error: {message}', { message: err.message }), 'error');
       }
       return;
     }
@@ -412,12 +412,12 @@ for (const container of [document.getElementById('sq-body-mine'), document.getEl
         await sqLoad();
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast(data.detail || 'Antwort konnte nicht gesendet werden.', 'error');
+        showToast(data.detail || _('Answer could not be sent.'), 'error');
         input.value = content;
         input.style.height = 'auto';
       }
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {message}', { message: err.message }), 'error');
       input.value = content;
       input.style.height = 'auto';
     }
@@ -1300,7 +1300,7 @@ function snPlaceIcons(contentEl) {
     const icon = document.createElement('div');
     icon.className = 'sn-icon';
     icon.setAttribute('data-qids', id);
-    icon.title = 'Notiz öffnen';
+    icon.title = _('Open note');
     icon.textContent = '📝';
     icon._mark = m;
     box.appendChild(icon);
@@ -1370,7 +1370,7 @@ async function snRender() {
   const scrollTop = list.scrollTop;
   list.innerHTML = '';
   if (!snData.length) {
-    list.innerHTML = `<p class="text-center text-sm text-gray-400 py-6">Noch keine Notizen.<br>Text ${QA_CFG.inContent} markieren und unten eine Notiz schreiben — oder leer lassen für eine reine Markierung.<br>Notizen sind nur für dich sichtbar.</p>`;
+    list.innerHTML = `<p class="text-center text-sm text-gray-400 py-6">${_('No notes yet.')}<br>${_('Select text {where} and write a note below — or leave it empty for a plain highlight.', { where: QA_CFG.inContent })}<br>${_('Notes are only visible to you.')}</p>`;
     return;
   }
   for (const n of snSorted()) list.appendChild(await snItemEl(n));
@@ -1382,13 +1382,13 @@ async function snItemEl(n) {
   el.className = 'sn-item group bg-white rounded-xl border border-yellow-200 p-3';
   el.dataset.snId = String(n.id);
   const jumpable = QA_CFG.canJump(n);
-  const jumpAttr = jumpable ? ' cursor-pointer" title="Zur Stelle springen' : '';
+  const jumpAttr = jumpable ? ' cursor-pointer" title="' + _('Jump to location') : '';
   el.innerHTML = `
     <div class="flex items-center gap-2">
-      <span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-semibold text-gray-500 min-w-0 truncate">${sqEscapeHtml(QA_CFG.itemLabel(n) || 'Allgemein')}</span>
+      <span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-semibold text-gray-500 min-w-0 truncate">${sqEscapeHtml(QA_CFG.itemLabel(n) || _('General'))}</span>
       <span class="text-[11px] text-gray-400 ml-auto shrink-0">${sqTimeLabel(n.created_at)}</span>
-      <button type="button" class="sn-edit opacity-0 group-hover:opacity-100 text-gray-400 hover:text-gray-700 transition text-sm leading-none shrink-0" title="Notiz bearbeiten">✏️</button>
-      <button type="button" class="sn-delete opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition text-sm leading-none shrink-0" title="Notiz löschen">${(window.AICAMPUS_ICONS || {}).trash || "🗑"}</button>
+      <button type="button" class="sn-edit opacity-0 group-hover:opacity-100 text-gray-400 hover:text-gray-700 transition text-sm leading-none shrink-0" title="${_('Edit note')}">✏️</button>
+      <button type="button" class="sn-delete opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition text-sm leading-none shrink-0" title="${_('Delete note')}">${(window.AICAMPUS_ICONS || {}).trash || "🗑"}</button>
     </div>
     ${n.quote ? `<div class="sn-jump mt-2 bg-yellow-50 border-l-4 border-yellow-300 rounded-r-lg px-2.5 py-1.5 text-xs text-gray-600 break-words hover:bg-yellow-100 transition${jumpAttr}">📖 „${sqEscapeHtml(n.quote)}“</div>` : ''}
     <div class="sn-content markdown-preview mt-1.5 text-sm text-gray-800 break-words${n.content && jumpable ? ' sn-jump' + jumpAttr : ''}"></div>
@@ -1433,10 +1433,10 @@ async function snApi(url, method, body) {
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { showToast(data.detail || 'Aktion fehlgeschlagen.', 'error'); return null; }
+    if (!res.ok) { showToast(data.detail || _('Action failed.'), 'error'); return null; }
     return data;
   } catch (err) {
-    showToast('Fehler: ' + err.message, 'error');
+    showToast(_('Error: {message}', { message: err.message }), 'error');
     return null;
   }
 }
@@ -1462,7 +1462,7 @@ async function snCreate(content) {
 async function snSend() {
   const content = snInput.value.trim();
   if (!content && !(sqSelection && sqSelection.quote)) {
-    showToast(`Text ${QA_CFG.inContent} markieren oder eine Notiz schreiben.`, 'error');
+    showToast(_('Select text {where} or write a note.', { where: QA_CFG.inContent }), 'error');
     return;
   }
   const created = await snCreate(content);
@@ -1486,7 +1486,7 @@ function sqUpdateMarkFab() {
 document.addEventListener('selectionchange', sqUpdateMarkFab);
 document.getElementById('script-mark-fab').addEventListener('click', async () => {
   if (!sqSelection || !sqSelection.quote || !sqSelection.key) {
-    showToast('Bitte zuerst Text markieren.', 'error');
+    showToast(_('Please select text first.'), 'error');
     return;
   }
   // Markierungen ggf. einschalten, sonst wäre die neue unsichtbar
@@ -1511,7 +1511,7 @@ snBody.addEventListener('click', async (e) => {
   const n = snData.find((x) => String(x.id) === item.dataset.snId);
   if (!n) return;
   if (e.target.closest('.sn-delete')) {
-    if (!confirm('Diese Notiz wirklich löschen?')) return;
+    if (!confirm(_('Really delete this note?'))) return;
     if (await snApi('/api/script-notes/' + n.id, 'DELETE')) await snLoad();
     return;
   }
@@ -1521,10 +1521,10 @@ snBody.addEventListener('click', async (e) => {
     c.classList.remove('sn-jump', 'markdown-preview', 'cursor-pointer', 'hidden');
     c.removeAttribute('title');
     c.innerHTML = `
-      <textarea rows="3" maxlength="8000" class="sn-edit-input w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-y focus:outline-none focus:ring-2 focus:ring-yellow-400" placeholder="Private Notiz… (Markdown & LaTeX)"></textarea>
+      <textarea rows="3" maxlength="8000" class="sn-edit-input w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-y focus:outline-none focus:ring-2 focus:ring-yellow-400" placeholder="${_('Private note… (Markdown & LaTeX)')}"></textarea>
       <div class="mt-1.5 flex justify-end gap-2">
-        <button type="button" class="sn-edit-cancel text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">Abbrechen</button>
-        <button type="button" class="sn-edit-save text-xs px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-semibold">Speichern</button>
+        <button type="button" class="sn-edit-cancel text-xs px-2.5 py-1 rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">${_('Cancel')}</button>
+        <button type="button" class="sn-edit-save text-xs px-2.5 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-semibold">${_('Save')}</button>
       </div>`;
     const ta = c.querySelector('textarea');
     ta.value = n.content || '';
@@ -1538,7 +1538,7 @@ snBody.addEventListener('click', async (e) => {
   if (e.target.closest('.sn-edit-save')) {
     const ta = item.querySelector('.sn-edit-input');
     const content = ta.value.trim();
-    if (!content && !n.quote) { showToast('Notiz ohne Markierung darf nicht leer sein — ggf. löschen.', 'error'); return; }
+    if (!content && !n.quote) { showToast(_('A note without a highlight must not be empty — delete it if necessary.'), 'error'); return; }
     if (await snApi('/api/script-notes/' + n.id, 'PATCH', { content })) {
       ta.remove(); // Bearbeitung beendet → Re-Render erlaubt
       await snLoad();

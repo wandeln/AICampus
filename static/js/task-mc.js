@@ -73,9 +73,9 @@
       (d.max_attempts == null || d.attempts_used < d.max_attempts);
     const name = "tmc" + (++uid);
 
-    let meta = `${d.max_points} P`;
-    if (res) meta = `<b class="${res.total >= res.total_max ? "tmc-good" : ""}">${res.total}/${res.total_max} P</b>`;
-    if (!d.is_tutor && d.max_attempts != null) meta += ` · Versuch ${d.attempts_used}/${d.max_attempts}`;
+    let meta = _("{n} P", { n: d.max_points });
+    if (res) meta = `<b class="${res.total >= res.total_max ? "tmc-good" : ""}">${_("{n}/{m} P", { n: res.total, m: res.total_max })}</b>`;
+    if (!d.is_tutor && d.max_attempts != null) meta += " · " + _("Attempt {n}/{m}", { n: d.attempts_used, m: d.max_attempts });
 
     const panes = qs.map((q, qi) => {
       const rq = res && res.questions ? res.questions[qi] : null;
@@ -86,7 +86,7 @@
           `<span class="tmc-stat"><span class="tmc-bar"><i></i></span><span class="tmc-votes"></span></span></div>`).join("");
       } else if (rq) {
         opts = rq.options.map((o) => {
-          const fb = o.feedback || (o.status === "tn" ? "" : (o.correct ? "Richtig" : "Falsch"));
+          const fb = o.feedback || (o.status === "tn" ? "" : (o.correct ? _("Correct") : _("Wrong")));
           const showFb = rq.multi_select ? !!fb : o.selected;
           return `<div class="tmc-opt tmc-st-${o.status}"><input type="${rq.multi_select ? "checkbox" : "radio"}"` +
             `${o.selected ? " checked" : ""} disabled tabindex="-1"><div class="tmc-ocol"><span class="tmc-otext"></span>` +
@@ -101,31 +101,31 @@
             `<span class="tmc-otext"></span></label>`;
         }).join("");
       }
-      const head = `Frage ${qi + 1}/${qs.length} · ${q.points} P` + (q.multi_select ? " · mehrere möglich" : "") +
+      const head = _("Question {n}/{m}", { n: qi + 1, m: qs.length }) + " · " + _("{n} P", { n: q.points }) + (q.multi_select ? " · " + _("multiple possible") : "") +
         (rq ? (rq.correct ? " · ✅" : " · ❌") : "");
       return `<div class="tmc-pane${qi === st.qi ? " tmc-on" : ""}" data-qi="${qi}">` +
         `<div class="tmc-qhead">${head}</div><div class="tmc-qtext"></div><div class="tmc-opts">${opts}</div></div>`;
     }).join("");
 
     const nav = qs.length > 1
-      ? `<button type="button" class="tmc-btn tmc-prev" title="Vorherige Frage">${ICONS.chevronLeft || "‹"}</button>` +
-        `<span class="tmc-dots">${qs.map((_, i) => `<button type="button" class="tmc-dot" data-qi="${i}" title="Frage ${i + 1}"></button>`).join("")}</span>` +
-        `<button type="button" class="tmc-btn tmc-next" title="Nächste Frage">${ICONS.chevronRight || "›"}</button>`
+      ? `<button type="button" class="tmc-btn tmc-prev" title="${_("Previous question")}">${ICONS.chevronLeft || "‹"}</button>` +
+        `<span class="tmc-dots">${qs.map((_q, i) => `<button type="button" class="tmc-dot" data-qi="${i}" title="${_("Question {n}", { n: i + 1 })}"></button>`).join("")}</span>` +
+        `<button type="button" class="tmc-btn tmc-next" title="${_("Next question")}">${ICONS.chevronRight || "›"}</button>`
       : "";
     let actions = "";
     if (d.is_tutor) {
       actions =
         `<span class="tmc-info"></span>` +
-        `<input type="text" class="tmc-btn tmc-group" placeholder="Gruppe, z.B. ÜG-1" value="${esc(st.group || "")}"` +
-        ` title="Live-Statistik nach Gruppe (Annotation) filtern — leer = alle">` +
-        `<button type="button" class="tmc-btn tmc-live" title="Antwortverteilung live anzeigen">📊 Live</button>` +
-        `<button type="button" class="tmc-btn tmc-reveal" title="Richtige Antworten dieser Frage zeigen">✓ Auflösen</button>`;
+        `<input type="text" class="tmc-btn tmc-group" placeholder="${_("Group, e.g. TG-1")}" value="${esc(st.group || "")}"` +
+        ` title="${_("Filter live statistics by group (annotation) — empty = all")}">` +
+        `<button type="button" class="tmc-btn tmc-live" title="${_("Show answer distribution live")}">📊 ${_("Live")}</button>` +
+        `<button type="button" class="tmc-btn tmc-reveal" title="${_("Show the correct answers to this question")}">✓ ${_("Reveal")}</button>`;
     } else if (res) {
-      actions = canSubmit ? `<button type="button" class="tmc-btn tmc-primary tmc-retry">🔄 Erneut versuchen</button>` : "";
+      actions = canSubmit ? `<button type="button" class="tmc-btn tmc-primary tmc-retry">🔄 ${_("Try again")}</button>` : "";
     } else if (canSubmit) {
-      actions = `<span class="tmc-info"></span><button type="button" class="tmc-btn tmc-primary tmc-submit">📤 Einreichen</button>`;
+      actions = `<span class="tmc-info"></span><button type="button" class="tmc-btn tmc-primary tmc-submit">📤 ${_("Submit")}</button>`;
     } else {
-      actions = `<span class="tmc-info">${d.course_archived ? "🗄️ Kurs archiviert" : d.deadline_expired ? "⏰ Deadline abgelaufen" : "Keine Versuche mehr"}</span>`;
+      actions = `<span class="tmc-info">${d.course_archived ? "🗄️ " + _("Course archived") : d.deadline_expired ? "⏰ " + _("Deadline expired") : _("No attempts left")}</span>`;
     }
 
     // Frisches Element je Aufbau → keine gestapelten Listener/Polls
@@ -155,7 +155,7 @@
           const o = rq.options[oi];
           md(row.querySelector(".tmc-otext"), o.text);
           const fbEl = row.querySelector(".tmc-fb");
-          if (fbEl) md(fbEl, o.feedback || (o.correct ? "Richtig" : "Falsch"));
+          if (fbEl) md(fbEl, o.feedback || (o.correct ? _("Correct") : _("Wrong")));
         } else {
           md(row.querySelector(".tmc-otext"), d.is_tutor ? q.options[oi].text : q.options[oi]);
         }
@@ -255,9 +255,9 @@
     const info = el.querySelector(".tmc-info");
     const submitBtn = el.querySelector(".tmc-submit");
     if (submitBtn) {
-      const done = qs.filter((_, qi) => (st.answers[qi] || []).length).length;
+      const done = qs.filter((_q, qi) => (st.answers[qi] || []).length).length;
       submitBtn.disabled = done < qs.length;
-      info.textContent = `${done}/${qs.length} beantwortet`;
+      info.textContent = _("{n}/{m} answered", { n: done, m: qs.length });
     }
     if (!d.is_tutor) return;
 
@@ -266,10 +266,10 @@
     el.querySelector(".tmc-reveal").classList.toggle("tmc-active", st.reveal.has(st.qi));
     const stats = st.live ? st.stats : null;
     if (info) {
-      info.textContent = !st.live ? "" : !stats ? "lädt …"
+      info.textContent = !st.live ? "" : !stats ? _("loading …")
         : stats.error ? stats.error
-        : stats.available ? `${stats.submitted}/${stats.count} eingereicht`
-        : st.group ? "Keine Teilnehmenden in der Gruppe" : "Noch keine Teilnehmenden";
+        : stats.available ? _("{n}/{m} submitted", { n: stats.submitted, m: stats.count })
+        : st.group ? _("No participants in the group") : _("No participants yet");
     }
     el.querySelectorAll(".tmc-pane").forEach((pane) => {
       const qi = +pane.dataset.qi;
@@ -313,9 +313,9 @@
     try {
       const r = await fetch(`/api/courses/${d.course_id}/live-mc-stats?${qs}`, { credentials: "same-origin" });
       const j = await r.json().catch(() => ({}));
-      stats = r.ok ? j : { error: j.detail || "Statistik nicht verfügbar" };
+      stats = r.ok ? j : { error: j.detail || _("Statistics not available") };
     } catch (e) {
-      stats = { error: "Statistik nicht verfügbar" };
+      stats = { error: _("Statistics not available") };
     }
     if ((st.group || "") !== group) return;  // Gruppe inzwischen gewechselt → veraltet
     st.stats = stats;
@@ -330,12 +330,12 @@
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
-          mc_answers: d.questions.map((_, qi) => st.answers[qi] || []),
+          mc_answers: d.questions.map((_q, qi) => st.answers[qi] || []),
           solve_time_seconds: st.t0 ? (Date.now() - st.t0) / 1000 : 0,
         }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.detail || "Einreichen fehlgeschlagen");
+      if (!r.ok) throw new Error(j.detail || _("Submission failed"));
       d.last_result = j.mc_result;
       d.attempts_used += 1;
       cache.delete(String(d.id));
@@ -346,7 +346,7 @@
       if (window.AICampusMotivation && j.points != null) {
         AICampusMotivation.show({
           points: j.points, maxPoints: d.max_points,
-          actions: [{ label: "Ergebnis ansehen", primary: true }],
+          actions: [{ label: _("View result"), primary: true }],
         });
       }
     } catch (e) {

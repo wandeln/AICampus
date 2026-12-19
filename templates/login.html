@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %} - Login{% endblock %}
+{% block title %} - {{ _("Log in") }}{% endblock %}
 
 {% block extra_head %}
 {# Kein Indexierungswert (kein öffentlicher Content) — doppelt mit robots.txt #}
@@ -17,7 +17,7 @@
         <h1 class="text-2xl font-bold text-gray-800 flex items-center justify-center gap-2">
           <img src="{{ asset('aicampus_icon.png') }}" alt="" class="h-9 w-9 rounded-md"> AICampus
         </h1>
-        <p class="text-gray-500 mt-1">Anmeldung</p>
+        <p class="text-gray-500 mt-1">{{ _("Sign in") }}</p>
       </div>
 
       <!--
@@ -31,26 +31,26 @@
         <input type="hidden" name="next_url" value="{{ next_url }}">
         {% endif %}
         <div class="mb-4">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Username") }}</label>
           <input type="text" id="username" name="username"
                  class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                 placeholder="Dein Username"
+                 placeholder="{{ _('Your username') }}"
                  autocomplete="username"
                  required>
         </div>
 
         <div class="mb-6">
-          <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+          <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Password") }}</label>
           <input type="password" id="password" name="password"
                  class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                 placeholder="Dein Password"
+                 placeholder="{{ _('Your password') }}"
                  autocomplete="current-password"
                  required>
         </div>
 
         <button type="submit"
                 class="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition font-medium">
-          Anmelden
+          {{ _("Sign in") }}
         </button>
       </form>
 
@@ -58,7 +58,7 @@
       {% if oidc.enabled %}
       <!-- Login über Shibboleth (OIDC) — eigener Weg, unabhängig vom Passwort-Login -->
       <div class="flex items-center gap-3 my-4 text-xs text-gray-400">
-        <div class="flex-1 border-t border-gray-200"></div>oder<div class="flex-1 border-t border-gray-200"></div>
+        <div class="flex-1 border-t border-gray-200"></div>{{ _("or") }}<div class="flex-1 border-t border-gray-200"></div>
       </div>
       <a href="/auth/oidc/login{% if next_url is defined and next_url %}?next={{ next_url | urlencode }}{% endif %}"
          class="block w-full text-center border border-blue-600 text-blue-700 py-2 rounded-lg hover:bg-blue-50 transition font-medium">
@@ -75,24 +75,24 @@
 
       <!-- Login-Info -->
       <div class="mt-6 pt-4 border-t border-gray-200 text-center text-sm text-gray-500">
-        <p>Login mit AICampus-Account oder LDAP</p>
+        <p>{{ _("Log in with an AICampus account or LDAP") }}</p>
       </div>
     </div>
 
     <!-- Signup-Link für Studierende ohne Account -->
     <p class="mt-4 text-center text-sm text-gray-500">
-      Noch keinen Account?
+      {{ _("No account yet?") }}
       {% if next_url is defined and next_url %}
-      <a href="/signup?next={{ next_url }}" class="text-blue-600 font-medium hover:underline">Jetzt registrieren</a>
+      <a href="/signup?next={{ next_url }}" class="text-blue-600 font-medium hover:underline">{{ _("Sign up now") }}</a>
       {% else %}
-      <a href="/signup" class="text-blue-600 font-medium hover:underline">Jetzt registrieren</a>
+      <a href="/signup" class="text-blue-600 font-medium hover:underline">{{ _("Sign up now") }}</a>
       {% endif %}
     </p>
 
     <!-- About-Link für alle, die die Plattform noch nicht kennen -->
     <p class="mt-4 text-center text-sm text-gray-500">
-      Neu bei AICampus?
-      <a href="/about" class="text-blue-600 font-medium hover:underline">Erfahrt, was die Plattform kann →</a>
+      {{ _("New to AICampus?") }}
+      <a href="/about" class="text-blue-600 font-medium hover:underline">{{ _("Find out what the platform can do") }} →</a>
     </p>
   </div>
 </div>

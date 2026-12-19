@@ -24,7 +24,7 @@ function challengeCardBody(c, subtitle = '') {
       <div class="${barColor} h-2.5 rounded-full transition-all" style="width: ${pct}%; max-width:100%"></div>
     </div>
     <div class="flex justify-between text-xs text-gray-500 mt-1">
-      <span><span class="text-gray-400">Kurs-Ø: </span><span class="font-medium">${c.group_avg} / ${c.max_points}</span></span>
-      <span><span class="text-gray-400">Perzentil: </span><span class="font-medium">${c.course_percentile}%</span></span>
+      <span><span class="text-gray-400">${_("Course avg")}: </span><span class="font-medium">${c.group_avg} / ${c.max_points}</span></span>
+      <span><span class="text-gray-400">${_("Percentile")}: </span><span class="font-medium">${c.course_percentile}%</span></span>
     </div>`;
 }

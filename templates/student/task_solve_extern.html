@@ -3,11 +3,10 @@
 {% block solution_area %}
         <!-- ─── EXTERNE AUFGABE (keine Einreichung) ─────────────────── -->
         <div class="card">
-          <h2 class="font-semibold text-gray-800 mb-3">Deine Leistung</h2>
+          <h2 class="font-semibold text-gray-800 mb-3">{{ _("Your work") }}</h2>
           <div class="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg p-3">
-            🔗 Diese Leistung wird außerhalb des Systems bewertet.
-            Es gibt <span class="font-medium">keine Einreichung</span> in diesem System —
-            Punkte + Feedback werden mitgeteilt, sobald eine Bewertung vorliegt.
+            🔗 {{ _("This work is graded outside the system.") }}
+            {{ _("There is {x} in this system — points + feedback will be communicated as soon as a grading is available.", x='<span class="font-medium">' ~ _("no submission") ~ '</span>') | safe }}
           </div>
         </div>
 {% endblock %}

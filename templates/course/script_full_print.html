@@ -113,7 +113,7 @@
         const body = el('div');
         wrap.append(h, body);
         sprContent.appendChild(wrap);
-        if (!datas[i]) { body.textContent = 'Fehler beim Laden des Kapitels.'; continue; }
+        if (!datas[i]) { body.textContent = _('Error loading the chapter.'); continue; }
         await renderMarkdown(datas[i].content || '', body, { sectionId: c.id, bibliography: true });
       }
 

@@ -3,21 +3,21 @@
 {% block course_content %}
   <!-- Points Summary -->
   <div id="summary-stats" class="card mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200 p-5 rounded-2xl">
-    <h2 class="font-semibold text-blue-800 mb-2">📊 Dein Punktestand</h2>
+    <h2 class="font-semibold text-blue-800 mb-2">📊 {{ _("Your score") }}</h2>
     <div id="tier-badge-icon" class="flex flex-wrap items-center gap-1 mb-2"></div>
     <div id="my-points-summary" class="space-y-2">
-      <p class="text-gray-500 text-sm">Wird geladen...</p>
+      <p class="text-gray-500 text-sm">{{ _("Loading tasks...") }}</p>
     </div>
   </div>
 
   <!-- Filters -->
   <div class="card mb-6">
     <div class="flex items-stretch gap-2">
-      <input type="text" id="filter-input" placeholder="Suche"
-             title="Aufgaben nach Titel filtern. Mehrere Begriffe (leerzeichen-getrennt) werden mit UND verknüpft; ein Begriff matcht, wenn er irgendwo im Titel vorkommt (z.B. 'Blatt rek' → 'Blatt 4: Rekursion'; '1' → 'Teil 12')."
+      <input type="text" id="filter-input" placeholder="{{ _('Search') }}"
+             title="{{ _("Filter tasks by title. Several terms (separated by spaces) are combined with AND; a term matches if it occurs anywhere in the title (e.g. 'Sheet rec' → 'Sheet 4: Recursion'; '1' → 'Part 12').") }}"
              class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
       <button id="filter-toggle-btn" type="button" aria-expanded="false" aria-controls="filter-panel"
-              title="Filter ein-/ausblenden"
+              title="{{ _('Show/hide filters') }}"
               class="shrink-0 flex items-center px-2.5 rounded-lg border border-gray-300 text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5">
           <rect x="3" y="5" width="18" height="2.5" rx="1.25"/>
@@ -30,7 +30,7 @@
       <div id="filter-chips" class="space-y-2"></div>
       <div class="flex justify-end mt-2">
         <button id="clear-filter-btn" type="button" class="text-gray-400 hover:text-gray-600 text-xs px-1 py-0.5">
-          ✕ Filter löschen
+          ✕ {{ _("Clear filters") }}
         </button>
       </div>
     </div>
@@ -40,7 +40,7 @@
   <div id="loading-state" class="hidden text-center py-12">
     <div class="inline-flex items-center gap-2 text-blue-600">
       <span class="animate-spin">⏳</span>
-      <span>Daten werden geladen...</span>
+      <span>{{ _("Loading data...") }}</span>
     </div>
   </div>
 
@@ -54,7 +54,7 @@
   <div id="action-buttons" class="flex items-center gap-3 mt-6">
     <button id="generate-report-btn"
             class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition flex items-center gap-2 text-sm">
-      📝 Report generieren
+      📝 {{ _("Generate report") }}
     </button>
   </div>
 
@@ -63,11 +63,11 @@
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl my-8 flex flex-col" style="max-height: calc(100vh - 4rem);">
     <!-- Modal Header -->
     <div class="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-      <h2 class="text-xl font-bold text-gray-900">📋 Mein Performance-Report</h2>
+      <h2 class="text-xl font-bold text-gray-900">📋 {{ _("My performance report") }}</h2>
       <div class="flex items-center gap-2">
         <button id="report-pdf-btn"
                 class="text-gray-500 hover:text-gray-700 text-sm px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 transition inline-flex items-center gap-1">
-          📄 PDF exportieren
+          📄 {{ _("Export PDF") }}
         </button>
         <button id="report-close-btn"
                 class="text-gray-400 hover:text-gray-600 text-xl leading-none p-1 transition">
@@ -81,8 +81,8 @@
       <!-- Loading State -->
       <div id="report-loading" class="hidden flex flex-col items-center justify-center py-16">
         <div class="animate-spin text-3xl mb-4">⏳</div>
-        <p class="text-gray-600 font-medium">Report wird generiert...</p>
-        <p class="text-sm text-gray-400 mt-1">Dies kann bis zu einer Minute dauern</p>
+        <p class="text-gray-600 font-medium">{{ _("Generating report...") }}</p>
+        <p class="text-sm text-gray-400 mt-1">{{ _("This can take up to a minute") }}</p>
       </div>
 
       <!-- Report Content -->
@@ -117,19 +117,19 @@
     // und "Noch bearbeitbar" (eigene Facette, UND-verknüpft) teilen sich eine
     // Zeile. Typ (Multi-Select). Innerhalb einer Facette OR, zwischen Facetten UND.
     const chipApi = initFilterChips(document.getElementById('filter-chips'), [
-      { id: 'processed', row: 'status', label: 'Status', multi: false, values: [
-        { value: 'processed', label: 'Bearbeitet' },
-        { value: 'unprocessed', label: 'Nicht bearbeitet' },
+      { id: 'processed', row: 'status', label: _('Status'), multi: false, values: [
+        { value: 'processed', label: _('Worked on') },
+        { value: 'unprocessed', label: _('Not worked on') },
       ]},
       { id: 'open', row: 'status', multi: false, values: [
-        { value: 'open', label: 'Noch bearbeitbar' },
+        { value: 'open', label: _('Still open') },
       ]},
-      { id: 'type', label: 'Typ', multi: true, values: [
-        { value: 'text', label: 'Text' },
+      { id: 'type', label: _('Type'), multi: true, values: [
+        { value: 'text', label: _('Text') },
         { value: 'mc', label: 'MC' },
-        { value: 'upload', label: 'Upload' },
-        { value: 'workspace', label: 'Workspace' },
-        { value: 'extern', label: 'Extern' },
+        { value: 'upload', label: _('Upload') },
+        { value: 'workspace', label: _('Workspace') },
+        { value: 'extern', label: _('External') },
         { value: 'applet', label: 'Applet' },
       ]},
     ], applyFilterChips);
@@ -172,7 +172,7 @@
       const data = await res.json();
 
       if (!res.ok) {
-        if (!quiet) showToast(data.detail || 'Fehler beim Laden.', 'error');
+        if (!quiet) showToast(data.detail || _('Error loading.'), 'error');
         return;
       }
 
@@ -181,7 +181,7 @@
       renderMedals(data);
 
     } catch (err) {
-      if (!quiet) showToast('Fehler: ' + err.message, 'error');
+      if (!quiet) showToast(_('Error') + ': ' + err.message, 'error');
     } finally {
       if (!quiet) {
         loading.classList.add('hidden');
@@ -216,14 +216,14 @@
 
     let groupHtml = '';
     if (groupAvg !== null) {
-      groupHtml = `<span><span class="text-gray-500">Kurs-Ø: </span><span class="font-semibold ${groupAvgColor}">${groupAvg} / ${data.max_points}</span></span>`;
+      groupHtml = `<span><span class="text-gray-500">${_("Course Ø")}: </span><span class="font-semibold ${groupAvgColor}">${groupAvg} / ${data.max_points}</span></span>`;
     }
 
     summary.innerHTML = `
       <div class="flex items-center justify-between">
         <div>
           <span class="text-2xl font-bold text-blue-700">${data.total_points}</span>
-          <span class="text-gray-500"> / ${data.max_points} Punkte</span>
+          <span class="text-gray-500"> / ${_("{n} points", { n: data.max_points })}</span>
         </div>
         <div class="text-2xl font-bold text-blue-700">${pct}%</div>
       </div>
@@ -232,7 +232,7 @@
       </div>
       <div class="flex justify-between mb-1">
         ${groupHtml}
-        ${percentile !== null ? `<span><span class="text-gray-500">Perzentil: </span><span class="font-semibold ${percentileColor}">${percentile}%</span></span>` : ''}
+        ${percentile !== null ? `<span><span class="text-gray-500">${_("Percentile")}: </span><span class="font-semibold ${percentileColor}">${percentile}%</span></span>` : ''}
       </div>
       ${renderChallenges(data)}
     `;
@@ -275,7 +275,7 @@
     if (challenges.length === 0) return '';
     const item = c => `
         <div onclick="applyChallenge(${c.id})"
-             title="Klick: Filter anwenden (Suche + Typ) — erneut klicken hebt ihn auf"
+             title="${_("Click: apply filter (search + type) — click again to remove it")}"
              class="${isChallengeActive(c) ? 'border-indigo-300 bg-indigo-50 ' : 'border-transparent hover:border-indigo-200 '}border rounded-lg px-2 py-1 -mx-2 cursor-pointer transition">
           ${challengeCardBody(c)}
         </div>`;
@@ -287,7 +287,7 @@
           <div>
             <button type="button" onclick="toggleCompletedChallenges(this)" aria-expanded="${completedOpen}"
                     class="w-full flex items-center justify-between text-xs font-semibold text-gray-500 hover:text-gray-700 transition">
-              <span>Erledigte Challenges (${done.length})</span>
+              <span>${_("Completed challenges ({n})", { n: done.length })}</span>
               <svg class="h-4 w-4 text-gray-400 transition-transform ${completedOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="${completedOpen ? '' : 'hidden'} mt-3 space-y-3">
@@ -298,7 +298,7 @@
       <div class="mt-4 pt-3 border-t border-blue-100">
         <button type="button" onclick="toggleChallenges(this)" aria-expanded="${challengesOpen}"
                 class="w-full flex items-center justify-between text-sm font-semibold text-gray-600 hover:text-gray-800 transition">
-          <span>🏆 Challenges</span>
+          <span>🏆 ${_("Challenges")}</span>
           <svg class="h-5 w-5 text-gray-400 transition-transform ${challengesOpen ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div class="${challengesOpen ? '' : 'hidden'} mt-3 space-y-3">
@@ -337,7 +337,7 @@
     if (tasks.length === 0) {
       container.innerHTML = `
         <div class="text-center py-12 text-gray-400">
-          <p class="text-xl">Derzeit keine Aufgaben verfügbar.</p>
+          <p class="text-xl">${_("No tasks available at the moment.")}</p>
         </div>`;
       return;
     }
@@ -364,16 +364,16 @@
       }
 
       const typeBadge = task.task_type === 'workspace'
-        ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-indigo-100 text-indigo-700">💻 Workspace</span>'
+        ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-indigo-100 text-indigo-700">💻 ' + _('Workspace') + '</span>'
         : task.task_type === 'mc'
-        ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-700">🎯 Multiple Choice</span>'
+        ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-700">🎯 ' + _('Multiple choice') + '</span>'
         : task.task_type === 'upload'
-        ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">📤 Upload</span>'
+        ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-700">📤 ' + _('Upload') + '</span>'
         : task.task_type === 'extern'
-        ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-700">🔗 Extern</span>'
+        ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-700">🔗 ' + _('External') + '</span>'
         : task.task_type === 'applet'
         ? '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-cyan-100 text-cyan-700">🎮 Applet</span>'
-        : '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">📄 Text</span>';
+        : '<span class="whitespace-nowrap px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">📄 ' + _('Text') + '</span>';
 
       let medalBadge = '';
       if (pct >= 1.0) medalBadge = '<span class="badge-tier badge-platinum">💎</span>';
@@ -384,9 +384,9 @@
       let deadlineHtml = '';
       if (task.deadline) {
         const dlDate = new Date(task.deadline);
-        const dl = dlDate.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const dl = dlDate.toLocaleString(uiLang, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         const dlCls = dlDate.getTime() < Date.now() ? ' class="line-through text-gray-400"' : '';
-        deadlineHtml = ` · ⏰ <span${dlCls}>Deadline ${dl}</span>`;
+        deadlineHtml = ` · ⏰ <span${dlCls}>${_('Deadline')} ${dl}</span>`;
       }
 
       // Kachel analog zu den Skript-Kapiteln: mobil full-bleed (-mx-4 hebt
@@ -400,7 +400,7 @@
               ${task.title}
             </a>
             <div class="text-sm text-gray-500 mt-1">
-              ${task.attempts_used}${task.max_attempts != null ? '/' + task.max_attempts : ''} Versuche${deadlineHtml}&nbsp;${typeBadge}${medalBadge ? '&nbsp;&nbsp;&nbsp;&nbsp;' + medalBadge : ''}
+              ${task.max_attempts != null ? _('{n}/{m} attempts', { n: task.attempts_used, m: task.max_attempts }) : _('{n} attempts', { n: task.attempts_used })}${deadlineHtml}&nbsp;${typeBadge}${medalBadge ? '&nbsp;&nbsp;&nbsp;&nbsp;' + medalBadge : ''}
             </div>
           </div>
           <div class="flex items-center gap-6">
@@ -408,7 +408,7 @@
               <div class="text-lg font-bold ${pointColor}">
                 ${pointDisplay}
               </div>
-              <div class="text-xs text-gray-400">Punkte</div>
+              <div class="text-xs text-gray-400">${_("Points")}</div>
             </div>
           </div>
         </div>`;
@@ -519,7 +519,7 @@
         reportLoading.classList.add('hidden');
         reportContent.classList.remove('hidden');
         reportContent.innerHTML = '<div class="p-4 bg-red-50 border border-red-300 rounded-lg text-red-700">' +
-          '<strong>❌ Fehler</strong><br/>' + (data.detail || 'Report-Generierung fehlgeschlagen.') + '</div>';
+          '<strong>❌ ' + _('Error') + '</strong><br/>' + (data.detail || _('Report generation failed.')) + '</div>';
         return;
       }
 
@@ -529,14 +529,14 @@
       // Render markdown with the existing renderMarkdown function
       await renderMarkdown(data.report, reportContent, { preview: true });
 
-      showToast('Report wurde generiert.', 'success');
+      showToast(_('Report has been generated.'), 'success');
 
     } catch (err) {
       reportLoading.classList.add('hidden');
       reportContent.classList.remove('hidden');
       reportContent.innerHTML = '<div class="p-4 bg-red-50 border border-red-300 rounded-lg text-red-700">' +
-        '<strong>❌ Fehler</strong><br/>' + err.message + '</div>';
-      showToast('Report-Generierung fehlgeschlagen.', 'error');
+        '<strong>❌ ' + _('Error') + '</strong><br/>' + err.message + '</div>';
+      showToast(_('Report generation failed.'), 'error');
     }
   });
 
@@ -544,23 +544,23 @@
   document.getElementById('report-pdf-btn').addEventListener('click', () => {
     const markdownPreview = document.querySelector('#report-content .markdown-preview');
     if (!markdownPreview) {
-      showToast('Kein Report zum Exportieren vorhanden.', 'warning');
+      showToast(_('No report to export.'), 'warning');
       return;
     }
 
     const printWindow = window.open('', '_blank', 'width=800,height=900');
     if (!printWindow) {
-      showToast('Pop-up-Blocker verhindert den Export.', 'error');
+      showToast(_('Pop-up blocker prevents the export.'), 'error');
       return;
     }
 
     const courseName = '{{ course.name }}';
     printWindow.document.write(`
       <!DOCTYPE html>
-      <html lang="de">
+      <html lang="${uiLang}">
       <head>
         <meta charset="UTF-8">
-        <title>Mein Performance-Report: ${courseName}</title>
+        <title>${_("My performance report")}: ${courseName}</title>
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
           body { font-family: 'Segoe UI', Calibri, Arial, sans-serif; font-size: 11pt; line-height: 1.6; color: #1a1a1a; padding: 2cm 2.5cm; }
@@ -594,7 +594,7 @@
       </html>
     `);
     printWindow.document.close();
-    showToast('Print-Dialog wurde geöffnet. Wähle "Als PDF speichern".', 'success');
+    showToast(_('Print dialog opened. Choose "Save as PDF".'), 'success');
   });
 
   // ─── Initial Load ───────────────────────────────────────────

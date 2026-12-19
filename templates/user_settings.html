@@ -5,60 +5,59 @@
 
   <!-- Header -->
   <div class="mb-8">
-    <h1 class="text-3xl font-bold text-gray-800">Meine Einstellungen</h1>
-    <p class="text-gray-500 mt-1">Aendere hier deinen Namen oder dein Passwort.</p>
+    <h1 class="text-3xl font-bold text-gray-800">{{ _("My settings") }}</h1>
+    <p class="text-gray-500 mt-1">{{ _("Change your name or password here.") }}</p>
   </div>
 
   <!-- Profilbild -->
   <div id="avatar" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-4">Profilbild</h2>
+    <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Profile picture") }}</h2>
     <div class="flex items-center gap-5">
       <div id="avatar-preview" class="w-28 h-28 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden shrink-0">
-        <img src="{{ current_user.avatar }}" alt="Dein Profilbild" class="w-full h-full object-cover">
+        <img src="{{ current_user.avatar }}" alt="{{ _('Your profile picture') }}" class="w-full h-full object-cover">
       </div>
       <div class="flex flex-col gap-2 items-start">
         <div class="flex flex-wrap gap-2">
           <label class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer inline-block">
-            📷 Profilbild hochladen
+            📷 {{ _("Upload profile picture") }}
             <input type="file" id="avatar-input" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
           </label>
           <button type="button" id="avatar-camera-btn"
                   class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
-            📸 Foto machen
+            📸 {{ _("Take photo") }}
           </button>
         </div>
         {% if current_user.has_avatar %}
         <button type="button" id="avatar-delete" class="text-red-500 hover:text-red-700 text-sm transition px-1">
-          ✕ Profilbild auf Default zurücksetzen
+          ✕ {{ _("Reset profile picture to default") }}
         </button>
         {% endif %}
       </div>
     </div>
-    <p class="text-xs text-gray-400 mt-3">PNG, JPG, WebP oder GIF — zu große Bilder werden automatisch verkleinert.</p>
+    <p class="text-xs text-gray-400 mt-3">{{ _("PNG, JPG, WebP or GIF — images that are too large are scaled down automatically.") }}</p>
 
     <div class="mt-4 pt-4 border-t border-gray-100">
-      <p class="text-sm font-medium text-gray-700 mb-2">🪄 Mit KI bearbeiten</p>
+      <p class="text-sm font-medium text-gray-700 mb-2">🪄 {{ _("Edit with AI") }}</p>
       <div class="flex flex-col sm:flex-row gap-2">
         <input type="text" id="avatar-edit-instruction"
-               placeholder="z.B. &bdquo;füge eine coole Sonnenbrille und einen roten Hut hinzu&ldquo;"
+               placeholder="{{ _('e.g. „add cool sunglasses and a red hat“') }}"
                class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
         <button type="button" id="avatar-edit-btn"
                 class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">
-          🪄 Bearbeiten
+          🪄 {{ _("Edit") }}
         </button>
         <button type="button" id="avatar-campus-btn"
                 class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">
-          ✨ AICampus-Stil anwenden
+          ✨ {{ _("Apply AICampus style") }}
         </button>
       </div>
       <p class="text-xs text-gray-400 mt-2">
-        Ohne eigenes Profilbild wird das Standard-Bild bearbeitet — das Ergebnis wird in beiden Fällen dein Profilbild.
-        „AICampus-Stil“ setzt den Kopf im Look des Standard-Avatars um.
+        {{ _("Without your own profile picture, the default image is edited — in both cases the result becomes your profile picture. „AICampus style“ renders the head in the look of the default avatar.") }}
       </p>
     </div>
 
     <div id="avatar-history" class="mt-4 pt-4 border-t border-gray-100 hidden">
-      <p class="text-sm font-medium text-gray-700 mb-2">🕘 Verlauf</p>
+      <p class="text-sm font-medium text-gray-700 mb-2">🕘 {{ _("History") }}</p>
       <div id="avatar-history-list" class="flex gap-3 overflow-x-auto pb-1"></div>
     </div>
   </div>
@@ -67,32 +66,32 @@
   <div id="camera-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-2xl p-4 max-w-md w-full">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="font-semibold text-gray-800">📸 Profilfoto aufnehmen</h3>
-        <button type="button" id="camera-close" class="text-gray-400 hover:text-gray-600 transition" title="Schließen">✕</button>
+        <h3 class="font-semibold text-gray-800">📸 {{ _("Take profile photo") }}</h3>
+        <button type="button" id="camera-close" class="text-gray-400 hover:text-gray-600 transition" title="{{ _('Close') }}">✕</button>
       </div>
       {# scaleX(-1): Live-Vorschau gespiegelt (Selfie-Look); das aufgenommene Foto wird entsprechend im Canvas gespiegelt #}
       <video id="camera-video" autoplay playsinline class="w-full rounded-lg bg-black" style="max-height: 320px; object-fit: contain; transform: scaleX(-1);"></video>
       <div class="flex justify-center gap-3 mt-4">
-        <button type="button" id="camera-cancel" class="px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100 transition">Abbrechen</button>
-        <button type="button" id="camera-shoot" class="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition">📸 Foto machen</button>
+        <button type="button" id="camera-cancel" class="px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100 transition">{{ _("Cancel") }}</button>
+        <button type="button" id="camera-shoot" class="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition">📸 {{ _("Take photo") }}</button>
       </div>
     </div>
   </div>
 
   <!-- Profil-Information -->
   <div id="profil" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-4">Profil</h2>
+    <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Profile") }}</h2>
     <div class="grid grid-cols-2 gap-4 text-sm">
       <div>
-        <span class="text-gray-500">Username:</span>
+        <span class="text-gray-500">{{ _("Username") }}:</span>
         <span class="ml-2 font-medium text-gray-800">{{ current_user.username }}</span>
       </div>
       <div>
-        <span class="text-gray-500">Rolle:</span>
+        <span class="text-gray-500">{{ _("Role") }}:</span>
         <span class="ml-2 font-medium text-gray-800">{{ current_user.role }}</span>
       </div>
     </div>
-    <p class="text-xs text-gray-400 mt-3">Username und Rolle können nicht geändert werden.</p>
+    <p class="text-xs text-gray-400 mt-3">{{ _("Username and role cannot be changed.") }}</p>
   </div>
 
   <!-- Language (UI) -->
@@ -109,14 +108,14 @@
 
   <!-- Name ändern -->
   <div id="name"class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-4">Name ändern</h2>
+    <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Change name") }}</h2>
     <form id="name-form" class="flex items-center gap-3 justify-between">
       <input
         type="text"
         id="new_name"
         name="new_name"
         value="{{ current_user.name }}"
-        placeholder="Dein Name"
+        placeholder="{{ _('Your name') }}"
         class="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         maxlength="200"
         style="max-width: calc(100% - 120px)"
@@ -125,34 +124,31 @@
         type="submit"
         class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition"
       >
-        Speichern
+        {{ _("Save") }}
       </button>
     </form>
-    <p class="text-xs text-gray-400 mt-2">Gib einfach deinen neuen Namen ein und klicke auf Speichern.</p>
+    <p class="text-xs text-gray-400 mt-2">{{ _("Just enter your new name and click Save.") }}</p>
   </div>
   
   <!-- Steckbrief (öffentlich) -->
   <div id="steckbrief" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <div class="flex items-center justify-between mb-1">
-      <h2 class="text-lg font-semibold text-gray-700">Steckbrief <span class="text-xs font-normal text-gray-400">(öffentlich)</span></h2>
-      <a href="/u/{{ current_user.username }}" target="_blank" class="text-sm text-blue-600 hover:text-blue-800 transition">👁️ So sehen dich andere</a>
+      <h2 class="text-lg font-semibold text-gray-700">{{ _("Profile description") }} <span class="text-xs font-normal text-gray-400">({{ _("public") }})</span></h2>
+      <a href="/u/{{ current_user.username }}" target="_blank" class="text-sm text-blue-600 hover:text-blue-800 transition">👁️ {{ _("How others see you") }}</a>
     </div>
     <p class="text-sm text-gray-600 mb-3">
-      Beschreibe dich frei in Markdown — z.&nbsp;B. Forschungsinteressen,
-      angebotene Abschlussarbeiten oder einfach deine Hobbys. Dein Steckbrief
-      ist öffentlich unter
-      <a href="/u/{{ current_user.username }}" class="text-blue-600 hover:underline">/u/{{ current_user.username }}</a>.
+      {{ _("Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies. Your profile description is public at {link}.", link='<a href="/u/%s" class="text-blue-600 hover:underline">/u/%s</a>'|format(current_user.username|e, current_user.username|e))|safe }}
     </p>
     <div id="profile-editor-container">
       <div class="flex items-center justify-between mb-2">
-        <p class="text-xs text-gray-400">💡 Markdown und LaTeX ($...$) werden unterstützt.</p>
+        <p class="text-xs text-gray-400">💡 {{ _("Markdown and LaTeX ($...$) are supported.") }}</p>
         <!-- Edit/Preview-Toggle-Gruppe wird hier von createMdSplitView injiziert -->
         <div id="profile-preview-anchor" class="flex items-center"></div>
       </div>
       <!-- createMdSplitView() baut um die Textarea die Edit/Preview-Split-View (s. markdown-renderer.js) -->
       <textarea id="profile-textarea" rows="10"
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
-                placeholder="Wer bist du?&#10;&#10;## Forschungsinteressen&#10;…&#10;&#10;## Abschlussarbeiten&#10;- Thema 1&#10;- Thema 2&#10;&#10;## Hobbys&#10;…">{{ profile_md }}</textarea>
+                placeholder="{{ _('Who are you?\n\n## Research interests\n…\n\n## Theses\n- Topic 1\n- Topic 2\n\n## Hobbies\n…') }}">{{ profile_md }}</textarea>
     </div>
     <div class="mt-3 flex items-center gap-3">
       <button
@@ -161,7 +157,7 @@
         class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
         disabled
       >
-        Speichern
+        {{ _("Save") }}
       </button>
       <span id="profile-save-status" class="text-sm text-gray-400"></span>
     </div>
@@ -169,34 +165,34 @@
 
   <!-- Passwort ändern -->
   <div id="passwort" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-4">Passwort ändern</h2>
+    <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Change password") }}</h2>
 
     {% if use_ldap %}
     <div class="text-sm text-gray-500 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-      <p>Dein Account verwendet <strong>LDAP-Authentifizierung</strong>.</p>
-      <p class="mt-1">Passwortänderungen sind hier nicht möglich. Wende dich an deinen Systemadministrator.</p>
+      <p>{{ _("Your account uses {ldap}.", ldap='<strong>%s</strong>'|format(_("LDAP authentication")))|safe }}</p>
+      <p class="mt-1">{{ _("Password changes are not possible here. Contact your system administrator.") }}</p>
     </div>
     {% else %}
     <form id="password-form" class="space-y-3">
       <div>
-        <label class="block text-sm font-medium text-gray-600 mb-1">Aktuelles Passwort</label>
+        <label class="block text-sm font-medium text-gray-600 mb-1">{{ _("Current password") }}</label>
         <input
           type="password"
           id="current_password"
           name="current_password"
           class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          placeholder="Aktuelles Passwort"
+          placeholder="{{ _('Current password') }}"
           maxlength="128"
         />
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-600 mb-1">Neues Passwort</label>
+        <label class="block text-sm font-medium text-gray-600 mb-1">{{ _("New password") }}</label>
         <input
           type="password"
           id="new_password"
           name="new_password"
           class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          placeholder="Neues Passwort"
+          placeholder="{{ _('New password') }}"
           maxlength="128"
         />
       </div>
@@ -204,77 +200,68 @@
         type="submit"
         class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition"
       >
-        Passwort ändern
+        {{ _("Change password") }}
       </button>
     </form>
-    <p class="text-xs text-gray-400 mt-2">Das aktuelle Passwort ist zur Bestätigung erforderlich.</p>
+    <p class="text-xs text-gray-400 mt-2">{{ _("The current password is required for confirmation.") }}</p>
     {% endif %}
   </div>
 
   <!-- Push-Benachrichtigungen (M3) -->
   {% if push_config.enabled %}
   <div id="push" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-2">🔔 Push-Benachrichtigungen</h2>
+    <h2 class="text-lg font-semibold text-gray-700 mb-2">🔔 {{ _("Push notifications") }}</h2>
     <p class="text-sm text-gray-600">
-      Erhalte eine Push-Nachricht auf diesem Gerät, wenn AICampus im Hintergrund
-      ist — z.&nbsp;B. bei neuen Foren-Nachrichten, Antworten auf deine
-      Skript-Fragen oder fertigem LLM-Feedback.
+      {{ _("Receive a push message on this device when AICampus is in the background — e.g. for new forum messages, answers to your lecture-notes questions or finished LLM feedback.") }}
     </p>
     <div id="push-settings-body" class="mt-4 hidden">
       <p id="push-settings-status" class="text-sm mb-3"></p>
       <button type="button" id="push-settings-btn" class="px-4 py-2 rounded-lg text-sm font-medium transition"></button>
     </div>
     <p id="push-settings-unsupported" class="mt-4 text-sm text-gray-400 hidden">
-      Dieser Browser kann keine Web-Push-Nachrichten anzeigen.
+      {{ _("This browser cannot display web push messages.") }}
     </p>
   </div>
   {% endif %}
 
   <!-- MCP-Anbindung -->
   <div id="mcp" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-2">🔌 MCP-Anbindung</h2>
+    <h2 class="text-lg font-semibold text-gray-700 mb-2">🔌 {{ _("MCP connection") }}</h2>
     <p class="text-sm text-gray-600">
-      Damit können AI-Tools (z.&nbsp;B. Claude Desktop, Claude Code, Cursor) über das
-      <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener" class="text-blue-600 hover:underline">Model Context Protocol (MCP)</a>
-      in deinen Kursen Skripte, Folien und Übungsaufgaben durchsuchen und lesen.
-      Als Tutor/Prof können sie mit Schreibzugriff Inhalte auch bearbeiten
-      (jede Änderung wird automatisch versioniert) und Applets anlegen.
-      Pro Token/Verbindung legst du für jeden Kurs fest: kein Zugriff, Lesezugriff oder
-      Schreibzugriff (Änderungen werden sofort gespeichert). Personenbezogene
-      Studierendendaten werden nie ausgeliefert.
+      {{ _("This lets AI tools (e.g. Claude Desktop, Claude Code, Cursor) search and read lecture notes, slides and exercises in your courses via the {mcp}. As a tutor/lecturer, with write access they can also edit content (every change is versioned automatically) and create applets. For each token/connection you set per course: no access, read access or write access (changes are saved immediately). Personal student data is never shared.", mcp='<a href="https://modelcontextprotocol.io" target="_blank" rel="noopener" class="text-blue-600 hover:underline">Model Context Protocol (MCP)</a>')|safe }}
     </p>
 
     <button type="button" id="mcp-open-create"
             class="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
-      + Neues Token
+      + {{ _("New token") }}
     </button>
 
     <!-- Erzeugen (Popup) -->
     <div id="mcp-create-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
       <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
-        <h3 class="text-lg font-semibold text-gray-700 mb-3">Neues Token</h3>
-        <label class="block text-sm font-medium text-gray-600 mb-1">Token-Name</label>
+        <h3 class="text-lg font-semibold text-gray-700 mb-3">{{ _("New token") }}</h3>
+        <label class="block text-sm font-medium text-gray-600 mb-1">{{ _("Token name") }}</label>
         <input
           type="text"
           id="mcp-token-name"
-          placeholder="z. B. Claude Desktop"
+          placeholder="{{ _('e.g. Claude Desktop') }}"
           class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           maxlength="100"
         />
-        <p class="block text-sm font-medium text-gray-600 mt-3 mb-1">Zugriff pro Kurs</p>
+        <p class="block text-sm font-medium text-gray-600 mt-3 mb-1">{{ _("Access per course") }}</p>
         <div id="mcp-create-courses"></div>
         <div class="flex justify-end gap-2 mt-4">
           <button type="button" id="mcp-create-cancel"
-                  class="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-100 transition">Abbrechen</button>
+                  class="px-4 py-2 rounded-lg text-sm border border-gray-300 text-gray-700 hover:bg-gray-100 transition">{{ _("Cancel") }}</button>
           <button type="button" id="mcp-create-btn"
-                  class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Token erstellen</button>
+                  class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">{{ _("Create token") }}</button>
         </div>
       </div>
     </div>
 
     <!-- Einmalige Klartext-Anzeige nach der Erzeugung -->
     <div id="mcp-new-token" class="hidden mt-4 border border-emerald-300 bg-emerald-50 rounded-lg p-4">
-      <p class="text-sm text-emerald-800 font-medium">⚠️ Kopiere das Token jetzt — es wird nur ein einziges Mal angezeigt.</p>
+      <p class="text-sm text-emerald-800 font-medium">⚠️ {{ _("Copy the token now — it is only shown once.") }}</p>
       <div class="mt-2 flex items-center gap-2">
         <input
           type="text"
@@ -282,12 +269,12 @@
           readonly
           class="flex-1 min-w-0 font-mono text-xs rounded-lg border border-emerald-300 bg-white px-3 py-2"
         />
-        <button type="button" id="mcp-copy-token" class="px-3 py-2 rounded-lg text-sm border border-emerald-300 text-emerald-700 hover:bg-emerald-100 transition shrink-0">Kopieren</button>
+        <button type="button" id="mcp-copy-token" class="px-3 py-2 rounded-lg text-sm border border-emerald-300 text-emerald-700 hover:bg-emerald-100 transition shrink-0">{{ _("Copy") }}</button>
       </div>
-      <p class="text-sm text-emerald-800 mt-3 font-medium">So verbindest du einen MCP-Client (z.&nbsp;B. Claude Desktop → Config-Datei):</p>
+      <p class="text-sm text-emerald-800 mt-3 font-medium">{{ _("How to connect an MCP client (e.g. Claude Desktop → config file):") }}</p>
       <div class="mt-1 flex items-start gap-2">
         <pre id="mcp-cfg-claude" class="flex-1 min-w-0 text-xs font-mono bg-white border border-gray-200 rounded-lg p-2 overflow-x-auto"></pre>
-        <button type="button" id="mcp-copy-cfg" class="px-3 py-2 rounded-lg text-sm border border-emerald-300 text-emerald-700 hover:bg-emerald-100 transition shrink-0">Config kopieren</button>
+        <button type="button" id="mcp-copy-cfg" class="px-3 py-2 rounded-lg text-sm border border-emerald-300 text-emerald-700 hover:bg-emerald-100 transition shrink-0">{{ _("Copy config") }}</button>
       </div>
     </div>
 
@@ -297,15 +284,12 @@
     <!-- OAuth-Verbindungen (ChatGPT & Co.) -->
     <div class="mt-5 pt-4 border-t border-gray-200">
       <p class="text-sm text-gray-600">
-        <strong>OAuth-Verbindungen</strong> (z.&nbsp;B. ChatGPT): Dort die URL
-        unten mit <strong>Auth: OAuth</strong> eintragen — kein Token nötig.
-        Nach der Anmeldung im Browser legst du hier pro Kurs fest, ob der
-        Client lesen oder schreiben darf.
+        {{ _("{oauth} (e.g. ChatGPT): enter the URL below there with {auth} — no token needed. After signing in in the browser, you set here per course whether the client may read or write.", oauth='<strong>%s</strong>'|format(_("OAuth connections")), auth='<strong>Auth: OAuth</strong>')|safe }}
       </p>
       <div class="mt-2 flex items-center gap-2">
         <code class="flex-1 min-w-0 text-xs bg-gray-100 rounded px-2 py-1.5 font-mono break-all">{{ mcp_url }}</code>
         <button type="button" id="mcp-copy-oauth-url" data-url="{{ mcp_url }}"
-                class="p-1.5 shrink-0 rounded text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition" title="MCP-URL kopieren" aria-label="MCP-URL kopieren">
+                class="p-1.5 shrink-0 rounded text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition" title="{{ _('Copy MCP URL') }}" aria-label="{{ _('Copy MCP URL') }}">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
         </button>
       </div>
@@ -319,20 +303,17 @@
 
     {% if current_user.role == "Admin" %}
     <p class="text-sm text-gray-600">
-      Admin-Accounts können nicht selbst gelöscht werden.
-      Bitte lass deinen Account von einem anderen Admin entfernen.
+      {{ _("Admin accounts cannot delete themselves. Please have another admin remove your account.") }}
     </p>
     {% else %}
     <p class="text-sm text-gray-600 mb-4">
-      Dein Account wird <strong>anonymisiert</strong> und deine persönlichen Daten
-      (Einreichungen, Foren-Beiträge, Skript-Fragen, Tokens, …) endgültig
-      gelöscht. Von dir erstellte Kurse und Kurs-Inhalte bleiben erhalten.
+      {{ _("Your account will be {anon} and your personal data (submissions, forum posts, lecture-notes questions, tokens, …) permanently deleted. Courses and course content you created are kept.", anon='<strong>%s</strong>'|format(_("anonymized")))|safe }}
     </p>
     <div class="flex flex-col sm:flex-row gap-3">
       <input
         type="text"
         id="delete_username"
-        placeholder="Username zur Bestätigung"
+        placeholder="{{ _('Username for confirmation') }}"
         autocomplete="off"
         spellcheck="false"
         class="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
@@ -342,11 +323,11 @@
         id="delete-account-btn"
         class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition shrink-0"
       >
-        Account löschen
+        {{ _("Delete account") }}
       </button>
     </div>
     <p class="text-xs text-gray-400 mt-2">
-      Gib deinen Username ein, um die Löschung zu bestätigen.
+      {{ _("Enter your username to confirm the deletion.") }}
     </p>
     {% endif %}
   </div>
@@ -354,7 +335,7 @@
   <!-- Zurueck-Link -->
   <a href="/" class="text-sm text-blue-600 hover:text-blue-800 transition flex items-center gap-1">
     <span>←</span>
-    <span>Zurueck zum Dashboard</span>
+    <span>{{ _("Back to the dashboard") }}</span>
   </a>
 
 </div>
@@ -368,7 +349,7 @@
   function renderAvatar(url) {
     // Preview auf dieser Seite
     document.getElementById('avatar-preview').innerHTML = url
-      ? `<img src="${url}" alt="Dein Profilbild" class="w-full h-full object-cover">`
+      ? `<img src="${url}" alt="${_('Your profile picture')}" class="w-full h-full object-cover">`
       : '<span class="text-4xl">👤</span>';
     // Navbar (Desktop + Mobile)
     document.querySelectorAll('.nav-avatar').forEach((el) => {
@@ -383,7 +364,7 @@
       btn.type = 'button';
       btn.id = 'avatar-delete';
       btn.className = 'text-red-500 hover:text-red-700 text-sm transition px-1';
-      btn.textContent = '✕ Profilbild entfernen';
+      btn.textContent = '✕ ' + _('Remove profile picture');
       btn.addEventListener('click', deleteAvatar);
       avatarInput.closest('.flex-col').appendChild(btn);
     } else if (!url && delBtn) {
@@ -408,10 +389,10 @@
         showToast(data.message, 'success');
         loadAvatarHistory();
       } else {
-        showToast(data.detail || 'Fehler beim Hochladen des Profilbilds.', 'error');
+        showToast(data.detail || _('Error uploading the profile picture.'), 'error');
       }
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {message}', { message: err.message }), 'error');
     }
     avatarInput.value = '';
   }
@@ -428,10 +409,10 @@
         showToast(data.message, 'success');
         loadAvatarHistory();
       } else {
-        showToast(data.detail || 'Fehler beim Entfernen des Profilbilds.', 'error');
+        showToast(data.detail || _('Error removing the profile picture.'), 'error');
       }
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {message}', { message: err.message }), 'error');
     }
   }
 
@@ -443,7 +424,7 @@
   async function editAvatar(btn, { instruction, campusStyle }) {
     btn.disabled = true;
     const orig = btn.innerHTML;
-    btn.innerHTML = '⏳ Wird bearbeitet …';
+    btn.innerHTML = '⏳ ' + _('Editing …');
     try {
       const res = await fetch('/api/auth/settings/avatar/edit', {
         method: 'POST',
@@ -458,10 +439,10 @@
         document.getElementById('avatar-edit-instruction').value = '';
         loadAvatarHistory();
       } else {
-        showToast(data.detail || 'Fehler bei der KI-Bearbeitung.', 'error');
+        showToast(data.detail || _('Error during AI editing.'), 'error');
       }
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {message}', { message: err.message }), 'error');
     } finally {
       btn.disabled = false;
       btn.innerHTML = orig;
@@ -491,11 +472,11 @@
       wrap.classList.remove('hidden');
       list.innerHTML = data.items.map((it) => `
         <div class="flex flex-col items-center gap-1 shrink-0">
-          <img src="${it.url}" alt="Profilbild aus dem Verlauf" title="Wiederherstellen"
+          <img src="${it.url}" alt="${_('Profile picture from history')}" title="${_('Restore')}"
                data-hid="${it.id}" data-hact="restore"
                class="w-12 h-12 rounded-full object-cover border border-gray-200 cursor-pointer hover:ring-2 hover:ring-blue-400 transition">
-          <span class="text-[10px] text-gray-400">${new Date(it.created_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
-          <button type="button" data-hid="${it.id}" data-hact="del" title="Endgültig entfernen"
+          <span class="text-[10px] text-gray-400">${new Date(it.created_at).toLocaleString(uiLang, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+          <button type="button" data-hid="${it.id}" data-hact="del" title="${_('Remove permanently')}"
                   class="text-xs px-1.5 py-0.5 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition">✕</button>
         </div>`).join('');
     } catch (err) { /* Verlauf ist Nice-to-have — leise verwerfen */ }
@@ -509,7 +490,7 @@
       if (btn.dataset.hact === 'del') {
         const res = await fetch(`/api/auth/settings/avatar/history/${id}`, { method: 'DELETE', credentials: 'same-origin' });
         const data = await res.json();
-        showToast(res.ok ? data.message : (data.detail || 'Fehler beim Entfernen.'), res.ok ? 'success' : 'error');
+        showToast(res.ok ? data.message : (data.detail || _('Error removing.')), res.ok ? 'success' : 'error');
         if (res.ok) loadAvatarHistory();
       } else {
         btn.disabled = true;
@@ -521,12 +502,12 @@
           showToast(data.message, 'success');
           loadAvatarHistory();
         } else {
-          showToast(data.detail || 'Fehler bei der Wiederherstellung.', 'error');
+          showToast(data.detail || _('Error restoring.'), 'error');
           if (res.status === 410) loadAvatarHistory();
         }
       }
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_('Error: {message}', { message: err.message }), 'error');
     }
   });
 
@@ -549,7 +530,7 @@
   function openCamera() {
     cameraModal.classList.remove('hidden');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showToast('Kamera wird vom Browser nicht unterstützt (HTTPS nötig?).', 'error');
+      showToast(_('Camera is not supported by the browser (HTTPS required?).'), 'error');
       closeCamera();
       return;
     }
@@ -560,7 +541,7 @@
       cameraStream = stream;
       document.getElementById('camera-video').srcObject = stream;
     }).catch((err) => {
-      showToast('Kamera nicht verfügbar: ' + err.message, 'error');
+      showToast(_('Camera not available: {message}', { message: err.message }), 'error');
       closeCamera();
     });
   }
@@ -577,7 +558,7 @@
     // entspiegelt speichern (nur die Live-Vorschau ist gespiegelt)
     ctx.drawImage(video, (video.videoWidth - size) / 2, (video.videoHeight - size) / 2, size, size, 0, 0, size, size);
     canvas.toBlob((blob) => {
-      if (!blob) { showToast('Foto konnte nicht erstellt werden.', 'error'); return; }
+      if (!blob) { showToast(_('Photo could not be created.'), 'error'); return; }
       closeCamera();
       const fd = new FormData();
       fd.append('file', blob, 'profilfoto.jpg');
@@ -586,13 +567,13 @@
         .then(({ ok, data }) => {
           if (ok) {
             renderAvatar(data.user.avatar);
-            showToast('Profilfoto wurde hochgeladen.', 'success');
+            showToast(_('Profile photo uploaded.'), 'success');
             loadAvatarHistory();
           } else {
-            showToast(data.detail || 'Fehler beim Hochladen des Profilfotos.', 'error');
+            showToast(data.detail || _('Error uploading the profile photo.'), 'error');
           }
         })
-        .catch((err) => showToast('Fehler: ' + err.message, 'error'));
+        .catch((err) => showToast(_('Error: {message}', { message: err.message }), 'error'));
     }, 'image/jpeg', 0.9);
   }
 
@@ -618,9 +599,9 @@
     if (res.ok) {
       showToast(data.message, "success");
       // Navbar-Name aktualisieren (falls diese Seite die Navbar rendert)
-      document.title = 'AICampus - Einstellungen';
+      document.title = 'AICampus - ' + _('Settings');
     } else {
-      showToast(data.detail || 'Ein Fehler ist aufgetreten.', "error");
+      showToast(data.detail || _('An error occurred.'), "error");
     }
   });
 
@@ -659,13 +640,13 @@
         const data = await res.json();
         if (res.ok) {
           showToast(data.message, 'success');
-          status.textContent = 'Gespeichert ✓';
+          status.textContent = _('Saved') + ' ✓';
           setTimeout(() => { status.textContent = ''; }, 3000);
         } else {
-          showToast(data.detail || 'Ein Fehler ist aufgetreten.', 'error');
+          showToast(data.detail || _('An error occurred.'), 'error');
         }
       } catch (err) {
-        showToast('Fehler: ' + err.message, 'error');
+        showToast(_('Error: {message}', { message: err.message }), 'error');
       }
       setDirty(false);
     });
@@ -680,7 +661,7 @@
       const newPw = document.getElementById('new_password').value;
 
       if (!newPw) {
-        showToast('Bitte gib ein neues Passwort ein.', "warning");
+        showToast(_('Please enter a new password.'), "warning");
         return;
       }
 
@@ -700,7 +681,7 @@
         document.getElementById('current_password').value = '';
         document.getElementById('new_password').value = '';
       } else {
-        showToast(data.detail || 'Ein Fehler ist aufgetreten.', "error");
+        showToast(data.detail || _('An error occurred.'), "error");
       }
     });
   }
@@ -731,16 +712,16 @@
       }
       body.classList.remove('hidden');
       if (sub) {
-        statusEl.innerHTML = '<span class="text-emerald-600">●</span> <span class="text-gray-700">Aktiv auf diesem Gerät</span>';
-        btn.textContent = 'Push-Benachrichtigungen abschalten';
+        statusEl.innerHTML = '<span class="text-emerald-600">●</span> <span class="text-gray-700">' + _('Active on this device') + '</span>';
+        btn.textContent = _('Disable push notifications');
         btn.className = 'border border-gray-300 text-gray-700 hover:bg-gray-100 px-4 py-2 rounded-lg text-sm font-medium transition';
         btn.dataset.action = 'off';
       } else if (Notification.permission === 'denied') {
-        statusEl.innerHTML = '<span class="text-red-500">●</span> <span class="text-gray-500">Im Browser blockiert — unter Adressleiste → Site-Einstellungen → Benachrichtigungen erlauben.</span>';
+        statusEl.innerHTML = '<span class="text-red-500">●</span> <span class="text-gray-500">' + _('Blocked in the browser — allow under address bar → site settings → notifications.') + '</span>';
         btn.classList.add('hidden');
       } else {
-        statusEl.innerHTML = '<span class="text-gray-400">●</span> <span class="text-gray-500">Nicht aktiv auf diesem Gerät</span>';
-        btn.textContent = 'Push-Benachrichtigungen aktivieren';
+        statusEl.innerHTML = '<span class="text-gray-400">●</span> <span class="text-gray-500">' + _('Not active on this device') + '</span>';
+        btn.textContent = _('Enable push notifications');
         btn.className = 'bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition';
         btn.dataset.action = 'on';
       }
@@ -760,7 +741,7 @@
               body: JSON.stringify({ endpoint: sub.endpoint }),
             }).catch(() => {});
           }
-          showToast('Push-Benachrichtigungen abgeschaltet.', 'success');
+          showToast(_('Push notifications disabled.'), 'success');
         } else {
           const perm = await Notification.requestPermission();
           if (perm !== 'granted') { render(); return; }
@@ -775,11 +756,11 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(sub),
           }).catch(() => {});
-          showToast('Push-Benachrichtigungen aktiviert.', 'success');
+          showToast(_('Push notifications enabled.'), 'success');
         }
         render();
       } catch (err) {
-        showToast('Fehler: ' + err.message, 'error');
+        showToast(_('Error: {message}', { message: err.message }), 'error');
       }
     });
 
@@ -806,23 +787,23 @@
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || 'Ein Fehler ist aufgetreten.');
+      if (!res.ok) throw new Error(data.detail || _('An error occurred.'));
       return data;
     }
 
     // Schreibzugriff nur als Tutor/Prof (Global-Admin zählt wie Prof)
     const IS_ADMIN = {{ 'true' if is_admin else 'false' }};
     const canWriteCourse = (c) => IS_ADMIN || c.role_in_course === 'PROF' || c.role_in_course === 'TUTOR';
-    const ACCESS_LABELS = { none: 'Kein Zugriff', read: 'Lesezugriff', write: 'Schreibzugriff' };
+    const ACCESS_LABELS = { none: _('No access'), read: _('Read access'), write: _('Write access') };
 
     // Kurs-Liste mit Dropdown (kein / Lese- / Schreibzugriff); access = {course_id: 'read'|'write'}
     function accessSelects(access) {
-      if (!MCP_COURSES.length) return '<p class="text-sm text-gray-400">Du bist aktuell Mitglied in keinem Kurs.</p>';
+      if (!MCP_COURSES.length) return '<p class="text-sm text-gray-400">' + _('You are currently not a member of any course.') + '</p>';
       return '<div class="space-y-1 max-h-60 overflow-y-auto">' + MCP_COURSES.map((c) => {
         const cur = access[c.id] || 'none';
         const opts = ['none', 'read', 'write'].map((v) => {
           const disabled = v === 'write' && !canWriteCourse(c) && cur !== 'write';
-          return `<option value="${v}" ${v === cur ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${ACCESS_LABELS[v]}${disabled ? ' (nur Tutor/Prof)' : ''}</option>`;
+          return `<option value="${v}" ${v === cur ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${ACCESS_LABELS[v]}${disabled ? ' (' + _('tutor/lecturer only') + ')' : ''}</option>`;
         }).join('');
         return `
         <label class="flex items-center justify-between gap-3 text-sm text-gray-700">
@@ -845,7 +826,7 @@
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-medium text-gray-800">${esc(name)}</p>
-              ${lastUsed ? `<p class="text-xs text-gray-500 mt-0.5">Zuletzt genutzt: ${new Date(lastUsed).toLocaleDateString('de-DE')}</p>` : ''}
+              ${lastUsed ? `<p class="text-xs text-gray-500 mt-0.5">${_('Last used: {date}', { date: new Date(lastUsed).toLocaleDateString(uiLang) })}</p>` : ''}
             </div>
             <div class="flex gap-2 shrink-0">
               <button type="button" class="mcp-revoke-btn px-3 py-1.5 rounded-lg text-xs border border-red-300 text-red-600 hover:bg-red-50 transition">${revokeLabel}</button>
@@ -867,15 +848,15 @@
         document.execCommand('copy');
         ta.remove();
       }
-      showToast('In die Zwischenablage kopiert.', 'success');
+      showToast(_('Copied to clipboard.'), 'success');
     }
 
     async function loadTokens() {
       const data = await api('/api/mcp-tokens/', 'GET');
       const list = document.getElementById('mcp-tokens');
       list.innerHTML = data.tokens.length
-        ? data.tokens.map((t) => accessCard(`data-token-id="${t.id}"`, t.name, t.access, t.last_used_at, 'Widerrufen')).join('')
-        : '<p class="text-sm text-gray-400">Noch keine Tokens.</p>';
+        ? data.tokens.map((t) => accessCard(`data-token-id="${t.id}"`, t.name, t.access, t.last_used_at, _('Revoke'))).join('')
+        : '<p class="text-sm text-gray-400">' + _('No tokens yet.') + '</p>';
     }
 
     // Erzeugen
@@ -894,7 +875,7 @@
     });
     document.getElementById('mcp-create-btn').addEventListener('click', async () => {
       const name = document.getElementById('mcp-token-name').value.trim();
-      if (!name) { showToast('Bitte gib einen Namen für den Token ein.', 'warning'); return; }
+      if (!name) { showToast(_('Please enter a name for the token.'), 'warning'); return; }
       try {
         const data = await api('/api/mcp-tokens/', 'POST', {
           name, access: collectAccess(document.getElementById('mcp-create-courses'))
@@ -928,22 +909,22 @@
       const data = await api('/api/mcp-oauth/', 'GET');
       const list = document.getElementById('mcp-oauth-clients');
       list.innerHTML = data.grants.length
-        ? data.grants.map((g) => accessCard(`data-client-id="${esc(g.client_id)}"`, g.name, g.access, g.last_used_at, 'Trennen')).join('')
-        : '<p class="text-sm text-gray-400">Noch keine OAuth-Verbindungen.</p>';
+        ? data.grants.map((g) => accessCard(`data-client-id="${esc(g.client_id)}"`, g.name, g.access, g.last_used_at, _('Disconnect'))).join('')
+        : '<p class="text-sm text-gray-400">' + _('No OAuth connections yet.') + '</p>';
     }
 
     // Token bzw. Client der Karte: [API-URL, Reload-Funktion, Widerrufs-Text]
     function cardTarget(row) {
       return row.dataset.tokenId
-        ? ['/api/mcp-tokens/' + row.dataset.tokenId, loadTokens, 'Token wirklich widerrufen? Das Tool verliert sofort den Zugriff.']
-        : ['/api/mcp-oauth/' + encodeURIComponent(row.dataset.clientId), loadOAuthClients, 'Diese Verbindung wirklich trennen? Das Tool verliert sofort den Zugriff.'];
+        ? ['/api/mcp-tokens/' + row.dataset.tokenId, loadTokens, _('Really revoke token? The tool loses access immediately.')]
+        : ['/api/mcp-oauth/' + encodeURIComponent(row.dataset.clientId), loadOAuthClients, _('Really disconnect this connection? The tool loses access immediately.')];
     }
 
     async function saveAccess(row) {
       const [url, reload] = cardTarget(row);
       try {
         await api(url, 'PUT', { access: collectAccess(row) });
-        showToast('Zugriff gespeichert.', 'success');
+        showToast(_('Access saved.'), 'success');
       } catch (err) { showToast(err.message, 'error'); }
       reload().catch((err) => showToast(err.message, 'error'));
     }
@@ -980,7 +961,7 @@
     deleteBtn.addEventListener('click', async () => {
       const username = document.getElementById('delete_username').value.trim();
       if (!username) {
-        showToast('Bitte gib deinen Username zur Bestätigung ein.', "warning");
+        showToast(_('Please enter your username for confirmation.'), "warning");
         return;
       }
 
@@ -993,7 +974,7 @@
 
       const data = await res.json();
       if (res.ok) {
-        showToast(data.message || 'Dein Account wurde anonymisiert.', "success");
+        showToast(data.message || _('Your account has been anonymized.'), "success");
         // Session-Cookie entfernen und zur Login-Seite weiterleiten
         await fetch('/api/auth/logout', {
           method: 'POST',
@@ -1001,7 +982,7 @@
         });
         setTimeout(() => { window.location.href = '/login'; }, 1200);
       } else {
-        showToast(data.detail || 'Ein Fehler ist aufgetreten.', "error");
+        showToast(data.detail || _('An error occurred.'), "error");
       }
     });
   }

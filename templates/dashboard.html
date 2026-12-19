@@ -31,10 +31,11 @@
     <div class="flex items-start justify-between">
       <div>
         {# Zufällige Begrüßung ({} = Name), sanft eingeblendet #}
-        {% set greeting = ["Hallo, {}!", "Hi, {}!", "Hey, {}!", "Willkommen, {}!", "Willkommen zurück, {}!",
-                           "Schön, dass du da bist, {}!", "Schön, dich zu sehen, {}!", "Moin, {}!", "Servus, {}!",
-                           "Grüß dich, {}!", "Auf geht's, {}!"] | random %}
-        <h1 class="greeting text-3xl font-bold text-gray-800">{{ greeting | replace("{}", current_user.name) }}</h1>
+        {% set n = current_user.name %}
+        {% set greeting = [_("Hello, {name}!", name=n), _("Hi, {name}!", name=n), _("Hey, {name}!", name=n), _("Welcome, {name}!", name=n), _("Welcome back, {name}!", name=n),
+                           _("Glad you're here, {name}!", name=n), _("Good to see you, {name}!", name=n), _("Howdy, {name}!", name=n), _("Hiya, {name}!", name=n),
+                           _("Greetings, {name}!", name=n), _("Let's go, {name}!", name=n)] | random %}
+        <h1 class="greeting text-3xl font-bold text-gray-800">{{ greeting }}</h1>
       </div>
     </div>
   </div>
@@ -42,10 +43,10 @@
   <!-- Reiter: Kurse | Dashboard (nur Studis mit Punkten) | Kalender — per Hash (#dashboard, #kalender) -->
   {% set has_stats = stats_by_course and stats_by_course|length > 0 %}
   {# gleiche sticky Leiste wie in den Kursen; Umschalten per Hash (Script unten) #}
-  {% set tabs = [{"key": "kurse", "icon": "📚", "label": "Kurse", "url": "#kurse", "active": true}]
-     + ([{"key": "dashboard", "icon": "📊", "label": "Dashboard", "url": "#dashboard", "active": false}] if has_stats else [])
-     + [{"key": "kalender", "icon": "📅", "label": "Kalender", "url": "#kalender", "active": false}]
-     + ([{"key": "gallery", "icon": "🖼️", "label": "Gallery", "url": "#gallery", "active": false}] if can_use_gallery else []) %}
+  {% set tabs = [{"key": "kurse", "icon": "📚", "label": _("Courses"), "url": "#kurse", "active": true}]
+     + ([{"key": "dashboard", "icon": "📊", "label": _("Dashboard"), "url": "#dashboard", "active": false}] if has_stats else [])
+     + [{"key": "kalender", "icon": "📅", "label": _("Calendar"), "url": "#kalender", "active": false}]
+     + ([{"key": "gallery", "icon": "🖼️", "label": _("Gallery"), "url": "#gallery", "active": false}] if can_use_gallery else []) %}
   {% include "course/_tabs.html" %}
   {# Aktiven Reiter sofort setzen (CSS unten), damit #kalender nicht erst die Kursliste zeigt #}
   <script>document.documentElement.dataset.dashTab = location.hash.slice(1) || 'kurse';</script>
@@ -60,17 +61,17 @@
   <div id="dash-panel-dashboard" class="hidden grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
     <div class="bg-white rounded-xl shadow-lg border border-gray-200 text-center p-5 flex flex-col items-center justify-center">
       <div class="text-2xl font-bold text-blue-600">{{ courses|length }}</div>
-      <div class="text-xs text-gray-500 mt-1">Aktive Kurse</div>
+      <div class="text-xs text-gray-500 mt-1">{{ _("Active courses") }}</div>
     </div>
     <div class="bg-white rounded-xl shadow-lg border border-gray-200 text-center p-5 flex flex-col items-center justify-center">
       <div class="text-2xl font-bold text-green-600">{{ total_completed }}</div>
-      <div class="text-xs text-gray-500 mt-1">Bearbeitete Aufgaben</div>
+      <div class="text-xs text-gray-500 mt-1">{{ _("Completed tasks") }}</div>
     </div>
     <div class="bg-white rounded-xl shadow-lg border border-gray-200 text-center p-5 col-span-2 md:col-span-1">
-      <div class="text-xs text-gray-500 mb-2">Medaillenspiegel</div>
+      <div class="text-xs text-gray-500 mb-2">{{ _("Medal table") }}</div>
       {% set medal_max = [total_medals.platinum, total_medals.gold, total_medals.silver, total_medals.bronze] | max %}
       <div class="flex items-end justify-center gap-2">
-        {% for key, label, color, badge_class, emoji in [("platinum", "Platinum", "#7dd3fc", "badge-platinum", "💎"), ("gold", "Gold", "#ffd700", "badge-gold", "🥇"), ("silver", "Silber", "#c0c0c0", "badge-silver", "🥈"), ("bronze", "Bronze", "#cd7f32", "badge-bronze", "🥉")] %}
+        {% for key, label, color, badge_class, emoji in [("platinum", _("Platinum"), "#7dd3fc", "badge-platinum", "💎"), ("gold", _("Gold"), "#ffd700", "badge-gold", "🥇"), ("silver", _("Silver"), "#c0c0c0", "badge-silver", "🥈"), ("bronze", _("Bronze"), "#cd7f32", "badge-bronze", "🥉")] %}
         <div class="flex flex-col items-center gap-1">
           <div class="h-14 flex items-end">
             <div class="medal-bar w-5 rounded-t-sm"
@@ -89,7 +90,7 @@
       <div id="dash-challenges-done" class="hidden mt-3">
         <button id="dash-challenges-done-btn" type="button" aria-expanded="false"
                 class="w-full flex items-center justify-between text-xs font-semibold text-gray-500 hover:text-gray-700 transition">
-          <span>Erledigte Challenges (<span id="dash-challenges-done-count">0</span>)</span>
+          <span>{{ _("Completed challenges") }} (<span id="dash-challenges-done-count">0</span>)</span>
           <svg class="h-4 w-4 text-gray-400 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div id="dash-challenges-done-list" class="hidden mt-3 space-y-3"></div>
@@ -143,7 +144,7 @@
         {% if cs %}
           <!-- Bearbeitet + Punkte (eine Zeile, neutral, ohne Maximalwerte) -->
           <div class="text-sm text-gray-500">
-            {{ cs.completed }} Aufgaben bearbeitet{% if cs.earned > 0 %}, {{ "%.1f"|format(cs.earned) }} Punkte{% endif %}
+            {{ _("{n} tasks completed", n=cs.completed) }}{% if cs.earned > 0 %}, {{ _("{n} points", n="%.1f"|format(cs.earned)) }}{% endif %}
           </div>
           <!-- Medaillen -->
           {% set medal_count = cs.medals.platinum + cs.medals.gold + cs.medals.silver + cs.medals.bronze %}
@@ -157,7 +158,7 @@
           {% endif %}
         {% endif %}
       {% elif course.role_in_course != 'STUDENT' %}
-        <p class="text-gray-500 text-sm mt-2">Zum Kurs öffnen →</p>
+        <p class="text-gray-500 text-sm mt-2">{{ _("Open course") }} →</p>
       {% endif %}
       </div>
       </div>
@@ -170,11 +171,11 @@
   <div id="kurse-toolbar" class="flex flex-wrap items-center gap-3 mb-4">
     <div class="relative grow-[999] basis-48 min-w-[12rem]">
       <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input type="search" id="kurse-search" autocomplete="off" placeholder="Kurse durchsuchen …"
+      <input type="search" id="kurse-search" autocomplete="off" placeholder="{{ _('Search courses …') }}"
              class="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm shadow-sm outline-none focus:outline-none focus:ring-0 focus:border-gray-400">
     </div>
     <div class="flex grow gap-1 rounded-lg border border-gray-300 bg-white p-0.5 text-sm" role="tablist">
-      {% for key, label, n in [("entdecken", "Entdecken", discover_courses|length), ("meine", "Meine Kurse", none), ("vergangen", "Archiv", archived_courses|length)] %}
+      {% for key, label, n in [("entdecken", _("Discover"), discover_courses|length), ("meine", _("My courses"), none), ("vergangen", _("Archive"), archived_courses|length)] %}
       <button type="button" data-kurse-filter="{{ key }}" class="flex-1 px-2.5 sm:px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100 transition whitespace-nowrap">
         {{ label }}{% if n %} <span class="text-xs text-gray-400">({{ n }})</span>{% endif %}
       </button>
@@ -182,7 +183,7 @@
     </div>
   </div>
   {% if can_create_courses %}
-  <button onclick="showCreateCourseModal()" title="Neuer Kurs" aria-label="Neuer Kurs"
+  <button onclick="showCreateCourseModal()" title="{{ _('New course') }}" aria-label="{{ _('New course') }}"
           class="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-[14px] bg-blue-600 text-white shadow-lg hover:bg-blue-700 transition flex items-center justify-center">
     {{ plus_icon("h-7 w-7") }}
   </button>
@@ -195,8 +196,8 @@
     {% for course in courses %}{{ course_card(course) }}{% endfor %}
     {% if not courses %}
     <div class="text-center py-12 text-gray-400">
-      <p class="text-xl">Du bist noch in keinem aktiven Kurs.</p>
-      <p class="text-sm mt-2">{% if discover_courses %}Unter „Entdecken“ findest du Kurse, denen du beitreten kannst.{% else %}Wende dich an deine Kursleitung.{% endif %}</p>
+      <p class="text-xl">{{ _("You are not in any active course yet.") }}</p>
+      <p class="text-sm mt-2">{% if discover_courses %}{{ _("Under „Discover“ you'll find courses you can join.") }}{% else %}{{ _("Contact your course instructor.") }}{% endif %}</p>
     </div>
     {% endif %}
   </div>
@@ -204,7 +205,7 @@
   <div data-kurse-view="vergangen" class="hidden grid grid-cols-1 gap-6">
     {% for course in archived_courses %}{{ course_card(course) }}{% endfor %}
     {% if not archived_courses %}
-    <p class="text-center py-12 text-gray-400">Noch keine archivierten Kurse.</p>
+    <p class="text-center py-12 text-gray-400">{{ _("No archived courses yet.") }}</p>
     {% endif %}
   </div>
 
@@ -226,8 +227,8 @@
             {% if course.short_info %}<p class="text-xs text-gray-400 mt-0.5">{{ course.short_info }}</p>{% endif %}
           </div>
           <div class="flex flex-wrap justify-end gap-1 shrink-0">
-            {% if course.is_former %}<span class="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700">Ehemals Mitglied</span>{% endif %}
-            {% if course.is_full and not course.is_former %}<span class="px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-600">Ausgebucht</span>{% endif %}
+            {% if course.is_former %}<span class="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700">{{ _("Former member") }}</span>{% endif %}
+            {% if course.is_full and not course.is_former %}<span class="px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-600">{{ _("Fully booked") }}</span>{% endif %}
           </div>
         </div>
         {% if course.profs %}
@@ -236,20 +237,20 @@
         </div>
         {% endif %}
         <p class="text-xs text-gray-400 mt-1">
-          {% if course.max_participants %}{{ course.student_count }} / {{ course.max_participants }} Plätze belegt{% else %}{{ course.student_count }} Teilnehmende{% endif %}
-          {% if course.enroll_until %} · Anmeldung bis {{ course.enroll_until.strftime('%d.%m.%Y') }}{% endif %}
+          {% if course.max_participants %}{{ _("{n} / {max} places taken", n=course.student_count, max=course.max_participants) }}{% else %}{{ _("{n} participants", n=course.student_count) }}{% endif %}
+          {% if course.enroll_until %} · {{ _("Enrollment until") }} {{ course.enroll_until.strftime('%d.%m.%Y') }}{% endif %}
         </p>
-        <p class="text-blue-600 text-sm mt-2">Ansehen &amp; beitreten →</p>
+        <p class="text-blue-600 text-sm mt-2">{{ _("View & join") }} →</p>
       </div>
       </div>
     </a>
     {% endfor %}
     {% if not discover_courses %}
-    <p class="text-center py-12 text-gray-400">Zurzeit sind keine weiteren Kurse zum Beitritt freigegeben.</p>
+    <p class="text-center py-12 text-gray-400">{{ _("There are currently no other courses open for joining.") }}</p>
     {% endif %}
   </div>
 
-  <p id="kurse-no-match" class="hidden text-center py-12 text-gray-400">Keine passenden Kurse gefunden.</p>
+  <p id="kurse-no-match" class="hidden text-center py-12 text-gray-400">{{ _("No matching courses found.") }}</p>
 
   <script>
   (() => {
@@ -318,24 +319,24 @@
 <!-- ─── Create Course Modal ────────────────────────────────────────── -->
 <div id="create-course-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
   <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
-    <h3 class="text-lg font-bold text-gray-900 mb-4">Neuen Kurs erstellen</h3>
+    <h3 class="text-lg font-bold text-gray-900 mb-4">{{ _("Create new course") }}</h3>
 
     <div class="space-y-4">
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Kursname <span class="text-red-500">*</span></label>
-        <input type="text" id="new-course-name" placeholder="Einführung in die Informatik"
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Course name") }} <span class="text-red-500">*</span></label>
+        <input type="text" id="new-course-name" placeholder="{{ _('Introduction to Computer Science') }}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Kurzbeschreibung</label>
-        <input type="text" id="new-course-short-info" placeholder="z.B. WS 2025/26 oder Modulnummer (optional)"
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Short description") }}</label>
+        <input type="text" id="new-course-short-info" placeholder="{{ _('e.g. WS 2025/26 or module number (optional)') }}"
                maxlength="50" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
       </div>
     </div>
 
     <div class="flex justify-end gap-3 mt-6">
-      <button onclick="closeCreateCourseModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">Abbrechen</button>
-      <button onclick="createCourse()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">Erstellen</button>
+      <button onclick="closeCreateCourseModal()" class="text-gray-600 hover:text-gray-800 px-4 py-2">{{ _("Cancel") }}</button>
+      <button onclick="createCourse()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">{{ _("Create") }}</button>
     </div>
   </div>
 </div>
@@ -357,7 +358,7 @@
     const shortInfo = document.getElementById('new-course-short-info').value.trim();
 
     if (!name) {
-      showToast('Kursname ist erforderlich.', 'error');
+      showToast(_('Course name is required.'), 'error');
       return;
     }
 
@@ -372,18 +373,18 @@
       const data = await res.json();
 
       if (!res.ok) {
-        showToast(data.detail || 'Fehler beim Erstellen.', 'error');
+        showToast(data.detail || _('Error while creating.'), 'error');
         return;
       }
 
-      showToast(`Kurs "${name}" erstellt!`, 'success');
+      showToast(_('Course "{name}" created!', { name }), 'success');
       closeCreateCourseModal();
 
       // Reload page to show new course
       window.location.reload();
 
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(_('Error: {message}', { message: err.message }), 'error');
     }
   }
 </script>
@@ -402,7 +403,7 @@
       const all = (await res.json()).challenges || [];
       if (!all.length) return;
       const card = c => `
-        <a href="/courses/${c.course_id}/tasks?challenge=${c.id}" title="Zur Challenge im Kurs"
+        <a href="/courses/${c.course_id}/tasks?challenge=${c.id}" title="${_('Go to the challenge in the course')}"
            class="block border border-transparent hover:border-indigo-200 rounded-lg px-2 py-1 -mx-2 transition">
           ${challengeCardBody(c, c.course_name)}
         </a>`;

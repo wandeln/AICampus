@@ -46,7 +46,7 @@
   </a>
   <button type="button" class="forum-channel-mute w-5 h-5 shrink-0 flex items-center justify-center rounded text-xs text-gray-400 hover:bg-gray-200/60 transition"
           data-channel-id="{{ ch.id }}"
-          title="{{ 'Kanal unmuten (wieder Benachrichtigungen erhalten)' if ch.muted else 'Kanal muten (keine Benachrichtigungen mehr)' }}">
+          title="{{ _('Unmute channel (receive notifications again)') if ch.muted else _('Mute channel (no more notifications)') }}">
     {{ bell_icon(ch.muted) }}
   </button>
 </div>
@@ -78,8 +78,8 @@
   <aside id="forum-channels-sidebar"
     class="{% if channel_selected %}hidden md:flex{% else %}flex{% endif %} flex-col w-full md:w-60 shrink-0 bg-white border border-gray-200 overflow-hidden rounded-none border-x-0 border-t-0 sm:rounded-xl sm:border-x sm:border-t sm:mb-3">
     <div class="px-3 py-2.5 border-b border-gray-100 flex items-center justify-between">
-      <span class="text-sm font-bold text-gray-700 md:text-xs md:uppercase md:tracking-wide md:text-gray-500">Kanäle</span>
-      <button type="button" id="channel-add-btn" title="Neuen Kanal anlegen"
+      <span class="text-sm font-bold text-gray-700 md:text-xs md:uppercase md:tracking-wide md:text-gray-500">{{ _("Channels") }}</span>
+      <button type="button" id="channel-add-btn" title="{{ _('Create new channel') }}"
         class="w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-gray-700 text-lg leading-none transition">+</button>
     </div>
     <div class="forum-scroll flex-1 overflow-y-auto p-2 space-y-0.5">
@@ -97,9 +97,9 @@
          stummgeschalteten Kanälen. #}
       <div id="muted-section-toggle"
         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm text-gray-500 select-none cursor-pointer transition hover:bg-gray-100 mt-1{% if not muted_channels %} hidden{% endif %}"
-        data-open="1" title="Stummgeschaltete Kanäle ein-/ausblenden">
+        data-open="1" title="{{ _('Show/hide muted channels') }}">
         <svg id="muted-section-chevron" class="w-4 h-4 shrink-0 text-gray-400 transition-transform rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
-        <span class="flex-1 truncate font-medium">Stummgeschaltete</span>
+        <span class="flex-1 truncate font-medium">{{ _("Muted") }}</span>
         {% if muted_unread_total %}
         <span id="muted-unread-total" class="muted-unread-total inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-gray-400 text-white text-[10px] font-bold leading-none shrink-0">
           {{ muted_unread_total if muted_unread_total <= 99 else '99+' }}
@@ -112,19 +112,19 @@
         {% endfor %}
       </div>
       {% else %}
-      <p class="px-2.5 py-2 text-xs text-gray-400">Noch keine Kanäle vorhanden.</p>
+      <p class="px-2.5 py-2 text-xs text-gray-400">{{ _("No channels yet.") }}</p>
       {% endif %}
     </div>
 
     <!-- Neuen Kanal anlegen -->
     <form id="channel-form" class="hidden p-3 border-t border-gray-100 space-y-2">
-      <input id="channel-name" maxlength="100" required placeholder="Kanal-Name"
+      <input id="channel-name" maxlength="100" required placeholder="{{ _('Channel name') }}"
         class="w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-      <input id="channel-desc" maxlength="300" placeholder="Beschreibung (optional)"
+      <input id="channel-desc" maxlength="300" placeholder="{{ _('Description (optional)') }}"
         class="w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
       <div class="flex gap-2">
-        <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg py-1.5 text-sm font-semibold transition">Anlegen</button>
-        <button type="button" id="channel-cancel" class="px-3 rounded-lg py-1.5 text-sm text-gray-500 hover:bg-gray-100 transition">Abbrechen</button>
+        <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg py-1.5 text-sm font-semibold transition">{{ _("Create channel") }}</button>
+        <button type="button" id="channel-cancel" class="px-3 rounded-lg py-1.5 text-sm text-gray-500 hover:bg-gray-100 transition">{{ _("Cancel") }}</button>
       </div>
     </form>
   </aside>
@@ -137,7 +137,7 @@
       {% if channel_selected %}
       <a href="/courses/{{ course.id }}/forum"
          class="md:hidden -ml-1 px-2 py-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition shrink-0"
-         title="Zurück zur Kanal-Liste">
+         title="{{ _('Back to channel list') }}">
         {{ chevron('left') }}
       </a>
       {% endif %}
@@ -147,12 +147,12 @@
       {# Mute-Toggle (alle Mitglieder; auf Mobil die einzige Stelle, da Sidebar verborgen) #}
       <button type="button" class="forum-channel-mute-head inline-flex items-center justify-center px-2 py-1 rounded text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition shrink-0"
               data-channel-id="{{ active_channel.id }}"
-              title="{{ 'Kanal unmuten (wieder Benachrichtigungen erhalten)' if active_channel.muted else 'Kanal muten (keine Benachrichtigungen mehr)' }}">
+              title="{{ _('Unmute channel (receive notifications again)') if active_channel.muted else _('Mute channel (no more notifications)') }}">
         {{ bell_icon(active_channel.muted) }}
       </button>
       {% if active_channel.can_manage %}
-      <button type="button" class="channel-manage px-2 py-1 rounded text-gray-400 hover:bg-gray-100 hover:text-gray-700 text-sm transition" data-action="rename" title="Kanal umbenennen">✎</button>
-      <button type="button" class="channel-manage px-2 py-1 rounded text-gray-400 hover:bg-red-50 hover:text-red-600 text-sm transition" data-action="delete" title="Kanal löschen">{{ trash_icon('h-4 w-4') }}</button>
+      <button type="button" class="channel-manage px-2 py-1 rounded text-gray-400 hover:bg-gray-100 hover:text-gray-700 text-sm transition" data-action="rename" title="{{ _('Rename channel') }}">✎</button>
+      <button type="button" class="channel-manage px-2 py-1 rounded text-gray-400 hover:bg-red-50 hover:text-red-600 text-sm transition" data-action="delete" title="{{ _('Delete channel') }}">{{ trash_icon('h-4 w-4') }}</button>
       {% endif %}
     </div>
 
@@ -160,8 +160,8 @@
     <div id="forum-messages" class="forum-scroll flex-1 overflow-y-auto bg-white border border-gray-200 p-4 space-y-4 rounded-none border-x-0 sm:rounded-xl sm:border-x">
       <div id="forum-empty" class="text-center py-12 text-gray-400">
         <div class="text-4xl mb-2">💬</div>
-        <p>Noch keine Nachrichten in diesem Kanal.</p>
-        <p class="text-sm mt-1">Schreib die erste Nachricht — alle Kurs-Mitglieder können hier chatten.</p>
+        <p>{{ _("No messages in this channel yet.") }}</p>
+        <p class="text-sm mt-1">{{ _("Write the first message — all course members can chat here.") }}</p>
       </div>
     </div>
 
@@ -169,7 +169,7 @@
     <form id="forum-form" class="my-3 flex items-end gap-2 px-4 sm:px-0">
       {# Emoji-Button öffnet den geteilten Picker (emoji-picker.js);
          das Emoji wird an die Cursorposition eingefügt. #}
-      <button type="button" id="forum-emoji-btn" title="Emoji einfügen"
+      <button type="button" id="forum-emoji-btn" title="{{ _('Insert emoji') }}"
         class="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>
       </button>
@@ -177,7 +177,7 @@
         id="forum-input"
         rows="1"
         maxlength="5000"
-        placeholder="Nachricht (Markdown)"
+        placeholder="{{ _('Message (Markdown)') }}"
         class="flex-1 border border-gray-300 rounded-lg px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
       ></textarea>
       <button
@@ -193,8 +193,8 @@
     <div class="flex-1 flex items-center justify-center bg-white rounded-xl border border-gray-200">
       <div class="text-center text-gray-400">
         <div class="text-4xl mb-2">📡</div>
-        <p>Noch keine Kanäle vorhanden.</p>
-        <p class="text-sm mt-1">Lege links oben mit + einen Kanal an, um zu chatten.</p>
+        <p>{{ _("No channels yet.") }}</p>
+        <p class="text-sm mt-1">{{ _("Create a channel with + at the top left to start chatting.") }}</p>
       </div>
     </div>
 
@@ -273,7 +273,7 @@
     // Klick auf Name/Profilbild → öffentlicher Steckbrief (neu, der
     // Kanal-Verlauf bleibt offen).
     return m.username && m.username !== 'unknown'
-      ? `<a href="/u/${encodeURIComponent(m.username)}" target="_blank" class="shrink-0 hover:opacity-80 transition" title="Steckbrief von ${escapeHtml(m.name)}">${innerHtml}</a>`
+      ? `<a href="/u/${encodeURIComponent(m.username)}" target="_blank" class="shrink-0 hover:opacity-80 transition" title="${_("Profile of {name}", { name: escapeHtml(m.name) })}">${innerHtml}</a>`
       : innerHtml;
   }
 
@@ -287,9 +287,9 @@
 
   function forumTimeLabel(iso) {
     const d = new Date(iso);
-    const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const time = d.toLocaleTimeString(uiLang, { hour: '2-digit', minute: '2-digit' });
     if (d.toDateString() === new Date().toDateString()) return time;
-    return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + time;
+    return d.toLocaleDateString(uiLang, { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + time;
   }
 
   // Reaktions-Leiste (Messenger-Stil): bei Hover oben rechts an der
@@ -303,7 +303,7 @@
     return `<div class="react-bar absolute -top-3 right-7 z-10 flex items-center gap-0.5 bg-white border border-gray-200 rounded-lg shadow-md px-1 py-0.5
                    opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition">
       ${emojis}
-      <button type="button" class="react-more w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 transition text-gray-400 text-sm leading-none" title="Mehr Emojis">⋯</button>
+      <button type="button" class="react-more w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 transition text-gray-400 text-sm leading-none" title="${_("More emojis")}">⋯</button>
     </div>`;
   }
 
@@ -318,7 +318,7 @@
         <div class="flex items-center gap-2 flex-wrap">
           ${forumProfileLink(m, `<span class="text-sm font-semibold text-gray-800 hover:underline">${escapeHtml(m.name)}</span>`)}
           ${m.user_id !== currentUserId
-            ? `<button type="button" class="text-gray-300 hover:text-blue-600 transition shrink-0" title="Nachricht an ${escapeHtml(m.name)} senden" onclick="dmStartChat(${m.user_id})">
+            ? `<button type="button" class="text-gray-300 hover:text-blue-600 transition shrink-0" title="${_("Send a message to {name}", { name: escapeHtml(m.name) })}" onclick="dmStartChat(${m.user_id})">
                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
                </button>`
             : ''}
@@ -330,7 +330,7 @@
       </div>
       <div class="flex flex-col gap-0.5 self-start mt-0.5">
         ${m.can_delete
-          ? `<button type="button" class="forum-delete opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 transition" data-id="${m.id}" title="Nachricht löschen">✕</button>`
+          ? `<button type="button" class="forum-delete opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 transition" data-id="${m.id}" title="${_("Delete message")}">✕</button>`
           : ''}
       </div>
       ${forumReactionBarHtml()}
@@ -469,12 +469,12 @@
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        showToast(data.detail || 'Reaktion fehlgeschlagen.', 'error');
+        showToast(data.detail || _("Reaction failed."), 'error');
         return;
       }
       updateForumReactionsDom(messageId, (await res.json()).reactions);
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   }
 
@@ -514,7 +514,7 @@
     }
     const btn = e.target.closest('.forum-delete');
     if (!btn) return;
-    if (!confirm('Diese Nachricht wirklich löschen?')) return;
+    if (!confirm(_("Really delete this message?"))) return;
     try {
       const res = await fetch(`${forumBase}/channels/${activeChannelId}/messages/${btn.dataset.id}`, {
         method: 'DELETE',
@@ -524,10 +524,10 @@
         btn.closest('.forum-message').remove();
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast(data.detail || 'Löschen fehlgeschlagen.', 'error');
+        showToast(data.detail || _("Delete failed."), 'error');
       }
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   });
 
@@ -566,11 +566,11 @@
         appendForumMessages([await res.json()], true, false);
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast(data.detail || 'Senden fehlgeschlagen.', 'error');
+        showToast(data.detail || _("Sending failed."), 'error');
         forumInput.value = content;
       }
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
       forumInput.value = content;
     }
   });
@@ -758,10 +758,10 @@
         window.location.href = `?channel=${ch.id}`;
       } else {
         const data = await res.json().catch(() => ({}));
-        showToast(data.detail || 'Kanal konnte nicht angelegt werden.', 'error');
+        showToast(data.detail || _("Channel could not be created."), 'error');
       }
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
     }
   });
 
@@ -769,10 +769,10 @@
     btn.addEventListener('click', async () => {
       if (btn.dataset.action === 'rename') {
         const current = document.getElementById('channel-title').textContent.replace(/^#\s*/, '');
-        let name = prompt('Neuer Name für den Kanal:', current);
+        let name = prompt(_("New name for the channel:"), current);
         if (name === null) return;
         name = name.trim();
-        if (!name) { showToast('Name darf nicht leer sein.', 'error'); return; }
+        if (!name) { showToast(_("Name must not be empty."), 'error'); return; }
         try {
           const res = await fetch(`${forumBase}/channels/${activeChannelId}`, {
             method: 'PATCH',
@@ -784,13 +784,13 @@
             window.location.reload();
           } else {
             const data = await res.json().catch(() => ({}));
-            showToast(data.detail || 'Umbenennen fehlgeschlagen.', 'error');
+            showToast(data.detail || _("Rename failed."), 'error');
           }
         } catch (err) {
-          showToast('Fehler: ' + err.message, 'error');
+          showToast(_("Error: {msg}", { msg: err.message }), 'error');
         }
       } else if (btn.dataset.action === 'delete') {
-        if (!confirm('Kanal wirklich löschen? Alle Nachrichten darin gehen verloren.')) return;
+        if (!confirm(_("Really delete channel? All messages in it will be lost."))) return;
         try {
           const res = await fetch(`${forumBase}/channels/${activeChannelId}`, {
             method: 'DELETE',
@@ -800,10 +800,10 @@
             window.location.href = `/courses/${courseId}/forum`;
           } else {
             const data = await res.json().catch(() => ({}));
-            showToast(data.detail || 'Löschen fehlgeschlagen.', 'error');
+            showToast(data.detail || _("Delete failed."), 'error');
           }
         } catch (err) {
-          showToast('Fehler: ' + err.message, 'error');
+          showToast(_("Error: {msg}", { msg: err.message }), 'error');
         }
       }
     });
@@ -823,11 +823,11 @@
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        showToast(data.detail || 'Muten fehlgeschlagen.', 'error');
+        showToast(data.detail || _("Muting failed."), 'error');
         return;
       }
     } catch (err) {
-      showToast('Fehler: ' + err.message, 'error');
+      showToast(_("Error: {msg}", { msg: err.message }), 'error');
       return;
     }
     const nowMuted = !wasMuted;
@@ -869,7 +869,7 @@
       .forEach((b) => {
         b.querySelector('.bell-on')?.classList.toggle('hidden', nowMuted);
         b.querySelector('.bell-off')?.classList.toggle('hidden', !nowMuted);
-        b.title = nowMuted ? 'Kanal unmuten (wieder Benachrichtigungen erhalten)' : 'Kanal muten (keine Benachrichtigungen mehr)';
+        b.title = nowMuted ? _("Unmute channel (receive notifications again)") : _("Mute channel (no more notifications)");
       });
   }
   document.querySelectorAll('.forum-channel-mute, .forum-channel-mute-head').forEach((btn) => {
@@ -901,7 +901,7 @@
     // In der Lade-Phase: Hinweis statt "Noch keine Nachrichten" (das
     // Element entfernt appendForumMessages beim Anhängen automatisch).
     if (initialMessages.length) {
-      document.getElementById('forum-empty').innerHTML = '<p>Nachrichten werden geladen…</p>';
+      document.getElementById('forum-empty').innerHTML = '<p>' + _("Loading messages…") + '</p>';
     }
     // forceScroll: nach Kanal-Klick immer direkt ans Ende des Verlaufs
     // (der Scroll läuft erst nach dem Rendering, s. appendForumMessages).

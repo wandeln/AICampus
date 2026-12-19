@@ -6,9 +6,9 @@
 
   <!-- Header -->
   <div class="mb-8">
-    <h1 class="text-3xl font-bold text-gray-800">Nachrichten-Archiv</h1>
+    <h1 class="text-3xl font-bold text-gray-800">{{ _("Notification archive") }}</h1>
     <p class="text-gray-500 mt-1">
-      Hier bleiben gelesene Benachrichtigungen erhalten (die letzten 100).
+      {{ _("Read notifications are kept here (the last 100).") }}
     </p>
   </div>
 
@@ -24,7 +24,7 @@
         {% endif %}
         <span class="block text-xs text-gray-400 mt-1">
           <span data-ts="{{ utc_iso(n.created_at) }}"></span>
-          {% if n.read_at %}· gelesen am <span data-ts="{{ utc_iso(n.read_at) }}"></span>{% endif %}
+          {% if n.read_at %}· {{ _("read on") }} <span data-ts="{{ utc_iso(n.read_at) }}"></span>{% endif %}
         </span>
       </span>
       <span class="text-gray-300 mt-0.5">→</span>
@@ -33,7 +33,7 @@
   </div>
   {% else %}
   <div class="bg-white rounded-xl shadow-md border border-gray-200 p-10 text-center">
-    <p class="text-gray-400">Noch keine gelesenen Benachrichtigungen im Archiv.</p>
+    <p class="text-gray-400">{{ _("No read notifications in the archive yet.") }}</p>
   </div>
   {% endif %}
 

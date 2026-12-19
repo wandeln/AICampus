@@ -9,12 +9,10 @@
 
   <!-- ─── [2] Arbeitsumgebung: Image/Engine + Simple-Fields + Status ─── -->
   <div id="workspace-section" data-workspace-section class="card">
-    <h2 class="font-semibold text-gray-800 mb-1">Arbeitsumgebung <span class="text-xs text-gray-400">(Docker-Workspace je Student)</span></h2>
+    <h2 class="font-semibold text-gray-800 mb-1">{{ _("Work environment") }} <span class="text-xs text-gray-400">({{ _("Docker workspace per student") }})</span></h2>
     {% if task and task.task_type != 'workspace' %}
     <p class="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 mb-3">
-      ℹ️ Diese Aufgabe ist aktuell als „{{ {'text': 'Text', 'mc': 'Multiple Choice'}.get(task.task_type, task.task_type) }}"
-      gespeichert. Nach dem Speichern wechselt sie auf den Workspace-Typ —
-      die Umgebung unten ist bereits jetzt einrichtbar.
+      ℹ️ {{ _("This task is currently saved as “{type}”. After saving, it switches to the workspace type — the environment below can already be set up now.", type={'text': 'Text', 'mc': 'Multiple Choice'}.get(task.task_type, task.task_type)) }}
     </p>
     {% endif %}
 
@@ -22,35 +20,35 @@
     <!-- Image-Spec & Compute-Engine -->
     <div class="border border-gray-200 rounded-lg p-3 mb-3 mt-3">
         <p class="text-[11px] text-gray-400 mb-2">
-            🗂️ Image-Specs &amp; Engines verwalten:
-            <a href="/courses/{{ course.id }}/settings#compute" class="text-blue-600 hover:text-blue-800 hover:underline">Kurs-Einstellungen → Compute/Workspace</a>
-            {% if is_admin %} · <a href="/admin#compute" class="text-blue-600 hover:text-blue-800 hover:underline">Admin-Konsole → Compute/Workspace</a>{% endif %}
+            🗂️ {{ _("Manage image specs & engines:") }}
+            <a href="/courses/{{ course.id }}/settings#compute" class="text-blue-600 hover:text-blue-800 hover:underline">{{ _("Course settings → Compute/Workspace") }}</a>
+            {% if is_admin %} · <a href="/admin#compute" class="text-blue-600 hover:text-blue-800 hover:underline">{{ _("Admin console → Compute/Workspace") }}</a>{% endif %}
         </p>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-spec-select">Image-Spec <span class="text-gray-400">(Container-Image der Aufgabe)</span></label>
+          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-spec-select">{{ _("Image spec") }} <span class="text-gray-400">({{ _("container image of the task") }})</span></label>
           <select id="ws-spec-select" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white">
-            <option value="">— noch nicht gesetzt —</option>
+            <option value="">— {{ _("not set yet") }} —</option>
           </select>
           {% if (task is none and tpl_type == 'workspace') or (task is not none and task.task_type == 'workspace' and not task.workspace_image) %}
-          <p id="ws-image-missing" class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1">⚠️ Noch kein Image (Image-Spec) gesetzt — die Aufgabe ist für Studierende erst nach der Auswahl startbar.</p>
+          <p id="ws-image-missing" class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1">⚠️ {{ _("No image (image spec) set yet — students can only start the task after it is selected.") }}</p>
           {% endif %}
           <details id="ws-spec-info" class="hidden mt-1 border border-gray-200 rounded-lg bg-white overflow-hidden">
             <summary class="flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 bg-gray-50 text-[11px] text-gray-600 hover:bg-gray-100">
-              <span>📄 Dockerfile ansehen</span>
+              <span>📄 {{ _("View Dockerfile") }}</span>
               <svg class="ws-df-chevron ml-auto h-3 w-3 text-gray-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </summary>
             <pre id="ws-spec-dockerfile" class="border-t border-gray-200 text-[11px] font-mono bg-gray-900 text-gray-200 p-2 max-h-48 overflow-y-auto whitespace-pre-wrap"></pre>
           </details>
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-engine-select">Compute-Engine <span class="text-gray-400">(wo die Aufgabe läuft)</span></label>
+          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-engine-select">{{ _("Compute engine") }} <span class="text-gray-400">({{ _("where the task runs") }})</span></label>
           <select id="ws-engine-select" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white">
-            <option value="">— Engine wählen (Pflicht) —</option>
+            <option value="">— {{ _("Select engine (required)") }} —</option>
           </select>
-          <p id="ws-engine-hint" class="text-[11px] text-gray-400 mt-1">Engine-Pool der Aufgabe — Volumes sind an die Engine gebunden.</p>
+          <p id="ws-engine-hint" class="text-[11px] text-gray-400 mt-1">{{ _("Engine pool of the task — volumes are bound to the engine.") }}</p>
           {% if (task is none and tpl_type == 'workspace') or (task is not none and task.task_type == 'workspace' and not task.workspace_engines) %}
-          <p id="ws-engine-missing" class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1">⚠️ Noch keine Compute-Engine zugewiesen — die Aufgabe ist für Studierende erst nach der Auswahl startbar.</p>
+          <p id="ws-engine-missing" class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-1">⚠️ {{ _("No compute engine assigned yet — students can only start the task after it is selected.") }}</p>
           {% endif %}
         </div>
       </div>
@@ -59,23 +57,23 @@
       <div class="mt-4 pt-3 border-t border-gray-200">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <span class="text-xs font-semibold text-gray-600">
-            📦 Umgebung-Status je Engine
-            <span class="font-normal text-gray-400">(Assets → Agent · Task-Image via .init.sh · Basis-Image)</span>
+            📦 {{ _("Environment status per engine") }}
+            <span class="font-normal text-gray-400">({{ _("Assets → agent · task image via .init.sh · base image") }})</span>
           </span>
           <div class="flex gap-2">
             <button type="button" id="ws-init-stop-btn"
                     class="hidden text-xs px-2.5 py-1 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 transition">
-              ⏹ Init abbrechen
+              ⏹ {{ _("Cancel init") }}
             </button>
             <button type="button" id="ws-sync-btn"
                     class="text-xs px-2.5 py-1 rounded-lg border border-blue-300 text-blue-700 hover:bg-blue-50 transition">
-              🔄 Sync &amp; Init jetzt ausführen
+              🔄 {{ _("Run sync & init now") }}
             </button>
           </div>
         </div>
         <div id="ws-asset-status-list" class="mt-2 flex flex-wrap gap-2"></div>
         <div id="ws-init-log-wrap" class="hidden mt-2">
-          <div class="text-[11px] text-gray-500 mb-1">Init-Build-Log (Tail):</div>
+          <div class="text-[11px] text-gray-500 mb-1">{{ _("Init build log (tail):") }}</div>
           <pre id="ws-init-log" class="text-[11px] font-mono bg-gray-900 rounded-lg p-2 max-h-40 overflow-y-auto whitespace-pre-wrap"></pre>
         </div>
       </div>
@@ -88,21 +86,21 @@
           <input type="number" id="ws-env-timeout" min="1" max="7200" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm" placeholder="900">
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-env-cpu">CPU (Kerne)</label>
+          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-env-cpu">{{ _("CPU (cores)") }}</label>
           <input type="number" id="ws-env-cpu" step="0.1" min="0.1" max="32" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm" placeholder="2">
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-env-memory">Speicher (RAM) <span class="text-gray-400">(GB, z. B. 4)</span></label>
+          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-env-memory">{{ _("Memory (RAM)") }} <span class="text-gray-400">({{ _("GB, e.g. 4") }})</span></label>
           <input type="number" id="ws-env-memory" step="0.1" min="0.1" max="64" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm" placeholder="4">
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-env-disk">Speicher (Disk) <span class="text-gray-400">(GB, z. B. 1; 0 = ohne Limit)</span></label>
+          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-env-disk">{{ _("Storage (disk)") }} <span class="text-gray-400">({{ _("GB, e.g. 1; 0 = no limit") }})</span></label>
           <input type="number" id="ws-env-disk" min="0" max="100" step="0.1" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm" placeholder="1">
         </div>
         <div class="flex items-end pb-1.5">
           <label class="flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer"
-                 title="Internet-Zugriff für den Student-Container zur Laufzeit (der .init.sh-Build hat immer Internet)">
-            <input type="checkbox" id="ws-env-internet" class="rounded text-blue-600"> 🌐 Internet (Student-Container)
+                 title="{{ _('Internet access for the student container at runtime (the .init.sh build always has internet)') }}">
+            <input type="checkbox" id="ws-env-internet" class="rounded text-blue-600"> 🌐 {{ _("Internet (student container)") }}
           </label>
         </div>
       </div>
@@ -113,25 +111,23 @@
   <!-- ─── [3] Dateien & Workspace (Baum + Editor) ───────────────── -->
   <div id="workspace-files-section" data-workspace-section class="card">
     <div class="flex items-center justify-between gap-2 mb-1">
-      <h2 class="font-semibold text-gray-800">Dateien &amp; Workspace</h2>
+      <h2 class="font-semibold text-gray-800">{{ _("Files & workspace") }}</h2>
     </div>
 
     <p class="text-xs text-gray-400 mb-1">
-      Skript-Konventionen:
-      <code class="font-mono">run.sh</code>/<code class="font-mono">test.sh</code> = öffentliche Ausführung/Tests
-      (Studenten starten sie per Play-Button im Dateibaum),
-      <code class="font-mono">.test_solution.sh</code> = Button „🧪 Musterlösung testen“ (Musterlösung in <code class="font-mono">.solution/</code>),
-      <code class="font-mono">.test_private.sh</code> = private Grading-Tests für LLM,
-      <code class="font-mono">.init.sh</code> + <code class="font-mono">.init_hidden.sh</code> = Initialisierung beim Task-Image-Build
-      (z.&nbsp;B. Pakete, Downloads nach <code class="font-mono">data/</code>, .init_hidden.sh darf auch in hidden Verzeichnisse schreiben für private Tests; .init.sh ist im Student-Workspace versteckt).
+      {{ _("Script conventions:") }}
+      <code class="font-mono">run.sh</code>/<code class="font-mono">test.sh</code> {{ _("= public execution/tests (students start them via the play button in the file tree),") }}
+      <code class="font-mono">.test_solution.sh</code> {{ _("= button “🧪 Test sample solution” (sample solution in") }} <code class="font-mono">.solution/</code>),
+      <code class="font-mono">.test_private.sh</code> {{ _("= private grading tests for the LLM,") }}
+      <code class="font-mono">.init.sh</code> + <code class="font-mono">.init_hidden.sh</code> {{ _("= initialization during the task image build (e.g. packages, downloads to") }}
+      <code class="font-mono">data/</code>{{ _(", .init_hidden.sh may also write to hidden directories for private tests; .init.sh is hidden in the student workspace).") }}
     </p>
     <p class="text-xs text-gray-400 mb-3">
-      Zugriffsklassen (im Baum markiert, per Rechtsklick auf Datei/Ordner änderbar —
-      wirkt per Erbung auf alle darunter, restriktivste Klasse gewinnt):
-      <span title="Tutor + Student dürfen schreiben">✏️</span> editierbar (Standard),
-      <span title="Student darf nur lesen; eine geteilte Kopie für alle Studenten">🔒</span> read-only,
-      <span title="Student sieht es nie; nur Tutor + Korrektur">👤</span> versteckt,
-      <span title="Ergebnisse von .init.sh im Task-Image — read-only">📦</span> .init.sh-Ergebnis (read-only, nur per neuem Init-Build änderbar).
+      {{ _("Access classes (marked in the tree, changeable via right-click on file/folder — inherited by everything below, the most restrictive class wins):") }}
+      <span title="{{ _('Tutor + student may write') }}">✏️</span> {{ _("editable (default),") }}
+      <span title="{{ _('Student may only read; one shared copy for all students') }}">🔒</span> {{ _("read-only,") }}
+      <span title="{{ _('Student never sees it; only tutor + grading') }}">👤</span> {{ _("hidden,") }}
+      <span title="{{ _('Results of .init.sh in the task image — read-only') }}">📦</span> {{ _(".init.sh result (read-only, changeable only via a new init build).") }}
     </p>
 
     <!-- Gemeinsamer Container: Datei-Baum (Zugriffsklassen markiert) + Editor,
@@ -141,29 +137,29 @@
     <div class="ws-tree-editor-wrap flex flex-col sm:flex-row h-[540px] sm:h-[480px] border border-gray-200 rounded-lg overflow-hidden bg-white">
       <div class="flex flex-col h-[220px] sm:h-auto sm:w-64 shrink-0 border-b sm:border-b-0 sm:border-r border-gray-200 bg-gray-50">
         <div class="flex items-center gap-1 p-1.5 border-b border-gray-200">
-          <button type="button" id="ws-files-refresh-btn" title="Aktualisieren" class="ws-tree-btn">⟳</button>
-          <button type="button" id="ws-files-new-btn" title="Neue Datei in der Wurzel anlegen" class="ws-tree-btn">＋ 📄</button>
-          <button type="button" id="ws-files-new-folder-btn" title="Neuen Ordner in der Wurzel anlegen" class="ws-tree-btn">＋ 📁</button>
-          <button type="button" id="ws-files-upload-btn" title="Dateien oder Ordner hochladen (mehrere möglich) — alternativ per Drag & Drop auf einen Ordner" class="ws-tree-btn">📤 ▾</button>
+          <button type="button" id="ws-files-refresh-btn" title="{{ _('Refresh') }}" class="ws-tree-btn">⟳</button>
+          <button type="button" id="ws-files-new-btn" title="{{ _('Create new file in the root') }}" class="ws-tree-btn">＋ 📄</button>
+          <button type="button" id="ws-files-new-folder-btn" title="{{ _('Create new folder in the root') }}" class="ws-tree-btn">＋ 📁</button>
+          <button type="button" id="ws-files-upload-btn" title="{{ _('Upload files or folders (multiple possible) — alternatively via drag & drop onto a folder') }}" class="ws-tree-btn">📤 ▾</button>
           <span id="ws-file-save-state" class="ml-auto text-[10px] text-gray-400 truncate"></span>
-          <button type="button" id="ws-files-fullscreen-btn" title="Vollbild" class="ws-tree-btn">⛶</button>
+          <button type="button" id="ws-files-fullscreen-btn" title="{{ _('Full screen') }}" class="ws-tree-btn">⛶</button>
         </div>
         <div id="ws-files-tree" class="flex-1 overflow-y-auto p-1 text-sm">
-          <div class="text-gray-400 text-xs p-1">Dateien werden geladen …</div>
+          <div class="text-gray-400 text-xs p-1">{{ _("Loading files …") }}</div>
         </div>
       </div>
 
       <!-- Ziehbarer Trenner (Tree ↔ Editor; Doppelklick = Standardgröße) -->
       <div id="ws-split-handle" class="ws-split-handle"
            role="separator"
-           title="Ziehen: Baum/Editor vergrößern · Doppelklick: Standardgröße"></div>
+           title="{{ _('Drag: resize tree/editor · double-click: default size') }}"></div>
 
       <!-- Editor (CodeMirror, nahtlos — Name/Zugriffs-Klasse stehen im Dateibaum,
            Speichern läuft automatisch, Löschen über Kontextmenü) -->
       <div class="flex-1 min-h-0">
         <div class="ws-editor w-full h-full min-h-0">
           <textarea id="ws-file-editor" class="w-full h-full font-mono text-sm" spellcheck="false"
-                    placeholder="Datei links auswählen, um sie zu bearbeiten …"></textarea>
+                    placeholder="{{ _('Select a file on the left to edit it …') }}"></textarea>
           <!-- Medien-Vorschau (Bilder/PDF/…) belegt denselben Bereich wie der Editor -->
           <div id="ws-file-media-view" class="hidden h-full"></div>
         </div>
@@ -176,19 +172,19 @@
         <!-- Musterlösung-Testlauf: Button direkt über der Konsolen-Ausgabe -->
         <button type="button" id="ws-test-solution-btn"
                 class="text-xs px-3 py-2 rounded-lg border border-violet-300 text-violet-700 hover:bg-violet-50 transition"
-                title="Ephemere Umgebung: legt die Musterlösung aus .solution/ über die editierbaren Dateien und führt .test_solution.sh aus (öffentliche + private Tests)">
-          🧪 Musterlösung testen
+                title="{{ _('Ephemeral environment: overlays the sample solution from .solution/ onto the editable files and runs .test_solution.sh (public + private tests)') }}">
+          🧪 {{ _("Test sample solution") }}
         </button>
-        <span class="text-xs text-gray-500">📦 Download:</span>
+        <span class="text-xs text-gray-500">📦 {{ _("Download:") }}</span>
         <a href="/api/tasks/{{ task.id }}/package"
             class="text-indigo-700 hover:text-indigo-900 border border-indigo-300 hover:border-indigo-500 px-3 py-1.5 rounded-lg transition text-sm"
-            title="Vollpaket: Vorlage + Skripte + data/ + .solution/ + .tests/ + docker-compose (workspace + verify) — lokal lauffähig">
-            ⬇️ Gesamtpaket
+            title="{{ _('Full package: template + scripts + data/ + .solution/ + .tests/ + docker-compose (workspace + verify) — runs locally') }}">
+            ⬇️ {{ _("Full package") }}
         </a>
         <a href="/api/tasks/{{ task.id }}/package?role=student"
             class="text-blue-700 hover:text-blue-900 border border-blue-300 hover:border-blue-500 px-3 py-1.5 rounded-lg transition text-sm"
-            title="Studenten-Version: ohne Musterlösung und private Tests">
-            ⬇️ Studenten-Version
+            title="{{ _('Student version: without sample solution and private tests') }}">
+            ⬇️ {{ _("Student version") }}
         </a>
     </div>
     {% endif %}
@@ -197,11 +193,11 @@
     <div id="ws-test-run-terminal" class="hidden mt-3">
       <div class="bg-gray-900 rounded-lg p-3 font-mono">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-gray-400 text-xs">Musterlösung-Testlauf (frische Umgebung — Musterlösung + öffentliche/private Tests)</span>
+          <span class="text-gray-400 text-xs">{{ _("Sample solution test run (fresh environment — sample solution + public/private tests)") }}</span>
           <div class="flex items-center gap-3">
             <span id="ws-test-run-duration" class="text-gray-400 text-xs"></span>
             <button id="ws-test-run-stop-btn" type="button"
-                    class="hidden text-red-400 hover:text-red-300 text-xs">⏹ Stoppen</button>
+                    class="hidden text-red-400 hover:text-red-300 text-xs">⏹ {{ _("Stop") }}</button>
           </div>
         </div>
         <pre id="ws-test-run-terminal-text" class="whitespace-pre-wrap text-xs text-green-300 overflow-y-auto max-h-80"></pre>
@@ -295,14 +291,14 @@
     return (a.healthy ? "🟢" : "🔴") + " " + a.name +
       (a.gpu_info ? " · " + a.gpu_info : (a.gpu ? " · GPU" : "")) +
       (a.healthy
-        ? (a.version && !a.version_current ? " · ⚠️ Agent veraltet" : "")
+        ? (a.version && !a.version_current ? " · ⚠️ " + _("agent outdated") : "")
         : " (offline)");
   }
 
   // Engine-Optionen rendern (gefiltert auf Engines mit installiertem Image)
   function wsRenderEngineOptions() {
     const current = wsEngineSel.value;
-    wsEngineSel.innerHTML = '<option value="">— Engine wählen (Pflicht) —</option>';
+    wsEngineSel.innerHTML = '<option value="">— ' + _('Select engine (required)') + ' —</option>';
     let candidates = WS_ENGINES;
     if (WS_INSTALLED) {
       candidates = WS_ENGINES.filter(a => WS_INSTALLED.has(a.name));
@@ -313,10 +309,10 @@
         opt.value = "";
         opt.disabled = true;
         opt.selected = true;
-        opt.textContent = "📭 Image wurde noch auf keiner Engine installiert";
+        opt.textContent = "📭 " + _("Image has not been installed on any engine yet");
         wsEngineSel.appendChild(opt);
         wsEngineHintEl.textContent =
-          "Bitte das Image zuerst auf einer Engine installieren (Kurs-Einstellungen oder Admin-Konsole → Compute/Workspace).";
+          _("Please install the image on an engine first (course settings or admin console → Compute/Workspace).");
         return;
       }
     }
@@ -342,8 +338,8 @@
       if (wanted) wsEngineSel.value = wanted;
     }
     wsEngineHintEl.textContent = WS_INSTALLED
-      ? "Nur Engines mit installiertem Image der gewählten Spec · GPU wird automatisch erkannt."
-      : "Alle Engines verfügbar · GPU wird automatisch erkannt.";
+      ? _("Only engines with the selected spec's image installed · GPU is detected automatically.")
+      : _("All engines available · GPU is detected automatically.");
     wsUpdateMissingHints();
   }
 
@@ -396,7 +392,7 @@
         current = wsPendingImage;  // "" = bewusst kein Image (Restore)
         wsPendingImage = null;
       }
-      wsSpecSel.innerHTML = '<option value="">— noch nicht gesetzt —</option>';
+      wsSpecSel.innerHTML = '<option value="">— ' + _('not set yet') + ' —</option>';
       WS_SPECS.forEach(s => {
         const opt = document.createElement("option");
         opt.value = s.name;
@@ -419,7 +415,7 @@
       wsSpecInfoEl.classList.add("hidden");
       return;
     }
-    wsSpecDfEl.textContent = s.dockerfile || "(kein Dockerfile)";
+    wsSpecDfEl.textContent = s.dockerfile || "(" + _("no Dockerfile") + ")";
     wsSpecInfoEl.classList.remove("hidden");
   }
   wsSpecSel.addEventListener("change", () => {
@@ -506,7 +502,7 @@
       try { status = JSON.parse(jsonStr); } catch (e) { status = null; }
     }
     if (!status || Object.keys(status).length === 0) {
-      list.innerHTML = '<span class="text-[11px] text-gray-400">(noch kein Status — nach dem Speichern mit „🔄 Sync &amp; Init" auffüllen)</span>';
+      list.innerHTML = '<span class="text-[11px] text-gray-400">(' + _('no status yet — fill in after saving with “🔄 Sync & Init”') + ')</span>';
       return false;
     }
     list.innerHTML = "";
@@ -540,11 +536,11 @@
       wsInitLog.building = true;
       if (log) wsInitLog.text = log;
       pre.style.color = "#fcd34d";
-      pre.textContent = wsInitLog.text || "(noch keine Ausgabe)";
+      pre.textContent = wsInitLog.text || "(" + _("no output yet") + ")";
     } else {
       wsInitLog.building = false;
       if (state === "failed") {
-        wsInitLog.text = "❌ " + (log || "Init fehlgeschlagen");
+        wsInitLog.text = "❌ " + (log || _("Init failed"));
         pre.style.color = "#f87171";
       } else if (state === "ready" && log) {
         wsInitLog.text = log;
@@ -605,7 +601,7 @@
     if ((!assetsPending && !building) || wsPollTries >= 120) {
       wsStopPolling();
       const syncBtn = document.getElementById("ws-sync-btn");
-      if (syncBtn) { syncBtn.disabled = false; syncBtn.textContent = "🔄 Sync & Init jetzt ausführen"; }
+      if (syncBtn) { syncBtn.disabled = false; syncBtn.textContent = "🔄 " + _("Run sync & init now"); }
     }
   }
   function wsStopPolling() {
@@ -627,34 +623,34 @@
 
   document.getElementById("ws-sync-btn").addEventListener("click", async () => {
     if (!WS_TASK_ID) {
-      showToast("Erst die Aufgabe erstellen (speichern), dann Sync/Init ausführen.", "warning");
+      showToast(_("Create (save) the task first, then run sync/init."), "warning");
       return;
     }
     const btn = document.getElementById("ws-sync-btn");
     btn.disabled = true;
-    btn.textContent = "⏳ Sync & Init läuft …";
+    btn.textContent = "⏳ " + _("Sync & init running …");
     try {
       const res = await fetch(WS_TUTOR_FILES_API + "/sync", { method: "POST", credentials: "same-origin" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || res.status);
       wsStartPolling();
     } catch (err) {
-      showToast("Sync fehlgeschlagen: " + err.message, "error");
+      showToast(_("Sync failed: {msg}", { msg: err.message }), "error");
       btn.disabled = false;
-      btn.textContent = "🔄 Sync & Init jetzt ausführen";
+      btn.textContent = "🔄 " + _("Run sync & init now");
     }
   });
 
   document.getElementById("ws-init-stop-btn").addEventListener("click", async () => {
-    if (!confirm("Init-Build abbrechen? (Halb-fertige Init-Daten werden bereinigt.)")) return;
+    if (!confirm(_("Cancel the init build? (Half-finished init data will be cleaned up.)"))) return;
     try {
       const res = await fetch(WS_TUTOR_FILES_API + "/init/stop", { method: "POST", credentials: "same-origin" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || res.status);
-      showToast("Abbruch angefordert — der Status aktualisiert sich in wenigen Sekunden.", "success");
+      showToast(_("Cancellation requested — the status will update in a few seconds."), "success");
       wsStartPolling();
     } catch (err) {
-      showToast("Abbruch fehlgeschlagen: " + err.message, "error");
+      showToast(_("Cancellation failed: {msg}", { msg: err.message }), "error");
     }
   });
 
@@ -669,7 +665,7 @@
   async function wsTestRunStart() {
     if (wsTestRun.active) return;
     if (!WS_TASK_ID) {
-      showToast("Erst die Aufgabe erstellen (speichern), dann die Musterlösung testen.", "warning");
+      showToast(_("Create (save) the task first, then test the sample solution."), "warning");
       return;
     }
     const stopBtn = document.getElementById("ws-test-run-stop-btn");
@@ -678,7 +674,7 @@
     wsTestRunSetEnabled(false);
     stopBtn.classList.add("hidden");
     terminal.classList.remove("hidden");
-    termText.textContent = "Testlauf wird gestartet (frische ephemere Umgebung) …";
+    termText.textContent = _("Starting test run (fresh ephemeral environment) …");
     termText.style.color = "#9ca3af";
     try {
       const res = await fetch(WS_TUTOR_FILES_API + "/test-run", {
@@ -690,7 +686,7 @@
       stopBtn.classList.remove("hidden");
       wsTestRunPoll();
     } catch (err) {
-      termText.textContent = "Fehler: " + err.message;
+      termText.textContent = _("Error: {msg}", { msg: err.message });
       termText.style.color = "#f87171";
       wsTestRunSetEnabled(true);
     }
@@ -715,8 +711,8 @@
           const mm = String(Math.floor(s / 60)).padStart(2, "0");
           const ss = String(s % 60).padStart(2, "0");
           document.getElementById("ws-test-run-duration").textContent =
-            (st.status === "queued") ? "⏳ wartet auf Start (GPU-Queue) …" : "⏳ läuft seit " + mm + ":" + ss;
-          termText.textContent = combined || "⏳ Läuft … (noch keine Ausgabe)";
+            (st.status === "queued") ? "⏳ " + _("waiting to start (GPU queue) …") : "⏳ " + _("running for {time}", { time: mm + ":" + ss });
+          termText.textContent = combined || "⏳ " + _("Running … (no output yet)");
           termText.style.color = combined ? "#86efac" : "#9ca3af";
           if (combined) termText.scrollTop = termText.scrollHeight;
           wsTestRun.active.timer = setTimeout(wsTestRunPoll, 2500);
@@ -748,18 +744,18 @@
     if (data.stdout && String(data.stdout).trim()) output += String(data.stdout);
     if (data.stderr && String(data.stderr).trim()) {
       if (output) output += "\n\n";
-      output += "--- FEHLER ---\n" + data.stderr.trim();
+      output += "--- " + _("ERROR") + " ---\n" + data.stderr.trim();
     }
-    if (!output.trim()) output = "(Keine Ausgabe)";
+    if (!output.trim()) output = "(" + _("No output") + ")";
     if (data.timed_out || data.status === "timeout") {
-      output += "\n\n[⏰ TIMEOUT: Zeitlimit erreicht]";
+      output += "\n\n[⏰ " + _("TIMEOUT: time limit reached") + "]";
     }
     termText.textContent = output;
     const failed = (data.exit_code != null && data.exit_code !== 0) || data.timed_out;
     termText.style.color = failed ? "#f87171" : "#86efac";
     termText.scrollTop = termText.scrollHeight;
     const s = active ? Math.floor((Date.now() - active.startedAt) / 1000) : 0;
-    durationEl.textContent = "⏱ " + s + " s · Exit-Code: " + (data.exit_code != null ? data.exit_code : "—");
+    durationEl.textContent = "⏱ " + s + " s · " + _("Exit code: {code}", { code: data.exit_code != null ? data.exit_code : "—" });
   }
 
   async function wsTestRunStop() {
@@ -771,10 +767,10 @@
       });
       if (!res.ok && res.status !== 404) {
         const data = await res.json();
-        showToast("Stoppen fehlgeschlagen: " + (data.detail || res.status), "error");
+        showToast(_("Stopping failed: {msg}", { msg: data.detail || res.status }), "error");
       }
     } catch (err) {
-      showToast("Stoppen fehlgeschlagen: " + err.message, "error");
+      showToast(_("Stopping failed: {msg}", { msg: err.message }), "error");
     }
   }
 
@@ -808,15 +804,15 @@
                       // verschieben/löschen — auch leere bleiben nach
                       // Reload sichtbar, z. B. für .solution/)
     saveStateEl: document.getElementById("ws-file-save-state"),
-    emptyMsg: "(noch keine Dateien — mit „＋ 📄“, „＋ 📁“, „⬆“ in der Tree-Toolbar oder Dateien/Ordner per Drag & Drop hierher ziehen)",
-    noTaskMsg: "Erst die Aufgabe erstellen (speichern) — danach können Dateien hier gepflegt werden.",
+    emptyMsg: "(" + _("no files yet — use “＋ 📄”, “＋ 📁”, “⬆” in the tree toolbar or drag & drop files/folders here") + ")",
+    noTaskMsg: _("Create (save) the task first — then files can be managed here."),
     moveGate: (src, dst) => {
       if (wsUI.isInitPath(src) || wsUI.isInitPath(dst))
-        return { ok: false, reason: ".init.sh-Ergebnisse sind read-only (per neuem Init-Build änderbar)." };
+        return { ok: false, reason: _(".init.sh results are read-only (changeable via a new init build).") };
       const systemScripts = ["run.sh", ".init.sh", "test.sh",
                              ".init_hidden.sh", ".test_private.sh", ".test_solution.sh"];
       if (systemScripts.includes(src))
-        return { ok: false, reason: src + " ist ein System-Skript und muss in der Wurzel bleiben." };
+        return { ok: false, reason: _("{file} is a system script and must stay in the root.", { file: src }) };
       return { ok: true };
     },
     // Datei-/Baum-Änderung → Task-Auto-Save (Versions-Update; bei
@@ -848,7 +844,7 @@
   // (z. B. .tests/) per Kontextmenü auf der Ordner-Zeile.
   document.getElementById("ws-files-new-btn").addEventListener("click", () => {
     if (!WS_TASK_ID) {
-      showToast("Erst die Aufgabe speichern.", "warning");
+      showToast(_("Save the task first."), "warning");
       return;
     }
     wsUI.newFileIn("");
@@ -856,7 +852,7 @@
 
   document.getElementById("ws-files-new-folder-btn").addEventListener("click", () => {
     if (!WS_TASK_ID) {
-      showToast("Erst die Aufgabe speichern.", "warning");
+      showToast(_("Save the task first."), "warning");
       return;
     }
     wsUI.newFolderIn("");
@@ -866,7 +862,7 @@
   // alternativ per Drag & Drop direkt auf einen Ordner im Baum ziehen.
   document.getElementById("ws-files-upload-btn").addEventListener("click", (e) => {
     if (!WS_TASK_ID) {
-      showToast("Erst die Aufgabe speichern.", "warning");
+      showToast(_("Save the task first."), "warning");
       return;
     }
     const r = e.currentTarget.getBoundingClientRect();
@@ -889,7 +885,7 @@
       if (data.workspace_disk_quota != null) wsDiskInput.value = data.workspace_disk_quota;
       if (data.workspace_internet !== undefined) wsInternetChk.checked = !!data.workspace_internet;
       if (data.workspace_main_file !== undefined) wsUI.setMainFile(data.workspace_main_file || "");
-      applied.push("Umgebung");
+      applied.push(_("Environment"));
     }
     // Engine + Image-Spec (LLM wählt aus registrierten Engines/Specs)
     // Erst die Spec setzen (triggert das asynchrone Re-Filtern der Engine-Optionen),
@@ -899,7 +895,7 @@
       const newImage = data.workspace_image || "";
       if (newImage && Array.from(wsSpecSel.options).some(o => o.value === newImage)) {
         wsSpecSel.value = newImage;
-        applied.push("Image-Spec");
+        applied.push(_("Image spec"));
         specChanged = true;
       } else if (!newImage) {
         wsSpecSel.value = "";
@@ -929,8 +925,7 @@
     // Neuartige Image-Spec vorgeschlagen (keine passende vorhanden) — Specs
     // werden in den Einstellungen (Kurs/Admin → Compute/Workspace) angelegt.
     if (data.proposed_image_spec && data.proposed_image_spec.dockerfile) {
-      showToast("Das LLM hat eine neue Image-Spec („" + (data.proposed_image_spec.name || "ohne Name") +
-        "“) vorgeschlagen — bitte in den Einstellungen → Compute/Workspace anlegen.", "warning");
+      showToast(_("The LLM suggested a new image spec (“{name}”) — please create it in settings → Compute/Workspace.", { name: data.proposed_image_spec.name || _("unnamed") }), "warning");
     }
     const nWritten = (data.workspace_files || []).length;
     const nEdited = (data.workspace_files_edited || []).length;
@@ -938,10 +933,10 @@
     if (nWritten || nEdited || nDeleted) {
       wsUI.refresh();
       const parts = [];
-      if (nWritten) parts.push(nWritten + " neu/geschrieben");
-      if (nEdited) parts.push(nEdited + " lokal editiert");
-      if (nDeleted) parts.push(nDeleted + " gelöscht");
-      applied.push("Dateien: " + parts.join(", "));
+      if (nWritten) parts.push(_("{n} new/written", { n: nWritten }));
+      if (nEdited) parts.push(_("{n} edited locally", { n: nEdited }));
+      if (nDeleted) parts.push(_("{n} deleted", { n: nDeleted }));
+      applied.push(_("Files: {list}", { list: parts.join(", ") }));
     }
     (data.workspace_file_warnings || []).forEach((w) => {
       showToast("⚠️ " + w, "warning");
