@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STR = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')"""
 # key = one string literal or several adjacent ones (Python: "a " "b")
-CALL = re.compile(r"""(?<![\w.$])(?:_|tr|i18n\.tr|_msg|N_|i18n\.N_)\(\s*((?:""" + STR + r"""\s*)+)(?=[,)])""")
+CALL = re.compile(r"""(?<![\w.$])(?:_|_c|tr|tc|i18n\.tr|i18n\.tc|_msg|N_|i18n\.N_)\(\s*((?:""" + STR + r"""\s*)+)(?=[,)])""")
 SOURCES = [("templates", "*.html"), ("static/js", "*.js"), ("api", "*.py"),
            ("services", "*.py"), ("prompts", "*.py"), (".", "main.py")]
 EXCLUDE = {"services/i18n.py", "static/js/i18n.js"}  # only usage examples in comments

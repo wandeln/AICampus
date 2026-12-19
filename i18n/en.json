@@ -1,1 +1,4 @@
-{}
+{
+  "_comment": "English overrides for keys whose English text differs from the key (context keys like 'Theorem (satz)').",
+  "Theorem (satz)": "Theorem"
+}

@@ -223,7 +223,7 @@
   <button type="button" id="spr-export" disabled>{% if export_html %}⬇️ {{ _("Download as HTML (ZIP)") }}{% else %}⬇️ {{ _("Download as PDF") }}{% endif %}</button>
 </div>
 <div class="spr-page">
-  <h1 class="spr-chapter-title"><span class="spr-chapter-num">{% if chapter_num %}Kap. {{ chapter_num }}{% endif %}</span><span id="spr-title"></span></h1>
+  <h1 class="spr-chapter-title"><span class="spr-chapter-num">{% if chapter_num %}{{ _c("Ch. {n}", n=chapter_num) }}{% endif %}</span><span id="spr-title"></span></h1>
   <div id="spr-content" class="markdown-preview"></div>
 </div>
 {% endblock %}
@@ -490,7 +490,7 @@
     div.className = 'aicampus-applet-placeholder';
     const code = document.createElement('code');
     code.textContent = f.getAttribute('src') || '';
-    div.innerHTML = '<div>📱 Interaktives Applet — im Browser ansehen</div>';
+    div.innerHTML = '<div>📱 ' + _c('Interactive applet — view in the browser') + '</div>';
     div.appendChild(code);
     return div;
   }
@@ -498,7 +498,7 @@
   function sprVideoPlaceholder() {
     const div = document.createElement('div');
     div.className = 'aicampus-applet-placeholder';
-    div.innerHTML = '<div>🎬 Video — im Browser abspielen</div>';
+    div.innerHTML = '<div>🎬 ' + _c('Video — play in the browser') + '</div>';
     return div;
   }
 

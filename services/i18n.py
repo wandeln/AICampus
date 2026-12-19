@@ -24,6 +24,7 @@ LANG_COOKIE = "lang"  # UI language of not-logged-in visitors
 _dicts: dict[str, dict] = {}
 _mtimes: dict[str, float] = {}
 _lang: ContextVar[str] = ContextVar("ui_lang", default=DEFAULT_LANG)
+_course_lang: ContextVar[Optional[str]] = ContextVar("course_lang", default=None)
 
 
 def _load(lang: str) -> dict:
@@ -82,6 +83,65 @@ def set_lang(lang: str) -> None:
 
 def get_lang() -> str:
     return _lang.get()
+
+
+def set_course_lang(lang: Optional[str]) -> None:
+    _course_lang.set(lang)
+
+
+def course_lang() -> str:
+    """Language of the course the request belongs to (content labels like
+    "Figure"); outside a course = UI language."""
+    return _course_lang.get() or get_lang()
+
+
+def tc(key: str, **kwargs) -> str:
+    """Translate a COURSE CONTENT label into the course language."""
+    return tr(key, lang=course_lang(), **kwargs)
+
+
+# Cache course_id → language (middleware; updated when the setting changes)
+_course_langs: dict[int, str] = {}
+
+
+def course_language(course_id: int) -> Optional[str]:
+    if course_id not in _course_langs:
+        from sqlmodel import Session
+        from database.base import engine
+        from database.models import Course
+        with Session(engine) as session:
+            course = session.get(Course, course_id)
+            if not course:
+                return None
+            _course_langs[course_id] = course.language
+    return _course_langs[course_id]
+
+
+def remember_course_lang(course_id: int, lang: str) -> None:
+    _course_langs[course_id] = lang
+
+
+# Cache (table, id) → course_id for API paths without course id (/api/student/tasks/7/…)
+_course_of: dict[tuple[str, int], Optional[int]] = {}
+
+
+def course_language_of(kind: str, obj_id: int) -> Optional[str]:
+    """Course language for a task / script question id (kind = "task" | "question")."""
+    key = (kind, obj_id)
+    if key not in _course_of:
+        from sqlmodel import Session
+        from database.base import engine
+        from database.models import ScriptQuestion, Task
+        with Session(engine) as session:
+            obj = session.get(Task if kind == "task" else ScriptQuestion, obj_id)
+            _course_of[key] = obj.course_id if obj else None
+    cid = _course_of[key]
+    return course_language(cid) if cid else None
+
+
+def english_name(lang: str) -> str:
+    """'de' → 'German' (for LLM instructions)."""
+    return "English" if lang == DEFAULT_LANG else _load(lang).get("_name_en", lang)
 
 
 def _plural_form(lang: str, n) -> str:
@@ -158,7 +218,8 @@ def remember_user_lang(user_id: int, lang: str) -> None:
 
 def install_jinja(env) -> None:
     """Template helpers: {{ _("Save") }}, ui_lang(), ui_languages()."""
-    env.globals.update(_=tr, ui_lang=get_lang, ui_languages=languages, i18n_version=version)
+    env.globals.update(_=tr, _c=tc, ui_lang=get_lang, course_lang=course_lang,
+                       ui_languages=languages, i18n_version=version)
 
 
 def js_dict(lang: str) -> dict:

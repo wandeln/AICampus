@@ -29,8 +29,10 @@
   <meta property="og:image" content="{{ public_base_url(request) }}static/aicampus_icon.png">
   <meta name="twitter:card" content="summary">
 
-  {# UI translations: window._('…') (static/js/i18n.js, services/i18n.py) #}
+  {# UI translations: window._ (static/js/i18n.js, services/i18n.py) #}
   <script src="/i18n/{{ ui_lang() }}.js?v={{ i18n_version(ui_lang()) }}"></script>
+  {# Course pages: content labels ("Figure"/"Abbildung") in the course language → window._c #}
+  {% if course_lang() != ui_lang() %}<script src="/i18n/{{ course_lang() }}.js?v={{ i18n_version(course_lang()) }}&course=1"></script>{% endif %}
   <script src="{{ asset('js/i18n.js') }}"></script>
 
   <!-- HTMX (BSD-3) — lokal gespiegelt -->

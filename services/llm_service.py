@@ -26,6 +26,7 @@ from config import LLM_API_URL, LLM_API_KEY, LLM_MODEL, LLM_TEMPERATURE, LLM_TIM
 from database.base import engine
 from database.models import LLMDebugEntry, User
 from services.auth_service import get_current_user_id
+from services import i18n
 from services.timeutil import utc_iso
 from services.workspace_presets import IMAGE_SELECTION_FIELDS
 from prompts.grading_prompt import (
@@ -375,6 +376,24 @@ def _timeout_error(timeout, content_parts=(), thinking_parts=()) -> str:
         f"{base} (partiell geloggt: {len(partial)} Zeichen Antwort, "
         f"{len(thinking)} Zeichen Thinking)"
     )
+
+
+def _with_output_language(messages: list) -> list:
+    """Append the output-language instruction (course language, s.
+    services/i18n.py) to the system prompt — the prompts themselves are German."""
+    lang = i18n.course_lang()
+    note = (
+        f"\n\nOUTPUT LANGUAGE: Write all natural-language output (content, feedback, hints, "
+        f"titles, explanations) in {i18n.english_name(lang)}, regardless of the language of these "
+        f"instructions. Do not translate code, identifiers, JSON keys, fixed enum values or "
+        f"Markdown/AICampus syntax keywords."
+    )
+    out = [dict(m) for m in messages]
+    for m in out:
+        if m.get("role") == "system" and isinstance(m.get("content"), str):
+            m["content"] += note
+            return out
+    return [{"role": "system", "content": note.strip()}] + out
 
 
 class LLMService:
@@ -1205,6 +1224,7 @@ class LLMService:
         """
         kwargs = dict(create_kwargs)
         kwargs["stream"] = True
+        kwargs["messages"] = _with_output_language(kwargs.get("messages") or [])
 
         async def _run() -> str:
             stream = await client.chat.completions.create(**kwargs)

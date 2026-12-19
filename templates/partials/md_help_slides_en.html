@@ -1,0 +1,100 @@
+{# Markdown help of the slide editor (English); German: md_help_slides_de.html #}
+<h4 class="text-sm font-semibold text-gray-800 mb-3">📝 Markdown guide for slides</h4>
+<div class="grid gap-x-8 gap-y-4 text-xs text-gray-600 leading-relaxed md:grid-cols-2">
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Slides &amp; sub-slides</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>---</code> (own line) → new slide</li>
+      <li><code>--</code> (own line) → vertical sub-slides (shown one after another with ↓ in the presentation); each sub-slide works like a normal slide (own directives, <code>notes</code>, background)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Directives (each on its own line at the start of the slide)</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>layout: center|topleft</code></li>
+      <li><code>transition: fade|slide|zoom|none|autoanimate</code> — default <code>autoanimate</code> (content animates between slides; zoomed applets <code>{zoom=X}</code> skip auto-animate); <code>fade</code>/<code>slide</code>/<code>zoom</code>/<code>none</code> = classic transition</li>
+      <li><code>class: &lt;identifier&gt;</code></li>
+      <li><code>notes: &lt;speaker note&gt;</code></li>
+      <li><code>background: ![Title](/media/…)</code> → full-slide background (image or <code>.html</code> applet; applets stay clickable) — <code>.html</code> is not included in the PDF export</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Headings &amp; supertitles</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>#</code>/<code>##</code>/<code>###</code> … → slides with a sub-heading show the previous headings small at the top („H1 &gt; H2“) as supertitle</li>
+      <li>{% raw %}<code># Long title {short: Short title}</code>{% endraw %} → the following slides show the short title in the supertitle; the addition itself is not displayed (at the end of the line, before an optional {% raw %}<code>{#sec:label}</code>{% endraw %})</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Columns (also nested)</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>@startcolumn[:weight]</code> … <code>@nextcolumn[:weight]</code> … <code>@endcolumn</code> — each marker on its own line at the start of the line; weight = positive number (default 1) = width share (e.g. <code>@startcolumn:2</code> / <code>@nextcolumn:1</code> = 2:1)</li>
+      <li>Cell content = normal Markdown; further column rows inside = nested columns; content BEFORE <code>@startcolumn</code> (e.g. a heading) stays full-width above the row</li>
+      <li>2–4 columns per row recommended</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Step-by-step reveal (fragments)</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li>{% raw %}<code>{#fragment}</code>{% endraw %} at the end of the line (e.g. after a bullet, paragraph, formula, image/applet, table or code block)</li>
+      <li>{% raw %}<code>{#fragment:id}</code>{% endraw %} → all elements with the same ID appear simultaneously</li>
+      <li>{% raw %}<code>{#Fragment}</code>{% endraw %} (capital letter) → the element + all following content of the slide only appear with a click</li>
+      <li>In formulas: {% raw %}<code>\htmlClass{fragment}{…}</code> / <code>\htmlClass{fragment:id}{…}</code>{% endraw %} → the wrapped part only appears with an extra click (same <code>id</code> = simultaneously)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Media (images, applets, YouTube)</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>{height=400}</code> → max. image height in px (suffix <code>px</code> and leading dot optional), directly after the image/applet snippet</li>
+      <li><code>{zoom=1.5}</code> → applet zoom, directly after the snippet</li>
+      <li>External websites &amp; YouTube links (<code>watch?v=…</code>, <code>youtu.be/…</code>, <code>shorts/…</code>) are embedded automatically (16:9 embed player); <code>{height=…}</code> fixes the iframe height (width proportional)</li>
+      <li>The alt text is always shown as caption below the medium (with label: „Fig. N: text“, without label: without number)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Highlighting</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>@startbox:highlight … @endbox</code> → transparent, blurred area in the primary color (e.g. for titles on deck slides)</li>
+      <li><code>@boxcolor:&lt;color&gt;</code> as first line → override the box color (hex, <code>rgb()</code>/<code>rgba()</code>, CSS color name)</li>
+      <li>Other boxes: <code>@startbox:hint</code> (also <code>keypoint</code>, <code>remark</code>, <code>warning</code>, <code>example</code>, <code>definition</code>, <code>theorem</code>, <code>lemma</code>, <code>proposition</code>, <code>corollary</code>, <code>proof</code>, <code>question</code>) … <code>@endbox</code></li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Auto-Animate</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li>{% raw %}<code>{#aaid:label}</code>{% endraw %} at the end of the line (or after <code>$$…$$</code>/{% raw %}<code>{#eq:…}</code>{% endraw %}/image snippet) → elements with the same label on two slides animate into each other by ID</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Formulas</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li>{% raw %}<code>$$…$$ {#eq:label tag=Ex}</code>{% endraw %} (or <code>tag="Ass 1"</code>) → „(Ex)“ instead of a number; the same {% raw %}<code>{#eq:label}</code>{% endraw %} again = repeat the formula (same number)</li>
+      <li>Display formulas (<code>$$…$$</code>) that are too wide are scaled down automatically ({% raw %}<code>{zoom=auto}</code>{% endraw %}, default)</li>
+      <li>{% raw %}<code>{zoom=1.5}</code>{% endraw %} at the very end (after <code>$$…$$</code> and optionally {% raw %}<code>{#eq:…}</code>/<code>{#fragment}</code>/<code>{#aaid:…}</code>{% endraw %}) → fixed formula size (too wide → horizontal scrolling)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Code blocks</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li>Fenced block with language on the opening line → syntax-highlighted</li>
+      <li>Tokens directly after the language (any order, also without spaces):</li>
+      <li>{% raw %}<code>{#lines:1,3-5}</code>{% endraw %} → highlight lines (scrolled into view automatically), <code>|</code> = next step; line numbers are always shown</li>
+      <li>{% raw %}<code>{#aaid:label}</code>{% endraw %} → auto-animate ID (same label on two slides → lines animate into each other)</li>
+      <li>{% raw %}<code>{.zoom=auto}</code>{% endraw %} (default) → code that is too wide is scaled down automatically; {% raw %}<code>{.zoom=1.5}</code>{% endraw %} → fixed font size (too wide code scrolls horizontally)</li>
+      <li>{% raw %}<code>{.height=300}</code>{% endraw %} → max. height in px + internal scrolling (without <code>{.height}</code> the same default height as for applets applies); {% raw %}<code>{.height=auto}</code>{% endraw %} → full height without scrolling, the slide (if necessary the code font) is scaled down when needed</li>
+      <li>{% raw %}<code>{#code:label}</code>[caption]{% endraw %} → numbered code block („Code N: caption“, number clickable if the label also exists in the lecture notes) + entry in the „Codes“ list of the lecture notes' table of contents</li>
+      <li><code>@startbox:code … @endbox</code> → dark code box with „Code“ header</li>
+    </ul>
+  </section>
+
+</div>

@@ -900,16 +900,16 @@
 .aicampus-callbox-body > :last-child { margin-bottom: 0.25rem; }
 
 /* Typ-Farben: linker Balken, Hintergrund & Kopf-Zeichenfarbe */
-.aicampus-callbox-merksatz { border-left-color: #3b82f6; background: #eff6ff; }
-.aicampus-callbox-merksatz .aicampus-callbox-head { color: #1d4ed8; }
-.aicampus-callbox-hinweis { border-left-color: #f59e0b; background: #fffbeb; }
-.aicampus-callbox-hinweis .aicampus-callbox-head { color: #b45309; }
-.aicampus-callbox-bemerkung { border-left-color: #94a3b8; background: #f8fafc; }
-.aicampus-callbox-bemerkung .aicampus-callbox-head { color: #475569; }
-.aicampus-callbox-warnung { border-left-color: #ef4444; background: #fef2f2; }
-.aicampus-callbox-warnung .aicampus-callbox-head { color: #b91c1c; }
-.aicampus-callbox-beispiel { border-left-color: #22c55e; background: #f0fdf4; }
-.aicampus-callbox-beispiel .aicampus-callbox-head { color: #15803d; }
+.aicampus-callbox-keypoint { border-left-color: #3b82f6; background: #eff6ff; }
+.aicampus-callbox-keypoint .aicampus-callbox-head { color: #1d4ed8; }
+.aicampus-callbox-hint { border-left-color: #f59e0b; background: #fffbeb; }
+.aicampus-callbox-hint .aicampus-callbox-head { color: #b45309; }
+.aicampus-callbox-remark { border-left-color: #94a3b8; background: #f8fafc; }
+.aicampus-callbox-remark .aicampus-callbox-head { color: #475569; }
+.aicampus-callbox-warning { border-left-color: #ef4444; background: #fef2f2; }
+.aicampus-callbox-warning .aicampus-callbox-head { color: #b91c1c; }
+.aicampus-callbox-example { border-left-color: #22c55e; background: #f0fdf4; }
+.aicampus-callbox-example .aicampus-callbox-head { color: #15803d; }
 
 /* Mathe-Boxen: Definition, Satz, Lemma, … (Typen in CALLOUT_TYPES,
    markdown-renderer.js) */
@@ -921,12 +921,12 @@
 .aicampus-callbox-lemma .aicampus-callbox-head { color: #0f766e; }
 .aicampus-callbox-proposition { border-left-color: #0ea5e9; background: #f0f9ff; }
 .aicampus-callbox-proposition .aicampus-callbox-head { color: #0369a1; }
-.aicampus-callbox-korollar { border-left-color: #a855f7; background: #faf5ff; }
-.aicampus-callbox-korollar .aicampus-callbox-head { color: #7e22ce; }
-.aicampus-callbox-beweis { border-left-color: #78716c; background: #fafaf9; }
-.aicampus-callbox-beweis .aicampus-callbox-head { color: #44403c; }
-.aicampus-callbox-frage { border-left-color: #ec4899; background: #fdf2f8; }
-.aicampus-callbox-frage .aicampus-callbox-head { color: #be185d; }
+.aicampus-callbox-corollary { border-left-color: #a855f7; background: #faf5ff; }
+.aicampus-callbox-corollary .aicampus-callbox-head { color: #7e22ce; }
+.aicampus-callbox-proof { border-left-color: #78716c; background: #fafaf9; }
+.aicampus-callbox-proof .aicampus-callbox-head { color: #44403c; }
+.aicampus-callbox-question { border-left-color: #ec4899; background: #fdf2f8; }
+.aicampus-callbox-question .aicampus-callbox-head { color: #be185d; }
 
 /* Code-Box (@box:code): dunkle Fläche (atom-one-dark-Ton); die Box liefert
    den Hintergrund, das innere <pre> wird nahtlos (kein eigener

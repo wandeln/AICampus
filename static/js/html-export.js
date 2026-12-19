@@ -70,7 +70,7 @@
     const inner = opts.wrap ? opts.wrap(clone.outerHTML) : clone.outerHTML;
     const html =
       "<!DOCTYPE html>\n" +
-      `<html lang="de" class="${esc(document.documentElement.className)}">\n<head>\n` +
+      `<html lang="${esc(window.courseLang || "en")}" class="${esc(document.documentElement.className)}">\n<head>\n` +
       '<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
       `<title>${esc(opts.filename)}</title>\n` +
       styles() + (opts.head || "") +

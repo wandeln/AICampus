@@ -47,7 +47,8 @@ async def set_ui_language(
 async def i18n_js(lang: str, request: Request):
     """window.I18N for static/js/i18n.js (URL carries ?v=<version> → long cache)."""
     lang = i18n.normalize(lang) or i18n.DEFAULT_LANG
-    body = "window.I18N = " + json.dumps(
+    var = "window.I18N_COURSE" if request.query_params.get("course") else "window.I18N"
+    body = var + " = " + json.dumps(
         {"lang": lang, "dict": i18n.js_dict(lang)}, ensure_ascii=False
     ) + ";"
     cache = "public, max-age=31536000, immutable" if request.query_params.get("v") else "no-cache"

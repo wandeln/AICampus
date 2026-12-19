@@ -66,8 +66,14 @@
   *                     @profile:{name}             → Profil-Kachel (Avatar, Name, Klick → Profil, 💬)
   *                                                            Daten: static/js/user-mentions.js (Lookup per Username)
  * Hinweis-Boxen:      @startbox:{typ}[Caption] {#box:label} … @endbox
- *                                                            → farbig markierte Box (merksatz/hinweis/bemerkung/
- *                                                            warnung/beispiel; unbekannte Typen = neutrale Box);
+ *                                                            → farbig markierte Box (keypoint/hint/remark/
+ *                                                            warning/example, Mathe: definition/theorem/satz/
+ *                                                            lemma/proposition/corollary/proof/question;
+ *                                                            unbekannte Typen = neutrale Box). Deutsche
+ *                                                            Keywords (merksatz/hinweis/bemerkung/warnung/
+ *                                                            beispiel/korollar/beweis/frage) = dauerhafte
+ *                                                            Aliase (BOX_TYPE_ALIASES); Titel + Präfixe
+ *                                                            (Abb./Fig., …) in der Kurssprache (_c)
  *                                                            [Caption] = Box-Überschrift („Definition N: Caption“,
  *                                                            $…$-Math erlaubt); Caption/Label in beliebiger
  *                                                            Reihenfolge (je max. einmal)
@@ -463,22 +469,38 @@ function _trackedReplace(text, lines, re, fn) {
 // NESTBAR (beliebige Tiefe, s. Schritt 1d / _convertBoxBlocks): ein gültiges
 // @startbox:{typ} öffnet, ein @endbox am Zeilenanfang schließt — die
 // zugehörigen Marker paart die Tiefenzählung (BOX_EVENT_RE).
-const CALLOUT_TYPES = {
-  merksatz: { icon: '📌', title: 'Merksatz' },
-  hinweis: { icon: '💡', title: 'Hinweis' },
-  bemerkung: { icon: 'ℹ️', title: 'Bemerkung' },
-  warnung: { icon: '⚠️', title: 'Warnung' },
-  beispiel: { icon: '📎', title: 'Beispiel' },
-  code: { icon: '💻', title: 'Code' },
-  definition: { icon: '📖', title: 'Definition' },
-  satz: { icon: '📜', title: 'Satz' },
-  theorem: { icon: '⭐', title: 'Theorem' },
-  lemma: { icon: '🧩', title: 'Lemma' },
-  proposition: { icon: '📃', title: 'Proposition' },
-  korollar: { icon: '🌟', title: 'Korollar' },
-   beweis: { icon: '🧮', title: 'Beweis' },
-   frage: { icon: '❔', title: 'Frage' },
+// Typ-Keywords sind englisch; die deutschen Keywords bleiben dauerhaft
+// Aliase (BOX_TYPE_ALIASES → boxType()). `satz` ist ein EIGENER Typ neben
+// `theorem` (de „Satz“/„Theorem“, en beide „Theorem“, Icon unterscheidet).
+// Titel in der KURSSPRACHE (_c); CSS-Klasse = kanonischer Typ
+// (.aicampus-callbox-hint, …, main.css).
+const BOX_TYPE_ALIASES = {
+  merksatz: 'keypoint', hinweis: 'hint', bemerkung: 'remark', warnung: 'warning',
+  beispiel: 'example', korollar: 'corollary', beweis: 'proof', frage: 'question',
 };
+const boxType = (t) => (Object.hasOwn(BOX_TYPE_ALIASES, t) ? BOX_TYPE_ALIASES[t] : t);
+const CALLOUT_TYPES = {
+  keypoint: { icon: '📌', title: _c('Key point') },
+  hint: { icon: '💡', title: _c('Hint') },
+  remark: { icon: 'ℹ️', title: _c('Remark') },
+  warning: { icon: '⚠️', title: _c('Warning') },
+  example: { icon: '📎', title: _c('Example') },
+  code: { icon: '💻', title: _c('Code') },
+  definition: { icon: '📖', title: _c('Definition') },
+  satz: { icon: '📜', title: _c('Theorem (satz)') },
+  theorem: { icon: '⭐', title: _c('Theorem') },
+  lemma: { icon: '🧩', title: _c('Lemma') },
+  proposition: { icon: '📃', title: _c('Proposition') },
+  corollary: { icon: '🌟', title: _c('Corollary') },
+  proof: { icon: '🧮', title: _c('Proof') },
+  question: { icon: '❔', title: _c('Question') },
+};
+// Box-Titel für Querverweise (Typ aus Refmap/Markdown, ggf. deutscher Alias)
+const boxTitle = (t) => (t && CALLOUT_TYPES[boxType(t)] ? CALLOUT_TYPES[boxType(t)].title : 'Box');
+// Präfix für Querverweise/Captions (Kurssprache): Abb./Gl./Code/Tab./Abs.
+const kindPrefix = (kind) =>
+  kind === 'fig' ? _c('Fig.') : kind === 'eq' ? _c('Eq.') : kind === 'code' ? _c('Code')
+    : kind === 'tab' ? _c('Tab.') : _c('Sec.');
 
 // Geschlossenes Auge (wie sqEyeIcon in script.html): Lock-Marker für
 // Querverweise auf Labels, die existieren aber in einem Kapitel liegen, das
@@ -491,19 +513,19 @@ const XREF_LOCKED_EYE = '<svg xmlns="http://www.w3.org/2000/svg" class="aicampus
 // TYPES), Kapitel-Label → „Kap.“, sonst der Kind-Präfix-Text.
 function xrefLockedText(kind, h) {
   if (kind === 'box') {
-    return h && h.type && CALLOUT_TYPES[h.type] ? CALLOUT_TYPES[h.type].title : 'Box';
+    return boxTitle(h && h.type);
   }
   if (kind === 'sec' && h && h.chapter) {
-    return 'Kap.';
+    return _c('Ch.');
   }
-  return kind === 'fig' ? 'Abb.' : kind === 'eq' ? 'Gl.' : kind === 'code' ? 'Code' : kind === 'tab' ? 'Tab.' : 'Abs.';
+  return kindPrefix(kind);
 }
 
 // Tutor/Prof: Aufgabe für Studierende noch versteckt → geschlossenes Auge
 // als Button (Klick schaltet frei, Handler s. _bindTaskUnhide).
 function taskUnhideBtn(taskId) {
   return `<button type="button" class="aicampus-task-unhide" data-task-id="${taskId}"` +
-    ` title="Für Studierende noch nicht sichtbar — klicken zum Freischalten">${XREF_LOCKED_EYE}</button>`;
+    ` title="${_('Not yet visible to students — click to release')}">${XREF_LOCKED_EYE}</button>`;
 }
 
 // @task:{id}-Karte (Student): Layout analog zur Aufgabenübersicht (Punkte,
@@ -523,24 +545,24 @@ function _taskCardHtml(t, taskCid, locked) {
   else if (pct >= 0.7) medalBadge = '<span class="badge-tier badge-bronze">🥉</span>';
   let deadlineHtml = '';
   if (t.deadline) {
-    const dl = new Date(t.deadline).toLocaleDateString('de-DE');
-    deadlineHtml = ` · ⏰ Deadline ${dl}`;
+    const dl = new Date(t.deadline).toLocaleDateString(courseLang);
+    deadlineHtml = ` · ⏰ ${_c('Deadline {date}', { date: dl })}`;
   }
-  const typeBadge = { text: '📄 Text', workspace: '💻 Workspace', mc: '🎯 Multiple Choice' }[t.taskType] || '📄 Text';
+  const typeBadge = { text: '📄 ' + _c('Text'), workspace: '💻 ' + _c('Workspace'), mc: '🎯 ' + _c('Multiple choice') }[t.taskType] || '📄 ' + _c('Text');
   const typeBadgeClass = { text: 'bg-gray-100 text-gray-600', workspace: 'bg-indigo-100 text-indigo-700', mc: 'bg-emerald-100 text-emerald-700' }[t.taskType] || 'bg-gray-100 text-gray-600';
   const titleHtml = locked
     ? `<span class="aicampus-taskbox-title-locked tex-title text-base font-semibold">${XREF_LOCKED_EYE}${escapeHtml(t.title)}</span>`
     : `<a href="/courses/${taskCid}/tasks/${t.id}" class="aicampus-xref tex-title text-base font-semibold">${escapeHtml(t.title)}</a>`;
-  return `<div class="aicampus-taskbox${locked ? ' aicampus-taskbox-locked' : ''}"${locked ? ' title="Inhalt noch nicht freigegeben"' : ''}>` +
+  return `<div class="aicampus-taskbox${locked ? ' aicampus-taskbox-locked' : ''}"${locked ? ` title="${_('Content not yet released')}"` : ''}>` +
     `<span class="aicampus-taskbox-icon" aria-hidden="true">📝</span>` +
     `<div class="flex-1 min-w-0">` +
     titleHtml +
     `<div class="text-sm text-gray-500 mt-1">` +
-    `${t.attemptsUsed}${t.maxAttempts != null ? '/' + t.maxAttempts : ''} Versuche${deadlineHtml}&nbsp;<span class="px-2 py-0.5 rounded text-xs font-medium ${typeBadgeClass}">${typeBadge}</span>${medalBadge ? '&nbsp;&nbsp;&nbsp;&nbsp;' + medalBadge : ''}` +
+    `${t.attemptsUsed}${t.maxAttempts != null ? '/' + t.maxAttempts : ''} ${_c('attempts')}${deadlineHtml}&nbsp;<span class="px-2 py-0.5 rounded text-xs font-medium ${typeBadgeClass}">${typeBadge}</span>${medalBadge ? '&nbsp;&nbsp;&nbsp;&nbsp;' + medalBadge : ''}` +
     `</div></div>` +
     `<div class="text-right flex-shrink-0">` +
     `<div class="text-lg font-bold ${pointColor}">${t.myPoints}/${t.maxPoints}</div>` +
-    `<div class="text-xs text-gray-400">Punkte</div>` +
+    `<div class="text-xs text-gray-400">${_c('Points')}</div>` +
     `</div></div>`;
 }
 
@@ -1489,7 +1511,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
       const res = _convertBoxBlocks(text.slice(nl + 1), _sliceLines(text, lines, nl + 1));
       return [text.slice(0, nl + 1) + res[0], lines.slice(0, p[nl + 1]).concat(res[1])];
     }
-    const type = open.type;
+    const type = boxType(open.type);
     const label = head.label;
     const caption = head.caption;
     let boxNum = null;
@@ -1555,7 +1577,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
           headTitle =
             escapeHtml(info.title) +
             ` <a class="aicampus-callbox-num-link" href="/courses/${cid}/script#box:${label}"` +
-            ` title="Zur Box im Skript">${boxNum}</a>`;
+            ` title="${_('Go to the box in the lecture notes')}">${boxNum}</a>`;
         } else {
           headTitle = escapeHtml(info.title) + ' ' + boxNum;
         }
@@ -2263,9 +2285,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
           const cid = (refMap && refMap.courseId) || _getCourseId() || '';
           numHtml =
             `<a class="aicampus-code-num-link" href="/courses/${cid}/script#code:${codeLabel}"` +
-            ` title="Zum Code im Skript">Code ${codeNum}</a>`;
+            ` title="${_('Go to the code in the lecture notes')}">${_c('Code')} ${codeNum}</a>`;
         } else {
-          numHtml = `Code ${codeNum}`;
+          numHtml = `${_c('Code')} ${codeNum}`;
         }
       }
       const capParts = [];
@@ -2305,9 +2327,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const numHtml = (slideMode && g && g.kind === 'tab')
       ? (() => {
         const cid = (refMap && refMap.courseId) || _getCourseId() || '';
-        return `<a class="aicampus-tab-num-link" href="/courses/${cid}/script#tab:${t.label}" title="Zur Tabelle im Skript">Tab. ${t.num}</a>`;
+        return `<a class="aicampus-tab-num-link" href="/courses/${cid}/script#tab:${t.label}" title="${_('Go to the table in the lecture notes')}">${_c('Tab.')} ${t.num}</a>`;
       })()
-      : `Tab. ${t.num}`;
+      : `${_c('Tab.')} ${t.num}`;
     // {zoom=X}: --tab-zoom an der Figure (vererbt die Tabelle) → Schrift ×X
     // (CSS: calc(… * var(--tab-zoom, 1)) in main.css/slides.css); die
     // Caption (figcaption) bleibt in Normalgröße, wie beim Code-Zoom.
@@ -2421,13 +2443,13 @@ async function renderMarkdown(text, targetElement, options = {}) {
       null;
     let kindText;
     if (kind === 'box') {
-      const boxType =
+      const bType =
         (g && g.kind === 'box' && g.type) ||
         (sl && sl.kind === 'box' && sl.type) ||
         boxLabelTypes[label] || null;
-      kindText = boxType && CALLOUT_TYPES[boxType] ? CALLOUT_TYPES[boxType].title : 'Box';
+      kindText = boxTitle(bType);
     } else {
-      kindText = kind === 'fig' ? 'Abb.' : kind === 'eq' ? 'Gl.' : kind === 'code' ? 'Code' : kind === 'tab' ? 'Tab.' : 'Abs.';
+      kindText = kindPrefix(kind);
     }
     const res = { kind, href: null, text: null, tipPreview };
     const useLocalAnchor = kind === 'sec' || !slideMode;
@@ -2435,13 +2457,13 @@ async function renderMarkdown(text, targetElement, options = {}) {
     if (useLocalAnchor && figInner && figInner.num != null) {
       // Subfigure-Inner: „Abb. N a)“ = Komplex-Nummer + Letter, In-Page-Anker.
       res.href = `#fig:${label}`;
-      res.text = `Abb. ${figInner.num} ${figInner.letter})`;
+      res.text = `${_c('Fig.')} ${figInner.num} ${figInner.letter})`;
     } else if (useLocalAnchor && local) {
       res.href = `#${kind}:${label}`;
       res.text = `${kindText} ${local}`;
     } else if (g && g.kind === kind) {
       const cid = (refMap && refMap.courseId) || '';
-      const text = g.chapter ? 'Kap.' : kindText;
+      const text = g.chapter ? _c('Ch.') : kindText;
       const anchor = g.chapter ? `chapter-${g.sectionId}` : `${kind}:${label}`;
       const subSuffix = kind === 'fig' && g.sub ? ` ${g.sub})` : '';
       res.href = `/courses/${cid}/script#${anchor}`;
@@ -2474,9 +2496,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
       const h = hl[kind + ':' + label];
       if (h !== undefined) {
         res.text = xrefLockedText(kind, h);
-        res.html = `<span class="aicampus-xref-locked" title="Inhalt noch nicht freigegeben">${res.text} ${XREF_LOCKED_EYE}</span>`;
+        res.html = `<span class="aicampus-xref-locked" title="${_('Content not yet released')}">${res.text} ${XREF_LOCKED_EYE}</span>`;
       } else {
-        res.html = `<span class="aicampus-xref-broken" title="Label unbekannt — zugehöriges Objekt fehlt">❓ ${kindRaw}:${label}</span>`;
+        res.html = `<span class="aicampus-xref-broken" title="${_('Unknown label — the referenced object is missing')}">❓ ${kindRaw}:${label}</span>`;
       }
     }
     return res;
@@ -2580,7 +2602,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
         const cid = (refMap && refMap.courseId) || _getCourseId() || '';
         numHtml =
           `<a class="aicampus-eq-num aicampus-eq-num-link" href="/courses/${cid}/script#eq:${label}"` +
-          ` title="Zur Gleichung im Skript">(${num})</a>`;
+          ` title="${_('Go to the equation in the lecture notes')}">(${num})</a>`;
       } else {
         numHtml = `<span class="aicampus-eq-num">(${num})</span>`;
       }
@@ -2713,9 +2735,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const numHtml = (slideMode && g && g.kind === 'fig')
       ? (() => {
         const cid = (refMap && refMap.courseId) || _getCourseId() || '';
-        return `<a class="aicampus-fig-num-link" href="/courses/${cid}/script#fig:${f.label}" title="Zur Abbildung im Skript">Abb. ${f.num}</a>`;
+        return `<a class="aicampus-fig-num-link" href="/courses/${cid}/script#fig:${f.label}" title="${_('Go to the figure in the lecture notes')}">${_c('Fig.')} ${f.num}</a>`;
       })()
-      : `Abb. ${f.num}`;
+      : `${_c('Fig.')} ${f.num}`;
     const figHtml =
       `<figure id="fig:${f.label}" class="aicampus-figure"${figFragAttrs}${figAaidAttr}>` +
       innerMedia +
@@ -2849,9 +2871,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
       numHtml = (slideMode && g && g.kind === 'fig')
         ? (() => {
           const cid = (refMap && refMap.courseId) || _getCourseId() || '';
-          return `<a class="aicampus-fig-num-link" href="/courses/${cid}/script#fig:${f.label}" title="Zur Abbildung im Skript">Abb. ${f.num}</a>`;
+          return `<a class="aicampus-fig-num-link" href="/courses/${cid}/script#fig:${f.label}" title="${_('Go to the figure in the lecture notes')}">${_c('Fig.')} ${f.num}</a>`;
         })()
-        : `Abb. ${f.num}`;
+        : `${_c('Fig.')} ${f.num}`;
     }
     const capParts = [];
     if (numHtml) capParts.push(numHtml);
@@ -2896,7 +2918,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
       const r = ((refMap && refMap.references) || {})[x.label];
       const refHtml = r
         ? `<span id="${refAnchorId(x.label)}" data-refkey="${x.label}" class="aicampus-bibentry">${_bibEntryHtml(r)}</span>`
-        : `<span class="aicampus-xref-broken" title="Quellen-Schlüssel unbekannt — es existiert keine solche Quelle im Kurs">❓ bibentry:${x.label}</span>`;
+        : `<span class="aicampus-xref-broken" title="${_('Unknown reference key — there is no such reference in the course')}">❓ bibentry:${x.label}</span>`;
       html = html.replace(`%%XREF_${idx}%%`, refHtml);
       return;
     }
@@ -2944,7 +2966,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
         `<li id="ref-${escapeHtml(r.key)}" class="text-sm text-gray-700 leading-relaxed">${_bibEntryHtml(r)}</li>`
       ).join('');
     html += `<div class="aicampus-bibliography mt-6">`
-      + `<h3 class="text-base font-semibold text-gray-800 mb-2">Quellen</h3>`
+      + `<h3 class="text-base font-semibold text-gray-800 mb-2">${_c('References')}</h3>`
       + `<ul class="aicampus-bibliography list-none space-y-1.5">${items}</ul></div>`;
   }
 
@@ -2968,7 +2990,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
         `<div class="flex-1 min-w-0">` +
         (hidden ? taskUnhideBtn(t.id) : '') +
         `<a href="/courses/${taskCid}/tasks/${t.id}" class="aicampus-xref tex-title font-semibold">${escapeHtml(t.title)}</a>` +
-        `<div class="text-sm text-gray-500 mt-0.5">${t.maxPoints} Punkte · ${( { text: '📄 Text-Aufgabe', workspace: '💻 Workspace-Aufgabe', mc: '🎯 Multiple-Choice', applet: '🎮 Applet-Aufgabe' } ) [t.taskType] || '📄 Text-Aufgabe'}</div>` +
+        `<div class="text-sm text-gray-500 mt-0.5">${_c('{n} points', { n: t.maxPoints })} · ${( { text: '📄 ' + _c('Text task'), workspace: '💻 ' + _c('Workspace task'), mc: '🎯 ' + _c('Multiple choice'), applet: '🎮 ' + _c('Applet task') } ) [t.taskType] || '📄 ' + _c('Text task')}</div>` +
         (typeHint ? `<div class="text-xs text-amber-700 mt-0.5">⚠️ ${typeHint}</div>` : '') +
         `</div></div>`;
     }
@@ -2976,7 +2998,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     if (t) return _taskCardHtml(t, taskCid, false);
     // Student: Aufgabe existiert, ist aber noch nicht freigeschaltet
     if (hiddenRefTasks[id] !== undefined) return _taskCardHtml(hiddenRefTasks[id], taskCid, true);
-    return `<span class="aicampus-xref-broken" title="Aufgabe unbekannt — existiert nicht (mehr) oder ist nicht freigeschaltet">❓ Aufgabe ${escapeHtml(id)}</span>`;
+    return `<span class="aicampus-xref-broken" title="${_('Unknown task — does not exist (anymore) or is not released')}">❓ ${_c('Task {n}', { n: escapeHtml(id) })}</span>`;
   };
   // $ in der Ersatz-String escapen (String.replace-Backrefs), wie bei Figuren/Latex
   taskRefs.forEach((id, idx) => {
@@ -2986,7 +3008,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
   // andere Typen → normale Box (Tutor/Prof mit Hinweis).
   taskMcRefs.forEach((id, idx) => {
     const t = refTasks[id];
-    let boxHtml = taskBoxHtml(id, t && t.taskType !== 'mc' && '@task_mc: funktioniert nur mit Multiple-Choice-Aufgaben');
+    let boxHtml = taskBoxHtml(id, t && t.taskType !== 'mc' && _('@task_mc: only works with multiple-choice tasks'));
     if (t && t.taskType === 'mc') {
       boxHtml = `<div class="aicampus-taskmc" data-task-id="${t.id}">${boxHtml}</div>`;
     }
@@ -2995,7 +3017,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
   // @task_applet:{id}: analog für Applet-Aufgaben
   taskAppletRefs.forEach((id, idx) => {
     const t = refTasks[id];
-    let boxHtml = taskBoxHtml(id, t && t.taskType !== 'applet' && '@task_applet: funktioniert nur mit Applet-Aufgaben');
+    let boxHtml = taskBoxHtml(id, t && t.taskType !== 'applet' && _('@task_applet: only works with applet tasks'));
     if (t && t.taskType === 'applet') {
       boxHtml = `<div class="aicampus-taskapplet" data-task-id="${t.id}">${boxHtml}</div>`;
     }
@@ -3100,9 +3122,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
             const cid = (refMap && refMap.courseId) || _getCourseId() || '';
             numHtml =
               `<a class="aicampus-code-num-link" href="/courses/${cid}/script#code:${b.label}"` +
-              ` title="Zum Code im Skript">Code ${merNum}</a>`;
+              ` title="${_('Go to the code in the lecture notes')}">${_c('Code')} ${merNum}</a>`;
           } else {
-            numHtml = `Code ${merNum}`;
+            numHtml = `${_c('Code')} ${merNum}`;
           }
         }
         const capParts = [];
@@ -3881,7 +3903,7 @@ function renderLatexInline(latex) {
 // '$$$$')).
 function _citeHtml(kind, label, r, href, tipAttr) {
   if (!r) {
-    return `<span class="aicampus-xref-broken" title="Quellen-Schlüssel unbekannt — es existiert keine solche Quelle im Kurs">❓ ${kind}:${label}</span>`;
+    return `<span class="aicampus-xref-broken" title="${_('Unknown reference key — there is no such reference in the course')}">❓ ${kind}:${label}</span>`;
   }
   const a0 = (r.authors && r.authors.length)
     ? r.authors[0] + (r.authors.length > 3 ? ' et al.' : '')
@@ -3974,19 +3996,17 @@ function xrefTextHtml(kindRaw, label, labels, hiddenLabels) {
   if (!g || g.kind !== kind) {
     const h = (hiddenLabels || {})[kind + ':' + label];
     if (h !== undefined) {
-      return `<span class="aicampus-xref-locked" title="Inhalt noch nicht freigegeben">${escapeHtml(xrefLockedText(kind, h))} ${XREF_LOCKED_EYE}</span>`;
+      return `<span class="aicampus-xref-locked" title="${_('Content not yet released')}">${escapeHtml(xrefLockedText(kind, h))} ${XREF_LOCKED_EYE}</span>`;
     }
-    return `<span class="aicampus-xref-broken" title="Label unbekannt — zugehöriges Objekt fehlt">❓ ${escapeHtml(kindRaw + ':' + label)}</span>`;
+    return `<span class="aicampus-xref-broken" title="${_('Unknown label — the referenced object is missing')}">❓ ${escapeHtml(kindRaw + ':' + label)}</span>`;
   }
   let text;
   if (kind === 'box') {
-    const t = g.type && CALLOUT_TYPES[g.type] ? CALLOUT_TYPES[g.type].title : 'Box';
-    text = t + ' ' + g.num;
+    text = boxTitle(g.type) + ' ' + g.num;
   } else if (g.chapter) {
-    text = 'Kap. ' + g.num;
+    text = _c('Ch.') + ' ' + g.num;
   } else {
-    const kt = kind === 'fig' ? 'Abb.' : kind === 'eq' ? 'Gl.' : kind === 'code' ? 'Code' : kind === 'tab' ? 'Tab.' : 'Abs.';
-    text = kt + ' ' + g.num + (kind === 'fig' && g.sub ? ' ' + g.sub + ')' : '');
+    text = kindPrefix(kind) + ' ' + g.num + (kind === 'fig' && g.sub ? ' ' + g.sub + ')' : '');
   }
   return escapeHtml(text);
 }
@@ -4400,8 +4420,8 @@ function createMarkdownEditor(containerId, options = {}) {
         "F3": "findNext",
         "Shift-F3": "findPrev",
       },
-      // Dialog-Texte der Search-Addons (Standard: Englisch) ins Deutsche
-      phrases: {
+      // Dialog-Texte der Search-Addons (Standard: Englisch) → deutsche UI
+      phrases: uiLang !== 'de' ? undefined : {
         "Search:": "Suchen:",
         "(Use /re/ syntax for regexp search)": "(regulärer Ausdruck: /re/)",
         "Replace:": "Ersetzen:",
@@ -4618,7 +4638,7 @@ function createMdSplitView(containerId, options = {}) {
   const divider = document.createElement('div');
   divider.className = 'md-split-divider';
   divider.setAttribute('role', 'separator');
-  divider.title = 'Ziehen: Preview/Editor vergrößern · Doppelklick: Standardgröße';
+  divider.title = _('Drag: enlarge preview/editor · Double-click: default size');
   const editorPane = document.createElement('div');
   editorPane.className = 'md-split-pane overflow-hidden relative';
   // absolute inset-0: Editor füllt die Pane zuverlässig — height:100%
@@ -4630,7 +4650,7 @@ function createMdSplitView(containerId, options = {}) {
   grip.className = 'md-split-grip';
   grip.setAttribute('role', 'separator');
   grip.setAttribute('aria-orientation', 'horizontal');
-  grip.title = 'Ziehen: Höhe ändern · Doppelklick: Standardhöhe';
+  grip.title = _('Drag: change height · Double-click: default height');
   grip.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 8.5 L8.5 1.5 M5.5 8.5 L8.5 5.5"/></svg>';
   // Textarea in die (noch nicht verlinkten) Panes umziehen, dann Panes an
   // die alte Textarea-Stelle — replaceWith(panes) geht nicht, weil panes
@@ -4654,12 +4674,12 @@ function createMdSplitView(containerId, options = {}) {
   const editBtn = document.createElement('button');
   editBtn.type = 'button';
   editBtn.className = 'md-split-btn text-sm px-3 py-1.5 transition inline-flex items-center gap-1.5';
-  editBtn.title = 'Markdown-Editor anzeigen/ausblenden';
+  editBtn.title = _('Show/hide Markdown editor');
   editBtn.innerHTML = '✏️ Edit';
   const prevBtn = document.createElement('button');
   prevBtn.type = 'button';
   prevBtn.className = 'md-split-btn border-l border-gray-300 text-sm px-3 py-1.5 transition inline-flex items-center gap-1.5';
-  prevBtn.title = 'Live-Vorschau anzeigen/ausblenden';
+  prevBtn.title = _('Show/hide live preview');
   prevBtn.innerHTML = '👁️ Preview';
   group.append(editBtn, prevBtn);
   if (anchor) {
@@ -5087,7 +5107,7 @@ function _bindTaskUnhide() {
         body: JSON.stringify({ is_visible: true }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'Fehler beim Freischalten.');
+      if (!res.ok) throw new Error(data.detail || _('Error while releasing.'));
       document.querySelectorAll(`.aicampus-task-unhide[data-task-id="${id}"]`).forEach((b) => {
         const box = b.closest('.aicampus-taskbox-hidden, .tmc-hidden');
         if (box) box.classList.remove('aicampus-taskbox-hidden', 'tmc-hidden');
@@ -5096,7 +5116,7 @@ function _bindTaskUnhide() {
       if (typeof invalidateCourseRefMap === 'function') invalidateCourseRefMap();
       if (window.aicampusTaskMc) window.aicampusTaskMc.invalidate(id);
       if (window.aicampusTaskApplet) window.aicampusTaskApplet.invalidate(id);
-      toast(data.message || 'Aufgabe ist jetzt sichtbar.', 'success');
+      toast(data.message || _('Task is now visible.'), 'success');
     } catch (err) {
       toast(err.message, 'error');
       btn.disabled = false;

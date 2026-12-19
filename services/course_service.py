@@ -108,6 +108,7 @@ def apply_course_settings(session: Session, course: Course, fields: dict) -> Non
         if not lang:
             raise HTTPException(400, i18n.tr("Unsupported language."))
         course.language = lang
+        i18n.remember_course_lang(course.id, lang)  # type: ignore[arg-type]
     if "teaser_media_id" in fields:
         tid = fields["teaser_media_id"]
         if tid is None:

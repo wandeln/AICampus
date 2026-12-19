@@ -117,14 +117,15 @@ class _Packer:
         return _ABS_RE.sub(repl, text)
 
 
-_I18N_SCRIPT_RE = re.compile(r'<script src="/i18n/([a-z]{2,3})\.js[^"]*"></script>')
+_I18N_SCRIPT_RE = re.compile(r'<script src="/i18n/([a-z]{2,3})\.js([^"]*)"></script>')
 
 
 def _inline_i18n(html: str) -> str:
     """UI dictionary (/i18n/<lang>.js) inline → works offline (file://)."""
     def repl(m: re.Match) -> str:
         data = {"lang": m.group(1), "dict": i18n.js_dict(m.group(1))}
-        return "<script>window.I18N = " + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + ";</script>"
+        var = "window.I18N_COURSE" if "course=1" in m.group(2) else "window.I18N"
+        return "<script>" + var + " = " + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + ";</script>"
     return _I18N_SCRIPT_RE.sub(repl, html)
 
 

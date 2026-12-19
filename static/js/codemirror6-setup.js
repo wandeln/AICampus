@@ -357,11 +357,12 @@ const CPP_KEYWORDS = [
   "strcat", "snprintf",
 ];
 
-// Box-Typen (spiegelt CALLOUT_TYPES in markdown-renderer.js)
+// Box-Typen (spiegelt CALLOUT_TYPES in markdown-renderer.js; nur die
+// englischen Keywords — deutsche Aliase wie hinweis/merksatz gehen weiterhin)
 const TA_BOX_TYPES = [
-  "merksatz", "hinweis", "bemerkung", "warnung", "beispiel", "code",
-  "definition", "satz", "theorem", "lemma", "proposition", "korollar",
-  "beweis", "frage",
+  "keypoint", "hint", "remark", "warning", "example", "code",
+  "definition", "theorem", "satz", "lemma", "proposition", "corollary",
+  "proof", "question",
 ];
 
 const TA_COMMANDS = [

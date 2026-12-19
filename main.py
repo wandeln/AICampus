@@ -361,6 +361,22 @@ def _public_base_url(request: Request) -> str:
 templates.env.globals["public_base_url"] = _public_base_url
 
 
+_COURSE_PATH_RE = re.compile(r"^/(?:api/(?:student/)?)?courses/(\d+)(?:/|$)")
+_TASK_PATH_RE = re.compile(r"^/api/(?:student/)?tasks/(\d+)(?:/|$)")
+_QUESTION_PATH_RE = re.compile(r"^/api/script-questions/(\d+)(?:/|$)")
+
+
+def _request_course_lang(path: str) -> str | None:
+    """Course language from the URL (content labels, LLM output language)."""
+    if m := _COURSE_PATH_RE.match(path):
+        return i18n.course_language(int(m.group(1)))
+    if m := _TASK_PATH_RE.match(path):
+        return i18n.course_language_of("task", int(m.group(1)))
+    if m := _QUESTION_PATH_RE.match(path):
+        return i18n.course_language_of("question", int(m.group(1)))
+    return None
+
+
 @app.middleware("http")
 async def _ui_language(request: Request, call_next):
     """UI language of the request (services/i18n.py): logged-in users →
@@ -371,6 +387,7 @@ async def _ui_language(request: Request, call_next):
     payload = decode_access_token(token) if token else None
     uid = payload.get("sub") if payload else None
     i18n.set_lang(i18n.user_lang(uid, detected) if isinstance(uid, int) else detected)
+    i18n.set_course_lang(_request_course_lang(request.url.path))
     return await call_next(request)
 
 
@@ -1951,7 +1968,7 @@ async def script_section_print_page(
             "id": section.id,
             "title": section.title,
             # Klartext für den Laufkopf (Margin-Box rendert keinen HTML-Math)
-            "header": f"Kap. {chapter_num} · {section.title}" if chapter_num else section.title,
+            "header": tr("Ch. {n} · {title}", lang=course.language, n=chapter_num, title=section.title) if chapter_num else section.title,
         },
         "chapter_num": chapter_num,
         "is_tutor": is_tutor,

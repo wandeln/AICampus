@@ -353,7 +353,7 @@ async function parseSlides(content, slideUids) {
       uid: uids ? "auto-sources" : undefined,
       notes: null,
       background: null,
-      columns: ["# Quellen\n\n" + citedKeys.map((k) => "- @bibentry:" + k).join("\n")],
+      columns: ["# " + _c("References") + "\n\n" + citedKeys.map((k) => "- @bibentry:" + k).join("\n")],
       children: [],
     });
   }

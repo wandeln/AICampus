@@ -1027,7 +1027,7 @@
   function sqTocCardHtml(tocVisible) {
     return '<button type="button" class="sq-toc-toggle sq-chapter-header w-full flex items-center gap-3 px-6 py-4 text-left hover:bg-gray-50 transition">' +
       (SQ_IS_TUTOR ? '<span class="w-5 flex-shrink-0" aria-hidden="true"></span>' : '') +
-      '<span class="sq-toc-titlewrap flex items-center gap-2 min-w-0 flex-1"><span class="w-12 text-xl text-center flex-shrink-0" aria-hidden="true">📑</span><span class="text-lg font-semibold text-blue-600 truncate">Inhaltsverzeichnis</span>' +
+      '<span class="sq-toc-titlewrap flex items-center gap-2 min-w-0 flex-1"><span class="w-12 text-xl text-center flex-shrink-0" aria-hidden="true">📑</span><span class="text-lg font-semibold text-blue-600 truncate">' + _c('Table of contents') + '</span>' +
       (SQ_IS_TUTOR && !tocVisible ? '<span class="sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0">' + _('hidden') + '</span>' : '') +
       '</span>' +
       '<svg class="sq-toc-chevron h-5 w-5 text-gray-400 flex-shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
@@ -1165,12 +1165,12 @@
     };
 
     // Inhalte: Kapitel + eingerückte Sections
-    body.appendChild(subHead('Inhalte'));
+    body.appendChild(subHead(_c('Contents')));
     for (const id of ids) {
       const ch = refMap.chapters[id];
       const row = document.createElement('div');
       row.className = 'py-0.5 text-sm flex items-center gap-2';
-      row.appendChild(tocMathLink('#chapter-' + id, 'Kapitel ' + ch.num + ' — ', ch.title, 'text-gray-700 hover:text-blue-600 hover:underline min-w-0', capCtx));
+      row.appendChild(tocMathLink('#chapter-' + id, _c('Chapter {n}', { n: ch.num }) + ' — ', ch.title, 'text-gray-700 hover:text-blue-600 hover:underline min-w-0', capCtx));
       if (SQ_IS_TUTOR && !ch.visible) {
         const badge = document.createElement('span');
         badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0';
@@ -1190,7 +1190,7 @@
     }
 
     // Abbildungen: nummerierte Figuren (inkl. Applets)
-    body.appendChild(subHead('Abbildungen'));
+    body.appendChild(subHead(_c('Figures')));
     const figs = refMap.figures || [];
     if (!figs.length) {
       const p = document.createElement('p');
@@ -1204,14 +1204,14 @@
         // Ungelabelte, nummerierte Figuren (Subfigure-Komplexe mit gelabelten
         // Inners): kein Anker-Link, nur Anzeige.
         const href = f.label != null ? '#fig:' + encodeURIComponent(f.label) : null;
-        frow.appendChild(tocCaptionLink(href, 'Abb. ' + f.num, f.caption, href != null ? 'text-gray-500 hover:text-blue-600 hover:underline' : 'text-gray-500', capCtx));
+        frow.appendChild(tocCaptionLink(href, _c('Fig.') + ' ' + f.num, f.caption, href != null ? 'text-gray-500 hover:text-blue-600 hover:underline' : 'text-gray-500', capCtx));
         body.appendChild(frow);
       }
     }
 
     // Codes: beschriftete Code-Blöcke (Token #code:label + [caption] in der
     // öffnenden Zeile eines Fenced-Blocks, s. parseFenceHead)
-    body.appendChild(subHead('Codes'));
+    body.appendChild(subHead(_c('Codes')));
     const codeList = refMap.codes || [];
     if (!codeList.length) {
       const p = document.createElement('p');
@@ -1222,14 +1222,14 @@
       for (const c of codeList) {
         const crow = document.createElement('div');
         crow.className = 'py-0.5 text-sm';
-        crow.appendChild(tocCaptionLink('#code:' + encodeURIComponent(c.label), 'Code ' + c.num, c.caption, 'text-gray-500 hover:text-blue-600 hover:underline', { plainLinks: true }));
+        crow.appendChild(tocCaptionLink('#code:' + encodeURIComponent(c.label), _c('Code') + ' ' + c.num, c.caption, 'text-gray-500 hover:text-blue-600 hover:underline', { plainLinks: true }));
         body.appendChild(crow);
       }
     }
 
     // Tabellen: beschriftete Pipe-Tabellen (Label-Zeile "tab:label" +
     // optionale Caption in [ ] direkt unter der Tabelle, s. markdown-renderer.js)
-    body.appendChild(subHead('Tabellen'));
+    body.appendChild(subHead(_c('Tables')));
     const tabList = refMap.tables || [];
     if (!tabList.length) {
       const p = document.createElement('p');
@@ -1240,7 +1240,7 @@
       for (const t of tabList) {
         const trow = document.createElement('div');
         trow.className = 'py-0.5 text-sm';
-        trow.appendChild(tocCaptionLink('#tab:' + encodeURIComponent(t.label), 'Tab. ' + t.num, t.caption, 'text-gray-500 hover:text-blue-600 hover:underline', { plainLinks: true }));
+        trow.appendChild(tocCaptionLink('#tab:' + encodeURIComponent(t.label), _c('Tab.') + ' ' + t.num, t.caption, 'text-gray-500 hover:text-blue-600 hover:underline', { plainLinks: true }));
         body.appendChild(trow);
       }
     }
@@ -1258,7 +1258,7 @@
       const entry = refMap.chapters[c.getAttribute('data-section-id')];
       const el = c.querySelector('.sq-chap-num');
       if (!el || !entry || entry.num == null) return;
-      el.textContent = 'Kap. ' + entry.num;
+      el.textContent = _c('Ch. {n}', { n: entry.num });
       el.classList.remove('hidden');
     });
   }
@@ -1378,7 +1378,7 @@
     const chapNum = document.createElement("span");
     chapNum.className = "sq-chap-num w-12 inline-flex items-center justify-center py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-400 shrink-0";
     if (s.num != null) {
-      chapNum.textContent = "Kap. " + s.num;
+      chapNum.textContent = _c('Ch. {n}', { n: s.num });
     } else {
       chapNum.classList.add("hidden");
     }

@@ -74,19 +74,19 @@
           d.appendChild(a);
           toc.appendChild(d);
         };
-        toc.appendChild(el('h2', null, 'Inhaltsverzeichnis'));
+        toc.appendChild(el('h2', 'sfp-toc-head', _c('Table of contents')));
         for (const c of CHAPTERS) {
           const ch = refMap.chapters[c.id];
           if (!ch) continue;
-          link('#chapter-' + c.id, 'Kapitel ' + ch.num + ' — ', ch.title, 'sfp-ch');
+          link('#chapter-' + c.id, _c('Chapter {n}', { n: ch.num }) + ' — ', ch.title, 'sfp-ch');
           for (const s of (ch.sections || [])) {
             link('#' + s.anchor, s.num + ' ', s.title, 'sfp-row', (s.level - 1) * 1.25 + 'rem');
           }
         }
         const lists = [
-          ['Abbildungen', refMap.figures, 'Abb.', 'fig'],
-          ['Codes', refMap.codes, 'Code', 'code'],
-          ['Tabellen', refMap.tables, 'Tab.', 'tab'],
+          [_c('Figures'), refMap.figures, _c('Fig.'), 'fig'],
+          [_c('Codes'), refMap.codes, _c('Code'), 'code'],
+          [_c('Tables'), refMap.tables, _c('Tab.'), 'tab'],
         ];
         for (const [head, items, pre, kind] of lists) {
           if (!items || !items.length) continue;
@@ -109,7 +109,7 @@
         wrap.id = 'chapter-' + c.id;
         if (i === 0 && !sprContent.firstChild) wrap.className = '';  // kein Leerblatt vorne
         const h = el('h1', 'spr-chapter-title',
-          '<span class="spr-chapter-num">Kap. ' + c.num + '</span>' + renderCaptionMath(c.title));
+          '<span class="spr-chapter-num">' + _c('Ch. {n}', { n: c.num }) + '</span>' + renderCaptionMath(c.title));
         const body = el('div');
         wrap.append(h, body);
         sprContent.appendChild(wrap);
@@ -156,9 +156,9 @@
     page.classList.add('sfp-export');
     const toc = page.querySelector('.sfp-toc');
     if (toc) {
-      const h = toc.querySelector('h2');
-      if (h && h.textContent === 'Inhaltsverzeichnis') h.remove();
-      sfpCard(toc, null, '<span class="sfp-card-icon">📑</span><span class="sfp-card-title">Inhaltsverzeichnis</span>');
+      const h = toc.querySelector('h2.sfp-toc-head');
+      if (h) h.remove();
+      sfpCard(toc, null, '<span class="sfp-card-icon">📑</span><span class="sfp-card-title">' + _c('Table of contents') + '</span>');
     }
     page.querySelectorAll('section[id^="chapter-"]').forEach((sec) => {
       const h = sec.querySelector(':scope > h1.spr-chapter-title');
