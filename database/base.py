@@ -133,6 +133,7 @@ def migrate_schema():
             "avatar": "VARCHAR",  # relatives Pfad des Profilbilds (avatars/<uuid>.<ext>)
             "deleted_at": "DATETIME",  # Soft Delete (null = aktiv)
             "profile": "TEXT",  # Steckbrief (Markdown), öffentlich unter /u/<username>
+            "ui_language": "VARCHAR(10)",  # UI language (NULL = detect from browser once)
         },
         "global_settings": {
             "llm_api_url_public": "VARCHAR",
@@ -198,6 +199,7 @@ def migrate_schema():
             "enroll_until": "DATETIME",
             "max_participants": "INTEGER",
             "archived_at": "DATETIME",
+            "language": "VARCHAR(10) NOT NULL DEFAULT 'de'",  # course language; existing courses are German
         },
         "tasks": {
             # (Legacy-Spalten workspace_spec/workspace_dataset wurden mit dem

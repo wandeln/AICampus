@@ -54,6 +54,7 @@ from database.models import (
     UserCourse,
 )
 from database.soft_delete import SOFT_DELETE_BYPASS
+from services import i18n
 from services import course_files_service
 from services import import_service
 from services import media_service
@@ -86,7 +87,7 @@ def _delete_content_versions(
         session.delete(version)
 
 
-COURSE_SETTING_FIELDS = ("name", "short_info", "description", "teaser_media_id")
+COURSE_SETTING_FIELDS = ("name", "short_info", "description", "teaser_media_id", "language")
 
 
 def apply_course_settings(session: Session, course: Course, fields: dict) -> None:
@@ -102,6 +103,11 @@ def apply_course_settings(session: Session, course: Course, fields: dict) -> Non
         course.description = str(fields["description"] or "").strip()
     if "short_info" in fields:
         course.short_info = str(fields["short_info"] or "").strip()[:50]
+    if "language" in fields:
+        lang = i18n.normalize(fields["language"])
+        if not lang:
+            raise HTTPException(400, i18n.tr("Unsupported language."))
+        course.language = lang
     if "teaser_media_id" in fields:
         tid = fields["teaser_media_id"]
         if tid is None:
@@ -173,6 +179,7 @@ def duplicate_course_content(
         name=name,
         description=description,
         short_info=short_info,
+        language=source_course.language,
         created_by=user.id,  # type: ignore[arg-type]
     )
     session.add(new_course)

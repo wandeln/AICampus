@@ -34,6 +34,7 @@ from mcp.server.auth.provider import (
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 
+from services import i18n
 from config import BASE_DIR
 from database.base import engine, get_session
 from database.models import Course, McpOAuthClient, McpOAuthToken, User, UserCourse
@@ -47,6 +48,7 @@ logger = logging.getLogger(__name__)
 # ─── Templates (eigene Instanz: main.py importiert diese Datei — kein Zirkel) ─
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+i18n.install_jinja(templates.env)
 
 
 def _asset(path: str) -> str:

@@ -54,6 +54,17 @@
                    value="{{ course.short_info }}" maxlength="50" placeholder="z.B. WS 2025/26 oder Modulnummer (optional)">
           </div>
 
+          <div>
+            <label for="settings-language" class="block text-sm font-medium text-gray-700 mb-1">🌐 {{ _("Course language") }}</label>
+            <select id="settings-language"
+                    class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              {% for code, name in ui_languages().items() %}
+              <option value="{{ code }}" {% if code == course.language %}selected{% endif %}>{{ name }}</option>
+              {% endfor %}
+            </select>
+            <p class="text-xs text-gray-400 mt-1">{{ _("Language of the course content: labels in script and slides (e.g. \"Figure\"/\"Abbildung\") and of AI answers (hints, feedback, generated content).") }}</p>
+          </div>
+
           <div id="settings-description-container">
             <div class="flex items-center justify-between mb-1">
               <label for="settings-description" class="block text-sm font-medium text-gray-700">Beschreibung <span class="text-gray-400 font-normal">(Markdown, wird im Info-Tab angezeigt)</span></label>
@@ -4015,6 +4026,7 @@
   // gespeichert, 🕓 Versionen stellt frühere Stände wieder her.
   const nameInput = document.getElementById('settings-name');
   const shortInfoInput = document.getElementById('settings-short-info');
+  const languageSelect = document.getElementById('settings-language');
   const teaserSelect = document.getElementById('settings-teaser');
   let av = null;
 
@@ -4031,6 +4043,7 @@
     return {
       name: nameInput.value.trim(),
       short_info: shortInfoInput.value.trim().slice(0, 50),
+      language: languageSelect.value,
       description: descriptionGet().trim(),
       teaser_media_id: teaserLoaded
         ? (teaserSelect.value !== '' ? parseInt(teaserSelect.value, 10) : null)
@@ -4055,6 +4068,7 @@
     applyPayload: (p) => {
       nameInput.value = p.name || '';
       shortInfoInput.value = p.short_info || '';
+      if (p.language) languageSelect.value = p.language;
       if (courseDescEditor) courseDescEditor.setValue(p.description || '');
       else document.getElementById('settings-description').value = p.description || '';
       teaserSelect.value = p.teaser_media_id ? String(p.teaser_media_id) : '';
@@ -4065,5 +4079,6 @@
   });
   [nameInput, shortInfoInput].forEach((el) => el.addEventListener('input', () => av.onChange()));
   teaserSelect.addEventListener('change', () => av.onChange());
+  languageSelect.addEventListener('change', () => av.onChange());
 </script>
 {% endblock %}

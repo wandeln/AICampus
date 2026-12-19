@@ -26,6 +26,7 @@ from fastapi import (
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 
+from services import i18n
 from config import BASE_DIR, PREVIEW_BASE_DOMAIN
 from sqlmodel import Session, select
 from starlette.websockets import WebSocketDisconnect
@@ -417,6 +418,7 @@ async def review_workspace_status(
 # Eigene Jinja-Instanz (main.templates nicht importierbar → Zirkularimport).
 # Die Partial nutzen keine Custom-Filter (asset() lädt die Seite selbst).
 _frag_templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+i18n.install_jinja(_frag_templates.env)
 
 
 @router.get(

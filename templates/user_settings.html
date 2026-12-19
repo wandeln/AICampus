@@ -95,8 +95,20 @@
     <p class="text-xs text-gray-400 mt-3">Username und Rolle können nicht geändert werden.</p>
   </div>
 
+  <!-- Language (UI) -->
+  <div id="language" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+    <h2 class="text-lg font-semibold text-gray-700 mb-4">🌐 {{ _("Language") }}</h2>
+    <select id="ui-language-select" onchange="setUiLanguage(this.value)"
+            class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+      {% for code, name in ui_languages().items() %}
+      <option value="{{ code }}" {% if code == ui_lang() %}selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+    <p class="text-xs text-gray-400 mt-3">{{ _("Language of the platform (menus, buttons, notifications). The language of a course's content is set by its lecturers.") }}</p>
+  </div>
+
   <!-- Name ändern -->
-  <div id="name" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+  <div id="name"class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-4">Name ändern</h2>
     <form id="name-form" class="flex items-center gap-3 justify-between">
       <input

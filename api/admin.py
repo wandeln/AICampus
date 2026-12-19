@@ -28,6 +28,7 @@ from database.models import (
     User,
     UserCourse,
 )
+from services import i18n
 from services import course_service, mcp_token_service, user_service
 from services.timeutil import utc_iso
 from services.auth_service import hash_password, require_global_admin
@@ -74,6 +75,7 @@ async def create_course(
         name=data.name,
         description=data.description,
         short_info=data.short_info,
+        language=i18n.get_lang(),  # new course: creator's UI language (changeable in the course settings)
         created_by=user.id,  # type: ignore[arg-type]
     )
     session.add(course)

@@ -57,6 +57,7 @@ from database.models import (
     TaskWorkspaceOrder,
     User,
 )
+from services import i18n
 from services import course_files_service, media_service, version_service, workspace_service
 from services.task_release import solution_release_value
 from services.timeutil import utc_iso
@@ -341,6 +342,7 @@ def build_export_zip(session: Session, course: Course, selection: dict) -> tuple
             teaser = session.get(CourseMedia, course.teaser_media_id) if course.teaser_media_id else None
             _dump_json(root / "course" / "course.json", {
                 "short_info": course.short_info, "description": course.description,
+                "language": course.language,
                 "teaser_file": teaser.file_path.rsplit("/", 1)[-1] if teaser else None,
             })
 
@@ -773,6 +775,8 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
             "short_info": str(course_data.get("short_info") or ""),
             "description": rw(str(course_data.get("description") or "")) or "",
         }
+        if i18n.normalize(course_data.get("language")):
+            fields["language"] = course_data["language"]
         teaser_src = str(course_data.get("teaser_file") or "")
         if teaser_src in fname_map:
             teaser = session.exec(

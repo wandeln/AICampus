@@ -1,0 +1,157 @@
+"""
+UI translations (i18n) — see docs/LLM-plans/i18n.md.
+
+- Source language is English: the English text itself is the key.
+- One JSON dictionary per language in `i18n/<lang>.json` (key → translation).
+  A value may also be a plural object ({"one": …, "other": …}); the form is
+  chosen via the `n` argument. Adding a language = adding a file.
+- The language of the current request lives in a ContextVar (set by the
+  middleware in main.py) → `tr()` works in templates, API and services alike.
+- Missing translation → English text (never breaks).
+"""
+
+from __future__ import annotations
+
+import json
+from contextvars import ContextVar
+from pathlib import Path
+from typing import Optional
+
+I18N_DIR = Path(__file__).resolve().parent.parent / "i18n"
+DEFAULT_LANG = "en"
+LANG_COOKIE = "lang"  # UI language of not-logged-in visitors
+
+_dicts: dict[str, dict] = {}
+_mtimes: dict[str, float] = {}
+_lang: ContextVar[str] = ContextVar("ui_lang", default=DEFAULT_LANG)
+
+
+def _load(lang: str) -> dict:
+    """Dictionary of a language (reloaded when the file changes → no restart needed)."""
+    path = I18N_DIR / f"{lang}.json"
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        return {}
+    if _mtimes.get(lang) != mtime:
+        _dicts[lang] = json.loads(path.read_text(encoding="utf-8"))
+        _mtimes[lang] = mtime
+    return _dicts[lang]
+
+
+def languages() -> dict[str, str]:
+    """Supported languages {code: native name}, English first."""
+    out = {DEFAULT_LANG: "English"}
+    for path in sorted(I18N_DIR.glob("*.json")):
+        code = path.stem
+        if code != DEFAULT_LANG:
+            out[code] = _load(code).get("_name", code)
+    return out
+
+
+def normalize(lang: Optional[str]) -> Optional[str]:
+    """'de-DE' / 'DE' → 'de' if supported, else None."""
+    if not lang:
+        return None
+    code = lang.strip().lower().replace("_", "-").split("-")[0]
+    return code if code in languages() else None
+
+
+def from_accept_language(header: Optional[str]) -> str:
+    """Best supported language from an Accept-Language header, else English."""
+    prefs = []
+    for i, part in enumerate((header or "").split(",")):
+        code, _sep, params = part.strip().partition(";")
+        q = 1.0
+        if params.strip().startswith("q="):
+            try:
+                q = float(params.strip()[2:])
+            except ValueError:
+                q = 0.0
+        prefs.append((-q, i, code))
+    for _q, _i, code in sorted(prefs):
+        lang = normalize(code)
+        if lang:
+            return lang
+    return DEFAULT_LANG
+
+
+def set_lang(lang: str) -> None:
+    _lang.set(lang)
+
+
+def get_lang() -> str:
+    return _lang.get()
+
+
+def _plural_form(lang: str, n) -> str:
+    # Enough for en/de; languages with more forms (ru, pl, …) → Babel (s. plan).
+    return "one" if n == 1 else "other"
+
+
+def tr(key: str, lang: Optional[str] = None, **kwargs) -> str:
+    """Translate `key` (English text) into the current UI language.
+    Placeholders: tr("{n} of {m} points", n=3, m=5)."""
+    lang = lang or get_lang()
+    value = _load(lang).get(key) if lang != DEFAULT_LANG else None
+    if value is None:
+        value = _load(DEFAULT_LANG).get(key, key)
+    if isinstance(value, dict):
+        value = value.get(_plural_form(lang, kwargs.get("n")), value.get("other", key))
+    if kwargs:
+        try:
+            value = value.format(**kwargs)
+        except (KeyError, IndexError, ValueError):
+            pass
+    return value
+
+
+# ─── UI language of logged-in users (users.ui_language) ─────────
+# Cache user_id → language: the middleware needs it on every request; the
+# app runs as a single process, so a dict is enough (updated on change).
+_user_langs: dict[int, str] = {}
+
+
+def user_lang(user_id: int, detected: str) -> str:
+    """Stored UI language of a user. Not set yet → the browser language
+    (`detected`) is stored once (also needed for notifications/e-mails)."""
+    if user_id in _user_langs:
+        return _user_langs[user_id]
+    from sqlmodel import Session
+    from database.base import engine
+    from database.models import User
+    with Session(engine) as session:
+        user = session.get(User, user_id)
+        if not user:
+            return detected
+        lang = normalize(user.ui_language)
+        if not lang:
+            lang = user.ui_language = detected
+            session.add(user)
+            session.commit()
+    _user_langs[user_id] = lang
+    return lang
+
+
+def remember_user_lang(user_id: int, lang: str) -> None:
+    _user_langs[user_id] = lang
+
+
+def install_jinja(env) -> None:
+    """Template helpers: {{ _("Save") }}, ui_lang(), ui_languages()."""
+    env.globals.update(_=tr, ui_lang=get_lang, ui_languages=languages, i18n_version=version)
+
+
+def js_dict(lang: str) -> dict:
+    """Dictionary for the browser (window.I18N in static/js/i18n.js)."""
+    d = dict(_load(DEFAULT_LANG))
+    if lang != DEFAULT_LANG:
+        d.update(_load(lang))
+    return {k: v for k, v in d.items() if not k.startswith("_")}
+
+
+def version(lang: str) -> str:
+    """Cache-busting token for /i18n/<lang>.js."""
+    _load(lang)
+    _load(DEFAULT_LANG)
+    return f"{int(_mtimes.get(lang, 0))}{int(_mtimes.get(DEFAULT_LANG, 0))}"

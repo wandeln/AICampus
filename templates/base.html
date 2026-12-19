@@ -1,5 +1,5 @@
 {% from "partials/icons.html" import chevron, eye_paths, trash_icon, plus_icon, share_icon %}<!DOCTYPE html>
-<html lang="de">
+<html lang="{{ ui_lang() }}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -22,12 +22,16 @@
   <link rel="canonical" href="{{ public_base_url(request) ~ request.url.path.lstrip('/') }}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="AICampus">
-  <meta property="og:locale" content="de_DE">
+  <meta property="og:locale" content="{{ ui_lang() }}">
   <meta property="og:title" content="{{ page_title or 'AICampus' }}">
   <meta property="og:description" content="{{ seo_desc }}">
   <meta property="og:url" content="{{ public_base_url(request) ~ request.url.path.lstrip('/') }}">
   <meta property="og:image" content="{{ public_base_url(request) }}static/aicampus_icon.png">
   <meta name="twitter:card" content="summary">
+
+  {# UI translations: window._('…') (static/js/i18n.js, services/i18n.py) #}
+  <script src="/i18n/{{ ui_lang() }}.js?v={{ i18n_version(ui_lang()) }}"></script>
+  <script src="{{ asset('js/i18n.js') }}"></script>
 
   <!-- HTMX (BSD-3) — lokal gespiegelt -->
   <script>

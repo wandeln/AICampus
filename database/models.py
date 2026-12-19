@@ -82,6 +82,7 @@ class UserBase(SQLModel):
     ldap_dn: Optional[str] = Field(default=None)         # Distinguished Name
     avatar: Optional[str] = Field(default=None, max_length=255)  # relativer Pfad: avatars/<uuid>.<ext>
     profile: Optional[str] = Field(default=None)  # Steckbrief (Markdown), öffentlich unter /u/<username>
+    ui_language: Optional[str] = Field(default=None, max_length=10)  # UI language (services/i18n.py); NULL = not detected yet
 
 
 class User(UserBase, table=True):
@@ -152,6 +153,7 @@ class CourseBase(SQLModel):
     description: str = Field(default="", max_length=2000)
     short_info: str = Field(default="", max_length=50)  # optional, z.B. "WS 2025/26" oder Modulnummer
     toc_visible: bool = Field(default=True)  # Inhaltsverzeichnis für Studenten sichtbar
+    language: str = Field(default="en", max_length=10)  # course language (content labels, LLM output), s. services/i18n.py
 
 
 class Course(CourseBase, table=True):

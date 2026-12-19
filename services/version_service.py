@@ -538,6 +538,7 @@ def _current_snapshot(entity_type: str, entity) -> dict:
             "short_info": entity.short_info or "",
             "description": entity.description or "",
             "teaser_media_id": entity.teaser_media_id,
+            "language": entity.language,
         }
     if entity_type in ("script_section", "slide_deck"):
         return {

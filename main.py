@@ -67,6 +67,8 @@ from database.models import (
 )
 from services.auth_service import can_create_courses, get_current_user, global_role_label, get_optional_user, hash_password, require_course_access
 from services.grading_service import max_grading_seconds
+from services import i18n
+from services.auth_service import decode_access_token
 from services import admin_warnings, analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
 from services.media_service import sync_media_usages
 from services.task_release import solution_released
@@ -92,6 +94,7 @@ from services.slides_service import (
     slide_count,
 )
 
+from api import i18n as i18n_api
 from api import admin, agent_api, calendar as calendar_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, gallery as gallery_api, html_export, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
 
 
@@ -281,6 +284,7 @@ def _css_string(value: object) -> Markup:
 
 
 templates.env.filters["css_string"] = _css_string
+i18n.install_jinja(templates.env)
 
 # ── Static asset caching (Tornado-style) ─────────────────────
 # At startup, hash every file in static/ and build a lookup map.
@@ -354,6 +358,19 @@ def _public_base_url(request: Request) -> str:
 
 
 templates.env.globals["public_base_url"] = _public_base_url
+
+
+@app.middleware("http")
+async def _ui_language(request: Request, call_next):
+    """UI language of the request (services/i18n.py): logged-in users →
+    users.ui_language; visitors → `lang` cookie; else browser language."""
+    detected = i18n.normalize(request.cookies.get(i18n.LANG_COOKIE)) \
+        or i18n.from_accept_language(request.headers.get("accept-language"))
+    token = request.cookies.get("access_token")
+    payload = decode_access_token(token) if token else None
+    uid = payload.get("sub") if payload else None
+    i18n.set_lang(i18n.user_lang(uid, detected) if isinstance(uid, int) else detected)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -491,6 +508,7 @@ app.add_middleware(preview_proxy.PreviewSubdomainMiddleware)
 app.include_router(auth.router)
 app.include_router(agent_api.router)  # /api/agent/… (Agent-Callbacks, HMAC)
 app.include_router(user_settings.router)
+app.include_router(i18n_api.router)  # /api/ui-language, /i18n/<lang>.js
 app.include_router(admin.router)
 app.include_router(analytics_api.router)
 app.include_router(analytics_api.course_router)
@@ -927,6 +945,7 @@ def _course_tab_context(
             "description": course.description,
             "short_info": course.short_info,
             "teaser_media_id": course.teaser_media_id,
+            "language": course.language,
         },
         "is_tutor": is_tutor,
         "is_prof": is_prof,

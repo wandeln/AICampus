@@ -1,0 +1,8 @@
+{
+  "_name": "Deutsch",
+  "Language": "Sprache",
+  "Language of the platform (menus, buttons, notifications). The language of a course's content is set by its lecturers.": "Sprache der Plattform (Menüs, Buttons, Benachrichtigungen). Die Sprache der Kursinhalte legen die Lehrenden des Kurses fest.",
+  "Unsupported language.": "Diese Sprache wird nicht unterstützt.",
+  "Course language": "Kurssprache",
+  "Language of the course content: labels in script and slides (e.g. \"Figure\"/\"Abbildung\") and of AI answers (hints, feedback, generated content).": "Sprache der Kursinhalte: Beschriftungen in Skript und Folien (z. B. „Abbildung“/„Figure“) und Sprache der KI-Antworten (Hinweise, Feedback, generierte Inhalte)."
+}

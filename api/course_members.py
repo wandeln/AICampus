@@ -325,6 +325,7 @@ async def update_course_name(
             "description": course.description,
             "short_info": course.short_info,
             "teaser_media_id": course.teaser_media_id,
+            "language": course.language,
         },
     }
 
