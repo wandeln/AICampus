@@ -1,4 +1,5 @@
 {
   "_comment": "English overrides for keys whose English text differs from the key (context keys like 'Theorem (satz)').",
+  "_flag": "🇬🇧",
   "Theorem (satz)": "Theorem"
 }

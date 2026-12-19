@@ -100,7 +100,7 @@
     <select id="ui-language-select" onchange="setUiLanguage(this.value)"
             class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
       {% for code, name in ui_languages().items() %}
-      <option value="{{ code }}" {% if code == ui_lang() %}selected{% endif %}>{{ name }}</option>
+      <option value="{{ code }}" {% if code == ui_lang() %}selected{% endif %}>{{ lang_flag(code) }} {{ name }}</option>
       {% endfor %}
     </select>
     <p class="text-xs text-gray-400 mt-3">{{ _("Language of the platform (menus, buttons, notifications). The language of a course's content is set by its lecturers.") }}</p>

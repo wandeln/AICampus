@@ -100,9 +100,11 @@
   {% endif %}
 
   {% from "course/_teaser.html" import course_teaser %}
+  {# Dezente Sprach-Flagge (rechts oben in der Karte) #}
+  {% macro course_flag(code) %}{% if lang_flag(code) %}<span class="text-base leading-none opacity-80" title="{{ ui_languages().get(code, code) }}">{{ lang_flag(code) }}</span>{% endif %}{% endmacro %}
   {# Kurs-Karte („Meine Kurse“ + „Vergangene Kurse“) #}
   {% macro course_card(course) %}
-    <a href="/courses/{{ course.id }}" data-search="{{ [course.name, course.short_info] | join(' ') | lower }}"
+    <a href="/courses/{{ course.id }}" data-lang="{{ course.language }}" data-search="{{ [course.name, course.short_info] | join(' ') | lower }}"
        class="bg-white rounded-xl shadow-md border border-gray-200 hover:shadow-lg hover:border-gray-300 transition-all duration-200 block overflow-hidden">
       <div class="flex flex-col md:flex-row">
 
@@ -130,13 +132,16 @@
             <p class="text-xs text-gray-400 mt-0.5">{{ course.short_info }}</p>
             {% endif %}
           </div>
-        <span class="ml-2 flex-shrink-0 px-2 py-0.5 rounded text-xs font-medium
+        <div class="ml-2 flex shrink-0 items-center gap-2">
+        {{ course_flag(course.language) }}
+        <span class="px-2 py-0.5 rounded text-xs font-medium
           {% if course.role_in_course == 'PROF' %}bg-purple-100 text-purple-700
           {% elif course.role_in_course == 'TUTOR' %}bg-blue-100 text-blue-700
           {% else %}bg-green-100 text-green-700
           {% endif %}">
           {{ course.role_in_course }}
         </span>
+        </div>
       </div>
 
       {% if course.role_in_course == 'STUDENT' and stats_by_course|length > 0 %}
@@ -172,8 +177,18 @@
     <div class="relative grow-[999] basis-48 min-w-[12rem]">
       <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input type="search" id="kurse-search" autocomplete="off" placeholder="{{ _('Search courses …') }}"
-             class="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm shadow-sm outline-none focus:outline-none focus:ring-0 focus:border-gray-400">
+             class="w-full h-10 bg-white border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm shadow-sm outline-none focus:outline-none focus:ring-0 focus:border-gray-400">
     </div>
+    {% set course_langs = (courses + archived_courses + discover_courses) | map(attribute='language') | unique | list %}
+    {% if course_langs | length > 1 %}
+    <select id="kurse-lang" aria-label="{{ _('Course language') }}"
+            class="h-10 bg-white border border-gray-300 rounded-lg px-2 text-sm shadow-sm outline-none focus:outline-none focus:ring-0 focus:border-gray-400">
+      <option value="">{{ _("All languages") }}</option>
+      {% for code, name in ui_languages().items() if code in course_langs %}
+      <option value="{{ code }}">{{ lang_flag(code) }} {{ name }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
     <div class="flex grow gap-1 rounded-lg border border-gray-300 bg-white p-0.5 text-sm" role="tablist">
       {% for key, label, n in [("entdecken", _("Discover"), discover_courses|length), ("meine", _("My courses"), none), ("vergangen", _("Archive"), archived_courses|length)] %}
       <button type="button" data-kurse-filter="{{ key }}" class="flex-1 px-2.5 sm:px-3 py-1.5 rounded-md text-gray-600 hover:bg-gray-100 transition whitespace-nowrap">
@@ -211,7 +226,7 @@
 
   <div data-kurse-view="entdecken" class="hidden grid grid-cols-1 gap-6">
     {% for course in discover_courses %}
-    <a href="/courses/{{ course.id }}/info"
+    <a href="/courses/{{ course.id }}/info" data-lang="{{ course.language }}"
        data-search="{{ [course.name, course.short_info, course.description, course.profs | map(attribute='name') | join(' ')] | join(' ') | lower }}"
        class="bg-white rounded-xl shadow-md border border-gray-200 hover:shadow-lg hover:border-gray-300 transition-all duration-200 block overflow-hidden">
       <div class="flex flex-col md:flex-row">
@@ -226,7 +241,8 @@
             <h2 class="text-lg font-semibold text-gray-800 leading-tight">{{ course.name }}</h2>
             {% if course.short_info %}<p class="text-xs text-gray-400 mt-0.5">{{ course.short_info }}</p>{% endif %}
           </div>
-          <div class="flex flex-wrap justify-end gap-1 shrink-0">
+          <div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+            {{ course_flag(course.language) }}
             {% if course.is_former %}<span class="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700">{{ _("Former member") }}</span>{% endif %}
             {% if course.is_full and not course.is_former %}<span class="px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-600">{{ _("Fully booked") }}</span>{% endif %}
           </div>
@@ -258,6 +274,9 @@
     const views = document.querySelectorAll('[data-kurse-view]');
     const search = document.getElementById('kurse-search');
     const noMatch = document.getElementById('kurse-no-match');
+    const langSel = document.getElementById('kurse-lang');
+    if (langSel) langSel.value = localStorage.getItem('kurse-lang') || '';
+    if (langSel && langSel.selectedIndex < 0) langSel.value = '';
     const KEYS = ['meine', 'vergangen', 'entdecken'];
     let current = new URLSearchParams(location.search).get('kurse');
     if (!KEYS.includes(current)) current = 'meine';
@@ -271,12 +290,13 @@
         if (!active) return;
         v.querySelectorAll('[data-search]').forEach((card) => {
           total++;
-          const hit = terms.every((t) => card.dataset.search.includes(t));
+          const lang = langSel ? langSel.value : '';
+          const hit = terms.every((t) => card.dataset.search.includes(t)) && (!lang || card.dataset.lang === lang);
           card.classList.toggle('hidden', !hit);
           if (hit) shown++;
         });
       });
-      noMatch.classList.toggle('hidden', !(terms.length && total && !shown));
+      noMatch.classList.toggle('hidden', !((terms.length || (langSel && langSel.value)) && total && !shown));
       btns.forEach((b) => {
         const on = b.dataset.kurseFilter === current;
         b.classList.toggle('bg-blue-600', on);
@@ -295,6 +315,7 @@
       document.querySelectorAll('[data-kurse-view="' + current + '"] [data-src]').forEach((x) => { x.src = x.dataset.src; x.removeAttribute('data-src'); });
     }));
     search.addEventListener('input', apply);
+    if (langSel) langSel.addEventListener('change', () => { localStorage.setItem('kurse-lang', langSel.value); apply(); });
     apply();
 
     // Hochscrollen blendet Suche/Filter ein, Runterscrollen aus — aber nur, wenn die Leiste

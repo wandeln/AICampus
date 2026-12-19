@@ -139,6 +139,11 @@ def course_language_of(kind: str, obj_id: int) -> Optional[str]:
     return course_language(cid) if cid else None
 
 
+def flag(lang: str) -> str:
+    """Flag emoji of a language (`_flag` in i18n/<lang>.json), "" if none."""
+    return _load(lang).get("_flag", "") if lang in languages() else ""
+
+
 def english_name(lang: str) -> str:
     """'de' → 'German' (for LLM instructions)."""
     return "English" if lang == DEFAULT_LANG else _load(lang).get("_name_en", lang)
@@ -219,7 +224,7 @@ def remember_user_lang(user_id: int, lang: str) -> None:
 def install_jinja(env) -> None:
     """Template helpers: {{ _("Save") }}, ui_lang(), ui_languages()."""
     env.globals.update(_=tr, _c=tc, ui_lang=get_lang, course_lang=course_lang,
-                       ui_languages=languages, i18n_version=version)
+                       ui_languages=languages, lang_flag=flag, i18n_version=version)
 
 
 def js_dict(lang: str) -> dict:

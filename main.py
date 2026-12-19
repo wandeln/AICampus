@@ -11,6 +11,8 @@ oder:
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, Optional, Sequence
+import mimetypes
+mimetypes.add_type("font/woff2", ".woff2")  # python-slim kennt .woff2 nicht (Flaggen-Font, main.css)
 import logging
 import os
 import re
@@ -684,6 +686,7 @@ def _get_user_courses(user: User, session: Session, include_archived: bool = Fal
                 "id": course.id,
                 "name": course.name,
                 "short_info": course.short_info,
+                "language": course.language,
                 "role_in_course": m.role_in_course.value,
                 "teaser_media_id": course.teaser_media_id,
                 "archived": archived,
@@ -714,6 +717,7 @@ def _discover_courses(user: User, session: Session) -> list[dict[str, Any]]:
             "id": c.id,
             "name": c.name,
             "short_info": c.short_info,
+            "language": c.language,
             "description": (c.description or "")[:500],
             "teaser_media_id": c.teaser_media_id,
             "profs": _course_profs(session, c.id),

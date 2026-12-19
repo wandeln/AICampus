@@ -59,7 +59,7 @@
             <select id="settings-language"
                     class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
               {% for code, name in ui_languages().items() %}
-              <option value="{{ code }}" {% if code == course.language %}selected{% endif %}>{{ name }}</option>
+              <option value="{{ code }}" {% if code == course.language %}selected{% endif %}>{{ lang_flag(code) }} {{ name }}</option>
               {% endfor %}
             </select>
             <p class="text-xs text-gray-400 mt-1">{{ _("Language of the course content: labels in script and slides (e.g. \"Figure\"/\"Abbildung\") and of AI answers (hints, feedback, generated content).") }}</p>

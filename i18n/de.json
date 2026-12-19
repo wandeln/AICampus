@@ -1,6 +1,7 @@
 {
   "_name": "Deutsch",
   "_name_en": "German",
+  "_flag": "🇩🇪",
   "Language": "Sprache",
   "Language of the platform (menus, buttons, notifications). The language of a course's content is set by its lecturers.": "Sprache der Plattform (Menüs, Buttons, Benachrichtigungen). Die Sprache der Kursinhalte legen die Lehrenden des Kurses fest.",
   "Unsupported language.": "Diese Sprache wird nicht unterstützt.",
@@ -3827,5 +3828,6 @@
   "Unknown reference key — there is no such reference in the course": "Quellen-Schlüssel unbekannt — es existiert keine solche Quelle im Kurs",
   "Unknown task — does not exist (anymore) or is not released": "Aufgabe unbekannt — existiert nicht (mehr) oder ist nicht freigeschaltet",
   "Video — play in the browser": "Video — im Browser abspielen",
-  "Warning": "Warnung"
+  "Warning": "Warnung",
+  "All languages": "Alle Sprachen"
 }
