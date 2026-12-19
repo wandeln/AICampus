@@ -27,6 +27,7 @@ from compute_agent.image_spec import (
     validate as _df_validate,
 )
 from database.models import ImageSpec, Task
+from services.i18n import tr
 
 
 class ImageSpecError(Exception):
@@ -216,8 +217,7 @@ def save_spec(session: Session, scope: str, name: str, dockerfile: str,
     dockerfile = str(dockerfile or "").strip()
     if not _name_ok(name):
         raise ImageSpecError(
-            f"Name {name!r} ungültig (erlaubt: a-z, 0-9, -, _; "
-            "beginnt mit Buchstabe/Zahl)")
+            tr("Name '{name}' invalid (allowed: a-z, 0-9, -, _; starts with a letter/digit)", name=name))
     try:
         _df_validate(dockerfile)
     except _AgentImageSpecError as e:
@@ -247,7 +247,7 @@ def delete_spec(session: Session, spec_id: int) -> None:
     ).all():
         if row.scope == "global" or row.scope == str(task.course_id):
             raise ImageSpecError(
-                f"Spec {row.name!r} wird von Aufgabe {task.title!r} verwendet")
+                tr("Spec '{name}' is used by task '{task}'", name=row.name, task=task.title))
     session.delete(row)
     session.commit()
 
@@ -284,7 +284,7 @@ def resolve_task_image(session: Session, task: Task) -> Optional[dict]:
     try:
         _df_validate(row.dockerfile)
     except _AgentImageSpecError as e:
-        raise ImageSpecError(f"Image-Spec {row.name!r} ungültig: {e}") from e
+        raise ImageSpecError(tr("Image spec '{name}' invalid: {error}", name=row.name, error=e)) from e
     return {
         "image": _df_image_tags(row.name, row.dockerfile)[0],
         "spec_name": row.name,

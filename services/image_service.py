@@ -21,6 +21,7 @@ from openai import (
     BadRequestError,
 )
 
+from services.i18n import tr
 from services.llm_service import record_llm_debug_entry
 
 logger = logging.getLogger("aicampus.image_service")
@@ -93,7 +94,7 @@ async def generate_image(
     api_key = cfg.get("api_key_image") or "sk-default"
     model = cfg.get("model_image")
     if not api_url or not model:
-        return {"success": False, "error": "Image-Endpoint ist nicht konfiguriert (Admin → LLM-Einstellungen)."}
+        return {"success": False, "error": tr("Image endpoint is not configured (Admin → LLM settings).")}
     if size not in ALLOWED_IMAGE_SIZES:
         size = DEFAULT_IMAGE_SIZE
 
@@ -119,17 +120,17 @@ async def generate_image(
                 r.raise_for_status()
                 png_bytes = r.content
         if png_bytes is None:
-            error = "Der Endpoint lieferte keine Bilddaten."
+            error = tr("The endpoint returned no image data.")
     except APIConnectionError as e:
-        error = f"Keine Verbindung zum Image-Endpoint: {e}"
+        error = tr("No connection to the image endpoint: {error}", error=str(e))
     except APITimeoutError:
-        error = "Zeitüberschreitung bei der Bildgenerierung (>180 s)."
+        error = tr("Timeout during image generation (>180 s).")
     except AuthenticationError as e:
-        error = f"Authentifizierung fehlgeschlagen: {e}"
+        error = tr("Authentication failed: {error}", error=str(e))
     except BadRequestError as e:
-        error = f"Bildanfrage abgelehnt (u.U. falsches Modell oder Größe): {e}"
+        error = tr("Image request rejected (possibly wrong model or size): {error}", error=str(e))
     except Exception as e:  # noqa: BLE001 — Fehlermeldung an die UI, kein Crash
-        error = f"Fehler bei der Bildgenerierung: {e}"
+        error = tr("Error during image generation: {error}", error=str(e))
     finally:
         await client.close()
 
@@ -148,7 +149,7 @@ async def generate_image(
         attempts=1,
     )
     if not success:
-        return {"success": False, "error": error or "Unbekannter Fehler."}
+        return {"success": False, "error": error or tr("Unknown error.")}
     return {
         "success": True,
         "data": {
@@ -177,7 +178,7 @@ async def edit_image(
     api_key = cfg.get("api_key_image") or "sk-default"
     model = cfg.get("model_image")
     if not api_url or not model:
-        return {"success": False, "error": "Image-Endpoint ist nicht konfiguriert (Admin → LLM-Einstellungen)."}
+        return {"success": False, "error": tr("Image endpoint is not configured (Admin → LLM settings).")}
     if size not in ALLOWED_IMAGE_SIZES:
         size = DEFAULT_IMAGE_SIZE
     base_bytes, base_mime = base_image
@@ -210,17 +211,17 @@ async def edit_image(
                 r.raise_for_status()
                 png_bytes = r.content
         if png_bytes is None:
-            error = "Der Endpoint lieferte keine Bilddaten."
+            error = tr("The endpoint returned no image data.")
     except APIConnectionError as e:
-        error = f"Keine Verbindung zum Image-Endpoint: {e}"
+        error = tr("No connection to the image endpoint: {error}", error=str(e))
     except APITimeoutError:
-        error = "Zeitüberschreitung bei der Bildbearbeitung (>180 s)."
+        error = tr("Timeout during image editing (>180 s).")
     except AuthenticationError as e:
-        error = f"Authentifizierung fehlgeschlagen: {e}"
+        error = tr("Authentication failed: {error}", error=str(e))
     except BadRequestError as e:
-        error = f"Bildbearbeitung abgelehnt (u.U. falsches Modell, Größe oder Ausgangsbild): {e}"
+        error = tr("Image edit rejected (possibly wrong model, size or source image): {error}", error=str(e))
     except Exception as e:  # noqa: BLE001 — Fehlermeldung an die UI, kein Crash
-        error = f"Fehler bei der Bildbearbeitung: {e}"
+        error = tr("Error during image editing: {error}", error=str(e))
     finally:
         await client.close()
 
@@ -239,7 +240,7 @@ async def edit_image(
         attempts=1,
     )
     if not success:
-        return {"success": False, "error": error or "Unbekannter Fehler."}
+        return {"success": False, "error": error or tr("Unknown error.")}
     return {
         "success": True,
         "data": {

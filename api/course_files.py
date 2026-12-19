@@ -33,6 +33,7 @@ from database.models import Course, CourseFile, CourseFileDownload, CourseRole, 
 from services import course_files_service as cfs
 from services import notifications
 from services.auth_service import require_course_access
+from services.i18n import tr
 
 router = APIRouter(prefix="/api", tags=["Zusatzmaterialien"])
 
@@ -43,7 +44,7 @@ _EDIT = require_course_access(CourseRole.PROF, CourseRole.TUTOR)
 def _node(session: Session, course_id: int, file_id: int) -> CourseFile:
     f = session.get(CourseFile, file_id)
     if not f or f.course_id != course_id:
-        raise HTTPException(404, "Eintrag nicht gefunden.")
+        raise HTTPException(404, tr("Entry not found."))
     return f
 
 
@@ -53,7 +54,7 @@ def _folder_id(session: Session, course_id: int, parent_id: Optional[int]) -> Op
         return None
     f = _node(session, course_id, parent_id)
     if not f.is_folder:
-        raise HTTPException(400, "Ziel ist kein Ordner.")
+        raise HTTPException(400, tr("Target is not a folder."))
     return f.id
 
 
@@ -80,7 +81,7 @@ async def create_folder(
     body = await request.json()
     name = cfs.clean_name(body.get("name"))
     if not name:
-        raise HTTPException(400, "Bitte einen Namen angeben.")
+        raise HTTPException(400, tr("Please enter a name."))
     parent_id = _folder_id(session, course_id, body.get("parent_id"))
     folder = CourseFile(
         course_id=course_id, parent_id=parent_id, is_folder=True, mime="",
@@ -108,7 +109,7 @@ async def upload_file(
     parts = [p for p in parts if p]
     name = parts[-1] if parts else cfs.clean_name(file.filename)
     if not name:
-        raise HTTPException(400, "Ungültiger Dateiname.")
+        raise HTTPException(400, tr("Invalid file name."))
 
     # Erst auf Disk streamen (Größenlimit), dann DB-Zeile anlegen
     d = cfs.course_dir(course_id)
@@ -121,7 +122,7 @@ async def upload_file(
                 size += len(chunk)
                 if size > UPLOAD_MAX_FILE_BYTES:
                     raise HTTPException(
-                        413, f"„{name}“ ist zu groß (max. {UPLOAD_MAX_FILE_BYTES // (1024 * 1024)} MB).")
+                        413, tr("“{name}” is too large (max. {mb} MB).", name=name, mb=UPLOAD_MAX_FILE_BYTES // (1024 * 1024)))
                 out.write(chunk)
 
         pid = _folder_id(session, course_id, parent_id)
@@ -155,7 +156,7 @@ async def rename_file(
     f = _node(session, course_id, file_id)
     name = cfs.clean_name((await request.json()).get("name"))
     if not name:
-        raise HTTPException(400, "Bitte einen Namen angeben.")
+        raise HTTPException(400, tr("Please enter a name."))
     if name != f.name:
         f.name = cfs.unique_name(session, course_id, f.parent_id, name)
         if not f.is_folder:
@@ -183,10 +184,10 @@ async def arrange_files(
     nodes = cfs.all_nodes(session, course_id)
     by_id = {n.id: n for n in nodes}
     if any(i not in by_id for i in ids):
-        raise HTTPException(404, "Eintrag nicht gefunden.")
+        raise HTTPException(404, tr("Entry not found."))
     for i in ids:
         if parent_id is not None and by_id[i].is_folder and parent_id in cfs.subtree_ids(nodes, i):
-            raise HTTPException(400, "Ein Ordner kann nicht in sich selbst verschoben werden.")
+            raise HTTPException(400, tr("A folder cannot be moved into itself."))
     for pos, i in enumerate(ids, start=1):
         n = by_id[i]
         n.parent_id, n.sort_order = parent_id, pos
@@ -220,7 +221,7 @@ async def download_zip(
     if folder_id is not None:
         name = _node(session, course_id, _folder_id(session, course_id, folder_id)).name
     else:
-        name = f"Dateien {session.get(Course, course_id).name}"
+        name = tr("Files {course}", course=session.get(Course, course_id).name)
     nodes = cfs.all_nodes(session, course_id)
     d = cfs.course_dir(course_id)
     d.mkdir(parents=True, exist_ok=True)
@@ -234,7 +235,7 @@ async def download_zip(
     for f in files:
         _track_download(session, uc[0], f)
     return FileResponse(
-        tmp, media_type="application/zip", filename=f"{cfs.clean_name(name) or 'Dateien'}.zip",
+        tmp, media_type="application/zip", filename=f"{cfs.clean_name(name) or tr('Files')}.zip",
         background=BackgroundTask(Path(tmp).unlink, missing_ok=True),
     )
 
@@ -251,7 +252,7 @@ async def download_file(
     f = _node(session, course_id, file_id)
     p = cfs.blob_path(f)
     if f.is_folder or not p.is_file():
-        raise HTTPException(404, "Datei nicht gefunden.")
+        raise HTTPException(404, tr("File not found."))
     _track_download(session, uc[0], f)
     return FileResponse(
         p, media_type=f.mime or "application/octet-stream", filename=f.name,

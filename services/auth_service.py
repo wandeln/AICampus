@@ -22,6 +22,7 @@ from config import (
 )
 from database.base import get_session
 from database.models import Course, User, GlobalUserRole, CourseRole, UserCourse
+from services.i18n import tr
 import hashlib
 import secrets
 import logging
@@ -326,23 +327,23 @@ async def get_current_user(
     if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Nicht authentifiziert. Bitte einloggen.",
+            detail=tr("Not authenticated. Please log in."),
         )
     
     payload = decode_access_token(token)
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Ungültiges oder abgelaufenes Token.",
+            detail=tr("Invalid or expired token."),
         )
     
     user_id: int = payload.get("sub")
     if not user_id:
-        raise HTTPException(status_code=401, detail="Ungültiges Token.")
+        raise HTTPException(status_code=401, detail=tr("Invalid token."))
     
     user = session.get(User, user_id)
     if not user:
-        raise HTTPException(status_code=401, detail="User nicht gefunden.")
+        raise HTTPException(status_code=401, detail=tr("User not found."))
     
     set_current_user_id(user.id)
     return user
@@ -384,26 +385,26 @@ def require_global_admin(*, allow_staff: bool = False):
         if not token:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Nicht authentifiziert.",
+                detail=tr("Not authenticated."),
             )
         
         payload = decode_access_token(token)
         if not payload:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Ungültiges oder abgelaufenes Token.",
+                detail=tr("Invalid or expired token."),
             )
         
         user_id: int = payload.get("sub")
         user = session.get(User, user_id)
         if not user:
-            raise HTTPException(status_code=401, detail="User nicht gefunden.")
+            raise HTTPException(status_code=401, detail=tr("User not found."))
         
         if not (user.role == GlobalUserRole.ADMIN or (allow_staff and can_create_courses(user))):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Zugriff verweigert. Nur Administratoren." if not allow_staff
-                else "Zugriff verweigert. Nur Lehrende (Staff) und Administratoren.",
+                detail=tr("Access denied. Administrators only.") if not allow_staff
+                else tr("Access denied. Lecturers (staff) and administrators only."),
             )
         
         set_current_user_id(user.id)
@@ -441,7 +442,7 @@ def require_course_access(*allowed_roles: CourseRole):
         if course_id is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Keine course_id im Pfad gefunden.",
+                detail=tr("No course_id found in the path."),
             )
         course_id = int(course_id)
 
@@ -451,7 +452,7 @@ def require_course_access(*allowed_roles: CourseRole):
         if session.get(Course, course_id) is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Kurs nicht gefunden (vermutlich gelöscht). Bitte Seite neu laden.",
+                detail=tr("Course not found (probably deleted). Please reload the page."),
             )
 
         # Global-Admin hat überall Zugriff
@@ -469,13 +470,13 @@ def require_course_access(*allowed_roles: CourseRole):
         if not membership:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Du bist kein Mitglied dieses Kurses.",
+                detail=tr("You are not a member of this course."),
             )
         
         if membership.role_in_course not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Zugriff verweigert. Deine Rolle im Kurs: {membership.role_in_course.value}",
+                detail=tr("Access denied. Your role in the course: {role}", role=membership.role_in_course.value),
             )
         
         return user, course_id

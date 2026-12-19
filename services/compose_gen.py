@@ -66,6 +66,7 @@ from pathlib import Path
 from typing import Optional
 
 from database.models import Submission, Task
+from services.i18n import tr
 from services.workspace_service import (
     effective_file_access,
     file_disk_path,
@@ -180,19 +181,19 @@ def _image_spec_for_task(task: Task) -> dict:
     from compute_agent.image_spec import validate
     if not task.workspace_image:
         raise ValueError(
-            "Download-Paket nicht möglich: Aufgabe hat kein Image (Image-Spec).")
+            tr("Download package not possible: the task has no image (image spec)."))
     with Session(engine) as s:
         row = resolve_spec(s, task.course_id, task.workspace_image)
     if row is None:
         raise ValueError(
-            f"Download-Paket nicht möglich: Image-Spec „{task.workspace_image}“ "
-            "existiert nicht (mehr).")
+            tr("Download package not possible: image spec \"{name}\" "
+               "does not exist (anymore).", name=task.workspace_image))
     try:
         validate(row.dockerfile)
     except Exception as e:  # noqa: BLE001 — ungültige Dockerfile
         raise ValueError(
-            f"Download-Paket nicht möglich: Image-Spec „{task.workspace_image}“ "
-            f"ist ungültig: {e}")
+            tr("Download package not possible: image spec \"{name}\" "
+               "is invalid: {error}", name=task.workspace_image, error=e))
     return {"name": row.name, "dockerfile": row.dockerfile}
 
 
@@ -202,7 +203,7 @@ def _image_build_files(task: Task, img_spec: dict) -> tuple[str, dict[str, bytes
     """(Dockerfile, {filename: bytes}) für images/ — lokal lauffähig.
     Die Spec-Dockerfile 1:1 ins Paket (Compose baut daraus)."""
     if img_spec is None:
-        raise ValueError("Download-Paket nicht möglich: Aufgabe hat kein Image.")
+        raise ValueError(tr("Download package not possible: the task has no image."))
     return img_spec["dockerfile"], {}
 
 
@@ -471,7 +472,7 @@ def build_package(task: Task, kind: str,
     if kind not in ("student", "tutor"):
         raise ValueError("kind muss 'student' oder 'tutor' sein")
     if task.task_type.value != "workspace":
-        raise ValueError("Keine Workspace-Aufgabe.")
+        raise ValueError(tr("Not a workspace task."))
 
     live = submission is None and snapshot_tar is not None
     cache_key = (kind, task.id, submission.id if submission else 0)
@@ -542,9 +543,9 @@ def build_package(task: Task, kind: str,
                     EOFError, zlib.error):
                 # z. B. alte, still abgeschnittene Snapshots — klarer
                 # Fehler statt 500 (Endpunkt wandelt ValueError in 400 um).
-                raise ValueError(
-                    "Paket nicht möglich: Der Snapshot der Einreichung ist "
-                    "beschädigt oder unvollständig.")
+                raise ValueError(tr(
+                    "Package not possible: the submission snapshot is "
+                    "corrupted or incomplete."))
             # 🔒-Bind-Mount-Inhalte (z. B. Datasets aus .init.sh) stecken
             # in älteren Snapshots (tar liest durch die Mounts) → wie im
             # Live-Zweig entfernen, damit nicht das ganze Dataset mit

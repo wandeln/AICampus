@@ -40,6 +40,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Optional
 
+from services.i18n import N_, tr
+
 # "default" (Standard): Titel oben, übriger Inhalt vertikal zentriert;
 # "topleft": Inhalt direkt unter dem Titel (Folien mit viel Text).
 LAYOUTS = ("center", "topleft", "default")
@@ -62,13 +64,13 @@ ASPECT_RATIOS: dict[str, float] = {
     "golden": (1 + math.sqrt(5)) / 2,
 }
 ASPECT_LABELS: dict[str, str] = {
-    "4:3": "4:3 (klassisch)",
+    "4:3": N_("4:3 (classic)"),
     "3:2": "3:2",
-    "sqrt2": "√2:1 (DIN A)",
+    "sqrt2": N_("√2:1 (DIN A)"),
     "5:3": "5:3",
-    "16:9": "16:9 (Widescreen)",
+    "16:9": N_("16:9 (widescreen)"),
     "2:1": "2:1",
-    "golden": "Goldener Schnitt",
+    "golden": N_("Golden ratio"),
 }
 DEFAULT_ASPECT = "16:9"
 BOARD_THEMES = ("whiteboard", "chalkboard")
@@ -219,34 +221,33 @@ def _parse_block(block: str, index: int) -> Slide:
             break
         key, value = m.group(1), m.group(2).strip()
         if key in seen:
-            raise SlideError(f"Folie {index}: Richtlinie '{key}' ist doppelt angegeben.")
+            raise SlideError(tr("Slide {index}: directive '{key}' is specified twice.", index=index, key=key))
         seen.add(key)
 
         if key == "layout":
             if value not in LAYOUTS:
                 raise SlideError(
-                    f"Folie {index}: Unbekanntes Layout '{value}' (erlaubt: {', '.join(LAYOUTS)})."
+                    tr("Slide {index}: unknown layout '{value}' (allowed: {allowed}).", index=index, value=value, allowed=", ".join(LAYOUTS))
                 )
             slide.layout = value
         elif key == "transition":
             if value not in TRANSITIONS:
                 raise SlideError(
-                    f"Folie {index}: Unbekannte Transition '{value}' (erlaubt: {', '.join(TRANSITIONS)})."
+                    tr("Slide {index}: unknown transition '{value}' (allowed: {allowed}).", index=index, value=value, allowed=", ".join(TRANSITIONS))
                 )
             slide.transition = value
         elif key == "class":
             if not _CLASS.match(value):
                 raise SlideError(
-                    f"Folie {index}: Ungültige Klassen-Angabe '{value}' "
-                    "(nur Buchstaben, Ziffern, '-' und '_' erlaubt)."
+                    tr("Slide {index}: invalid class '{value}' (only letters, digits, '-' and '_' allowed).",
+                       index=index, value=value)
                 )
             slide.css_class = value
         elif key == "background":
             if not _BG_IMAGE.match(value):
                 raise SlideError(
-                    f"Folie {index}: Ungültige Hintergrund-Angabe '{value}' "
-                    "(erwartet: „![Titel](/media/…/datei.png)“ oder „![Titel](/media/…/datei.html)“; "
-                    "bei .html-Applets optional angehängt: {zoom=2})."
+                    tr("Slide {index}: invalid background '{value}' (expected: “![Title](/media/…/file.png)” or “![Title](/media/…/file.html)”; for .html applets optionally appended: {zoom}).",  # noqa: E501
+                       index=index, value=value, zoom="{zoom=2}")
                 )
             slide.background = value
         else:  # notes
@@ -371,10 +372,10 @@ def _validate_single_slide(block: str, edit_no: int, op: str) -> str:
     nicht leer, ohne Folientrenner (fence-aware), strikt parsbar."""
     b = (block or "").strip()
     if not b:
-        raise SlideError(f"Edit {edit_no} („{op}“): Folieninhalt ist leer.")
+        raise SlideError(tr("Edit {n} (“{op}”): slide content is empty.", n=edit_no, op=op))
     if len(_split_slides(b)) != 1:
         raise SlideError(
-            f"Edit {edit_no} („{op}“): Folieninhalt darf keinen Folientrenner („---“) enthalten."
+            tr("Edit {n} (“{op}”): slide content must not contain a slide separator (“---”).", n=edit_no, op=op)
         )
     parse_slides(b)
     return b
@@ -406,16 +407,16 @@ def _resolve_span(content: str, old: str, edit_no: int) -> tuple[int, int]:
     whitespace-insensitive Suche (Zeilenumbrüche/mehrere Leerzeichen
     normalisiert)."""
     if not (old or "").strip():
-        raise SlideError(f"Edit {edit_no} („replace_span“): „old“ ist leer.")
+        raise SlideError(tr("Edit {n} (“replace_span”): “old” is empty.", n=edit_no))
     old_blocks = _split_slides(old)
     if len(old_blocks) > 1 or any(len(_split_vertical(b)) > 1 for b in old_blocks):
         raise SlideError(
-            f"Edit {edit_no} („replace_span“): „old“ darf keinen Trenner („---“/„--“) enthalten."
+            tr("Edit {n} (“replace_span”): “old” must not contain a separator (“---”/“--”).", n=edit_no)
         )
     idx = content.find(old)
     if idx >= 0:
         if content.find(old, idx + 1) >= 0:
-            raise SlideError(f"Edit {edit_no}: Snippet „{old[:60]}…“ ist mehrdeutig (mehrere Treffer).")
+            raise SlideError(tr("Edit {n}: snippet “{snippet}…” is ambiguous (multiple matches).", n=edit_no, snippet=old[:60]))
         return idx, idx + len(old)
     n_content, pos = _normalize_ws(content)
     n_old, _ = _normalize_ws(old)
@@ -429,7 +430,7 @@ def _resolve_span(content: str, old: str, edit_no: int) -> tuple[int, int]:
                     end += 1
             return start, end
     raise SlideError(
-        f"Edit {edit_no}: Snippet „{old[:60]}…“ wurde im aktuellen Inhalt nicht (eindeutig) gefunden."
+        tr("Edit {n}: snippet “{snippet}…” was not found (unambiguously) in the current content.", n=edit_no, snippet=old[:60])
     )
 
 
@@ -437,14 +438,14 @@ def _slide_number(raw: object, edit_no: int, op: str) -> int:
     """Foliennummer aus einem Edit („slide“) — int, ganzwertiges float oder
     Ziffern-String; alle anderen Werte → SlideError."""
     if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
-        raise SlideError(f"Edit {edit_no} („{op}“): „slide“ muss eine Zahl sein.")
+        raise SlideError(tr("Edit {n} (“{op}”): “slide” must be a number.", n=edit_no, op=op))
     if isinstance(raw, str):
         raw = raw.strip()
         if not raw.lstrip("-").isdigit():
-            raise SlideError(f"Edit {edit_no} („{op}“): „slide“ muss eine Zahl sein.")
+            raise SlideError(tr("Edit {n} (“{op}”): “slide” must be a number.", n=edit_no, op=op))
         return int(raw)
     if isinstance(raw, float) and not raw.is_integer():
-        raise SlideError(f"Edit {edit_no} („{op}“): „slide“ muss eine ganze Zahl sein.")
+        raise SlideError(tr("Edit {n} (“{op}”): “slide” must be an integer.", n=edit_no, op=op))
     return int(raw)
 
 
@@ -470,9 +471,9 @@ def apply_slide_edits(content: str, edits: object) -> str:
     „old“ nicht eindeutig) — dann wird nichts angewendet.
     """
     if not isinstance(edits, list) or not edits:
-        raise SlideError("„content_edits“ ist keine (nicht-leere) Liste von Edit-Objekten.")
+        raise SlideError(tr("“content_edits” is not a (non-empty) list of edit objects."))
     if not content or not content.strip():
-        raise SlideError("Es existiert kein Inhalt, auf den die Edits angewendet werden könnten.")
+        raise SlideError(tr("There is no content the edits could be applied to."))
 
     blocks = [b.strip() for b in _split_slides(content)]
     n = len(blocks)
@@ -486,34 +487,34 @@ def apply_slide_edits(content: str, edits: object) -> str:
     for i, edit in enumerate(edits):
         edit_no = i + 1
         if not isinstance(edit, dict):
-            raise SlideError(f"Edit {edit_no} ist kein Objekt.")
+            raise SlideError(tr("Edit {n} is not an object.", n=edit_no))
         op = str(edit.get("op") or "").strip()
         if op in ("replace_slide", "insert_slide_after", "delete_slide"):
             slide_no = _slide_number(edit.get("slide"), edit_no, op)
             if op == "insert_slide_after":
                 if not 0 <= slide_no <= n:
                     raise SlideError(
-                        f"Edit {edit_no} („insert_slide_after“): Foliennummer {slide_no} "
-                        f"außerhalb des Bereichs (0 bis {n} erlaubt)."
+                        tr("Edit {n} (“{op}”): slide number {slide} out of range ({lo} to {hi} allowed).",
+                           n=edit_no, op=op, slide=slide_no, lo=0, hi=n)
                     )
             elif not 1 <= slide_no <= n:
                 raise SlideError(
-                    f"Edit {edit_no} („{op}“): Foliennummer {slide_no} "
-                    f"außerhalb des Bereichs (1 bis {n} erlaubt)."
+                    tr("Edit {n} (“{op}”): slide number {slide} out of range ({lo} to {hi} allowed).",
+                       n=edit_no, op=op, slide=slide_no, lo=1, hi=n)
                 )
             if op == "replace_slide":
                 if slide_no in touched:
                     raise SlideError(
-                        f"Edit {edit_no}: Folie {slide_no} wird bereits von einem anderen "
-                        f"Edit („{touched[slide_no]}“) bearbeitet."
+                        tr("Edit {n}: slide {slide} is already modified by another edit (“{other}”).",
+                           n=edit_no, slide=slide_no, other=touched[slide_no])
                     )
                 touched[slide_no] = op
                 replaced[slide_no] = _validate_single_slide(str(edit.get("content") or ""), edit_no, op)
             elif op == "delete_slide":
                 if slide_no in touched:
                     raise SlideError(
-                        f"Edit {edit_no}: Folie {slide_no} wird bereits von einem anderen "
-                        f"Edit („{touched[slide_no]}“) bearbeitet."
+                        tr("Edit {n}: slide {slide} is already modified by another edit (“{other}”).",
+                           n=edit_no, slide=slide_no, other=touched[slide_no])
                     )
                 touched[slide_no] = op
                 deleted.add(slide_no)
@@ -524,7 +525,7 @@ def apply_slide_edits(content: str, edits: object) -> str:
         elif op == "replace_span":
             span_edits.append((edit_no, str(edit.get("old") or ""), str(edit.get("new") or "")))
         else:
-            raise SlideError(f"Edit {edit_no}: unbekanntes „op“ {op!r}.")
+            raise SlideError(tr("Edit {n}: unknown “op” {op}.", n=edit_no, op=repr(op)))
 
     # Folien-Ops in einem Pass auf die Original-Blöcke (Einfüge-Reihenfolge
     # der Edits erhalten); dann Snippet-Ops sequenziell auf den zusammen-
@@ -568,7 +569,7 @@ def _clamp_font_scale(value) -> float:
     try:
         fs = float(value)
     except (TypeError, ValueError):
-        raise SlideError("'font_scale' muss eine Zahl sein.")
+        raise SlideError(tr("'{field}' must be a number.", field="font_scale"))
     return min(FONT_SCALE_MAX, max(FONT_SCALE_MIN, fs))
 
 
@@ -585,7 +586,7 @@ def _clamp_padding_scale(value) -> float:
     try:
         ps = float(value)
     except (TypeError, ValueError):
-        raise SlideError("'padding_scale' muss eine Zahl sein.")
+        raise SlideError(tr("'{field}' must be a number.", field="padding_scale"))
     return min(PADDING_SCALE_MAX, max(PADDING_SCALE_MIN, ps))
 
 
@@ -602,7 +603,7 @@ def _clamp_footer_scale(value) -> float:
     try:
         fs = float(value)
     except (TypeError, ValueError):
-        raise SlideError("'footer_scale' muss eine Zahl sein.")
+        raise SlideError(tr("'{field}' must be a number.", field="footer_scale"))
     return min(FOOTER_SCALE_MAX, max(FOOTER_SCALE_MIN, fs))
 
 
@@ -619,7 +620,7 @@ def _clamp_logo_scale(value) -> float:
     try:
         ls = float(value)
     except (TypeError, ValueError):
-        raise SlideError("'logo_scale' muss eine Zahl sein.")
+        raise SlideError(tr("'{field}' must be a number.", field="logo_scale"))
     return min(LOGO_SCALE_MAX, max(LOGO_SCALE_MIN, ls))
 
 
@@ -659,7 +660,7 @@ def resolve_theme(raw: Optional[dict]) -> dict:
 def validate_theme(raw) -> dict:
     """Validiert ein Theme streng (PUT) und liefert die normalisierte Form."""
     if not isinstance(raw, dict):
-        raise SlideError("Das Theme muss ein JSON-Objekt sein.")
+        raise SlideError(tr("The theme must be a JSON object."))
 
     theme: dict = {
         "template": "light",
@@ -678,18 +679,18 @@ def validate_theme(raw) -> dict:
     if "template" in raw and raw["template"] is not None:
         t = str(raw["template"])
         if t not in THEME_TEMPLATES:
-            raise SlideError(f"Unbekanntes Template '{t}' (erlaubt: {', '.join(THEME_TEMPLATES)}).")
+            raise SlideError(tr("Unknown template '{value}' (allowed: {allowed}).", value=t, allowed=", ".join(THEME_TEMPLATES)))
         theme["template"] = t
 
     if "colors" in raw and raw["colors"] is not None:
         colors = raw["colors"]
         if not isinstance(colors, dict):
-            raise SlideError("'colors' muss ein Objekt sein.")
+            raise SlideError(tr("'colors' must be an object."))
         for key, value in colors.items():
             if key not in COLOR_KEYS:
-                raise SlideError(f"Unbekannte Farbe '{key}' (erlaubt: {', '.join(COLOR_KEYS)}).")
+                raise SlideError(tr("Unknown color '{value}' (allowed: {allowed}).", value=key, allowed=", ".join(COLOR_KEYS)))
             if not isinstance(value, str) or not _HEX.match(value):
-                raise SlideError(f"Farbe '{key}' muss im Hex-Format #rrggbb sein.")
+                raise SlideError(tr("Color '{value}' must be in hex format #rrggbb.", value=key))
             theme["colors"][key] = value.lower()
 
     if "font_scale" in raw and raw["font_scale"] is not None:
@@ -711,13 +712,13 @@ def validate_theme(raw) -> dict:
         elif isinstance(value, int) and value > 0:
             theme["logo_media_id"] = value
         else:
-            raise SlideError("'logo_media_id' muss eine Zahl oder null sein.")
+            raise SlideError(tr("'logo_media_id' must be a number or null."))
 
     if "logo_position" in raw and raw["logo_position"] is not None:
         pos = str(raw["logo_position"])
         if pos not in LOGO_POSITIONS:
             raise SlideError(
-                f"Unbekannte Logo-Position '{pos}' (erlaubt: {', '.join(LOGO_POSITIONS)})."
+                tr("Unknown logo position '{value}' (allowed: {allowed}).", value=pos, allowed=", ".join(LOGO_POSITIONS))
             )
         theme["logo_position"] = pos
 
@@ -728,14 +729,14 @@ def validate_theme(raw) -> dict:
         a = str(raw["aspect_ratio"])
         if a not in ASPECT_RATIOS:
             raise SlideError(
-                f"Unbekanntes Seitenverhältnis '{a}' (erlaubt: {', '.join(ASPECT_RATIOS)})."
+                tr("Unknown aspect ratio '{value}' (allowed: {allowed}).", value=a, allowed=", ".join(ASPECT_RATIOS))
             )
         theme["aspect_ratio"] = a
 
     if "board" in raw and raw["board"] is not None:
         b = str(raw["board"])
         if b not in BOARD_THEMES:
-            raise SlideError(f"Unbekannte Tafel '{b}' (erlaubt: {', '.join(BOARD_THEMES)}).")
+            raise SlideError(tr("Unknown board '{value}' (allowed: {allowed}).", value=b, allowed=", ".join(BOARD_THEMES)))
         theme["board"] = b
 
     return theme

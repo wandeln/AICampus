@@ -41,6 +41,7 @@ from config import (
     WORKSPACE_DIR,
 )
 from database.base import engine
+from services.i18n import tr
 from database.models import (
     Course,
     Task,
@@ -59,6 +60,10 @@ from services.compute_client import (
 
 MAX_LOG_CHARS = 1_000_000       # stdout/stderr-Truncation (WorkspaceRun)
 logger = logging.getLogger(__name__)
+
+
+class AlreadyExistsError(ValueError):
+    """Ziel (Datei/Ordner) existiert bereits → API antwortet 409."""
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -151,32 +156,32 @@ def apply_workspace_env_fields(task: Task, body: dict) -> None:
         try:
             t = int(body["workspace_timeout"])
         except (TypeError, ValueError):
-            raise HTTPException(400, "workspace_timeout muss eine Zahl sein.")
+            raise HTTPException(400, tr("workspace_timeout must be a number."))
         if not (1 <= t <= 7200):
-            raise HTTPException(400, "workspace_timeout muss zwischen 1 und 7200 liegen.")
+            raise HTTPException(400, tr("workspace_timeout must be between 1 and 7200."))
         task.workspace_timeout = t
     if "workspace_cpu" in body and body["workspace_cpu"] is not None:
         try:
             c = float(body["workspace_cpu"])
         except (TypeError, ValueError):
-            raise HTTPException(400, "workspace_cpu muss eine Zahl sein.")
+            raise HTTPException(400, tr("workspace_cpu must be a number."))
         if not (0 < c <= 32):
-            raise HTTPException(400, "workspace_cpu muss größer 0 (max. 32) sein.")
+            raise HTTPException(400, tr("workspace_cpu must be greater than 0 (max. 32)."))
         task.workspace_cpu = c
     if "workspace_memory" in body:
         m = str(body["workspace_memory"] or "4g").strip().lower().replace(" ", "")
         if re.match(r"^\d+(\.\d+)?$", m):
             m += "g"  # UI/LLM senden GB-Zahl (4 → "4g")
         if not _WS_MEM_RE.match(m):
-            raise HTTPException(400, "workspace_memory: Zahl in GB (z. B. 4) oder String mit Einheit (z. B. '512m').")
+            raise HTTPException(400, tr("workspace_memory: number in GB (e.g. 4) or string with unit (e.g. '512m')."))
         task.workspace_memory = m
     if "workspace_disk_quota" in body and body["workspace_disk_quota"] is not None:
         try:
             d = float(body["workspace_disk_quota"])
         except (TypeError, ValueError):
-            raise HTTPException(400, "workspace_disk_quota muss eine Zahl sein.")
+            raise HTTPException(400, tr("workspace_disk_quota must be a number."))
         if not (0 <= d <= 100):
-            raise HTTPException(400, "workspace_disk_quota muss zwischen 0 und 100 GB liegen (0 = ohne Limit).")
+            raise HTTPException(400, tr("workspace_disk_quota must be between 0 and 100 GB (0 = no limit)."))
         task.workspace_disk_quota = d
     if "workspace_internet" in body:
         task.workspace_internet = bool(body["workspace_internet"])
@@ -185,7 +190,7 @@ def apply_workspace_env_fields(task: Task, body: dict) -> None:
         if mf is not None:
             mf = str(mf).strip()
             if mf and (mf.startswith("/") or ".." in mf.split("/")):
-                raise HTTPException(400, "workspace_main_file muss ein relativer Pfad sein (kein ..).")
+                raise HTTPException(400, tr("workspace_main_file must be a relative path (no ..)."))
             task.workspace_main_file = mf or None
         else:
             task.workspace_main_file = None
@@ -196,7 +201,7 @@ def parse_engine_list(val) -> str | None:
     if val in (None, "", []):
         return None
     if not isinstance(val, list):
-        raise HTTPException(400, "workspace_engines muss eine Liste sein")
+        raise HTTPException(400, tr("workspace_engines must be a list"))
     names = [str(n).strip() for n in val if str(n).strip()]
     return json.dumps(names) if names else None
 
@@ -208,7 +213,7 @@ def check_image_spec(session: Session, course_id: int, name: str | None) -> str 
         from services import image_spec_service
         if image_spec_service.resolve_spec(session, course_id, name) is None:
             raise HTTPException(
-                400, f"Image-Spec {name!r} existiert nicht (global oder Kurs)")
+                400, tr("Image spec '{name}' does not exist (global or course)", name=name))
     return name or None
 
 
@@ -230,8 +235,8 @@ def validate_workspace_provided(session: Session, task: Task) -> None:
         if image_spec_service.resolve_spec(
                 session, task.course_id, task.workspace_image) is None:
             raise HTTPException(
-                400, f"Workspace-Aufgabe: Image-Spec {task.workspace_image!r} "
-                     "existiert nicht (global oder Kurs).")
+                400, tr("Workspace task: image spec '{name}' does not exist (global or course).",
+                        name=task.workspace_image))
     names = workspace_service.task_engine_names(task)
     if names:
         known = {a["name"] for a in
@@ -239,8 +244,8 @@ def validate_workspace_provided(session: Session, task: Task) -> None:
         missing = [n for n in names if n not in known]
         if missing:
             raise HTTPException(
-                400, f"Workspace-Aufgabe: Compute-Engine(s) nicht registriert: "
-                     f"{', '.join(missing)}.")
+                400, tr("Workspace task: compute engine(s) not registered: {names}.",
+                        names=', '.join(missing)))
 
 
 # Starke Referenzen auf laufende Workspace-Sync-Threads (GC-Schutz)
@@ -353,10 +358,9 @@ def ensure_fresh_workspace(client: ComputeClient, key: str, spec: dict,
                                        starter_files=starter_files or None,
                                        folders=folders or None)
         if not resp.get("fresh"):
-            raise ComputeAgentError(
-                "Workspace konnte nicht frisch angelegt werden (altes "
-                "Volume blockiert noch den Container) — bitte erneut "
-                "versuchen.", 502)
+            raise ComputeAgentError(tr(
+                "The workspace could not be created fresh (old volume still "
+                "blocks the container) — please try again."), 502)
     return resp
 
 
@@ -555,7 +559,7 @@ def snapshot_list_files(snapshot_rel: str) -> list[dict]:
     """
     p = snapshot_abs_path(snapshot_rel)
     if not p.is_file():
-        raise HTTPException(404, "Snapshot nicht gefunden.")
+        raise HTTPException(404, tr("Snapshot not found."))
     files = []
     with tarfile.open(p, "r:gz") as tar:
         for m in tar.getmembers():
@@ -580,7 +584,7 @@ def snapshot_read_file(snapshot_rel: str, path: str) -> Optional[bytes]:
     """Inhalt einer Datei aus dem Snapshot (None = nicht enthalten)."""
     p = snapshot_abs_path(snapshot_rel)
     if not p.is_file():
-        raise HTTPException(404, "Snapshot nicht gefunden.")
+        raise HTTPException(404, tr("Snapshot not found."))
     with tarfile.open(p, "r:gz") as tar:
         member = None
         for candidate in (path, "./" + path):
@@ -733,7 +737,8 @@ class WorkspaceService:
         """UI-taugliche Erklärung, warum pick_agent None liefert."""
         pool_txt = ""
         if engine_names:
-            pool_txt = f" Die Aufgabe benötigt die Engine(s) “{', '.join(engine_names)}”."
+            pool_txt = " " + tr("The task requires the engine(s) \"{names}\".",
+                                names=', '.join(engine_names))
         agents = self.get_agents(session, course_id)
         if engine_names:
             by_name = {a["name"]: a for a in agents}
@@ -741,13 +746,13 @@ class WorkspaceService:
         else:
             candidates = agents
         if not candidates:
-            return "Keine Compute-Engine registriert." + pool_txt
+            return tr("No compute engine registered.") + pool_txt
         healthy = [a for a in candidates if self._agent_health(a)]
         if not healthy:
-            return ("Compute-Server nicht erreichbar — Workspace derzeit "
-                    "nicht verfügbar. Ausführung und Abgabe erst wieder "
-                    "möglich, wenn er online ist." + pool_txt)
-        return "Compute-Server nicht erreichbar."
+            return tr("Compute server unreachable — workspace currently "
+                      "unavailable. Running and submitting will be possible "
+                      "again once it is online.") + pool_txt
+        return tr("Compute server unreachable.")
 
     @staticmethod
     def client_for(agent: dict) -> ComputeClient:
@@ -901,22 +906,24 @@ class WorkspaceService:
         """
         from services import image_spec_service
         if not task.workspace_image:
-            return ("Für diese Aufgabe ist kein Image (Image-Spec) gesetzt. "
-                    "Bitte in der Aufgabenbearbeitung eine Image-Spec wählen.")
+            return tr("No image (image spec) is set for this task. "
+                      "Please choose an image spec in the task editor.")
         row = image_spec_service.resolve_spec(
             session, task.course_id, task.workspace_image)
         if row is None:
-            return (f"Die Image-Spec {task.workspace_image!r} existiert nicht "
-                    "mehr. Bitte in der Aufgabenbearbeitung ein anderes Image wählen.")
+            return tr("The image spec '{name}' no longer exists. Please "
+                      "choose a different image in the task editor.",
+                      name=task.workspace_image)
         names = workspace_service.task_engine_names(task)
         if not names:
-            return ("Für diese Aufgabe ist keine Compute-Engine zugewiesen. "
-                    "Bitte in der Aufgabenbearbeitung mindestens eine Engine wählen.")
+            return tr("No compute engine is assigned to this task. "
+                      "Please choose at least one engine in the task editor.")
         known = {a["name"] for a in workspace_service.get_agents(session, task.course_id)}
         missing = [n for n in names if n not in known]
         if missing:
-            return ("Die zugewiesene Compute-Engine(s) existiert nicht mehr: "
-                    f"{', '.join(missing)}. Bitte in der Aufgabenbearbeitung korrigieren.")
+            return tr("The assigned compute engine(s) no longer exist: "
+                      "{names}. Please fix this in the task editor.",
+                      names=', '.join(missing))
         return None
 
     def pick_task_agent(self, session: Session, task: Task) -> Optional[dict]:
@@ -964,7 +971,7 @@ class WorkspaceService:
                     and first_restore_tar.is_file():
                 self._restore_tar_to_workspace(
                     client, key, first_restore_tar,
-                    "die eingereichte Lösung ist unverändert erhalten")
+                    tr("the submitted solution is preserved unchanged"))
                 result["restored"] = True
         result["agent"] = agent["name"]
         return result
@@ -988,9 +995,9 @@ class WorkspaceService:
                 client.delete_workspace(key)
             except ComputeAgentError:
                 pass
-            raise ComputeAgentError(
-                f"Arbeitsstand konnte nicht wiederhergestellt werden: "
-                f"{e.message} — Seite neu laden ({safe_hint}).", 500) from e
+            raise ComputeAgentError(tr(
+                "Work state could not be restored: {error} — reload the "
+                "page ({hint}).", error=e.message, hint=safe_hint), 500) from e
 
     @classmethod
     def _restore_backup_if_any(cls, client: ComputeClient, key: str) -> bool:
@@ -1005,7 +1012,7 @@ class WorkspaceService:
         if not tar.is_file():
             return False
         cls._restore_tar_to_workspace(
-            client, key, tar, "das Backup ist auf dem Server sicher")
+            client, key, tar, tr("the backup is safe on the server"))
         return True
 
     def workspace_spec_for_agent(self, session: Session, task: Task,
@@ -1024,13 +1031,14 @@ class WorkspaceService:
         try:
             resolved = image_spec_service.resolve_task_image(session, task)
         except image_spec_service.ImageSpecError as e:
-            raise ComputeAgentError(
-                f"Workspace-Image ungültig: {e} — bitte in der "
-                "Aufgabenbearbeitung korrigieren.", 500) from e
+            raise ComputeAgentError(tr(
+                "Workspace image invalid: {error} — please fix this in the "
+                "task editor.", error=e), 500) from e
         if resolved is None:
-            raise ComputeAgentError(
-                f"Workspace-Image {task.workspace_image!r} nicht auflösbar — "
-                "bitte in der Aufgabenbearbeitung ein anderes Image setzen.", 500)
+            raise ComputeAgentError(tr(
+                "Workspace image '{name}' cannot be resolved — please set a "
+                "different image in the task editor.",
+                name=task.workspace_image), 500)
         spec: dict = {
             "image": resolved["image"],
             "gpus": agent.get("gpus") or "all",
@@ -1114,17 +1122,17 @@ class WorkspaceService:
         ignoriert (selbstheilend bei älteren Zeilen).
         """
         if access is not None and access not in ("readonly", "hidden"):
-            raise ValueError(f"Ungültige Zugriffs-Klasse: {access!r}")
+            raise ValueError(tr("Invalid access class: '{access}'", access=access))
         fixed = system_file_access(path)
         if fixed is not None:
             access = fixed
             if fixed == "readonly":
                 fm = WorkspaceService.folder_map(session, task)
                 if effective_file_access(path, "readonly", fm) != "readonly":
-                    raise ValueError(
-                        f"„{path}“ ist ein System-Skript und muss für "
-                        "Studenten lesbar bleiben — der Eltern-Ordner ist "
-                        "aber versteckt.")
+                    raise ValueError(tr(
+                        "\"{path}\" is a system script and must remain "
+                        "readable for students — but its parent folder is "
+                        "hidden.", path=path))
         p = file_disk_path(task.id, path)
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(p.suffix + ".part")
@@ -1174,14 +1182,15 @@ class WorkspaceService:
         den festen Pfaden). Wirft ValueError bei ungültigem Move.
         """
         if src in SYSTEM_FILE_ACCESS:
-            raise ValueError(
-                f"„{src}“ ist ein System-Skript und muss in der Wurzel bleiben.")
+            raise ValueError(tr(
+                "\"{path}\" is a system script and must stay in the root folder.",
+                path=src))
         src_p = file_disk_path(task.id, src)
         dst_p = file_disk_path(task.id, dst)
         if not src_p.is_file():
-            raise ValueError("Quelldatei nicht gefunden.")
+            raise ValueError(tr("Source file not found."))
         if dst_p.exists():
-            raise ValueError("Zielpfad existiert bereits.")
+            raise AlreadyExistsError(tr("Target path already exists."))
         dst_p.parent.mkdir(parents=True, exist_ok=True)
         os.replace(src_p, dst_p)
         row = session.exec(
@@ -1256,10 +1265,10 @@ class WorkspaceService:
         """
         virtual = virtual_paths or set()
         if not order or len(order) > 500:
-            raise ValueError("Ungültige Reihenfolge (leere bzw. zu lange Liste).")
+            raise ValueError(tr("Invalid order (empty or too long list)."))
         parents = {p.rsplit("/", 1)[0] if "/" in p else "" for p in order}
         if len(parents) > 1:
-            raise ValueError("Reihenfolge mischt Pfade aus verschiedenen Ordnern.")
+            raise ValueError(tr("Order mixes paths from different folders."))
         file_rows = {f.path: f for f in WorkspaceService.task_files(session, task)}
         fm = WorkspaceService.folder_map(session, task)
         known = list(file_rows) + list(virtual)
@@ -1278,7 +1287,7 @@ class WorkspaceService:
                     session.add(row)
                 row.sort_order = i
             else:
-                raise ValueError("Unbekannter Pfad in Reihenfolge: " + p)
+                raise ValueError(tr("Unknown path in order: {path}", path=p))
         session.commit()
 
     # ═══════════════════════════════════════════════════════════
@@ -1307,7 +1316,7 @@ class WorkspaceService:
         und können nicht umgestellt werden.
         """
         if access is not None and access not in ("readonly", "hidden"):
-            raise ValueError(f"Ungültige Zugriffs-Klasse: {access!r}")
+            raise ValueError(tr("Invalid access class: '{access}'", access=access))
         if system_file_access(path) is not None:
             raise ValueError(
                 f"„{path}“ ist ein System-Skript — seine Zugriffs-Klasse "
@@ -1319,7 +1328,7 @@ class WorkspaceService:
             )
         ).first()
         if row is None:
-            raise ValueError("Datei nicht gefunden.")
+            raise ValueError(tr("File not found."))
         row.access = access
         row.updated_at = datetime.now()
         session.add(row)
@@ -1338,9 +1347,9 @@ class WorkspaceService:
         """
         p = str(path).replace("\\", "/").lstrip("/")
         if not p or p.endswith("/") or any(x == ".." for x in p.split("/")):
-            raise ValueError("Ungültiger Ordnerpfad.")
+            raise ValueError(tr("Invalid folder path."))
         if access not in (None, "readonly", "hidden"):
-            raise ValueError(f"Ungültige Zugriffs-Klasse: {access!r}")
+            raise ValueError(tr("Invalid access class: '{access}'", access=access))
         # System-Skripte (z. B. run.sh, test.sh) müssen IMMER für
         # Studenten lesbar bleiben — ein Ordner, der sie (auch per Erbung)
         # verstecken würde, darf die Setzung nicht bekommen.
@@ -1350,10 +1359,10 @@ class WorkspaceService:
             for f in WorkspaceService.task_files(session, task):
                 if system_file_access(f.path) == "readonly" and \
                         effective_file_access(f.path, "readonly", fm_new) != "readonly":
-                    raise ValueError(
-                        f"„{p}“ enthält das System-Skript {f.path} — der "
-                        "Ordner darf es nicht verbergen (es muss für "
-                        "Studenten read-only lesbar bleiben).")
+                    raise ValueError(tr(
+                        "\"{folder}\" contains the system script {path} — the "
+                        "folder must not hide it (it must remain readable "
+                        "read-only for students).", folder=p, path=f.path))
         # Self-Healing: doppelte Zeilen desselben Pfads (Race bei
         # parallelen Setzungen) bereinigen, bevor geschrieben wird.
         rows = session.exec(
@@ -1383,10 +1392,10 @@ class WorkspaceService:
         """
         p = str(path).replace("\\", "/").lstrip("/")
         if not p or p.endswith("/") or any(x == ".." for x in p.split("/")):
-            raise ValueError("Ungültiger Ordnerpfad.")
+            raise ValueError(tr("Invalid folder path."))
         d = task_workspace_dir(task.id) / p
         if d.is_file():
-            raise ValueError(f"„{p}“ existiert bereits als Datei.")
+            raise AlreadyExistsError(tr("\"{path}\" already exists as a file.", path=p))
         row = session.exec(
             select(TaskWorkspaceFolder).where(
                 TaskWorkspaceFolder.task_id == task.id,
@@ -1394,7 +1403,7 @@ class WorkspaceService:
             )
         ).first()
         if row is not None:
-            raise ValueError("Ordner existiert bereits.")
+            raise AlreadyExistsError(tr("Folder already exists."))
         d.mkdir(parents=True, exist_ok=True)
         session.add(TaskWorkspaceFolder(task_id=task.id, path=p, access=None))
         session.commit()
@@ -1406,10 +1415,10 @@ class WorkspaceService:
         auch verschachtelt)."""
         p = str(path).replace("\\", "/").lstrip("/")
         if not p or p.endswith("/") or any(x == ".." for x in p.split("/")):
-            raise ValueError("Ungültiger Ordnerpfad.")
+            raise ValueError(tr("Invalid folder path."))
         d = task_workspace_dir(task.id) / p
         if d.is_file():
-            raise ValueError("Pfad ist eine Datei — bitte als Datei löschen.")
+            raise ValueError(tr("Path is a file — please delete it as a file."))
         prefix = p + "/"
         files = [f for f in session.exec(select(TaskWorkspaceFile).where(
             TaskWorkspaceFile.task_id == task.id)).all()
@@ -1421,7 +1430,7 @@ class WorkspaceService:
             TaskWorkspaceOrder.task_id == task.id)).all()
             if r.path == p or r.path.startswith(prefix)]
         if not d.is_dir() and not files and not folders:
-            raise ValueError("Ordner nicht gefunden.")
+            raise ValueError(tr("Folder not found."))
         for f in files:
             session.delete(f)
         for r in folders:
@@ -1440,14 +1449,14 @@ class WorkspaceService:
         src = str(src).replace("\\", "/").lstrip("/")
         dst = str(dst).replace("\\", "/").lstrip("/")
         if not src or not dst or src == dst or ".." in dst.split("/"):
-            raise ValueError("Ungültiger Ordner-Move.")
+            raise ValueError(tr("Invalid folder move."))
         base = task_workspace_dir(task.id)
         src_p = base / src
         dst_p = base / dst
         if not src_p.is_dir():
-            raise ValueError("Quellordner nicht gefunden.")
+            raise ValueError(tr("Source folder not found."))
         if dst_p.exists():
-            raise ValueError("Zielordner existiert bereits.")
+            raise AlreadyExistsError(tr("Target folder already exists."))
         dst_p.parent.mkdir(parents=True, exist_ok=True)
         os.replace(src_p, dst_p)
         psrc, pdst = src + "/", dst + "/"
@@ -1535,7 +1544,7 @@ class WorkspaceService:
         """
         agent = agent or self.pick_task_agent(session, task)
         if agent is None:
-            raise ComputeAgentUnavailable("Kein Agent für Asset-Sync")
+            raise ComputeAgentUnavailable(tr("No agent available for asset sync"))
         client = self.client_for(agent)
         fm = self.folder_map(session, task)
         files = []
@@ -1562,11 +1571,11 @@ class WorkspaceService:
             resolved = image_spec_service.resolve_task_image(session, task)
         except image_spec_service.ImageSpecError as e:
             raise ComputeAgentError(
-                f"Init-Build fehlgeschlagen: Workspace-Image ungültig: {e}", 500) from e
+                tr("Init build failed: workspace image invalid: {error}", error=e), 500) from e
         if resolved is None:
-            raise ComputeAgentError(
-                "Init-Build fehlgeschlagen: Workspace-Image nicht auflösbar "
-                "(Image-Spec fehlt oder wurde gelöscht).", 500)
+            raise ComputeAgentError(tr(
+                "Init build failed: workspace image cannot be resolved "
+                "(image spec missing or deleted)."), 500)
         return resolved["image"]
 
     def init_build(self, session: Session, task: Task,
@@ -1584,7 +1593,7 @@ class WorkspaceService:
         """
         agent = agent or self.pick_task_agent(session, task)
         if agent is None:
-            raise ComputeAgentUnavailable("Kein Agent für Init-Build")
+            raise ComputeAgentUnavailable(tr("No agent available for init build"))
         client = self.client_for(agent)
         if not task_has_init(task):
             try:
@@ -1629,7 +1638,7 @@ class WorkspaceService:
         """Init-Status auf dem Agenten: none|ready|building|failed|idle."""
         agent = agent or self.pick_task_agent(session, task)
         if agent is None:
-            raise ComputeAgentUnavailable("Kein Agent für Init-Status")
+            raise ComputeAgentUnavailable(tr("No agent available for init status"))
         client = self.client_for(agent)
         if not task_has_init(task):
             return {"status": "none", "agent": agent["name"]}
@@ -1646,7 +1655,7 @@ class WorkspaceService:
         """Aktiven Init-Build auf dem Agenten abbrechen."""
         agent = agent or self.pick_task_agent(session, task)
         if agent is None:
-            raise ComputeAgentUnavailable("Kein Agent für Init-Abbruch")
+            raise ComputeAgentUnavailable(tr("No agent available for init cancellation"))
         client = self.client_for(agent)
         result = client.init_stop(task.course_id, task.id,
                                   task_init_hash(
@@ -1797,7 +1806,7 @@ class WorkspaceService:
         Liefert relativen Pfad (submissions/{id}/workspace.tar.gz)."""
         agent = self.pick_task_agent(session, task)
         if agent is None:
-            raise ComputeAgentUnavailable("Kein Agent für Snapshot")
+            raise ComputeAgentUnavailable(tr("No agent available for snapshot"))
         client = self.client_for(agent)
         key = workspace_key(task.course_id, task.id, student_id)
         data = client.snapshot(key)
@@ -2189,9 +2198,9 @@ class WorkspaceService:
                     # Beschädigtes/unvollständiges tar.gz (z. B. durch
                     # ältere, still abgeschnittene Snapshots) — statt
                     # kryptischem zlib-Fehler klaren Fehler an die Einreichung.
-                    raise ValueError(
-                        "Student-Snapshot ist beschädigt oder unvollständig — "
-                        "bitte die Lösung erneut einreichen")
+                    raise ValueError(tr(
+                        "Student snapshot is corrupted or incomplete — "
+                        "please submit the solution again"))
                 for p in sorted(Path(tmp).rglob("*")):
                     if not p.is_file():
                         continue

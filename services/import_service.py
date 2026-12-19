@@ -85,7 +85,8 @@ from database.models import (
     User,
 )
 from services import bibtex as bib
-from services import media_service, version_service
+from services import i18n, media_service, version_service
+from services.i18n import tr
 from services.media_service import sanitize_svg
 from services.llm_context import summary_with_labels
 from services.llm_service import LLMService, SLIDES_MAX_TOKENS
@@ -130,6 +131,29 @@ def spawn_job(coro) -> asyncio.Task:
     _JOB_TASKS.add(t)
     t.add_done_callback(_job_task_done)
     return t
+
+class _JobStopped(RuntimeError):
+    """Job stopped at a gate (pause/cancel) — not an error."""
+
+
+# Report messages whose entries are matched by prefix (api/importer.py)
+ZIP_EXTRACTION_FAILED = i18n.N_("Zip extraction failed: {error}")
+MEDIA_NOT_IMPORTED = i18n.N_("Media item not imported ({path}): {error}")
+REFERENCE_NOT_IMPORTED = i18n.N_("Reference not imported ({key}): {error}")
+
+
+def report_entry_is(entry, key: str) -> bool:
+    """Does a report entry stem from message `key`? Language-independent:
+    compares with the text before the first placeholder in every UI language."""
+    msg = report_entry_msg(entry)
+    return any(msg.startswith(tr(key, lang=lang).split("{", 1)[0]) for lang in i18n.languages())
+
+
+def _source_range(src: dict) -> str:
+    """Source excerpt for report logs: 'file (L 1–20)'."""
+    return tr("{file} (L {start}–{end})", file=src.get("file"), start=src.get("start_line") or 1,
+              end=src.get("end_line"))
+
 
 # Reihenfolge der Stufen (für UI/Validierung)
 IMPORT_STAGES = ("filemap", "media", "references", "ref_extract", "plan",
@@ -618,32 +642,32 @@ def safe_extract_zip(
     with zipfile.ZipFile(zip_path) as zf:
         infos = [i for i in zf.infolist() if not i.is_dir()]
         if len(infos) > IMPORT_MAX_ENTRIES:
-            raise ValueError(f"Zip enthält zu viele Dateien (max. {IMPORT_MAX_ENTRIES}).")
+            raise ValueError(tr("Zip contains too many files (max. {n}).", n=IMPORT_MAX_ENTRIES))
         for info in infos:
             name = info.filename
             if name.startswith(("/", "\\")) or ".." in name.replace("\\", "/").split("/"):
-                warnings.append(f"Eintrag übersprungen (ungültiger Pfad): {name}")
+                warnings.append(tr("Entry skipped (invalid path): {name}", name=name))
                 continue
             rel = Path(name)
             target = (extracted / rel).resolve()
             if not target.is_relative_to(extracted.resolve()):
-                warnings.append(f"Eintrag übersprungen (Pfad außerhalb): {name}")
+                warnings.append(tr("Entry skipped (path outside): {name}", name=name))
                 continue
             # Symlinks (und andere Sockets/FIFOs) aus external_attr erkennen
             mode = (info.external_attr >> 28) & 0o170000
             if mode == 0o120000 or mode == 0o140000 or mode == 0o010000:
-                warnings.append(f"Eintrag übersprungen (Symlink/Special): {name}")
+                warnings.append(tr("Entry skipped (symlink/special): {name}", name=name))
                 continue
             if info.file_size > IMPORT_MAX_SINGLE_FILE_BYTES:
                 warnings.append(
-                    f"Datei übersprungen (zu groß, max. {IMPORT_MAX_SINGLE_FILE_BYTES // (1024*1024)} MB): {name}"
+                    tr("File skipped (too large, max. {mb} MB): {name}", mb=IMPORT_MAX_SINGLE_FILE_BYTES // (1024 * 1024), name=name)
                 )
                 continue
             if skip and name in skip:
                 continue  # von der Stage gelöscht → nicht wiederholen
             total += info.file_size
             if total > IMPORT_MAX_EXTRACTED_BYTES:
-                raise ValueError("Zip entpackt zu viel Daten (max. 1 GB).")
+                raise ValueError(tr("Zip extracts too much data (max. 1 GB)."))
             # Merge: vorhandene Datei? identisch → überspringen, sonst umbenennen
             final_rel = rel.as_posix()
             if existing is not None:
@@ -660,7 +684,7 @@ def safe_extract_zip(
                         cand = Path(str(cand.parent) + f"/{cand.stem} ({k}){cand.suffix}" if str(cand.parent) != "." else f"{cand.stem} ({k}){cand.suffix}")
                         k += 1
                     final_rel = cand.as_posix()
-                    warnings.append(f"Dateikollision — als „{final_rel}“ extrahiert: {name}")
+                    warnings.append(tr("File name collision — extracted as „{path}“: {name}", path=final_rel, name=name))
                     existing.add(final_rel)
             target = (extracted / final_rel).resolve()
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -695,12 +719,12 @@ def store_loose_files(
         for orig_name, stream in items:
             name = Path(orig_name or "").name  # Pfade aus dem Namen herausschneiden
             if not name or name.startswith(".") or len(name) > 300:
-                raise ValueError(f"Ungültiger Dateiname: {orig_name!r}")
+                raise ValueError(tr("Invalid file name: {name}", name=repr(orig_name)))
             ext = Path(name).suffix.lower()
             if ext == ".zip":
-                raise ValueError(f"Zip-Dateien bitte über den Zip-Upload senden: {name}")
+                raise ValueError(tr("Please send zip files via the zip upload: {name}", name=name))
             if ext not in IMPORT_LOOSE_FILE_EXTS:
-                raise ValueError(f"Dateityp wird nicht unterstützt: {name}")
+                raise ValueError(tr("File type not supported: {name}", name=name))
 
             tmp = extracted / f".incoming-{uuid.uuid4().hex}"
             pending.append(tmp)
@@ -713,12 +737,12 @@ def store_loose_files(
                     size += len(block)
                     if size > IMPORT_MAX_SINGLE_FILE_BYTES:
                         raise ValueError(
-                            f"Datei zu groß (max. {IMPORT_MAX_SINGLE_FILE_BYTES // (1024 * 1024)} MB): {name}"
+                            tr("File too large (max. {mb} MB): {name}", mb=IMPORT_MAX_SINGLE_FILE_BYTES // (1024 * 1024), name=name)
                         )
                     total += len(block)  # Block-Größe (nicht kumulative size!)
                     if total > IMPORT_MAX_ZIP_BYTES:
                         raise ValueError(
-                            f"Upload insgesamt zu groß (max. {IMPORT_MAX_ZIP_BYTES // (1024 * 1024)} MB)."
+                            tr("Upload too large in total (max. {mb} MB).", mb=IMPORT_MAX_ZIP_BYTES // (1024 * 1024))
                         )
                     out.write(block)
 
@@ -726,14 +750,14 @@ def store_loose_files(
             final = Path(name)
             if (extracted / final).is_file():
                 if _sha256_file(tmp) == _sha256_file(extracted / final):
-                    warnings.append(f"Datei bereits vorhanden, übersprungen: {name}")
+                    warnings.append(tr("File already exists, skipped: {name}", name=name))
                     continue
                 cand, k = final, 2
                 while (extracted / cand).exists():
                     cand = Path(f"{cand.stem} ({k}){cand.suffix}")
                     k += 1
                 final = cand
-                warnings.append(f"Dateikollision — als „{final.as_posix()}“ übernommen: {name}")
+                warnings.append(tr("File name collision — added as „{path}“: {name}", path=final.as_posix(), name=name))
             target = extracted / final
             target.parent.mkdir(parents=True, exist_ok=True)
             tmp.rename(target)
@@ -891,8 +915,8 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                 pages, chars = _pdf_info(p)
             except Exception as exc:  # kaputtes PDF
                 m["type"] = "figure_pdf" if _is_included(path) else "pdf_doc"
-                m["error"] = f"PDF nicht lesbar: {exc}"
-                warnings.append(f"PDF nicht lesbar: {path} ({exc})")
+                m["error"] = tr("PDF not readable: {error}", error=exc)
+                warnings.append(tr("PDF not readable: {path} ({error})", path=path, error=exc))
                 manifest.append(m)
                 continue
             m["pages"] = pages
@@ -907,7 +931,7 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                 try:
                     analysis = _analyze_pdf_doc(p, need_text)
                 except Exception as exc:
-                    warnings.append(f"PDF-Analyse fehlgeschlagen: {path} ({exc})")
+                    warnings.append(tr("PDF analysis failed: {path} ({error})", path=path, error=exc))
                 if analysis:
                     m["no_text_pages"] = analysis["no_text_pages"]
                 unique_paths: list[str] = []
@@ -916,7 +940,7 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                     try:
                         unique_paths, img_pages = _extract_pdf_media(p, path, analysis, extracted)
                     except Exception as exc:
-                        warnings.append(f"PDF-Bild-Extraktion fehlgeschlagen: {path} ({exc})")
+                        warnings.append(tr("PDF image extraction failed: {path} ({error})", path=path, error=exc))
                     if img_pages:
                         m["pdf_images"] = img_pages
                         m["embedded_images"] = len(unique_paths)
@@ -934,7 +958,7 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                     except Exception as exc:
                         m["type"] = "other"
                         read_path = None
-                        warnings.append(f"PDF-Konvertierung fehlgeschlagen: {path} ({exc})")
+                        warnings.append(tr("PDF conversion failed: {path} ({error})", path=path, error=exc))
                 for mp in unique_paths:
                     manifest.append({
                         "path": mp,
@@ -980,7 +1004,7 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                 except Exception as exc:
                     m["type"] = "other"
                     read_path = None
-                    warnings.append(f"{ext}-Konvertierung fehlgeschlagen: {path} ({exc})")
+                    warnings.append(tr("{ext} conversion failed: {path} ({error})", ext=ext, path=path, error=exc))
             # Eingebettete Office-Medien extrahieren: eigene Manifest-Einträge
             # (Pfad = <office>.media/<Datei>), importierbar in der Medien-Stufe;
             # die Sidecar-Bild-Marker referenzieren exakt diese Pfade.
@@ -996,7 +1020,7 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                 })
         else:
             m["type"] = "other"
-            warnings.append(f"Dateityp wird ignoriert (kein unterstütztes Format): {path}")
+            warnings.append(tr("File type ignored (unsupported format): {path}", path=path))
 
         if read_path:
             rp = staging / read_path
@@ -1321,7 +1345,7 @@ async def _ensure_scan_figures(
             "title": caption[:200] or f"Abbildung (Seite {pno})",
             "caption": caption[:200],
             "description": caption[:1000],
-            "reason": "Zeichnerische Abbildung im Seitenbild (Transkription) — Default: import.",
+            "reason": tr("Drawn figure in the page image (transcription) — default: import."),
             "refs": [pno],
         }
         if out.is_file():
@@ -1368,15 +1392,15 @@ def _resolve_page_tokens(
         if rec in ("import", "applet") and im:
             caption = str(tri.get("caption") or tri.get("title") or "").strip() or "Abbildung"
             return f"![{caption}]({im['pfad']})"
-        why = ("ohne Triage-Eintrag" if tri is None
-               else f"mit Empfehlung „{tri.get('recommendation') or tri.get('action')}“")
-        out_warnings.append(f"Seite {pno} ({pdf_path}): [[IMG:{idx}]] {why} — Token entfernt.")
+        why = (tr("without triage entry") if tri is None
+               else tr("with recommendation „{rec}“", rec=tri.get("recommendation") or tri.get("action")))
+        out_warnings.append(tr("Page {page} ({path}): [[IMG:{idx}]] {why} — token removed.", page=pno, path=pdf_path, idx=idx, why=why))
         return ""
 
     def sub_fig(m):
         n = int(m.group(1))
         if n not in fig_by_idx:
-            out_warnings.append(f"Seite {pno} ({pdf_path}): [[FIG:{n}]] ohne figures-Eintrag — Token entfernt.")
+            out_warnings.append(tr("Page {page} ({path}): [[FIG:{n}]] without figures entry — token removed.", page=pno, path=pdf_path, n=n))
             return ""
         caption = str(fig_by_idx[n].get("caption") or "").strip() or f"Abbildung {n}"
         return f"![{caption}]({pages_dir}/fig-{pno:02d}-{n:02d}.png)"
@@ -1402,7 +1426,7 @@ def _resolve_page_tokens(
         })
         if n not in used_figs:
             out = out.rstrip() + f"\n\n![{caption}]({pages_dir}/fig-{pno:02d}-{n:02d}.png)"
-            out_warnings.append(f"Seite {pno} ({pdf_path}): Figure {n} ohne Token — Marker ans Seitenende gesetzt.")
+            out_warnings.append(tr("Page {page} ({path}): figure {n} without token — marker placed at the end of the page.", page=pno, path=pdf_path, n=n))
     return out, scan_figures
 
 
@@ -1593,7 +1617,7 @@ async def _transcribe_pdf_pages(
         unit_progress[path] = unit_progress.get(path, 0) + 1
         set_progress(import_id, unit_key=f"filemap:scan:{path}",
                      unit_total=pc, unit_done=unit_progress[path],
-                     current=f"PDF transkribieren: {path} (Seite {pno} von {pc})")
+                     current=tr("Transcribing PDF: {path} (page {page} of {total})", path=path, page=pno, total=pc))
 
     async def process(u: dict) -> None:
         path, pno = u["path"], u["page"]
@@ -1623,7 +1647,7 @@ async def _transcribe_pdf_pages(
                 pno, staging / "sidecars" / f"{path}.pages",
             )
             if png is None:
-                raise RuntimeError(f"Seite {pno} existiert im PDF nicht")
+                raise RuntimeError(tr("Page {page} does not exist in the PDF", page=pno))
             b64 = await asyncio.to_thread(lambda: base64.b64encode(png.read_bytes()).decode())
             page_imgs = _pdf_media_page_images(img_pages_by_path.get(path) or [], pno)
             pc = page_count_by_path.get(path, 0)
@@ -1647,7 +1671,7 @@ async def _transcribe_pdf_pages(
                     res = await _call()
                 data = res.get("data") if res.get("success") else None
             if not isinstance(data, dict) or not isinstance(data.get("markdown"), str):
-                err = str(res.get("error") or "LLM lieferte keine gültige Transkription")[:300]
+                err = str(res.get("error") or tr("LLM returned no valid transcription"))[:300]
                 set_filemap_page(import_id, path, pno - 1,
                                  {"no": pno, "status": "error", "error": err})
                 raise RuntimeError(err)
@@ -1710,14 +1734,14 @@ async def _transcribe_pdf_pages(
             if consecutive["n"] >= 3 and not consecutive["aborted"]:
                 consecutive["aborted"] = True
                 append_report(import_id, warnings=[
-                    "PDF-Transkription nach 3 aufeinanderfolgenden Fehlern abgebrochen — die restlichen Seiten bleiben auf Textschicht-Fallback."
+                    tr("PDF transcription aborted after 3 consecutive errors — the remaining pages keep the text-layer fallback.")
                 ])
             return
         await _reapply(path, pno)
 
     await run_units(import_id, "filemap", units, process,
                     concurrency=IMPORT_PAGE_CONCURRENCY,
-                    label=lambda u: f"{u['path']} (Seite {u['page']})")
+                    label=lambda u: tr("{path} (page {page})", path=u["path"], page=u["page"]))
 
 
 # ─── M3b: Triage eingebetteter Medien (Office + PDF) ──────────────────────
@@ -1993,7 +2017,7 @@ async def _triage_office_media(
                         "status": "done", "recommendation": "ignore",
                         "title": Path(c["path"]).name,
                         "description": "",
-                        "reason": f"Sehr kleine Grafik ({w}×{h} px) — automatisch als Icon/Styling ignoriert.",
+                        "reason": tr("Very small graphic ({w}×{h} px) — automatically ignored as icon/styling.", w=w, h=h),
                     })
             except Exception:
                 pass  # undekodierbar (z.B. SVG) → LLM-Call versuchen
@@ -2018,7 +2042,7 @@ async def _triage_office_media(
         doc_done[d] = doc_done.get(d, 0) + 1
         set_progress(import_id, unit_key=f"filemap:img:{d}",
                      unit_total=doc_totals.get(d, 0), unit_done=doc_done[d],
-                     current=f"Bilder triagieren: {d} ({doc_done[d]}/{doc_totals.get(d, 0)})")
+                     current=tr("Triaging images: {doc} ({done}/{total})", doc=d, done=doc_done[d], total=doc_totals.get(d, 0)))
 
     async def process(c: dict) -> None:
         mp = c["path"]
@@ -2056,7 +2080,7 @@ async def _triage_office_media(
             if not cap_reported["v"]:
                 cap_reported["v"] = True
                 append_report(import_id, log=[
-                    f"Bild-Triage: Cap von {IMPORT_MEDIA_TRIAGE_MAX_IMAGES} LLM-Calls erreicht — die restlichen Bilder bleiben „unbekannt“ (empfohlen)."])
+                    tr("Image triage: cap of {n} LLM calls reached — the remaining images stay „unknown“ (recommended).", n=IMPORT_MEDIA_TRIAGE_MAX_IMAGES)])
             consecutive["aborted"] = True  # Rest ohne Calls durchlaufen (Progress)
             _doc_progress(c)
             return
@@ -2067,7 +2091,7 @@ async def _triage_office_media(
             b64, mime = await asyncio.to_thread(_vision_encode, src)
         except OSError as exc:
             set_filemap_image(import_id, c["doc"], mp,
-                              {"status": "error", "error": f"Datei nicht lesbar: {exc}"})
+                              {"status": "error", "error": tr("File not readable: {error}", error=exc)})
             counts["failed"] += 1
             _doc_progress(c)
             return
@@ -2101,14 +2125,14 @@ async def _triage_office_media(
             data = res.get("data") if res.get("success") else None
             rec0 = str((data or {}).get("recommendation") or "").strip().lower()
         if rec0 not in ("import", "applet", "ignore"):
-            err = str(res.get("error") or "LLM lieferte keine gültige Triage")[:300]
+            err = str(res.get("error") or tr("LLM returned no valid triage"))[:300]
             set_filemap_image(import_id, c["doc"], mp, {"status": "error", "error": err})
             counts["failed"] += 1
             consecutive["n"] += 1
             if consecutive["n"] >= 3 and not consecutive["aborted"]:
                 consecutive["aborted"] = True
                 append_report(import_id, warnings=[
-                    "Bild-Triage nach 3 aufeinanderfolgenden Fehlern abgebrochen — die restlichen Bilder bleiben „unbekannt“ (empfohlen)."])
+                    tr("Image triage aborted after 3 consecutive errors — the remaining images stay „unknown“ (recommended).")])
             _doc_progress(c)
             return
         consecutive["n"] = 0
@@ -2138,7 +2162,8 @@ async def _triage_office_media(
                     concurrency=IMPORT_FILE_CONCURRENCY, label=lambda u: u["path"])
     _reapply_office_media_from_states(import_id)
     append_report(import_id, log=[
-        f"Bild-Triage: {len(candidates)} eingebettete Medien — {counts['llm']} per LLM ({counts['dedup']} Duplikate übernommen, {counts['resume']} aus Vorlauf/Pre-Filter, {counts['failed']} Fehler)."])
+        tr("Image triage: {n} embedded media items — {llm} via LLM ({dedup} duplicates reused, {resume} from previous run/pre-filter, {failed} errors).",
+           n=len(candidates), llm=counts["llm"], dedup=counts["dedup"], resume=counts["resume"], failed=counts["failed"])])
 
 
 def _docx_para_images(para: "Paragraph", doc: "Document") -> list[str]:
@@ -2453,7 +2478,7 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
     logger.info("Import %s (Kurs %s): filemap gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "filemap", "running")
-        set_progress(import_id, current="Dateien werden extrahiert …")
+        set_progress(import_id, current=tr("Extracting files …"))
 
         snap = job_snapshot(import_id)
         if snap is None:
@@ -2468,7 +2493,7 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
             # extracted/ liegen; nur komplett leeres Staging ist ein Fehler.
             has_files = extracted.is_dir() and any(extracted.rglob("*"))
             if not zips and not has_files:
-                raise ValueError("Keine Dateien im Staging gefunden.")
+                raise ValueError(tr("No files found in staging."))
             done_zips = set((snap["report"].get("extracted_zips") or []))
             deleted = set((snap["report"].get("deleted_paths") or []))
             existing = {
@@ -2497,12 +2522,12 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
 
                 _mutate(import_id, _mk(z.name))
         except (ValueError, zipfile.BadZipFile, OSError) as exc:
-            append_report(import_id, errors=[f"Zip-Extraktion fehlgeschlagen: {exc}"])
+            append_report(import_id, errors=[tr(ZIP_EXTRACTION_FAILED, error=exc)])
             set_stage_status(import_id, "filemap", "error")
             return
 
         # 2) Manifest + Sidecars aus dem kompletten extracted/-Verzeichnis
-        set_progress(import_id, current="Manifest wird erstellt …")
+        set_progress(import_id, current=tr("Building manifest …"))
         disk_entries: list[dict] = []
         for p in sorted(extracted.rglob("*")):
             if p.is_file():
@@ -2577,14 +2602,14 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
         failed = [p for p, e in fm.items() if e.get("status") == "error"]
         if text_entries and len(failed) == len(text_entries):
             set_stage_status(import_id, "filemap", "error")
-            append_report(import_id, errors=[f"Alle {len(failed)} Text-Dateien konnten nicht analysiert werden."])
+            append_report(import_id, errors=[tr("All {n} text files could not be analyzed.", n=len(failed))])
         else:
             set_stage_status(import_id, "filemap", "done")
-            set_progress(import_id, current="Dateianalyse abgeschlossen.")
+            set_progress(import_id, current=tr("File analysis completed."))
         logger.info("Import %s: filemap abgeschlossen", import_id)
     except Exception as exc:
         logger.exception("Import %s: filemap Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"filemap-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="filemap", error=exc)])
         if stage_status(import_id, "filemap") == "running":
             set_stage_status(import_id, "filemap", "error")
 
@@ -2646,7 +2671,7 @@ async def _digest_files(
                     set_filemap_chunk(import_id, path, i, {
                         "start_line": cs, "end_line": ce,
                         "summary": "", "headings": [],
-                        "error": str(res.get("error") or "LLM-Fehler")[:300],
+                        "error": str(res.get("error") or tr("LLM error"))[:300],
                     })
                     done += 1  # als behandelt zählen (beim Resume wird erneut versucht)
                 set_progress(import_id, unit_key=unit_key, unit_done=done)
@@ -2662,11 +2687,11 @@ async def _digest_files(
                 **kept,
                 "status": "done" if ok else "error",
                 "chunks": cur_chunks,
-                **({"error": "Alle Chunks fehlgeschlagen"} if not ok else {}),
+                **({"error": tr("All chunks failed")} if not ok else {}),
             })
             set_progress(import_id, stage="filemap", stage_done_delta=1 if ok else 0,
                          stage_failed_delta=0 if ok else 1,
-                         current=None if ok else f"Fehler: {path}")
+                         current=None if ok else tr("Error: {path}", path=path))
 
     await run_units(import_id, "filemap", text_entries, process,
                     concurrency=IMPORT_FILE_CONCURRENCY, label=lambda u: u["path"])
@@ -2857,7 +2882,7 @@ def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: in
     """
     src = _staging_media_src(staging, entry["path"])
     if not src.is_file():
-        return {"error": "Datei nicht gefunden"}
+        return {"error": tr("File not found")}
     try:
         src_hash = _sha256_file(src)
     except OSError:
@@ -2889,7 +2914,7 @@ def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: in
     try:
         if etype == "image":
             if ext not in IMAGE_MIME:
-                return {"error": f"Dateityp {ext} nicht unterstützt"}
+                return {"error": tr("File type {ext} not supported", ext=ext)}
             data = src.read_bytes()
             rel = f"course_{course_id}/{uuid.uuid4().hex}{ext}"
             (MEDIA_DIR / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -2950,13 +2975,13 @@ def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: in
                             timeout=120, capture_output=True,
                         )
                     except FileNotFoundError:
-                        raise RuntimeError("Ghostscript (gs) ist nicht installiert")
+                        raise RuntimeError(tr("Ghostscript (gs) is not installed"))
                     except subprocess.TimeoutExpired:
-                        raise RuntimeError("EPS-Konvertierung: Zeitüberschreitung")
+                        raise RuntimeError(tr("EPS conversion: timeout"))
                     if proc.returncode != 0 or not out.is_file():
                         # gs kann binäres Müll in stderr schreiben → tolerant decodieren
                         err = proc.stderr.decode("utf-8", errors="replace").strip()
-                        raise RuntimeError(f"EPS-Konvertierung fehlgeschlagen: {err[:200] or 'unbekannter Fehler'}")
+                        raise RuntimeError(tr("EPS conversion failed: {error}", error=err[:200] or tr("unknown error")))
                     return out.read_bytes()
 
             png = _gs_to_png_bytes(IMPORT_PNG_DPI)
@@ -2989,7 +3014,7 @@ def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: in
         n_pages = min(len(doc), MAX_MEDIA_PAGES)
         if n_pages <= 0:
             doc.close()
-            return {"error": "PDF hat keine Seiten"}
+            return {"error": tr("PDF has no pages")}
         media_list = []
         for pno in range(n_pages):
             page = doc[pno]
@@ -3037,16 +3062,16 @@ async def _convert_media_to_applet(
     """
     src = _staging_media_src(staging, entry["path"])
     if not src.is_file():
-        return {"error": "Datei nicht gefunden (Applet-Konvertierung)"}
+        return {"error": tr("File not found (applet conversion)")}
     ext = src.suffix.lower()
     if ext == ".svg":
         # PNG-Vorschau der Vision-Triage (deterministischer Name) als Referenzbild
         src = staging / "triage_preview" / (src.stem + ".png")
         if not src.is_file():
-            return {"error": "Keine PNG-Vorschau für SVG vorhanden (Applet-Konvertierung)"}
+            return {"error": tr("No PNG preview available for SVG (applet conversion)")}
         ext = ".png"
     if ext not in (".png", ".jpg", ".jpeg", ".webp"):
-        return {"error": f"Applet-Konvertierung nur für PNG/JPEG/WebP (hier: {ext})"}
+        return {"error": tr("Applet conversion only for PNG/JPEG/WebP (here: {ext})", ext=ext)}
     mime = IMAGE_MIME[ext]
     title = str(entry.get("triage_caption") or "").strip() or src.stem
     parts = [
@@ -3065,7 +3090,7 @@ async def _convert_media_to_applet(
     try:
         b64 = await asyncio.to_thread(lambda: base64.b64encode(src.read_bytes()).decode())
     except OSError as exc:
-        return {"error": f"Datei nicht lesbar: {exc}"}
+        return {"error": tr("File not readable: {error}", error=exc)}
     res = await llm_service.generate_applet(
         prompt="\n".join(parts),
         image_data_url=f"data:{mime};base64,{b64}",
@@ -3074,11 +3099,11 @@ async def _convert_media_to_applet(
     data = res.get("data") if res.get("success") else None
     html = str((data or {}).get("media") or "").strip()
     if not html:
-        return {"error": str(res.get("error") or "Applet-LLM lieferte keinen Code")[:300]}
+        return {"error": str(res.get("error") or tr("Applet LLM returned no code"))[:300]}
     try:
         media_service.validate_applet_content(html, "html")
     except Exception as exc:
-        return {"error": f"Applet-Code ungültig: {exc}"[:300]}
+        return {"error": tr("Applet code invalid: {error}", error=exc)[:300]}
     rel, mime_app, size = media_service.save_applet(course_id, html)
     with Session(engine) as s:
         media = CourseMedia(
@@ -3162,7 +3187,7 @@ async def run_media_job(
     logger.info("Import %s (Kurs %s): media gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "media", "running")
-        set_progress(import_id, stage="media", current="Medien werden importiert …")
+        set_progress(import_id, stage="media", current=tr("Importing media …"))
         snap = job_snapshot(import_id)
         if snap is None:
             return
@@ -3194,7 +3219,7 @@ async def run_media_job(
                 )
                 set_progress(import_id, unit_key=unit_key, unit_done=1, stage="media", stage_done_delta=1)
                 return
-            set_progress(import_id, unit_key=unit_key, unit_total=1, current=f"Medien: {path}")
+            set_progress(import_id, unit_key=unit_key, unit_total=1, current=tr("Media: {path}", path=path))
             tri = normalize_triage(entry.get("triage"))
             # SVG: immer direkt importieren — die Triage-Empfehlung „applet“
             # betrifft Rasterbilder (LLM-Konvertierung aus dem Bild); eine
@@ -3212,7 +3237,7 @@ async def run_media_job(
             else:
                 result = await asyncio.to_thread(_import_one_media, staging, course_id, entry, snap["created_by"])
             if "error" in result:
-                append_report(import_id, warnings=[f"Medium nicht importiert ({path}): {result['error']}"])
+                append_report(import_id, warnings=[tr(MEDIA_NOT_IMPORTED, path=path, error=result["error"])])
                 set_progress(import_id, stage="media", stage_failed_delta=1)
                 return
             if result.get("duplicate"):
@@ -3222,7 +3247,7 @@ async def run_media_job(
                     "media_id": result["media_ids"][0], "media_ids": result["media_ids"],
                 })
                 append_report(import_id, warnings=[
-                    f"Medium übersprungen ({path}): bereits in der Kurs-Medienbibliothek vorhanden."
+                    tr("Media item skipped ({path}): already in the course media library.", path=path)
                 ])
                 set_progress(import_id, unit_key=unit_key, unit_done=1, stage="media", stage_done_delta=1)
                 return
@@ -3264,16 +3289,16 @@ async def run_media_job(
         if outcome["stopped"]:
             return
         if outcome["crashed"]:
-            append_report(import_id, errors=[f"Medien-Import: unerwartete Fehler bei: {', '.join(outcome['crashed'][:10])}"])
+            append_report(import_id, errors=[tr("Media import: unexpected errors for: {items}", items=", ".join(outcome["crashed"][:10]))])
         # Referenz-Sync (Medien sind jetzt in der Bibliothek)
         with Session(engine) as s:
             media_service.sync_media_usages(s, course_id)
         set_stage_status(import_id, "media", "done")
-        set_progress(import_id, current="Medien-Import abgeschlossen.")
+        set_progress(import_id, current=tr("Media import completed."))
         logger.info("Import %s: media abgeschlossen", import_id)
     except Exception as exc:
         logger.exception("Import %s: media Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"media-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="media", error=exc)])
         if stage_status(import_id, "media") == "running":
             set_stage_status(import_id, "media", "error")
 
@@ -3405,7 +3430,7 @@ async def run_references_job(
     logger.info("Import %s (Kurs %s): references gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "references", "running")
-        set_progress(import_id, stage="references", current="Quellen werden importiert …")
+        set_progress(import_id, stage="references", current=tr("Importing references …"))
         snap = job_snapshot(import_id)
         if snap is None:
             return
@@ -3439,7 +3464,7 @@ async def run_references_job(
                              stage="references", stage_done_delta=1)
                 return
             set_progress(import_id, unit_key=unit_key, unit_total=1,
-                         current=f"Quellen: {key}" + (" (überschreiben)" if overwrite else ""))
+                         current=tr("References: {key} (overwrite)", key=key) if overwrite else tr("References: {key}", key=key))
             description = ""
             if not data.get("stub"):
                 # Beschreibung: wann soll die Quelle zitiert werden? (Public-LLM, best effort)
@@ -3505,14 +3530,14 @@ async def run_references_job(
             return
         if outcome["crashed"]:
             append_report(import_id, errors=[
-                f"Quellen-Import: unerwartete Fehler bei: {', '.join(outcome['crashed'][:10])}"
+                tr("Reference import: unexpected errors for: {items}", items=", ".join(outcome["crashed"][:10]))
             ])
         set_stage_status(import_id, "references", "done")
-        set_progress(import_id, current="Quellen-Import abgeschlossen.")
+        set_progress(import_id, current=tr("Reference import completed."))
         logger.info("Import %s: references abgeschlossen", import_id)
     except Exception as exc:
         logger.exception("Import %s: references Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"references-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="references", error=exc)])
         if stage_status(import_id, "references") == "running":
             set_stage_status(import_id, "references", "error")
 
@@ -3647,7 +3672,7 @@ async def run_ref_extract_job(course_id: int, import_id: int) -> None:
     logger.info("Import %s (Kurs %s): ref_extract gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "ref_extract", "running")
-        set_progress(import_id, current="Quellen werden extrahiert …")
+        set_progress(import_id, current=tr("Extracting references …"))
         snap = job_snapshot(import_id)
         if snap is None:
             return
@@ -3673,14 +3698,14 @@ async def run_ref_extract_job(course_id: int, import_id: int) -> None:
         for i in range(IMPORT_PLAN_MAX_ITERATIONS):
             if not await gate(import_id, "ref_extract"):
                 return
-            set_progress(import_id, current=f"Quellen-Extraktion: Schritt {i + 1}/{IMPORT_PLAN_MAX_ITERATIONS} …")
+            set_progress(import_id, current=tr("Reference extraction: step {i}/{n} …", i=i + 1, n=IMPORT_PLAN_MAX_ITERATIONS))
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_PLAN)
             res = await llm_service.import_ref_extract_step(
                 bib_text, _known_refs_text(snap["reference_map"]), digests, steps, config=llm_cfg
             )
             if not res["success"]:
                 append_report(import_id, errors=[
-                    f"Quellen-Extraktion: LLM-Fehler: {res.get('error')}"
+                    tr("Reference extraction: LLM error: {error}", error=res.get("error"))
                 ])
                 set_stage_status(import_id, "ref_extract", "error")
                 return
@@ -3705,19 +3730,19 @@ async def run_ref_extract_job(course_id: int, import_id: int) -> None:
                     imp.report = r
                 _mutate(import_id, fn2)
                 set_stage_status(import_id, "ref_extract", "done")
-                set_progress(import_id, current="Quellen-Extraktion abgeschlossen.")
+                set_progress(import_id, current=tr("Reference extraction completed."))
                 logger.info("Import %s: ref_extract abgeschlossen (%d Quellen)", import_id, len(new_map))
                 return
             steps += (f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
                       "Tool: (unbekannte Aktion — verwende read_file oder final_refs)\n")
 
         append_report(import_id, warnings=[
-            "Quellen-Extraktion unvollständig (Iterations-Budget) — die deterministischen Quellen stehen weiterhin zur Verfügung."
+            tr("Reference extraction incomplete (iteration budget) — the deterministic references are still available.")
         ])
         set_stage_status(import_id, "ref_extract", "error")
     except Exception as exc:
         logger.exception("Import %s: ref_extract Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"ref_extract-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="ref_extract", error=exc)])
         if stage_status(import_id, "ref_extract") == "running":
             set_stage_status(import_id, "ref_extract", "error")
 
@@ -4054,7 +4079,7 @@ async def run_planner_job(course_id: int, import_id: int) -> None:
     logger.info("Import %s (Kurs %s): plan gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "plan", "running")
-        set_progress(import_id, current="Kapitel-Planner analysiert die Materialien …")
+        set_progress(import_id, current=tr("Chapter planner is analyzing the materials …"))
         snap = job_snapshot(import_id)
         if snap is None:
             return
@@ -4074,7 +4099,7 @@ async def run_planner_job(course_id: int, import_id: int) -> None:
         for i in range(IMPORT_PLAN_MAX_ITERATIONS):
             if not await gate(import_id, "plan"):
                 return
-            set_progress(import_id, current=f"Kapitel-Planner: Schritt {i + 1}/{IMPORT_PLAN_MAX_ITERATIONS} …")
+            set_progress(import_id, current=tr("Chapter planner: step {i}/{n} …", i=i + 1, n=IMPORT_PLAN_MAX_ITERATIONS))
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_PLAN)
             res = await llm_service.import_script_planner_step(
                 file_tree, digests, main_tex, previous_plan, steps, config=llm_cfg
@@ -4099,7 +4124,7 @@ async def run_planner_job(course_id: int, import_id: int) -> None:
                     raw_chapters = action.get("chapters")  # altes (einzelnes) Format
                 chapters = _normalize_plan(raw_chapters)
                 if action.get("notes"):
-                    append_report(import_id, warnings=[f"Planner-Anmerkung: {str(action['notes'])[:300]}"])
+                    append_report(import_id, warnings=[tr("Planner note: {note}", note=str(action["notes"])[:300])])
                 break
             steps += (
                 f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
@@ -4109,16 +4134,16 @@ async def run_planner_job(course_id: int, import_id: int) -> None:
         if chapters is None or not chapters:
             chapters = _fallback_plan(snap["manifest"], snap["file_map"])
             append_report(import_id, warnings=[
-                "Kapitel-Planner lief nicht erfolgreich zu Ende — Fallback-Plan erstellt (je Text-Datei ein Kapitel)."
+                tr("Chapter planner did not finish successfully — fallback plan created (one chapter per text file).")
             ])
         # Der neue Plan ersetzt die alten Vorschläge komplett.
         set_chapter_plan(import_id, chapters)
         set_stage_status(import_id, "plan", "done")
-        set_progress(import_id, current="Kapitel-Vorschläge erstellt.")
+        set_progress(import_id, current=tr("Chapter suggestions created."))
         logger.info("Import %s: plan abgeschlossen (%d Vorschläge)", import_id, len(chapters))
     except Exception as exc:
         logger.exception("Import %s: plan Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"plan-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="plan", error=exc)])
         if stage_status(import_id, "plan") == "running":
             set_stage_status(import_id, "plan", "error")
 
@@ -4133,7 +4158,7 @@ async def run_slides_planner_job(course_id: int, import_id: int) -> None:
     logger.info("Import %s (Kurs %s): slides_plan gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "slides_plan", "running")
-        set_progress(import_id, current="Folien-Planner analysiert die Materialien …")
+        set_progress(import_id, current=tr("Slides planner is analyzing the materials …"))
         snap = job_snapshot(import_id)
         if snap is None:
             return
@@ -4149,7 +4174,7 @@ async def run_slides_planner_job(course_id: int, import_id: int) -> None:
         for i in range(IMPORT_PLAN_MAX_ITERATIONS):
             if not await gate(import_id, "slides_plan"):
                 return
-            set_progress(import_id, current=f"Folien-Planner: Schritt {i + 1}/{IMPORT_PLAN_MAX_ITERATIONS} …")
+            set_progress(import_id, current=tr("Slides planner: step {i}/{n} …", i=i + 1, n=IMPORT_PLAN_MAX_ITERATIONS))
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_PLAN)
             res = await llm_service.import_slides_planner_step(
                 file_tree, digests, zip_decks, previous_plan, steps, config=llm_cfg
@@ -4174,7 +4199,7 @@ async def run_slides_planner_job(course_id: int, import_id: int) -> None:
                     raw = action.get("decks")  # Fallback-Format
                 decks = _normalize_slides_plan(raw)
                 if action.get("notes"):
-                    append_report(import_id, warnings=[f"Folien-Planner-Anmerkung: {str(action['notes'])[:300]}"])
+                    append_report(import_id, warnings=[tr("Slides planner note: {note}", note=str(action["notes"])[:300])])
                 break
             steps += (
                 f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
@@ -4185,16 +4210,16 @@ async def run_slides_planner_job(course_id: int, import_id: int) -> None:
             # Fallback: 1:1 aus den Skript-Kapiteln ableiten
             decks = _derive_slides_plan(snap["chapter_plan"])
             append_report(import_id, warnings=[
-                "Folien-Planner lief nicht erfolgreich zu Ende — Folien-Plan aus dem Skript-Plan abgeleitet."
+                tr("Slides planner did not finish successfully — slides plan derived from the lecture notes plan.")
             ])
         # Der neue Plan ersetzt die alten Vorschläge komplett.
         set_slides_plan(import_id, decks)
         set_stage_status(import_id, "slides_plan", "done")
-        set_progress(import_id, current="Deck-Vorschläge erstellt.")
+        set_progress(import_id, current=tr("Deck suggestions created."))
         logger.info("Import %s: slides_plan abgeschlossen (%d Vorschläge)", import_id, len(decks))
     except Exception as exc:
         logger.exception("Import %s: slides_plan Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"slides_plan-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="slides_plan", error=exc)])
         if stage_status(import_id, "slides_plan") == "running":
             set_stage_status(import_id, "slides_plan", "error")
 
@@ -4209,7 +4234,7 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
     logger.info("Import %s (Kurs %s): tasks_plan gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "tasks_plan", "running")
-        set_progress(import_id, current="Aufgaben-Planner analysiert die Materialien …")
+        set_progress(import_id, current=tr("Task planner is analyzing the materials …"))
         snap = job_snapshot(import_id)
         if snap is None:
             return
@@ -4225,7 +4250,7 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
         for i in range(IMPORT_PLAN_MAX_ITERATIONS):
             if not await gate(import_id, "tasks_plan"):
                 return
-            set_progress(import_id, current=f"Aufgaben-Planner: Schritt {i + 1}/{IMPORT_PLAN_MAX_ITERATIONS} …")
+            set_progress(import_id, current=tr("Task planner: step {i}/{n} …", i=i + 1, n=IMPORT_PLAN_MAX_ITERATIONS))
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_PLAN)
             res = await llm_service.import_tasks_planner_step(
                 file_tree, digests, previous_plan, steps, config=llm_cfg
@@ -4251,7 +4276,7 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
                     raw = action.get("tasks")  # Fallback-Format
                 tasks = _normalize_tasks_plan(raw)
                 if action.get("notes"):
-                    append_report(import_id, warnings=[f"Aufgaben-Planner-Anmerkung: {str(action['notes'])[:300]}"])
+                    append_report(import_id, warnings=[tr("Task planner note: {note}", note=str(action["notes"])[:300])])
                 break
             steps += (
                 f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
@@ -4259,9 +4284,10 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
             )
 
         if tasks is None:
-            err = "Aufgaben-Planner lief nicht erfolgreich zu Ende — bitte erneut starten."
+            err = tr("Task planner did not finish successfully — please start it again.")
             if llm_error:
-                err += f" (LLM: {str(llm_error)[:200]})"
+                err = tr("Task planner did not finish successfully — please start it again. (LLM: {error})",
+                         error=str(llm_error)[:200])
             append_report(import_id, errors=[err])
             set_stage_status(import_id, "tasks_plan", "error")
             return
@@ -4269,11 +4295,11 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
         # Übungsaufgaben in den Materialien — gültiges Ergebnis).
         set_tasks_plan(import_id, tasks)
         set_stage_status(import_id, "tasks_plan", "done")
-        set_progress(import_id, current="Aufgaben-Vorschläge erstellt.")
+        set_progress(import_id, current=tr("Task suggestions created."))
         logger.info("Import %s: tasks_plan abgeschlossen (%d Vorschläge)", import_id, len(tasks))
     except Exception as exc:
         logger.exception("Import %s: tasks_plan Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"tasks_plan-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="tasks_plan", error=exc)])
         if stage_status(import_id, "tasks_plan") == "running":
             set_stage_status(import_id, "tasks_plan", "error")
 
@@ -4351,7 +4377,7 @@ def sanitize_untrusted_markdown(text: str) -> tuple[str, list[str]]:
             cleaned = _DANGEROUS_TAG_RE.sub("", cleaned)
         cleaned = _ON_ATTR_RE.sub("", cleaned)
         if _JS_URL_RE.search(cleaned):
-            warnings.append("Import: 'javascript:-URL' aus generiertem Inhalt entfernt.")
+            warnings.append(tr("Import: 'javascript:' URL removed from generated content."))
             cleaned = _JS_URL_RE.sub("", cleaned)
         for tag in ("script", "style", "iframe"):
             if re.search(rf"<{tag}\b", cleaned, re.I) and not re.search(rf"</{tag}\s*>", cleaned, re.I):
@@ -4360,11 +4386,11 @@ def sanitize_untrusted_markdown(text: str) -> tuple[str, list[str]]:
                 break
         out.append(cleaned)
     if n_dangerous:
-        warnings.append(f"Import: {n_dangerous} HTML-Tags (script/iframe/img/…) aus LLM-Antwort entfernt.")
+        warnings.append(tr("Import: {n} HTML tags (script/iframe/img/…) removed from LLM response.", n=n_dangerous))
     ext = sorted(set(_EXT_URL_RE.findall(text or "")))
     if ext:
         shown = ", ".join(ext[:10]) + ("…" if len(ext) > 10 else "")
-        warnings.append(f"Import: externe URL(s) im generierten Inhalt gefunden: {shown}")
+        warnings.append(tr("Import: external URL(s) found in generated content: {urls}", urls=shown))
     return "\n".join(out), warnings
 
 
@@ -4681,7 +4707,7 @@ async def _generate_chapter(
     warns: list[str] = []
     raw, img_refs, _has_tex = await asyncio.to_thread(_collect_sources, staging, ch, by_path)
     if not raw.strip():
-        raise RuntimeError("Kein Quelltext für dieses Kapitel (Sources leer/ungültig).")
+        raise RuntimeError(tr("No source text for this chapter (sources empty/invalid)."))
 
     # Bild-URLs (nur importierte Medien)
     url_map = {}
@@ -4703,17 +4729,17 @@ async def _generate_chapter(
     ]
     if unresolved_imgs:
         warns.append(
-            f"Skript „{ch['title']}“: {len(unresolved_imgs)} Bildreferenz(en) nicht in den importierten "
-            f"Medien auffindbar — die Bilder fallen weg: {', '.join(unresolved_imgs[:10])}"
+            tr("Lecture notes „{title}“: {n} image reference(s) not found in the imported media — the images are dropped: {refs}",
+               title=ch["title"], n=len(unresolved_imgs), refs=", ".join(unresolved_imgs[:10]))
         )
     # Debug-Log: welche Quellen (Dateien/Zeilen) + Bildstatistik
     src_desc = ", ".join(
-        f"{s.get('file')} (Z {s.get('start_line') or 1}–{s.get('end_line')})" for s in (ch.get("sources") or [])[:20]
-    ) or "(keine)"
-    log_bits = [f"Quellen: {src_desc}"]
+        _source_range(s) for s in (ch.get("sources") or [])[:20]
+    ) or tr("(none)")
+    log_bits = [tr("Sources: {sources}", sources=src_desc)]
     if img_refs:
-        log_bits.append(f"Bilder: {len(img_refs) - len(unresolved_imgs)}/{len(img_refs)} aufgelöst")
-    append_report(import_id, log=[f"Skript „{ch['title']}“: " + " | ".join(log_bits)])
+        log_bits.append(tr("Images: {n}/{m} resolved", n=len(img_refs) - len(unresolved_imgs), m=len(img_refs)))
+    append_report(import_id, log=[tr("Lecture notes „{title}“: {details}", title=ch["title"], details=" | ".join(log_bits))])
     # Roh bleibt roh: Das LLM konvertiert LaTeX/Markdown selbst (Prompt erklärt
     # die Marker-Zeilen) — eine vor-konvertierte Fassung verwirrte es eher.
     # EIN LLM-Call pro Kapitel (wie bei Slides): der Quelltext wird NICHT
@@ -4721,8 +4747,8 @@ async def _generate_chapter(
     # könnten überlaufen).
     if len(raw) > CHAPTER_INPUT_WARN_CHARS:
         warns.append(
-            f"Skript „{ch['title']}“: Achtung, sehr großer Input ({len(raw)} Zeichen) — "
-            f"bei zu kleinen Kontextfenstern können Probleme auftauchen."
+            tr("Lecture notes „{title}“: caution, very large input ({n} characters) — problems may occur with context windows that are too small.",
+               title=ch["title"], n=len(raw))
         )
 
     # Kontext: andere Kapitel (generierte Summaries, sonst Plan-Digests) — auch
@@ -4741,7 +4767,7 @@ async def _generate_chapter(
 
     async with llm_sem:
         if not await gate(import_id, "script"):
-            raise RuntimeError("gestoppt (Pause/Cancel)")
+            raise _JobStopped("stopped (pause/cancel)")
         res = await llm_service.import_convert_chapter(
             chapter_title=ch["title"],
             other_chapters=other_text,
@@ -4757,10 +4783,10 @@ async def _generate_chapter(
             max_tokens=min(65536, len(raw) // 4 + 8192),
         )
     if not res["success"]:
-        raise RuntimeError(f"LLM-Konvertierung fehlgeschlagen: {res.get('error')}")
+        raise RuntimeError(tr("LLM conversion failed: {error}", error=res.get("error")))
     content = strip_outer_fence(res["data"]["model_solution"]).strip()
     if not content:
-        raise RuntimeError("LLM hat leeren Inhalt geliefert.")
+        raise RuntimeError(tr("LLM returned empty content."))
     # Das LLM-Kapitel-Label (aus dem Quell-\label abgeleitet, s. Label-Regeln im
     # Prompt) wird übernommen — es ist Single Source of Truth für Cross-Refs
     # (Summaries, andere Kapitel, Folien). Fehlt es, wird ein deterministischer
@@ -4782,7 +4808,7 @@ async def _generate_chapter(
     expected = [_resolve_image_path(r, url_map) for r in img_refs]
     for url in {u for u in expected if u}:
         if url not in content:
-            warns.append(f"Skript „{ch['title']}“: erwartetes Bild {url} fehlt im generierten Inhalt.")
+            warns.append(tr("Lecture notes „{title}“: expected image {url} is missing in the generated content.", title=ch["title"], url=url))
     return content, sec_label, warns
 
 
@@ -4875,10 +4901,10 @@ async def _gather_sources(
     tool_budget = 0
     for i in range(IMPORT_GATHER_MAX_ITERATIONS):
         if not await gate(import_id, stage):
-            raise RuntimeError("gestoppt (Pause/Cancel)")
+            raise _JobStopped("stopped (pause/cancel)")
         set_progress(
             import_id,
-            current=f'Quellen-Sammlung „{title}“: Schritt {i + 1}/{IMPORT_GATHER_MAX_ITERATIONS} …',
+            current=tr("Gathering sources „{title}“: step {i}/{n} …", title=title, i=i + 1, n=IMPORT_GATHER_MAX_ITERATIONS),
         )
         async with llm_sem:
             res = await llm_service.import_gather_step(
@@ -4925,7 +4951,7 @@ async def _gather_sources(
 
     # Iterations-Budget erschöpft → keine Quellen ermittelt
     append_report(import_id, warnings=[
-        f'Quellen-Sammlung „{title}“ unvollständig (Iterations-Budget) — keine Quellen ermittelt.'
+        tr("Gathering sources „{title}“ incomplete (iteration budget) — no sources found.", title=title)
     ])
     return [], ""
 
@@ -5002,7 +5028,7 @@ async def run_script_job(course_id: int, import_id: int) -> None:
             unit_key = f"script:{idx}"
             if not await gate(import_id, "script"):
                 return
-            set_progress(import_id, current=f"Skript: {ch['title']}", unit_key=unit_key, unit_total=1)
+            set_progress(import_id, current=tr("Lecture notes: {title}", title=ch["title"]), unit_key=unit_key, unit_total=1)
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_CONVERT)
             try:
                 # Kapitel ohne Quellen → LLM ermittelt sie aus Beschreibung + Dateibaum.
@@ -5011,7 +5037,7 @@ async def run_script_job(course_id: int, import_id: int) -> None:
                 # danach komplett neu aus den Import-Materialien generiert.
                 # (Sobald sources gesetzt sind → Gather wird übersprungen, resume-safe.)
                 if not ch.get("sources"):
-                    set_progress(import_id, current=f"Skript: {ch['title']} — Quellen werden aus den Materialien ermittelt …")
+                    set_progress(import_id, current=tr("Lecture notes: {title} — determining sources from the materials …", title=ch["title"]))
                     gathered = await _gather_sources(
                         course_id, import_id, snap, staging, ch["title"],
                         ch.get("description") or "",
@@ -5020,10 +5046,10 @@ async def run_script_job(course_id: int, import_id: int) -> None:
                     if gathered is None:
                         update_plan_chapter(import_id, idx, {
                             "script_status": "error",
-                            "script_error": "Quellen-Sammlung fehlgeschlagen (LLM-Aufruf).",
+                            "script_error": tr("Gathering sources failed (LLM call)."),
                         })
                         append_report(import_id, errors=[
-                            f"Skript-Kapitel „{ch['title']}“: Quellen-Sammlung fehlgeschlagen (LLM-Aufruf)."
+                            tr("Chapter „{title}“: gathering sources failed (LLM call).", title=ch["title"])
                         ])
                         continue
                     sources, _notes = gathered
@@ -5034,20 +5060,21 @@ async def run_script_job(course_id: int, import_id: int) -> None:
                         update_plan_chapter(import_id, idx, patch)
                         ch.update(patch)
                         append_report(import_id, warnings=[
-                            f"Skript-Kapitel „{ch['title']}“: Quellen automatisch ermittelt "
-                            f"({len(sources)} Datei(n))."
+                            tr("Chapter „{title}“: sources determined automatically ({n} file(s)).",
+                               title=ch["title"], n=len(sources))
                         ])
                         gather_log = ", ".join(
-                            f"{s.get('file')} (Z {s.get('start_line') or 1}–{s.get('end_line')})" for s in sources[:20]
-                        ) or "(keine)"
-                        append_report(import_id, log=[f"Skript „{ch['title']}“: Quellen automatisch ermittelt: {gather_log}"])
+                            _source_range(s) for s in sources[:20]
+                        ) or tr("(none)")
+                        append_report(import_id, log=[tr("Lecture notes „{title}“: sources determined automatically: {sources}",
+                                                         title=ch["title"], sources=gather_log)])
                     if not sources:
                         update_plan_chapter(import_id, idx, {
                             "script_status": "error",
-                            "script_error": "Keine passenden Quellen in den importierten Materialien gefunden.",
+                            "script_error": tr("No matching sources found in the imported materials."),
                         })
                         append_report(import_id, errors=[
-                            f"Skript-Kapitel „{ch['title']}“: Keine passenden Quellen in den importierten Materialien gefunden."
+                            tr("Chapter „{title}“: no matching sources found in the imported materials.", title=ch["title"])
                         ])
                         continue
                 content, _sec_label, warns = await _generate_chapter(
@@ -5081,22 +5108,22 @@ async def run_script_job(course_id: int, import_id: int) -> None:
                 })
                 set_progress(import_id, unit_key=unit_key, unit_done=1)
             except RuntimeError as e:
-                if "gestoppt" in str(e):
+                if isinstance(e, _JobStopped):
                     return
                 logger.warning("Import %s: Kapitel %s: %s", import_id, ch["title"], e)
                 update_plan_chapter(import_id, idx, {"script_status": "error", "script_error": str(e)[:500]})
-                append_report(import_id, errors=[f"Skript-Kapitel „{ch['title']}“: {e}"])
+                append_report(import_id, errors=[tr("Chapter „{title}“: {error}", title=ch["title"], error=e)])
             except Exception as e:
                 logger.exception("Import %s: Kapitel %s fehlgeschlagen", import_id, ch["title"])
                 update_plan_chapter(import_id, idx, {"script_status": "error", "script_error": str(e)[:500]})
-                append_report(import_id, errors=[f"Skript-Kapitel „{ch['title']}“: {e}"])
+                append_report(import_id, errors=[tr("Chapter „{title}“: {error}", title=ch["title"], error=e)])
 
         set_stage_status(import_id, "script", "done")
-        set_progress(import_id, current="Skript-Generierung abgeschlossen.")
+        set_progress(import_id, current=tr("Lecture notes generation completed."))
         logger.info("Import %s: script abgeschlossen", import_id)
     except Exception as exc:
         logger.exception("Import %s: script Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"script-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="script", error=exc)])
         if stage_status(import_id, "script") == "running":
             set_stage_status(import_id, "script", "error")
 
@@ -5232,8 +5259,8 @@ def _resolve_source_slides(import_id: int, dk: dict, staging: Path, by_path: dic
     if n_total > IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1:
         collected = collected[:IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1]
         append_report(import_id, warnings=[
-            f"Deck „{dk['title']}“: {n_total} Quell-Folien, nur die ersten "
-            f"{IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1} konvertiert (Sicherheits-Cap)."
+            tr("Deck „{title}“: {n} source slides, only the first {max} converted (safety cap).",
+               title=dk["title"], n=n_total, max=IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1)
         ])
     return (
         f"QUELLE FOLIEN (1:1 konvertieren, Reihenfolge + Inhalt beibehalten; "
@@ -5272,14 +5299,14 @@ async def _generate_deck(
     if not section_content.strip() and n_src_slides == 0:
         if not dk.get("sources"):
             # Deck ohne Quellen → LLM ermittelt sie aus Beschreibung + Dateibaum
-            set_progress(import_id, current=f"Folien: {dk['title']} — Quellen werden aus den Materialien ermittelt …")
+            set_progress(import_id, current=tr("Slides: {title} — determining sources from the materials …", title=dk["title"]))
             gathered = await _gather_sources(
                 course_id, import_id, snap, staging, dk["title"],
                 dk.get("description") or "",
                 "slides", "slides", llm_cfg, llm_sem,
             )
             if gathered is None:
-                raise RuntimeError("Quellen-Sammlung fehlgeschlagen (LLM-Aufruf).")
+                raise RuntimeError(tr("Gathering sources failed (LLM call)."))
             sources, _notes = gathered
             patch: dict[str, Any] = {}
             if sources:
@@ -5288,12 +5315,13 @@ async def _generate_deck(
                 update_slides_deck(import_id, idx, patch)
                 dk.update(patch)
                 append_report(import_id, warnings=[
-                    f"Deck „{dk['title']}“: Quellen automatisch ermittelt ({len(sources)} Datei(n))."
+                    tr("Deck „{title}“: sources determined automatically ({n} file(s)).", title=dk["title"], n=len(sources))
                 ])
                 gather_log = ", ".join(
-                    f"{s.get('file')} (Z {s.get('start_line') or 1}–{s.get('end_line')})" for s in sources[:20]
-                ) or "(keine)"
-                append_report(import_id, log=[f"Deck „{dk['title']}“: Quellen automatisch ermittelt: {gather_log}"])
+                    _source_range(s) for s in sources[:20]
+                ) or tr("(none)")
+                append_report(import_id, log=[tr("Deck „{title}“: sources determined automatically: {sources}",
+                                                 title=dk["title"], sources=gather_log)])
             section_parts = _deck_source_sections(snap, dk)
             section_content = "\n\n".join(
                 f'=== Skript-Kapitel „{t}“ ===\n{c}' for t, c in section_parts if c.strip()
@@ -5314,17 +5342,14 @@ async def _generate_deck(
     # Debug-Log: welche Quellen (Skript-Kapitel, Dateien, 1:1-Folien) dienen diesem Deck
     src_bits: list[str] = []
     if section_parts:
-        src_bits.append(
-            "Skript-Kapitel: " + ", ".join(f"“{t}“" for t, _ in section_parts)
-            + f" ({len(section_content)} Zeichen)"
-        )
+        src_bits.append(tr("Chapters: {titles} ({n} characters)",
+                           titles=", ".join(f"“{t}“" for t, _ in section_parts), n=len(section_content)))
     if used_raw_sources and dk.get("sources"):
-        src_bits.append("Dateien: " + ", ".join(
-            f"{s.get('file')} (Z {s.get('start_line') or 1}–{s.get('end_line')})" for s in dk["sources"][:20]
-        ))
+        src_bits.append(tr("Files: {files}", files=", ".join(_source_range(s) for s in dk["sources"][:20])))
     if n_src_slides:
-        src_bits.append(f"1:1 aus {n_src_slides} Quell-Folien (pptx)")
-    append_report(import_id, log=[f"Deck „{dk['title']}“: Quelle: " + (" | ".join(src_bits) or "(keine)")])
+        src_bits.append(tr("1:1 from {n} source slides (pptx)", n=n_src_slides))
+    append_report(import_id, log=[tr("Deck „{title}“: source: {details}", title=dk["title"],
+                                     details=" | ".join(src_bits) or tr("(none)"))])
 
     # Kontext: andere Decks + Skript-Kapitel (interne Summaries) — Medien kommen
     # über das Bild-Mapping (inkl. Kurzbeschreibungen)
@@ -5336,7 +5361,7 @@ async def _generate_deck(
     )
 
     if not section_content.strip() and n_src_slides == 0:
-        raise RuntimeError("Kein Quelltext für dieses Deck (Skript-Kapitel und Sources leer).")
+        raise RuntimeError(tr("No source text for this deck (chapters and sources empty)."))
 
     # 1:1-Modus (QUELLE FOLIEN vorhanden) — für Runaway-Cap und Fallback-Text.
     is_1to1 = n_src_slides > 0
@@ -5347,8 +5372,8 @@ async def _generate_deck(
     max_tokens = _deck_output_tokens(n_src_slides, len(source))
     if len(section_content) > IMPORT_SLIDE_DECK_SOURCE_WARN_CHARS:
         append_report(import_id, warnings=[
-            f"Deck „{dk['title']}“: Achtung, sehr großer Input ({len(section_content)} Zeichen) — "
-            f"bei zu kleinen Kontextfenstern können Probleme auftauchen."
+            tr("Deck „{title}“: caution, very large input ({n} characters) — problems may occur with context windows that are too small.",
+               title=dk["title"], n=len(section_content))
         ])
     ctx = other_context
     last_err: Optional[str] = None
@@ -5356,7 +5381,7 @@ async def _generate_deck(
     for attempt in range(2):
         async with llm_sem:
             if not await gate(import_id, "slides"):
-                raise RuntimeError("gestoppt (Pause/Cancel)")
+                raise _JobStopped("stopped (pause/cancel)")
             res = await llm_service.import_generate_slide_deck(
                 dk["title"], ctx,
                 ", ".join(sorted(script_labels)) or "(keine)",
@@ -5364,12 +5389,12 @@ async def _generate_deck(
                 config=llm_cfg, max_tokens=max_tokens,
             )
         if not res["success"]:
-            last_err = str(res.get("error") or "LLM-Fehler")
+            last_err = str(res.get("error") or tr("LLM error"))
             ctx = other_context + f"\n\nFEHLER DES VORIGEN VERSUCHS: {last_err} — korrigiere das Deck-Format strikt."
             continue
         draft = strip_outer_fence(res["data"]["model_solution"]).strip()
         if not draft:
-            last_err = "LLM hat leeren Inhalt geliefert."
+            last_err = tr("LLM returned empty content.")
             ctx = other_context + f"\n\nFEHLER DES VORIGEN VERSUCHS: {last_err}"
             continue
         try:
@@ -5379,8 +5404,8 @@ async def _generate_deck(
                 # orientiert sich am Inhalt der QUELLE)
                 draft = cap_slides(draft, n_src_slides + 2)
                 append_report(import_id, warnings=[
-                    f"Deck „{dk['title']}“: {n} Folien, auf {n_src_slides + 2} gekappt "
-                    f"(Sicherheits-Cap im 1:1-Modus)."
+                    tr("Deck „{title}“: {n} slides, capped at {max} (safety cap in 1:1 mode).",
+                       title=dk["title"], n=n, max=n_src_slides + 2)
                 ])
             parse_slides(draft)  # strikte Validierung (wirft SlideError)
             draft, warns = sanitize_untrusted_markdown(draft)
@@ -5392,13 +5417,13 @@ async def _generate_deck(
             last_err = str(e)
             ctx = other_context + f"\n\nFEHLER DES VORIGEN VERSUCHS: {last_err} — nutze das Format EXAKT wie beschrieben."
     if content is None:
-        raise RuntimeError(f"Deck konnte nicht generiert/validiert werden: {last_err}")
+        raise RuntimeError(tr("Deck could not be generated/validated: {error}", error=last_err))
 
     # Post-Check: erwartete Bild-URLs vorhanden?
     for url in {u for u in (_resolve_image_path(r, url_map) for r in img_refs) if u}:
         if url not in content:
             append_report(import_id, warnings=[
-                f"Deck „{dk['title']}“: erwartetes Bild {url} fehlt im generierten Deck."
+                tr("Deck „{title}“: expected image {url} is missing in the generated deck.", title=dk["title"], url=url)
             ])
     return content
 
@@ -5466,7 +5491,7 @@ async def run_slides_job(course_id: int, import_id: int) -> None:
             unit_key = f"slides:{idx}"
             if not await gate(import_id, "slides"):
                 return
-            set_progress(import_id, current=f"Folien: {dk['title']}", unit_key=unit_key, unit_total=1)
+            set_progress(import_id, current=tr("Slides: {title}", title=dk["title"]), unit_key=unit_key, unit_total=1)
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_CONVERT)
             try:
                 content = await _generate_deck(
@@ -5519,15 +5544,15 @@ async def run_slides_job(course_id: int, import_id: int) -> None:
                 set_progress(import_id, unit_key=unit_key, unit_done=1)
                 success += 1
             except RuntimeError as e:
-                if "gestoppt" in str(e):
+                if isinstance(e, _JobStopped):
                     return
                 logger.warning("Import %s: Deck %s: %s", import_id, dk["title"], e)
                 update_slides_deck(import_id, idx, {"slides_status": "error", "slides_error": str(e)[:500]})
-                append_report(import_id, errors=[f"Slide-Deck „{dk['title']}“: {e}"])
+                append_report(import_id, errors=[tr("Slide deck „{title}“: {error}", title=dk["title"], error=e)])
             except Exception as e:
                 logger.exception("Import %s: Deck %s fehlgeschlagen", import_id, dk["title"])
                 update_slides_deck(import_id, idx, {"slides_status": "error", "slides_error": str(e)[:500]})
-                append_report(import_id, errors=[f"Slide-Deck „{dk['title']}“: {e}"])
+                append_report(import_id, errors=[tr("Slide deck „{title}“: {error}", title=dk["title"], error=e)])
 
         # Modus B: Original-Deck löschen (nur bei Erfolg + Backup)
         if mode == "B" and delete_original and success > 0:
@@ -5541,17 +5566,17 @@ async def run_slides_job(course_id: int, import_id: int) -> None:
                         s.delete(d)
                     s.commit()
                 append_report(import_id, warnings=[
-                    f"Original-Deck „{decks[0]['title']}“ wurde gelöscht (Backup im Staging-Verzeichnis)."
+                    tr("Original deck „{title}“ was deleted (backup in the staging directory).", title=decks[0]["title"])
                 ])
             except Exception as e:
-                append_report(import_id, errors=[f"Original-Deck konnte nicht gelöscht werden: {e}"])
+                append_report(import_id, errors=[tr("Original deck could not be deleted: {error}", error=e)])
 
         set_stage_status(import_id, "slides", "done")
-        set_progress(import_id, current="Folien-Generierung abgeschlossen.")
+        set_progress(import_id, current=tr("Slides generation completed."))
         logger.info("Import %s: slides abgeschlossen (%d Decks)", import_id, success)
     except Exception as exc:
         logger.exception("Import %s: slides Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"slides-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="slides", error=exc)])
         if stage_status(import_id, "slides") == "running":
             set_stage_status(import_id, "slides", "error")
 
@@ -5588,15 +5613,15 @@ def _validate_task_payload(data: dict, planned_type: str) -> Optional[str]:
     if final_type not in ("text", "mc"):
         final_type = "text"
     if not str(data.get("description") or "").strip():
-        return '"description" (Aufgabenstellung) ist leer.'
+        return tr('"description" (task statement) is empty.')
     if final_type == "mc":
         qs = data.get("mc_questions")
         if not isinstance(qs, list) or not qs:
-            return '"mc_questions" fehlt oder ist leer.'
+            return tr('"mc_questions" is missing or empty.')
         try:
             validate_mc_data({"penalty_enabled": False, "questions": qs})
         except McValidationError as e:
-            return f"MC-Fragen ungültig: {e}"
+            return tr("MC questions invalid: {error}", error=e)
     return None
 
 
@@ -5654,14 +5679,13 @@ async def _generate_task(
         tk.get("description") or "", "tasks", "tasks", llm_cfg, llm_sem,
     )
     if gathered is None:
-        raise RuntimeError("Quellen-Sammlung fehlgeschlagen (LLM-Aufruf).")
+        raise RuntimeError(tr("Gathering sources failed (LLM call)."))
     sources, _notes = gathered
     if not sources:
-        raise RuntimeError("Keine Quellen für die Aufgabe gefunden — bitte Quellenangabe in der Beschreibung prüfen.")
+        raise RuntimeError(tr("No sources found for the task — please check the source reference in the description."))
     append_report(import_id, log=[
-        f'„{title}“: Quellen: ' + ", ".join(
-            f"{s.get('file')} (Z {s.get('start_line') or 1}–{s.get('end_line')})" for s in sources[:20]
-        )
+        tr("„{title}“: sources: {sources}", title=title,
+           sources=", ".join(_source_range(s) for s in sources[:20]))
     ])
 
     # 2. Quelltext (Roh bleibt roh — das LLM normalisiert; Marker zeigen die Herkunft)
@@ -5670,13 +5694,13 @@ async def _generate_task(
     )
     raw = _rewrite_image_urls(raw, url_map)
     if not raw.strip():
-        raise RuntimeError("Quelltext leer (Quelldatei nicht lesbar?).")
+        raise RuntimeError(tr("Source text empty (source file not readable?)."))
     warns: list[str] = []
     unresolved = [r for r in img_refs if not _resolve_image_path(r, url_map)]
     if unresolved:
         warns.append(
-            f'„{title}“: {len(unresolved)} Bildreferenz(en) nicht in den importierten Medien '
-            f'auffindbar — die Bilder fallen weg: {", ".join(unresolved[:5])}'
+            tr("„{title}“: {n} image reference(s) not found in the imported media — the images are dropped: {refs}",
+               title=title, n=len(unresolved), refs=", ".join(unresolved[:5]))
         )
 
     # 3. Generierung (1-2 Versuche: Struktur-/MC-Validierungsfehler werden beim
@@ -5686,32 +5710,32 @@ async def _generate_task(
     for _attempt in range(2):
         async with llm_sem:
             if not await gate(import_id, "tasks"):
-                raise RuntimeError("gestoppt (Pause/Cancel)")
+                raise _JobStopped("stopped (pause/cancel)")
             res = await llm_service.import_generate_task(
                 title, planned_type, planned_points,
                 script_ctx, media_text, references_text, raw,
                 config=llm_cfg, max_tokens=min(32768, len(raw) // 4 + 4096),
             )
         if not res["success"]:
-            last_err = str(res.get("error") or "LLM-Fehler")
+            last_err = str(res.get("error") or tr("LLM error"))
             continue
         data = res["data"] if isinstance(res.get("data"), dict) else None
         if data is None:
-            last_err = "LLM hat kein gültiges JSON-Objekt geliefert."
+            last_err = tr("LLM did not return a valid JSON object.")
             continue
         last_err = _validate_task_payload(data, planned_type)
         if last_err is None:
             break
     if data is None or last_err is not None:
-        raise RuntimeError(f"Aufgabe konnte nicht generiert/validiert werden: {last_err}")
+        raise RuntimeError(tr("Task could not be generated/validated: {error}", error=last_err))
 
     final_type = str(data.get("task_type") or planned_type).strip().lower()
     if final_type not in ("text", "mc"):
         final_type = "text"
-        warns.append(f'„{title}“: unklare Aufgabenart vom LLM — als Text-Aufgabe übernommen.')
+        warns.append(tr("„{title}“: unclear task type from the LLM — imported as text task.", title=title))
     if final_type != planned_type:
         append_report(import_id, warnings=[
-            f'„{title}“: Aufgabenart wurde vom LLM geändert ({planned_type} → {final_type}).'
+            tr("„{title}“: task type was changed by the LLM ({planned} → {final}).", title=title, planned=planned_type, final=final_type)
         ])
 
     # 4. Sanitizer (untrusted input!) + Speichern
@@ -5727,8 +5751,8 @@ async def _generate_task(
         total = mc_total_points(mc_payload)
         if total != planned_points:
             warns.append(
-                f'„{title}“: Punkte-Abweichung — Plan: {planned_points}, MC-Fragen-Summe: {total}. '
-                f'Fragen-Summe übernommen.'
+                tr("„{title}“: points mismatch — plan: {planned}, MC questions total: {total}. Questions total applied.",
+                   title=title, planned=planned_points, total=total)
             )
         max_points = total
     else:
@@ -5739,12 +5763,12 @@ async def _generate_task(
             warns.extend(w3)
     if not sol:
         warns.append(
-            f'„{title}“: keine Musterlösung (nicht in der Quelle, vom LLM nicht erstellt) — '
-            f'bitte im Aufgaben-Editor ergänzen.'
+            tr("„{title}“: no sample solution (not in the source, not created by the LLM) — please add it in the task editor.",
+               title=title)
         )
     note = str(data.get("notes") or "").strip()
     if note:
-        append_report(import_id, log=[f'„{title}“: LLM-Anmerkung: {note[:300]}'])
+        append_report(import_id, log=[tr("„{title}“: LLM note: {note}", title=title, note=note[:300])])
 
     task_id = _save_task(
         course_id, snap["created_by"], title, final_type, desc, sol or None,
@@ -5786,22 +5810,22 @@ async def run_tasks_job(course_id: int, import_id: int) -> None:
             unit_key = f"tasks:{idx}"
             if not await gate(import_id, "tasks"):
                 return
-            set_progress(import_id, current=f"Aufgabe: {title}", unit_key=unit_key, unit_total=1)
+            set_progress(import_id, current=tr("Task: {title}", title=title), unit_key=unit_key, unit_total=1)
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_CONVERT)
             if str(tk.get("task_type") or "text") == "workspace":
                 # Workspace-Import folgt in einem späteren Update
                 update_tasks_entry(import_id, idx, {"tasks_status": "skipped", "tasks_error": None, "enabled": False})
                 append_report(import_id, warnings=[
-                    f'„{title}“: Workspace-Aufgaben werden vom Import noch nicht unterstützt — '
-                    f'übersprungen (im Plan stattdessen „Text“ oder „MC“ wählen).'
+                    tr("„{title}“: workspace tasks are not yet supported by the import — skipped (choose „Text“ or „MC“ in the plan instead).",
+                       title=title)
                 ])
                 continue
             if str(tk.get("task_type") or "text") == "extern":
                 # Externe Aufgaben werden manuell angelegt (kein Quellen-Material)
                 update_tasks_entry(import_id, idx, {"tasks_status": "skipped", "tasks_error": None, "enabled": False})
                 append_report(import_id, warnings=[
-                    f'„{title}“: Externe Aufgaben werden vom Import nicht generiert — '
-                    f'übersprungen (in der Kurs-Web-UI anlegen).'
+                    tr("„{title}“: external tasks are not generated by the import — skipped (create them in the course web UI).",
+                       title=title)
                 ])
                 continue
             try:
@@ -5818,22 +5842,22 @@ async def run_tasks_job(course_id: int, import_id: int) -> None:
                 set_progress(import_id, unit_key=unit_key, unit_done=1)
                 success += 1
             except RuntimeError as e:
-                if "gestoppt" in str(e):
+                if isinstance(e, _JobStopped):
                     return
                 logger.warning("Import %s: Aufgabe %s: %s", import_id, title, e)
                 update_tasks_entry(import_id, idx, {"tasks_status": "error", "tasks_error": str(e)[:500]})
-                append_report(import_id, errors=[f'„{title}“: {e}'])
+                append_report(import_id, errors=[tr("„{title}“: {error}", title=title, error=e)])
             except Exception as e:
                 logger.exception("Import %s: Aufgabe %s fehlgeschlagen", import_id, title)
                 update_tasks_entry(import_id, idx, {"tasks_status": "error", "tasks_error": str(e)[:500]})
-                append_report(import_id, errors=[f'„{title}“: {e}'])
+                append_report(import_id, errors=[tr("„{title}“: {error}", title=title, error=e)])
 
         set_stage_status(import_id, "tasks", "done")
-        set_progress(import_id, current="Aufgaben-Import abgeschlossen.")
+        set_progress(import_id, current=tr("Task import completed."))
         logger.info("Import %s: tasks abgeschlossen (%d Aufgaben)", import_id, success)
     except Exception as exc:
         logger.exception("Import %s: tasks Job fehlgeschlagen", import_id)
-        append_report(import_id, errors=[f"tasks-Job intern fehlgeschlagen: {exc}"])
+        append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="tasks", error=exc)])
         if stage_status(import_id, "tasks") == "running":
             set_stage_status(import_id, "tasks", "error")
 

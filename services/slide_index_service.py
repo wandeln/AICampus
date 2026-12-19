@@ -34,6 +34,7 @@ from database.models import (
     SlideAnnotationShare,
     SlideIndex,
 )
+from services.i18n import N_
 from services.slides_service import _DIRECTIVE, _split_slides, _split_vertical
 
 ORPHAN_DAYS = 30
@@ -274,9 +275,10 @@ def _last_group(events: list) -> Optional[str]:
 
 
 def _what(group: list) -> str:
-    """Art einer Gruppe für den Hinweis „… von X rückgängig“: Zeichnung | Radierung | Löschen."""
+    """Art einer Gruppe für den Hinweis „… von X rückgängig“ — englischer i18n-Key
+    (geht per WebSocket raus, der Client übersetzt mit _())."""
     types = {e.get("type") for e in group}
-    return "Zeichnung" if "draw" in types else "Radierung" if "erase" in types else "Löschen"
+    return N_("Drawing") if "draw" in types else N_("Erasure") if "erase" in types else N_("Deletion")
 
 
 def apply_op(session: Session, deck_id: int, op: dict, redo: dict) -> Optional[dict]:

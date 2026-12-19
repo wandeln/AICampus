@@ -23,6 +23,7 @@ from database.models import (
     SubmissionStatus, WorkspaceRun, WorkspaceRunStatus,
 )
 from services.llm_service import LLMService
+from services.i18n import tr
 
 
 def max_grading_seconds(task: Task, llm_timeout: Optional[int] = None) -> int:
@@ -66,9 +67,9 @@ class GradingService:
         sonst würde ein Timeout stumm als 0-Punkte-Bewertung mit
         „Kein Feedback generiert.“ gespeichert und als Versuch zählen."""
         if not llm_result.get("success"):
-            raise GradingError(
-                f"LLM-Grading fehlgeschlagen: "
-                f"{llm_result.get('error') or 'unbekannter Fehler'}")
+            raise GradingError(tr(
+                "LLM grading failed: {error}",
+                error=llm_result.get('error') or tr("unknown error")))
         return llm_result.get("data") or {}
 
     @staticmethod
@@ -152,7 +153,7 @@ class GradingService:
             config=llm_cfg,
         ))
         points = float(data.get("points", 0))
-        comment = data.get("feedback", "Kein Feedback generiert.")
+        comment = data.get("feedback", tr("No feedback generated."))
 
         feedback = Feedback(
             submission_id=submission.id,
@@ -206,7 +207,7 @@ class GradingService:
         agent = workspace_service.pick_task_agent(session, task)
         if agent is None:
             raise ComputeAgentUnavailable(
-                "Kein Compute-Agent für das Grading verfügbar")
+                tr("No compute agent available for grading"))
         client = workspace_service.client_for(agent)
         key = workspace_service.grading_key(task, submission.id)
 
@@ -290,7 +291,7 @@ class GradingService:
                 try:
                     _finalize_run(
                         WorkspaceRunStatus.KILLED,
-                        stderr=f"[grading] Fehler beim Verify-Lauf: {e}",
+                        stderr=tr("[grading] Error during verify run: {error}", error=e),
                     )
                 except Exception:  # noqa: BLE001
                     pass
@@ -316,7 +317,7 @@ class GradingService:
             config=llm_cfg,
         ))
         points = float(data.get("points", 0))
-        comment = data.get("feedback", "Kein Feedback generiert.")
+        comment = data.get("feedback", tr("No feedback generated."))
 
         feedback = Feedback(
             submission_id=submission.id,
@@ -368,7 +369,7 @@ class GradingService:
             config=llm_cfg,
         ))
         points = float(data.get("points", 0))
-        comment = data.get("feedback", "Kein Feedback generiert.")
+        comment = data.get("feedback", tr("No feedback generated."))
 
         feedback = Feedback(
             submission_id=submission.id,

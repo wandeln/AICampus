@@ -66,6 +66,7 @@ from services.mc_service import (
 )
 from services.media_service import sync_media_usages
 from services.slides_service import SlideError, parse_slides
+from services.i18n import N_, tr
 from services.timeutil import utc_iso
 from services.workspace_service import (
     apply_workspace_env_fields,
@@ -88,7 +89,7 @@ def _require_course_tutor(user: User, session: Session, course_id: int) -> None:
         .where(UserCourse.course_id == course_id)
     ).first()
     if not m or m.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Keine Berechtigung, dieses Element zu bearbeiten.")
+        raise HTTPException(403, tr("No permission to edit this element."))
 
 
 def _require_course_prof(user: User, session: Session, course_id: int) -> None:
@@ -101,7 +102,7 @@ def _require_course_prof(user: User, session: Session, course_id: int) -> None:
         .where(UserCourse.course_id == course_id)
     ).first()
     if not m or m.role_in_course != CourseRole.PROF:
-        raise HTTPException(403, "Nur Professoren dürfen die Kurs-Einstellungen bearbeiten.")
+        raise HTTPException(403, tr("Only lecturers may edit the course settings."))
 
 
 # ─── Entity-Adapter ───────────────────────────────────────────────
@@ -131,7 +132,7 @@ def _script_load(session: Session, entity_id: int):
 def _script_apply(session: Session, entity: ScriptSection, snapshot: dict) -> None:
     title = (snapshot.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
     entity.title = title
     entity.content = snapshot.get("content") or ""
     entity.summary = snapshot.get("summary") or ""
@@ -152,7 +153,7 @@ def _slide_load(session: Session, entity_id: int):
 def _slide_apply(session: Session, entity: CourseMaterial, snapshot: dict) -> None:
     title = (snapshot.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
     content = snapshot.get("content") or ""
     try:
         parse_slides(content)
@@ -178,12 +179,12 @@ def _applet_load(session: Session, entity_id: int):
 def _applet_apply(session: Session, entity: CourseMedia, snapshot: dict) -> None:
     title = (snapshot.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
     # Feld „media“ (früher „html“ — alte Dev-Snapshots ohne Migration); das
     # Format leitet replace_applet aus der Datei-Extension ab.
     content = snapshot.get("media") or snapshot.get("html") or ""
     if not content.strip():
-        raise HTTPException(400, "Der Applet-Code darf nicht leer sein.")
+        raise HTTPException(400, tr("The applet code must not be empty."))
     fmt = media_service.applet_format_of(entity.file_path)
     try:
         media_service.validate_applet_content(content, fmt)
@@ -225,7 +226,7 @@ def _image_load(session: Session, entity_id: int):
 def _image_apply(session: Session, entity: CourseMedia, snapshot: dict) -> None:
     title = (snapshot.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
     # 1) Bilddatei: jede Version trägt eine eigene Datei-Kopie (image_file, s.
     #    _capture_image_file) → deren Bytes auf den aktuellen Pfad zurückschreiben
     #    (gleicher Pfad → Markdown-Referenzen bleiben gültig). Ohne image_file
@@ -245,7 +246,7 @@ def _image_apply(session: Session, entity: CourseMedia, snapshot: dict) -> None:
     if data_url:
         m = _IMAGE_DATA_URL_RE.fullmatch(data_url)
         if not m:
-            raise HTTPException(400, "Das Bild (Data-URL PNG/JPEG/WebP) im Snapshot ist ungültig.")
+            raise HTTPException(400, tr("The image (data URL PNG/JPEG/WebP) in the snapshot is invalid."))
         raw = base64.b64decode(m.group(2))
         ext = _IMAGE_MIME_TO_EXT[m.group(1)]
         rel_path, mime, size = media_service.replace_file(entity.file_path, "image" + ext, raw)
@@ -314,12 +315,12 @@ def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
     (Image-Spec + Engine-Pool gesetzt)."""
     title = (snapshot.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
     entity.title = title
     try:
         task_type = TaskType(snapshot.get("task_type") or "text")
     except ValueError:
-        raise HTTPException(400, f"Ungültiger Aufgabentyp: {snapshot.get('task_type')!r}")
+        raise HTTPException(400, tr("Invalid task type: {type}", type=repr(snapshot.get("task_type"))))
     entity.task_type = task_type
     entity.description = snapshot.get("description") or ""
     ms = snapshot.get("model_solution")
@@ -327,9 +328,9 @@ def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
     try:
         mp = int(snapshot.get("max_points"))
     except (TypeError, ValueError):
-        raise HTTPException(400, "Max. Punkte muss eine Zahl sein.")
+        raise HTTPException(400, tr("Max. points must be a number."))
     if mp < 0:
-        raise HTTPException(400, "Max. Punkte muss mindestens 0 sein.")
+        raise HTTPException(400, tr("Max. points must be at least 0."))
     entity.max_points = mp
     ma = snapshot.get("max_attempts")
     entity.max_attempts = None if ma in (None, "") else int(ma)
@@ -351,11 +352,11 @@ def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
             entity.mc_data = None
         else:
             if not isinstance(raw_mc, str):
-                raise HTTPException(400, "mc_data muss ein JSON-String sein.")
+                raise HTTPException(400, tr("mc_data must be a JSON string."))
             try:
                 mc_parsed = parse_mc_data(raw_mc)
             except McValidationError as e:
-                raise HTTPException(400, f"Multiple-Choice-Fehler: {e}")
+                raise HTTPException(400, tr("Multiple choice error: {error}", error=e))
             entity.mc_data = json.dumps(mc_parsed, ensure_ascii=False)
             entity.max_points = mc_total_points(mc_parsed)
     elif entity.mc_data:
@@ -420,7 +421,7 @@ def _reference_load(session: Session, entity_id: int):
 def _reference_apply(session: Session, entity: CourseReference, snapshot: dict) -> None:
     title = (snapshot.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
     entity.key = snapshot.get("key") or entity.key
     entity.entry_type = snapshot.get("entry_type") or "misc"
     entity.authors = snapshot.get("authors") or []
@@ -445,7 +446,7 @@ ADAPTERS: dict[str, _Adapter] = {
         course_id_of=lambda e: e.id,
         apply=_course_apply,
         prof_only=True,
-        baseline="Ausgangszustand",
+        baseline=N_("Initial state"),
     ),
     "script_section": _Adapter(
         type="script_section",
@@ -490,7 +491,7 @@ ADAPTERS: dict[str, _Adapter] = {
 def _get_adapter(entity_type: str) -> _Adapter:
     a = ADAPTERS.get(entity_type)
     if not a:
-        raise HTTPException(400, "Unbekannter Elementtyp.")
+        raise HTTPException(400, tr("Unknown element type."))
     return a
 
 
@@ -511,7 +512,7 @@ def _load_entity_checked(session: Session, user: User, entity_type: str, entity_
     adapter = _get_adapter(entity_type)
     entity = adapter.load(session, entity_id)
     if entity is None:
-        raise HTTPException(404, "Element nicht gefunden.")
+        raise HTTPException(404, tr("Element not found."))
     if adapter.prof_only:
         _require_course_prof(user, session, adapter.course_id_of(entity))
     else:
@@ -524,7 +525,7 @@ def _get_version_checked(session: Session, user: User, version_id: int):
     → (version, adapter, entity)."""
     v = session.get(ContentVersion, version_id)
     if not v:
-        raise HTTPException(404, "Version nicht gefunden.")
+        raise HTTPException(404, tr("Version not found."))
     adapter, entity = _load_entity_checked(session, user, v.entity_type, v.entity_id)
     return v, adapter, entity
 
@@ -549,7 +550,7 @@ def _current_snapshot(entity_type: str, entity) -> dict:
     if entity_type == "applet":
         path = media_service.MEDIA_DIR / entity.file_path
         if not path.is_file():
-            raise HTTPException(404, "Applet-Datei fehlt (Element defekt).")
+            raise HTTPException(404, tr("Applet file is missing (element broken)."))
         return {
             "title": entity.title,
             "media": path.read_text(encoding="utf-8"),
@@ -609,7 +610,7 @@ def _current_snapshot(entity_type: str, entity) -> dict:
             "upload_solution_file": entity.upload_solution_file or "",
             "applet_src": entity.applet_src or "",
         }
-    raise HTTPException(400, "Zustands-Snapshots sind für diesen Elementtyp nicht unterstützt.")
+    raise HTTPException(400, tr("State snapshots are not supported for this element type."))
 
 
 def _push_live_update(session: Session, entity_type: str, entity) -> None:
@@ -684,7 +685,7 @@ def ensure_baseline(session: Session, user: User, entity_type: str, entity_id: i
         .where(ContentVersion.entity_id == entity_id)
     ).first()
     if not has_version:
-        snapshot_current(session, user, entity_type, entity_id, name=name)
+        snapshot_current(session, user, entity_type, entity_id, name=tr(name))
 
 
 def mark_created(session: Session, user: User, entity_type: str, entity_id: int,
@@ -692,7 +693,7 @@ def mark_created(session: Session, user: User, entity_type: str, entity_id: int,
     """Initial-Version (Default „Erstellt“) für neu angelegte Elemente
     (Web-UI, LLM, MCP, Duplikate). Fehler dürfen die Element-Anlage nicht
     blockieren."""
-    label = (name or "").strip()[:200] or "Erstellt"
+    label = (name or "").strip()[:200] or tr("Created")
     try:
         return snapshot_current(session, user, entity_type, entity_id, name=label)
     except Exception as e:  # noqa: BLE001
@@ -831,7 +832,7 @@ def delete_version(session: Session, user: User, version_id: int) -> dict:
     session.commit()
     if v.file_snapshot:
         shutil.rmtree(VERSION_SNAPSHOT_DIR / str(v.id), ignore_errors=True)
-    return {"message": "Version gelöscht."}
+    return {"message": tr("Version deleted.")}
 
 
 def restore_version(session: Session, user: User, version_id: int) -> dict:

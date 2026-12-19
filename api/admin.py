@@ -29,6 +29,7 @@ from database.models import (
     UserCourse,
 )
 from services import i18n
+from services.i18n import tr
 from services import course_service, mcp_token_service, user_service
 from services.timeutil import utc_iso
 from services.auth_service import hash_password, require_global_admin
@@ -95,14 +96,14 @@ async def create_course(
     session.add(
         ForumChannel(
             course_id=course.id,  # type: ignore[arg-type]
-            name="Allgemein",
+            name=tr("General", lang=course.language),
             created_by=user.id,  # type: ignore[arg-type]
         )
     )
     session.commit()
 
     return {
-        "message": f"Kurs '{course.name}' erstellt.",
+        "message": tr("Course '{name}' created.", name=course.name),
         "course": {
             "id": course.id,
             "name": course.name,
@@ -127,7 +128,7 @@ async def duplicate_course(
     """Kurs duplizieren (Inhalt + Medien, ohne Mitglieder/Studierende-Daten)."""
     source_course = session.get(Course, course_id)
     if not source_course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     result = course_service.duplicate_course_content(
         session, user, source_course, data.name,
@@ -135,7 +136,7 @@ async def duplicate_course(
     )
     new_course = result["course"]
     return {
-        "message": f"Kurs '{data.name}' aus '{source_course.name}' dupliziert.",
+        "message": tr("Course '{name}' duplicated from '{source}'.", name=data.name, source=source_course.name),
         "course": {
             "id": new_course.id,
             "name": new_course.name,
@@ -160,10 +161,10 @@ async def delete_course(
     """
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     course_name = course_service.soft_delete_course(session, course)
-    return {"message": f"Kurs '{course_name}' in den Papierkorb gelegt."}
+    return {"message": tr("Course '{name}' moved to the trash.", name=course_name)}
 
 
 @router.post("/courses/{course_id}/restore")
@@ -177,11 +178,11 @@ async def restore_course(
         Course, course_id, execution_options=SOFT_DELETE_BYPASS
     )
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     if course.deleted_at is None:
-        return {"message": f"Kurs '{course.name}' ist nicht gelöscht."}
+        return {"message": tr("Course '{name}' is not deleted.", name=course.name)}
     course_service.restore_course(session, course)
-    return {"message": f"Kurs '{course.name}' wiederhergestellt."}
+    return {"message": tr("Course '{name}' restored.", name=course.name)}
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -222,14 +223,14 @@ async def create_user(
     password = body.get("password", "")
     
     if not all([username, email, name]):
-        raise HTTPException(400, "Username, Email und Name erforderlich.")
+        raise HTTPException(400, tr("Username, email and name required."))
     
     # Exists-Check
     from services.username_service import username_error, username_taken
     if err := username_error(username):
         raise HTTPException(400, err)
     if username_taken(session, username):
-        raise HTTPException(400, f"Username '{username}' existiert bereits.")
+        raise HTTPException(400, tr("Username '{name}' already exists.", name=username))
     
     pw_hash = hash_password(password) if password else None
     
@@ -246,7 +247,7 @@ async def create_user(
     session.refresh(new_user)
     
     return {
-        "message": f"User '{username}' erstellt.",
+        "message": tr("User '{name}' created.", name=username),
         "user": {
             "id": new_user.id,
             "username": new_user.username,
@@ -266,7 +267,7 @@ async def update_user(
     """User-Daten aktualisieren (Name, Email, Password, globale Rolle)."""
     user = session.get(User, user_id)
     if not user:
-        raise HTTPException(404, "User nicht gefunden.")
+        raise HTTPException(404, tr("User not found."))
     
     body = await request.json()
     
@@ -279,7 +280,7 @@ async def update_user(
         try:
             user.role = GlobalUserRole(str(body["role"]).upper())
         except ValueError:
-            raise HTTPException(400, "Ungültige Rolle (erlaubt: USER, STAFF, ADMIN).")
+            raise HTTPException(400, tr("Invalid role (allowed: USER, STAFF, ADMIN)."))
     if "password" in body and body["password"]:
         user.password_hash = hash_password(body["password"])
     
@@ -289,7 +290,7 @@ async def update_user(
     session.refresh(user)
     
     return {
-        "message": f"User '{user.username}' aktualisiert.",
+        "message": tr("User '{name}' updated.", name=user.username),
         "user": {
             "id": user.id,
             "username": user.username,
@@ -312,14 +313,14 @@ async def delete_user(
     Email müssen dann über den Edit-Dialog wieder eingetragen werden.
     """
     if user_id == current_user.id:
-        raise HTTPException(400, "Du kannst dich selbst nicht löschen.")
+        raise HTTPException(400, tr("You cannot delete yourself."))
 
     user = session.get(User, user_id)
     if not user:
-        raise HTTPException(404, "User nicht gefunden.")
+        raise HTTPException(404, tr("User not found."))
 
     username = user_service.soft_delete_user(session, user)
-    return {"message": f"User '{username}' gelöscht (anonymisiert, persönliche Daten entfernt)."}
+    return {"message": tr("User '{name}' deleted (anonymized, personal data removed).", name=username)}
 
 
 @router.post("/users/{user_id}/restore")
@@ -332,11 +333,11 @@ async def restore_user(
     Username/Name/Email per Edit-Dialog neu eintragen)."""
     user = session.get(User, user_id, execution_options=SOFT_DELETE_BYPASS)
     if not user:
-        raise HTTPException(404, "User nicht gefunden.")
+        raise HTTPException(404, tr("User not found."))
     if user.deleted_at is None:
-        return {"message": f"User '{user.username}' ist nicht gelöscht."}
+        return {"message": tr("User '{name}' is not deleted.", name=user.username)}
     user_service.restore_user(session, user)
-    return {"message": f"User (ID {user.id}) wiederhergestellt — bitte Username/Name/Email im Edit-Dialog eintragen."}
+    return {"message": tr("User (ID {id}) restored — please enter username/name/email in the edit dialog.", id=user.id)}
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -361,7 +362,7 @@ async def add_members_to_course(
     """
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     
     body = await request.json()
     user_ids = body.get("user_ids", [])
@@ -398,7 +399,7 @@ async def add_members_to_course(
         mcp_token_service.sync_user_access(session, a["user_id"])  # Rollen-Downgrade → MCP-Write runter
     
     return {
-        "message": f"{len(added)} Mitglieder hinzugefügt.",
+        "message": tr("{n} members added.", n=len(added)),
         "added": added,
     }
 
@@ -441,12 +442,12 @@ async def remove_member_from_course(
     ).first()
     
     if not membership:
-        raise HTTPException(404, "Mitgliedschaft nicht gefunden.")
+        raise HTTPException(404, tr("Membership not found."))
     
     session.delete(membership)
     session.commit()
     mcp_token_service.sync_user_access(session, user_id)  # MCP-Zugriff auf den Kurs entfernen
-    return {"message": "Mitglied entfernt."}
+    return {"message": tr("Member removed.")}
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -530,7 +531,7 @@ async def update_global_settings(
     session.refresh(gs)
 
     return {
-        "message": "Globale Einstellungen aktualisiert.",
+        "message": tr("Global settings updated."),
         "settings": {
             "id": gs.id,
             "use_ldap": gs.use_ldap,
@@ -593,7 +594,7 @@ async def compute_test(
 
     url = (data.url or "").strip().rstrip("/")
     if not url.startswith("http://") and not url.startswith("https://"):
-        return {"ok": False, "error": "URL muss mit http:// beginnen."}
+        return {"ok": False, "error": tr("URL must start with http://.")}
     client = ComputeClient(url=url, key=data.key or None)
     try:
         info = client.health(timeout=8.0)
@@ -604,7 +605,7 @@ async def compute_test(
             "gpus": info.get("gpus") or [],
             "gpu_info": info.get("gpu_info") or "",
             "workspaces": info.get("workspaces"),
-            "error": None if info.get("docker") else "Docker-Daemon nicht erreichbar",
+            "error": None if info.get("docker") else tr("Docker daemon not reachable"),
         }
     except ComputeAgentError as e:
         return {"ok": False, "docker": False, "gpu": False,
@@ -689,7 +690,7 @@ async def update_course_settings(
     session.refresh(settings)
     
     return {
-        "message": "Einstellungen aktualisiert.", "settings": {
+        "message": tr("Settings updated."), "settings": {
             "id": settings.id,
             "use_ldap": settings.use_ldap,
             "llm_model": settings.llm_model,
@@ -727,7 +728,7 @@ async def test_llm(
     model = data.model or cfg["model"]
 
     if not api_url or not model:
-        return {"success": False, "error": "API-URL und Modell sind erforderlich."}
+        return {"success": False, "error": tr("API URL and model are required.")}
 
     client = AsyncOpenAI(
         base_url=api_url,
@@ -764,7 +765,7 @@ async def test_llm(
         latency_ms = int((monotonic() - start) * 1000)
 
         msg = response.choices[0].message if response.choices else None
-        content = (msg.content or "(keine Antwort)").strip() if msg else "(keine Antwort)"
+        content = (msg.content or tr("(no answer)")).strip() if msg else tr("(no answer)")
         record_llm_debug_entry(
             label="ADMIN_LLM_TEST", model=model, url=api_url, is_public=False,
             system_prompt="", prompt=test_prompt,
@@ -778,13 +779,13 @@ async def test_llm(
             "source": "global" if not data.api_url else "input",
         }
     except APIConnectionError as e:
-        test_error = f"Keine Verbindung: {e}"
+        test_error = tr("No connection: {error}", error=e)
     except APITimeoutError:
-        test_error = "Zeitueberschreitung (>60s)."
+        test_error = tr("Timeout (>{n}s).", n=60)
     except AuthenticationError as e:
-        test_error = f"Authentifizierung fehlgeschlagen: {e}"
+        test_error = tr("Authentication failed: {error}", error=e)
     except Exception as e:
-        test_error = f"Fehler: {e}"
+        test_error = tr("Error: {error}", error=e)
     finally:
         await client.close()
 
@@ -819,7 +820,7 @@ async def test_llm_image(
     model = data.model or cfg["model_image"]
 
     if not api_url or not model:
-        return {"success": False, "error": "API-URL und Modell sind erforderlich."}
+        return {"success": False, "error": tr("API URL and model are required.")}
 
     client = AsyncOpenAI(
         base_url=api_url,
@@ -850,7 +851,7 @@ async def test_llm_image(
             success=has_image, latency_ms=latency_ms, attempts=1,
         )
         if not has_image:
-            return {"success": False, "error": "Antwort ohne Bilddaten erhalten."}
+            return {"success": False, "error": tr("Received a response without image data.")}
         return {
             "success": True,
             "latency_ms": latency_ms,
@@ -859,15 +860,15 @@ async def test_llm_image(
             "source": "global" if not data.api_url else "input",
         }
     except APIConnectionError as e:
-        test_error = f"Keine Verbindung: {e}"
+        test_error = tr("No connection: {error}", error=e)
     except APITimeoutError:
-        test_error = "Zeitueberschreitung (>120s)."
+        test_error = tr("Timeout (>{n}s).", n=120)
     except AuthenticationError as e:
-        test_error = f"Authentifizierung fehlgeschlagen: {e}"
+        test_error = tr("Authentication failed: {error}", error=e)
     except BadRequestError as e:
-        test_error = f"Request abgelehnt (u.U. falsches Modell/Endpoint): {e}"
+        test_error = tr("Request rejected (possibly wrong model/endpoint): {error}", error=e)
     except Exception as e:
-        test_error = f"Fehler: {e}"
+        test_error = tr("Error: {error}", error=e)
     finally:
         await client.close()
 
@@ -904,7 +905,7 @@ async def llm_debug_entry_detail(
     """Kompletter LLM-Debug-Log-Eintrag (mit Volltexten) — Lazy-Loading beim Aufklappen."""
     entry = get_llm_debug_entry(entry_id)
     if entry is None:
-        raise HTTPException(404, "Eintrag nicht gefunden (ggf. älter als 7 Tage oder purged).")
+        raise HTTPException(404, tr("Entry not found (possibly older than 7 days or purged)."))
     return entry
 
 
@@ -922,7 +923,7 @@ async def test_oidc(
     from services import oidc_service
     url = (data.discovery_url or "").strip() or oidc_service.get_config(session).get("discovery_url", "")
     if not url:
-        return {"success": False, "error": "Discovery-URL fehlt."}
+        return {"success": False, "error": tr("Discovery URL is missing.")}
     try:
         meta = await oidc_service.discover(url, force=True)
     except Exception as e:
@@ -964,7 +965,7 @@ async def test_ldap(
     bind_pw = data.ldap_bind_pw or ldap_cfg["ldap_bind_pw"] or ""
 
     if not server or not base_dn:
-        return {"success": False, "error": "Server und Base DN sind erforderlich."}
+        return {"success": False, "error": tr("Server and base DN are required.")}
 
     try:
         ldap_server_obj = Server(server, get_info=ALL)
@@ -973,18 +974,18 @@ async def test_ldap(
         else:
             conn = Connection(ldap_server_obj, auto_bind=True)
     except Exception as e:
-        return {"success": False, "error": f"Bind fehlgeschlagen: {e}"}
+        return {"success": False, "error": tr("Bind failed: {error}", error=e)}
 
     try:
         # Test-Suche: Nur die erste Entry finden
         conn.search(base_dn, "(objectClass=*)", search_scope=SUBTREE, size_limit=1)
         entries = conn.entries
         count = len(entries)
-        detail = f"Bind erfolgreich. {count} Eintrag(e) gefunden in {base_dn}."
+        detail = tr("Bind successful. {n} entry(s) found in {base_dn}.", n=count, base_dn=base_dn)
         if entries and count > 0:
-            detail += f" Erstes: {entries[0].entry_dn}"
+            detail += " " + tr("First: {dn}", dn=entries[0].entry_dn)
     except Exception as e:
-        detail = f"Suche fehlgeschlagen: {e}"
+        detail = tr("Search failed: {error}", error=e)
     finally:
         conn.unbind()
 

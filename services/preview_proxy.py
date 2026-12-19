@@ -55,6 +55,8 @@ from compute_agent.auth import make_token
 from compute_agent.preview_pipe import (HeadError, build_request_head,
                                         parse_response_head, read_head)
 from config import PREVIEW_AGENT_PORT, PREVIEW_BASE_DOMAIN, SECRET_KEY
+from services import i18n
+from services.i18n import tr
 
 logger = logging.getLogger("aicampus.preview")
 
@@ -285,7 +287,7 @@ def _ticket_check(ticket: str, task_id: int, port: int, user_id: int):
 def _error_page(status: int, title: str, hint: str = "") -> Response:
     hint_html = f"<p class='hint'>{hint}</p>" if hint else ""
     html = (
-        "<!doctype html><html lang='de'><head><meta charset='utf-8'>"
+        f"<!doctype html><html lang='{i18n.get_lang()}'><head><meta charset='utf-8'>"
         "<title>AICampus-Preview</title></head>"
         "<body style='font-family:system-ui,sans-serif;max-width:42em;"
         "margin:5em auto;color:#374151;padding:0 1em'>"
@@ -327,11 +329,14 @@ class PreviewSubdomainMiddleware:
             await self.app(scope, receive, send)
             return
         task_id, port, user_id, h6, review_id = parsed
+        # Äußerste Schicht (vor der Sprach-Middleware): Fehlerseiten in
+        # der UI-Sprache des Label-Users
+        i18n.set_lang(i18n.lang_of_user(user_id))
         if not hmac.compare_digest(
                 _label_h6(task_id, port, user_id, review_id), h6):
             # Unbekannte Subdomain: keine Details leaksen
             if scope["type"] == "http":
-                await _error_page(404, "Unbekannte Preview.")(scope, receive, send)
+                await _error_page(404, tr("Unknown preview."))(scope, receive, send)
             else:
                 await StarletteWebSocket(scope, receive, send).close(code=4404)
             return
@@ -367,9 +372,8 @@ class PreviewSubdomainMiddleware:
             if not manifest_fetch:
                 if scope["type"] == "http":
                     await _error_page(
-                        403, "Zugriff verweigert.",
-                        "Öffne die Aufgabe in AICampus — der Link ist nur "
-                        "für deine eigene Sitzung gültig.")(scope, receive, send)
+                        403, tr("Access denied."),
+                        tr("Open the task in AICampus — the link is only valid for your own session."))(scope, receive, send)
                 else:
                     await StarletteWebSocket(scope, receive,
                                              send).close(code=1008)
@@ -406,8 +410,8 @@ class PreviewSubdomainMiddleware:
         nxt = _ticket_check(ticket, task_id, port, user_id)
         if nxt is None:
             resp = _error_page(
-                403, "Handoff abgelaufen.",
-                "Bitte die Vorschau über AICampus neu öffnen.")
+                403, tr("Handoff expired."),
+                tr("Please reopen the preview via AICampus."))
             await resp(scope, receive, send)
             return
         from services import auth_service
@@ -562,9 +566,9 @@ def _split_review(query: str) -> tuple[int | None, str]:
     try:
         review_id = int(review)
     except ValueError:
-        raise _AuthError(400, "Ungültiger review-Parameter.")
+        raise _AuthError(400, tr("Invalid review parameter."))
     if review_id <= 0:
-        raise _AuthError(400, "Ungültiger review-Parameter.")
+        raise _AuthError(400, tr("Invalid review parameter."))
     return review_id, urlencode(kept)
 
 
@@ -596,17 +600,17 @@ def _resolve_sync(task_id: int, token: str,
     else:
         payload = auth_service.decode_access_token(token) if token else None
         if not payload:
-            raise _AuthError(401, "Nicht authentifiziert.")
+            raise _AuthError(401, tr("Not authenticated."))
         user_id = payload.get("sub")
     if not user_id:
-        raise _AuthError(401, "Ungültiges Token.")
+        raise _AuthError(401, tr("Invalid token."))
     with Session(engine) as session:
         user = session.get(User, user_id)
         if user is None:
-            raise _AuthError(401, "Nicht authentifiziert.")
+            raise _AuthError(401, tr("Not authenticated."))
         task = session.get(Task, task_id)
         if task is None:
-            raise _AuthError(404, "Aufgabe nicht gefunden.")
+            raise _AuthError(404, tr("Task not found."))
         membership = session.exec(
             select(UserCourse)
             .where(UserCourse.user_id == user.id)
@@ -614,9 +618,9 @@ def _resolve_sync(task_id: int, token: str,
         ).first()
         if not membership or membership.role_in_course not in (
                 CourseRole.STUDENT, CourseRole.TUTOR, CourseRole.PROF):
-            raise _AuthError(403, "Kein Zugriff auf diese Aufgabe.")
+            raise _AuthError(403, tr("No access to this task."))
         if task.task_type.value != "workspace":
-            raise _AuthError(400, "Keine Workspace-Aufgabe.")
+            raise _AuthError(400, tr("Not a workspace task."))
         if not workspace_service.is_enabled(session, task.course_id):
             return None
         if workspace_service.validate_task_ready(session, task):
@@ -627,13 +631,13 @@ def _resolve_sync(task_id: int, token: str,
         if review_submission_id is not None:
             submission = session.get(Submission, review_submission_id)
             if submission is None or submission.task_id != task.id:
-                raise _AuthError(404, "Einreichung nicht gefunden.")
+                raise _AuthError(404, tr("Submission not found."))
             if submission.student_id != user.id:
                 if not (user.role == GlobalUserRole.ADMIN
                         or membership.role_in_course in (
                             CourseRole.PROF, CourseRole.TUTOR)):
                     raise _AuthError(
-                        403, "Nur Zugriff auf eigene Einreichungen.")
+                        403, tr("Access to your own submissions only."))
             key = workspace_service.review_key(task, review_submission_id)
         else:
             key = workspace_key(task.course_id, task.id, user.id)
@@ -644,10 +648,11 @@ async def _resolve(task_id: int, token: str,
                    trusted_user_id: int | None = None,
                    review_submission_id: int | None = None):
     """_resolve_sync im Executor (DB) mit Timeout."""
-    loop = asyncio.get_running_loop()
+    # to_thread (statt run_in_executor): übernimmt die ContextVars → tr()
+    # liefert die UI-Sprache des Requests
     return await asyncio.wait_for(
-        loop.run_in_executor(
-            None, _resolve_sync, task_id, token, trusted_user_id,
+        asyncio.to_thread(
+            _resolve_sync, task_id, token, trusted_user_id,
             review_submission_id),
         timeout=20)
 
@@ -671,7 +676,7 @@ async def preview_http(task_id: int, rest: str, request: Request,
         return _json(e.status, e.message)
     port, up_path = _parse_preview_path(rest, fwd_query)
     if port is None:
-        return _json(400, "Ungültiger Port.")
+        return _json(400, tr("Invalid port."))
 
     try:
         ctx = await _resolve(task_id, _cookie_value(
@@ -683,22 +688,22 @@ async def preview_http(task_id: int, rest: str, request: Request,
     except Exception:
         logger.warning("Preview-Proxy: Auth/Task-Check fehlgeschlagen",
                        exc_info=True)
-        return _json(500, "Interner Fehler.")
+        return _json(500, tr("Internal error."))
     if ctx is None:
-        return _json(503, "Workspace derzeit nicht verfügbar.")
+        return _json(503, tr("Workspace currently unavailable."))
     agent_url, agent_key, key, user_id = ctx
 
     method = request.method
     has_body = method in ("POST", "PUT", "PATCH", "DELETE")
     cl = request.headers.get("content-length")
     if has_body and cl is None:
-        return _json(411, "Content-Length erforderlich.")
+        return _json(411, tr("Content-Length required."))
     if has_body and cl is not None:
         try:
             if int(cl) > _BODY_CAP:
-                return _json(413, "Datei zu groß.")
+                return _json(413, tr("File too large."))
         except ValueError:
-            return _json(400, "Ungültiges Content-Length.")
+            return _json(400, tr("Invalid Content-Length."))
 
     cookie = _sanitize_cookie(request.headers.get("cookie", ""))
     headers = _up_headers(request.headers, upgrade=False)
@@ -710,7 +715,7 @@ async def preview_http(task_id: int, rest: str, request: Request,
     try:
         a_reader, a_writer = await _connect_agent(agent_url)
     except (OSError, asyncio.TimeoutError):
-        return _json(503, "Preview-Server der Compute-Engine nicht erreichbar.")
+        return _json(503, tr("Preview server of the compute engine unreachable."))
 
     try:
         a_writer.write(_build_up_head(
@@ -723,7 +728,7 @@ async def preview_http(task_id: int, rest: str, request: Request,
                 await a_writer.drain()
         except (OSError, ConnectionResetError, BrokenPipeError):
             await _aclose(a_writer)
-            return _json(502, "Request-Body konnte nicht weitergeleitet werden.")
+            return _json(502, tr("Request body could not be forwarded."))
 
         # Antwort-Head vom Agenten
         try:
@@ -731,21 +736,21 @@ async def preview_http(task_id: int, rest: str, request: Request,
                 read_head(a_reader), timeout=_HEAD_TIMEOUT)
         except (HeadError, asyncio.TimeoutError, OSError):
             await _aclose(a_writer)
-            return _json(502, "Ziel-Server im Workspace nicht erreichbar.")
+            return _json(502, tr("Target server in the workspace unreachable."))
         try:
             status, resp_headers = parse_response_head(resp_head_b)
         except HeadError:
             await _aclose(a_writer)
-            return _json(502, "Ungültige Ziel-Antwort.")
+            return _json(502, tr("Invalid target response."))
         if status == 101:
             # WS-Upgrade kommt nie hier an (Uvicorn → websocket-Scope)
             await _aclose(a_writer)
-            return _json(502, "Unerwartetes Upgrade — WebSocket nutzen.")
+            return _json(502, tr("Unexpected upgrade — use WebSocket."))
     except Exception:
         await _aclose(a_writer)
         logger.warning("Preview-Proxy (HTTP): Tunnel-Setup fehlgeschlagen",
                        exc_info=True)
-        return _json(502, "Ziel-Server im Workspace nicht erreichbar.")
+        return _json(502, tr("Target server in the workspace unreachable."))
 
     is_chunked = any(n == b"transfer-encoding" and b"chunked" in v
                      for n, v in resp_headers)
@@ -1010,14 +1015,14 @@ async def preview_handoff(request: Request,
     routen auf die Einreichung, Auth-Check wie im Review-Workspace.
     """
     if not PREVIEW_BASE_DOMAIN:
-        return _json(400, "Preview-Subdomains sind nicht konfiguriert.")
+        return _json(400, tr("Preview subdomains are not configured."))
     if not (1 <= port <= 65535):
-        return _json(400, "Ungültiger Port.")
+        return _json(400, tr("Invalid port."))
     nxt = (path or "/").strip()
     if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
-        return _json(400, "Ungültiger Pfad.")
+        return _json(400, tr("Invalid path."))
     if review is not None and review <= 0:
-        return _json(400, "Ungültige Einreichung.")
+        return _json(400, tr("Invalid submission."))
     try:
         ctx = await _resolve(task_id, _cookie_value(
             request.headers.get("cookie", ""), "access_token"),
@@ -1027,12 +1032,12 @@ async def preview_handoff(request: Request,
     except Exception:
         logger.warning("Preview-Handoff: Auth/Task-Check fehlgeschlagen",
                        exc_info=True)
-        return _json(500, "Interner Fehler.")
+        return _json(500, tr("Internal error."))
     if ctx is None:
-        return _json(503, "Workspace derzeit nicht verfügbar.")
+        return _json(503, tr("Workspace currently unavailable."))
     _agent_url, _agent_key, _key, user_id = ctx
     if not user_id:
-        return _json(401, "Nicht authentifiziert.")
+        return _json(401, tr("Not authenticated."))
     ticket = _ticket_create(task_id, port, user_id, nxt)
     label = preview_label(task_id, port, user_id, review)
     return RedirectResponse(

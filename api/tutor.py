@@ -50,6 +50,7 @@ from database.models import (
     WorkspaceRunStatus,
 )
 from services.auth_service import get_current_user, require_course_access
+from services.i18n import tr
 from services import file_edits
 from services import notifications
 from services import trash_service
@@ -120,7 +121,7 @@ def _normalize_deadline(raw: Optional[str], tz_name: Optional[str] = None) -> Op
     try:
         return deadline_from_local(raw, tz_name)
     except (ValueError, KeyError):
-        raise HTTPException(400, "Ungültige Deadline oder Zeitzone.")
+        raise HTTPException(400, tr("Invalid deadline or time zone."))
 export_service = ExportService()
 logger = logging.getLogger(__name__)
 
@@ -139,7 +140,7 @@ def _check_course_role(user: User, course_id: int, session: Session):
         .where(UserCourse.course_id == course_id)
     ).first()
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Nur PROF/Tutor dürfen auf diese Daten zugreifen.")
+        raise HTTPException(403, tr("Only lecturers/tutors may access this data."))
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -168,7 +169,7 @@ async def _load_workspace_task(
     """Task laden + PROF/Tutor-Zugriff prüfen (course_id nicht im Path)."""
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     _check_course_role(user, task.course_id, session)
     return task
 
@@ -251,15 +252,15 @@ async def create_task(
     try:
         task_type = TaskType(body.get("task_type", "text"))
     except ValueError:
-        raise HTTPException(400, f"Ungültiger Aufgabentyp: {body.get('task_type')!r}")
+        raise HTTPException(400, tr("Invalid task type: {type}", type=repr(body.get('task_type'))))
 
     max_points = body.get("max_points", 10)
     try:
         max_points = int(max_points)
     except (TypeError, ValueError):
-        raise HTTPException(400, "Max. Punkte muss eine Zahl sein.")
+        raise HTTPException(400, tr("Max. points must be a number."))
     if max_points < 0:
-        raise HTTPException(400, "Max. Punkte muss mindestens 0 sein.")
+        raise HTTPException(400, tr("Max. points must be at least 0."))
 
     # Multiple-Choice: mc_data validieren; bei Fragen wird max_points aus
     # der Punkte-Summe berechnet (Tutor gibt nur Fragen-Punkte ein).
@@ -272,11 +273,11 @@ async def create_task(
             try:
                 mc_parsed = parse_mc_data(raw_mc)
             except McValidationError as e:
-                raise HTTPException(400, f"Multiple-Choice-Fehler: {e}")
+                raise HTTPException(400, tr("Multiple-choice error: {error}", error=e))
             mc_data_value = json.dumps(mc_parsed, ensure_ascii=False)
             max_points = mc_total_points(mc_parsed)
         elif raw_mc not in (None, ""):
-            raise HTTPException(400, "mc_data muss ein JSON-String sein.")
+            raise HTTPException(400, tr("mc_data must be a JSON string."))
 
     applet_src: Optional[str] = None
     if task_type == TaskType.APPLET:
@@ -336,7 +337,7 @@ async def create_task(
 
     v = version_service.mark_created(session, user, "task", task.id)
     return {
-        "message": f"Aufgabe '{task.title}' erstellt.",
+        "message": tr("Task '{title}' created.", title=task.title),
         "task": {
             "id": task.id,
             "title": task.title,
@@ -355,7 +356,7 @@ async def get_task(
     """Einzelne Aufgabe laden."""
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     
     # Check course access
     statement = (
@@ -364,7 +365,7 @@ async def get_task(
         .where(UserCourse.course_id == task.course_id)
     )
     if not session.exec(statement).first():
-        raise HTTPException(403, "Kein Zugriff auf diese Aufgabe.")
+        raise HTTPException(403, tr("No access to this task."))
     
     is_tutor = (
         user.role == GlobalUserRole.ADMIN
@@ -453,7 +454,7 @@ async def update_task(
     """Aufgabe bearbeiten."""
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     
     # Manueler Kurs-Zugriffs-Check (course_id nicht im Path)
     membership = session.exec(
@@ -462,7 +463,7 @@ async def update_task(
         .where(UserCourse.course_id == task.course_id)
     ).first()
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Keine Berechtigung, diese Aufgabe zu bearbeiten.")
+        raise HTTPException(403, tr("No permission to edit this task."))
     
     body = await request.json()
     
@@ -482,9 +483,9 @@ async def update_task(
         try:
             mp = int(mp)
         except (TypeError, ValueError):
-            raise HTTPException(400, "Max. Punkte muss eine Zahl sein.")
+            raise HTTPException(400, tr("Max. points must be a number."))
         if mp < 0:
-            raise HTTPException(400, "Max. Punkte muss mindestens 0 sein.")
+            raise HTTPException(400, tr("Max. points must be at least 0."))
         task.max_points = mp
     if "max_attempts" in body:
         task.max_attempts = None if body["max_attempts"] in (None, "") else int(body["max_attempts"])
@@ -508,7 +509,7 @@ async def update_task(
             try:
                 mc_parsed = parse_mc_data(val)
             except McValidationError as e:
-                raise HTTPException(400, f"Multiple-Choice-Fehler: {e}")
+                raise HTTPException(400, tr("Multiple-choice error: {error}", error=e))
             task.mc_data = json.dumps(mc_parsed, ensure_ascii=False)
             if task.task_type == TaskType.MC:
                 task.max_points = mc_total_points(mc_parsed)
@@ -573,7 +574,7 @@ async def update_task(
             logger.warning("System-Stubs (task %s): %s", task.id, e)
         _schedule_workspace_sync(task.id)
 
-    return {"message": "Aufgabe aktualisiert.", "task": {"id": task.id, "title": task.title}}
+    return {"message": tr("Task updated."), "task": {"id": task.id, "title": task.title}}
 
 
 @router.delete("/tasks/{task_id}")
@@ -590,7 +591,7 @@ async def delete_task(
     """
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     
     # Prüfen, ob User den Kurs der Aufgabe bearbeiten darf
     membership = session.exec(
@@ -599,7 +600,7 @@ async def delete_task(
         .where(UserCourse.course_id == task.course_id)
     ).first()
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Keine Berechtigung, diese Aufgabe zu löschen.")
+        raise HTTPException(403, tr("No permission to delete this task."))
 
     task_course_id = task.course_id
     task_title = task.title
@@ -608,7 +609,7 @@ async def delete_task(
     # (task_id aus dem Path — `task.id` wäre nach dem Commit expired)
     notifications.push_content_updated(session, task_course_id, "task", task_id)
     sync_media_usages(session, task_course_id)
-    return {"message": f"Aufgabe '{task_title}' in den Papierkorb gelegt."}
+    return {"message": tr("Task '{title}' moved to the trash.", title=task_title)}
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -621,21 +622,21 @@ def _validate_challenge_payload(
     """Name/filter_text/type_filter validieren → bereinigte Felder."""
     name = str(body.get("name") or "").strip()
     if not name:
-        raise HTTPException(400, "Challenge-Name darf nicht leer sein.")
+        raise HTTPException(400, tr("Challenge name must not be empty."))
     if len(name) > 100:
-        raise HTTPException(400, "Challenge-Name zu lang (max. 100 Zeichen).")
+        raise HTTPException(400, tr("Challenge name too long (max. 100 characters)."))
     dupes = session.exec(
         select(Challenge)
         .where(Challenge.course_id == course_id)  # type: ignore[arg-type]
         .where(Challenge.name.collate("NOCASE") == name)  # type: ignore[union-attr]
     ).all()
     if any(c.id != exclude_id for c in dupes):
-        raise HTTPException(409, f"Challenge '{name}' existiert bereits in diesem Kurs.")
+        raise HTTPException(409, tr("Challenge '{name}' already exists in this course.", name=name))
     type_values = parse_type_filter(str(body.get("type_filter") or ""))
     known = {tt.value for tt in TaskType}
     unknown = [t for t in type_values if t not in known]
     if unknown:
-        raise HTTPException(400, f"Unbekannter Aufgabentyp: {', '.join(unknown)}")
+        raise HTTPException(400, tr("Unknown task type: {types}", types=', '.join(unknown)))
     return {
         "name": name,
         "filter_text": str(body.get("filter_text") or "").strip(),
@@ -671,7 +672,7 @@ def list_challenges(
     """Challenges des Kurses (mit Vorschau der matchenden Aufgaben)."""
     _, _ = user_and_course
     if not session.get(Course, course_id):
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     challenges = session.exec(
         select(Challenge)
         .where(Challenge.course_id == course_id)  # type: ignore[arg-type]
@@ -691,7 +692,7 @@ async def create_challenge(
     """Challenge anlegen (benannter Aufgaben-Filter)."""
     _, _ = user_and_course
     if not session.get(Course, course_id):
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     data = _validate_challenge_payload(await request.json(), session, course_id)
     last = session.exec(
         select(Challenge.display_order)
@@ -703,7 +704,7 @@ async def create_challenge(
     session.commit()
     session.refresh(ch)
     notifications.push_content_updated(session, course_id, "challenge", ch.id)
-    return {"message": "Challenge erstellt.", "challenge": _challenge_payload(ch, _visible_course_tasks(session, course_id))}
+    return {"message": tr("Challenge created."), "challenge": _challenge_payload(ch, _visible_course_tasks(session, course_id))}
 
 
 @router.patch("/courses/{course_id}/challenges/reorder")
@@ -719,12 +720,12 @@ async def reorder_challenges(
     for idx, cid in enumerate(ids):
         ch = session.get(Challenge, cid)
         if not ch or ch.course_id != course_id:
-            raise HTTPException(400, f"Challenge {cid} gehört nicht zu diesem Kurs.")
+            raise HTTPException(400, tr("Challenge {id} does not belong to this course.", id=cid))
         ch.display_order = idx
         session.add(ch)
     session.commit()
     notifications.push_content_updated(session, course_id, "challenge", 0)
-    return {"message": "Challenge-Reihenfolge aktualisiert."}
+    return {"message": tr("Challenge order updated.")}
 
 
 @router.patch("/courses/{course_id}/challenges/{challenge_id}")
@@ -739,7 +740,7 @@ async def update_challenge(
     _, _ = user_and_course
     ch = session.get(Challenge, challenge_id)
     if not ch or ch.course_id != course_id:
-        raise HTTPException(404, "Challenge nicht gefunden.")
+        raise HTTPException(404, tr("Challenge not found."))
     data = _validate_challenge_payload(await request.json(), session, course_id, exclude_id=ch.id)
     ch.name = data["name"]
     ch.filter_text = data["filter_text"]
@@ -749,7 +750,7 @@ async def update_challenge(
     session.commit()
     session.refresh(ch)
     notifications.push_content_updated(session, course_id, "challenge", ch.id)
-    return {"message": "Challenge aktualisiert.", "challenge": _challenge_payload(ch, _visible_course_tasks(session, course_id))}
+    return {"message": tr("Challenge updated."), "challenge": _challenge_payload(ch, _visible_course_tasks(session, course_id))}
 
 
 @router.delete("/courses/{course_id}/challenges/{challenge_id}")
@@ -763,12 +764,12 @@ def delete_challenge(
     _, _ = user_and_course
     ch = session.get(Challenge, challenge_id)
     if not ch or ch.course_id != course_id:
-        raise HTTPException(404, "Challenge nicht gefunden.")
+        raise HTTPException(404, tr("Challenge not found."))
     name = ch.name
     session.delete(ch)
     session.commit()
     notifications.push_content_updated(session, course_id, "challenge", challenge_id)
-    return {"message": f"Challenge '{name}' gelöscht."}
+    return {"message": tr("Challenge '{name}' deleted.", name=name)}
 
 
 @router.post("/tasks/{task_id}/duplicate")
@@ -787,7 +788,7 @@ async def duplicate_task(
     """
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
 
     # Prüfen, ob User den Kurs der Aufgabe bearbeiten darf
     membership = session.exec(
@@ -796,12 +797,12 @@ async def duplicate_task(
         .where(UserCourse.course_id == task.course_id)
     ).first()
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Keine Berechtigung, diese Aufgabe zu duplizieren.")
+        raise HTTPException(403, tr("No permission to duplicate this task."))
 
     body = await request.json()
     new_title = (body.get("title") or "").strip()
     if not new_title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
 
     # Kopie direkt hinter dem Original: alle Aufgaben danach um eins nach hinten schieben
     for other in session.exec(
@@ -826,7 +827,7 @@ async def duplicate_task(
         _schedule_workspace_sync(new_task.id)
 
     return {
-        "message": f"Aufgabe '{new_task.title}' dupliziert.",
+        "message": tr("Task '{title}' duplicated.", title=new_task.title),
         "task": {
             "id": new_task.id,
             "title": new_task.title,
@@ -844,7 +845,7 @@ def _load_upload_task(task_id: int, session: Session, user: User) -> Task:
     """Task laden + Tutor-Zugriff + Upload-Typ (Guard für Datei-Endpoints)."""
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -852,9 +853,9 @@ def _load_upload_task(task_id: int, session: Session, user: User) -> Task:
     ).first()
     if user.role != GlobalUserRole.ADMIN and not (membership and
             membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)):
-        raise HTTPException(403, "Keine Berechtigung, diese Aufgabe zu bearbeiten.")
+        raise HTTPException(403, tr("No permission to edit this task."))
     if task.task_type != TaskType.UPLOAD:
-        raise HTTPException(400, "Das ist keine Upload-Aufgabe.")
+        raise HTTPException(400, tr("This is not an upload task."))
     return task
 
 
@@ -863,11 +864,11 @@ async def _save_upload_task_file(task: Task, kind: str, file: UploadFile) -> str
     Liefert den neuen Dateinamen."""
     data = await file.read()
     if len(data) > UPLOAD_MAX_FILE_BYTES:
-        raise HTTPException(413, f"Datei zu groß (max. {UPLOAD_MAX_FILE_BYTES // (1024*1024)} MB).")
+        raise HTTPException(413, tr("File too large (max. {mb} MB).", mb=UPLOAD_MAX_FILE_BYTES // (1024*1024)))
     try:
         name = upload_service.safe_filename(file.filename or "")
     except ValueError:
-        raise HTTPException(400, "Ungültiger Dateiname.")
+        raise HTTPException(400, tr("Invalid file name."))
     field = "upload_template" if kind == "template" else "upload_solution_file"
     old = getattr(task, field)
     upload_service.save_task_file(task.id, name, data)
@@ -925,21 +926,21 @@ async def download_template_file(
     """Template-Datei herunterladen (Student zum Bearbeiten oder Tutor)."""
     task = session.get(Task, task_id)
     if not task or task.task_type != TaskType.UPLOAD:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
         .where(UserCourse.course_id == task.course_id)
     ).first()
     if user.role != GlobalUserRole.ADMIN and not membership:
-        raise HTTPException(403, "Kein Zugriff auf diese Aufgabe.")
+        raise HTTPException(403, tr("No access to this task."))
     is_tutor = user.role == GlobalUserRole.ADMIN or (membership and
                  membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR))
     if not is_tutor and not task.is_visible:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     p = upload_service.task_upload_file(task.id, task.upload_template)
     if not p:
-        raise HTTPException(404, "Keine Template-Datei für diese Aufgabe.")
+        raise HTTPException(404, tr("No template file for this task."))
     return _serve_upload_file(p)
 
 
@@ -988,7 +989,7 @@ async def download_solution_file(
     task = _load_upload_task(task_id, session, user)
     p = upload_service.task_upload_file(task.id, task.upload_solution_file)
     if not p:
-        raise HTTPException(404, "Keine Musterlösungs-Datei für diese Aufgabe.")
+        raise HTTPException(404, tr("No sample solution file for this task."))
     return _serve_upload_file(p)
 
 
@@ -1002,10 +1003,10 @@ async def download_submission_upload(
     """Eingereichte Datei herunterladen (Tutor oder der Student selbst)."""
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     submission = session.get(Submission, submission_id)
     if not submission or submission.task_id != task.id:
-        raise HTTPException(404, "Einreichung nicht gefunden.")
+        raise HTTPException(404, tr("Submission not found."))
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -1014,10 +1015,10 @@ async def download_submission_upload(
     is_tutor = user.role == GlobalUserRole.ADMIN or (membership and
                  membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR))
     if not is_tutor and submission.student_id != user.id:
-        raise HTTPException(403, "Kein Zugriff auf diese Einreichung.")
+        raise HTTPException(403, tr("No access to this submission."))
     p = upload_service.submission_upload_file(submission.id, submission.upload_file)
     if not p:
-        raise HTTPException(404, "Keine Datei für diese Einreichung.")
+        raise HTTPException(404, tr("No file for this submission."))
     return _serve_upload_file(p)
 
 
@@ -1039,7 +1040,7 @@ async def download_all_upload_submissions(
         if cur is None or (s.submitted_at, s.id) > (cur.submitted_at, cur.id):
             latest[s.student_id] = s
     if not latest:
-        raise HTTPException(400, "Keine Einreichungen vorhanden.")
+        raise HTTPException(400, tr("No submissions available."))
     with tempfile.NamedTemporaryFile(delete=False, suffix=".zip") as tmp:
         tmp_name = tmp.name
     try:
@@ -1053,11 +1054,11 @@ async def download_all_upload_submissions(
                     zf.write(p, arcname=f"{folder}/{p.name}")
                     count += 1
         if count == 0:
-            raise HTTPException(400, "Keine Einreichungs-Dateien gefunden.")
+            raise HTTPException(400, tr("No submission files found."))
     except Exception:
         os.unlink(tmp_name)
         raise
-    safe_title = re.sub(r"[^\w\- ]", "", task.title).strip() or f"Aufgabe-{task.id}"
+    safe_title = re.sub(r"[^\w\- ]", "", task.title).strip() or tr("Task-{id}", id=task.id)
     return FileResponse(
         tmp_name, media_type="application/zip",
         filename=f"{safe_title}_abgaben.zip",
@@ -1072,10 +1073,10 @@ def _load_submission_for_upload(submission_id: int, session: Session,
     """Submission eines Upload-Tasks + Zugriff (Tutor oder eigener Student)."""
     submission = session.get(Submission, submission_id)
     if not submission:
-        raise HTTPException(404, "Einreichung nicht gefunden.")
+        raise HTTPException(404, tr("Submission not found."))
     task = session.get(Task, submission.task_id)
     if not task or task.task_type != TaskType.UPLOAD:
-        raise HTTPException(404, "Einreichung nicht gefunden.")
+        raise HTTPException(404, tr("Submission not found."))
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -1084,7 +1085,7 @@ def _load_submission_for_upload(submission_id: int, session: Session,
     is_tutor = user.role == GlobalUserRole.ADMIN or (membership and
                  membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR))
     if not is_tutor and submission.student_id != user.id:
-        raise HTTPException(403, "Kein Zugriff auf diese Einreichung.")
+        raise HTTPException(403, tr("No access to this submission."))
     return task, submission
 
 
@@ -1098,7 +1099,7 @@ async def list_submission_upload_files(
     _, submission = _load_submission_for_upload(submission_id, session, user)
     p = upload_service.submission_upload_file(submission.id, submission.upload_file)
     if not p:
-        raise HTTPException(404, "Keine Datei für diese Einreichung.")
+        raise HTTPException(404, tr("No file for this submission."))
     return {"files": upload_service.list_upload_files(p)}
 
 
@@ -1113,13 +1114,13 @@ async def read_submission_upload_file(
     _, submission = _load_submission_for_upload(submission_id, session, user)
     p = upload_service.submission_upload_file(submission.id, submission.upload_file)
     if not p:
-        raise HTTPException(404, "Keine Datei für diese Einreichung.")
+        raise HTTPException(404, tr("No file for this submission."))
     try:
         data = upload_service.read_upload_file(p, path)
     except FileNotFoundError:
-        raise HTTPException(404, "Datei nicht gefunden.")
+        raise HTTPException(404, tr("File not found."))
     except ValueError:
-        raise HTTPException(400, "Ungültiger Dateipfad.")
+        raise HTTPException(400, tr("Invalid file path."))
     is_binary = b"\x00" in data[:1024]
     return Response(
         content=data,
@@ -1138,7 +1139,7 @@ async def toggle_task_visibility(
     """Sichtbarkeit einer Aufgabe umschalten (nur PROF/TUTOR)."""
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     
     membership = session.exec(
         select(UserCourse)
@@ -1146,7 +1147,7 @@ async def toggle_task_visibility(
         .where(UserCourse.course_id == task.course_id)
     ).first()
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Keine Berechtigung, die Sichtbarkeit zu ändern.")
+        raise HTTPException(403, tr("No permission to change the visibility."))
     
     body = await request.json()
     new_visibility = body.get("is_visible", not task.is_visible)
@@ -1158,8 +1159,8 @@ async def toggle_task_visibility(
     notifications.push_content_updated(session, task.course_id, "task", task.id,
                                        origin_type="visibility")
     
-    status_msg = "sichtbar" if task.is_visible else "versteckt"
-    return {"message": f"Aufgabe ist jetzt {status_msg}.", "is_visible": task.is_visible}
+    status_msg = tr("Task is now visible.") if task.is_visible else tr("Task is now hidden.")
+    return {"message": status_msg, "is_visible": task.is_visible}
 
 
 @router.post("/tasks/{task_id}/reset-own-submissions")
@@ -1175,7 +1176,7 @@ async def reset_own_submissions(
     """
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
 
     membership = session.exec(
         select(UserCourse)
@@ -1183,7 +1184,7 @@ async def reset_own_submissions(
         .where(UserCourse.course_id == task.course_id)
     ).first()
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Keine Berechtigung.")
+        raise HTTPException(403, tr("No permission."))
 
     # Finde alle eigenen Einreichungen (inkl. Feedback)
     own_subs = session.exec(
@@ -1200,7 +1201,7 @@ async def reset_own_submissions(
         count += 1
 
     session.commit()
-    return {"message": f"{count} Einreichung(en) zurueckgesetzt."}
+    return {"message": tr("{n} submission(s) reset.", n=count)}
 
 
 class TaskReorderRequest(SQLModel):
@@ -1222,13 +1223,13 @@ async def reorder_tasks(
     task_ids = body.get("task_ids", [])
 
     if not task_ids:
-        return {"message": "Keine Aufgaben zum Verschieben angegeben."}
+        return {"message": tr("No tasks to move specified.")}
 
     # Bestaetige, dass alle Aufgaben zum Kurs gehoeren
     for tid in task_ids:
         task = session.get(Task, tid)
         if not task or task.course_id != course_id:
-            raise HTTPException(400, f"Aufgabe {tid} gehoert nicht zu diesem Kurs.")
+            raise HTTPException(400, tr("Task {id} does not belong to this course.", id=tid))
 
     # Reihenfolge aktualisieren
     for idx, tid in enumerate(task_ids):
@@ -1239,7 +1240,7 @@ async def reorder_tasks(
 
     session.commit()
 
-    return {"message": "Aufgaben-Reihenfolge aktualisiert."}
+    return {"message": tr("Task order updated.")}
 
 
 def _annotation_matches(annotation: Optional[str], filter_text: str) -> bool:
@@ -1532,9 +1533,9 @@ async def get_course_live_applet_stats(
     task_id_raw = request.query_params.get("task_id", "").strip()
     task = session.get(Task, int(task_id_raw)) if task_id_raw.isdigit() else None
     if task is None or task.course_id != course_id or task.task_type != TaskType.APPLET:
-        raise HTTPException(400, "Keine gültige Applet-Aufgabe für diesen Kurs.")
+        raise HTTPException(400, tr("Not a valid applet task for this course."))
     if not task.is_visible:
-        return {"available": False, "count": 0, "error": "Aufgabe ist noch nicht freigeschaltet."}
+        return {"available": False, "count": 0, "error": tr("Task has not been released yet.")}
 
     _tasks, memberships, scores, _o, has_submitted, _f, _m, _s = _overview_data(
         session, course_id, "", "", annotation_filter
@@ -1598,7 +1599,7 @@ async def get_course_live_mc_stats(
         ):
             task = cand
     if task is None:
-        raise HTTPException(400, "Keine gültige Multiple-Choice-Aufgabe für diesen Kurs.")
+        raise HTTPException(400, tr("Not a valid multiple-choice task for this course."))
 
     try:
         mc = parse_mc_data(task.mc_data)
@@ -1753,7 +1754,7 @@ async def ai_generate_task(
 
     if not (gen_title or gen_description or gen_solution or gen_applet_params or gen_applet
             or gen_text_template or gen_env or gen_files or gen_questions):
-        raise HTTPException(400, "Keine Felder angefordert.")
+        raise HTTPException(400, tr("No fields requested."))
 
     current_title = (body.get("title") or "").strip()
     current_description = (body.get("description") or "").strip()
@@ -1812,7 +1813,7 @@ async def ai_generate_task(
         )
 
         if not result.get("success"):
-            raise HTTPException(500, f"LLM-Fehler: {result.get('error', 'Unbekannter Fehler')}")
+            raise HTTPException(500, tr("LLM error: {error}", error=result.get('error') or tr("Unknown error")))
 
         data = result.get("data") or {}
         latency_ms = result.get("latency_ms", 0)
@@ -1875,7 +1876,7 @@ async def ai_generate_task(
             config=llm_cfg,
         )
         if not result.get("success"):
-            raise HTTPException(500, f"LLM-Fehler: {result.get('error', 'Unbekannter Fehler')}")
+            raise HTTPException(500, tr("LLM error: {error}", error=result.get('error') or tr("Unknown error")))
         data = result.get("data") or {}
         latency_ms = result.get("latency_ms", 0)
 
@@ -1946,7 +1947,7 @@ async def ai_generate_task(
         )
 
         if not result.get("success"):
-            raise HTTPException(500, f"LLM-Fehler (MC): {result.get('error', 'Unbekannter Fehler')}")
+            raise HTTPException(500, tr("LLM error (MC): {error}", error=result.get('error') or tr("Unknown error")))
 
         data = result.get("data") or {}
         latency_ms = result.get("latency_ms", 0)
@@ -1966,7 +1967,7 @@ async def ai_generate_task(
                 _mc_validate(mc_payload)
             except McValidationError as e:
                 raise HTTPException(
-                    502, f"LLM hat ungültige MC-Fragen geliefert: {e} — bitte erneut versuchen.")
+                    502, tr("LLM returned invalid MC questions: {error} — please try again.", error=e))
             response["mc_data"] = mc_payload
 
     elif task_type == "workspace":
@@ -2055,8 +2056,8 @@ async def ai_generate_task(
             ws_engines = ws_status.get("agents") or []
             if not ws_engines:
                 raise HTTPException(
-                    400, "Keine Compute-Engine registriert — bitte zuerst in den "
-                         "Einstellungen (Admin-Konsole oder Kurs) eine Engine anlegen.")
+                    400, tr("No compute engine registered — please add an engine in the "
+                            "settings (admin console or course) first."))
             ws_engine_names = {a["name"] for a in ws_engines}
             ws_specs = image_spec_service.list_specs(session, course_id)
             # LLM-Kontext: pro Engine die installierten Image-Specs (mit
@@ -2100,7 +2101,8 @@ async def ai_generate_task(
         )
         if not ws_result.get("success"):
             raise HTTPException(
-                500, f"LLM-Fehler (Workspace): {ws_result.get('error', 'Unbekannter Fehler')}")
+                500, tr("LLM error (workspace): {error}",
+                        error=ws_result.get('error') or tr("Unknown error")))
         latency_ms = latency_ms + ws_result.get("latency_ms", 0)
 
         ws_data = ws_result.get("data") or {}
@@ -2120,7 +2122,7 @@ async def ai_generate_task(
                                           if require_image_selection else set()),
             )
         except ValueError as e:
-            raise HTTPException(422, f"LLM-Output ungültig: {e}") from e
+            raise HTTPException(422, tr("Invalid LLM output: {error}", error=e)) from e
 
         # "From scratch"-Generierung: Aufgabe NACH dem LLM-Call anlegen,
         # damit Titel/Aufgabenstellung/Lösungsskizze direkt aus der Antwort
@@ -2144,7 +2146,8 @@ async def ai_generate_task(
                 created_by=user_and_course[0].id,  # type: ignore[arg-type]
                 title=(response.get("title") or current_title
                        or (topic_seed if topic_seed and topic_seed != "allgemein" else "")
-                       or "Neue Workspace-Aufgabe"),
+                       or tr("New workspace task",
+                             lang=getattr(session.get(Course, course_id), "language", None))),
                 task_type=TaskType.WORKSPACE,
                 description=(response.get("description") or current_description) or None,
                 model_solution=(response.get("model_solution") or current_solution) or None,
@@ -2189,15 +2192,15 @@ async def ai_generate_task(
                     # Stellenseitige Bearbeitung einer bestehenden Datei
                     if workspace_service.get_task_file(session, task, p) is None:
                         raise HTTPException(
-                            422, f"LLM-Edits für „{f['path']}“ nicht möglich: "
-                                 "Datei existiert nicht in der Aufgabe.")
+                            422, tr("LLM edits for “{path}” not possible: "
+                                    "file does not exist in the task.", path=f['path']))
                     try:
                         existing = file_disk_path(task.id, p).read_text(
                             encoding="utf-8")
                     except (OSError, UnicodeDecodeError) as e:
                         raise HTTPException(
-                            422, f"LLM-Edits für „{f['path']}“ nicht möglich: "
-                                 "keine lesbare Textdatei (Binärdatei?).") from e
+                            422, tr("LLM edits for “{path}” not possible: "
+                                    "not a readable text file (binary file?).", path=f['path'])) from e
                     try:
                         new_content, applied, warns = file_edits.apply_file_edits(
                             existing, f["edits"])
@@ -2214,7 +2217,7 @@ async def ai_generate_task(
                 except ValueError as e:
                     raise HTTPException(422, str(e)) from e
                 if is_edit:
-                    edited.append(f"{f['path']} ({applied} Edits)")
+                    edited.append(tr("{path} ({n} edits)", path=f['path'], n=applied))
                 else:
                     written.append(f["path"])
             # Datei-Löschungen ("delete_files"): NUR echte Task-Dateien (DB-
@@ -2223,8 +2226,8 @@ async def ai_generate_task(
                 sp = _safe_task_path(p)
                 if workspace_service.get_task_file(session, task, sp) is None:
                     file_warnings.append(
-                        f"„{p}“ nicht gelöscht: existiert nicht als Task-Datei "
-                        "(ggf. .init.sh-Ergebnis — wird vom Init-Build verwaltet).")
+                        tr("“{path}” not deleted: does not exist as a task file "
+                           "(possibly a .init.sh result — managed by the init build).", path=p))
                     continue
                 workspace_service.delete_task_file(session, task, sp)
                 deleted.append(sp)
@@ -2359,7 +2362,7 @@ async def get_task_students(
 
     task = session.get(Task, task_id)
     if not task or task.course_id != course_id:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
 
     # Alle Studenten des Kurses
     memberships = session.exec(
@@ -2427,11 +2430,11 @@ async def get_student_submissions(
 
     task = session.get(Task, task_id)
     if not task or task.course_id != course_id:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
 
     student = session.get(User, student_id)
     if not student:
-        raise HTTPException(404, "Student nicht gefunden.")
+        raise HTTPException(404, tr("Student not found."))
 
     # Submissions laden
     subs = session.exec(
@@ -2519,11 +2522,11 @@ async def add_feedback_to_submission(
     """
     submission = session.get(Submission, submission_id)
     if not submission or submission.id is None or submission.task_id != task_id:
-        raise HTTPException(404, "Einreichung nicht gefunden.")
+        raise HTTPException(404, tr("Submission not found."))
 
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
 
     # Zugriff prüfen
     _check_course_role(user, task.course_id, session)
@@ -2534,10 +2537,10 @@ async def add_feedback_to_submission(
 
     # MC: Auto-Bewertung ohne Kommentar ist üblich → leeres Feedback erlaubt
     if not comment and task.task_type.value != "mc":
-        raise HTTPException(400, "Feedback-Text darf nicht leer sein.")
+        raise HTTPException(400, tr("Feedback text must not be empty."))
 
     if points < 0 or points > task.max_points:
-        raise HTTPException(400, f"Punkte muessen zwischen 0 und {task.max_points} liegen.")
+        raise HTTPException(400, tr("Points must be between 0 and {max}.", max=task.max_points))
 
     # Pro Einreichung maximal eine Tutor-Bewertung.
     # Wenn eine existiert: loeschen und neu erstellen (damit giver_id und created_at korrekt sind)
@@ -2626,28 +2629,28 @@ async def add_manual_feedback(
 
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
 
     # Zugriff prüfen
     _check_course_role(user, task.course_id, session)
 
     if not student_id:
-        raise HTTPException(400, "student_id fehlt.")
+        raise HTTPException(400, tr("student_id is missing."))
     student = session.get(User, student_id)
     if not student:
-        raise HTTPException(404, "Student nicht gefunden.")
+        raise HTTPException(404, tr("Student not found."))
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == student.id)
         .where(UserCourse.course_id == task.course_id)
     ).first()
     if not membership:
-        raise HTTPException(404, "Student ist nicht in diesem Kurs.")
+        raise HTTPException(404, tr("Student is not in this course."))
 
     if not comment:
-        raise HTTPException(400, "Feedback-Text darf nicht leer sein.")
+        raise HTTPException(400, tr("Feedback text must not be empty."))
     if points < 0 or points > task.max_points:
-        raise HTTPException(400, f"Punkte muessen zwischen 0 und {task.max_points} liegen.")
+        raise HTTPException(400, tr("Points must be between 0 and {max}.", max=task.max_points))
 
     # Leere Submission anlegen, wenn der Student noch keine hat (sonst neueste)
     assert task.id is not None
@@ -2750,7 +2753,7 @@ async def export_excel(
 
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     # Query-Parameter
     filter_text = request.query_params.get("filter_text", "").strip()
@@ -2852,7 +2855,7 @@ async def generate_course_report(
 
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     # Filter aus Query-Parametern (identisch zu get_course_overview)
     filter_text = request.query_params.get("filter_text", "").strip()
@@ -2873,7 +2876,7 @@ async def generate_course_report(
         tasks = [t for t in tasks if t.task_type.value in type_values]
 
     if not tasks:
-        raise HTTPException(400, "Keine Aufgaben gefunden. Passe den Filter an.")
+        raise HTTPException(400, tr("No tasks found. Adjust the filter."))
 
     # Alle Studenten des Kurses
     memberships = session.exec(
@@ -2998,7 +3001,7 @@ async def generate_course_report(
     if not result["success"]:
         raise HTTPException(
             500,
-            f"Report-Generierung fehlgeschlagen: {result.get('error', 'Unbekannter Fehler')}",
+            tr("Report generation failed: {error}", error=result.get('error') or tr("Unknown error")),
         )
 
     return {
@@ -3023,13 +3026,13 @@ def _safe_task_path(path: str) -> str:
     """Pfad validieren (relativ, kein ..). Liefert die bereinigte Form."""
     p = str(path).replace("\\", "/").lstrip("/")
     if not p or any(x == ".." for x in p.split("/")):
-        raise HTTPException(400, "Ungültiger Dateipfad")
+        raise HTTPException(400, tr("Invalid file path."))
     return p
 
 
 def _require_workspace_task(task: Task) -> None:
     if task.task_type.value != "workspace":
-        raise HTTPException(400, "Keine Workspace-Aufgabe.")
+        raise HTTPException(400, tr("Not a workspace task."))
 
 
 def _init_artifact_data(session: Session, task: Task) -> dict | None:
@@ -3117,7 +3120,7 @@ def _reject_init_artifact(session: Session, task: Task, path: str) -> None:
         return
     if workspace_service.get_task_file(session, task, path) is None:
         raise HTTPException(
-            403, "Init-Artefakt ist read-only (per neuem Init-Build neu erzeugen).")
+            403, tr("Init artifact is read-only (regenerate it with a new init build)."))
     _drop_init_artifact_entries(session, task, [path])
 
 
@@ -3135,7 +3138,7 @@ def _reject_init_dir(session: Session, task: Task, p: str) -> None:
     while q:
         if q in init_dirs:
             raise HTTPException(
-                403, "Init-Artefakt ist read-only (per neuem Init-Build neu erzeugen).")
+                403, tr("Init artifact is read-only (regenerate it with a new init build)."))
         q = q.rsplit("/", 1)[0] if "/" in q else ""
 
 
@@ -3144,10 +3147,10 @@ def _assert_path_free(session: Session, task: Task, p: str) -> None:
     file_paths = {f.path for f in workspace_service.task_files(session, task)}
     disk = file_disk_path(task.id, p)
     if p in file_paths or disk.is_file():
-        raise HTTPException(409, "Datei existiert bereits.")
+        raise HTTPException(409, tr("File already exists."))
     fm = workspace_service.folder_map(session, task)
     if p in fm or disk.is_dir():
-        raise HTTPException(409, "Ordner existiert bereits.")
+        raise HTTPException(409, tr("Folder already exists."))
 
 
 _INIT_ACCESS_BY_SCOPE = {"shared": "readonly", "seed": "edit", "private": "hidden"}
@@ -3215,7 +3218,7 @@ def _read_init_artifact(session: Session, task: Task, path: str,
             media_type=mimetypes.guess_type(path)[0] or "application/octet-stream",
             headers={"Cache-Control": "no-store"},
         )
-    raise HTTPException(502, last_err.message if last_err else "Keine Compute-Engine verfügbar")
+    raise HTTPException(502, last_err.message if last_err else tr("No compute engine available"))
 
 
 def _check_workspace_size(session: Session, task: Task, extra_bytes: int) -> None:
@@ -3223,7 +3226,7 @@ def _check_workspace_size(session: Session, task: Task, extra_bytes: int) -> Non
     existing = sum(f.size for f in workspace_service.task_files(session, task))
     if existing + extra_bytes > MAX_WORKSPACE_TOTAL_BYTES:
         raise HTTPException(
-            413, "Workspace-Volumen überschritten (max. 512 MB gesamt).")
+            413, tr("Workspace volume exceeded (max. 512 MB in total)."))
 
 
 @router.get("/tasks/{task_id}/workspace/files")
@@ -3293,9 +3296,9 @@ async def read_workspace_file(
         art = _init_artifact_lookup(session, task).get(p)
         if art:
             return _read_init_artifact(session, task, p, str(art.get("scope") or "shared"))
-        raise HTTPException(404, "Datei nicht gefunden.")
+        raise HTTPException(404, tr("File not found."))
     if disk.stat().st_size > MAX_FILE_BYTES:
-        raise HTTPException(413, "Datei zu groß für den Editor (max. 50 MB).")
+        raise HTTPException(413, tr("File too large for the editor (max. 50 MB)."))
     data = disk.read_bytes()
     is_binary = b"\x00" in data[:1024]
     headers = {"Cache-Control": "no-store"}
@@ -3324,10 +3327,10 @@ async def write_workspace_file(
     body = await request.json()
     content = body.get("content")
     if not isinstance(content, str):
-        raise HTTPException(422, "Feld 'content' (String) fehlt.")
+        raise HTTPException(422, tr("Field 'content' (string) is missing."))
     data = content.encode("utf-8")
     if len(data) > MAX_FILE_BYTES:
-        raise HTTPException(413, "Datei zu groß (max. 50 MB).")
+        raise HTTPException(413, tr("File too large (max. 50 MB)."))
     _check_workspace_size(session, task, len(data))
     row = workspace_service.save_task_file(session, task, p, data)
     _schedule_workspace_sync(task.id)
@@ -3348,17 +3351,17 @@ async def create_workspace_file(
     _require_workspace_task(task)
     body = await request.json()
     if body.get("path") in (None, ""):
-        raise HTTPException(422, "Feld 'path' fehlt.")
+        raise HTTPException(422, tr("Field 'path' is missing."))
     p = _safe_task_path(str(body["path"]))
     _reject_init_artifact(session, task, p)
     _reject_init_dir(session, task, p)
     _assert_path_free(session, task, p)
     content = body.get("content") or ""
     if not isinstance(content, str):
-        raise HTTPException(422, "Feld 'content' muss ein String sein.")
+        raise HTTPException(422, tr("Field 'content' must be a string."))
     data = content.encode("utf-8")
     if len(data) > MAX_FILE_BYTES:
-        raise HTTPException(413, "Datei zu groß (max. 50 MB).")
+        raise HTTPException(413, tr("File too large (max. 50 MB)."))
     _check_workspace_size(session, task, len(data))
     row = workspace_service.save_task_file(session, task, p, data)
     _schedule_workspace_sync(task.id)
@@ -3388,7 +3391,7 @@ async def move_workspace_file(
                                     [q for q in blocked if q in real])
         if any(q not in real for q in blocked):
             raise HTTPException(
-                403, "Init-Artefakt ist read-only (per neuem Init-Build neu erzeugen).")
+                403, tr("Init artifact is read-only (regenerate it with a new init build)."))
     # DB-Datei in einen Init-Ordner zu verschieben würde ihn zu einem
     # gemischten (editierbaren) Ordner machen → blocken.
     _reject_init_dir(session, task, dst)
@@ -3419,7 +3422,7 @@ async def reorder_workspace(
     body = await request.json()
     order = body.get("order")
     if not isinstance(order, list) or not order or len(order) > 500:
-        raise HTTPException(422, "Feld 'order' (Liste von Pfaden) fehlt bzw. zu lang.")
+        raise HTTPException(422, tr("Field 'order' (list of paths) is missing or too long."))
     paths = [_safe_task_path(str(p)) for p in order]
     try:
         workspace_service.reorder_workspace(
@@ -3447,7 +3450,7 @@ async def upload_workspace_file(
     _assert_path_free(session, task, p)
     data = await file.read()
     if len(data) > MAX_WORKSPACE_TOTAL_BYTES:
-        raise HTTPException(413, "Upload zu groß (max. 512 MB).")
+        raise HTTPException(413, tr("Upload too large (max. 512 MB)."))
     _check_workspace_size(session, task, len(data))
     row = workspace_service.save_task_file(session, task, p, data)
     _schedule_workspace_sync(task.id)
@@ -3497,7 +3500,7 @@ async def set_workspace_access(
     access = body.get("access")
     if access not in (None, "readonly", "hidden"):
         raise HTTPException(422,
-                            "access muss null, 'readonly' oder 'hidden' sein.")
+                            tr("access must be null, 'readonly' or 'hidden'."))
     try:
         if body.get("is_folder"):
             workspace_service.set_folder_access(session, task, p, access)
@@ -3533,8 +3536,8 @@ async def move_workspace_folder(
             session, task, [q for q in blocked if q in real])
         if any(q not in real for q in blocked):
             raise HTTPException(
-                403, "Enthält Init-Artefakte — diese sind read-only "
-                     "(per neuem Init-Build neu erzeugen).")
+                403, tr("Contains init artifacts — these are read-only "
+                        "(regenerate them with a new init build)."))
     # Ziel in/an einen Init-Ordner → blocken (Deckung mit delete: ein
     # Init-Ordner hat Artefakte im Subtree und wird oben schon blockt).
     _reject_init_dir(session, task, dst)
@@ -3562,10 +3565,15 @@ async def create_workspace_folder(
     p = _safe_task_path(str(body.get("path") or ""))
     _reject_init_artifact(session, task, p)
     _reject_init_dir(session, task, p)
+    # Konflikt direkt prüfen (nicht am Fehlertext): Datei am Pfad oder
+    # explizite Ordner-Zeile → 409 (impliziter Ordner wird nur explizit).
+    if (file_disk_path(task.id, p).is_file()
+            or p in workspace_service.folder_map(session, task)):
+        raise HTTPException(409, tr("File or folder already exists."))
     try:
         workspace_service.create_task_folder(session, task, p)
     except ValueError as e:
-        raise HTTPException(409 if "bereits" in str(e) else 400, str(e))
+        raise HTTPException(400, str(e))
     _schedule_workspace_sync(task.id)
     return {"ok": True}
 
@@ -3593,12 +3601,19 @@ async def delete_workspace_folder(
             session, task, [q for q in blocked if q in real])
         if any(q not in real for q in blocked):
             raise HTTPException(
-                403, "Enthält Init-Artefakte — diese sind read-only "
-                     "(per neuem Init-Build neu erzeugen).")
+                403, tr("Contains init artifacts — these are read-only "
+                        "(regenerate them with a new init build)."))
+    # "Nicht gefunden" direkt prüfen (nicht am Fehlertext): weder Verzeichnis
+    # noch Datei-/Ordner-Zeilen im Subtree → 404.
+    disk = file_disk_path(task.id, p)
+    rows = ([f.path for f in workspace_service.task_files(session, task)]
+            + list(workspace_service.folder_map(session, task)))
+    if not disk.exists() and not any(r == p or r.startswith(p + "/") for r in rows):
+        raise HTTPException(404, tr("Folder not found."))
     try:
         workspace_service.delete_task_folder(session, task, p)
     except ValueError as e:
-        raise HTTPException(404 if "nicht gefunden" in str(e) else 400, str(e))
+        raise HTTPException(400, str(e))
     _schedule_workspace_sync(task.id)
     return {"ok": True}
 
@@ -3626,7 +3641,7 @@ async def sync_workspace(
     if not_ready:
         raise HTTPException(400, not_ready)
     _schedule_workspace_sync(task.id, force=True)
-    return {"ok": True, "message": "Sync & Init gestartet."}
+    return {"ok": True, "message": tr("Sync & init started.")}
 
 
 @router.post("/tasks/{task_id}/workspace/init")
@@ -3648,7 +3663,7 @@ async def workspace_init_build(
     if not_ready:
         raise HTTPException(400, not_ready)
     _schedule_workspace_sync(task.id, force=True)
-    return {"ok": True, "message": "Init-Build gestartet."}
+    return {"ok": True, "message": tr("Init build started.")}
 
 
 @router.get("/tasks/{task_id}/workspace/init-status")
@@ -3674,7 +3689,7 @@ async def workspace_init_status(
         return {"agents": [], "status": "failed", "error": str(e)}
     if resolved is None:
         return {"agents": [], "status": "failed",
-                "error": "Workspace-Image nicht auflösbar (Image-Spec fehlt?)"}
+                "error": tr("Workspace image cannot be resolved (image spec missing?)")}
     init_hash = task_init_hash(session, task, resolved["image"])
     agents = _task_pool_agents(session, task)
     out = []
@@ -3747,12 +3762,12 @@ async def _test_run_from_db(session: Session, user: User, run_id: str,
         WorkspaceRun.student_id == user.id,
     )).first()
     if run is None:
-        raise HTTPException(404, "Lauf nicht gefunden.")
+        raise HTTPException(404, tr("Run not found."))
     if stale and run.status == WorkspaceRunStatus.RUNNING:
         run.status = WorkspaceRunStatus.KILLED
         run.finished_at = datetime.now()
         run.stderr = ((run.stderr or "") +
-                      "\n[agent] Lauf nach Agent-Neustart nicht mehr verfügbar").strip()
+                      "\n" + tr("[agent] Run no longer available after agent restart")).strip()
         session.add(run)
         session.commit()
         session.refresh(run)
@@ -3779,7 +3794,7 @@ async def workspace_test_run(
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     if not workspace_service.is_enabled(session, task.course_id):
-        raise HTTPException(503, "Compute für diesen Kurs ist nicht aktiv.")
+        raise HTTPException(503, tr("Compute is not active for this course."))
     from services.compute_client import ComputeAgentError
     agent = workspace_service.pick_task_agent(session, task)
     if agent is None:
@@ -3788,8 +3803,8 @@ async def workspace_test_run(
     files = {f.path for f in workspace_service.task_files(session, task)}
     if TEST_SOLUTION_SCRIPT not in files:
         raise HTTPException(
-            400, f"Kein {TEST_SOLUTION_SCRIPT} hinterlegt — die Musterlösung "
-                 "kann nicht getestet werden.")
+            400, tr("No {script} defined — the sample solution "
+                    "cannot be tested.", script=TEST_SOLUTION_SCRIPT))
     client = workspace_service.client_for(agent)
     key = test_run_key(task)
     command = f"bash {TEST_SOLUTION_SCRIPT}"
@@ -3868,14 +3883,14 @@ async def workspace_test_run_stop(
     from services.compute_client import ComputeAgentError
     agent = workspace_service.pick_task_agent(session, task)
     if agent is None:
-        raise HTTPException(503, "Kein Compute-Agent verfügbar.")
+        raise HTTPException(503, tr("No compute agent available."))
     client = workspace_service.client_for(agent)
     key = test_run_key(task)
     try:
         await asyncio.to_thread(client.stop_run, key, run_id)
     except ComputeAgentError as e:
         if e.status == 409:
-            raise HTTPException(404, "Lauf nicht (mehr) aktiv.")
+            raise HTTPException(404, tr("Run is not (or no longer) active."))
         raise HTTPException(502, e.message)
     return {"ok": True}
 
@@ -3938,7 +3953,7 @@ async def download_submission_package(
     _require_workspace_task(task)
     submission = session.get(Submission, submission_id)
     if not submission or submission.task_id != task.id:
-        raise HTTPException(404, "Einreichung nicht gefunden.")
+        raise HTTPException(404, tr("Submission not found."))
     role = request.query_params.get("role") or "tutor"
     if role not in ("tutor", "student"):
         role = "tutor"
@@ -3970,7 +3985,7 @@ async def list_submission_runs(
     _require_workspace_task(task)
     submission = session.get(Submission, submission_id)
     if not submission or submission.task_id != task.id:
-        raise HTTPException(404, "Einreichung nicht gefunden.")
+        raise HTTPException(404, tr("Submission not found."))
     runs = session.exec(
         select(WorkspaceRun)
         .where(WorkspaceRun.submission_id == submission.id)
@@ -4008,7 +4023,7 @@ def _check_course_prof_admin(user: User, course_id: int, session: Session) -> No
         .where(UserCourse.course_id == course_id)
     ).first()
     if not membership or membership.role_in_course != CourseRole.PROF:
-        raise HTTPException(403, "Nur PROF/Admin dürfen die Compute-Settings ändern.")
+        raise HTTPException(403, tr("Only lecturers/admins may change the compute settings."))
 
 
 def _compute_settings_payload(session: Session, course_id: int) -> dict:
@@ -4111,11 +4126,11 @@ async def course_compute_test(
             None,
         )
         if agent is None:
-            raise HTTPException(404, f"Engine {data.name!r} ist nicht registriert.")
+            raise HTTPException(404, tr("Engine {name} is not registered.", name=repr(data.name)))
         url = agent["url"]
         key = agent["key"]
     if not url.startswith("http://") and not url.startswith("https://"):
-        return {"ok": False, "error": "URL muss mit http:// beginnen."}
+        return {"ok": False, "error": tr("URL must start with http://.")}
     client = ComputeClient(url=url, key=key or None)
     try:
         info = client.health(timeout=8.0)
@@ -4126,7 +4141,7 @@ async def course_compute_test(
             "gpus": info.get("gpus") or [],
             "gpu_info": info.get("gpu_info") or "",
             "workspaces": info.get("workspaces"),
-            "error": None if info.get("docker") else "Docker-Daemon nicht erreichbar",
+            "error": None if info.get("docker") else tr("Docker daemon not reachable"),
         }
     except ComputeAgentError as e:
         return {"ok": False, "docker": False, "gpu": False,
@@ -4149,9 +4164,9 @@ async def put_compute_settings(
     try:
         body = await request.json()
     except Exception:  # noqa: BLE001
-        raise HTTPException(400, "Ungültiges JSON.") from None
+        raise HTTPException(400, tr("Invalid JSON.")) from None
     if not isinstance(body, dict):
-        raise HTTPException(400, "JSON-Objekt erwartet.")
+        raise HTTPException(400, tr("JSON object expected."))
 
     cs = session.exec(
         select(CourseSettings).where(CourseSettings.course_id == course_id)
@@ -4163,20 +4178,20 @@ async def put_compute_settings(
         if key in body:
             val = body[key]
             if val is not None and not isinstance(val, bool):
-                raise HTTPException(422, f"{key} muss true/false/null sein.")
+                raise HTTPException(422, tr("{key} must be true/false/null.", key=key))
             setattr(cs, key, val)
 
     if "compute_agents" in body:
         val = body["compute_agents"]
         if val is not None:
             if not isinstance(val, str) or not val.strip():
-                raise HTTPException(422, "compute_agents muss JSON-Text oder null sein.")
+                raise HTTPException(422, tr("compute_agents must be JSON text or null."))
             try:
                 parsed = json.loads(val)
             except json.JSONDecodeError as e:
-                raise HTTPException(422, f"compute_agents: Ungültiges JSON ({e})") from e
+                raise HTTPException(422, tr("compute_agents: invalid JSON ({error})", error=e)) from e
             if not isinstance(parsed, list) or any(not isinstance(a, dict) for a in parsed):
-                raise HTTPException(422, "compute_agents muss eine JSON-Liste von Objekten sein.")
+                raise HTTPException(422, tr("compute_agents must be a JSON list of objects."))
         cs.compute_agents = val if val else None
 
     session.add(cs)

@@ -39,6 +39,7 @@ from database.models import (
     UserCourse,
 )
 from services import media_service, version_service
+from services.i18n import tr
 from services.timeutil import utc_iso
 
 MEDIA_TYPES = ("applet", "image", "video")
@@ -55,7 +56,7 @@ def can_use_gallery(session: Session, user: User) -> bool:
 
 def require_gallery_user(session: Session, user: User) -> None:
     if not can_use_gallery(session, user):
-        raise HTTPException(403, "Die Gallery ist nur für Lehrende verfügbar.")
+        raise HTTPException(403, tr("The gallery is only available to lecturers."))
 
 
 def can_manage(user: User, item: GalleryItem) -> bool:
@@ -116,7 +117,7 @@ def item_url(item: GalleryItem) -> str:
 def _media_file(media: CourseMedia) -> Path:
     p = (MEDIA_DIR / media.file_path).resolve()
     if not p.is_relative_to(MEDIA_DIR.resolve()) or not p.is_file():
-        raise HTTPException(404, "Datei des Mediums nicht gefunden.")
+        raise HTTPException(404, tr("File of the media item not found."))
     return p
 
 
@@ -282,7 +283,7 @@ def list_items(session: Session, viewer: User, q: Optional[str], media_type: Opt
 def get_active(session: Session, item_id: int) -> GalleryItem:
     item = session.get(GalleryItem, item_id)
     if not item or item.deleted_at:
-        raise HTTPException(404, "Gallery-Eintrag nicht gefunden.")
+        raise HTTPException(404, tr("Gallery item not found."))
     return item
 
 
@@ -310,7 +311,7 @@ def _duplicate_of(session: Session, content_hash: str, exclude_id: Optional[int]
 def share_status(session: Session, user: User, media: CourseMedia) -> dict:
     """Infos für den Teilen-Dialog."""
     if media.media_type not in MEDIA_TYPES:
-        raise HTTPException(400, "Dieser Medientyp kann nicht geteilt werden.")
+        raise HTTPException(400, tr("This media type cannot be shared."))
     item = _shared_item_for(session, media.id)  # type: ignore[arg-type]
     h = _sha256(_media_file(media))
     dup = _duplicate_of(session, h, exclude_id=item.id if item else None)
@@ -331,24 +332,24 @@ def share(session: Session, user: User, media: CourseMedia, title: str, descript
     """Neu teilen bzw. (Owner/Admin) bestehenden Eintrag aktualisieren.
     Returns: (item, created)."""
     if media.media_type not in MEDIA_TYPES:
-        raise HTTPException(400, "Dieser Medientyp kann nicht geteilt werden.")
+        raise HTTPException(400, tr("This media type cannot be shared."))
     title = (title or "").strip()[:300]
     description = (description or "").strip()[:2000]
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
     if not description:
-        raise HTTPException(400, "Bitte eine Beschreibung angeben (wichtig für die Suche).")
+        raise HTTPException(400, tr("Please provide a description (important for search)."))
     src = _media_file(media)
     h = _sha256(src)
     item = _shared_item_for(session, media.id)  # type: ignore[arg-type]
     dup = _duplicate_of(session, h, exclude_id=item.id if item else None)
     if dup:
-        raise HTTPException(409, f"Dieses Medium ist bereits in der Gallery: „{dup.title}“.")
+        raise HTTPException(409, tr("This media item is already in the gallery: “{title}”.", title=dup.title))
     now = datetime.now()
 
     if item:
         if not can_manage(user, item):
-            raise HTTPException(403, "Nur wer das Medium geteilt hat (oder ein Admin) darf es aktualisieren.")
+            raise HTTPException(403, tr("Only the person who shared the media item (or an admin) may update it."))
         if item.content_hash != h:
             old = item.file_path
             item.file_path = _copy_to_gallery(src)
@@ -395,7 +396,7 @@ def import_item(session: Session, user: User, item: GalleryItem, course_id: int)
     Returns: (media, created)."""
     src = gallery_path(item)
     if not src.is_file():
-        raise HTTPException(404, "Gallery-Datei nicht gefunden.")
+        raise HTTPException(404, tr("Gallery file not found."))
     media = None
     for cand in session.exec(
         select(CourseMedia).where(CourseMedia.course_id == course_id, CourseMedia.content_hash == item.content_hash)
@@ -423,7 +424,7 @@ def import_item(session: Session, user: User, item: GalleryItem, course_id: int)
         session.commit()
         session.refresh(media)
         if media.media_type in ("applet", "image"):
-            version_service.mark_created(session, user, media.media_type, media.id, name="Aus Gallery übernommen")  # type: ignore[arg-type]
+            version_service.mark_created(session, user, media.media_type, media.id, name=tr("Imported from gallery"))  # type: ignore[arg-type]
     session.add(GalleryImport(
         item_id=item.id, item_version=item.version, user_id=user.id,  # type: ignore[arg-type]
         course_id=course_id, media_id=media.id,  # type: ignore[arg-type]

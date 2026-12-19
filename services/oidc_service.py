@@ -20,11 +20,12 @@ import jwt
 from sqlmodel import Session, select
 
 from database.models import GlobalSettings, GlobalUserRole, User, UserIdentity
+from services.i18n import N_, tr
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_SCOPES = "openid profile email"
-DEFAULT_LABEL = "Mit Uni-ID anmelden"
+DEFAULT_LABEL = N_("Sign in with university ID")
 CALLBACK_PATH = "/auth/oidc/callback"
 
 _cache: dict[str, tuple[float, dict]] = {}   # discovery_url → (ts, metadata)
@@ -47,7 +48,7 @@ def get_config(session: Session) -> dict:
         "client_secret": gs.oidc_client_secret or "",
         "scopes": (gs.oidc_scopes or "").strip() or DEFAULT_SCOPES,
         "affiliations": [a.strip().lower() for a in (gs.oidc_allowed_affiliations or "").split(",") if a.strip()],
-        "label": (gs.oidc_button_label or "").strip() or DEFAULT_LABEL,
+        "label": (gs.oidc_button_label or "").strip() or tr(DEFAULT_LABEL),
     }
 
 
@@ -62,7 +63,7 @@ async def discover(discovery_url: str, force: bool = False) -> dict:
         meta = r.json()
     for key in ("issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"):
         if not meta.get(key):
-            raise OIDCError(f"Discovery-Dokument ohne '{key}'.")
+            raise OIDCError(tr("Discovery document without '{key}'.", key=key))
     _cache[discovery_url] = (time.time(), meta)
     return meta
 
@@ -116,12 +117,12 @@ async def exchange_code(meta: dict, cfg: dict, flow: dict, code: str, redirect_u
                               headers={"Accept": "application/json"})
         if r.status_code != 200:
             logger.warning("[OIDC] Token-Endpoint %s: %s", r.status_code, r.text[:500])
-            raise OIDCError("Anmeldung beim Identity-Provider fehlgeschlagen.")
+            raise OIDCError(tr("Sign-in with the identity provider failed."))
         tokens = r.json()
 
         id_token = tokens.get("id_token")
         if not id_token:
-            raise OIDCError("Identity-Provider lieferte kein id_token.")
+            raise OIDCError(tr("The identity provider did not return an id_token."))
         jwks = _jwks.setdefault(meta["jwks_uri"], jwt.PyJWKClient(meta["jwks_uri"]))
         key = jwks.get_signing_key_from_jwt(id_token).key
         claims = jwt.decode(
@@ -131,7 +132,7 @@ async def exchange_code(meta: dict, cfg: dict, flow: dict, code: str, redirect_u
             audience=cfg["client_id"], issuer=meta["issuer"], leeway=60,
         )
         if claims.get("nonce") != flow["nonce"]:
-            raise OIDCError("Ungültige Anmeldung (nonce).")
+            raise OIDCError(tr("Invalid sign-in (nonce)."))
 
         # Shibboleth liefert Attribute oft nur über den Userinfo-Endpoint
         if meta.get("userinfo_endpoint") and tokens.get("access_token"):
@@ -172,26 +173,26 @@ def get_or_create_user(session: Session, cfg: dict, claims: dict) -> User:
     # Shibboleth, später SAML) kollidieren nie, Wechsel des IdP ist sicher.
     provider = str(claims.get("iss") or "")
     if not sub or not provider:
-        raise OIDCError("Identity-Provider lieferte keine Nutzer-ID.")
+        raise OIDCError(tr("The identity provider did not return a user ID."))
 
     if cfg["affiliations"]:
         affs = _affiliations(claims)
         if not affs & set(cfg["affiliations"]):
             logger.info("[OIDC] Login abgelehnt (Affiliation %s) für sub=%s", affs, sub)
-            raise OIDCError("Dein Account ist für AICampus nicht freigeschaltet.")
+            raise OIDCError(tr("Your account is not enabled for AICampus."))
 
     ident = session.exec(select(UserIdentity).where(
         UserIdentity.provider == provider, UserIdentity.subject == sub)).first()
     if ident:
         user = session.get(User, ident.user_id)
         if not user or user.deleted_at:
-            raise OIDCError("Dieser Account wurde deaktiviert.")
+            raise OIDCError(tr("This account has been deactivated."))
         return user
 
     email = claims.get("email") or None
     name = (claims.get("name")
             or " ".join(p for p in (claims.get("given_name"), claims.get("family_name")) if p)
-            or claims.get("preferred_username") or (email or "").split("@")[0] or "Neuer Nutzer")
+            or claims.get("preferred_username") or (email or "").split("@")[0] or tr("New user"))
     base = claims.get("preferred_username") or claims.get("uid") or (email or "").split("@")[0]
     user = User(
         username=_free_username(session, str(base or "")),

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 from config import SUBMISSION_DIR, UPLOAD_TASK_DIR, VERSION_SNAPSHOT_DIR
+from services.i18n import tr
 from services.workspace_service import (
     MAX_LLM_FILE_CHARS,
     MAX_LLM_TOTAL_CHARS,
@@ -56,7 +57,7 @@ def safe_filename(name: str) -> str:
     """Client-Dateiname → sicheres Basename (keine Pfadbestandteile)."""
     name = (name or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
     if not name or name in (".", "..") or len(name) > 200:
-        raise ValueError("Ungültiger Dateiname.")
+        raise ValueError(tr("Invalid file name."))
     return name
 
 
@@ -312,12 +313,12 @@ def read_upload_file(file_path: Path, rel_path: str, max_bytes: int = 2_000_000)
     """Inhalt einer Datei aus einer Upload-Datei (Viewer). Wirft
     FileNotFoundError (Datei unbekannt) oder ValueError (Pfadvorgabe)."""
     if ".." in rel_path.replace("\\", "/").split("/") or rel_path.startswith(("/", "\\")):
-        raise ValueError("Ungültiger Dateipfad.")
+        raise ValueError(tr("Invalid file path."))
     if is_zip_file(file_path):
         root = ensure_extracted(file_path)
         p = (root / rel_path).resolve()
         if not p.is_relative_to(root.resolve()):
-            raise ValueError("Ungültiger Dateipfad.")
+            raise ValueError(tr("Invalid file path."))
     else:
         if rel_path != file_path.name:
             raise FileNotFoundError(rel_path)

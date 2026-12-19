@@ -21,6 +21,7 @@ from database.base import get_session
 from database.models import CourseMedia, CourseRole, User
 from services import gallery_service, media_service
 from services.auth_service import get_current_user, require_course_access
+from services.i18n import tr
 
 router = APIRouter(prefix="/api", tags=["gallery"])
 
@@ -76,15 +77,15 @@ async def import_item(
     try:
         course_id = int(body.get("course_id"))
     except (TypeError, ValueError):
-        raise HTTPException(400, "Kein Kurs gewählt.")
+        raise HTTPException(400, tr("No course selected."))
     if not gallery_service.can_import_into(session, user, course_id):
-        raise HTTPException(403, "In diesen Kurs darfst du keine Medien übernehmen.")
+        raise HTTPException(403, tr("You are not allowed to import media into this course."))
     item = gallery_service.get_active(session, item_id)
     media, created = gallery_service.import_item(session, user, item, course_id)
     url = media_service.media_url(media)
     return {
-        "message": "In die Medienbibliothek übernommen." if created
-        else "Dieses Medium ist im Kurs schon vorhanden.",
+        "message": tr("Imported into the media library.") if created
+        else tr("This media item already exists in the course."),
         "created": created,
         "media": {"id": media.id, "title": media.title, "url": url, "course_id": course_id},
         "snippet": f"![{media.title}]({url})",
@@ -101,12 +102,12 @@ async def update_item(
 ):
     item = gallery_service.get_active(session, item_id)
     if not gallery_service.can_manage(user, item):
-        raise HTTPException(403, "Keine Berechtigung.")
+        raise HTTPException(403, tr("No permission."))
     body = await request.json()
     title = (body.get("title") or "").strip()[:300]
     description = (body.get("description") or "").strip()[:2000]
     if not title or not description:
-        raise HTTPException(400, "Titel und Beschreibung dürfen nicht leer sein.")
+        raise HTTPException(400, tr("Title and description must not be empty."))
     item.title, item.description = title, description
     item.updated_at = datetime.now()
     session.add(item)
@@ -123,17 +124,17 @@ async def withdraw_item(
 ):
     item = gallery_service.get_active(session, item_id)
     if not gallery_service.can_manage(user, item):
-        raise HTTPException(403, "Keine Berechtigung.")
+        raise HTTPException(403, tr("No permission."))
     item.deleted_at = datetime.now()
     session.add(item)
     session.commit()
-    return {"message": "Aus der Gallery entfernt. Bereits übernommene Kopien in Kursen bleiben erhalten."}
+    return {"message": tr("Removed from the gallery. Copies already imported into courses are kept.")}
 
 
 def _course_media(session: Session, course_id: int, media_id: int) -> CourseMedia:
     media = session.get(CourseMedia, media_id)
     if not media or media.course_id != course_id:
-        raise HTTPException(404, "Medium nicht gefunden.")
+        raise HTTPException(404, tr("Media item not found."))
     return media
 
 
@@ -168,10 +169,10 @@ async def share_media(
     gallery_service.require_gallery_user(session, user)
     body = await request.json()
     if body.get("accept_cc0") is not True:
-        raise HTTPException(400, "Bitte der Freigabe unter CC0 zustimmen.")
+        raise HTTPException(400, tr("Please agree to release under CC0."))
     media = _course_media(session, course_id, media_id)
     item, created = gallery_service.share(session, user, media, body.get("title", ""), body.get("description", ""))
     return {
-        "message": "In der Gallery geteilt. Danke!" if created else "Gallery-Eintrag aktualisiert.",
+        "message": tr("Shared in the gallery. Thank you!") if created else tr("Gallery item updated."),
         "item": gallery_service.serialize(session, [item], user)[0],
     }

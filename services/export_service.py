@@ -16,6 +16,7 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
 from config import EXCEL_SHEET_NAME
 from database.models import Task, User
+from services.i18n import tr
 from services.task_filter import multi_keyword_matches
 
 
@@ -88,7 +89,7 @@ class ExportService:
 
         # ─── Row 1: Kurs-Header ─────────────────────────────────
         ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=COL_PCT)
-        header_cell = ws.cell(row=1, column=1, value=f"Punktestand: {course_name}")
+        header_cell = ws.cell(row=1, column=1, value=tr("Scores: {course}", course=course_name))
         header_cell.font = Font(name="Calibri", bold=True, size=14, color="1F4E79")
         header_cell.alignment = Alignment(horizontal="center")
 
@@ -96,10 +97,10 @@ class ExportService:
         header_fill = self.HEADER_FILL
         header_font = self.HEADER_FONT
 
-        headers = ["Name", "Matr.-Nr.", "Gruppe"]
+        headers = [tr("Name"), tr("Student ID"), tr("Group")]
         for task in tasks:
             headers.append(task.title)
-        headers.extend(["Summe", "Anteil (%)"])
+        headers.extend([tr("Total"), tr("Share (%)")])
 
         for col, header in enumerate(headers, 1):
             cell = ws.cell(row=2, column=col, value=header)

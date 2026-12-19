@@ -42,6 +42,7 @@ from services.llm_service import LLMService
 from services import trash_service
 from services.media_service import sync_media_usages
 from services.settings_resolver import get_effective_llm_config
+from services.i18n import tr
 from services.timeutil import utc_iso
 
 router = APIRouter(prefix="/api", tags=["Skript"])
@@ -114,7 +115,7 @@ def _check_member(user: User, session: Session, course_id: int) -> None:
     if user.role == GlobalUserRole.ADMIN:
         return
     if not _get_membership(session, user, course_id):
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+        raise HTTPException(403, tr("You are not a member of this course."))
 
 
 
@@ -137,7 +138,7 @@ def _check_course_tutor(user: User, course_id: int, session: Session) -> None:
         .where(UserCourse.course_id == course_id)
     ).first()
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Keine Berechtigung, dieses Kapitel zu bearbeiten.")
+        raise HTTPException(403, tr("No permission to edit this chapter."))
 
 
 # ─── Lesen ────────────────────────────────────────────────────────
@@ -178,7 +179,7 @@ async def get_section(
     """Einzelnes Kapitel inkl. Markdown-Content."""
     section = session.get(ScriptSection, section_id)
     if not section:
-        raise HTTPException(404, "Kapitel nicht gefunden.")
+        raise HTTPException(404, tr("Chapter not found."))
     enrollment_service.read_access(session, user, section.course_id)  # Mitglied oder Vorschau
 
     is_tutor = user.role == GlobalUserRole.ADMIN or (
@@ -187,7 +188,7 @@ async def get_section(
         and m.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
     )
     if not is_tutor and not section.is_visible:
-        raise HTTPException(404, "Kapitel nicht gefunden oder noch nicht freigeschaltet.")
+        raise HTTPException(404, tr("Chapter not found or not released yet."))
 
     return _section_to_dict(section, include_content=True, include_summary=is_tutor)
 
@@ -593,7 +594,7 @@ async def script_refmap_chapter(
             break
         _process_refmap_chapter(s, ch_num, counters, labels)
     if not found:
-        raise HTTPException(404, "Kapitel nicht gefunden.")
+        raise HTTPException(404, tr("Chapter not found."))
 
     # Draft-Objekt nur zum Scannen (wird NICHT in der Session persistiert).
     draft = ScriptSection(
@@ -638,7 +639,7 @@ async def create_section(
 
     title = (body.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
 
     section = ScriptSection(
         course_id=course_id,
@@ -656,7 +657,7 @@ async def create_section(
     v = version_service.mark_created(session, user, "script_section", section.id)
 
     return {
-        "message": f"Kapitel '{section.title}' erstellt.",
+        "message": tr("Chapter \"{title}\" created.", title=section.title),
         "section": _section_to_dict(section) | ({"version_id": v["id"]} if v else {}),
     }
 
@@ -671,14 +672,14 @@ async def update_section(
     """Kapitel aktualisieren (Titel, Content, Sichtbarkeit)."""
     section = session.get(ScriptSection, section_id)
     if not section:
-        raise HTTPException(404, "Kapitel nicht gefunden.")
+        raise HTTPException(404, tr("Chapter not found."))
     _check_course_tutor(user, section.course_id, session)
     body = await request.json()
 
     if "title" in body:
         title = (body.get("title") or "").strip()
         if not title:
-            raise HTTPException(400, "Titel darf nicht leer sein.")
+            raise HTTPException(400, tr("Title must not be empty."))
         section.title = title
     if "content" in body:
         section.content = body.get("content") or ""
@@ -693,7 +694,7 @@ async def update_section(
     session.refresh(section)
     sync_media_usages(session, section.course_id)
 
-    return {"message": "Kapitel aktualisiert.", "section": _section_to_dict(section)}
+    return {"message": tr("Chapter updated."), "section": _section_to_dict(section)}
 
 
 @router.patch("/script-sections/{section_id}/visibility")
@@ -706,7 +707,7 @@ async def toggle_section_visibility(
     """Kapitel für Studenten freischalten/verstecken."""
     section = session.get(ScriptSection, section_id)
     if not section:
-        raise HTTPException(404, "Kapitel nicht gefunden.")
+        raise HTTPException(404, tr("Chapter not found."))
     _check_course_tutor(user, section.course_id, session)
     body = await request.json()
 
@@ -716,7 +717,7 @@ async def toggle_section_visibility(
     session.commit()
     session.refresh(section)
 
-    return {"message": "Sichtbarkeit aktualisiert.", "is_visible": section.is_visible}
+    return {"message": tr("Visibility updated."), "is_visible": section.is_visible}
 
 
 @router.patch("/courses/{course_id}/script-toc-visibility")
@@ -729,7 +730,7 @@ async def toggle_toc_visibility(
     """Inhaltsverzeichnis für Studenten ein-/ausblenden."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     _check_course_tutor(user, course_id, session)
     body = await request.json()
 
@@ -738,7 +739,7 @@ async def toggle_toc_visibility(
     session.commit()
     session.refresh(course)
 
-    return {"message": "Inhaltsverzeichnis aktualisiert.", "is_visible": course.toc_visible}
+    return {"message": tr("Table of contents updated."), "is_visible": course.toc_visible}
 
 
 @router.delete("/script-sections/{section_id}")
@@ -756,7 +757,7 @@ async def delete_section(
     """
     section = session.get(ScriptSection, section_id)
     if not section:
-        raise HTTPException(404, "Kapitel nicht gefunden.")
+        raise HTTPException(404, tr("Chapter not found."))
     _check_course_tutor(user, section.course_id, session)
 
     section_course_id = section.course_id
@@ -765,7 +766,7 @@ async def delete_section(
     trash_service.soft_delete(session, section)
     sync_media_usages(session, section_course_id)
 
-    return {"message": f"Kapitel '{section_title}' in den Papierkorb gelegt."}
+    return {"message": tr("Chapter \"{title}\" moved to the trash.", title=section_title)}
 
 
 @router.patch("/courses/{course_id}/script-sections/reorder")
@@ -779,7 +780,7 @@ async def reorder_sections(
     body = await request.json()
     section_ids = body.get("section_ids")
     if not isinstance(section_ids, list) or not section_ids:
-        raise HTTPException(400, "section_ids muss eine nicht-leere Liste sein.")
+        raise HTTPException(400, tr("section_ids must be a non-empty list."))
 
     sections = session.exec(
         select(ScriptSection).where(ScriptSection.course_id == course_id)
@@ -789,12 +790,12 @@ async def reorder_sections(
     for idx, sid in enumerate(section_ids):
         s = by_id.get(sid)
         if not s:
-            raise HTTPException(404, f"Kapitel {sid} nicht gefunden.")
+            raise HTTPException(404, tr("Chapter {id} not found.", id=sid))
         s.display_order = idx
         session.add(s)
     session.commit()
 
-    return {"message": "Reihenfolge aktualisiert."}
+    return {"message": tr("Order updated.")}
 
 
 @router.post("/courses/{course_id}/script-sections/ai-generate")
@@ -829,11 +830,11 @@ async def ai_generate_section(
     gen = body.get("generate_fields", {}) or {}
     generate_fields = [f for f in ("title", "content", "summary") if gen.get(f)]
     if not generate_fields:
-        raise HTTPException(400, "Keine Felder angefordert.")
+        raise HTTPException(400, tr("No fields requested."))
 
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     # Kursweiter KURS-KONTEXT (alle Kapitel inkl. Label-Index, Medien, Aufgaben,
     # Quellen) — ganz vorne im Prompt, für alle Tutor-Flows des Kurses gleich
@@ -859,7 +860,7 @@ async def ai_generate_section(
         config=llm_cfg,
     )
     if not result.get("success"):
-        raise HTTPException(502, f"LLM-Fehler: {result.get('error', 'Unbekannter Fehler')}")
+        raise HTTPException(502, tr("LLM error: {error}", error=result.get("error") or tr("Unknown error")))
 
     data = result.get("data") or {}
     response = {"title": "", "content": "", "summary": "", "edits_applied": 0, "warnings": []}
@@ -874,7 +875,7 @@ async def ai_generate_section(
             # Stellenweise Bearbeitung: Edits serverseitig auf den bestehenden
             # Inhalt anwenden (Anker müssen eindeutig sein, sonst HTTP 400).
             if not current_content:
-                raise HTTPException(400, "LLM lieferte stellenweise Edits („content_edits“), aber es existiert kein Inhalt zum Editieren. Bitte erneut versuchen.")
+                raise HTTPException(400, tr("The LLM returned partial edits („content_edits“), but there is no content to edit. Please try again."))
             merged, applied, warnings = _apply_content_edits(current_content, content_edits)
             response["content"] = merged
             response["edits_applied"] = applied

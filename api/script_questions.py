@@ -57,6 +57,7 @@ from services import media_service, notifications
 from services.auth_service import get_current_user, require_course_access
 from services.llm_service import LLMService
 from services.settings_resolver import get_effective_llm_config
+from services.i18n import N_, tr
 from services.timeutil import utc_iso
 from api.script import _check_member
 from services.llm_context import student_course_context
@@ -138,7 +139,7 @@ def check_deck(session: Session, user: User, course_id: int, deck_id: int) -> Co
         not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES
         or (not deck.is_visible and not _is_staff(session, user, course_id))
     ):
-        raise HTTPException(404, "Slide-Deck nicht gefunden.")
+        raise HTTPException(404, tr("Slide deck not found."))
     return deck
 
 
@@ -253,17 +254,22 @@ async def _llm_initial_answer(question_id: int) -> None:
         if result.get("success"):
             llm_data = result.get("data")
             answer = (llm_data.get("text") or "").strip() if isinstance(llm_data, dict) else ""
-            answer = answer or "(Die KI konnte keine Antwort geben.)"
+            llm_answer = bool(answer)
+            answer = answer or N_("(The AI could not give an answer.)")
             notify = True
         else:
             # LLM-Fehler nicht verschleiern, aber die Frage trotzdem beantworten
-            answer = "⚠️ Die KI konnte gerade keine Antwort geben. Bitte versuche es später erneut oder wende dich im Forum an die Tutoren."
+            answer = N_("⚠️ The AI could not give an answer right now. Please try again later or ask the tutors in the forum.")
             notify = False
 
         with Session(engine) as session:
             q = session.get(ScriptQuestion, question_id)
             if q is None:
                 return  # Frage wurde während der Generierung gelöscht
+            if not result.get("success") or not llm_answer:
+                # Hinweistext gespeichert → in der Kurssprache
+                course = session.get(Course, q.course_id)
+                answer = tr(answer, lang=course.language if course else None)
             session.add(
                 ScriptQuestionResponse(
                     question_id=q.id,  # type: ignore[arg-type]
@@ -620,7 +626,7 @@ async def create_script_question(
 
     question_text = data.question.strip()
     if not question_text:
-        raise HTTPException(400, "Die Frage darf nicht leer sein.")
+        raise HTTPException(400, tr("The question must not be empty."))
     quote = (data.quote or "").strip()[:1000]
 
     # Kontext nur übernehmen, wenn die Quote exakt darin enthalten ist
@@ -641,11 +647,11 @@ async def create_script_question(
     elif data.section_id is not None:
         section = session.get(ScriptSection, data.section_id)
         if not section or section.course_id != course_id:
-            raise HTTPException(404, "Kapitel nicht gefunden.")
+            raise HTTPException(404, tr("Chapter not found."))
         # Studierende fragen nur zu freigeschalteten Kapiteln; Tutoren/PROFs
         # dürfen auch versteckte wählen (die Frage bleibt dann staff-only).
         if not section.is_visible and not _is_staff(session, viewer, course_id):
-            raise HTTPException(404, "Kapitel nicht gefunden oder noch nicht freigeschaltet.")
+            raise HTTPException(404, tr("Chapter not found or not released yet."))
 
     q = ScriptQuestion(
         course_id=course_id,
@@ -690,20 +696,20 @@ async def add_script_question_response(
     """
     q = session.get(ScriptQuestion, question_id)
     if not q:
-        raise HTTPException(404, "Frage nicht gefunden.")
+        raise HTTPException(404, tr("Question not found."))
     _check_member(user, session, q.course_id)
     # Frage zu einem versteckten Kapitel: für Studierende unsichtbar → auch
     # dort nicht antworten (konsistent mit load_questions_payload).
     if q.section_id is not None and not _is_staff(session, user, q.course_id):
         sec = session.get(ScriptSection, q.section_id)
         if sec is not None and not sec.is_visible:
-            raise HTTPException(404, "Frage nicht gefunden.")
+            raise HTTPException(404, tr("Question not found."))
     if q.deck_id is not None:
         check_deck(session, user, q.course_id, q.deck_id)
 
     content = data.content.strip()
     if not content:
-        raise HTTPException(400, "Die Antwort darf nicht leer sein.")
+        raise HTTPException(400, tr("The answer must not be empty."))
 
     r = ScriptQuestionResponse(
         question_id=q.id,  # type: ignore[arg-type]
@@ -761,22 +767,22 @@ async def update_script_question(
     """
     q = session.get(ScriptQuestion, question_id)
     if not q:
-        raise HTTPException(404, "Frage nicht gefunden.")
+        raise HTTPException(404, tr("Question not found."))
     is_author = q.student_id == user.id
     staff = _is_staff(session, user, q.course_id)
     if data.status is None and data.is_anonymous is None:
-        raise HTTPException(400, "Nichts zu ändern (status und/oder is_anonymous setzen).")
+        raise HTTPException(400, tr("Nothing to change (set status and/or is_anonymous)."))
 
     if data.status is not None:
         if not is_author and not staff:
-            raise HTTPException(403, "Nur der Fragesteller (oder ein Tutor/ein PROF) kann den Status ändern.")
+            raise HTTPException(403, tr("Only the person who asked (or a tutor/lecturer) can change the status."))
         if data.status not in ("open", "addressed"):
-            raise HTTPException(400, "Status muss 'open' oder 'addressed' sein.")
+            raise HTTPException(400, tr("Status must be 'open' or 'addressed'."))
         q.status = data.status
 
     if data.is_anonymous is not None:
         if not is_author:
-            raise HTTPException(403, "Nur der/die Fragesteller:in selbst kann die Anonymität ändern.")
+            raise HTTPException(403, tr("Only the person who asked can change the anonymity."))
         q.is_anonymous = bool(data.is_anonymous)
 
     q.updated_at = datetime.now(timezone.utc)
@@ -787,7 +793,7 @@ async def update_script_question(
     # Live: offene Fragen-Dialoge laden nach (Name wird ggf. einge-/ausgeblendet)
     notifications.push_content_updated(session, q.course_id, "script_question", q.id)  # type: ignore[arg-type]
 
-    result: dict[str, Any] = {"message": "Frage aktualisiert."}
+    result: dict[str, Any] = {"message": tr("Question updated.")}
     if data.status is not None:
         result["status"] = q.status
     if data.is_anonymous is not None:
@@ -804,9 +810,9 @@ async def delete_script_question(
     """Skript-Frage inkl. aller Antworten löschen (Autor oder Staff)."""
     q = session.get(ScriptQuestion, question_id)
     if not q:
-        raise HTTPException(404, "Frage nicht gefunden.")
+        raise HTTPException(404, tr("Question not found."))
     if not _is_staff(session, user, q.course_id) and q.student_id != user.id:
-        raise HTTPException(403, "Nur der Fragesteller (oder ein Tutor/ein PROF) kann diese Frage löschen.")
+        raise HTTPException(403, tr("Only the person who asked (or a tutor/lecturer) can delete this question."))
 
     for r in session.exec(
         select(ScriptQuestionResponse).where(ScriptQuestionResponse.question_id == q.id)
@@ -817,4 +823,4 @@ async def delete_script_question(
     session.commit()
     notifications.push_content_updated(session, course_id, "script_question", qid)  # type: ignore[arg-type]
 
-    return {"message": "Frage gelöscht."}
+    return {"message": tr("Question deleted.")}

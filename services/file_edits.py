@@ -23,6 +23,7 @@ services/content_edits.py wiederverwendet — exakt dieselbe Semantik wie
 bei den Skript-/Folien-Edits.
 """
 
+from services.i18n import tr
 from services.content_edits import (
     ContentEditError,
     _resolve_span,
@@ -38,12 +39,11 @@ def _resolve_single_edit(content: str, edit: object) -> tuple[int, int, str]:
     """Löst ein einzelnes Datei-Edit zu (start, end, Ersetzung) auf; wirft
     FileEditError/ContentEditError, wenn es nicht anwendbar ist."""
     if not isinstance(edit, dict):
-        raise FileEditError("LLM-Datei-Edit nicht anwendbar: Edit ist kein Objekt.")
+        raise FileEditError(tr("LLM file edit not applicable: edit is not an object."))
     op = str(edit.get("op") or "").strip()
     if op != "replace_span":
         raise FileEditError(
-            f"LLM-Datei-Edit nicht anwendbar: unbekanntes „op“ {op!r} "
-            "(erlaubt: „replace_span“).")
+            tr("LLM file edit not applicable: unknown „op“ {op} (allowed: „replace_span“).", op=repr(op)))
     old = str(edit.get("old") or "")
     new = str(edit.get("new") or "")
     s, e = _resolve_span(content, old)
@@ -62,24 +62,22 @@ def apply_file_edits(content: str, edits: object) -> tuple[str, int, list[str]]:
     wenn gar kein Edit anwendbar ist — dann bleibt die Datei unverändert."""
     if not isinstance(edits, list) or not edits:
         raise FileEditError(
-            "LLM-Antwort ungültig: „edits“ ist keine (nicht-leere) Liste von "
-            "Edit-Objekten.")
+            tr("Invalid LLM response: „edits“ is not a (non-empty) list of edit objects."))
     accepted: list[tuple[int, int, str]] = []  # (start, end, Ersetzung)
     failed: list[str] = []  # je „Edit N: <Meldung>“
     for i, edit in enumerate(edits):
         try:
             span = _resolve_single_edit(content, edit)
         except (ContentEditError, FileEditError) as e:
-            failed.append(f"Edit {i + 1}: {e}")
+            failed.append(tr("Edit {n}: {error}", n=i + 1, error=e))
             continue
         if any(_spans_overlap(span, acc) for acc in accepted):
             failed.append(
-                f"Edit {i + 1}: überschneidet sich mit einem vorherigen "
-                "Edit — übersprungen.")
+                tr("Edit {n}: overlaps with a previous edit — skipped.", n=i + 1))
             continue
         accepted.append(span)
     if not accepted:
-        raise FileEditError("LLM-Datei-Edits nicht anwendbar: " + "; ".join(failed))
+        raise FileEditError(tr("LLM file edits not applicable: {errors}", errors="; ".join(failed)))
     accepted.sort(key=lambda sp: (sp[0], sp[1]))
     parts: list[str] = []
     pos = 0
@@ -91,6 +89,6 @@ def apply_file_edits(content: str, edits: object) -> tuple[str, int, list[str]]:
     warnings: list[str] = []
     if len(accepted) < len(edits):
         warnings.append(
-            f"{len(accepted)} von {len(edits)} Datei-Edits umgesetzt — "
-            f"{len(edits) - len(accepted)} fehlgeschlagen: " + "; ".join(failed))
+            tr("{n} of {m} file edits applied — {failed} failed: {errors}", n=len(accepted), m=len(edits),
+               failed=len(edits) - len(accepted), errors="; ".join(failed)))
     return "".join(parts), len(accepted), warnings

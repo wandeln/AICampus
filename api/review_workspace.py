@@ -38,6 +38,7 @@ from database.models import (
 )
 from services.auth_service import decode_access_token, get_current_user
 from services.compute_client import ComputeAgentError, ComputeClient
+from services.i18n import tr
 from services.workspace_service import (
     MAX_FILE_BYTES,
     WorkspaceService,
@@ -66,14 +67,14 @@ def _load_review_context(task_id: int, submission_id: int,
     Einreichungen."""
     submission = session.get(Submission, submission_id)
     if not submission or submission.task_id != task_id:
-        raise HTTPException(404, "Einreichung nicht gefunden.")
+        raise HTTPException(404, tr("Submission not found."))
     task = session.get(Task, task_id)
     if task is None:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     if task.task_type.value != "workspace":
-        raise HTTPException(400, "Keine Workspace-Aufgabe.")
+        raise HTTPException(400, tr("Not a workspace task."))
     if not submission.workspace_snapshot:
-        raise HTTPException(400, "Kein Workspace-Snapshot vorhanden.")
+        raise HTTPException(400, tr("No workspace snapshot available."))
 
     privileged = user.role == GlobalUserRole.ADMIN
     if submission.student_id != user.id and not privileged:
@@ -87,14 +88,14 @@ def _load_review_context(task_id: int, submission_id: int,
             and membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
         )
     if submission.student_id != user.id and not privileged:
-        raise HTTPException(403, "Nur Zugriff auf eigene Einreichungen.")
+        raise HTTPException(403, tr("Access to your own submissions only."))
     return submission, task, privileged
 
 
 def _client_or_error(session: Session, task: Task) -> ComputeClient:
     """Gesunden Agent wählen oder 503 (degradierter Modus)."""
     if not workspace_service.is_enabled(session, task.course_id):
-        raise HTTPException(503, "Workspace-Aufgaben sind derzeit deaktiviert.")
+        raise HTTPException(503, tr("Workspace tasks are currently disabled."))
     not_ready = workspace_service.validate_task_ready(session, task)
     if not_ready:
         raise HTTPException(503, not_ready)
@@ -120,7 +121,7 @@ def _safe_ws_path(path: str) -> str:
     """Pfad validieren (relativ, kein ..)."""
     p = str(path).replace("\\", "/").lstrip("/")
     if not p or any(x == ".." for x in p.split("/")):
-        raise HTTPException(400, "Ungültiger Dateipfad")
+        raise HTTPException(400, tr("Invalid file path"))
     return p
 
 
@@ -142,10 +143,10 @@ def _require_writable(session: Session, task: Task, path: str,
     acc = _effective_access(session, task, p)
     if acc == "hidden":
         if privileged:
-            raise HTTPException(403, "Private Test-Datei ist read-only.")
-        raise HTTPException(404, "Datei nicht gefunden.")
+            raise HTTPException(403, tr("Private test file is read-only."))
+        raise HTTPException(404, tr("File not found."))
     if acc == "readonly":
-        raise HTTPException(403, "Diese Datei ist read-only (vom Tutor verwaltet).")
+        raise HTTPException(403, tr("This file is read-only (managed by the tutor)."))
 
 
 def _ensure(session: Session, task: Task, submission: Submission,
@@ -203,7 +204,7 @@ async def _snapshot_tree(session: Session, task: Task,
         raw = await asyncio.to_thread(
             snapshot_list_files, snapshot_abs_path(submission.workspace_snapshot))
     except (OSError, tarfile.TarError, EOFError, zlib.error, ValueError):
-        raise HTTPException(422, "Snapshot nicht lesbar (Datei beschädigt?).")
+        raise HTTPException(422, tr("Snapshot not readable (file corrupted?)."))
     fm = workspace_service.folder_map(session, task)
     file_rows = {f.path: f for f in workspace_service.task_files(session, task)}
     # Read-only-Mount-Dateien (Skripte, Datasets, 👤-Private-Tests …)
@@ -290,7 +291,7 @@ async def _snapshot_read(session: Session, task: Task,
             snapshot_read_file, snapshot_abs_path(submission.workspace_snapshot),
             path)
     except (OSError, tarfile.TarError, EOFError, zlib.error, ValueError):
-        raise HTTPException(422, "Snapshot nicht lesbar (Datei beschädigt?).")
+        raise HTTPException(422, tr("Snapshot not readable (file corrupted?)."))
     if data is not None:
         return data
     row = workspace_service.get_task_file(session, task, path)
@@ -351,7 +352,7 @@ async def review_workspace_status(
     }
     if not out["enabled"]:
         out["degraded"] = True
-        out["error"] = "Workspace-Aufgaben sind derzeit deaktiviert."
+        out["error"] = tr("Workspace tasks are currently disabled.")
         return out
 
     not_ready = workspace_service.validate_task_ready(session, task)
@@ -459,9 +460,8 @@ async def review_workspace_ide_fragment(
         "ws_show_grading": False,
         "ws_show_submit": False,
         "ws_show_taskdesc": True,  # wie Live-Workspace (Bar-Klick-Binding)
-        "ws_reset_label": "↺ Zur Einreichung zurücksetzen",
-        "ws_reset_title": "Auf den eingereichten Stand zurücksetzen "
-                          "(Änderungen in der Nachberechnung gehen verloren!)",
+        "ws_reset_label": tr("↺ Reset to submission"),
+        "ws_reset_title": tr("Reset to the submitted state (changes made during re-evaluation will be lost!)"),
     }
     name = ("partials/workspace_ide.html" if part == "markup"
             else "partials/workspace_ide_scripts.html")
@@ -506,6 +506,8 @@ async def review_workspace_terminal(ws: WebSocket,
     if not user_id:
         await ws.close(code=4401)
         return
+    # WebSockets laufen nicht durch die HTTP-Sprach-Middleware
+    i18n.set_lang(i18n.lang_of_user(user_id))
     await ws.accept()
 
     agent_url = agent_key = key = cmd_path = None
@@ -514,14 +516,14 @@ async def review_workspace_terminal(ws: WebSocket,
         with Session(engine) as session:
             user = session.get(User, user_id)
             if user is None:
-                await _ws_error_close(ws, "Nicht authentifiziert.")
+                await _ws_error_close(ws, tr("Not authenticated."))
                 return
             submission, task, privileged = _load_review_context(
                 task_id, submission_id, session, user)
             try:
                 if not workspace_service.is_enabled(session, task.course_id):
                     raise HTTPException(
-                        503, "Workspace-Aufgaben sind derzeit deaktiviert.")
+                        503, tr("Workspace tasks are currently disabled."))
                 not_ready = workspace_service.validate_task_ready(session, task)
                 if not_ready:
                     raise HTTPException(503, not_ready)
@@ -544,13 +546,13 @@ async def review_workspace_terminal(ws: WebSocket,
                 cmd_path = _safe_ws_path(raw_cmd)
                 if _effective_access(session, task, cmd_path) == "hidden" \
                         and not privileged:
-                    raise HTTPException(404, "Datei nicht gefunden.")
+                    raise HTTPException(404, tr("File not found."))
     except HTTPException as e:
         await _ws_error_close(ws, str(e.detail))
         return
     except Exception:
         logger.warning("Review-Terminal: Setup fehlgeschlagen", exc_info=True)
-        await _ws_error_close(ws, "Terminal derzeit nicht verfügbar.")
+        await _ws_error_close(ws, tr("Terminal currently unavailable."))
         return
 
     agent_token = make_token(agent_key, f"ws:{key}",
@@ -725,11 +727,11 @@ async def review_workspace_read_file(
     key = _key(task, submission)
     p = _safe_ws_path(path)
     if _effective_access(session, task, p) == "hidden" and not privileged:
-        raise HTTPException(404, "Datei nicht gefunden.")
+        raise HTTPException(404, tr("File not found."))
     if await _review_state(client, key) != "running":
         data = await _snapshot_read(session, task, submission, p, privileged)
         if data is None:
-            raise HTTPException(404, "Datei nicht gefunden.")
+            raise HTTPException(404, tr("File not found."))
     else:
         try:
             data = await asyncio.to_thread(client.read_file, key, p)
@@ -739,11 +741,11 @@ async def review_workspace_read_file(
                 data = await _snapshot_read(
                     session, task, submission, p, privileged)
                 if data is None:
-                    raise HTTPException(404, "Datei nicht gefunden.")
+                    raise HTTPException(404, tr("File not found."))
             else:
                 raise _agent_http(e)
     if len(data) > MAX_FILE_BYTES:
-        raise HTTPException(413, "Datei zu groß für den Editor (max. 50 MB).")
+        raise HTTPException(413, tr("File too large for the editor (max. 50 MB)."))
     is_binary = b"\x00" in data[:1024]
     headers = {"Cache-Control": "no-store"}
     if is_binary:
@@ -774,10 +776,10 @@ async def review_workspace_write_file(
     body = await request.json()
     content = body.get("content")
     if not isinstance(content, str):
-        raise HTTPException(422, "Feld 'content' (String) fehlt.")
+        raise HTTPException(422, tr("Field 'content' (string) is missing."))
     data = content.encode("utf-8")
     if len(data) > MAX_FILE_BYTES:
-        raise HTTPException(413, "Datei zu groß (max. 50 MB).")
+        raise HTTPException(413, tr("File too large (max. 50 MB)."))
     try:
         result = await asyncio.to_thread(client.write_file, key, p, data)
     except ComputeAgentError as e:
@@ -800,17 +802,17 @@ async def review_workspace_create_file(
     key = _key(task, submission)
     body = await request.json()
     if not body.get("path"):
-        raise HTTPException(422, "Feld 'path' fehlt.")
+        raise HTTPException(422, tr("Field 'path' is missing."))
     p = _safe_ws_path(str(body["path"]))
     _require_writable(session, task, p, privileged)
     content = body.get("content")
     if content is None:
         content = ""
     if not isinstance(content, str):
-        raise HTTPException(422, "Feld 'content' muss ein String sein.")
+        raise HTTPException(422, tr("Field 'content' must be a string."))
     data = content.encode("utf-8")
     if len(data) > MAX_FILE_BYTES:
-        raise HTTPException(413, "Datei zu groß (max. 50 MB).")
+        raise HTTPException(413, tr("File too large (max. 50 MB)."))
     try:
         result = await asyncio.to_thread(client.write_file, key, p, data)
     except ComputeAgentError as e:
@@ -836,7 +838,7 @@ async def review_workspace_upload_file(
     _require_writable(session, task, p, privileged)
     data = await file.read()
     if len(data) > MAX_FILE_BYTES:
-        raise HTTPException(413, "Datei zu groß (max. 50 MB).")
+        raise HTTPException(413, tr("File too large (max. 50 MB)."))
     try:
         result = await asyncio.to_thread(client.write_file, key, p, data)
     except ComputeAgentError as e:
@@ -865,11 +867,11 @@ async def review_workspace_move_file(
     if src_acc == "hidden":
         raise HTTPException(
             404 if not privileged else 403,
-            "Datei nicht gefunden." if not privileged
-            else "Private Test-Datei ist read-only.")
+            tr("File not found.") if not privileged
+            else tr("Private test file is read-only."))
     if src_acc != "edit" or _effective_access(session, task, dst) != "edit":
         raise HTTPException(
-            403, "Verschieben ist nur innerhalb der editierbaren Bereiche möglich.")
+            403, tr("Moving is only possible within the editable areas."))
     try:
         await asyncio.to_thread(client.move_file, key, src, dst)
     except ComputeAgentError as e:
@@ -940,16 +942,16 @@ async def review_workspace_move_folder(
     src = _safe_ws_path(str(body.get("src") or ""))
     dst = _safe_ws_path(str(body.get("dst") or ""))
     if src == dst:
-        raise HTTPException(400, "Quelle und Ziel sind identisch.")
+        raise HTTPException(400, tr("Source and destination are identical."))
     if dst.startswith(src + "/"):
-        raise HTTPException(400, "Ein Ordner kann nicht in sich selbst verschoben werden.")
+        raise HTTPException(400, tr("A folder cannot be moved into itself."))
     fm = workspace_service.folder_map(session, task)
     src_acc = effective_folder_access(src, fm)
     if src_acc == "hidden" and not privileged:
-        raise HTTPException(404, "Ordner nicht gefunden.")
+        raise HTTPException(404, tr("Folder not found."))
     if src_acc != "edit" or effective_folder_access(dst, fm) != "edit":
         raise HTTPException(
-            403, "Verschieben ist nur innerhalb der editierbaren Bereiche möglich.")
+            403, tr("Moving is only possible within the editable areas."))
     try:
         await asyncio.to_thread(client.move_file, key, src, dst)
     except ComputeAgentError as e:
@@ -974,9 +976,9 @@ async def review_workspace_delete_folder(
     fm = workspace_service.folder_map(session, task)
     acc = effective_folder_access(p, fm)
     if acc == "hidden" and not privileged:
-        raise HTTPException(404, "Ordner nicht gefunden.")
+        raise HTTPException(404, tr("Folder not found."))
     if acc != "edit":
-        raise HTTPException(403, "Dieser Ordner ist read-only.")
+        raise HTTPException(403, tr("This folder is read-only."))
     try:
         await asyncio.to_thread(client.delete_file, key, p)
     except ComputeAgentError as e:

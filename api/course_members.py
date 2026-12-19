@@ -25,6 +25,7 @@ from database.models import (
 )
 from services import course_service, enrollment_service, mcp_token_service
 from services.auth_service import can_create_courses, get_current_user
+from services.i18n import tr
 from services.timeutil import utc_iso
 
 router = APIRouter(prefix="/api", tags=["Kurs-Mitglieder (PROF/Admin)"])
@@ -46,7 +47,7 @@ def require_prof_or_admin():
         if course_id is None:
             raise HTTPException(
                 status_code=400,
-                detail="Keine course_id im Pfad gefunden.",
+                detail=tr("No course_id found in the path."),
             )
         course_id = int(course_id)
 
@@ -66,12 +67,12 @@ def require_prof_or_admin():
         if not membership:
             raise HTTPException(
                 status_code=403,
-                detail="Du bist kein Mitglied dieses Kurses.",
+                detail=tr("You are not a member of this course."),
             )
         if membership.role_in_course != CourseRole.PROF:
             raise HTTPException(
                 status_code=403,
-                detail=f"Zugriff verweigert. Deine Rolle im Kurs: {membership.role_in_course.value}",
+                detail=tr("Access denied. Your role in the course: {role}", role=membership.role_in_course.value),
             )
 
         return user, course_id, False
@@ -99,7 +100,7 @@ async def add_members_to_course(
     """
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     body = await request.json()
     user_ids = body.get("user_ids", [])
@@ -138,7 +139,7 @@ async def add_members_to_course(
         mcp_token_service.sync_user_access(session, a["user_id"])  # Rollen-Downgrade → MCP-Write runter
 
     return {
-        "message": f"{len(added)} Mitglieder hinzugefügt.",
+        "message": tr("{n} members added.", n=len(added)),
         "added": added,
     }
 
@@ -183,16 +184,16 @@ async def remove_member_from_course(
     ).first()
 
     if not membership:
-        raise HTTPException(404, "Mitgliedschaft nicht gefunden.")
+        raise HTTPException(404, tr("Membership not found."))
 
     # Niemand kann sich selbst entfernen
     if user_id == user.id:
-        raise HTTPException(400, "Du kannst dich selbst nicht entfernen.")
+        raise HTTPException(400, tr("You cannot remove yourself."))
 
     session.delete(membership)
     session.commit()
     mcp_token_service.sync_user_access(session, user_id)  # MCP-Zugriff auf den Kurs entfernen
-    return {"message": "Mitglied entfernt."}
+    return {"message": tr("Member removed.")}
 
 
 @router.put("/courses/{course_id}/members/{user_id}/role")
@@ -224,7 +225,7 @@ async def update_member_role(
     ).first()
 
     if not membership:
-        raise HTTPException(404, "Mitgliedschaft nicht gefunden.")
+        raise HTTPException(404, tr("Membership not found."))
 
     membership.role_in_course = role_in_course
     session.add(membership)
@@ -233,7 +234,7 @@ async def update_member_role(
     session.refresh(membership)
 
     return {
-        "message": "Rolle geändert.",
+        "message": tr("Role changed."),
         "membership": {
             "user_id": membership.user_id,
             "username": membership.user.username if membership.user else "unknown",
@@ -272,14 +273,14 @@ async def update_member_annotation(
     ).first()
 
     if not membership:
-        raise HTTPException(404, "Mitgliedschaft nicht gefunden.")
+        raise HTTPException(404, tr("Membership not found."))
 
     membership.annotation = annotation
     session.add(membership)
     session.commit()
 
     return {
-        "message": "Gruppe aktualisiert.",
+        "message": tr("Group updated."),
         "membership": {
             "user_id": membership.user_id,
             "username": membership.user.username if membership.user else "unknown",
@@ -309,7 +310,7 @@ async def update_course_name(
     """
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     body = await request.json()
     user = auth_result[0]
@@ -318,7 +319,7 @@ async def update_course_name(
     )
 
     return {
-        "message": f"Kurs '{course.name}' aktualisiert.",
+        "message": tr("Course \"{name}\" updated.", name=course.name),
         "course": {
             "id": course.id,
             "name": course.name,
@@ -354,10 +355,10 @@ async def duplicate_course(
     """
     user, _, _ = auth_result
     if not can_create_courses(user):
-        raise HTTPException(403, "Nur Lehrende (Staff) und Administratoren dürfen Kurse duplizieren.")
+        raise HTTPException(403, tr("Only lecturers (staff) and administrators may duplicate courses."))
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     result = course_service.duplicate_course_content(
         session, user, course, data.name,
@@ -365,7 +366,7 @@ async def duplicate_course(
     )
     new_course = result["course"]
     return {
-        "message": f"Kurs '{data.name}' aus '{course.name}' dupliziert.",
+        "message": tr("Course \"{name}\" duplicated from \"{source}\".", name=data.name, source=course.name),
         "course": {
             "id": new_course.id,
             "name": new_course.name,
@@ -396,15 +397,15 @@ async def delete_course(
     """
     if data.confirm.strip() != "DELETE":
         raise HTTPException(
-            400, "Bestätigung unvollständig: 'DELETE' eingeben, um zu bestätigen."
+            400, tr("Confirmation incomplete: type 'DELETE' to confirm.")
         )
 
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     name = course_service.soft_delete_course(session, course)
-    return {"message": f"Kurs '{name}' in den Papierkorb gelegt."}
+    return {"message": tr("Course \"{name}\" moved to the trash.", name=name)}
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -485,7 +486,7 @@ async def create_invite(
     user, _, _ = auth_result
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     body = await request.json()
     expires_days = body.get("expires_days", 7)
@@ -493,7 +494,7 @@ async def create_invite(
     try:
         role = CourseRole(body.get("role") or "STUDENT")
     except ValueError:
-        raise HTTPException(400, "Ungültige Rolle.")
+        raise HTTPException(400, tr("Invalid role."))
 
     token = secrets.token_urlsafe(20)
     expires_at = (
@@ -515,7 +516,7 @@ async def create_invite(
     session.refresh(invite)
 
     return {
-        "message": "Einladungslink erstellt.",
+        "message": tr("Invite link created."),
         "invite": {
             "id": invite.id,
             "token": invite.token,
@@ -567,13 +568,13 @@ async def delete_invite(
     """Einladungslink löschen."""
     invite = session.get(CourseInvite, invite_id)
     if not invite:
-        raise HTTPException(404, "Einladungslink nicht gefunden.")
+        raise HTTPException(404, tr("Invite link not found."))
     if invite.course_id != course_id:
-        raise HTTPException(400, "Link gehört nicht zu diesem Kurs.")
+        raise HTTPException(400, tr("Link does not belong to this course."))
 
     session.delete(invite)
     session.commit()
-    return {"message": "Einladungslink gelöscht."}
+    return {"message": tr("Invite link deleted.")}
 
 # ─── Kurs-Lebenszyklus: Freigabe, Beitritt, Austritt, Archivierung ──
 # Logik: services/enrollment_service.py
@@ -585,7 +586,7 @@ def _parse_date(value, *, end_of_day: bool):
     try:
         dt = datetime.fromisoformat(str(value))
     except ValueError:
-        raise HTTPException(400, "Ungültiges Datum.")
+        raise HTTPException(400, tr("Invalid date."))
     if len(str(value)) == 10 and end_of_day:
         dt = dt.replace(hour=23, minute=59, second=59)
     return dt
@@ -604,7 +605,7 @@ async def update_enrollment(
     """
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     body = await request.json()
     if "enroll_open" in body:
         course.enroll_open = bool(body["enroll_open"])
@@ -618,13 +619,13 @@ async def update_enrollment(
             try:
                 mp = int(mp)
             except (TypeError, ValueError):
-                raise HTTPException(400, "Ungültige Teilnehmerzahl.")
+                raise HTTPException(400, tr("Invalid number of participants."))
             if mp < 1:
-                raise HTTPException(400, "Die maximale Teilnehmerzahl muss mindestens 1 sein.")
+                raise HTTPException(400, tr("The maximum number of participants must be at least 1."))
             course.max_participants = mp
     session.add(course)
     session.commit()
-    return {"message": "Beitritts-Einstellungen gespeichert.", **_enrollment_info(session, course)}
+    return {"message": tr("Enrollment settings saved."), **_enrollment_info(session, course)}
 
 
 @router.put("/courses/{course_id}/archive")
@@ -640,14 +641,14 @@ async def update_archive(
     """
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     body = await request.json()
     value = body.get("archived_at")
     course.archived_at = datetime.now() if value == "now" else _parse_date(value, end_of_day=False)
     session.add(course)
     session.commit()
     return {
-        "message": "Archivierung gespeichert.",
+        "message": tr("Archiving saved."),
         "archived_at": course.archived_at.isoformat() if course.archived_at else None,
         "is_archived": enrollment_service.is_archived(course),
     }
@@ -671,9 +672,9 @@ async def enroll_self(
     """Selbst-Beitritt als STUDENT (freigegebener Kurs oder Ehemalige)."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     enrollment_service.enroll(session, user, course)
-    return {"message": f"Du bist dem Kurs '{course.name}' beigetreten."}
+    return {"message": tr("You joined the course \"{name}\".", name=course.name)}
 
 
 @router.delete("/courses/{course_id}/membership")
@@ -685,6 +686,6 @@ async def leave_course(
     """Eigener Austritt (nur STUDENT). Abgaben/Punkte bleiben gespeichert."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     enrollment_service.leave(session, user, course)
-    return {"message": f"Du hast den Kurs '{course.name}' verlassen."}
+    return {"message": tr("You left the course \"{name}\".", name=course.name)}

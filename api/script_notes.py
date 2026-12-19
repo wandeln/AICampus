@@ -25,6 +25,7 @@ from sqlmodel import Field, Session, SQLModel, select
 from database.base import get_session
 from database.models import CourseRole, ScriptNote, ScriptSection, User
 from services.auth_service import get_current_user, require_course_access
+from services.i18n import tr
 from services.timeutil import utc_iso
 from api.script_questions import _is_staff, check_deck
 
@@ -73,7 +74,7 @@ def _note_payload(n: ScriptNote, section_title: Optional[str]) -> dict:
 def _own_note(session: Session, note_id: int, user: User) -> ScriptNote:
     n = session.get(ScriptNote, note_id)
     if not n or n.user_id != user.id:
-        raise HTTPException(404, "Notiz nicht gefunden.")
+        raise HTTPException(404, tr("Note not found."))
     return n
 
 
@@ -126,7 +127,7 @@ async def create_script_note(
     content = (data.content or "").strip()
     quote = (data.quote or "").strip()[:1000]
     if not content and not quote:
-        raise HTTPException(400, "Notiz ist leer — Text schreiben oder Stelle im Skript markieren.")
+        raise HTTPException(400, tr("Note is empty — write some text or highlight a passage in the lecture notes."))
 
     # Kontext nur übernehmen, wenn die Quote exakt darin enthalten ist
     quote_ctx: Optional[str] = None
@@ -142,9 +143,9 @@ async def create_script_note(
     if deck is None and data.section_id is not None:
         section = session.get(ScriptSection, data.section_id)
         if not section or section.course_id != course_id:
-            raise HTTPException(404, "Kapitel nicht gefunden.")
+            raise HTTPException(404, tr("Chapter not found."))
         if not section.is_visible and not _is_staff(session, viewer, course_id):
-            raise HTTPException(404, "Kapitel nicht gefunden oder noch nicht freigeschaltet.")
+            raise HTTPException(404, tr("Chapter not found or not released yet."))
 
     n = ScriptNote(
         course_id=course_id,
@@ -177,12 +178,12 @@ async def update_script_note(
     n = _own_note(session, note_id, user)
     content = (data.content or "").strip()
     if not content and not n.quote:
-        raise HTTPException(400, "Notiz ohne Markierung darf nicht leer sein — ggf. löschen.")
+        raise HTTPException(400, tr("A note without a highlight must not be empty — delete it if necessary."))
     n.content = content
     n.updated_at = datetime.now()
     session.add(n)
     session.commit()
-    return {"message": "Notiz gespeichert."}
+    return {"message": tr("Note saved.")}
 
 
 @router.delete("/script-notes/{note_id}")
@@ -195,4 +196,4 @@ async def delete_script_note(
     n = _own_note(session, note_id, user)
     session.delete(n)
     session.commit()
-    return {"message": "Notiz gelöscht."}
+    return {"message": tr("Note deleted.")}

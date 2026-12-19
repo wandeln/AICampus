@@ -20,6 +20,7 @@ from config import VAPID_PUBLIC_KEY, push_enabled
 from database.base import get_session
 from database.models import PushSubscription, User
 from services.auth_service import get_current_user
+from services.i18n import tr
 
 router = APIRouter(prefix="/api/push", tags=["Web Push"])
 
@@ -64,7 +65,7 @@ async def push_subscribe(
     p256dh = (data.keys or {}).get("p256dh", "")
     auth = (data.keys or {}).get("auth", "")
     if not data.endpoint or not p256dh:
-        raise HTTPException(400, "Ungültige Push-Subscription.")
+        raise HTTPException(400, tr("Invalid push subscription."))
 
     user_agent = (request.headers.get("user-agent") or "")[:300]
     row = session.exec(

@@ -17,6 +17,7 @@ from typing import Optional
 from zoneinfo import ZoneInfo
 
 import config
+from services.i18n import tr
 
 
 def utc_iso(dt: Optional[datetime]) -> Optional[str]:
@@ -87,10 +88,10 @@ def deadline_from_local(value: str, tz_name: Optional[str] = None) -> str:
     return utc_iso(dt.astimezone(timezone.utc))
 
 
-def campus_date(dt: Optional[datetime], fmt: str = "%d.%m.%y") -> str:
-    """Datum in der Campus-Zone formatiert (naive = UTC)."""
+def campus_date(dt: Optional[datetime], fmt: Optional[str] = None) -> str:
+    """Datum in der Campus-Zone formatiert (naive = UTC); Default-Format je UI-Sprache."""
     if dt is None:
         return ""
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(ZoneInfo(config.CAMPUS_TIMEZONE)).strftime(fmt)
+    return dt.astimezone(ZoneInfo(config.CAMPUS_TIMEZONE)).strftime(fmt or tr("%m/%d/%y"))

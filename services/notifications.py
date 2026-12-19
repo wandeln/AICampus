@@ -19,7 +19,7 @@ import re
 import threading
 import time
 from collections import deque
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from sqlmodel import Session, select
 
@@ -27,6 +27,7 @@ from config import PUSH_APP_URL, VAPID_PRIVATE_KEY, push_enabled
 from database.base import engine
 from database.models import Course, CourseMedia, DmChatMember, ForumChannelMute, Notification, PushSubscription, Task, User, UserCourse
 from database.soft_delete import SOFT_DELETE_BYPASS
+from services import i18n
 from services.timeutil import utc_iso
 
 logger = logging.getLogger(__name__)
@@ -340,15 +341,20 @@ def _truncate(text: str, limit: int = 200) -> str:
 
 def _course_name(session: Session, course_id: Optional[int]) -> str:
     course = session.get(Course, course_id) if course_id else None
-    return course.name if course else "Kurs"
+    return course.name if course else "AICampus"
+
+
+def _msg(key: str, **kwargs) -> Callable[[str], str]:
+    """Text in the recipient's UI language (evaluated per recipient in _create_many)."""
+    return lambda lang: i18n.tr(key, lang=lang, **kwargs)
 
 
 def _create_many(
     session: Session,
     user_ids: Iterable[int],
     type_: str,
-    title: str,
-    body: str,
+    title: Callable[[str], str],
+    body: Callable[[str], str],
     link: str,
     course_id: Optional[int] = None,
     channel_id: Optional[int] = None,
@@ -359,20 +365,20 @@ def _create_many(
     ids = sorted({int(uid) for uid in user_ids if uid})
     if not ids:
         return
-    rows = [
-        Notification(
+    rows = []
+    for uid in ids:
+        lang = i18n.lang_of_user(uid)
+        rows.append(Notification(
             user_id=uid,
             course_id=course_id,
             channel_id=channel_id,
             chat_id=chat_id,
             actor_id=actor_id,
             type=type_,
-            title=title[:200],
-            body=body[:500],
+            title=title(lang)[:200],
+            body=body(lang)[:500],
             link=link[:300],
-        )
-        for uid in ids
-    ]
+        ))
     session.add_all(rows)
     session.commit()
     for n in rows:
@@ -436,8 +442,8 @@ def notify_forum_message(
             session,
             members,
             type_="forum_message",
-            title=f"{sender.name} hat im Forum geschrieben",
-            body=f"{course_name} · {channel_name}: „{_truncate(content)}“",
+            title=_msg("{name} posted in the forum", name=sender.name),
+            body=_msg("{course} · {channel}: \"{text}\"", course=course_name, channel=channel_name, text=_truncate(content)),
             link=f"/courses/{course_id}/forum?channel={channel_id}",
             course_id=course_id,
             channel_id=channel_id,
@@ -479,8 +485,8 @@ def notify_script_question_answer(
             session,
             [student_id],
             type_="script_question_answer",
-            title=f"{responder_name} hat deine Frage beantwortet",
-            body=f"{course_name} — „{_truncate(question, 120)}“",
+            title=_msg("{name} answered your question", name=responder_name),
+            body=_msg("{course} — \"{text}\"", course=course_name, text=_truncate(question, 120)),
             link=link,
             course_id=course_id,
             actor_id=responder_id,
@@ -578,17 +584,20 @@ def notify_llm_feedback(
     try:
         course_name = _course_name(session, course_id)
         if success:
-            title = f"Feedback bereit: {task_title}"
-            body = f"{course_name}: {points:g} / {max_points:g} Punkte."
+            title = _msg("Feedback ready: {task}", task=task_title)
+            body = _msg("{course}: {points} / {max} points.", course=course_name, points=f"{points:g}", max=f"{max_points:g}")
+        elif error:
+            title = _msg("Feedback error: {task}", task=task_title)
+            body = _msg("{course}: {error}", course=course_name, error=error)
         else:
-            title = f"Feedback-Fehler: {task_title}"
-            body = f"{course_name}: {error or 'Die Korrektur ist fehlgeschlagen.'}"
+            title = _msg("Feedback error: {task}", task=task_title)
+            body = _msg("{course}: Grading failed.", course=course_name)
         _create_many(
             session,
             [student_id],
             type_="llm_feedback",
             title=title,
-            body=body[:500],
+            body=body,
             link=f"/courses/{course_id}/tasks/{task_id}",
             course_id=course_id,
             actor_id=None,
@@ -612,14 +621,15 @@ def notify_human_feedback(
     """Manuelle Korrektur (angelegt oder bearbeitet) → der Student."""
     try:
         course_name = _course_name(session, course_id)
-        title = f"Manuelle Korrektur: {task_title}"
-        body = f"{course_name}: {points:g} / {max_points:g} Punkte · {giver_name}"
+        title = _msg("Manual grading: {task}", task=task_title)
+        body = _msg("{course}: {points} / {max} points · {giver}", course=course_name,
+                    points=f"{points:g}", max=f"{max_points:g}", giver=giver_name)
         _create_many(
             session,
             [student_id],
             type_="human_feedback",
             title=title,
-            body=body[:500],
+            body=body,
             link=f"/courses/{course_id}/tasks/{task_id}",
             course_id=course_id,
             actor_id=giver_id,

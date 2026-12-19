@@ -1022,7 +1022,7 @@
           <select id="tm-aspect" onchange="setAspect(this.value)"
                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
             {% for key, label in slides_aspect_labels.items() %}
-            <option value="{{ key }}">{{ label }}</option>
+            <option value="{{ key }}">{{ _(label) }}</option>
             {% endfor %}
           </select>
           <p class="text-xs text-gray-400 mt-1">{{ _("Applies to presentation, preview and PDF.") }}</p>

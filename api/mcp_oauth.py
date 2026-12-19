@@ -35,6 +35,7 @@ from mcp.server.auth.provider import (
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 
 from services import i18n
+from services.i18n import tr
 from config import BASE_DIR
 from database.base import engine, get_session
 from database.models import Course, McpOAuthClient, McpOAuthToken, User, UserCourse
@@ -188,7 +189,7 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
             ):
                 raise TokenError(
                     error="invalid_grant",
-                    error_description="Der Autorisierungs-Code ist ungültig oder abgelaufen.",
+                    error_description=tr("The authorization code is invalid or expired."),
                 )
             user_id = row.user_id
             # Replay: altes Paar lebt weiter (delete_existing=False), damit es
@@ -232,7 +233,7 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
             if not row or row.client_id != client.client_id:
                 raise TokenError(
                     error="invalid_grant",
-                    error_description="Der Refresh-Token ist ungültig oder abgelaufen.",
+                    error_description=tr("The refresh token is invalid or expired."),
                 )
             refresh_raw, _ = mcp_oauth_service.rotate_refresh(session, row)
             access_raw = mcp_oauth_service.rotate_access(session, row)
@@ -327,7 +328,7 @@ def _consent_context(
             })
     return {
         "request": request,
-        "page_title": "MCP-Zugriff bestätigen",
+        "page_title": tr("Confirm MCP access"),
         "current_user": (
             {
                 "id": user.id,
@@ -357,7 +358,7 @@ async def consent_page(request: Request, session: str = ""):
             return templates.TemplateResponse(
                 "mcp_oauth_consent.html",
                 _consent_context(request, None, db, None, session,
-                                 "Der Link ist ungültig oder abgelaufen. Bitte verbinde dich mit dem Tool erneut."),
+                                 tr("The link is invalid or expired. Please connect with the tool again.")),
             )
         user = _user_from_cookie(request, db)
         if not user:
@@ -368,7 +369,7 @@ async def consent_page(request: Request, session: str = ""):
             return templates.TemplateResponse(
                 "mcp_oauth_consent.html",
                 _consent_context(request, user, db, client_name, session,
-                                 "Dieser Link wurde von einem anderen Nutzer bestätigt."),
+                                 tr("This link has been confirmed by another user.")),
             )
         return templates.TemplateResponse(
             "mcp_oauth_consent.html",
@@ -386,7 +387,7 @@ async def consent_submit(
         row = mcp_oauth_service.get_code_by_raw(db, session)
         user = _user_from_cookie(request, db)
         if not row or not user or (row.user_id is not None and row.user_id != user.id):
-            return _login_redirect(session) if not user else _consent_error(request, session, "Ungültiger oder abgelaufener Link.")
+            return _login_redirect(session) if not user else _consent_error(request, session, tr("Invalid or expired link."))
 
         form = await request.form()
         requested = {
@@ -399,7 +400,7 @@ async def consent_submit(
         except ValueError as e:
             return _consent_error(request, session, str(e))
         if not access:
-            return _consent_error(request, session, "Bitte gib mindestens einen Kurs frei.")
+            return _consent_error(request, session, tr("Please share at least one course."))
 
         mcp_oauth_service.confirm_code(db, row, user.id, access)  # type: ignore[arg-type]
         logger.info("[MCP-OAuth] User '%s' hat %s zugelassen (Zugriff: %s).",
@@ -415,7 +416,7 @@ async def consent_deny(request: Request, session: str = Form(...)):
     with Session(engine) as db:
         row = mcp_oauth_service.get_code_by_raw(db, session)
         if not row:
-            return _consent_error(request, session, "Ungültiger oder abgelaufener Link.")
+            return _consent_error(request, session, tr("Invalid or expired link."))
         user = _user_from_cookie(request, db)
         if user and row.user_id is None:
             mcp_oauth_service.consume_code(db, row)  # Code unbrauchbar machen
@@ -470,7 +471,7 @@ async def update_grant(
         .where(McpOAuthToken.user_id == user.id)
         .where(McpOAuthToken.client_id == client_id)
     ).first():
-        raise HTTPException(404, "Keine Verbindung zu diesem Client vorhanden.")
+        raise HTTPException(404, tr("No connection to this client exists."))
     try:
         access = mcp_token_service.validate_access(session, user, data.access)
     except ValueError as e:
@@ -478,7 +479,7 @@ async def update_grant(
     mcp_oauth_service.set_grant_access(session, user.id, client_id, access)  # type: ignore[arg-type]
     logger.info("[MCP-OAuth] User '%s' hat Grant %s aktualisiert (Zugriff: %s).",
                 user.username, client_id, access)
-    return {"message": "Zugriff wurde aktualisiert."}
+    return {"message": tr("Access has been updated.")}
 
 
 @router.delete("/{client_id}")
@@ -494,7 +495,7 @@ async def revoke_grant(
         .where(McpOAuthToken.client_id == client_id)
     ).first()
     if not token:
-        raise HTTPException(404, "Keine Verbindung zu diesem Client vorhanden.")
+        raise HTTPException(404, tr("No connection to this client exists."))
     mcp_oauth_service.revoke_grant(session, user.id, client_id)  # type: ignore[arg-type]
     logger.info("[MCP-OAuth] User '%s' hat Client %s getrennt.", user.username, client_id)
-    return {"message": "Der Client wurde getrennt."}
+    return {"message": tr("The client has been disconnected.")}

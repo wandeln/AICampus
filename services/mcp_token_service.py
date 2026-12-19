@@ -15,6 +15,8 @@ from typing import Optional, Tuple
 
 from sqlmodel import Session, select
 
+from services.i18n import tr
+
 from database.models import (
     CourseRole,
     GlobalUserRole,
@@ -88,13 +90,13 @@ def validate_access(session: Session, user: User, access: dict[int, str]) -> dic
     out: dict[int, str] = {}
     for cid, level in access.items():
         if level not in ACCESS_LEVELS:
-            raise ValueError(f"Unbekannte Zugriffsstufe '{level}'.")
+            raise ValueError(tr("Unknown access level '{level}'.", level=level))
         if level == "none":
             continue
         if cid not in mine:
-            raise ValueError("Alle Kurse müssen deine eigenen Kurse sein.")
+            raise ValueError(tr("All courses must be your own courses."))
         if level == "write" and not mine[cid]:
-            raise ValueError("Schreibzugriff gibt es nur in Kursen, in denen du Tutor oder Prof bist.")
+            raise ValueError(tr("Write access is only available in courses where you are a tutor or lecturer."))
         out[cid] = level
     return out
 

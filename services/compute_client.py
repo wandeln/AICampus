@@ -14,6 +14,7 @@ import httpx
 
 from compute_agent.auth import make_token
 from config import COMPUTE_AGENT_URL, COMPUTE_AGENT_KEY
+from services.i18n import tr
 
 
 class ComputeAgentError(Exception):
@@ -28,8 +29,8 @@ class ComputeAgentError(Exception):
 class ComputeAgentUnavailable(ComputeAgentError):
     """Agent nicht erreichbar (Down/Timeout) — degradierte Modus."""
 
-    def __init__(self, message: str = "Compute-Agent nicht erreichbar"):
-        super().__init__(message, status=503)
+    def __init__(self, message: str = ""):
+        super().__init__(message or tr("Compute agent unreachable"), status=503)
 
 
 class ComputeClient:

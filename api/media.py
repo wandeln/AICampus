@@ -36,6 +36,7 @@ from services import version_service
 from services.media_service import RefInfo
 from services.content_edits import ContentEditError, _resolve_span
 from services.timeutil import utc_iso
+from services.i18n import N_, tr
 
 router = APIRouter(prefix="/api", tags=["Medien"])
 llm_service = LLMService()
@@ -56,14 +57,14 @@ def _apply_html_edits(html: str, edits: object) -> str:
     wenn ein Edit ungültig oder unklar ist (Anker nicht gefunden/mehrdeutig,
     Überlappung, unbekanntes op) — dann bleibt das HTML unverändert."""
     if not isinstance(edits, list) or not edits:
-        raise HTTPException(400, "LLM-Antwort ungültig: „html_edits“ ist keine (nicht-leere) Liste von Edit-Objekten.")
+        raise HTTPException(400, tr("Invalid LLM response: “html_edits” is not a (non-empty) list of edit objects."))
     spans: list[tuple[int, int, str]] = []  # (start, end, Ersetzung)
     for i, edit in enumerate(edits):
         if not isinstance(edit, dict):
-            raise HTTPException(400, f"LLM-Edit nicht anwendbar: Edit {i + 1} ist kein Objekt.")
+            raise HTTPException(400, tr("LLM edit not applicable: edit {n} is not an object.", n=i + 1))
         op = str(edit.get("op") or "").strip()
         if op != "replace_span":
-            raise HTTPException(400, f"LLM-Edit nicht anwendbar: unbekanntes „op“ {op!r} (Edit {i + 1}).")
+            raise HTTPException(400, tr("LLM edit not applicable: unknown “op” {op} (edit {n}).", op=repr(op), n=i + 1))
         old = str(edit.get("old") or "")
         new = str(edit.get("new") or "")
         try:
@@ -81,9 +82,9 @@ def _apply_html_edits(html: str, edits: object) -> str:
                 p = a1 if a1 == a2 else b1
                 lo, hi = (b1, b2) if a1 == a2 else (a1, a2)
                 if lo < p < hi:
-                    raise HTTPException(400, "LLM-Edit nicht anwendbar: Edits überschneiden sich.")
+                    raise HTTPException(400, tr("LLM edit not applicable: edits overlap."))
             elif a1 < b2 and b1 < a2:
-                raise HTTPException(400, "LLM-Edit nicht anwendbar: Edits überschneiden sich.")
+                raise HTTPException(400, tr("LLM edit not applicable: edits overlap."))
     spans.sort(key=lambda sp: (sp[0], sp[1]))
     parts: list[str] = []
     pos = 0
@@ -98,8 +99,24 @@ def _apply_html_edits(html: str, edits: object) -> str:
 def _get_media(session: Session, course_id: int, media_id: int) -> CourseMedia:
     media = session.get(CourseMedia, media_id)
     if not media or media.course_id != course_id:
-        raise HTTPException(404, "Medium nicht gefunden.")
+        raise HTTPException(404, tr("Media item not found."))
     return media
+
+
+# MediaUsage.location ist (deutsch) in der DB gespeichert und wird in der Logik
+# per Präfix ausgewertet → erst bei der Ausgabe in die UI-Sprache übersetzen.
+_LOC_PREFIXES = {"Aufgabe: ": N_("Task: {title}"), "Skript: ": N_("Lecture notes: {title}"),
+                 "Slides: ": N_("Slides: {title}")}
+_LOC_FIXED = {"Kurs-Beschreibung": N_("Course description"), "Kurs-Teaser": N_("Course teaser")}
+
+
+def _location_label(loc: str) -> str:
+    if loc in _LOC_FIXED:
+        return tr(_LOC_FIXED[loc])
+    for prefix, key in _LOC_PREFIXES.items():
+        if loc.startswith(prefix):
+            return tr(key, title=loc.removeprefix(prefix))
+    return loc
 
 
 def _media_to_dict(
@@ -119,7 +136,8 @@ def _media_to_dict(
         if u.location.startswith("Skript: "):
             section_id = section_ids.get(u.location.removeprefix("Skript: "))
         return {
-            "location": u.location,
+            "location": _location_label(u.location),
+            "course_settings": u.location.startswith("Kurs-"),  # Beschreibung / Teaser
             "task_id": u.task_id,
             "material_id": u.material_id,
             "section_id": section_id,
@@ -135,7 +153,7 @@ def _media_to_dict(
         "llm_description": m.llm_description,
         "usages": [usage_dict(u) for u in usages],
         "ref_count": c["total"],
-        "duplicate_in": c["duplicates"],
+        "duplicate_in": [_location_label(loc) for loc in c["duplicates"]],
         "created_at": utc_iso(m.created_at),
     }
 
@@ -373,7 +391,7 @@ async def upload_media(
     if version_id:
         d["version_id"] = version_id
     return {
-        "message": f"Medium '{media.title}' hochgeladen.",
+        "message": tr("Media item '{title}' uploaded.", title=media.title),
         "media": d,
     }
 
@@ -427,7 +445,7 @@ async def replace_media_file(
     version_id = None
     if version and media.media_type == "image":
         v = version_service.snapshot_current(
-            session, user, "image", media.id, name="Datei ersetzt (Upload/Crop)"  # type: ignore[arg-type]
+            session, user, "image", media.id, name=tr("File replaced (upload/crop)")  # type: ignore[arg-type]
         )
         version_id = v["id"] if v else None
     # Live-Update: Seiten, die das Medium einbetten, laden es neu (Cache-Bust).
@@ -436,7 +454,7 @@ async def replace_media_file(
     d = _media_to_dict(media, [], counts)
     if version_id:
         d["version_id"] = version_id
-    return {"message": "Datei ersetzt.", "media": d}
+    return {"message": tr("File replaced."), "media": d}
 
 
 # ─── Applets (LLM-generierte, self-contained HTML-Medien) ──────────────
@@ -455,18 +473,18 @@ def llm_applet_code(code: object, edits: object, existing: str, fmt: str = "html
     content = (code or "").strip() if isinstance(code, str) else ""
     if not content and edits:
         if not existing:
-            raise HTTPException(400, "LLM lieferte stellenweise Edits, aber es existiert noch kein Applet zum Editieren. Bitte erneut versuchen.")
+            raise HTTPException(400, tr("The LLM returned partial edits, but there is no applet to edit yet. Please try again."))
         content = _apply_html_edits(existing, edits)
     if not content:
         if not existing:
-            raise HTTPException(502, "Das LLM hat keinen Applet-Code geliefert.")
+            raise HTTPException(502, tr("The LLM did not return any applet code."))
         return None
     if len(content.encode("utf-8")) > media_service.MAX_APPLET_BYTES:
-        raise HTTPException(502, f"Das LLM hat einen Applet-Code geliefert, der das Limit von {media_service.MAX_APPLET_BYTES // 1024} KB überschreitet. Bitte mit einer präziseren Anfrage erneut versuchen.")
+        raise HTTPException(502, tr("The LLM returned applet code that exceeds the limit of {kb} KB. Please try again with a more precise request.", kb=media_service.MAX_APPLET_BYTES // 1024))
     try:
         media_service.validate_applet_content(content, fmt)
     except HTTPException as e:
-        raise HTTPException(502, f"Das LLM hat keinen gültigen Applet-Code geliefert: {e.detail}")
+        raise HTTPException(502, tr("The LLM did not return valid applet code: {error}", error=e.detail))
     return content
 
 
@@ -494,14 +512,14 @@ async def generate_applet_llm(
     body = await request.json()
     prompt = (body.get("prompt") or "").strip()
     if not prompt:
-        raise HTTPException(400, "Bitte gib an, was das Applet zeigen soll.")
+        raise HTTPException(400, tr("Please describe what the applet should show."))
     fmt = (body.get("format") or "html").strip().lower()
     if fmt not in ("html", "svg"):
-        raise HTTPException(400, "„format“ muss „html“ oder „svg“ sein.")
+        raise HTTPException(400, tr("“format” must be “html” or “svg”."))
     gen = body.get("generate_fields", {}) or {}
     generate_fields = [f for f in ("title", "description", "media") if gen.get(f)]
     if not generate_fields:
-        raise HTTPException(400, "Keine Felder angefordert.")
+        raise HTTPException(400, tr("No fields requested."))
     existing_media = (body.get("existing_media") or "").strip()
     current_title = (body.get("current_title") or "").strip()
     current_description = (body.get("current_description") or "").strip()
@@ -514,30 +532,30 @@ async def generate_applet_llm(
     console_errors: Optional[list[str]] = None
     if raw_console_errors is not None:
         if not isinstance(raw_console_errors, list) or len(raw_console_errors) > 20:
-            raise HTTPException(400, "Ungültiges Feld „console_errors“ (Liste mit max. 20 Fehler-Strings erwartet).")
+            raise HTTPException(400, tr("Invalid field “console_errors” (expected a list of at most 20 error strings)."))
         console_errors = [str(e).strip()[:2000] for e in raw_console_errors if str(e).strip()][:10] or None
 
     # ── Referenzbild auflösen (Medium aus der Bibliothek ODER Upload) ──
     image_url: Optional[str] = None
     if raw_media_id is not None and image_data_url:
-        raise HTTPException(400, "Bitte wähle entweder ein Medium aus der Bibliothek ODER ein hochgeladenes Bild — nicht beides.")
+        raise HTTPException(400, tr("Please choose either a media item from the library OR an uploaded image — not both."))
     if raw_media_id is not None:
         try:
             ref_media = _get_media(session, course_id, int(raw_media_id))
         except (TypeError, ValueError):
-            raise HTTPException(400, "Ungültige Medium-ID.")
+            raise HTTPException(400, tr("Invalid media ID."))
         if ref_media.media_type != "image" or ref_media.mime_type not in REFERENCE_IMAGE_MIMES:
-            raise HTTPException(400, "Das gewählte Medium kann nicht als Referenzbild verwendet werden (nur Bilder: PNG, JPEG, WebP).")
+            raise HTTPException(400, tr("The selected media item cannot be used as a reference image (images only: PNG, JPEG, WebP)."))
         ref_path = MEDIA_DIR / ref_media.file_path
         if not ref_path.is_file():
-            raise HTTPException(404, "Die Datei des Referenzmediums wurde nicht gefunden.")
+            raise HTTPException(404, tr("The file of the reference media item was not found."))
         image_url = f"data:{ref_media.mime_type};base64," + base64.b64encode(ref_path.read_bytes()).decode("ascii")
     elif image_data_url:
         m = _REFERENCE_IMAGE_URL_RE.fullmatch(image_data_url)
         if not m:
-            raise HTTPException(400, "Ungültiges Referenzbild (PNG/JPEG/WebP als Data-URL erwartet).")
+            raise HTTPException(400, tr("Invalid reference image (expected PNG/JPEG/WebP as data URL)."))
         if len(m.group(2)) > MAX_REFERENCE_IMAGE_B64:
-            raise HTTPException(413, "Referenzbild zu groß (max. ca. 10 MB).")
+            raise HTTPException(413, tr("Reference image too large (max. approx. 10 MB)."))
         image_url = image_data_url
 
     llm_cfg = dict(get_effective_llm_config(session, course_id))
@@ -559,7 +577,7 @@ async def generate_applet_llm(
         format=fmt,
     )
     if not result.get("success"):
-        raise HTTPException(502, f"LLM-Fehler: {result.get('error', 'Unbekannter Fehler')}")
+        raise HTTPException(502, tr("LLM error: {error}", error=result.get("error") or tr("Unknown error")))
 
     data = result.get("data", {})
     response: dict = {"edits_applied": 0}
@@ -593,11 +611,11 @@ async def create_applet_media(
     body = await request.json()
     title = (body.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
     description = (body.get("llm_description") or "").strip()
     fmt = (body.get("format") or "html").strip().lower()
     if fmt not in ("html", "svg"):
-        raise HTTPException(400, "„format“ muss „html“ oder „svg“ sein.")
+        raise HTTPException(400, tr("“format” must be “html” or “svg”."))
 
     rel_path, mime, size = media_service.save_applet(course_id, body.get("media") or "", fmt)
 
@@ -620,7 +638,7 @@ async def create_applet_media(
     media_dict = _media_to_dict(media, [], counts)
     if version:
         media_dict["version_id"] = version["id"]
-    return {"message": f"Applet '{media.title}' erstellt.", "media": media_dict}
+    return {"message": tr("Applet '{title}' created.", title=media.title), "media": media_dict}
 
 
 @router.put("/courses/{course_id}/media/{media_id}/applet")
@@ -638,7 +656,7 @@ async def update_applet_media(
     """
     media = _get_media(session, course_id, media_id)
     if media.media_type != "applet":
-        raise HTTPException(400, "Dieses Medium ist kein Applet.")
+        raise HTTPException(400, tr("This media item is not an applet."))
     body = await request.json()
 
     if body.get("media"):
@@ -649,7 +667,7 @@ async def update_applet_media(
     if "title" in body:
         title = (body.get("title") or "").strip()
         if not title:
-            raise HTTPException(400, "Titel darf nicht leer sein.")
+            raise HTTPException(400, tr("Title must not be empty."))
         media.title = title
     if "llm_description" in body:
         media.llm_description = (body.get("llm_description") or "").strip() or None
@@ -659,7 +677,7 @@ async def update_applet_media(
     session.refresh(media)
 
     counts = media_service.reference_counts(session, course_id)
-    return {"message": "Applet aktualisiert.", "media": _media_to_dict(media, [], counts)}
+    return {"message": tr("Applet updated."), "media": _media_to_dict(media, [], counts)}
 
 
 @router.get("/courses/{course_id}/media/{media_id}/applet")
@@ -682,10 +700,10 @@ async def get_applet_media(
             "url": media_service.media_url(media),
         }
     if media.media_type != "applet":
-        raise HTTPException(400, "Dieses Medium ist kein Applet.")
+        raise HTTPException(400, tr("This media item is not an applet."))
     path = media_service.MEDIA_DIR / media.file_path
     if not path.is_file():
-        raise HTTPException(404, "Datei nicht gefunden.")
+        raise HTTPException(404, tr("File not found."))
     return {
         "id": media.id,
         "title": media.title,
@@ -717,22 +735,23 @@ async def switch_applet_format_endpoint(
     user, _ = user_and_course
     media = _get_media(session, course_id, media_id)
     if media.media_type != "applet":
-        raise HTTPException(400, "Dieses Medium ist kein Applet.")
+        raise HTTPException(400, tr("This media item is not an applet."))
     body = await request.json()
     fmt = (body.get("format") or "").strip().lower()
     if fmt not in ("html", "svg"):
-        raise HTTPException(400, "„format“ muss „html“ oder „svg“ sein.")
+        raise HTTPException(400, tr("“format” must be “html” or “svg”."))
     old_format = media_service.applet_format_of(media.file_path)
     if old_format == fmt:
-        raise HTTPException(400, f"Das Applet hat bereits das Format „{fmt}“.")
+        raise HTTPException(400, tr("The applet already has the format “{format}”.", format=fmt))
     # Sicherheits-Snapshot des alten Zustands (Rollback über die Versions-History)
-    version_service.snapshot_current(session, user, "applet", media.id, name=f"Formatwechsel → {fmt}")
+    version_service.snapshot_current(session, user, "applet", media.id, name=tr("Format change → {format}", format=fmt))
     media_service.switch_applet_format(session, course_id, media, fmt)
 
-    target = "ein HTML-Applet" if fmt == "html" else "ein SVG"
+    target = tr("an HTML applet") if fmt == "html" else tr("an SVG")
     counts = media_service.reference_counts(session, course_id)
     return {
-        "message": f"Format auf „{fmt}“ gewechselt — bitte passe den Code entsprechend an (manuell oder per LLM, z. B. „Bitte konvertiere das folgende {old_format} möglichst getreu in {target}“).",
+        "message": tr("Format switched to “{format}” — please adapt the code accordingly (manually or via LLM, e.g. “Please convert the following {old_format} as faithfully as possible into {target}”).",
+                      format=fmt, old_format=old_format, target=target),
         "media": _media_to_dict(media, [], counts),
     }
 
@@ -748,9 +767,9 @@ def _decode_image_data_url(data_url: str) -> tuple[str, bytes]:
     """Validiert eine Data-URL (PNG/JPEG/WebP) und liefert (mime, bytes)."""
     m = _REFERENCE_IMAGE_URL_RE.fullmatch(data_url or "")
     if not m:
-        raise HTTPException(400, "Ungültiges Bild (PNG, JPEG oder WebP als Data-URL erwartet).")
+        raise HTTPException(400, tr("Invalid image (expected PNG, JPEG or WebP as data URL)."))
     if len(m.group(2)) > MAX_REFERENCE_IMAGE_B64:
-        raise HTTPException(413, "Bild zu groß (max. ca. 10 MB).")
+        raise HTTPException(413, tr("Image too large (max. approx. 10 MB)."))
     return m.group(1), base64.b64decode(m.group(2))
 
 
@@ -778,22 +797,22 @@ async def generate_image_llm(
     body = await request.json()
     prompt = (body.get("prompt") or "").strip()
     if not prompt:
-        raise HTTPException(400, "Bitte beschreibe das Bild, das erzeugt werden soll.")
+        raise HTTPException(400, tr("Please describe the image to be generated."))
     size = (body.get("size") or image_service.DEFAULT_IMAGE_SIZE).strip()
     media_id = body.get("media_id")
     edit = bool(body.get("edit", False))
     if edit and media_id is None:
-        raise HTTPException(400, "Zum Bearbeiten braucht es ein bestehendes Bild.")
+        raise HTTPException(400, tr("Editing requires an existing image."))
 
     base_bytes: Optional[bytes] = None
     base_mime = "image/png"
     if edit:
         media = _get_media(session, course_id, media_id)
         if media.media_type != "image":
-            raise HTTPException(400, "Dieses Medium ist kein Bild.")
+            raise HTTPException(400, tr("This media item is not an image."))
         base_path = media_service.MEDIA_DIR / media.file_path
         if not base_path.is_file():
-            raise HTTPException(404, "Ausgangsbild nicht gefunden.")
+            raise HTTPException(404, tr("Source image not found."))
         base_bytes = base_path.read_bytes()
         base_mime = media.mime_type or "image/png"
         # Großes Ausgangsbild vor dem Edit-Call runterskalieren (längste Kante),
@@ -811,7 +830,7 @@ async def generate_image_llm(
     else:
         result = await image_service.generate_image(prompt=prompt, size=size, config=llm_cfg)
     if not result.get("success"):
-        raise HTTPException(502, f"Image-Fehler: {result.get('error', 'Unbekannter Fehler')}")
+        raise HTTPException(502, tr("Image error: {error}", error=result.get("error") or tr("Unknown error")))
     data = result["data"]
     png_bytes = data["png_bytes"]
     mime = data["mime"]
@@ -837,7 +856,7 @@ async def generate_image_llm(
         # Pfad → Markdown-Referenzen bleiben gültig).
         media = _get_media(session, course_id, media_id)
         if media.media_type != "image":
-            raise HTTPException(400, "Dieses Medium ist kein Bild.")
+            raise HTTPException(400, tr("This media item is not an image."))
         rel_path, mime, n_bytes = media_service.replace_file(media.file_path, "image" + ext, png_bytes)
         media.file_path = rel_path
         media.mime_type = mime
@@ -894,7 +913,7 @@ async def create_image_media(
     body = await request.json()
     title = (body.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
     description = (body.get("llm_description") or "").strip()
     mime, raw = _decode_image_data_url((body.get("image_data_url") or "").strip())
     ext = image_service._MIME_TO_EXT[mime]
@@ -922,7 +941,7 @@ async def create_image_media(
     # eine zweite Version anzulegen (gleiche Logik wie die anderen Elementtypen).
     if version:
         media_dict["version_id"] = version["id"]
-    return {"message": f"Bild „{media.title}“ erstellt.", "media": media_dict}
+    return {"message": tr("Image “{title}” created.", title=media.title), "media": media_dict}
 
 
 @router.post("/courses/{course_id}/media/{media_id}/generate-metadata")
@@ -940,7 +959,7 @@ async def generate_media_metadata(
     media = _get_media(session, course_id, media_id)
     path = media_service.MEDIA_DIR / media.file_path
     if not path.is_file():
-        raise HTTPException(404, "Datei nicht gefunden.")
+        raise HTTPException(404, tr("File not found."))
 
     is_video = (media.mime_type or "").startswith("video/")
     vision_mime = "image/png"
@@ -948,9 +967,8 @@ async def generate_media_metadata(
         if media.file_size > media_service.MAX_VIDEO_LLM_BYTES:
             raise HTTPException(
                 400,
-                f"Video zu groß für die automatische Generierung "
-                f"(max. {media_service.MAX_VIDEO_LLM_BYTES // (1024 * 1024)} MB) — "
-                f"bitte Titel und Beschreibung manuell eingeben.",
+                tr("Video too large for automatic generation (max. {mb} MB) — please enter title and description manually.",
+                   mb=media_service.MAX_VIDEO_LLM_BYTES // (1024 * 1024)),
             )
         media_base64 = base64.b64encode(path.read_bytes()).decode("ascii")
     else:
@@ -976,7 +994,7 @@ async def generate_media_metadata(
             image_base64=media_base64, mime_type=vision_mime, config=llm_cfg
         )
     if not result.get("success"):
-        raise HTTPException(502, f"LLM-Fehler: {result.get('error', 'Unbekannter Fehler')}")
+        raise HTTPException(502, tr("LLM error: {error}", error=result.get("error") or tr("Unknown error")))
 
     title = result.get("data", {}).get("title", "").strip()
     description = result.get("data", {}).get("description", "").strip()
@@ -990,7 +1008,7 @@ async def generate_media_metadata(
 
     counts = media_service.reference_counts(session, course_id)
     return {
-        "message": "Titel und Beschreibung generiert.",
+        "message": tr("Title and description generated."),
         "media": _media_to_dict(media, [], counts),
     }
 
@@ -1010,7 +1028,7 @@ async def update_media(
     if "title" in body:
         title = (body.get("title") or "").strip()
         if not title:
-            raise HTTPException(400, "Titel darf nicht leer sein.")
+            raise HTTPException(400, tr("Title must not be empty."))
         media.title = title
     if "llm_description" in body:
         val = body.get("llm_description")
@@ -1019,7 +1037,7 @@ async def update_media(
     session.add(media)
     session.commit()
     session.refresh(media)
-    return {"message": "Medium aktualisiert.", "media": _media_to_dict(media, [], {})}
+    return {"message": tr("Medium updated."), "media": _media_to_dict(media, [], {})}
 
 
 @router.delete("/courses/{course_id}/media/{media_id}")
@@ -1052,7 +1070,7 @@ async def delete_media(
     # (media_id aus dem Path — `media.id` wäre nach dem Commit expired)
     notifications.push_content_updated(
         session, course_id, "applet" if media_type == "applet" else "media", media_id)
-    return {"message": f"Medium '{title}' in den Papierkorb gelegt."}
+    return {"message": tr("Media item '{title}' moved to trash.", title=title)}
 
 
 @router.post("/courses/{course_id}/media/{media_id}/duplicate")
@@ -1071,15 +1089,16 @@ async def duplicate_applet_media(
     user, _ = user_and_course
     media = _get_media(session, course_id, media_id)
     if media.media_type not in ("applet", "image"):
-        raise HTTPException(400, "Nur Applets und Bilder können dupliziert werden.")
+        raise HTTPException(400, tr("Only applets and images can be duplicated."))
     body = await request.json()
-    title = (body.get("title") or "").strip() or media.title + " (Kopie)"
+    course = session.get(Course, course_id)
+    title = (body.get("title") or "").strip() or tr("{title} (copy)", lang=course.language if course else None, title=media.title)
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
 
     path = media_service.MEDIA_DIR / media.file_path
     if not path.is_file():
-        raise HTTPException(404, "Datei nicht gefunden.")
+        raise HTTPException(404, tr("File not found."))
     if media.media_type == "image":
         # Binär-Kopie des Bilds (neue Datei, neues UUID — Original bleibt).
         rel_path, mime, size = media_service.save_upload(
@@ -1107,5 +1126,6 @@ async def duplicate_applet_media(
     version_service.mark_created(session, user, media.media_type, new_media.id)
 
     counts = media_service.reference_counts(session, course_id)
-    label = "Bild" if media.media_type == "image" else "Applet"
-    return {"message": f"{label} '{new_media.title}' dupliziert.", "media": _media_to_dict(new_media, [], counts)}
+    msg = (tr("Image '{title}' duplicated.", title=new_media.title) if media.media_type == "image"
+           else tr("Applet '{title}' duplicated.", title=new_media.title))
+    return {"message": msg, "media": _media_to_dict(new_media, [], counts)}

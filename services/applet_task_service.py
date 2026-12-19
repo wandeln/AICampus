@@ -15,6 +15,7 @@ from typing import Any, Optional
 from sqlmodel import Session, select
 
 from database.models import AppletState, CourseMedia
+from services.i18n import tr
 
 MAX_FEEDBACK_CHARS = 5000
 MAX_STATE_BYTES = 200_000
@@ -33,33 +34,34 @@ def normalize_applet_src(session: Session, course_id: int, raw: Any) -> Optional
         return None
     m = _SRC_RE.match(src)
     if not m or int(m.group(1)) != course_id:
-        raise AppletTaskError(
-            "applet_src muss ein HTML-Applet dieses Kurses sein, z. B. "
-            f"/media/{course_id}/<datei>.html (optional mit #parameter).")
+        raise AppletTaskError(tr(
+            "applet_src must be an HTML applet of this course, e.g. "
+            "/media/{course_id}/FILE.html (optionally with #parameter).",
+            course_id=course_id))
     media = session.exec(
         select(CourseMedia).where(CourseMedia.file_path == f"course_{course_id}/{m.group(2)}")
     ).first()
     if not media or media.media_type != "applet" or media.deleted_at is not None:
-        raise AppletTaskError(f"Applet {m.group(2)} nicht gefunden.")
+        raise AppletTaskError(tr("Applet {name} not found.", name=m.group(2)))
     return src
 
 
 def grade(payload: Any, max_points: int) -> tuple[float, dict]:
     """Applet-Einreichung prüfen → (Punkte, Ergebnis-Dict für applet_result)."""
     if not isinstance(payload, dict):
-        raise AppletTaskError("Ungültige Applet-Einreichung.")
+        raise AppletTaskError(tr("Invalid applet submission."))
     try:
         points = float(payload.get("points"))
     except (TypeError, ValueError):
-        raise AppletTaskError("points muss eine Zahl sein.")
+        raise AppletTaskError(tr("points must be a number."))
     if not 0 <= points <= max_points:
-        raise AppletTaskError(f"points muss zwischen 0 und {max_points} liegen.")
+        raise AppletTaskError(tr("points must be between 0 and {max}.", max=max_points))
     feedback = payload.get("feedback") or ""
     if not isinstance(feedback, str):
-        raise AppletTaskError("feedback muss ein Text sein.")
+        raise AppletTaskError(tr("feedback must be a text."))
     state = payload.get("state")
     if len(json.dumps(state)) > MAX_STATE_BYTES:
-        raise AppletTaskError("Der Applet-Zustand (state) ist zu groß.")
+        raise AppletTaskError(tr("The applet state is too large."))
     points = round(points, 1)
     return points, {"points": points, "feedback": feedback[:MAX_FEEDBACK_CHARS], "state": state}
 
@@ -104,7 +106,7 @@ def save_state(session: Session, user_id: int, media_id: int, ctx: str, state: A
     """State speichern (None → Eintrag löschen)."""
     raw = json.dumps(state, ensure_ascii=False)
     if len(raw) > MAX_STATE_BYTES:
-        raise AppletTaskError("Der Applet-Zustand (state) ist zu groß.")
+        raise AppletTaskError(tr("The applet state is too large."))
     row = _state_row(session, user_id, media_id, ctx)
     if state is None:
         if row:

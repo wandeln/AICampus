@@ -17,7 +17,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CALL = re.compile(r"""(?<![\w.$])(?:_|tr|i18n\.tr)\(\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')""")
+STR = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')"""
+# key = one string literal or several adjacent ones (Python: "a " "b")
+CALL = re.compile(r"""(?<![\w.$])(?:_|tr|i18n\.tr|_msg|N_|i18n\.N_)\(\s*((?:""" + STR + r"""\s*)+)(?=[,)])""")
 SOURCES = [("templates", "*.html"), ("static/js", "*.js"), ("api", "*.py"),
            ("services", "*.py"), ("prompts", "*.py"), (".", "main.py")]
 EXCLUDE = {"services/i18n.py", "static/js/i18n.js"}  # only usage examples in comments
@@ -31,7 +33,7 @@ def used_keys() -> set[str]:
                 continue
             for literal in CALL.findall(path.read_text(encoding="utf-8")):
                 try:
-                    keys.add(ast.literal_eval(literal))
+                    keys.add("".join(ast.literal_eval(x) for x in re.findall(STR, literal)))
                 except (ValueError, SyntaxError):
                     print(f"? {path.relative_to(ROOT)}: cannot parse {literal[:60]}")
     return keys

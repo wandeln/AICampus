@@ -32,6 +32,7 @@ from database.models import (
 from services import image_spec_service
 from services.auth_service import get_current_user, require_global_admin
 from services.compute_client import ComputeAgentError
+from services.i18n import tr
 from services.llm_service import LLMService
 from services.settings_resolver import get_effective_llm_config
 from services.workspace_service import workspace_service
@@ -48,7 +49,7 @@ def _check_course_prof_admin(user: User, course_id: int,
     """PROF im Kurs oder globaler Admin."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     if user.role == GlobalUserRole.ADMIN:
         return course
     membership = session.exec(
@@ -57,7 +58,7 @@ def _check_course_prof_admin(user: User, course_id: int,
         .where(UserCourse.course_id == course_id)
     ).first()
     if not membership or membership.role_in_course != CourseRole.PROF:
-        raise HTTPException(403, "Nur PROF/Admin dürfen Image-Specs verwalten.")
+        raise HTTPException(403, tr("Only lecturers/admins may manage image specs."))
     return course
 
 
@@ -66,7 +67,7 @@ def _check_course_tutor(user: User, course_id: int,
     """PROF/TUTOR im Kurs oder globaler Admin (Lesezugriff für den Task-Editor)."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     if user.role == GlobalUserRole.ADMIN:
         return course
     membership = session.exec(
@@ -75,14 +76,14 @@ def _check_course_tutor(user: User, course_id: int,
         .where(UserCourse.course_id == course_id)
     ).first()
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Nur PROF/TUTOR/Admin dürfen auf diese Daten zugreifen.")
+        raise HTTPException(403, tr("Only lecturers/tutors/admins may access this data."))
     return course
 
 
 def _get_spec_or_404(session: Session, spec_id: int) -> ImageSpec:
     row = image_spec_service.get_by_id(session, spec_id)
     if row is None:
-        raise HTTPException(404, "Image-Spec nicht gefunden.")
+        raise HTTPException(404, tr("Image spec not found."))
     return row
 
 
@@ -108,7 +109,7 @@ def _engine_spec_status(client, session: Session,
 def _json_body(request_body: dict, *fields: str) -> dict:
     for f in fields:
         if not str(request_body.get(f) or "").strip():
-            raise HTTPException(422, f"Feld '{f}' fehlt.")
+            raise HTTPException(422, tr("Field '{field}' is missing.", field=f))
     return request_body
 
 
@@ -116,8 +117,7 @@ def _engine_images_error(e: ComputeAgentError) -> HTTPException:
     """Alte Agent-Version ohne /images-Endpoints → freundliche Meldung."""
     if e.status in (404, 405):
         return HTTPException(
-            400, "Der Compute-Agent unterstützt die Image-Verwaltung noch nicht "
-                 "(Agent-Update erforderlich).")
+            400, tr("The compute agent does not support image management yet (agent update required)."))
     status = e.status if e.status < 500 else 502
     return HTTPException(status, e.message)
 
@@ -127,8 +127,8 @@ def _agent_by_name(session: Session, course_id: Optional[int], name: str) -> dic
     for a in agents:
         if a["name"] == name:
             return a
-    scope_txt = f"Kurs {course_id}" if course_id else "global"
-    raise HTTPException(404, f"Engine {name!r} ist nicht registriert ({scope_txt}).")
+    scope_txt = tr("course {id}", id=course_id) if course_id else tr("global")
+    raise HTTPException(404, tr("Engine '{name}' is not registered ({scope}).", name=name, scope=scope_txt))
 
 
 def _save_spec(body: dict, session: Session, scope: str,
@@ -136,9 +136,9 @@ def _save_spec(body: dict, session: Session, scope: str,
     name = str(body.get("name") or "").strip()
     dockerfile = str(body.get("dockerfile") or "").strip()
     if not name:
-        raise HTTPException(422, "Feld 'name' fehlt.")
+        raise HTTPException(422, tr("Field 'name' is missing."))
     if not dockerfile:
-        raise HTTPException(422, "Feld 'dockerfile' fehlt.")
+        raise HTTPException(422, tr("Field 'dockerfile' is missing."))
     try:
         row = image_spec_service.save_spec(session, scope, name, dockerfile,
                                            created_by=created_by)
@@ -156,18 +156,18 @@ async def _generate_spec(session: Session, body: dict,
     """
     description = str(body.get("description") or "").strip()
     if not description:
-        raise HTTPException(422, "Feld 'description' fehlt.")
+        raise HTTPException(422, tr("Field 'description' is missing."))
     name = str(body.get("name") or "").strip()
     if not name:
         raise HTTPException(
-            422, "Feld 'name' fehlt (Dockerfiles enthalten keinen Namen).")
+            422, tr("Field 'name' is missing (Dockerfiles contain no name)."))
     current_dockerfile = str(body.get("current_dockerfile") or "").strip() or None
     cfg = get_effective_llm_config(session, course_id)
     result = await _llm.generate_image_spec(description=description, name=name,
                                             current_dockerfile=current_dockerfile,
                                             config=cfg)
     if not result.get("success"):
-        raise HTTPException(500, result.get("error", "LLM-Fehler bei der Spec-Generierung"))
+        raise HTTPException(500, result.get("error", tr("LLM error during spec generation")))
     return {
         "dockerfile": result["dockerfile"],
         "name": result["name"],
@@ -213,7 +213,7 @@ async def admin_update_spec(
 ):
     row = _get_spec_or_404(session, spec_id)
     if row.scope != "global":
-        raise HTTPException(403, "Nur globale Specs hier editierbar.")
+        raise HTTPException(403, tr("Only global specs can be edited here."))
     body = await request.json()
     name = str(body.get("name") or row.name).strip()
     try:
@@ -233,7 +233,7 @@ async def admin_delete_spec(
 ):
     row = _get_spec_or_404(session, spec_id)
     if row.scope != "global":
-        raise HTTPException(403, "Nur globale Specs hier löschtbar.")
+        raise HTTPException(403, tr("Only global specs can be deleted here."))
     try:
         image_spec_service.delete_spec(session, spec_id)
     except image_spec_service.ImageSpecError as e:
@@ -383,7 +383,7 @@ async def course_update_spec(
     row = _get_spec_or_404(session, spec_id)
     if row.scope != str(course_id):
         raise HTTPException(
-            403, "Nur Kurs-Specs hier editierbar (globale Specs: Admin-Konsole).")
+            403, tr("Only course specs can be edited here (global specs: admin console)."))
     body = await request.json()
     name = str(body.get("name") or row.name).strip()
     try:
@@ -406,7 +406,7 @@ async def course_delete_spec(
     row = _get_spec_or_404(session, spec_id)
     if row.scope != str(course_id):
         raise HTTPException(
-            403, "Nur Kurs-Specs hier löschbar (globale Specs: Admin-Konsole).")
+            403, tr("Only course specs can be deleted here (global specs: admin console)."))
     try:
         image_spec_service.delete_spec(session, spec_id)
     except image_spec_service.ImageSpecError as e:

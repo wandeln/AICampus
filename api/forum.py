@@ -57,6 +57,7 @@ from database.models import (
 )
 from services import media_service, notifications, reactions
 from services.auth_service import require_course_access
+from services.i18n import tr
 from services.timeutil import campus_date, utc_iso
 
 router = APIRouter(prefix="/api", tags=["Forum"])
@@ -99,7 +100,7 @@ def _get_channel(session: Session, course_id: int, channel_id: int) -> ForumChan
         .where(ForumChannel.course_id == course_id)
     ).first()
     if not ch:
-        raise HTTPException(404, "Kanal nicht gefunden.")
+        raise HTTPException(404, tr("Channel not found."))
     return ch
 
 
@@ -301,9 +302,9 @@ async def create_forum_channel(
     viewer, _ = viewer_and_course
     name = data.name.strip()
     if not name:
-        raise HTTPException(400, "Kanal-Name darf nicht leer sein.")
+        raise HTTPException(400, tr("Channel name must not be empty."))
     if len(name) > 100:
-        raise HTTPException(400, "Kanal-Name darf maximal 100 Zeichen haben.")
+        raise HTTPException(400, tr("Channel name must not exceed 100 characters."))
 
     existing = session.exec(
         select(ForumChannel)
@@ -311,7 +312,7 @@ async def create_forum_channel(
         .where(ForumChannel.name == name)
     ).first()
     if existing:
-        raise HTTPException(409, f"Kanal '{name}' existiert bereits.")
+        raise HTTPException(409, tr("Channel \"{name}\" already exists.", name=name))
 
     ch = ForumChannel(
         course_id=course_id,
@@ -340,12 +341,12 @@ async def update_forum_channel(
 
     is_staff = _is_staff(session, viewer, course_id)
     if not is_staff and ch.created_by != viewer.id:
-        raise HTTPException(403, "Nur der Ersteller (oder Tutor/PROF) kann den Kanal umbenennen.")
+        raise HTTPException(403, tr("Only the creator (or a tutor/lecturer) can rename the channel."))
 
     if data.name is not None:
         name = data.name.strip()
         if not name:
-            raise HTTPException(400, "Kanal-Name darf nicht leer sein.")
+            raise HTTPException(400, tr("Channel name must not be empty."))
         if name != ch.name:
             clash = session.exec(
                 select(ForumChannel)
@@ -354,7 +355,7 @@ async def update_forum_channel(
                 .where(ForumChannel.id != channel_id)
             ).first()
             if clash:
-                raise HTTPException(409, f"Kanal '{name}' existiert bereits.")
+                raise HTTPException(409, tr("Channel \"{name}\" already exists.", name=name))
         ch.name = name
     if data.description is not None:
         ch.description = data.description.strip()
@@ -379,7 +380,7 @@ async def delete_forum_channel(
 
     is_staff = _is_staff(session, viewer, course_id)
     if not is_staff and ch.created_by != viewer.id:
-        raise HTTPException(403, "Nur der Ersteller (oder Tutor/PROF) kann den Kanal löschen.")
+        raise HTTPException(403, tr("Only the creator (or a tutor/lecturer) can delete the channel."))
 
     msg_count = session.exec(
         select(ForumMessage)
@@ -405,7 +406,7 @@ async def delete_forum_channel(
     )
     session.delete(ch)
     session.commit()
-    return {"message": f"Kanal '{ch.name}' gelöscht."}
+    return {"message": tr("Channel \"{name}\" deleted.", name=ch.name)}
 
 
 # ─── Nachrichten (pro Kanal) ───────────────────────────────────────
@@ -460,7 +461,7 @@ async def create_forum_message(
     ch = _get_channel(session, course_id, channel_id)
     content = data.content.strip()
     if not content:
-        raise HTTPException(400, "Nachricht darf nicht leer sein.")
+        raise HTTPException(400, tr("Message must not be empty."))
 
     msg = ForumMessage(
         course_id=course_id,
@@ -489,7 +490,7 @@ def _get_message(session: Session, course_id: int, channel_id: int, message_id: 
         .where(ForumMessage.channel_id == channel_id)
     ).first()
     if not msg:
-        raise HTTPException(404, "Nachricht nicht gefunden.")
+        raise HTTPException(404, tr("Message not found."))
     return msg
 
 
@@ -509,7 +510,7 @@ async def toggle_forum_message_reaction(
     msg = _get_message(session, course_id, ch.id, message_id)
     emoji = data.emoji.strip()
     if not emoji:
-        raise HTTPException(400, "Emoji darf nicht leer sein.")
+        raise HTTPException(400, tr("Emoji must not be empty."))
 
     new_reactions = reactions.toggle_reaction(session, reactions.KIND_FORUM, msg.id, viewer.id, emoji)
     session.commit()
@@ -547,12 +548,12 @@ async def delete_forum_message(
 
     is_staff = _is_staff(session, viewer, course_id)
     if not is_staff and msg.user_id != viewer.id:
-        raise HTTPException(403, "Nur eigene Nachrichten löschen (oder als Tutor/PROF).")
+        raise HTTPException(403, tr("You can only delete your own messages (or as tutor/lecturer)."))
 
     reactions.delete_reactions_for_messages(session, reactions.KIND_FORUM, [msg.id])
     session.delete(msg)
     session.commit()
-    return {"message": "Nachricht gelöscht."}
+    return {"message": tr("Message deleted.")}
 
 
 @router.post("/courses/{course_id}/forum/channels/{channel_id}/read")

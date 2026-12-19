@@ -25,6 +25,7 @@ import re
 from typing import TypedDict
 
 from services import fig_labels
+from services.i18n import tr
 
 
 class ContentEditError(ValueError):
@@ -83,7 +84,7 @@ def _resolve_single_edit(content: str, headings: list[_Heading], edit: object) -
     """Löst ein einzelnes Edit zu (start, end, Ersetzung) auf; wirft
     ContentEditError, wenn es nicht anwendbar ist."""
     if not isinstance(edit, dict):
-        raise ContentEditError("LLM-Edit nicht anwendbar: Edit ist kein Objekt.")
+        raise ContentEditError(tr("LLM edit not applicable: edit is not an object."))
     op = str(edit.get("op") or "").strip()
     if op in ("replace_section", "insert_after", "delete_section"):
         heading = str(edit.get("heading") or "")
@@ -92,20 +93,20 @@ def _resolve_single_edit(content: str, headings: list[_Heading], edit: object) -
         new_body = str(edit.get("content") or "")
         if op == "replace_section":
             if not new_body.strip():
-                raise ContentEditError(f"LLM-Edit nicht anwendbar: „replace_section“ („{heading}“) ohne Inhalt.")
+                raise ContentEditError(tr("LLM edit not applicable: „replace_section“ („{heading}“) without content.", heading=heading))
             # Heading bleibt erhalten, nur der Abschnittsbody wird ersetzt.
             return headings[idx]["end"], e, "\n" + new_body.strip("\n") + "\n"
         if op == "delete_section":
             return s, e, ""
         if not new_body.strip():
-            raise ContentEditError(f"LLM-Edit nicht anwendbar: „insert_after“ („{heading}“) ohne Inhalt.")
+            raise ContentEditError(tr("LLM edit not applicable: „insert_after“ („{heading}“) without content.", heading=heading))
         return e, e, "\n\n" + new_body.strip("\n") + "\n"
     if op == "replace_span":
         old = str(edit.get("old") or "")
         new = str(edit.get("new") or "")
         s, e = _resolve_span(content, old)
         return s, e, new
-    raise ContentEditError(f"LLM-Edit nicht anwendbar: unbekanntes „op“ {op!r}.")
+    raise ContentEditError(tr("LLM edit not applicable: unknown „op“ {op}.", op=repr(op)))
 
 
 def _spans_overlap(a: tuple[int, int, str], b: tuple[int, int, str]) -> bool:
@@ -132,9 +133,9 @@ def _resolve_heading(heading: str, headings: list[_Heading]) -> int:
         or (want_title and want_title in (" ".join(h["full"].split()), " ".join(h["text"].split())))
     ]
     if not matches:
-        raise ContentEditError(f"LLM-Edit nicht anwendbar: Heading „{heading}“ wurde im aktuellen Inhalt nicht gefunden.")
+        raise ContentEditError(tr("LLM edit not applicable: heading „{heading}“ was not found in the current content.", heading=heading))
     if len(matches) > 1:
-        raise ContentEditError(f"LLM-Edit nicht anwendbar: Heading „{heading}“ ist mehrdeutig ({len(matches)} Treffer).")
+        raise ContentEditError(tr("LLM edit not applicable: heading „{heading}“ is ambiguous ({n} matches).", heading=heading, n=len(matches)))
     return matches[0]
 
 
@@ -162,11 +163,11 @@ def _resolve_span(content: str, old: str) -> tuple[int, int]:
     Zuerst exakte Suche; als Fallback whitespace-insensitive Suche
     (Zeilenumbrüche/mehrere Leerzeichen normalisiert)."""
     if not (old or "").strip():
-        raise ContentEditError("LLM-Edit nicht anwendbar: „replace_span“ ohne „old“.")
+        raise ContentEditError(tr("LLM edit not applicable: „replace_span“ without „old“."))
     idx = content.find(old)
     if idx >= 0:
         if content.find(old, idx + 1) >= 0:
-            raise ContentEditError(f"LLM-Edit nicht anwendbar: Snippet „{old[:60]}…“ ist mehrdeutig (mehrere Treffer).")
+            raise ContentEditError(tr("LLM edit not applicable: snippet „{snippet}…“ is ambiguous (multiple matches).", snippet=old[:60]))
         return idx, idx + len(old)
     n_content, pos = _normalize_ws(content)
     n_old, _ = _normalize_ws(old)
@@ -179,7 +180,7 @@ def _resolve_span(content: str, old: str) -> tuple[int, int]:
                 while end < len(content) and content[end].isspace():
                     end += 1
             return start, end
-    raise ContentEditError(f"LLM-Edit nicht anwendbar: Snippet „{old[:60]}…“ wurde im aktuellen Inhalt nicht (eindeutig) gefunden.")
+    raise ContentEditError(tr("LLM edit not applicable: snippet „{snippet}…“ was not found (uniquely) in the current content.", snippet=old[:60]))
 
 
 def _label_diff_warnings(old: str, new: str) -> list[str]:
@@ -199,11 +200,11 @@ def _label_diff_warnings(old: str, new: str) -> list[str]:
     for kind in ("fig", "eq"):
         old_labels, new_labels = labels[kind]
         for label in dict.fromkeys(set(old_labels) - set(new_labels)):
-            warnings.append(f"Label {kind}:{label} wurde entfernt — ggf. in anderen Kapiteln referenziert.")
+            warnings.append(tr("Label {label} was removed — it may be referenced in other chapters.", label=f"{kind}:{label}"))
         for label in dict.fromkeys(new_labels):
             # eq: gleiches Label = bewusst wiederholte Gleichung (gleiche Nummer) → erlaubt
             if kind == "fig" and new_labels.count(label) > 1:
-                warnings.append(f"Label {kind}:{label} kommt mehrfach vor — Labels müssen im Skript eindeutig sein.")
+                warnings.append(tr("Label {label} occurs more than once — labels must be unique in the lecture notes.", label=f"{kind}:{label}"))
     return warnings
 
 
@@ -218,7 +219,7 @@ def apply_content_edits(content: str, edits: object) -> tuple[str, int, list[str
     Gibt (neuer_content, applied_count, warnings) zurück. Wirft ContentEditError,
     wenn gar kein Edit anwendbar ist — dann bleibt der Inhalt unverändert."""
     if not isinstance(edits, list) or not edits:
-        raise ContentEditError("LLM-Antwort ungültig: „content_edits“ ist keine (nicht-leere) Liste von Edit-Objekten.")
+        raise ContentEditError(tr("Invalid LLM response: „content_edits“ is not a (non-empty) list of edit objects."))
     headings = _find_headings(content)
     accepted: list[tuple[int, int, str]] = []  # (start, end, Ersetzung)
     failed: list[str] = []  # je „Edit N: <Meldung>“
@@ -226,14 +227,14 @@ def apply_content_edits(content: str, edits: object) -> tuple[str, int, list[str
         try:
             span = _resolve_single_edit(content, headings, edit)
         except ContentEditError as e:
-            failed.append(f"Edit {i + 1}: {e}")
+            failed.append(tr("Edit {n}: {error}", n=i + 1, error=e))
             continue
         if any(_spans_overlap(span, acc) for acc in accepted):
-            failed.append(f"Edit {i + 1}: überschneidet sich mit einem vorherigen Edit — übersprungen.")
+            failed.append(tr("Edit {n}: overlaps with a previous edit — skipped.", n=i + 1))
             continue
         accepted.append(span)
     if not accepted:
-        raise ContentEditError("LLM-Edits nicht anwendbar: " + "; ".join(failed))
+        raise ContentEditError(tr("LLM edits not applicable: {errors}", errors="; ".join(failed)))
     accepted.sort(key=lambda sp: (sp[0], sp[1]))
     parts: list[str] = []
     pos = 0
@@ -249,6 +250,6 @@ def apply_content_edits(content: str, edits: object) -> tuple[str, int, list[str
     if len(accepted) < len(edits):
         warnings.insert(
             0,
-            f"{len(accepted)} von {len(edits)} LLM-Edits umgesetzt — {len(edits) - len(accepted)} fehlgeschlagen: " + "; ".join(failed),
+            tr("{n} of {m} LLM edits applied — {failed} failed: {errors}", n=len(accepted), m=len(edits), failed=len(edits) - len(accepted), errors="; ".join(failed)),
         )
     return new_content, len(accepted), warnings

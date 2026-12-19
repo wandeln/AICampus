@@ -54,6 +54,7 @@ from database.models import (
 from services import media_service, notifications, reactions
 from services.auth_service import get_current_user, get_optional_user
 from services.username_service import find_user_by_username
+from services.i18n import tr
 from services.timeutil import campus_date, utc_iso
 
 router = APIRouter(prefix="/api", tags=["Messages"])
@@ -67,7 +68,7 @@ DM_PAGE_SIZE = 200
 def _get_chat_or_404(session: Session, chat_id: int) -> DmChat:
     chat = session.get(DmChat, chat_id)
     if not chat:
-        raise HTTPException(404, "Chat nicht gefunden.")
+        raise HTTPException(404, tr("Chat not found."))
     return chat
 
 
@@ -77,7 +78,7 @@ def _require_membership(session: Session, chat: DmChat, viewer: User) -> None:
         .where(DmChatMember.chat_id == chat.id)
         .where(DmChatMember.user_id == viewer.id)
     ).first():
-        raise HTTPException(404, "Chat nicht gefunden.")
+        raise HTTPException(404, tr("Chat not found."))
 
 
 def chat_member_map(session: Session, chat_ids: list[int]) -> dict[int, list[int]]:
@@ -135,8 +136,8 @@ def _chat_dict(
         "members": [
             {
                 "id": uid,
-                "username": u.username if u else "unknown",
-                "name": u.name if u else "unknown",
+                "username": u.username if u else tr("unknown"),
+                "name": u.name if u else tr("unknown"),
                 "avatar": media_service.avatar_url(u.avatar) if u else None,
             }
             for uid, u in ((uid, users.get(uid)) for uid in members)
@@ -152,7 +153,7 @@ def _chat_dict(
                 "id": last_msg.id,
                 "content": last_msg.content,
                 "user_id": last_msg.user_id,
-                "name": last_sender.name if last_sender else "unknown",
+                "name": last_sender.name if last_sender else tr("unknown"),
                 "created_at": utc_iso(last_msg.created_at),
                 "label": campus_date(last_msg.created_at),
             }
@@ -299,8 +300,8 @@ def _message_dict(
         "content": msg.content,
         "created_at": utc_iso(msg.created_at),
         "user_id": msg.user_id,
-        "username": sender.username if sender else "unknown",
-        "name": sender.name if sender else "unknown",
+        "username": sender.username if sender else tr("unknown"),
+        "name": sender.name if sender else tr("unknown"),
         "avatar": media_service.avatar_url(sender.avatar) if sender else None,
         "is_self": msg.user_id == viewer.id,
         "reactions": reactions_list or [],
@@ -411,9 +412,9 @@ async def start_one_on_one_chat(
     else:
         target = session.get(User, data.member_id) if data.member_id else None
     if not target:
-        raise HTTPException(404, "User nicht gefunden.")
+        raise HTTPException(404, tr("User not found."))
     if target.id == viewer.id:
-        raise HTTPException(400, "Mit sich selbst kann man nicht chatten.")
+        raise HTTPException(400, tr("You cannot chat with yourself."))
 
     chat = _find_one_on_one(session, viewer.id, target.id)
     if chat is None:
@@ -437,15 +438,15 @@ async def create_group_chat(
     """Gruppen-Chat anlegen (Ersteller wird automatisch Mitglied)."""
     name = data.name.strip()
     if not name:
-        raise HTTPException(400, "Gruppen-Name darf nicht leer sein.")
+        raise HTTPException(400, tr("Group name must not be empty."))
 
     member_ids = sorted({int(uid) for uid in data.member_ids} | {viewer.id})
     if len(member_ids) < 2:
-        raise HTTPException(400, "Eine Gruppe braucht mindestens dich und eine weitere Person.")
+        raise HTTPException(400, tr("A group needs at least you and one other person."))
     users = _users_by_id(session, set(member_ids))
     missing = [uid for uid in member_ids if uid not in users]
     if missing:
-        raise HTTPException(404, "Ein oder mehrere User existieren nicht.")
+        raise HTTPException(404, tr("One or more users do not exist."))
 
     chat = DmChat(name=name, created_by=viewer.id)  # type: ignore[arg-type]
     session.add(chat)
@@ -469,14 +470,14 @@ async def rename_chat(
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
     if chat.name is None:
-        raise HTTPException(400, "1:1-Chats können nicht umbenannt werden.")
+        raise HTTPException(400, tr("1:1 chats cannot be renamed."))
     if chat.created_by != viewer.id:
-        raise HTTPException(403, "Nur der Ersteller kann den Chat umbenennen.")
+        raise HTTPException(403, tr("Only the creator can rename the chat."))
 
     if data.name is not None:
         name = data.name.strip()
         if not name:
-            raise HTTPException(400, "Name darf nicht leer sein.")
+            raise HTTPException(400, tr("Name must not be empty."))
         chat.name = name
     session.add(chat)
     session.commit()
@@ -498,13 +499,13 @@ async def add_chat_member(
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
     if chat.created_by != viewer.id:
-        raise HTTPException(403, "Nur der Ersteller kann Mitglieder hinzufügen.")
+        raise HTTPException(403, tr("Only the creator can add members."))
 
     target = session.get(User, body.get("user_id") or 0)
     if not target:
-        raise HTTPException(404, "User nicht gefunden.")
+        raise HTTPException(404, tr("User not found."))
     if target.id == viewer.id:
-        raise HTTPException(400, "Du bist bereits Mitglied.")
+        raise HTTPException(400, tr("You are already a member."))
 
     existing = session.exec(
         select(DmChatMember)
@@ -512,7 +513,7 @@ async def add_chat_member(
         .where(DmChatMember.user_id == target.id)
     ).first()
     if existing:
-        raise HTTPException(409, "User ist bereits Mitglied.")
+        raise HTTPException(409, tr("User is already a member."))
 
     _ensure_member(session, chat, target.id)
     session.commit()
@@ -536,10 +537,10 @@ async def remove_chat_member(
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
     if chat.name is None:
-        raise HTTPException(400, "1:1-Chats können nicht verlassen werden.")
+        raise HTTPException(400, tr("1:1 chats cannot be left."))
 
     if user_id != viewer.id and chat.created_by != viewer.id:
-        raise HTTPException(403, "Nur der Ersteller kann Mitglieder entfernen.")
+        raise HTTPException(403, tr("Only the creator can remove members."))
 
     row = session.exec(
         select(DmChatMember)
@@ -547,7 +548,7 @@ async def remove_chat_member(
         .where(DmChatMember.user_id == user_id)
     ).first()
     if not row:
-        raise HTTPException(404, "User ist nicht Mitglied.")
+        raise HTTPException(404, tr("User is not a member."))
     session.delete(row)
 
     remaining = [uid for uid in notifications.chat_member_ids(session, chat.id) if uid != user_id]
@@ -596,7 +597,7 @@ async def create_dm_message(
     _require_membership(session, chat, viewer)
     content = data.content.strip()
     if not content:
-        raise HTTPException(400, "Nachricht darf nicht leer sein.")
+        raise HTTPException(400, tr("Message must not be empty."))
 
     msg = DmMessage(chat_id=chat.id, user_id=viewer.id, content=content)  # type: ignore[arg-type]
     session.add(msg)
@@ -624,7 +625,7 @@ def _get_dm_message(session: Session, chat: DmChat, message_id: int) -> DmMessag
         .where(DmMessage.chat_id == chat.id)
     ).first()
     if not msg:
-        raise HTTPException(404, "Nachricht nicht gefunden.")
+        raise HTTPException(404, tr("Message not found."))
     return msg
 
 
@@ -643,7 +644,7 @@ async def toggle_dm_message_reaction(
     msg = _get_dm_message(session, chat, message_id)
     emoji = data.emoji.strip()
     if not emoji:
-        raise HTTPException(400, "Emoji darf nicht leer sein.")
+        raise HTTPException(400, tr("Emoji must not be empty."))
 
     new_reactions = reactions.toggle_reaction(session, reactions.KIND_DM, msg.id, viewer.id, emoji)
     session.commit()

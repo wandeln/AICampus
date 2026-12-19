@@ -27,6 +27,7 @@ from database.base import get_session
 from database.models import Notification, User
 from services import notifications
 from services.auth_service import get_current_user
+from services.i18n import tr
 from services.timeutil import utc_iso
 
 router = APIRouter(prefix="/api/notifications", tags=["Benachrichtigungen"])
@@ -48,7 +49,7 @@ def _get_owned(session: Session, user: User, notification_id: int) -> Notificati
     """Benachrichtigung laden und sicherstellen, dass sie zum User gehört."""
     n = session.get(Notification, notification_id)
     if not n or n.user_id != user.id:
-        raise HTTPException(404, "Benachrichtigung nicht gefunden.")
+        raise HTTPException(404, tr("Notification not found."))
     return n
 
 

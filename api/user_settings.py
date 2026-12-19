@@ -25,6 +25,7 @@ from services.auth_service import (
     verify_password,
 )
 from services.settings_resolver import get_effective_llm_config
+from services.i18n import tr
 from services.timeutil import utc_iso
 
 logger = logging.getLogger(__name__)
@@ -80,7 +81,7 @@ async def update_settings(
     if data.new_name:
         stripped = data.new_name.strip()
         if not stripped:
-            raise HTTPException(400, "Name darf nicht leer sein.")
+            raise HTTPException(400, tr("Name must not be empty."))
         if stripped != user.name:
             user.name = stripped
             name_changed = True
@@ -90,21 +91,20 @@ async def update_settings(
         if not data.current_password:
             raise HTTPException(
                 400,
-                "Aktuelles Password ist erforderlich, um das Password zu ändern.",
+                tr("The current password is required to change the password."),
             )
 
         # LDAP-User haben keinen DB-Password-Hash
         if not user.password_hash:
             raise HTTPException(
                 400,
-                "Dein Account verwendet LDAP-Authentifizierung. "
-                "Passwortänderungen sind hier nicht möglich.",
+                tr("Your account uses LDAP authentication. Password changes are not possible here."),
             )
 
         if not verify_password(data.current_password, user.password_hash):
             raise HTTPException(
                 400,
-                "Das aktuelle Password ist falsch.",
+                tr("The current password is wrong."),
             )
 
         if data.new_password != data.current_password:
@@ -112,7 +112,7 @@ async def update_settings(
             password_changed = True
 
     if not name_changed and not password_changed:
-        return {"message": "Keine Änderungen vorgenommen."}
+        return {"message": tr("No changes made.")}
 
     session.add(user)
     session.commit()
@@ -120,9 +120,9 @@ async def update_settings(
 
     messages = []
     if name_changed:
-        messages.append("Name wurde aktualisiert.")
+        messages.append(tr("Name has been updated."))
     if password_changed:
-        messages.append("Password wurde geändert.")
+        messages.append(tr("Password has been changed."))
 
     display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
     return {
@@ -143,7 +143,7 @@ async def update_profile(
     session.add(user)
     session.commit()
     session.refresh(user)
-    return {"message": "Steckbrief wurde gespeichert."}
+    return {"message": tr("Profile has been saved.")}
 
 
 def _user_dict(user: User, display_role: str) -> dict:
@@ -176,7 +176,7 @@ async def upload_avatar(
     session.refresh(user)
 
     display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
-    return {"message": "Profilbild wurde aktualisiert.", "user": _user_dict(user, display_role)}
+    return {"message": tr("Profile picture has been updated."), "user": _user_dict(user, display_role)}
 
 
 class AvatarEditRequest(BaseModel):
@@ -205,13 +205,13 @@ async def edit_avatar(
         else data.instruction.strip()
     )
     if not prompt:
-        raise HTTPException(400, "Bitte eine Bearbeitungsanweisung eingeben.")
+        raise HTTPException(400, tr("Please enter an editing instruction."))
 
     # Ausgangsbild: eigenes Profilbild, sonst das Standard-Profilbild
     if user.avatar:
         path = media_service.resolve_avatar_path(user.avatar.rsplit("/", 1)[-1])
         if path is None:
-            raise HTTPException(404, "Profilbild-Datei nicht gefunden.")
+            raise HTTPException(404, tr("Profile picture file not found."))
         base_bytes = path.read_bytes()
         base_mime = media_service.ALLOWED_MEDIA.get(Path(user.avatar).suffix, "image/png")
     else:
@@ -230,7 +230,7 @@ async def edit_avatar(
         config=llm_cfg,
     )
     if not result.get("success"):
-        raise HTTPException(502, f"Image-Fehler: {result.get('error', 'Unbekannter Fehler')}")
+        raise HTTPException(502, tr("Image error: {error}", error=result.get('error') or tr("Unknown error")))
     png_bytes = result["data"]["png_bytes"]
 
     rel_path, _ = media_service.save_avatar("avatar.png", png_bytes)
@@ -244,7 +244,7 @@ async def edit_avatar(
     session.refresh(user)
 
     display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
-    return {"message": "Profilbild wurde bearbeitet.", "user": _user_dict(user, display_role)}
+    return {"message": tr("Profile picture has been edited."), "user": _user_dict(user, display_role)}
 
 
 @router.delete("/avatar")
@@ -254,7 +254,7 @@ async def delete_avatar(
 ):
     """Profilbild entfernen (bleibt im Verlauf — per History wiederherstellbar)."""
     if not user.avatar:
-        return {"message": "Kein Profilbild vorhanden.", "user": _user_dict(user, "Admin" if user.role == GlobalUserRole.ADMIN else "User")}
+        return {"message": tr("No profile picture available."), "user": _user_dict(user, "Admin" if user.role == GlobalUserRole.ADMIN else "User")}
 
     # Datei bleibt auf der Platte — sie gehört jetzt zum Verlauf
     media_service.record_avatar_version(session, user.id, user.avatar)
@@ -264,7 +264,7 @@ async def delete_avatar(
     session.refresh(user)
 
     display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
-    return {"message": "Profilbild wurde entfernt.", "user": _user_dict(user, display_role)}
+    return {"message": tr("Profile picture has been removed."), "user": _user_dict(user, display_role)}
 
 
 @router.get("/avatar/history")
@@ -297,12 +297,12 @@ async def restore_avatar_history(
     """History-Eintrag wieder als Profilbild setzen (aktuelles Bild wandert in den Verlauf)."""
     entry = session.get(AvatarHistoryEntry, entry_id)
     if not entry or entry.user_id != user.id:
-        raise HTTPException(404, "Verlaufseintrag nicht gefunden.")
+        raise HTTPException(404, tr("History entry not found."))
     path = media_service.resolve_avatar_path(entry.file_path.rsplit("/", 1)[-1])
     if path is None:
         session.delete(entry)
         session.commit()
-        raise HTTPException(410, "Die Bilddatei fehlt — der Eintrag wurde entfernt.")
+        raise HTTPException(410, tr("The image file is missing — the entry has been removed."))
     # aktuelles Bild bleibt auf der Platte — es gehört jetzt zum Verlauf
     if user.avatar and user.avatar != entry.file_path:
         media_service.record_avatar_version(session, user.id, user.avatar)
@@ -313,7 +313,7 @@ async def restore_avatar_history(
     session.refresh(user)
 
     display_role = "Admin" if user.role == GlobalUserRole.ADMIN else "User"
-    return {"message": "Profilbild wurde wiederhergestellt.", "user": _user_dict(user, display_role)}
+    return {"message": tr("Profile picture has been restored."), "user": _user_dict(user, display_role)}
 
 
 @router.delete("/avatar/history/{entry_id}")
@@ -325,12 +325,12 @@ async def delete_avatar_history_entry(
     """Einen Verlaufseintrag endgültig entfernen (Zeile + Datei)."""
     entry = session.get(AvatarHistoryEntry, entry_id)
     if not entry or entry.user_id != user.id:
-        raise HTTPException(404, "Verlaufseintrag nicht gefunden.")
+        raise HTTPException(404, tr("History entry not found."))
     rel = entry.file_path
     session.delete(entry)
     session.commit()
     media_service.delete_avatar_file(rel)
-    return {"message": "Verlaufseintrag wurde entfernt."}
+    return {"message": tr("History entry has been removed.")}
 
 
 @router.delete("/account")
@@ -353,21 +353,18 @@ async def delete_account(
     if user.role == GlobalUserRole.ADMIN:
         raise HTTPException(
             403,
-            "Admin-Accounts können nicht selbst gelöscht werden. "
-            "Bitte lass deinen Account von einem anderen Admin entfernen.",
+            tr("Admin accounts cannot delete themselves. Please have another admin remove your account."),
         )
 
     if data.username.strip() != user.username:
         raise HTTPException(
             400,
-            "Der eingegebene Username stimmt nicht mit deinem Account überein.",
+            tr("The username you entered does not match your account."),
         )
 
     username = user_service.soft_delete_user(session, user)
     logger.info("[Account] User '%s' hat seinen Account selbst gelöscht.", username)
     return {
-        "message": (
-            "Dein Account wurde anonymisiert und deine persönlichen Daten gelöscht. "
-            "Von dir erstellte Kurse und Kurs-Inhalte bleiben erhalten."
-        )
+        "message": tr("Your account has been anonymized and your personal data deleted. "
+                      "Courses and course content you created are kept.")
     }

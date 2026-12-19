@@ -33,11 +33,16 @@ from services import slide_index_service, slide_invite_service, trash_service
 from services import version_service
 from services.media_service import sync_media_usages
 from services.slides_service import SlideError, parse_slides, slide_count, strip_slide_notes
+from services.i18n import N_, tr
 from services.timeutil import utc_iso
 
 router = APIRouter(prefix="/api", tags=["Skript & Slides"])
 
-LABELS = {MaterialType.SCRIPT: "Skript", MaterialType.SLIDES: "Slides"}
+MSG_CREATED = {MaterialType.SCRIPT: N_("Lecture notes '{title}' created."),
+               MaterialType.SLIDES: N_("Slides '{title}' created.")}
+MSG_UPDATED = {MaterialType.SCRIPT: N_("Lecture notes updated."), MaterialType.SLIDES: N_("Slides updated.")}
+MSG_TRASHED = {MaterialType.SCRIPT: N_("Lecture notes '{title}' moved to trash."),
+               MaterialType.SLIDES: N_("Slides '{title}' moved to trash.")}
 
 
 def _get_membership(session: Session, user: User, course_id: int) -> Optional[UserCourse]:
@@ -55,7 +60,7 @@ def _check_member(user: User, session: Session, course_id: int) -> None:
     if user.role == GlobalUserRole.ADMIN:
         return
     if not _get_membership(session, user, course_id):
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+        raise HTTPException(403, tr("You are not a member of this course."))
 
 
 def _is_tutor(user: User, session: Session, course_id: int) -> bool:
@@ -68,7 +73,7 @@ def _is_tutor(user: User, session: Session, course_id: int) -> bool:
 def _get_material(session: Session, course_id: int, material_id: int) -> CourseMaterial:
     material = session.get(CourseMaterial, material_id)
     if not material or material.course_id != course_id:
-        raise HTTPException(404, "Material nicht gefunden.")
+        raise HTTPException(404, tr("Material not found."))
     return material
 
 
@@ -130,7 +135,7 @@ async def get_material(
         enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
         is_tutor = _is_tutor(user, session, course_id)
         if not material.is_visible and not is_tutor:
-            raise HTTPException(404, "Material nicht gefunden.")
+            raise HTTPException(404, tr("Material not found."))
 
     d = _material_to_dict(material, include_content=True)
     if material.material_type == MaterialType.SLIDES and not is_tutor:
@@ -163,11 +168,11 @@ async def create_material(
     try:
         mtype = MaterialType(body.get("material_type"))
     except ValueError:
-        raise HTTPException(400, "material_type muss 'script' oder 'slides' sein.")
+        raise HTTPException(400, tr("material_type must be 'script' or 'slides'."))
 
     title = (body.get("title") or "").strip()
     if not title:
-        raise HTTPException(400, "Titel darf nicht leer sein.")
+        raise HTTPException(400, tr("Title must not be empty."))
 
     content = body.get("content") or ""
     if mtype == MaterialType.SLIDES:
@@ -183,7 +188,7 @@ async def create_material(
             .where(CourseMaterial.material_type == mtype)
         ).first()
         if existing:
-            raise HTTPException(409, f"Es existiert bereits ein {LABELS[mtype]} für diesen Kurs.")
+            raise HTTPException(409, tr("Lecture notes already exist for this course."))
         display_order = 0
     else:
         # Slide-Decks: an die nächste freie Position anhängen
@@ -210,7 +215,7 @@ async def create_material(
     if mtype == MaterialType.SLIDES:
         version_service.mark_created(session, user, "slide_deck", material.id)
 
-    return {"message": f"{LABELS[mtype]} '{material.title}' erstellt.", "material": _material_to_dict(material)}
+    return {"message": tr(MSG_CREATED[mtype], title=material.title), "material": _material_to_dict(material)}
 
 
 @router.put("/courses/{course_id}/materials/{material_id}")
@@ -228,7 +233,7 @@ async def update_material(
     if "title" in body:
         title = (body.get("title") or "").strip()
         if not title:
-            raise HTTPException(400, "Titel darf nicht leer sein.")
+            raise HTTPException(400, tr("Title must not be empty."))
         material.title = title
     if "content" in body:
         content = body.get("content") or ""
@@ -251,7 +256,7 @@ async def update_material(
     session.refresh(material)
     sync_media_usages(session, course_id)
 
-    return {"message": f"{LABELS[material.material_type]} aktualisiert.", "material": _material_to_dict(material)}
+    return {"message": tr(MSG_UPDATED[material.material_type]), "material": _material_to_dict(material)}
 
 
 @router.delete("/courses/{course_id}/materials/{material_id}")
@@ -268,13 +273,13 @@ async def delete_material(
     Löschung nur via CLI-Purge.
     """
     material = _get_material(session, course_id, material_id)
-    label = LABELS[material.material_type]
+    msg = MSG_TRASHED[material.material_type]
     title = material.title
 
     trash_service.soft_delete(session, material)
     sync_media_usages(session, course_id)
 
-    return {"message": f"{label} '{title}' in den Papierkorb gelegt."}
+    return {"message": tr(msg, title=title)}
 
 
 @router.patch("/courses/{course_id}/materials/reorder")
@@ -288,7 +293,7 @@ async def reorder_materials(
     body = await request.json()
     material_ids = body.get("material_ids")
     if not isinstance(material_ids, list) or not material_ids:
-        raise HTTPException(400, "material_ids muss eine nicht-leere Liste sein.")
+        raise HTTPException(400, tr("material_ids must be a non-empty list."))
 
     decks = session.exec(
         select(CourseMaterial)
@@ -300,9 +305,9 @@ async def reorder_materials(
     for idx, mid in enumerate(material_ids):
         m = by_id.get(mid)
         if not m:
-            raise HTTPException(404, f"Slide-Deck {mid} nicht gefunden.")
+            raise HTTPException(404, tr("Slide deck {id} not found.", id=mid))
         m.display_order = idx
         session.add(m)
     session.commit()
 
-    return {"message": "Deck-Reihenfolge aktualisiert."}
+    return {"message": tr("Deck order updated.")}

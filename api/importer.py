@@ -51,6 +51,7 @@ from config import IMPORT_DIR, IMPORT_MAX_ZIP_BYTES, IMPORT_MIN_FREE_DISK_FACTOR
 from database.base import get_session
 from database.models import CourseImport
 from services import import_service
+from services.i18n import tr
 from api.course_members import require_prof_or_admin
 
 logger = logging.getLogger(__name__)
@@ -116,7 +117,7 @@ def _get_import(session: Session, course_id: int) -> Optional[CourseImport]:
 def _require_import(session: Session, course_id: int) -> CourseImport:
     imp = _get_import(session, course_id)
     if not imp:
-        raise HTTPException(404, "Kein Import für diesen Kurs vorhanden.")
+        raise HTTPException(404, tr("No import exists for this course."))
     assert imp.id is not None
     return imp
 
@@ -161,10 +162,10 @@ async def start_import(
     total = int(request.headers.get("content-length") or 0)
     if total > IMPORT_MAX_ZIP_BYTES:
         raise HTTPException(
-            413, f"Zip-Datei zu groß (max. {IMPORT_MAX_ZIP_BYTES // (1024 * 1024)} MB)."
+            413, tr("Zip file too large (max. {mb} MB).", mb=IMPORT_MAX_ZIP_BYTES // (1024 * 1024))
         )
     if total > 0 and shutil.disk_usage(IMPORT_DIR).free < total * IMPORT_MIN_FREE_DISK_FACTOR:
-        raise HTTPException(507, "Nicht genügend freier Festplattenspeicher für den Import.")
+        raise HTTPException(507, tr("Not enough free disk space for the import."))
 
     is_merge = existing is not None
     if is_merge:
@@ -174,7 +175,7 @@ async def start_import(
         ]
         if active:
             raise HTTPException(
-                409, "Es läuft gerade ein Import-Job – bitte zuerst pausieren oder abbrechen."
+                409, tr("An import job is currently running – please pause or cancel it first.")
             )
         staging = import_service.staging_dir(course_id, existing.job_id)
         staging.mkdir(parents=True, exist_ok=True)
@@ -195,9 +196,9 @@ async def start_import(
                 f.write(chunk)
                 written += len(chunk)
                 if written > IMPORT_MAX_ZIP_BYTES:
-                    raise HTTPException(413, "Zip-Datei ist größer als das erlaubte Limit.")
+                    raise HTTPException(413, tr("Zip file exceeds the allowed limit."))
         if not zipfile.is_zipfile(zip_path):
-            raise HTTPException(400, "Die hochgeladene Datei ist kein gültiges Zip-Archiv.")
+            raise HTTPException(400, tr("The uploaded file is not a valid zip archive."))
     except HTTPException:
         # Bei Merge nur die neue Zip löschen — die bestehende Staging bleibt erhalten!
         zip_path.unlink(missing_ok=True)
@@ -208,7 +209,7 @@ async def start_import(
         zip_path.unlink(missing_ok=True)
         if not is_merge:
             shutil.rmtree(staging, ignore_errors=True)
-        raise HTTPException(500, "Upload konnte nicht gespeichert werden.")
+        raise HTTPException(500, tr("Upload could not be saved."))
 
     if is_merge:
         imp = existing
@@ -222,7 +223,7 @@ async def start_import(
             "uploads": uploads,
             "errors": [
                 e for e in (report.get("errors") or [])
-                if not import_service.report_entry_msg(e).startswith("Zip-Extraktion fehlgeschlagen")
+                if not import_service.report_entry_is(e, import_service.ZIP_EXTRACTION_FAILED)
             ],
         }
         imp.report = report
@@ -234,8 +235,7 @@ async def start_import(
         import_service.spawn_job(import_service.run_filemap_job(course_id, imp.id))
         return {
             "message": (
-                f"Weitere Zip-Datei hinzugefügt ({zip_name}) – "
-                "die Dateianalyse wird fortgesetzt."
+                tr("Additional zip file added ({name}) – the file analysis continues.", name=zip_name)
             ),
             "import_id": imp.id,
         }
@@ -250,7 +250,7 @@ async def start_import(
     assert imp.id is not None
 
     import_service.spawn_job(import_service.run_filemap_job(course_id, imp.id))
-    return {"message": "Import gestartet.", "import_id": imp.id}
+    return {"message": tr("Import started."), "import_id": imp.id}
 
 
 @router.post("/courses/{course_id}/import/files", status_code=202)
@@ -269,17 +269,17 @@ async def start_import_files(
     """
     user, course_id, _ = auth
     if not files or not any((f.filename or "").strip() for f in files):
-        raise HTTPException(400, "Keine Datei ausgewählt.")
+        raise HTTPException(400, tr("No file selected."))
     existing = _get_import(session, course_id)
 
     # Größen-/Platz-Checks vor dem Speichern (Content-Length = ganzer Multipart-Body)
     total = int(request.headers.get("content-length") or 0)
     if total > IMPORT_MAX_ZIP_BYTES:
         raise HTTPException(
-            413, f"Upload zu groß (max. {IMPORT_MAX_ZIP_BYTES // (1024 * 1024)} MB)."
+            413, tr("Upload too large (max. {mb} MB).", mb=IMPORT_MAX_ZIP_BYTES // (1024 * 1024))
         )
     if total > 0 and shutil.disk_usage(IMPORT_DIR).free < total * IMPORT_MIN_FREE_DISK_FACTOR:
-        raise HTTPException(507, "Nicht genügend freier Festplattenspeicher für den Import.")
+        raise HTTPException(507, tr("Not enough free disk space for the import."))
 
     if existing is not None:
         active = [
@@ -288,7 +288,7 @@ async def start_import_files(
         ]
         if active:
             raise HTTPException(
-                409, "Es läuft gerade ein Import-Job – bitte zuerst pausieren oder abbrechen."
+                409, tr("An import job is currently running – please pause or cancel it first.")
             )
         staging = import_service.staging_dir(course_id, existing.job_id)
         job_id = existing.job_id
@@ -314,10 +314,10 @@ async def start_import_files(
         logger.error("Import-Datei-Upload fehlgeschlagen: %s", exc)
         if not is_merge:
             shutil.rmtree(staging, ignore_errors=True)
-        raise HTTPException(500, "Upload konnte nicht gespeichert werden.")
+        raise HTTPException(500, tr("Upload could not be saved."))
 
     names = [Path(f.filename or "").name for f in files]
-    display = names[0] if len(names) == 1 else f"{len(names)} Dateien"
+    display = names[0] if len(names) == 1 else tr("{n} files", n=len(names))
 
     if is_merge:
         imp = existing
@@ -332,7 +332,7 @@ async def start_import_files(
             "uploads": uploads,
             "errors": [
                 e for e in (report.get("errors") or [])
-                if not import_service.report_entry_msg(e).startswith("Zip-Extraktion fehlgeschlagen")
+                if not import_service.report_entry_is(e, import_service.ZIP_EXTRACTION_FAILED)
             ],
         }
         imp.report = report
@@ -346,8 +346,7 @@ async def start_import_files(
         import_service.spawn_job(import_service.run_filemap_job(course_id, imp.id))
         return {
             "message": (
-                f"Weitere Datei(n) hinzugefügt ({display}) – "
-                "die Dateianalyse wird fortgesetzt."
+                tr("Additional file(s) added ({name}) – the file analysis continues.", name=display)
             ),
             "import_id": imp.id,
         }
@@ -364,7 +363,7 @@ async def start_import_files(
         import_service.append_report(imp.id, warnings=warnings)
 
     import_service.spawn_job(import_service.run_filemap_job(course_id, imp.id))
-    return {"message": "Import gestartet.", "import_id": imp.id}
+    return {"message": tr("Import started."), "import_id": imp.id}
 
 
 @router.get("/courses/{course_id}/import")
@@ -403,16 +402,16 @@ async def start_media(
     imp = _require_import(session, course_id)
 
     if imp.filemap_status != "done":
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "media") in ("running", "paused"):
-        raise HTTPException(409, "Der Medien-Import läuft bereits.")
+        raise HTTPException(409, tr("The media import is already running."))
 
     if body.skip:
         import_service.set_stage_status(imp.id, "media", "skipped")
-        return {"message": "Medien-Import übersprungen."}
+        return {"message": tr("Media import skipped.")}
 
     if not body.paths:
-        raise HTTPException(400, "Keine Medien ausgewählt.")
+        raise HTTPException(400, tr("No media selected."))
 
     by_path = {m["path"]: m for m in (imp.manifest or [])}
     for p in body.paths:
@@ -420,14 +419,14 @@ async def start_media(
         # Extension-Fallback: altes Manifest kennt svg/eps noch nicht als Typ
         if not m or (m.get("type") not in ("image", "figure_pdf", "svg", "eps", "scan_figure")
                      and not p.lower().endswith((".svg", ".eps"))):
-            raise HTTPException(400, f"Ungültiger Medien-Pfad: {p}")
+            raise HTTPException(400, tr("Invalid media path: {path}", path=p))
 
     paths = list(dict.fromkeys(body.paths))  # dedup, Reihenfolge erhalten
     # Auswahl persistieren → Resume ohne Parameter liest sie aus report.
     # Alte Fehler-Warnings aus vorherigen (misslungenen) Läufe bereinigen.
     report = dict(imp.report or {})
     report["warnings"] = [w for w in (report.get("warnings") or [])
-                          if not import_service.report_entry_msg(w).startswith("Medium nicht importiert")]
+                          if not import_service.report_entry_is(w, import_service.MEDIA_NOT_IMPORTED)]
     imp.report = {**report, "media_options": {"paths": paths}}
     imp.updated_at = datetime.now()
     session.add(imp)
@@ -435,7 +434,7 @@ async def start_media(
 
     import_service.set_stage_status(imp.id, "media", "running")
     import_service.spawn_job(import_service.run_media_job(course_id, imp.id, paths))
-    return {"message": f"{len(paths)} Medien werden importiert."}
+    return {"message": tr("Importing {n} media items.", n=len(paths))}
 
 
 @router.post("/courses/{course_id}/import/media/triage")
@@ -452,16 +451,16 @@ async def edit_media_triage(
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
     if imp.filemap_status not in ("done", "error"):
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "media") in ("running", "paused"):
-        raise HTTPException(409, "Der Medien-Import läuft gerade — bitte warten.")
+        raise HTTPException(409, tr("The media import is currently running — please wait."))
 
     if body.recommendation is not None and body.recommendation not in ("import", "applet", "ignore"):
-        raise HTTPException(400, "Ungültige Empfehlung („import“, „applet“ oder „ignore“ erwartet).")
+        raise HTTPException(400, tr("Invalid recommendation („import“, „applet“ or „ignore“ expected)."))
 
     me = next((m for m in (imp.manifest or []) if m.get("path") == body.path), None)
     if not me or me.get("type") not in ("image", "figure_pdf", "svg", "eps", "scan_figure"):
-        raise HTTPException(404, f"Medien-Pfad nicht im Manifest: {body.path}")
+        raise HTTPException(404, tr("Media path not in the manifest: {path}", path=body.path))
 
     # Hash-Gruppe: alle Einträge mit gleichem Content-Hash (sonst nur der Pfad)
     h = str(me.get("hash") or "")
@@ -479,7 +478,7 @@ async def edit_media_triage(
         patch["recommendation"] = body.recommendation
         patch["status"] = "done"
     if not patch:
-        raise HTTPException(400, "Keine Felder zum Ändern übergeben.")
+        raise HTTPException(400, tr("No fields to change provided."))
 
     import_service.edit_media_triage(imp.id, group, patch)
     return {"updated": len(group)}
@@ -496,14 +495,14 @@ async def reset_media_triage(
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
     if imp.filemap_status not in ("done", "error", "interrupted"):
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "filemap") in ("running", "paused"):
-        raise HTTPException(409, "Die Dateianalyse läuft gerade — bitte warten.")
+        raise HTTPException(409, tr("The file analysis is currently running — please wait."))
     if _status(imp, "media") in ("running", "paused"):
-        raise HTTPException(409, "Der Medien-Import läuft gerade — bitte warten.")
+        raise HTTPException(409, tr("The media import is currently running — please wait."))
     for stage in import_service.IMPORT_STAGES:
         if stage != "filemap" and _status(imp, stage) in ("running", "paused"):
-            raise HTTPException(409, f"Stufe „{stage}“ läuft noch — bitte warten oder pausieren.")
+            raise HTTPException(409, tr("Stage „{stage}“ is still running — please wait or pause it.", stage=stage))
 
     # NICHT imp hier committen: reset_media_triage läuft in eigener Session —
     # ein Commit der in-session (stale) Instanz würde den Reset überschreiben.
@@ -511,7 +510,7 @@ async def reset_media_triage(
     import_service.set_stage_status(imp.id, "filemap", "running")
     import_service.spawn_job(import_service.run_filemap_job(course_id, imp.id))
     return {"reset": n,
-            "message": f"Triage zurückgesetzt ({n} Medien) — die LLM-Triage läuft erneut."}
+            "message": tr("Triage reset ({n} media items) — the LLM triage runs again.", n=n)}
 
 
 # ─── Stufe 3: Quellen ──────────────────────────────────────────────
@@ -527,9 +526,9 @@ async def start_references(
     imp = _require_import(session, course_id)
 
     if imp.filemap_status != "done":
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "references") in ("running", "paused"):
-        raise HTTPException(409, "Der Quellen-Import läuft bereits.")
+        raise HTTPException(409, tr("The reference import is already running."))
     if not (imp.report or {}).get("references_detected"):
         refs = await asyncio.to_thread(import_service.detect_references, course_id, imp.id)
         if refs is not None:
@@ -542,22 +541,22 @@ async def start_references(
 
     if body.skip:
         import_service.set_stage_status(imp.id, "references", "skipped")
-        return {"message": "Quellen-Import übersprungen."}
+        return {"message": tr("Reference import skipped.")}
 
     if not body.keys:
-        raise HTTPException(400, "Keine Quellen ausgewählt.")
+        raise HTTPException(400, tr("No references selected."))
 
     refmap = imp.reference_map or {}
     for k in body.keys:
         if k not in refmap:
-            raise HTTPException(400, f"Unbekannte Quelle: {k}")
+            raise HTTPException(400, tr("Unknown reference: {key}", key=k))
 
     keys = list(dict.fromkeys(body.keys))  # dedup, Reihenfolge erhalten
     # Auswahl persistieren → Resume ohne Parameter liest sie aus report.
     # Alte Fehler-Warnings aus vorherigen (misslungenen) Läufen bereinigen.
     report = dict(imp.report or {})
     report["warnings"] = [w for w in (report.get("warnings") or [])
-                          if not import_service.report_entry_msg(w).startswith("Quelle nicht importiert")]
+                          if not import_service.report_entry_is(w, import_service.REFERENCE_NOT_IMPORTED)]
     imp.report = {**report, "references_options": {"keys": keys}}
     imp.updated_at = datetime.now()
     session.add(imp)
@@ -565,7 +564,7 @@ async def start_references(
 
     import_service.set_stage_status(imp.id, "references", "running")
     import_service.spawn_job(import_service.run_references_job(course_id, imp.id, keys))
-    return {"message": f"{len(keys)} Quellen werden importiert."}
+    return {"message": tr("Importing {n} references.", n=len(keys))}
 
 
 # ─── Stufe 3b: LLM-Quellen-Extraktion ───────────────────────────
@@ -580,13 +579,13 @@ async def start_ref_extract(
     imp = _require_import(session, course_id)
 
     if imp.filemap_status != "done":
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "ref_extract") in ("running", "paused"):
-        raise HTTPException(409, "Die Quellen-Extraktion läuft bereits.")
+        raise HTTPException(409, tr("The reference extraction is already running."))
 
     import_service.set_stage_status(imp.id, "ref_extract", "running")
     import_service.spawn_job(import_service.run_ref_extract_job(course_id, imp.id))
-    return {"message": "LLM-Quellen-Extraktion gestartet."}
+    return {"message": tr("LLM reference extraction started.")}
 
 
 # ─── Stufe 4: Kapitel-Plan ────────────────────────────────────────
@@ -601,17 +600,17 @@ async def start_planner(
     imp = _require_import(session, course_id)
 
     if imp.filemap_status != "done":
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "plan") in ("running", "paused"):
-        raise HTTPException(409, "Der Planer läuft bereits.")
+        raise HTTPException(409, tr("The planner is already running."))
     if not any(m.get("read_path") for m in (imp.manifest or [])):
         raise HTTPException(
-            400, "Keine Text-Dateien im Import – es kann kein Kapitel-Plan erstellt werden."
+            400, tr("No text files in the import – no chapter plan can be created.")
         )
 
     import_service.set_stage_status(imp.id, "plan", "running")
     import_service.spawn_job(import_service.run_planner_job(course_id, imp.id))
-    return {"message": "Planner gestartet."}
+    return {"message": tr("Planner started.")}
 
 
 @router.post("/courses/{course_id}/import/slides_plan")
@@ -624,17 +623,17 @@ async def start_slides_planner(
     imp = _require_import(session, course_id)
 
     if imp.filemap_status != "done":
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "slides_plan") in ("running", "paused"):
-        raise HTTPException(409, "Der Folien-Planer läuft bereits.")
+        raise HTTPException(409, tr("The slides planner is already running."))
     if not any(m.get("read_path") for m in (imp.manifest or [])):
         raise HTTPException(
-            400, "Keine Text-Dateien im Import – es kann kein Folien-Plan erstellt werden."
+            400, tr("No text files in the import – no slides plan can be created.")
         )
 
     import_service.set_stage_status(imp.id, "slides_plan", "running")
     import_service.spawn_job(import_service.run_slides_planner_job(course_id, imp.id))
-    return {"message": "Folien-Planner gestartet."}
+    return {"message": tr("Slides planner started.")}
 
 
 @router.put("/courses/{course_id}/import/plan")
@@ -652,11 +651,11 @@ async def save_plan(
     imp = _require_import(session, course_id)
 
     if body.chapters is None and body.decks is None and body.tasks is None:
-        raise HTTPException(400, "Nichts zu speichern (chapters, decks und/oder tasks angeben).")
+        raise HTTPException(400, tr("Nothing to save (specify chapters, decks and/or tasks)."))
     if _status(imp, "plan") in ("running", "paused"):
-        raise HTTPException(409, "Der Plan kann nicht geändert werden, während der Planer läuft.")
+        raise HTTPException(409, tr("The plan cannot be changed while the planner is running."))
 
-    message = ""
+    messages: list[str] = []
     if body.chapters is not None:
         normalized = import_service.normalize_plan(body.chapters)
         for i, ch in enumerate(normalized):
@@ -675,7 +674,7 @@ async def save_plan(
         imp.chapter_plan = normalized
         if normalized and _status(imp, "plan") in ("pending", "error"):
             imp.plan_status = "done"  # manuell erstellter Plan zählt als fertig
-        message = f"Plan gespeichert ({len(normalized)} Kapitel)."
+        messages.append(tr("Plan saved ({n} chapters).", n=len(normalized)))
     if body.decks is not None:
         decks = import_service.normalize_slides_plan(body.decks)
         for i, d in enumerate(decks):
@@ -688,7 +687,7 @@ async def save_plan(
                 if isinstance(raw.get("slides_error"), str):
                     d["slides_error"] = raw["slides_error"][:500]
         imp.slides_plan = decks
-        message += f" Folien-Plan: {len(decks)} Decks."
+        messages.append(tr("Slides plan: {n} decks.", n=len(decks)))
     if body.tasks is not None:
         tasks = import_service.normalize_tasks_plan(body.tasks)
         for i, t in enumerate(tasks):
@@ -703,11 +702,11 @@ async def save_plan(
         imp.tasks_plan = tasks
         if tasks and _status(imp, "tasks_plan") in ("pending", "error"):
             imp.tasks_plan_status = "done"  # manuell erstellter Plan zählt als fertig
-        message += f" Aufgaben-Plan: {len(tasks)} Aufgaben."
+        messages.append(tr("Task plan: {n} tasks.", n=len(tasks)))
     imp.updated_at = datetime.now()
     session.add(imp)
     session.commit()
-    return {"message": message}
+    return {"message": " ".join(messages)}
 
 
 # ─── Stufe 4: Skript ──────────────────────────────────────────────
@@ -723,20 +722,20 @@ async def start_script(
     imp = _require_import(session, course_id)
 
     if imp.filemap_status != "done":
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "script") in ("running", "paused"):
-        raise HTTPException(409, "Die Skript-Generierung läuft bereits.")
+        raise HTTPException(409, tr("The lecture notes generation is already running."))
 
     if body and body.skip:
         import_service.set_stage_status(imp.id, "script", "skipped")
-        return {"message": "Skript-Generierung übersprungen."}
+        return {"message": tr("Lecture notes generation skipped.")}
 
     if not any(c.get("enabled") for c in (imp.chapter_plan or [])):
-        raise HTTPException(400, "Kein aktives Kapitel im Plan – bitte im Plan aktivieren.")
+        raise HTTPException(400, tr("No active chapter in the plan – please activate one in the plan."))
 
     import_service.set_stage_status(imp.id, "script", "running")
     import_service.spawn_job(import_service.run_script_job(course_id, imp.id))
-    return {"message": "Skript-Generierung gestartet."}
+    return {"message": tr("Lecture notes generation started.")}
 
 
 # ─── Stufe 5: Folien ──────────────────────────────────────────────
@@ -752,16 +751,16 @@ async def start_slides(
     imp = _require_import(session, course_id)
 
     if imp.filemap_status != "done":
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "slides") in ("running", "paused"):
-        raise HTTPException(409, "Die Folien-Generierung läuft bereits.")
+        raise HTTPException(409, tr("The slides generation is already running."))
 
     if body.skip:
         import_service.set_stage_status(imp.id, "slides", "skipped")
-        return {"message": "Folien-Generierung übersprungen."}
+        return {"message": tr("Slides generation skipped.")}
 
     if not any(d.get("enabled") for d in import_service.get_slides_plan(imp)):
-        raise HTTPException(400, "Kein aktives Deck im Folien-Plan – bitte im Folien-Plan aktivieren.")
+        raise HTTPException(400, tr("No active deck in the slides plan – please activate one in the slides plan."))
 
     imp.report = {**(imp.report or {}), "slides_options": {"delete_original": body.delete_original}}
     imp.updated_at = datetime.now()
@@ -770,7 +769,7 @@ async def start_slides(
 
     import_service.set_stage_status(imp.id, "slides", "running")
     import_service.spawn_job(import_service.run_slides_job(course_id, imp.id))
-    return {"message": "Folien-Generierung gestartet."}
+    return {"message": tr("Slides generation started.")}
 
 
 # ─── Stufe 6: Übungsaufgaben ────────────────────────────────────────
@@ -785,17 +784,17 @@ async def start_tasks_planner(
     imp = _require_import(session, course_id)
 
     if imp.filemap_status != "done":
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "tasks_plan") in ("running", "paused"):
-        raise HTTPException(409, "Der Aufgaben-Planner läuft bereits.")
+        raise HTTPException(409, tr("The task planner is already running."))
     if not any(m.get("read_path") for m in (imp.manifest or [])):
         raise HTTPException(
-            400, "Keine Text-Dateien im Import – es können keine Aufgaben-Vorschläge erstellt werden."
+            400, tr("No text files in the import – no task suggestions can be created.")
         )
 
     import_service.set_stage_status(imp.id, "tasks_plan", "running")
     import_service.spawn_job(import_service.run_tasks_planner_job(course_id, imp.id))
-    return {"message": "Aufgaben-Planner gestartet."}
+    return {"message": tr("Task planner started.")}
 
 
 @router.post("/courses/{course_id}/import/tasks")
@@ -809,20 +808,20 @@ async def start_tasks(
     imp = _require_import(session, course_id)
 
     if imp.filemap_status != "done":
-        raise HTTPException(400, "Die Dateianalyse muss zuerst abgeschlossen sein.")
+        raise HTTPException(400, tr("The file analysis must be completed first."))
     if _status(imp, "tasks") in ("running", "paused"):
-        raise HTTPException(409, "Der Aufgaben-Import läuft bereits.")
+        raise HTTPException(409, tr("The task import is already running."))
 
     if body and body.skip:
         import_service.set_stage_status(imp.id, "tasks", "skipped")
-        return {"message": "Aufgaben-Import übersprungen."}
+        return {"message": tr("Task import skipped.")}
 
     if not any(t.get("enabled") for t in (imp.tasks_plan or [])):
-        raise HTTPException(400, "Keine aktive Aufgabe im Plan – bitte im Aufgaben-Plan aktivieren.")
+        raise HTTPException(400, tr("No active task in the plan – please activate one in the task plan."))
 
     import_service.set_stage_status(imp.id, "tasks", "running")
     import_service.spawn_job(import_service.run_tasks_job(course_id, imp.id))
-    return {"message": "Aufgaben-Import gestartet."}
+    return {"message": tr("Task import started.")}
 
 
 # ─── Pause / Resume / Cancel ────────────────────────────────────────
@@ -830,7 +829,7 @@ async def start_tasks(
 def _control_stage(imp: CourseImport, stage: str) -> str:
     """Stufe validieren und als Key zurückgeben (Status wird vom Caller abgefragt)."""
     if stage not in import_service.IMPORT_STAGES:
-        raise HTTPException(400, f"Unbekannte Stufe: {stage}")
+        raise HTTPException(400, tr("Unknown stage: {stage}", stage=stage))
     return stage
 
 
@@ -845,10 +844,10 @@ async def pause_stage(
     imp = _require_import(session, course_id)
     stage = _control_stage(imp, body.stage)
     if _status(imp, stage) != "running":
-        raise HTTPException(400, "Stufe läuft nicht – kann nicht pausiert werden.")
+        raise HTTPException(400, tr("Stage is not running – cannot be paused."))
 
     import_service.set_stage_status(imp.id, stage, "paused")
-    return {"message": f"Stufe {stage} pausiert."}
+    return {"message": tr("Stage {stage} paused.", stage=stage)}
 
 
 @router.post("/courses/{course_id}/import/resume")
@@ -862,11 +861,11 @@ async def resume_stage(
     imp = _require_import(session, course_id)
     stage = _control_stage(imp, body.stage)
     if _status(imp, stage) not in ("paused", "interrupted"):
-        raise HTTPException(400, "Stufe ist nicht pausiert – kann nicht fortgesetzt werden.")
+        raise HTTPException(400, tr("Stage is not paused – cannot be resumed."))
 
     import_service.set_stage_status(imp.id, stage, "running")
     import_service.spawn_job(_STAGE_JOBS[stage](course_id, imp.id))
-    return {"message": f"Stufe {stage} wird fortgesetzt."}
+    return {"message": tr("Stage {stage} is being resumed.", stage=stage)}
 
 
 @router.post("/courses/{course_id}/import/cancel")
@@ -880,10 +879,10 @@ async def cancel_stage(
     imp = _require_import(session, course_id)
     stage = _control_stage(imp, body.stage)
     if _status(imp, stage) not in ("running", "paused"):
-        raise HTTPException(400, "Stufe läuft nicht – kann nicht abgebrochen werden.")
+        raise HTTPException(400, tr("Stage is not running – cannot be cancelled."))
 
     import_service.set_stage_status(imp.id, stage, "cancelled")
-    return {"message": f"Stufe {stage} abgebrochen."}
+    return {"message": tr("Stage {stage} cancelled.", stage=stage)}
 
 
 # ─── Preview + Löschen ────────────────────────────────────────────
@@ -900,7 +899,7 @@ async def preview_file(
 
     p = import_service.resolve_preview_path(course_id, imp.id, path)
     if p is None or not p.is_file():
-        raise HTTPException(404, "Datei nicht gefunden.")
+        raise HTTPException(404, tr("File not found."))
 
     ext = p.suffix.lower()
     if ext == ".pdf":
@@ -909,7 +908,7 @@ async def preview_file(
         # sanitized ausliefern — rohes SVG im Tab könnte Skripte ausführen
         sanitized = import_service.sanitize_svg(p.read_bytes())
         if "error" in sanitized:
-            raise HTTPException(415, f"SVG-Vorschau nicht möglich: {sanitized['error']}")
+            raise HTTPException(415, tr("SVG preview not possible: {error}", error=sanitized["error"]))
         return Response(content=sanitized["data"], media_type="image/svg+xml")
     if ext == ".md":
         # M3: transkribiertes PDF-Sidecar als lesbarer Text (Qualitätsprüfung)
@@ -937,16 +936,16 @@ async def delete_staged_files(
     ]
     if active:
         raise HTTPException(
-            409, "Es läuft gerade ein Job – bitte zuerst pausieren oder abbrechen."
+            409, tr("A job is currently running – please pause or cancel it first.")
         )
     if not body.paths:
-        raise HTTPException(400, "Keine Pfade angegeben.")
+        raise HTTPException(400, tr("No paths specified."))
 
     n = await asyncio.to_thread(
         import_service.remove_staged_files,
         course_id, imp.id, list(dict.fromkeys(body.paths)),
     )
-    return {"message": f"{n} Datei(en) entfernt.", "removed": n}
+    return {"message": tr("{n} file(s) removed.", n=n), "removed": n}
 
 
 @router.delete("/courses/{course_id}/import")
@@ -964,8 +963,8 @@ async def delete_import(
     ]
     if active:
         raise HTTPException(
-            409, "Es läuft gerade ein Job – bitte zuerst pausieren oder abbrechen."
+            409, tr("A job is currently running – please pause or cancel it first.")
         )
 
     import_service.delete_import(course_id, imp.id)
-    return {"message": "Import gelöscht."}
+    return {"message": tr("Import deleted.")}

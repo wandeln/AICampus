@@ -22,6 +22,7 @@ from database.models import (
     CalendarFeedToken, Course, CourseEvent, CourseRole, GlobalUserRole, User, UserCourse,
 )
 from services import notifications
+from services.i18n import tr
 from services.task_filter import multi_keyword_matches
 from services.timeutil import utc_iso
 
@@ -56,7 +57,7 @@ def parse_dt(value, tz_name: Optional[str] = None) -> datetime:
         try:
             dt = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
         except ValueError:
-            raise CalendarError(f"Ungültiges Datum/Uhrzeit: {value!r} (erwartet ISO, z. B. 2026-12-08T10:15).")
+            raise CalendarError(tr("Invalid date/time: {value} (expected ISO, e.g. 2026-12-08T10:15).", value=repr(value)))
     if dt.tzinfo is None:
         try:
             dt = dt.replace(tzinfo=ZoneInfo(tz_name) if tz_name else _tz())
@@ -71,7 +72,7 @@ def parse_date(value) -> date:
     try:
         return date.fromisoformat(str(value).strip()[:10])
     except ValueError:
-        raise CalendarError(f"Ungültiges Datum: {value!r} (erwartet YYYY-MM-DD).")
+        raise CalendarError(tr("Invalid date: {value} (expected YYYY-MM-DD).", value=repr(value)))
 
 
 # ─── Rollen / Sichtbarkeit ───────────────────────────────────────────
@@ -171,9 +172,9 @@ def list_events(session: Session, user: User, course_ids: Iterable[int],
     Kurse ohne Mitgliedschaft werden nur für Admins geliefert — oder mit
     preview=True (Kurs-Vorschau, Zugriff vom Aufrufer geprüft): dann alle Termine."""
     if end <= start:
-        raise CalendarError("Ende des Zeitraums muss nach dem Anfang liegen.")
+        raise CalendarError(tr("The end of the range must be after the start."))
     if (end - start).days > MAX_RANGE_DAYS:
-        raise CalendarError(f"Zeitraum zu groß (max. {MAX_RANGE_DAYS} Tage).")
+        raise CalendarError(tr("Range too large (max. {n} days).", n=MAX_RANGE_DAYS))
     mships = memberships(session, user)
     is_admin = user.role == GlobalUserRole.ADMIN
     ids = [cid for cid in set(course_ids) if cid in mships or is_admin or preview]
@@ -224,7 +225,7 @@ def apply(ev: CourseEvent, data: dict, tz_name: Optional[str] = None) -> None:
     if "title" in data:
         title = (data.get("title") or "").strip()
         if not title:
-            raise CalendarError("Titel darf nicht leer sein.")
+            raise CalendarError(tr("Title must not be empty."))
         ev.title = title[:200]
     for key, maxlen in (("location", 200), ("group_filter", 200), ("description", 5000)):
         if key in data:
@@ -232,7 +233,7 @@ def apply(ev: CourseEvent, data: dict, tz_name: Optional[str] = None) -> None:
     if "color" in data:
         c = _opt_str(data.get("color"), 20)
         if c and c not in COLORS:
-            raise CalendarError(f"Unbekannte Farbe {c!r} (erlaubt: {', '.join(COLORS)}).")
+            raise CalendarError(tr("Unknown color {color} (allowed: {allowed}).", color=repr(c), allowed=", ".join(COLORS)))
         ev.color = c
     if "repeat_until" in data:
         ru = data.get("repeat_until")
@@ -245,7 +246,7 @@ def apply(ev: CourseEvent, data: dict, tz_name: Optional[str] = None) -> None:
             sd = parse_date(data["start"]) if data.get("start") else (
                 _to_local(ev.start_at).date() if ev.start_at else None)
             if sd is None:
-                raise CalendarError("Startdatum fehlt.")
+                raise CalendarError(tr("Start date is missing."))
             if data.get("end"):
                 ed = parse_date(data["end"])
             elif "start" in data or not ev.end_at:
@@ -253,32 +254,32 @@ def apply(ev: CourseEvent, data: dict, tz_name: Optional[str] = None) -> None:
             else:
                 ed = _to_local(ev.end_at).date() - timedelta(days=1)
             if ed < sd:
-                raise CalendarError("Ende darf nicht vor dem Start liegen.")
+                raise CalendarError(tr("The end must not be before the start."))
             ev.start_at = _to_utc(datetime.combine(sd, datetime.min.time()))
             ev.end_at = _to_utc(datetime.combine(ed + timedelta(days=1), datetime.min.time()))
         else:
             if data.get("start"):
                 ev.start_at = parse_dt(data["start"], tz_name)
             if not ev.start_at:
-                raise CalendarError("Start fehlt.")
+                raise CalendarError(tr("Start is missing."))
             if data.get("end"):
                 ev.end_at = parse_dt(data["end"], tz_name)
             elif not ev.end_at or "start" in data:
                 ev.end_at = ev.end_at if ev.end_at and ev.end_at > ev.start_at else ev.start_at + timedelta(hours=1)
             if ev.end_at <= ev.start_at:
-                raise CalendarError("Ende muss nach dem Start liegen.")
+                raise CalendarError(tr("The end must be after the start."))
     if ev.repeat_until and ev.start_at and ev.repeat_until < _to_local(ev.start_at).date():
-        raise CalendarError("'Wöchentlich bis' liegt vor dem ersten Termin.")
+        raise CalendarError(tr("'Weekly until' is before the first event."))
     if ev.repeat_until and ev.start_at and ev.end_at and ev.end_at - ev.start_at > timedelta(days=7):
-        raise CalendarError("Wiederholte Termine dürfen höchstens 7 Tage dauern.")
+        raise CalendarError(tr("Recurring events may last at most 7 days."))
 
 
 def create(session: Session, user: User, course_id: int, data: dict,
            tz_name: Optional[str] = None) -> CourseEvent:
     if not (data.get("title") or "").strip():
-        raise CalendarError("Titel darf nicht leer sein.")
+        raise CalendarError(tr("Title must not be empty."))
     if not data.get("start"):
-        raise CalendarError("Start fehlt.")
+        raise CalendarError(tr("Start is missing."))
     ev = CourseEvent(course_id=course_id, title="", start_at=None, end_at=None,  # type: ignore[arg-type]
                      created_by=user.id)
     apply(ev, {k: data[k] for k in _FIELDS if k in data} | {"all_day": bool(data.get("all_day"))}, tz_name)
@@ -312,16 +313,16 @@ def _delete(session: Session, ev: CourseEvent, occurrence: int, scope: str) -> s
     Ohne Ausnahme-Tabelle: 'following' kürzt repeat_until, 'one' teilt die
     Serie in zwei Zeilen (vor / nach der Instanz). Liefert eine kurze Meldung."""
     if scope not in ("all", "following", "one"):
-        raise CalendarError("scope muss 'all', 'following' oder 'one' sein.")
+        raise CalendarError(tr("scope must be 'all', 'following' or 'one'."))
     if not ev.repeat_until or scope == "all" or (scope == "following" and occurrence <= 0):
         session.delete(ev)
         session.commit()
-        return "Termin gelöscht." if not ev.repeat_until else "Ganze Serie gelöscht."
+        return tr("Event deleted.") if not ev.repeat_until else tr("Entire series deleted.")
     ls, le = _to_local(ev.start_at), _to_local(ev.end_at)
     dur = le - ls
     k = max(0, int(occurrence))
     if (ls + timedelta(weeks=k)).date() > ev.repeat_until:
-        raise CalendarError(f"Termin-Instanz {k} existiert in dieser Serie nicht.")
+        raise CalendarError(tr("Event instance {k} does not exist in this series.", k=k))
 
     def _norm(e: CourseEvent) -> None:  # Serie mit nur einem Termin → Einzeltermin
         if e.repeat_until and e.repeat_until <= _to_local(e.start_at).date():
@@ -336,7 +337,7 @@ def _delete(session: Session, ev: CourseEvent, occurrence: int, scope: str) -> s
             _norm(ev)
             session.add(ev)
             session.commit()
-            return "Termin gelöscht (Serie läuft weiter)."
+            return tr("Event deleted (series continues).")
         rest = CourseEvent(**ev.model_dump(exclude={"id", "created_at", "updated_at"}))
         rest.start_at = _to_utc(ls + timedelta(weeks=k + 1))
         rest.end_at = _to_utc(ls + timedelta(weeks=k + 1) + dur)
@@ -345,13 +346,13 @@ def _delete(session: Session, ev: CourseEvent, occurrence: int, scope: str) -> s
     if last is None:  # 'one' auf einziger/letzter Instanz bei k=0
         session.delete(ev)
         session.commit()
-        return "Termin gelöscht."
+        return tr("Event deleted.")
     ev.repeat_until = last
     ev.updated_at = datetime.now()
     _norm(ev)
     session.add(ev)
     session.commit()
-    return "Termin gelöscht." if scope == "one" else "Dieser und alle folgenden Termine gelöscht."
+    return tr("Event deleted.") if scope == "one" else tr("This and all following events deleted.")
 
 
 # ─── ICS-Feed ────────────────────────────────────────────────────────

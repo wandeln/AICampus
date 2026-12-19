@@ -33,6 +33,7 @@ from services import slide_index_service as svc
 from services import slide_invite_service as invites
 from services import slide_live as live
 from services.auth_service import decode_access_token, get_current_user, get_optional_user
+from services.i18n import tr
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Slide-Notizen"])
@@ -46,14 +47,14 @@ def _access(session: Session, user: User, course_id: int, deck_id: int) -> tuple
     deck = session.get(CourseMaterial, deck_id)
     if (not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES
             or deck.deleted_at is not None):
-        raise HTTPException(404, "Slide-Deck nicht gefunden.")
+        raise HTTPException(404, tr("Slide deck not found."))
     enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau (wie Studi)
     m = session.exec(select(UserCourse).where(
         UserCourse.user_id == user.id, UserCourse.course_id == course_id)).first()
     is_admin = user.role == GlobalUserRole.ADMIN
     is_tutor = is_admin or (m is not None and m.role_in_course in (CourseRole.PROF, CourseRole.TUTOR))
     if not deck.is_visible and not is_tutor:
-        raise HTTPException(404, "Slide-Deck nicht gefunden.")
+        raise HTTPException(404, tr("Slide deck not found."))
     return deck, is_tutor
 
 
@@ -73,7 +74,7 @@ def get_annotations(course_id: int, deck_id: int, request: Request, session: Ses
                     user: Optional[User] = Depends(get_optional_user)):
     is_tutor, shared = _notes_access(request, session, user, course_id, deck_id)
     if not is_tutor and not shared:     # Studierende (PDF-Export): nur freigegebene Notizen
-        raise HTTPException(403, "Notizen sind nicht freigegeben.")
+        raise HTTPException(403, tr("Notes are not released."))
     return {"shared": shared, "rows": svc.load_all(session, session.get(CourseMaterial, deck_id))}
 
 
@@ -82,9 +83,9 @@ def get_annotations_slide(course_id: int, deck_id: int, uid: str, request: Reque
                           user: Optional[User] = Depends(get_optional_user)):
     is_tutor, shared = _notes_access(request, session, user, course_id, deck_id)
     if not is_tutor and not shared:
-        raise HTTPException(403, "Notizen sind nicht freigegeben.")
+        raise HTTPException(403, tr("Notes are not released."))
     if not svc.UID_RE.match(uid):
-        raise HTTPException(400, "Ungültige Folien-ID.")
+        raise HTTPException(400, tr("Invalid slide ID."))
     return {"rows": svc.load_slide(session, deck_id, uid)}
 
 
@@ -100,10 +101,10 @@ async def put_access(course_id: int, deck_id: int, body: dict, session: Session 
     """Zugriffsstufe des Decks: hidden (versteckt) | visible (sichtbar ohne Notizen) | notes (mit Notizen)."""
     deck, is_tutor = _access(session, user, course_id, deck_id)
     if not is_tutor:
-        raise HTTPException(403, "Nur für Tutoren.")
+        raise HTTPException(403, tr("Tutors only."))
     level = body.get("level")
     if level not in ("hidden", "visible", "notes"):
-        raise HTTPException(400, "Ungültige Stufe.")
+        raise HTTPException(400, tr("Invalid level."))
     deck.is_visible = level != "hidden"
     deck.updated_at = datetime.now(timezone.utc)
     session.add(deck)
@@ -141,7 +142,7 @@ def _invite_out(request: Request, session: Session, deck: CourseMaterial) -> dic
 def _tutor_deck(session: Session, user: User, course_id: int, deck_id: int) -> CourseMaterial:
     deck, is_tutor = _access(session, user, course_id, deck_id)
     if not is_tutor:
-        raise HTTPException(403, "Nur für Tutoren.")
+        raise HTTPException(403, tr("Tutors only."))
     return deck
 
 

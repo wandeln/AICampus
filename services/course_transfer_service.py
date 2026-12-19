@@ -73,7 +73,7 @@ SECTION_ORDER = ["course", "script", "slides", "tasks", "media", "references", "
 _MEDIA_REF_RE = re.compile(r"/media/(\d+)/([A-Za-z0-9._\-]+)")
 
 
-COURSE_INFO_TITLE = "Kurzinfo, Beschreibung & Teaser"
+COURSE_INFO_TITLE = i18n.N_("Short info, description & teaser")
 
 
 class TransferError(ValueError):
@@ -117,7 +117,7 @@ def _load_json_if(path: Path, warnings: Optional[list[str]]) -> Optional[Any]:
         return _load_json(path)
     except (OSError, json.JSONDecodeError) as e:
         if warnings is not None:
-            warnings.append(f"{path.name} ist beschädigt — Sektion übersprungen.")
+            warnings.append(i18n.tr("{file} is corrupted — section skipped.", file=path.name))
         return None
 
 
@@ -240,7 +240,7 @@ def export_preview(session: Session, course: Course) -> dict:
     """Alle aktiven Inhalte mit Default-Auswahl (Medien: nur verwendete)."""
     cid = course.id
     sections: dict[str, list[dict]] = {k: [] for k in SECTION_ORDER}
-    sections["course"].append({"id": cid, "title": COURSE_INFO_TITLE, "checked": True})
+    sections["course"].append({"id": cid, "title": i18n.tr(COURSE_INFO_TITLE), "checked": True})
 
     for s in session.exec(
         select(ScriptSection)
@@ -265,7 +265,7 @@ def export_preview(session: Session, course: Course) -> dict:
     ).first()
     if theme is not None:
         sections["slides"].append(
-            {"id": "__theme__", "title": "Foliendesign (Theme)", "checked": True}
+            {"id": "__theme__", "title": i18n.tr("Slide design (theme)"), "checked": True}
         )
 
     for t in session.exec(
@@ -312,7 +312,7 @@ def _files_preview(entries: list[dict]) -> list[dict]:
     roots = sorted(course_files_service.roots_of(entries), key=lambda e: e.get("sort_order") or 0)
     return [{
         "id": e["key"], "title": str(e.get("name") or "?"),
-        "type": "Ordner" if e.get("is_folder") else "Datei",
+        "type": i18n.tr("Folder") if e.get("is_folder") else i18n.tr("File"),
         "size": course_files_service.subtree_size(entries, e["key"]) if e.get("is_folder")
         else int(e.get("size") or 0),
         "checked": True,
@@ -510,23 +510,23 @@ def _extract_zip(zip_path: Path, extracted: Path) -> None:
     with zipfile.ZipFile(zip_path) as zf:
         infos = [i for i in zf.infolist() if not i.is_dir()]
         if len(infos) > IMPORT_MAX_ENTRIES:
-            raise TransferError(f"Zip enthält zu viele Dateien (max. {IMPORT_MAX_ENTRIES}).")
+            raise TransferError(i18n.tr("Zip contains too many files (max. {n}).", n=IMPORT_MAX_ENTRIES))
         base = extracted.resolve()
         for info in infos:
             name = info.filename
             if name.startswith(("/", "\\")) or ".." in name.replace("\\", "/").split("/"):
-                raise TransferError(f"Ungültiger Dateiname im Zip: {name}")
+                raise TransferError(i18n.tr("Invalid file name in zip: {name}", name=name))
             target = (extracted / name).resolve()
             if not target.is_relative_to(base):
-                raise TransferError(f"Ungültiger Dateiname im Zip (Pfad außerhalb): {name}")
+                raise TransferError(i18n.tr("Invalid file name in zip (path outside): {name}", name=name))
             mode = (info.external_attr >> 28) & 0o170000
             if mode in (0o120000, 0o140000, 0o010000):
-                raise TransferError(f"Symlink/Special-Datei im Zip: {name}")
+                raise TransferError(i18n.tr("Symlink/special file in zip: {name}", name=name))
             if info.file_size > IMPORT_MAX_SINGLE_FILE_BYTES:
-                raise TransferError(f"Datei zu groß im Zip: {name}")
+                raise TransferError(i18n.tr("File too large in zip: {name}", name=name))
             total += info.file_size
             if total > IMPORT_MAX_EXTRACTED_BYTES:
-                raise TransferError("Zip entpackt zu viel Daten (max. 1 GB).")
+                raise TransferError(i18n.tr("Zip extracts too much data (max. 1 GB)."))
             target.parent.mkdir(parents=True, exist_ok=True)
             with zf.open(info) as src, open(target, "wb") as dst:
                 shutil.copyfileobj(src, dst, 1024 * 1024)
@@ -536,10 +536,10 @@ def stage_zip_upload(course_id: int, zip_path: Path) -> dict:
     """Zip validieren + extrahieren → Staging. Returns {token, manifest, preview}."""
     if zip_path.stat().st_size > IMPORT_MAX_ZIP_BYTES:
         raise TransferError(
-            f"Zip zu groß (max. {IMPORT_MAX_ZIP_BYTES // (1024 * 1024)} MB)."
+            i18n.tr("Zip too large (max. {mb} MB).", mb=IMPORT_MAX_ZIP_BYTES // (1024 * 1024))
         )
     if not zipfile.is_zipfile(zip_path):
-        raise TransferError("Die Datei ist kein gültiges Zip-Archiv.")
+        raise TransferError(i18n.tr("The file is not a valid zip archive."))
 
     token = uuid.uuid4().hex
     _clean_course_staging(course_id)
@@ -554,25 +554,24 @@ def stage_zip_upload(course_id: int, zip_path: Path) -> dict:
     manifest_path = extracted / "manifest.json"
     if not manifest_path.is_file():
         raise TransferError(
-            "Ungültiges AICampus-Export-Format (manifest.json fehlt). "
-            "Nur Zips aus dem AICampus-Export können importiert werden."
+            i18n.tr("Invalid AICampus export format (manifest.json missing). Only zips from the AICampus export can be imported.")
         )
     try:
         manifest = _load_json(manifest_path)
     except json.JSONDecodeError:
-        raise TransferError("manifest.json ist kein gültiges JSON.")
+        raise TransferError(i18n.tr("manifest.json is not valid JSON."))
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
         raise TransferError(
-            f"Ungültiges Format (erwartet „{FORMAT}“, "
-            f"gefunden {manifest.get('format') if isinstance(manifest, dict) else '?'})."
+            i18n.tr("Invalid format (expected „{expected}“, found {found}).", expected=FORMAT,
+                    found=manifest.get("format") if isinstance(manifest, dict) else "?")
         )
     version = manifest.get("version")
     if not isinstance(version, int) or version < 1:
-        raise TransferError("manifest.json enthält keine gültige Version.")
+        raise TransferError(i18n.tr("manifest.json does not contain a valid version."))
 
     preview = _import_preview(extracted, manifest.get("source_course_id") if isinstance(manifest.get("source_course_id"), int) else None)
     if not any(preview["sections"].values()):
-        raise TransferError("Zip enthält keine importierbaren Inhalte.")
+        raise TransferError(i18n.tr("Zip contains no importable content."))
     return {
         "token": token,
         "manifest": {
@@ -596,7 +595,7 @@ def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
         course_raw = None
     if course_raw:
         sections["course"].append({
-            "id": 0, "title": COURSE_INFO_TITLE + " (überschreibt die des Zielkurses)",
+            "id": 0, "title": i18n.tr("Short info, description & teaser (overwrites those of the target course)"),
             "checked": True,
         })
 
@@ -604,7 +603,7 @@ def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
         if not isinstance(item, dict):
             continue
         sections["script"].append({
-            "id": i, "title": str(item.get("title") or f"Kapitel {i + 1}"),
+            "id": i, "title": str(item.get("title") or i18n.tr("Chapter {n}", n=i + 1)),
             "visible": bool(item.get("is_visible", True)), "checked": True,
         })
 
@@ -617,14 +616,14 @@ def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
         })
     if (extracted / "slides" / "theme.json").is_file():
         sections["slides"].append(
-            {"id": "__theme__", "title": "Foliendesign (Theme)", "checked": True}
+            {"id": "__theme__", "title": i18n.tr("Slide design (theme)"), "checked": True}
         )
 
     for i, item in enumerate(tasks_raw):
         if not isinstance(item, dict):
             continue
         sections["tasks"].append({
-            "id": i, "title": str(item.get("title") or f"Aufgabe {i + 1}"),
+            "id": i, "title": str(item.get("title") or i18n.tr("Task {n}", n=i + 1)),
             "type": str(item.get("task_type") or "?"), "checked": True,
         })
 
@@ -660,7 +659,7 @@ def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
             continue
         fname = str(item.get("file") or "")
         sections["media"].append({
-            "id": i, "title": str(item.get("title") or fname or f"Medium {i + 1}"),
+            "id": i, "title": str(item.get("title") or fname or i18n.tr("Media item {n}", n=i + 1)),
             "type": str(item.get("media_type") or "image"),
             "size": item.get("file_size"),
             "usage_count": item.get("usage_count") or 0,
@@ -674,7 +673,7 @@ def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
         if not isinstance(item, dict):
             continue
         sections["references"].append({
-            "id": i, "title": str(item.get("title") or item.get("key") or f"Quelle {i + 1}"),
+            "id": i, "title": str(item.get("title") or item.get("key") or i18n.tr("Reference {n}", n=i + 1)),
             "key": str(item.get("key") or ""), "checked": True,
         })
 
@@ -695,13 +694,14 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
     staging = staging_dir(course.id, token)
     extracted = staging / "extracted"
     if not extracted.is_dir():
-        raise TransferError("Import-Dateien nicht (mehr) verfügbar — bitte ZIP erneut hochladen.")
+        raise TransferError(i18n.tr("Import files no longer available — please upload the ZIP again."))
     manifest = _load_json_if(extracted / "manifest.json", None)
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
-        raise TransferError("Import-Dateien beschädigt — bitte ZIP erneut hochladen.")
+        raise TransferError(i18n.tr("Import files corrupted — please upload the ZIP again."))
 
     selected = _normalize_selection(selection)
     dst_id = course.id
+    course_lang = course.language
     src_course_id = manifest.get("source_course_id")
     report: dict[str, Any] = {
         "imported": {k: 0 for k in SECTION_ORDER},
@@ -724,9 +724,9 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
         entry = media_entries[idx]
         fname = str(entry.get("file") or "")
         src_file = extracted / "media" / "files" / fname if fname else None
-        title = str(entry.get("title") or fname or f"Medium {idx + 1}")
+        title = str(entry.get("title") or fname or i18n.tr("Media item {n}", lang=course_lang, n=idx + 1))
         if not (fname and src_file is not None and src_file.is_file()):
-            report["warnings"].append(f"Medium übersprungen (Datei fehlt im Zip): {title}")
+            report["warnings"].append(i18n.tr("Media item skipped (file missing in zip): {title}", title=title))
             continue
         data = src_file.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
@@ -761,7 +761,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
     report["media_reused"] = media_reused
     if media_reused:
         report["warnings"].append(
-            f"{media_reused} Medien mit identischem Inhalt bereits vorhanden — wiederverwendet."
+            i18n.tr("{n} media items with identical content already exist — reused.", n=media_reused)
         )
 
     def rw(text: Optional[str]) -> Optional[str]:
@@ -786,7 +786,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
             if teaser:
                 fields["teaser_media_id"] = teaser.id
         elif teaser_src:
-            report["warnings"].append("Teaser nicht übernommen — das Teaser-Medium wurde nicht mit importiert.")
+            report["warnings"].append(i18n.tr("Teaser not applied — the teaser media item was not imported."))
         update_course_settings(session, user, course, fields, "AICampus-Import")
         report["imported"]["course"] = 1
 
@@ -799,7 +799,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
             continue
         s = ScriptSection(
             course_id=dst_id,
-            title=str(item.get("title") or f"Kapitel {idx + 1}")[:300],
+            title=str(item.get("title") or i18n.tr("Chapter {n}", lang=course_lang, n=idx + 1))[:300],
             content=rw(str(item.get("content") or "")) or "",
             is_visible=bool(item.get("is_visible", True)),
             display_order=_max_display_order(session, ScriptSection, dst_id) + len(new_sections) + 1,
@@ -844,7 +844,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
         theme_path = extracted / "slides" / "theme.json"
         if existing_theme is not None:
             report["warnings"].append(
-                "Foliendesign (Theme) übersprungen — der Kurs hat bereits ein Design."
+                i18n.tr("Slide design (theme) skipped — the course already has a design.")
             )
         elif theme_path.is_file():
             theme_data = _load_json_if(theme_path, report["warnings"])
@@ -868,12 +868,13 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
         key = str(item.get("key") or "").strip()[:100]
         if not key:
             report["warnings"].append(
-                f"Quelle übersprungen (kein Key): {item.get('title') or f'Quelle {idx + 1}'}"
+                i18n.tr("Reference skipped (no key): {title}",
+                        title=item.get("title") or i18n.tr("Reference {n}", n=idx + 1))
             )
             continue
         if key in existing_keys:
             report["warnings"].append(
-                f"Quelle „{key}“ übersprungen — existiert bereits im Kurs."
+                i18n.tr("Reference „{key}“ skipped — already exists in the course.", key=key)
             )
             continue
         r = CourseReference(
@@ -914,8 +915,9 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
             ttype = TaskType(str(item.get("task_type") or ""))
         except ValueError:
             report["warnings"].append(
-                f"Aufgabe übersprungen (unbekannter Typ {item.get('task_type')!r}): "
-                f"{item.get('title') or f'Aufgabe {idx + 1}'}"
+                i18n.tr("Task skipped (unknown type {type}): {title}",
+                        type=repr(item.get("task_type")),
+                        title=item.get("title") or i18n.tr("Task {n}", n=idx + 1))
             )
             continue
 
@@ -925,7 +927,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
 
         task = Task(
             course_id=dst_id,
-            title=str(item.get("title") or f"Aufgabe {idx + 1}")[:300],
+            title=str(item.get("title") or i18n.tr("Task {n}", lang=course_lang, n=idx + 1))[:300],
             task_type=ttype,
             description=rw(str(item.get("description") or "")) or "",
             model_solution=rw(str(item["model_solution"])) if item.get("model_solution") else None,
@@ -979,7 +981,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
                 shutil.copytree(src_dir, dst_dir, dirs_exist_ok=True)
             else:
                 report["warnings"].append(
-                    f"Workspace-Dateien für „{task.title}“ fehlen im Zip."
+                    i18n.tr("Workspace files for „{title}“ are missing in the zip.", title=task.title)
                 )
             m = meta.get(orig_key) or {}
             for f in _as_list(m.get("files")):
@@ -1017,7 +1019,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
                 )
             elif task.upload_template or task.upload_solution_file:
                 report["warnings"].append(
-                    f"Upload-Dateien für „{task.title}“ fehlen im Zip."
+                    i18n.tr("Upload files for „{title}“ are missing in the zip.", title=task.title)
                 )
 
     # 5c. Initial-Versionen (nach Dateien: Task-Snapshot erfasst Workspace-Bau)
@@ -1033,8 +1035,8 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
                 if image_spec_service.resolve_spec(
                         session, dst_id, task.workspace_image) is None:
                     report["warnings"].append(
-                        f"Aufgabe „{task.title}“: Image-Spec „{task.workspace_image}“ "
-                        "existiert nicht im Zielkurs — Umgebung nachträglich wählen."
+                        i18n.tr("Task „{title}“: image spec „{image}“ does not exist in the target course — choose the environment afterwards.",
+                                title=task.title, image=task.workspace_image)
                     )
 
     # ── 5e. Zusatzmaterialien (Auswahl = Keys der Top-Level-Einträge) ──

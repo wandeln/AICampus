@@ -55,6 +55,7 @@ from __future__ import annotations
 import json
 import random
 from typing import Optional
+from services.i18n import tr
 
 # Option-Status im Grading-Ergebnis:
 #   tp: korrekt & gewählt        → grünes Feedback
@@ -75,13 +76,13 @@ class McValidationError(ValueError):
 def parse_mc_data(raw: Optional[str]) -> dict:
     """mc_data (JSON-String) zu dict; wirft McValidationError bei Invalid."""
     if not raw or not str(raw).strip():
-        raise McValidationError("Keine Multiple-Choice-Fragen hinterlegt.")
+        raise McValidationError(tr("No multiple-choice questions defined."))
     try:
         data = json.loads(raw)
     except (json.JSONDecodeError, TypeError) as e:
-        raise McValidationError(f"mc_data ist kein gültiges JSON ({e}).")
+        raise McValidationError(tr("mc_data is not valid JSON ({error}).", error=e))
     if not isinstance(data, dict):
-        raise McValidationError("mc_data muss ein JSON-Objekt sein.")
+        raise McValidationError(tr("mc_data must be a JSON object."))
     validate_mc_data(data)
     return data
 
@@ -90,20 +91,20 @@ def validate_mc_data(data: dict) -> None:
     """Strukturell validieren; wirft McValidationError mit Grund."""
     questions = data.get("questions")
     if not isinstance(questions, list) or not questions:
-        raise McValidationError("Mindestens eine Frage nötig.")
+        raise McValidationError(tr("At least one question required."))
 
     data.setdefault("penalty_enabled", False)
     if not isinstance(data["penalty_enabled"], bool):
-        raise McValidationError("penalty_enabled muss true/false sein.")
+        raise McValidationError(tr("penalty_enabled must be true/false."))
 
     data.setdefault("shuffle_options", True)
     if not isinstance(data["shuffle_options"], bool):
-        raise McValidationError("shuffle_options muss true/false sein.")
+        raise McValidationError(tr("shuffle_options must be true/false."))
 
     for qi, q in enumerate(questions):
-        label = f"Frage {qi + 1}"
+        label = tr("Question {n}", n=qi + 1)
         if not isinstance(q, dict):
-            raise McValidationError(f"{label}: ungültige Struktur.")
+            raise McValidationError(tr("{label}: invalid structure.", label=label))
 
         # Fragetext ist optional — Zwischenstände dürfen leer bleiben
         # (wie die Feedback-Felder nur stripped und gespeichert).
@@ -112,9 +113,9 @@ def validate_mc_data(data: dict) -> None:
         try:
             points = int(q.get("points", 0))
         except (TypeError, ValueError):
-            raise McValidationError(f"{label}: Punkte müssen eine ganze Zahl sein.")
+            raise McValidationError(tr("{label}: points must be an integer.", label=label))
         if points < 0:
-            raise McValidationError(f"{label}: Punkte dürfen nicht negativ sein.")
+            raise McValidationError(tr("{label}: points must not be negative.", label=label))
         q["points"] = points
 
         multi = bool(q.get("multi_select", False))
@@ -122,15 +123,15 @@ def validate_mc_data(data: dict) -> None:
 
         options = q.get("options")
         if not isinstance(options, list) or len(options) < 2:
-            raise McValidationError(f"{label}: Mindestens 2 Antwortoptionen nötig.")
+            raise McValidationError(tr("{label}: at least 2 answer options required.", label=label))
         if len(options) > 8:
-            raise McValidationError(f"{label}: Maximal 8 Antwortoptionen.")
+            raise McValidationError(tr("{label}: at most 8 answer options.", label=label))
 
         n_correct = 0
         for oi, opt in enumerate(options):
-            olabel = f"{label}, Option {oi + 1}"
+            olabel = tr("{label}, option {n}", label=label, n=oi + 1)
             if not isinstance(opt, dict):
-                raise McValidationError(f"{olabel}: ungültige Struktur.")
+                raise McValidationError(tr("{label}: invalid structure.", label=olabel))
             # Antworttext ist optional — Zwischenstände dürfen leer bleiben.
             opt["text"] = (opt.get("text") or "").strip()
             # Feedback ist optional — bei leerem Feld zeigt die Anzeige
@@ -145,15 +146,15 @@ def validate_mc_data(data: dict) -> None:
 
         if multi:
             if n_correct < 1:
-                raise McValidationError(f"{label}: Mind. eine richtige Antwort nötig.")
+                raise McValidationError(tr("{label}: at least one correct answer required.", label=label))
             if n_correct == len(options):
-                raise McValidationError(f"{label}: Mind. eine FALSCHE Antwort nötig.")
+                raise McValidationError(tr("{label}: at least one WRONG answer required.", label=label))
         else:
             if n_correct != 1:
-                raise McValidationError(
-                    f"{label}: Genau EINE richtige Antwort nötig "
-                    f"(sind {n_correct}) — oder „mehrere Antworten möglich“ aktivieren."
-                )
+                raise McValidationError(tr(
+                    "{label}: exactly ONE correct answer required ({n} given) "
+                    "— or enable “multiple answers possible”.",
+                    label=label, n=n_correct))
 
 
 def mc_total_points(data: dict) -> int:
@@ -261,10 +262,9 @@ def grade_mc(data: dict, answers: list) -> dict:
     penalty = data.get("penalty_enabled", False)
 
     if not isinstance(answers, list) or len(answers) != len(questions):
-        raise McValidationError(
-            f"Antwortanzahl passt nicht ({len(answers) if isinstance(answers, list) else 0} "
-            f"von {len(questions)} Fragen)."
-        )
+        raise McValidationError(tr(
+            "Number of answers does not match ({n} of {m} questions).",
+            n=len(answers) if isinstance(answers, list) else 0, m=len(questions)))
 
     total = 0
     total_max = 0
@@ -273,15 +273,15 @@ def grade_mc(data: dict, answers: list) -> dict:
     for qi, (q, sel) in enumerate(zip(questions, answers)):
         n_opts = len(q["options"])
         if not isinstance(sel, list) or not sel:
-            raise McValidationError(f"Frage {qi + 1}: Mindestens eine Antwort nötig.")
+            raise McValidationError(tr("Question {n}: at least one answer required.", n=qi + 1))
         try:
             sel_set = {int(i) for i in sel}
         except (TypeError, ValueError):
-            raise McValidationError(f"Frage {qi + 1}: Ungültige Antwort-Indizes.")
+            raise McValidationError(tr("Question {n}: invalid answer indices.", n=qi + 1))
         if any(i < 0 or i >= n_opts for i in sel_set):
-            raise McValidationError(f"Frage {qi + 1}: Ungültiger Options-Index.")
+            raise McValidationError(tr("Question {n}: invalid option index.", n=qi + 1))
         if len(sel_set) != len(sel):
-            raise McValidationError(f"Frage {qi + 1}: Doppelte Auswahl.")
+            raise McValidationError(tr("Question {n}: duplicate selection.", n=qi + 1))
 
         correct_set = {
             i for i, opt in enumerate(q["options"]) if opt["correct"]

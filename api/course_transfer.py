@@ -23,6 +23,7 @@ from database.base import get_session
 from database.models import Course, CourseRole, User
 from services.auth_service import require_course_access
 from services import course_transfer_service as cts
+from services.i18n import tr
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["AICampus Transfer"])
@@ -33,7 +34,7 @@ SECTION_KEYS = cts.SECTION_ORDER
 def _get_course(session: Session, course_id: int) -> Course:
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     return course
 
 
@@ -65,14 +66,14 @@ async def export_zip(
     body = await request.json()
     selection = _selection(body)
     if not any(selection.values()):
-        raise HTTPException(400, "Bitte mindestens einen Inhalt auswählen.")
+        raise HTTPException(400, tr("Please select at least one item."))
     try:
         buf, filename = cts.build_export_zip(session, course, selection)
     except cts.TransferError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
         logger.exception("AICampus-Export fehlgeschlagen (Kurs %s)", course_id)
-        raise HTTPException(500, f"Export fehlgeschlagen: {e}")
+        raise HTTPException(500, tr("Export failed: {error}", error=e))
     return StreamingResponse(
         buf,
         media_type="application/zip",
@@ -105,13 +106,13 @@ async def import_upload(
                 written += len(chunk)
                 if written > IMPORT_MAX_ZIP_BYTES:
                     raise HTTPException(
-                        413, f"Zip-Datei ist größer als das erlaubte Limit "
-                             f"({IMPORT_MAX_ZIP_BYTES // (1024 * 1024)} MB)."
+                        413, tr("Zip file exceeds the allowed limit ({mb} MB).",
+                             mb=IMPORT_MAX_ZIP_BYTES // (1024 * 1024))
                     )
         if not zipfile.is_zipfile(tmp_path):
-            raise HTTPException(400, "Die hochgeladene Datei ist kein gültiges Zip-Archiv.")
+            raise HTTPException(400, tr("The uploaded file is not a valid zip archive."))
         if shutil.disk_usage(TRANSFER_DIR).free < written * IMPORT_MIN_FREE_DISK_FACTOR:
-            raise HTTPException(507, "Nicht genügend freier Festplattenspeicher für den Import.")
+            raise HTTPException(507, tr("Not enough free disk space for the import."))
         result = cts.stage_zip_upload(course_id, tmp_path)
     except cts.TransferError as e:
         raise HTTPException(400, str(e))
@@ -132,10 +133,10 @@ async def import_run(
     body = await request.json()
     token = str(body.get("token") or "")
     if not token or not token.isalnum() or len(token) > 64:
-        raise HTTPException(400, "Ungültiges Token — bitte ZIP erneut hochladen.")
+        raise HTTPException(400, tr("Invalid token — please upload the ZIP again."))
     selection = _selection(body)
     if not any(selection.values()):
-        raise HTTPException(400, "Bitte mindestens einen Inhalt auswählen.")
+        raise HTTPException(400, tr("Please select at least one item."))
     try:
         report = cts.run_import(session, user, course, token, selection)
     except cts.TransferError as e:

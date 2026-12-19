@@ -18,6 +18,7 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from database.models import Course, CourseDeparture, CourseRole, GlobalUserRole, User, UserCourse
+from services.i18n import tr
 
 
 def is_archived(course: Course) -> bool:
@@ -80,13 +81,13 @@ def read_access(session: Session, user: User | None, course_id: int) -> bool:
     darf den Kurs entdecken: wie Studi, aber ohne Aufgaben/Schreibrechte).
     Sonst 401/403."""
     if user is None:
-        raise HTTPException(401, "Nicht authentifiziert. Bitte einloggen.")
+        raise HTTPException(401, tr("Not authenticated. Please log in."))
     if user.role == GlobalUserRole.ADMIN or membership(session, user.id, course_id):
         return False
     course = session.get(Course, course_id)
     if course and can_preview(session, user, course):
         return True
-    raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+    raise HTTPException(403, tr("You are not a member of this course."))
 
 
 def is_preview(session: Session, user: User | None, course_id: int) -> bool:
@@ -106,14 +107,14 @@ def enroll(session: Session, user: User, course: Course, *, via_invite: bool = F
     if existing:
         return existing
     if course.deleted_at is not None:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     if is_archived(course):
-        raise HTTPException(409, "Dieser Kurs ist archiviert – ein Beitritt ist nicht mehr möglich.")
+        raise HTTPException(409, tr("This course is archived – joining is no longer possible."))
 
     dep = departure(session, user.id, course.id)
     privileged = via_invite or dep is not None
     if not privileged and not can_enroll(course):
-        raise HTTPException(403, "Dieser Kurs ist nicht für den Beitritt freigegeben.")
+        raise HTTPException(403, tr("This course is not open for enrollment."))
 
     m = UserCourse(
         user_id=user.id, course_id=course.id, role_in_course=role if via_invite else CourseRole.STUDENT,
@@ -128,7 +129,7 @@ def enroll(session: Session, user: User, course: Course, *, via_invite: bool = F
     if not privileged and course.max_participants is not None \
             and student_count(session, course.id) > course.max_participants:
         session.rollback()
-        raise HTTPException(409, "Dieser Kurs ist leider ausgebucht.")
+        raise HTTPException(409, tr("Sorry, this course is fully booked."))
     session.commit()
     session.refresh(m)
     _sync_mcp(session, user.id)
@@ -139,9 +140,9 @@ def leave(session: Session, user: User, course: Course) -> None:
     """Eigener Austritt (nur STUDENT). Löscht ausschließlich die Mitgliedschaft."""
     m = membership(session, user.id, course.id)
     if not m:
-        raise HTTPException(404, "Du bist kein Mitglied dieses Kurses.")
+        raise HTTPException(404, tr("You are not a member of this course."))
     if m.role_in_course != CourseRole.STUDENT:
-        raise HTTPException(400, "Tutoren und Profs können den Kurs nicht selbst verlassen.")
+        raise HTTPException(400, tr("Tutors and lecturers cannot leave the course themselves."))
     dep = departure(session, user.id, course.id) or CourseDeparture(user_id=user.id, course_id=course.id)
     dep.left_at = datetime.now()
     dep.annotation = m.annotation
@@ -154,7 +155,7 @@ def leave(session: Session, user: User, course: Course) -> None:
 def assert_not_archived(course: Course | None) -> None:
     """Guard für Abgabe-/Workspace-Endpunkte."""
     if course is not None and is_archived(course):
-        raise HTTPException(403, "Dieser Kurs ist archiviert – Abgaben sind nicht mehr möglich.")
+        raise HTTPException(403, tr("This course is archived – submissions are no longer possible."))
 
 
 def _sync_mcp(session: Session, user_id: int) -> None:

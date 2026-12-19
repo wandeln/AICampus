@@ -89,6 +89,12 @@ def _plural_form(lang: str, n) -> str:
     return "one" if n == 1 else "other"
 
 
+def N_(key: str) -> str:
+    """Mark a string for translation without translating it (module-level
+    constants): LABELS = {"a": N_("Overview")} … later tr(LABELS["a"])."""
+    return key
+
+
 def tr(key: str, lang: Optional[str] = None, **kwargs) -> str:
     """Translate `key` (English text) into the current UI language.
     Placeholders: tr("{n} of {m} points", n=3, m=5)."""
@@ -131,6 +137,19 @@ def user_lang(user_id: int, detected: str) -> str:
             session.commit()
     _user_langs[user_id] = lang
     return lang
+
+
+def lang_of_user(user_id: int) -> str:
+    """UI language of ANOTHER user (recipient of a notification). Not detected
+    yet (inactive since the i18n rollout) → German (existing accounts)."""
+    if user_id in _user_langs:
+        return _user_langs[user_id]
+    from sqlmodel import Session
+    from database.base import engine
+    from database.models import User
+    with Session(engine) as session:
+        user = session.get(User, user_id)
+        return normalize(user.ui_language if user else None) or "de"
 
 
 def remember_user_lang(user_id: int, lang: str) -> None:

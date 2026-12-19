@@ -23,6 +23,7 @@ from database.base import get_session
 from database.models import Course, CourseEvent, CourseRole, GlobalUserRole, User
 from services import calendar_service as cal, enrollment_service
 from services.auth_service import get_current_user, require_course_access
+from services.i18n import tr
 
 router = APIRouter(tags=["Kalender"])
 
@@ -43,13 +44,13 @@ def _ids(raw: Optional[str]) -> Optional[list[int]]:
     try:
         return [int(x) for x in raw.split(",") if x.strip()]
     except ValueError:
-        raise HTTPException(400, "Ungültige Kursliste.")
+        raise HTTPException(400, tr("Invalid course list."))
 
 
 def _event(session: Session, course_id: int, event_id: int) -> CourseEvent:
     ev = session.get(CourseEvent, event_id)
     if not ev or ev.course_id != course_id:
-        raise HTTPException(404, "Termin nicht gefunden.")
+        raise HTTPException(404, tr("Event not found."))
     return ev
 
 
@@ -72,7 +73,7 @@ async def list_course_events(
     if course_id not in cal.memberships(session, user) and user.role != GlobalUserRole.ADMIN:
         course = session.get(Course, course_id)
         if not course or not enrollment_service.can_preview(session, user, course):
-            raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+            raise HTTPException(403, tr("You are not a member of this course."))
         s, e = _range(start, end)
         try:
             return cal.list_events(session, user, [course_id], s, e, preview=True)
@@ -160,7 +161,7 @@ async def ics_feed(
 ):
     user = cal.user_for_token(session, token)
     if not user:
-        raise HTTPException(404, "Unbekannter Kalender-Link.")
+        raise HTTPException(404, tr("Unknown calendar link."))
     proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
     base = f"{proto if proto in ('http', 'https') else request.url.scheme}://{request.url.netloc}/"
     body = cal.ics_feed(session, user, _ids(courses), base)

@@ -21,6 +21,7 @@ from fastapi import HTTPException
 from sqlmodel import Session, func, select
 
 from config import AVATAR_DIR, DEFAULT_AVATAR_URL, MEDIA_DIR
+from services.i18n import tr
 from database.models import (
     AvatarHistoryEntry,
     Course,
@@ -91,11 +92,11 @@ def save_upload(course_id: int, filename: str, data: bytes) -> tuple[str, str, i
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_MEDIA:
         allowed = ", ".join(sorted(ALLOWED_MEDIA))
-        raise HTTPException(400, f"Dateityp nicht erlaubt. Erlaubt: {allowed}")
+        raise HTTPException(400, tr("File type not allowed. Allowed: {allowed}", allowed=allowed))
     if not data:
-        raise HTTPException(400, "Datei ist leer.")
+        raise HTTPException(400, tr("File is empty."))
     if len(data) > MAX_IMAGE_BYTES:
-        raise HTTPException(413, f"Datei zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB).")
+        raise HTTPException(413, tr("File too large (max. {mb} MB).", mb=MAX_IMAGE_BYTES // (1024 * 1024)))
 
     course_dir = media_dir_for_course(course_id)
     stored_name = f"{uuid.uuid4().hex}{ext}"
@@ -116,15 +117,15 @@ def replace_file(rel_path: str, filename: str, data: bytes) -> tuple[str, str, i
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_MEDIA:
         allowed = ", ".join(sorted(ALLOWED_MEDIA))
-        raise HTTPException(400, f"Dateityp nicht erlaubt. Erlaubt: {allowed}")
+        raise HTTPException(400, tr("File type not allowed. Allowed: {allowed}", allowed=allowed))
     if not data:
-        raise HTTPException(400, "Datei ist leer.")
+        raise HTTPException(400, tr("File is empty."))
     if len(data) > MAX_IMAGE_BYTES:
-        raise HTTPException(413, f"Datei zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB).")
+        raise HTTPException(413, tr("File too large (max. {mb} MB).", mb=MAX_IMAGE_BYTES // (1024 * 1024)))
 
     p = (MEDIA_DIR / rel_path).resolve()
     if not p.is_relative_to(MEDIA_DIR.resolve()) or not p.is_file():
-        raise HTTPException(404, "Bestehende Datei nicht gefunden.")
+        raise HTTPException(404, tr("Existing file not found."))
     p.write_bytes(data)
     return rel_path, ALLOWED_MEDIA[ext], len(data)
 
@@ -143,7 +144,7 @@ def _write_video_file(source: BinaryIO, target: Path, expected_size: Optional[in
     """
     free = shutil.disk_usage(target.parent).free
     if free < 1.5 * (expected_size or MAX_VIDEO_BYTES):
-        raise HTTPException(507, "Nicht genug freier Speicherplatz für das Video.")
+        raise HTTPException(507, tr("Not enough free disk space for the video."))
     size = 0
     try:
         with target.open("wb") as out:
@@ -153,14 +154,14 @@ def _write_video_file(source: BinaryIO, target: Path, expected_size: Optional[in
                     break
                 size += len(chunk)
                 if size > MAX_VIDEO_BYTES:
-                    raise HTTPException(413, f"Video zu groß (max. {MAX_VIDEO_BYTES // (1024 * 1024)} MB).")
+                    raise HTTPException(413, tr("Video too large (max. {mb} MB).", mb=MAX_VIDEO_BYTES // (1024 * 1024)))
                 out.write(chunk)
     except HTTPException:
         target.unlink(missing_ok=True)
         raise
     if size == 0:
         target.unlink(missing_ok=True)
-        raise HTTPException(400, "Datei ist leer.")
+        raise HTTPException(400, tr("File is empty."))
     # Magic-Bytes: mp4 → Bytes 4-8 = b"ftyp" (nach 4-Byte-Size-Header);
     # webm/Matroska → EBML-Header (die ersten 4 Bytes).
     with target.open("rb") as f:
@@ -169,7 +170,7 @@ def _write_video_file(source: BinaryIO, target: Path, expected_size: Optional[in
     is_webm = head[:4] == b"\x1a\x45\xdf\xa3"
     if not (is_mp4 or is_webm):
         target.unlink(missing_ok=True)
-        raise HTTPException(400, "Ungültiges Video (erwartet mp4 oder webm).")
+        raise HTTPException(400, tr("Invalid video (expected mp4 or webm)."))
     return size
 
 
@@ -181,7 +182,7 @@ def save_video_upload(course_id: int, filename: str, source: BinaryIO, expected_
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_VIDEO:
         allowed = ", ".join(sorted(ALLOWED_VIDEO))
-        raise HTTPException(400, f"Dateityp nicht erlaubt. Erlaubt: {allowed}")
+        raise HTTPException(400, tr("File type not allowed. Allowed: {allowed}", allowed=allowed))
     course_dir = media_dir_for_course(course_id)
     stored_name = f"{uuid.uuid4().hex}{ext}"
     size = _write_video_file(source, course_dir / stored_name, expected_size)
@@ -197,10 +198,10 @@ def replace_video_file(rel_path: str, filename: str, source: BinaryIO, expected_
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_VIDEO:
         allowed = ", ".join(sorted(ALLOWED_VIDEO))
-        raise HTTPException(400, f"Dateityp nicht erlaubt. Erlaubt: {allowed}")
+        raise HTTPException(400, tr("File type not allowed. Allowed: {allowed}", allowed=allowed))
     p = (MEDIA_DIR / rel_path).resolve()
     if not p.is_relative_to(MEDIA_DIR.resolve()) or not p.is_file() or p.suffix.lower() not in ALLOWED_VIDEO:
-        raise HTTPException(404, "Bestehende Video-Datei nicht gefunden.")
+        raise HTTPException(404, tr("Existing video file not found."))
     size = _write_video_file(source, p, expected_size)
     return rel_path, ALLOWED_VIDEO[ext], size
 
@@ -242,7 +243,7 @@ def sanitize_svg(data: bytes) -> dict:
             ET.register_namespace(prefix, uri)  # ursprüngliche Präfixe für saubere Ausgabe
         root = ET.fromstring(raw)
     except ET.ParseError as exc:
-        return {"error": f"SVG nicht parsebar: {exc}"}
+        return {"error": tr("SVG cannot be parsed: {error}", error=str(exc))}
 
     def _local(name: Any) -> str:
         if not isinstance(name, str):
@@ -250,7 +251,7 @@ def sanitize_svg(data: bytes) -> dict:
         return name.rsplit("}", 1)[-1].lower()
 
     if _local(root.tag) != "svg":
-        return {"error": f"Kein SVG: Wurzelelement '<{_local(root.tag) or '?'}>' ist nicht <svg>."}
+        return {"error": tr("Not an SVG: root element '{tag}' is not svg.", tag=_local(root.tag) or "?")}
 
     def _strip(el) -> None:
         for child in list(el):
@@ -294,24 +295,24 @@ def validate_applet_content(content: str, fmt: str = "html") -> Optional[bytes]:
     Das 200-KB-Limit für LLM-Output wird vom Caller (api/media.py) geprüft.
     """
     if not content or not content.strip():
-        raise HTTPException(400, "Der Applet-Code ist leer.")
+        raise HTTPException(400, tr("The applet code is empty."))
     if fmt == "svg":
         data = content.encode("utf-8")
         if len(data) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, f"Applet-SVG zu groß (max. {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+            raise HTTPException(413, tr("Applet SVG too large (max. {mb} MB).", mb=MAX_UPLOAD_BYTES // (1024 * 1024)))
         result = sanitize_svg(data)
         if "error" in result:
-            raise HTTPException(400, f"Ungültige SVG: {result['error']}")
+            raise HTTPException(400, tr("Invalid SVG: {error}", error=result["error"]))
         return result["data"]
     if fmt != "html":
-        raise HTTPException(400, "Applet-Format muss „html“ oder „svg“ sein.")
+        raise HTTPException(400, tr("Applet format must be “html” or “svg”."))
     if len(content.encode("utf-8")) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"Applet-HTML zu groß (max. {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+        raise HTTPException(413, tr("Applet HTML too large (max. {mb} MB).", mb=MAX_UPLOAD_BYTES // (1024 * 1024)))
     low = content.lower()
     if "<html" not in low or "</html>" not in low:
-        raise HTTPException(400, "Ungültiges Applet-HTML (es muss ein vollständiges HTML-Dokument sein).")
+        raise HTTPException(400, tr("Invalid applet HTML (must be a complete HTML document)."))
     if _EXTERNAL_SRC_RE.search(content):
-        raise HTTPException(400, "Applet darf keine externen Ressourcen laden (keine CDN-Links/URLs in src/href).")
+        raise HTTPException(400, tr("Applets must not load external resources (no CDN links/URLs in src/href)."))
     return None
 
 
@@ -346,12 +347,12 @@ def replace_applet(rel_path: str, content: str, fmt: Optional[str] = None) -> tu
     if fmt is None:
         fmt = applet_format_of(rel_path)
     if applet_format_of(rel_path) != fmt:
-        raise HTTPException(404, "Bestehende Applet-Datei nicht gefunden (Format passt nicht).")
+        raise HTTPException(404, tr("Existing applet file not found (format does not match)."))
     sanitized = validate_applet_content(content, fmt)
     data = sanitized if sanitized is not None else content.encode("utf-8")
     p = (MEDIA_DIR / rel_path).resolve()
     if not p.is_relative_to(MEDIA_DIR.resolve()) or not p.is_file():
-        raise HTTPException(404, "Bestehende Applet-Datei nicht gefunden.")
+        raise HTTPException(404, tr("Existing applet file not found."))
     p.write_bytes(data)
     return rel_path, "image/svg+xml" if fmt == "svg" else "text/html", len(data)
 
@@ -362,12 +363,12 @@ def save_svg_upload(course_id: int, data: bytes) -> tuple[str, str, int]:
     Returns: (relativer file_path, mime_type, size)
     """
     if not data:
-        raise HTTPException(400, "Datei ist leer.")
+        raise HTTPException(400, tr("File is empty."))
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, f"Datei zu groß (max. {MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+        raise HTTPException(413, tr("File too large (max. {mb} MB).", mb=MAX_UPLOAD_BYTES // (1024 * 1024)))
     result = sanitize_svg(data)
     if "error" in result:
-        raise HTTPException(400, f"Ungültige SVG: {result['error']}")
+        raise HTTPException(400, tr("Invalid SVG: {error}", error=result["error"]))
     course_dir = media_dir_for_course(course_id)
     stored_name = f"{uuid.uuid4().hex}.svg"
     (course_dir / stored_name).write_bytes(result["data"])
@@ -379,11 +380,11 @@ def svg_to_png(data: bytes, output_width: int = 1200) -> bytes:
     try:
         import cairosvg
     except ImportError as e:
-        raise HTTPException(400, "SVG kann nicht rasterisiert werden (cairosvg nicht installiert).") from e
+        raise HTTPException(400, tr("SVG cannot be rasterized (cairosvg not installed).")) from e
     try:
         return cairosvg.svg2png(bytestring=data, output_width=output_width)
     except Exception as e:  # noqa: BLE001 — cairosvg wirft diverse Exceps bei defekten SVGs
-        raise HTTPException(400, f"SVG kann nicht rasterisiert werden: {e}") from e
+        raise HTTPException(400, tr("SVG cannot be rasterized: {error}", error=str(e))) from e
 
 
 # ─── Avatare (Profilbilder, user-spezifisch) ──────────────────────
@@ -452,13 +453,13 @@ def save_avatar(filename: str, data: bytes) -> tuple[str, str]:
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_MEDIA:
         allowed = ", ".join(sorted(ALLOWED_MEDIA))
-        raise HTTPException(400, f"Dateityp nicht erlaubt. Erlaubt: {allowed}")
+        raise HTTPException(400, tr("File type not allowed. Allowed: {allowed}", allowed=allowed))
     if not data:
-        raise HTTPException(400, "Datei ist leer.")
+        raise HTTPException(400, tr("File is empty."))
     if len(data) > MAX_AVATAR_BYTES:
         shrunk = _shrink_avatar(data, ext)
         if shrunk is None:
-            raise HTTPException(413, f"Profilbild zu groß (max. {MAX_AVATAR_BYTES // (1024 * 1024)} MB).")
+            raise HTTPException(413, tr("Profile picture too large (max. {mb} MB).", mb=MAX_AVATAR_BYTES // (1024 * 1024)))
         data, ext = shrunk
 
     AVATAR_DIR.mkdir(parents=True, exist_ok=True)
@@ -753,13 +754,13 @@ def switch_applet_format(session: Session, course_id: int, media: CourseMedia, n
     fehlender Datei.
     """
     if new_format not in ("html", "svg"):
-        raise HTTPException(400, "Format muss „html“ oder „svg“ sein.")
+        raise HTTPException(400, tr("Format must be “html” or “svg”."))
     cur = applet_format_of(media.file_path)
     if cur == new_format:
-        raise HTTPException(400, f"Das Applet hat bereits das Format „{cur}“.")
+        raise HTTPException(400, tr("The applet already has the format “{format}”.", format=cur))
     p = (MEDIA_DIR / media.file_path).resolve()
     if not p.is_relative_to(MEDIA_DIR.resolve()) or not p.is_file():
-        raise HTTPException(404, "Applet-Datei fehlt.")
+        raise HTTPException(404, tr("Applet file is missing."))
     old_fname = p.name
     new_fname = f"{p.stem}.{new_format}"
     p.rename(p.with_name(new_fname))

@@ -97,7 +97,7 @@ def apply_course_settings(session: Session, course: Course, fields: dict) -> Non
     if "name" in fields:
         name = str(fields["name"] or "").strip()
         if not name:
-            raise HTTPException(400, "Titel darf nicht leer sein.")
+            raise HTTPException(400, i18n.tr("Title must not be empty."))
         course.name = name
     if "description" in fields:
         course.description = str(fields["description"] or "").strip()
@@ -115,7 +115,7 @@ def apply_course_settings(session: Session, course: Course, fields: dict) -> Non
         else:
             media = session.get(CourseMedia, int(tid))
             if not media or media.deleted_at is not None or media.course_id != course.id:
-                raise HTTPException(400, "Teaser-Medium gehört nicht zu diesem Kurs.")
+                raise HTTPException(400, i18n.tr("Teaser media does not belong to this course."))
             course.teaser_media_id = media.id
     session.add(course)
     session.commit()
@@ -196,7 +196,7 @@ def duplicate_course_content(
     session.add(
         ForumChannel(
             course_id=new_course.id,  # type: ignore[arg-type]
-            name="Allgemein",
+            name=i18n.tr("General", lang=new_course.language),
             created_by=user.id,  # type: ignore[arg-type]
         )
     )

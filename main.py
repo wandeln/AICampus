@@ -68,6 +68,7 @@ from database.models import (
 from services.auth_service import can_create_courses, get_current_user, global_role_label, get_optional_user, hash_password, require_course_access
 from services.grading_service import max_grading_seconds
 from services import i18n
+from services.i18n import tr
 from services.auth_service import decode_access_token
 from services import admin_warnings, analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
 from services.media_service import sync_media_usages
@@ -234,7 +235,7 @@ def migrate_forum_channels():
             if ch is None:
                 ch = ForumChannel(
                     course_id=course_id,  # type: ignore[arg-type]
-                    name="Allgemein",
+                    name=tr("General", lang=course.language),
                     created_by=course.created_by,
                 )
                 session.add(ch)
@@ -769,7 +770,7 @@ def _course_tab_context(
     """
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     membership = session.exec(
         select(UserCourse)
@@ -823,7 +824,7 @@ def _course_tab_context(
             {
                 "key": "script",
                 "icon": "📖",
-                "label": "Skript",
+                "label": tr("Lecture notes"),
                 "url": f"/courses/{course_id}/script",
                 "active": active_tab == "script",
             }
@@ -833,7 +834,7 @@ def _course_tab_context(
             {
                 "key": "slides",
                 "icon": "📽️",
-                "label": "Folien",
+                "label": tr("Slides"),
                 "url": f"/courses/{course_id}/slides",
                 "active": active_tab == "slides",
             }
@@ -844,7 +845,7 @@ def _course_tab_context(
             {
                 "key": "tasks",
                 "icon": "📝",
-                "label": "Aufgaben",
+                "label": tr("Tasks"),
                 "url": f"/courses/{course_id}/tasks",
                 "active": active_tab == "tasks",
             }
@@ -854,7 +855,7 @@ def _course_tab_context(
             {
                 "key": "overview",
                 "icon": "📊",
-                "label": "Übersicht",
+                "label": tr("Overview"),
                 "url": f"/courses/{course_id}/overview",
                 "active": active_tab == "overview",
             }
@@ -881,7 +882,7 @@ def _course_tab_context(
             {
                 "key": "members",
                 "icon": "👥",
-                "label": "Mitglieder",
+                "label": tr("Members"),
                 "url": f"/courses/{course_id}/members",
                 "active": active_tab == "members",
             }
@@ -891,7 +892,7 @@ def _course_tab_context(
             {
                 "key": "media",
                 "icon": "🖼️",
-                "label": "Medien",
+                "label": tr("Media"),
                 "url": f"/courses/{course_id}/media",
                 "active": active_tab == "media",
             }
@@ -901,7 +902,7 @@ def _course_tab_context(
             {
                 "key": "references",
                 "icon": "📚",
-                "label": "Quellen",
+                "label": tr("References"),
                 "url": f"/courses/{course_id}/references",
                 "active": active_tab == "references",
             }
@@ -911,7 +912,7 @@ def _course_tab_context(
             {
                 "key": "settings",
                 "icon": "⚙️",
-                "label": "Einstellungen",
+                "label": tr("Settings"),
                 "url": f"/courses/{course_id}/settings",
                 "active": active_tab == "settings",
             }
@@ -1129,14 +1130,14 @@ async def about_page(request: Request, session: Session = Depends(get_session)):
         "request": request,
         # og:title der Landing-Page (der <title>-Tag kommt aus dem
         # title-Block in about.html — die beiden dürfen abweichen).
-        "page_title": "AICampus – KI-Plattform für MINT-Lehre mit lokalen LLMs",
-        "page_description": (
-            "AICampus erzeugt KI-gestützt Lehrmaterialien und Übungsaufgaben, "
-            "korrigiert Abgaben automatisch und gibt Studierenden sofortiges "
-            "Feedback — betrieben mit lokalen LLMs auf eigenen Servern, ohne Cloud."
+        "page_title": tr("AICampus – AI platform for STEM teaching with local LLMs"),
+        "page_description": tr(
+            "AICampus uses AI to create teaching materials and exercises, grades "
+            "submissions automatically and gives students instant feedback — "
+            "powered by local LLMs on your own servers, without the cloud."
         ),
     }
-    ctx["today_de"] = datetime.now().strftime("%d.%m.%Y")
+    ctx["today_de"] = datetime.now().strftime(tr("%m/%d/%Y"))
     try:
         user = await get_current_user(request, session)
     except HTTPException:
@@ -1165,14 +1166,13 @@ async def user_profile_page(
     """
     user = username_service.find_user_by_username(session, username)
     if not user:
-        raise HTTPException(404, "User nicht gefunden.")
+        raise HTTPException(404, tr("User not found."))
 
     ctx: dict[str, Any] = {
         "request": request,
-        "page_title": f"{user.name} – Profil",
-        "page_description": (
-            "Öffentlicher Steckbrief auf AICampus: Forschungsinteressen, "
-            "Abschlussarbeiten, Hobbys."
+        "page_title": tr("{name} – Profile", name=user.name),
+        "page_description": tr(
+            "Public profile on AICampus: research interests, theses, hobbies."
         ),
         "profile_user": {
             "id": user.id,
@@ -1218,12 +1218,12 @@ async def datenschutz_page(request: Request, session: Session = Depends(get_sess
     """Öffentliche Datenschutzerklärung."""
     ctx: dict[str, Any] = {
         "request": request,
-        "page_title": "Datenschutzerklärung – AICampus",
-        "page_description": (
-            "Welche Daten AICampus warum verarbeitet, wie die Nutzung protokolliert wird "
-            "und welche Datenschutz-Rechte Ihnen zustehen."
+        "page_title": tr("Privacy policy – AICampus"),
+        "page_description": tr(
+            "Which data AICampus processes and why, how usage is logged "
+            "and which data protection rights you have."
         ),
-        "stand_datum": datetime.now().strftime("%d.%m.%Y"),
+        "stand_datum": datetime.now().strftime(tr("%m/%d/%Y")),
     }
     try:
         user = await get_current_user(request, session)
@@ -1305,12 +1305,12 @@ async def _do_login(
     username = username.strip()
 
     if not username or not password:
-        return None, "Username und Password erforderlich.", 400
+        return None, tr("Username and password required."), 400
 
     from services import login_guard
     wait = login_guard.retry_after(request, username)
     if wait:
-        return None, f"Zu viele Fehlversuche. Bitte in {wait // 60 + 1} Minuten erneut versuchen.", 429
+        return None, tr("Too many failed attempts. Please try again in {n} minutes.", n=wait // 60 + 1), 429
 
     from services.settings_resolver import get_effective_ldap_config
     from services.auth_service import authenticate_user, create_access_token
@@ -1329,7 +1329,7 @@ async def _do_login(
 
     login_guard.record(request, username, success=bool(user))
     if not user:
-        return None, "Ungültiger Username oder Password.", 401
+        return None, tr("Invalid username or password."), 401
 
     token_data = {"sub": user.id, "username": user.username}
     token = create_access_token(token_data)
@@ -1418,12 +1418,12 @@ async def oidc_login(request: Request, session: Session = Depends(get_session)):
 
     cfg = oidc_service.get_config(session)
     if not cfg["enabled"]:
-        return _login_error(request, "Login mit Uni-ID ist nicht aktiviert.", 404)
+        return _login_error(request, tr("Sign-in with university ID is not enabled."), 404)
     try:
         meta = await oidc_service.discover(cfg["discovery_url"])
     except Exception as e:
         logger.warning("[OIDC] Discovery fehlgeschlagen: %s", e)
-        return _login_error(request, "Identity-Provider derzeit nicht erreichbar.", 502)
+        return _login_error(request, tr("Identity provider currently not reachable."), 502)
 
     flow = oidc_service.new_flow()
     flow["next"] = _safe_next(request.query_params.get("next", ""))
@@ -1449,17 +1449,17 @@ async def oidc_callback(request: Request, session: Session = Depends(get_session
     params = request.query_params
     if params.get("error"):
         logger.info("[OIDC] IdP-Fehler: %s %s", params.get("error"), params.get("error_description"))
-        return _login_error(request, "Anmeldung mit Uni-ID abgebrochen.")
+        return _login_error(request, tr("Sign-in with university ID was cancelled."))
     try:
         flow = pyjwt.decode(request.cookies.get(_OIDC_FLOW_COOKIE, ""), SECRET_KEY, algorithms=[ALGORITHM])
         if flow.get("typ") != "oidc_flow" or flow.get("state") != params.get("state"):
             raise ValueError("state")
     except Exception:
-        return _login_error(request, "Anmeldung abgelaufen — bitte erneut versuchen.")
+        return _login_error(request, tr("Sign-in expired — please try again."))
 
     cfg = oidc_service.get_config(session)
     if not cfg["enabled"]:
-        return _login_error(request, "Login mit Uni-ID ist nicht aktiviert.", 404)
+        return _login_error(request, tr("Sign-in with university ID is not enabled."), 404)
     redirect_uri = _public_base_url(request).rstrip("/") + oidc_service.CALLBACK_PATH
     try:
         meta = await oidc_service.discover(cfg["discovery_url"])
@@ -1469,7 +1469,7 @@ async def oidc_callback(request: Request, session: Session = Depends(get_session
         return _login_error(request, str(e), 403)
     except Exception as e:
         logger.exception("[OIDC] Callback fehlgeschlagen: %s", e)
-        return _login_error(request, "Anmeldung mit Uni-ID fehlgeschlagen.", 502)
+        return _login_error(request, tr("Sign-in with university ID failed."), 502)
 
     response = RedirectResponse(_safe_next(flow.get("next", "")), status_code=303)
     set_auth_cookie(response, create_access_token({"sub": user.id, "username": user.username}))
@@ -1548,16 +1548,16 @@ async def signup_submit(
     # ── Validierung ───────────────────────────────────────────
     if not username or not name or not email or not password:
         return await _render_signup_error(
-            request, "Bitte alle Felder ausfüllen.", next_url, username, name, email)
+            request, tr("Please fill in all fields."), next_url, username, name, email)
 
     if len(password) < 6:
         return await _render_signup_error(
-            request, "Das Password muss mindestens 6 Zeichen lang sein.",
+            request, tr("The password must be at least 6 characters long."),
             next_url, username, name, email)
 
     if "@" not in email:
         return await _render_signup_error(
-            request, "Bitte eine gültige E-Mail-Adresse angeben.",
+            request, tr("Please enter a valid email address."),
             next_url, username, name, email)
 
     if err := username_service.username_error(username):
@@ -1566,7 +1566,7 @@ async def signup_submit(
     # Username-Prüfung (case-insensitive, damit z. B. 'Max' und 'max' nicht kollidieren)
     if username_service.username_taken(session, username):
         return await _render_signup_error(
-            request, f"Username '{username}' ist bereits vergeben.",
+            request, tr("Username '{name}' is already taken.", name=username),
             next_url, username, name, email)
 
     # ── User anlegen (immer Rolle USER, nie Admin) ───────────
@@ -1625,8 +1625,8 @@ async def course_info_page(
     )
     course = session.get(Course, course_id)
     if ctx["preview"] and not enrollment_service.can_preview(session, user, course):
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
-    ctx["page_title"] = f"Info — {ctx['course']['name']}"
+        raise HTTPException(403, tr("You are not a member of this course."))
+    ctx["page_title"] = tr("Info — {course}", course=ctx['course']['name'])
     ctx["teaser"] = _course_teaser(session, course)
     ctx["has_course_files"] = not ctx["preview"] and session.exec(
         select(CourseFile.id).where(CourseFile.course_id == course_id)
@@ -1651,14 +1651,14 @@ async def tasks_list_fragment(
     Chips bleiben erhalten)."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)  # type: ignore[arg-type]
         .where(UserCourse.course_id == course_id)  # type: ignore[arg-type]
     ).first()
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Keine Berechtigung.")
+        raise HTTPException(403, tr("No permission."))
     tasks = session.exec(
         select(Task)
         .where(Task.course_id == course_id)  # type: ignore[arg-type]
@@ -1683,7 +1683,7 @@ async def tasks_page(
     )
 
     if not membership:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+        raise HTTPException(403, tr("You are not a member of this course."))
 
     # Tasks laden
     tasks = session.exec(
@@ -1700,7 +1700,7 @@ async def tasks_page(
     if not is_tutor:
         visible_tasks = [t for t in tasks if t.is_visible]
         if not visible_tasks:
-            raise HTTPException(404, "Keine Aufgaben für diesen Kurs vorhanden.")
+            raise HTTPException(404, tr("No tasks available for this course."))
         task_list = []
         for t in visible_tasks:
             subs = session.exec(
@@ -1773,7 +1773,7 @@ def _render_script_page(session, user, request, course_id, open_section_id=None)
         q = q.where(ScriptSection.is_visible == True)  # noqa: E712
     sections = session.exec(q.order_by(ScriptSection.display_order.asc())).all()  # type: ignore[attr-defined]
     if not is_tutor and not sections:
-        raise HTTPException(404, "Kein Skript für diesen Kurs vorhanden.")
+        raise HTTPException(404, tr("No lecture notes available for this course."))
 
     # Kapitel-Liste + Nummer (rollenabhängig, wie script-refmap) und
     # TOC-Sichtbarkeit direkt einbetten: beides ist rein positionsbasiert
@@ -1791,7 +1791,7 @@ def _render_script_page(session, user, request, course_id, open_section_id=None)
         for i, s in enumerate(sections, start=1)
     ]
     ctx["toc_visible"] = bool(session.get(Course, course_id).toc_visible)
-    ctx["page_title"] = f"Skript — {ctx['course']['name']}"
+    ctx["page_title"] = tr("Lecture notes — {course}", course=ctx['course']['name'])
     ctx["code_editor"] = True  # CodeMirror (Markdown-Mode) für die Kapitel-Editoren
     ctx["open_section_id"] = open_section_id
     return templates.TemplateResponse("course/script.html", ctx)
@@ -1820,7 +1820,7 @@ async def script_full_print_page(
     Studierende: nur sichtbare Kapitel, TOC nur wenn freigeschaltet."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -1838,7 +1838,7 @@ async def script_full_print_page(
 
     ctx = {
         "request": request,
-        "page_title": f"{course.name} - Skript",
+        "page_title": f"{course.name} - {tr('Lecture notes', lang=course.language)}",
         "current_user": _user_ctx(user, role.value if role else user.role.value),
         "courses": _get_user_courses(user, session),
         "selected_course_id": course_id,
@@ -1853,11 +1853,12 @@ async def script_full_print_page(
         # Laufkopf/Toolbar-Titel (Vorlage script_print.html)
         # Default-Laufkopf (Titel/Inhaltsverzeichnis); Kapitel-Seiten bekommen
         # per Named Page ihren eigenen (script_full_print.html)
-        "section": {"id": 0, "title": "Skript", "header": "Inhaltsverzeichnis"},
+        "section": {"id": 0, "title": tr("Lecture notes", lang=course.language),
+                    "header": tr("Table of contents", lang=course.language)},
         "chapter_num": None,
         "back_url": f"/courses/{course_id}/script",
         "chapters": [
-            {"id": s.id, "title": s.title, "num": i, "header": f"Kap. {i} · {s.title}"}
+            {"id": s.id, "title": s.title, "num": i, "header": tr("Ch. {n} · {title}", lang=course.language, n=i, title=s.title)}
             for i, s in enumerate(sections, 1)
         ],
         "show_toc": is_tutor or bool(course.toc_visible),
@@ -1879,10 +1880,10 @@ async def script_section_page(
     Kapitel per #chapter-Hash auf (Tracking: page_key 'script_section')."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     section = session.get(ScriptSection, section_id)
     if not section or section.course_id != course_id:
-        raise HTTPException(404, "Kapitel nicht gefunden.")
+        raise HTTPException(404, tr("Chapter not found."))
     return _render_script_page(session, user, request, course_id, open_section_id=section_id)
 
 
@@ -1899,10 +1900,10 @@ async def script_section_print_page(
     Rendering wie im Skript, Applets vor dem Export interaktiv einstellbar)."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     section = session.get(ScriptSection, section_id)
     if not section or section.course_id != course_id:
-        raise HTTPException(404, "Kapitel nicht gefunden.")
+        raise HTTPException(404, tr("Chapter not found."))
 
     membership = session.exec(
         select(UserCourse)
@@ -1914,7 +1915,7 @@ async def script_section_print_page(
     role = membership.role_in_course if membership else None
     is_tutor = is_admin or role in (CourseRole.PROF, CourseRole.TUTOR)
     if not section.is_visible and not is_tutor:
-        raise HTTPException(404, "Kapitel nicht gefunden.")
+        raise HTTPException(404, tr("Chapter not found."))
 
     # Kapitelnummer (wie script-refmap: rollenabhängige Sichtbarkeit +
     # display_order) — für den Laufkopf im Druck (Margin-Box, serverseitig)
@@ -2075,7 +2076,7 @@ async def slides_page(
         for d in decks
     ]
     ctx.update(_slides_theme_ctx(session, course_id))
-    ctx["page_title"] = f"Folien — {ctx['course']['name']}"
+    ctx["page_title"] = tr("Slides — {course}", course=ctx['course']['name'])
     return templates.TemplateResponse("course/slides.html", ctx)
 
 
@@ -2093,10 +2094,10 @@ async def slides_deck_page(
 
     deck = session.get(CourseMaterial, deck_id)
     if not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES:
-        raise HTTPException(404, "Slide-Deck nicht gefunden.")
+        raise HTTPException(404, tr("Slide deck not found."))
     is_tutor = ctx["is_tutor"] or ctx["is_admin"]
     if not deck.is_visible and not is_tutor:
-        raise HTTPException(404, "Slide-Deck nicht gefunden.")
+        raise HTTPException(404, tr("Slide deck not found."))
     # Studenten brauchen den Editor nicht → direkt in die Präsentation.
     if not is_tutor:
         return RedirectResponse(f"/courses/{course_id}/slides/{deck_id}/present")
@@ -2109,7 +2110,7 @@ async def slides_deck_page(
         "access": "hidden" if not deck.is_visible else ("notes" if slide_index_service.is_shared(session, deck.id) else "visible"),
     }
     ctx["material_kind"] = MaterialType.SLIDES.value
-    ctx["material_label"] = "Folien"
+    ctx["material_label"] = tr("Slides")
     ctx.update(_slides_theme_ctx(session, course_id))
     ctx["page_title"] = f"{deck.title} — {ctx['course']['name']}"
     ctx["code_editor"] = True  # CodeMirror (Markdown-Mode) für den Folien-Editor
@@ -2128,7 +2129,7 @@ async def invite_link(
     headers = {"Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex"}
     if inv is None:
         return templates.TemplateResponse(
-            "invite_invalid.html", {"request": request, "page_title": "Link ungültig"},
+            "invite_invalid.html", {"request": request, "page_title": tr("Invalid link")},
             status_code=404, headers=headers)
     deck = session.get(CourseMaterial, inv.deck_id)
     # ?invited=1: Studis zählen als Zuschauer und folgen automatisch (wie Gäste), bleiben aber eingeloggt
@@ -2152,13 +2153,13 @@ async def slides_present_page(
     guest = slide_invite_service.guest_for(request, session, user, course_id, deck_id)
     export_html = request.url.path.endswith("/html")
     if export_html and guest:
-        raise HTTPException(404, "Slide-Deck nicht gefunden.")  # Gäste: kein Export
+        raise HTTPException(404, tr("Slide deck not found."))  # Gäste: kein Export
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
     deck = session.get(CourseMaterial, deck_id)
     if not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES:
-        raise HTTPException(404, "Slide-Deck nicht gefunden.")
+        raise HTTPException(404, tr("Slide deck not found."))
 
     # Fragen/Notizen in der Präsentation: nur Kurs-Mitglieder (+ Admins), keine Gäste
     qa_member = False
@@ -2175,12 +2176,12 @@ async def slides_present_page(
         is_tutor = is_admin or role in (CourseRole.PROF, CourseRole.TUTOR)
         qa_member = membership is not None or is_admin
         if not deck.is_visible and not is_tutor:
-            raise HTTPException(404, "Slide-Deck nicht gefunden.")
+            raise HTTPException(404, tr("Slide deck not found."))
 
     # Volleigenständige Seite (ohne Kurs-Tab-Leiste): Kontext manuell bauen
     ctx = {
         "request": request,
-        "page_title": f"{deck.title} — Präsentation",
+        "page_title": tr("{title} — Presentation", title=deck.title),
         "current_user": None if guest else _user_ctx(user, role.value if role else user.role.value),
         "courses": [] if guest else _get_user_courses(user, session),
         "selected_course_id": course_id,
@@ -2215,8 +2216,8 @@ async def media_page(
     """Kurs-Tab 'Medien': Medienbibliothek (PROF/TUTOR/Admin)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="media")
     if not (ctx["is_tutor"] or ctx["is_admin"]):
-        raise HTTPException(403, "Nur Tutoren, PROFs und Administratoren dürfen die Medien verwalten.")
-    ctx["page_title"] = f"Medien — {ctx['course']['name']}"
+        raise HTTPException(403, tr("Only tutors, lecturers and administrators may manage the media."))
+    ctx["page_title"] = tr("Media — {course}", course=ctx['course']['name'])
     ctx["can_use_gallery"] = gallery_service.can_use_gallery(session, user)
     ctx["can_share_gallery"] = ctx["can_use_gallery"] and (ctx["is_prof"] or ctx["is_admin"])
     return templates.TemplateResponse("course/media.html", ctx)
@@ -2232,8 +2233,8 @@ async def references_page(
     """Kurs-Tab 'Quellen': Quellenbibliothek (PROF/TUTOR/Admin)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="references")
     if not (ctx["is_tutor"] or ctx["is_admin"]):
-        raise HTTPException(403, "Nur Tutoren, PROFs und Administratoren dürfen die Quellen verwalten.")
-    ctx["page_title"] = f"Quellen — {ctx['course']['name']}"
+        raise HTTPException(403, tr("Only tutors, lecturers and administrators may manage the references."))
+    ctx["page_title"] = tr("References — {course}", course=ctx['course']['name'])
     return templates.TemplateResponse("course/references.html", ctx)
 
 
@@ -2247,8 +2248,8 @@ async def applet_new_page(
     """Media-Studio: neues Medium (Applet/Bild) generieren (nur PROF/Admin)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="media")
     if not (ctx["is_tutor"] or ctx["is_admin"]):
-        raise HTTPException(403, "Nur Tutoren, PROFs und Administratoren dürfen Medien verwalten.")
-    ctx["page_title"] = f"Medium erstellen — {ctx['course']['name']}"
+        raise HTTPException(403, tr("Only tutors, lecturers and administrators may manage media."))
+    ctx["page_title"] = tr("Create media item — {course}", course=ctx['course']['name'])
     ctx["can_use_gallery"] = gallery_service.can_use_gallery(session, user)
     ctx["can_share_gallery"] = ctx["can_use_gallery"] and (ctx["is_prof"] or ctx["is_admin"])
     ctx["media"] = None
@@ -2269,11 +2270,11 @@ async def applet_edit_page(
     """Media-Studio: Medium bearbeiten (nur PROF/Admin)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="media")
     if not (ctx["is_tutor"] or ctx["is_admin"]):
-        raise HTTPException(403, "Nur Tutoren, PROFs und Administratoren dürfen Medien verwalten.")
+        raise HTTPException(403, tr("Only tutors, lecturers and administrators may manage media."))
     media = session.get(CourseMedia, media_id)
     if not media or media.course_id != course_id or media.media_type not in ("applet", "image"):
-        raise HTTPException(404, "Medium nicht gefunden.")
-    ctx["page_title"] = f"Medium bearbeiten — {ctx['course']['name']}"
+        raise HTTPException(404, tr("Media item not found."))
+    ctx["page_title"] = tr("Edit media item — {course}", course=ctx['course']['name'])
     ctx["can_use_gallery"] = gallery_service.can_use_gallery(session, user)
     ctx["can_share_gallery"] = ctx["can_use_gallery"] and (ctx["is_prof"] or ctx["is_admin"])
     ctx["media"] = media
@@ -2589,7 +2590,7 @@ async def serve_media(
     eingeloggten User (Kurse entdecken / Vorschau).
     """
     if not re.fullmatch(r"[A-Za-z0-9._\-]+", filename):
-        raise HTTPException(404, "Medium nicht gefunden.")
+        raise HTTPException(404, tr("Media item not found."))
 
     media = session.exec(
         select(CourseMedia).where(CourseMedia.file_path == f"course_{course_id}/{filename}")
@@ -2599,14 +2600,14 @@ async def serve_media(
         course.teaser_media_id == media.id or filename in (course.description or "")))
     guest = None if is_public else slide_invite_service.guest_for(request, session, user, course_id)
     if not media:
-        raise HTTPException(404, "Medium nicht gefunden.")
+        raise HTTPException(404, tr("Media item not found."))
 
     if guest and not slide_invite_service.deck_uses_media(session, guest, filename):
-        raise HTTPException(404, "Medium nicht gefunden.")
+        raise HTTPException(404, tr("Media item not found."))
 
     path = media_service.resolve_media_path(course_id, filename)
     if not path:
-        raise HTTPException(404, "Datei nicht gefunden.")
+        raise HTTPException(404, tr("File not found."))
     # Applets werden unter derselben URL in-place ersetzt (Studio/MCP/Versions-
     # Restore) → no-store: Der Browser-Memory-Cache würde bei Live-Re-Render
     # stummen Stale-Content liefern (Chromium revalidiert no-cache-Einträge
@@ -2638,7 +2639,7 @@ async def serve_gallery_media(
     ).first()
     path = gallery_service.resolve_gallery_file(filename) if item else None
     if not item or not path:
-        raise HTTPException(404, "Medium nicht gefunden.")
+        raise HTTPException(404, tr("Media item not found."))
     if item.media_type == "applet" and not filename.lower().endswith(".svg"):
         raw = path.read_text(encoding="utf-8")
         return HTMLResponse(
@@ -2656,11 +2657,11 @@ async def serve_avatar(
 ):
     """Profilbild-Versand: für alle eingeloggten User (nicht kurs-spezifisch)."""
     if not re.fullmatch(r"[A-Za-z0-9._\-]+", filename):
-        raise HTTPException(404, "Avatar nicht gefunden.")
+        raise HTTPException(404, tr("Avatar not found."))
 
     path = media_service.resolve_avatar_path(filename)
     if not path:
-        raise HTTPException(404, "Avatar nicht gefunden.")
+        raise HTTPException(404, tr("Avatar not found."))
 
     mime = media_service.ALLOWED_MEDIA.get(path.suffix.lower(), "application/octet-stream")
     return FileResponse(path, media_type=mime, headers={"Cache-Control": "no-cache"})
@@ -2680,7 +2681,7 @@ async def forum_page(
     )
 
     if not membership and user.role != GlobalUserRole.ADMIN:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+        raise HTTPException(403, tr("You are not a member of this course."))
 
     channels = forum.load_channels_payload(
         session, course_id, user, ctx["current_user"]["role"]
@@ -2722,13 +2723,13 @@ async def members_page(
     membership, ctx = _course_tab_context(
         session, user, request, course_id, active_tab="members"
     )
-    ctx["page_title"] = f"Mitglieder — {ctx['course']['name']}"
+    ctx["page_title"] = tr("Members — {course}", course=ctx['course']['name'])
 
     is_admin = user.role == GlobalUserRole.ADMIN
 
     # Admin: darf alles — auch ohne Membership
     if not is_admin and membership is None:
-        raise HTTPException(403, "Nur Kurs-Mitglieder können die Mitgliederliste sehen.")
+        raise HTTPException(403, tr("Only course members can see the member list."))
 
     if is_admin or membership.role_in_course == CourseRole.PROF:
         member_view = "full"
@@ -2788,17 +2789,17 @@ async def course_settings_page(
         session, user, request, course_id, active_tab="settings"
     )
     if not (ctx["is_prof"] or ctx["is_admin"]):
-        raise HTTPException(403, "Nur PROFs und Administratoren dürfen die Einstellungen bearbeiten.")
+        raise HTTPException(403, tr("Only lecturers and administrators may edit the settings."))
     archived_at = session.get(Course, course_id).archived_at
     ctx["archived_at"] = archived_at.date().isoformat() if archived_at else ""
 
     # Papierkorb: soft gelöschte Kurs-Inhalte (Bypass, damit die Filter sie sehen)
     trash = []
     trash_queries = [
-        ("task", Task, "Aufgabe"),
-        ("material", CourseMaterial, "Slides"),
-        ("section", ScriptSection, "Kapitel"),
-        ("media", CourseMedia, "Medium"),
+        ("task", Task, tr("Task")),
+        ("material", CourseMaterial, tr("Slides")),
+        ("section", ScriptSection, tr("Chapter")),
+        ("media", CourseMedia, tr("Media item")),
     ]
     for kind, model, label in trash_queries:
         for row in session.exec(
@@ -2813,7 +2814,7 @@ async def course_settings_page(
             )
     ctx["trash"] = trash
 
-    ctx["page_title"] = f"Einstellungen — {ctx['course']['name']}"
+    ctx["page_title"] = tr("Settings — {course}", course=ctx['course']['name'])
     return templates.TemplateResponse("course/settings.html", ctx)
 
 
@@ -2833,13 +2834,13 @@ async def trash_restore(
         "media": CourseMedia,
     }
     if kind not in kind_model:
-        raise HTTPException(404, "Unbekannter Papierkorb-Typ.")
+        raise HTTPException(404, tr("Unknown trash type."))
     model = kind_model[kind]
     entity = session.get(model, entity_id, execution_options=SOFT_DELETE_BYPASS)
     if entity is None or entity.course_id != course_id:
-        raise HTTPException(404, "Element nicht gefunden.")
+        raise HTTPException(404, tr("Item not found."))
     if entity.deleted_at is None:
-        raise HTTPException(409, "Element ist nicht im Papierkorb.")
+        raise HTTPException(409, tr("Item is not in the trash."))
 
     trash_service.restore(session, entity)
     # Usages aus dem Markdown-Scan neu aufbauen (gelöschte Usages tauchen wieder auf)
@@ -2849,7 +2850,8 @@ async def trash_restore(
         notifications.push_content_updated(
             session, course_id, "applet" if entity.media_type == "applet" else "media", entity.id
         )
-    return {"message": f"{kind.title()} wiederhergestellt.", "kind": kind, "id": entity.id}
+    labels = {"task": tr("Task"), "material": tr("Slides"), "section": tr("Chapter"), "media": tr("Media item")}
+    return {"message": tr("{item} restored.", item=labels[kind]), "kind": kind, "id": entity.id}
 
 
 @app.get("/join/{token}")
@@ -2870,19 +2872,19 @@ async def join_page(
     ).first()
 
     if not invite:
-        raise HTTPException(404, "Einladungslink ungültig oder nicht mehr vorhanden.")
+        raise HTTPException(404, tr("Invite link invalid or no longer available."))
 
     # Ablauf prüfen
     if invite.expires_at and invite.expires_at < datetime.now():
-        raise HTTPException(410, "Dieser Einladungslink ist abgelaufen.")
+        raise HTTPException(410, tr("This invite link has expired."))
 
     # Max-Nutzungen prüfen
     if invite.max_uses is not None and invite.used_count >= invite.max_uses:
-        raise HTTPException(410, "Dieser Einladungslink wurde bereits maximal genutzt.")
+        raise HTTPException(410, tr("This invite link has already reached its maximum number of uses."))
 
     course = session.get(Course, invite.course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     # Kurs-Teaser (Medium aus den Kurs-Einstellungen) für die Einladungsseite
     teaser = _course_teaser(session, course)
@@ -2918,7 +2920,7 @@ async def join_page(
             "join.html",
             {
                 "request": request,
-                "page_title": f"Kurs beitreten — {course.name}",
+                "page_title": tr("Join course — {course}", course=course.name),
                 "current_user": _user_ctx(user, existing.role_in_course.value),
                 "courses": _get_user_courses(user, session),
                 "selected_course_id": invite.course_id,
@@ -2950,7 +2952,7 @@ async def join_page(
         "join.html",
         {
             "request": request,
-            "page_title": f"Kurs beitreten — {course.name}",
+            "page_title": tr("Join course — {course}", course=course.name),
             "current_user": _user_ctx(user, invite.role.value),
             "courses": _get_user_courses(user, session),
             "selected_course_id": invite.course_id,
@@ -2962,7 +2964,7 @@ async def join_page(
                 "teaser": teaser,
             },
             "already_member": False,
-            "join_role": {"STUDENT": "Student", "TUTOR": "Tutor", "PROF": "Prof"}[invite.role.value],
+            "join_role": {"STUDENT": tr("Student"), "TUTOR": tr("Tutor"), "PROF": tr("Lecturer")}[invite.role.value],
         },
     )
 
@@ -3026,7 +3028,7 @@ async def new_task_page(
     user, _ = user_and_course
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     courses = _get_user_courses(user, session)
 
@@ -3070,7 +3072,7 @@ async def new_task_page(
         template,
         {
             "request": request,
-            "page_title": "Neue Aufgabe",
+            "page_title": tr("New task"),
             "tabs": tab_ctx["tabs"],
             "applet_options": _applet_options(session, course_id) if tpl_type == "applet" else [],
             "current_user": _user_ctx(user, course_role),
@@ -3105,14 +3107,14 @@ async def task_page(
     """Einzelne Aufgabe: Bearbeiten (Student) oder erstellen (Tutor)."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     task = session.get(Task, task_id)
     if not task:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
 
     if task.course_id != course_id:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
 
     membership = session.exec(
         select(UserCourse)
@@ -3121,13 +3123,13 @@ async def task_page(
     ).first()
 
     if not membership:
-        raise HTTPException(403, "Kein Zugriff.")
+        raise HTTPException(403, tr("No access."))
 
     is_tutor = membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
 
     # Studenten duerfen versteckte Aufgaben nicht sehen
     if not is_tutor and not task.is_visible:
-        raise HTTPException(404, "Aufgabe nicht gefunden oder noch nicht freigeschaltet.")
+        raise HTTPException(404, tr("Task not found or not released yet."))
 
     # Tutoren koennen mit ?as_student=1 die Aufgabe aus Studentensicht sehen
     is_student_view = is_tutor and request.query_params.get("as_student") in ("1", "true")
@@ -3414,17 +3416,17 @@ async def task_print_page(
     course = session.get(Course, course_id)
     task = session.get(Task, task_id)
     if not course or not task or task.course_id != course_id:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
         .where(UserCourse.course_id == course_id)
     ).first()
     if not membership:
-        raise HTTPException(403, "Kein Zugriff.")
+        raise HTTPException(403, tr("No access."))
     is_tutor = membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
     if not is_tutor and not task.is_visible:
-        raise HTTPException(404, "Aufgabe nicht gefunden oder noch nicht freigeschaltet.")
+        raise HTTPException(404, tr("Task not found or not released yet."))
 
     subs = session.exec(
         select(Submission)
@@ -3486,11 +3488,11 @@ async def task_print_page(
         "is_admin": user.role == GlobalUserRole.ADMIN,
         "course": {"id": course.id, "name": course.name,
                    "description": course.description, "short_info": course.short_info},
-        "section": {"id": task.id, "title": task.title, "header": f"Aufgabe · {task.title}"},
+        "section": {"id": task.id, "title": task.title, "header": tr("Task · {title}", lang=course.language, title=task.title)},
         "chapter_num": None,
         "is_tutor": is_tutor,
         "back_url": f"/courses/{course_id}/tasks/{task_id}",
-        "back_label": "← Zur Aufgabe",
+        "back_label": "← " + tr("Back to task"),
         "print_data": data,
     }
     return templates.TemplateResponse("student/task_print.html", ctx)
@@ -3508,9 +3510,9 @@ async def overview_page(
         session, user, request, course_id, active_tab="overview"
     )
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Nur für PROF/Tutor.")
+        raise HTTPException(403, tr("Lecturers/tutors only."))
 
-    ctx["page_title"] = f"Übersicht — {ctx['course']['name']}"
+    ctx["page_title"] = tr("Overview — {course}", course=ctx['course']['name'])
     return templates.TemplateResponse("course/overview.html", ctx)
 
 
@@ -3528,7 +3530,7 @@ async def live_dashboard_page(
     """
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     membership = session.exec(
         select(UserCourse)
@@ -3545,7 +3547,7 @@ async def live_dashboard_page(
     ctx = {
         "request": request,
         "page_title": f"Live-Dashboard — {course.name}",
-        "page_description": f"Anonymisiertes Live-Dashboard für den Kurs {course.name}",
+        "page_description": tr("Anonymized live dashboard for the course {course}", course=course.name),
         "current_user": _user_ctx(
             user,
             membership.role_in_course.value if membership else ("ADMIN" if is_admin else "USER"),
@@ -3580,7 +3582,7 @@ async def live_mc_dashboard_page(
     """
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     membership = session.exec(
         select(UserCourse)
@@ -3604,8 +3606,8 @@ async def live_mc_dashboard_page(
 
     ctx = {
         "request": request,
-        "page_title": f"MC-Details — {course.name}",
-        "page_description": f"Anonymisiertes MC-Details-Dashboard für den Kurs {course.name}",
+        "page_title": tr("MC details — {course}", course=course.name),
+        "page_description": tr("Anonymized MC details dashboard for the course {course}", course=course.name),
         "current_user": _user_ctx(
             user,
             membership.role_in_course.value if membership else ("ADMIN" if is_admin else "USER"),
@@ -3640,7 +3642,7 @@ async def submission_review_page(
     """Tutor: Bewertungsseite für eine Studenteneinreichung."""
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     membership = session.exec(
         select(UserCourse)
@@ -3649,15 +3651,15 @@ async def submission_review_page(
     ).first()
 
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
-        raise HTTPException(403, "Nur für PROF/Tutor.")
+        raise HTTPException(403, tr("Lecturers/tutors only."))
 
     task = session.get(Task, task_id)
     if not task or task.course_id != course_id:
-        raise HTTPException(404, "Aufgabe nicht gefunden.")
+        raise HTTPException(404, tr("Task not found."))
 
     student = session.get(User, student_id)
     if not student:
-        raise HTTPException(404, "Student nicht gefunden.")
+        raise HTTPException(404, tr("Student not found."))
 
     courses = _get_user_courses(user, session)
 
@@ -3723,12 +3725,12 @@ async def submission_review_page(
                 llm_points = max(llm_points, fb.points_earned)
         latest_points = human_points if override_exists else llm_points
 
-    task_type_display = {"text": "Textaufgabe",
-                         "workspace": "Workspace-Aufgabe",
-                         "mc": "Multiple-Choice-Aufgabe",
-                         "upload": "Upload-Aufgabe",
-                         "extern": "Externe Aufgabe",
-                         "applet": "Applet-Aufgabe"}.get(
+    task_type_display = {"text": tr("Text task"),
+                         "workspace": tr("Workspace task"),
+                         "mc": tr("Multiple-choice task"),
+                         "upload": tr("Upload task"),
+                         "extern": tr("External task"),
+                         "applet": tr("Applet task")}.get(
         task.task_type.value, task.task_type.value
     )
 
@@ -3752,7 +3754,7 @@ async def submission_review_page(
         "tutor/submission_review.html",
         {
             "request": request,
-            "page_title": f"Bewertung — {task.title}",
+            "page_title": tr("Grading — {title}", title=task.title),
             "current_user": _user_ctx(user, membership.role_in_course.value),
             "is_admin": user.role == GlobalUserRole.ADMIN,
             "courses": courses,
@@ -3804,7 +3806,7 @@ async def settings_page(
         "user_settings.html",
         {
             "request": request,
-            "page_title": "Einstellungen",
+            "page_title": tr("Settings"),
             "current_user": _user_ctx(user, display_role),
             "courses": courses,
             "selected_course_id": None,
@@ -3840,7 +3842,7 @@ async def notifications_archive_page(
         "notifications_archive.html",
         {
             "request": request,
-            "page_title": "Nachrichten-Archiv",
+            "page_title": tr("Message archive"),
             "current_user": _user_ctx(
                 user, global_role_label(user)
             ),
@@ -3861,7 +3863,7 @@ async def admin_page(
     """Admin: Kurse verwalten, User erstellen, Settings."""
     # Admin-Check (manuell, da wir in Page-Route sind)
     if user.role != GlobalUserRole.ADMIN:
-        raise HTTPException(403, "Nur für Administratoren.")
+        raise HTTPException(403, tr("Administrators only."))
 
     # Alle Kurse für den Überblick (inkl. Papierkorb, für Restore)
     all_courses = session.exec(

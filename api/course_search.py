@@ -29,6 +29,7 @@ from database.models import (
 )
 from services import course_files_service, media_service
 from services.auth_service import get_current_user
+from services.i18n import tr
 from services.content_edits import mask_code_blocks
 from services.slides_service import _DIRECTIVE, _split_slides, _split_vertical
 from services.timeutil import deadline_iso
@@ -228,7 +229,7 @@ async def course_search(
     ).first()
     is_admin = user.role == GlobalUserRole.ADMIN
     if not membership and not is_admin:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+        raise HTTPException(403, tr("You are not a member of this course."))
     is_tutor = is_admin or membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
 
     terms = [t.casefold() for t in q.split()]

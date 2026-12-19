@@ -20,6 +20,7 @@ from database.base import get_session
 from database.models import McpToken, McpTokenCourse, User
 from services.auth_service import get_current_user
 from services import mcp_token_service
+from services.i18n import tr
 from services.timeutil import utc_iso
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ class TokenUpdate(BaseModel):
 def _get_own_token(session: Session, user: User, token_id: int) -> McpToken:
     token = session.get(McpToken, token_id)
     if not token or token.user_id != user.id:
-        raise HTTPException(404, "Token nicht gefunden.")
+        raise HTTPException(404, tr("Token not found."))
     return token
 
 
@@ -103,7 +104,7 @@ async def create_token(
     logger.info("[MCP] User '%s' hat Token '%s' angelegt (Zugriff: %s).",
                 user.username, token.name, access)
     return {
-        "message": f"Token '{token.name}' wurde erstellt.",
+        "message": tr("Token '{name}' has been created.", name=token.name),
         "token": raw,
         "mcp_token": _token_dict(token),
     }
@@ -136,7 +137,7 @@ async def update_token(
     session.add(token)
     session.commit()
     session.refresh(token)
-    return {"message": "Token wurde aktualisiert.", "mcp_token": _token_dict(token)}
+    return {"message": tr("Token has been updated."), "mcp_token": _token_dict(token)}
 
 
 @router.delete("/{token_id}")
@@ -153,4 +154,4 @@ async def revoke_token(
     session.delete(token)
     session.commit()
     logger.info("[MCP] User '%s' hat Token '%s' widerrufen.", user.username, name)
-    return {"message": f"Token '{name}' wurde widerrufen."}
+    return {"message": tr("Token '{name}' has been revoked.", name=name)}

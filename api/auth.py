@@ -12,6 +12,7 @@ import logging
 
 from database.base import get_session
 from database.models import User, GlobalUserRole, UserCreate
+from services.i18n import tr
 from services.auth_service import (
     authenticate_user, create_access_token, hash_password,
     get_current_user, global_role_label, set_auth_cookie,
@@ -45,12 +46,12 @@ async def login(
     password = body.get("password", "")
     
     if not username or not password:
-        raise HTTPException(400, "Username und Password erforderlich.")
+        raise HTTPException(400, tr("Username and password required."))
 
     from services import login_guard
     wait = login_guard.retry_after(request, username)
     if wait:
-        raise HTTPException(429, f"Zu viele Fehlversuche. Bitte in {wait // 60 + 1} Minuten erneut versuchen.")
+        raise HTTPException(429, tr("Too many failed attempts. Please try again in {n} minutes.", n=wait // 60 + 1))
 
     # LDAP-Setting via Resolver (global_settings > course_settings > .env)
     from services.settings_resolver import get_effective_ldap_config
@@ -70,7 +71,7 @@ async def login(
     if not user:
         raise HTTPException(
             status_code=401,
-            detail="Ungültiger Username oder Password.",
+            detail=tr("Invalid username or password."),
         )
     
     # JWT-Token erstellen und in Cookie setzen (kein role im Token)
@@ -85,7 +86,7 @@ async def login(
     # Rolle anzeigen: Admin bleibt "Admin", User zeigt generisch "User"
     display_role = global_role_label(user)
     return {
-        "message": "Erfolgreich angemeldet.",
+        "message": tr("Successfully logged in."),
         "user": {
             "id": user.id,
             "username": user.username,
@@ -99,7 +100,7 @@ async def login(
 async def logout(response: Response):
     """Löscht das Session-Cookie."""
     response.delete_cookie(key="access_token", path="/")
-    return {"message": "Erfolgreich abgemeldet."}
+    return {"message": tr("Successfully logged out.")}
 
 
 @router.get("/me")
@@ -131,7 +132,7 @@ async def register(
     if err := username_error(data.username):
         raise HTTPException(400, err)
     if username_taken(session, data.username):
-        raise HTTPException(400, f"Username '{data.username}' existiert bereits.")
+        raise HTTPException(400, tr("Username '{name}' already exists.", name=data.username))
     
     pw_hash = hash_password(data.plain_password)
     
@@ -149,7 +150,7 @@ async def register(
     
     display_role = global_role_label(new_user)
     return {
-        "message": f"User '{data.username}' erstellt.",
+        "message": tr("User '{name}' created.", name=data.username),
         "user": {
             "id": new_user.id,
             "username": new_user.username,

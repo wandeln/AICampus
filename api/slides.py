@@ -41,6 +41,7 @@ from database.models import (
 from services import enrollment_service
 from services import media_service, slide_invite_service
 from services.auth_service import get_current_user, get_optional_user, require_course_access
+from services.i18n import tr
 from services.llm_service import LLMService
 from services.llm_context import tutor_course_context
 from services.settings_resolver import get_effective_llm_config
@@ -68,7 +69,7 @@ def _check_member(user: User, session: Session, course_id: int) -> None:
         .where(UserCourse.course_id == course_id)
     ).first()
     if not membership:
-        raise HTTPException(403, "Du bist kein Mitglied dieses Kurses.")
+        raise HTTPException(403, tr("You are not a member of this course."))
 
 
 def _logo_url(session: Session, course_id: int, theme: dict) -> Optional[str]:
@@ -126,7 +127,7 @@ async def put_slides_theme(
     if theme["logo_media_id"]:
         media = session.get(CourseMedia, theme["logo_media_id"])
         if not media or media.course_id != course_id or media.media_type != "image":
-            raise HTTPException(400, "Das Logo muss ein Bild aus der Medienbibliothek dieses Kurses sein.")
+            raise HTTPException(400, tr("The logo must be an image from this course's media library."))
 
     row = session.get(CourseSlidesTheme, course_id)
     if row:
@@ -138,7 +139,7 @@ async def put_slides_theme(
     session.commit()
 
     return {
-        "message": "Folien-Design gespeichert.",
+        "message": tr("Slide design saved."),
         "theme": theme,
         "logo_url": _logo_url(session, course_id, theme),
     }
@@ -177,16 +178,16 @@ async def ai_generate_slide_deck(
     gen = body.get("generate_fields", {}) or {}
     generate_fields = [f for f in ("title", "content", "summary") if gen.get(f)]
     if not generate_fields:
-        raise HTTPException(400, "Keine Felder angefordert.")
+        raise HTTPException(400, tr("No fields requested."))
 
     deck_id = body.get("deck_id")
     deck = session.get(CourseMaterial, deck_id) if deck_id else None
     if not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES:
-        raise HTTPException(404, "Slide-Deck nicht gefunden.")
+        raise HTTPException(404, tr("Slide deck not found."))
 
     course = session.get(Course, course_id)
     if not course:
-        raise HTTPException(404, "Kurs nicht gefunden.")
+        raise HTTPException(404, tr("Course not found."))
 
     # Kursweiter KURS-KONTEXT (alle Kapitel inkl. Label-Index, Medien, Aufgaben,
     # Quellen) — ganz vorne im Prompt, für alle Tutor-Flows des Kurses gleich
@@ -241,7 +242,7 @@ async def ai_generate_slide_deck(
         config=llm_cfg,
     )
     if not result.get("success"):
-        raise HTTPException(502, f"LLM-Fehler: {result.get('error', 'Unbekannter Fehler')}")
+        raise HTTPException(502, tr("LLM error: {error}", error=result.get("error") or tr("Unknown error")))
 
     data = result.get("data") or {}
     response = {
@@ -260,18 +261,18 @@ async def ai_generate_slide_deck(
             try:
                 parse_slides(new_content)
             except SlideError as e:
-                raise HTTPException(400, f"Das LLM lieferte ein ungültiges Slide-Deck: {e}")
+                raise HTTPException(400, tr("The LLM returned an invalid slide deck: {error}", error=str(e)))
             response["content"] = new_content
         elif content_edits:
             # Stellenweise Bearbeitung: Edits serverseitig auf den bestehenden
             # Inhalt anwenden (Anker müssen eindeutig sein, sonst HTTP 400 —
             # der Inhalt bleibt unverändert).
             if not current_content:
-                raise HTTPException(400, "LLM lieferte stellenweise Edits („content_edits“), aber es existiert kein Inhalt zum Editieren. Bitte erneut versuchen.")
+                raise HTTPException(400, tr("The LLM returned partial edits (“content_edits”), but there is no content to edit. Please try again."))
             try:
                 merged = apply_slide_edits(current_content, content_edits)
             except SlideError as e:
-                raise HTTPException(400, f"LLM-Edits nicht anwendbar: {e}")
+                raise HTTPException(400, tr("LLM edits not applicable: {error}", error=str(e)))
             response["content"] = merged
             response["edits_applied"] = len(content_edits)
     if "summary" in generate_fields:

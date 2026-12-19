@@ -26,6 +26,7 @@ from database.base import get_session
 from database.models import User
 from services.auth_service import get_current_user
 from services import version_service
+from services.i18n import tr
 
 router = APIRouter(prefix="/api", tags=["Versions-History"])
 
@@ -40,7 +41,7 @@ class NameBody(BaseModel):
 
 def _entity_or_404(entity_type: str, entity_id: int) -> None:
     if entity_type not in version_service.ADAPTERS:
-        raise HTTPException(400, "Unbekannter Elementtyp.")
+        raise HTTPException(400, tr("Unknown element type."))
 
 
 # ─── Lesen ────────────────────────────────────────────────────────

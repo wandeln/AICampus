@@ -16,6 +16,7 @@ from sqlmodel import Session, delete, select
 from database.base import get_session
 from database.models import ContentVersion, CourseReference, CourseRole, User
 from services import bibtex as bib
+from services.i18n import tr
 from services import notifications
 from services import version_service
 from services.auth_service import require_course_access
@@ -101,7 +102,7 @@ def _ref_to_dict(r: CourseReference) -> dict:
 def _get_ref(session: Session, course_id: int, ref_id: int) -> CourseReference:
     ref = session.get(CourseReference, ref_id)
     if not ref or ref.course_id != course_id:
-        raise HTTPException(404, "Quelle nicht gefunden.")
+        raise HTTPException(404, tr("Reference not found."))
     return ref
 
 
@@ -137,7 +138,7 @@ async def create_reference(
     key = (body.key or "").strip()
     if not _KEY_RE.fullmatch(key):
         raise HTTPException(
-            400, "Ungültiger Quellen-Schlüssel (erlaubt: Buchstaben, Ziffern, _ und -)."
+            400, tr("Invalid reference key (allowed: letters, digits, _ and -).")
         )
     exists = session.exec(
         select(CourseReference)
@@ -145,7 +146,7 @@ async def create_reference(
         .where(CourseReference.key == key)
     ).first()
     if exists:
-        raise HTTPException(409, f"Der Schlüssel '{key}' existiert bereits in diesem Kurs.")
+        raise HTTPException(409, tr("The key '{key}' already exists in this course.", key=key))
 
     ref = CourseReference(
         course_id=course_id, created_by=user.id,  # type: ignore[arg-type]
@@ -173,7 +174,7 @@ async def update_reference(
     new_key = (body.key or "").strip()
     if not _KEY_RE.fullmatch(new_key):
         raise HTTPException(
-            400, "Ungültiger Quellen-Schlüssel (erlaubt: Buchstaben, Ziffern, _ und -)."
+            400, tr("Invalid reference key (allowed: letters, digits, _ and -).")
         )
     if new_key != ref.key:
         clash = session.exec(
@@ -182,7 +183,7 @@ async def update_reference(
             .where(CourseReference.key == new_key)
         ).first()
         if clash:
-            raise HTTPException(409, f"Der Schlüssel '{new_key}' existiert bereits in diesem Kurs.")
+            raise HTTPException(409, tr("The key '{key}' already exists in this course.", key=new_key))
     _apply_fields(ref, body)
     session.add(ref)
     session.commit()
@@ -211,7 +212,7 @@ async def delete_reference(
     session.commit()
     # Live-Update: Zitationen in offenen Previews zeigen jetzt ❓.
     notifications.push_content_updated(session, course_id, "reference", ref_id)
-    return {"message": f"Quelle '{key}' gelöscht."}
+    return {"message": tr("Reference '{key}' deleted.", key=key)}
 
 
 @router.patch("/courses/{course_id}/references/reorder")
@@ -229,11 +230,11 @@ async def reorder_references(
     body = await request.json()
     ref_ids = body.get("reference_ids", [])
     if not ref_ids:
-        return {"message": "Keine Quellen zum Verschieben angegeben."}
+        return {"message": tr("No references to move specified.")}
     for rid in ref_ids:
         ref = session.get(CourseReference, rid)
         if not ref or ref.course_id != course_id:
-            raise HTTPException(400, f"Quelle {rid} gehört nicht zu diesem Kurs.")
+            raise HTTPException(400, tr("Reference {id} does not belong to this course.", id=rid))
     for idx, rid in enumerate(ref_ids):
         ref = session.get(CourseReference, rid)
         if ref:
@@ -243,7 +244,7 @@ async def reorder_references(
     # Live-Update: Nummern = Position → alle Zitationen haben sich geändert.
     # entity_id wird vom Client ignoriert (nur Trigger).
     notifications.push_content_updated(session, course_id, "reference", int(ref_ids[0]))
-    return {"message": "Quellen-Reihenfolge aktualisiert."}
+    return {"message": tr("Reference order updated.")}
 
 
 @router.post("/courses/{course_id}/references/import-bibtex")
@@ -266,7 +267,7 @@ async def import_bibtex(
         key = e["key"]
         if not _KEY_RE.fullmatch(key):
             errors.append(
-                f"'{key}': ungültiger Schlüssel (erlaubt: Buchstaben, Ziffern, _ und -) — übersprungen."
+                tr("'{key}': invalid key (allowed: letters, digits, _ and -) — skipped.", key=key)
             )
             continue
         exists = session.exec(
@@ -293,7 +294,8 @@ async def import_bibtex(
         "imported": imported,
         "skipped": skipped,
         "errors": errors,
-        "message": f"{imported} Quellen importiert"
-                   + (f", {skipped} übersprungen (Key existiert bereits)" if skipped else "")
-                   + ".",
+        "message": (
+            tr("{n} references imported, {skipped} skipped (key already exists).", n=imported, skipped=skipped)
+            if skipped else tr("{n} references imported.", n=imported)
+        ),
     }

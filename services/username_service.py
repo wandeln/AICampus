@@ -16,14 +16,15 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from database.models import User
+from services.i18n import N_, tr
 
 USERNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{0,28}[A-Za-z0-9_]$")
 # Username, der als Markdown-Verweis (@username / @profile:username) erkannt wird —
 # Parität zu markdown-renderer.js ('.'/'-' nicht am Ende)
 MENTION_RE = re.compile(r"[A-Za-z0-9_.-]*[A-Za-z0-9_]")
-USERNAME_RULE = (
-    "Username: 2–30 Zeichen, beginnt mit einem Buchstaben; erlaubt sind Buchstaben, "
-    "Ziffern, '.', '_' und '-' ('.' und '-' nicht am Ende, kein '..')."
+USERNAME_RULE = N_(
+    "Username: 2–30 characters, starting with a letter; allowed are letters, "
+    "digits, '.', '_' and '-' ('.' and '-' not at the end, no '..')."
 )
 
 
@@ -36,9 +37,9 @@ RESERVED_PREFIXES = ("startbox", "endbox", "startcolumn", "nextcolumn", "endcolu
 def username_error(username: str) -> Optional[str]:
     """Fehlermeldung, falls der Username nicht den Regeln für NEUE Accounts entspricht."""
     if not USERNAME_RE.match(username) or ".." in username:
-        return USERNAME_RULE
+        return tr(USERNAME_RULE)
     if username.lower().startswith(RESERVED_PREFIXES):
-        return f"Usernamen, die mit {', '.join(RESERVED_PREFIXES)} beginnen, sind reserviert."
+        return tr("Usernames starting with {prefixes} are reserved.", prefixes=", ".join(RESERVED_PREFIXES))
     return None
 
 
