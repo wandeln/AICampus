@@ -1672,8 +1672,8 @@ async def request_hint(
     if hint_history:
         lines = []
         for i, he in enumerate(hint_history[:5]):
-            lines.append(f"Frage {i+1}: {he.question}")
-            lines.append(f"Antwort {i+1}: {he.llm_response}")
+            lines.append(f"Question {i+1}: {he.question}")
+            lines.append(f"Answer {i+1}: {he.llm_response}")
             lines.append("")
         hint_history_text = "\n".join(lines)
 
@@ -1690,10 +1690,10 @@ async def request_hint(
         lines = []
         for sub in prev_submissions[:5]:
             solution_text = sub.solution
-            lines.append(f"Abgabe #{sub.attempt_number}: {solution_text[:500]}")
+            lines.append(f"Submission #{sub.attempt_number}: {solution_text[:500]}")
             for fb in sub.feedback_list:
                 lines.append(f"  Feedback: {fb.comment}")
-                lines.append(f"  Punkte: {fb.points_earned}/{task.max_points}")
+                lines.append(f"  Points: {fb.points_earned}/{task.max_points}")
             lines.append("")
         prev_submissions_text = "\n".join(lines)
 
@@ -1716,11 +1716,11 @@ async def request_hint(
     # über Aufgaben/Studierende/Skript-Fragen (s. services/llm_context.py).
     course_context = student_course_context(session, task.course_id)
 
-    # Multiple-Choice: Die Auswahlfragen stehen NICHT in der
-    # Aufgabenstellung (sondern in mc_data) — ohne Kontext wuerde das LLM
-    # gar nicht wissen, worum es geht. Fragen (ohne Correct-Flag) und die
-    # korrekten Antworten als Musterloesung — alles NUR LLM-seitig, dem
-    # Studenten wird nichts davon angezeigt.
+    # Multiple choice: the choice questions are NOT in the task description
+    # (but in mc_data) — without context the LLM would not even know
+    # what it is about. Questions (without correct flag) and the
+    # correct answers as model solution — all ONLY on the LLM side, nothing
+    # of it is shown to the student.
     mc_context = ""
     mc_model_solution = ""
     if task.task_type == TaskType.MC and task.mc_data:
@@ -1733,25 +1733,25 @@ async def request_hint(
                     f"{chr(ord('A') + oi)}: {o['text']}"
                     for oi, o in enumerate(q["options"])
                 )
-                sel = "mehrere richtig" if q["multi_select"] else "genau eine richtig"
+                sel = "multiple correct" if q["multi_select"] else "exactly one correct"
                 q_lines.append(
-                    f"Frage {qi + 1} ({q['points']} P, {sel}): {q['question']}\n"
-                    f"Optionen: {opts}"
+                    f"Question {qi + 1} ({q['points']} pts, {sel}): {q['question']}\n"
+                    f"Options: {opts}"
                 )
                 correct = ", ".join(
-                    f"{chr(ord('A') + oi)} (\u201e{o['text']}\u201c)"
+                    f"{chr(ord('A') + oi)} (\"{o['text']}\")"
                     for oi, o in enumerate(q["options"]) if o["correct"]
                 )
-                sol_lines.append(f"Frage {qi + 1}: {correct}")
+                sol_lines.append(f"Question {qi + 1}: {correct}")
             mc_context = (
-                "AUFGABENTYP MULTIPLE CHOICE: Die Aufgabe besteht aus den "
-                "folgenden Auswahlfragen. Der Student sieht die Optionen in "
-                "zufaellig gemischter Reihenfolge und OHNE Buchstaben-Labels.\n"
-                "WICHTIG: Verweise im Hinweis auf Optionen NIEMALS mit "
-                "Buchstaben (A/B/C), sondern per Textausschnitt.\n\n"
-                "MC-FRAGEN:\n" + "\n\n".join(q_lines)
+                "TASK TYPE MULTIPLE CHOICE: The task consists of the "
+                "following choice questions. The student sees the options in "
+                "randomly shuffled order and WITHOUT letter labels.\n"
+                "IMPORTANT: In the hint, NEVER refer to options by "
+                "letters (A/B/C), but by a text excerpt.\n\n"
+                "MC QUESTIONS:\n" + "\n\n".join(q_lines)
             )
-            mc_model_solution = "Korrekte Antworten:\n" + "\n".join(sol_lines)
+            mc_model_solution = "Correct answers:\n" + "\n".join(sol_lines)
         except McValidationError:
             pass
 
@@ -1773,10 +1773,10 @@ async def request_hint(
     # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
     session.rollback()
 
-    # Workspace: Code-Kontext bauen (live Container → Sleep-Backup).
-    # Nichts lesbar (z. B. Workspace gestoppt) → explizite Nachricht,
-    # damit das LLM den Studenten auf den Workspace-Start hinweist,
-    # statt blind ohne Code zu antworten.
+    # Workspace: build code context (live container → sleep backup).
+    # Nothing readable (e.g. workspace stopped) → explicit message,
+    # so that the LLM points the student to starting the workspace
+    # instead of answering blindly without code.
     ws_files_context = ""
     if task.task_type.value == "workspace":
         ws_files, ws_code_readable = await asyncio.to_thread(
@@ -1784,17 +1784,17 @@ async def request_hint(
             ws_agent, ws_folder_map, ws_file_access)
         if ws_files:
             ws_files_context = (
-                "AKTUELLE CODE-DATEIEN DES STUDENTEN (Workspace, aktueller "
-                "Stand — nur studentensichtbare Dateien):\n" + ws_files
+                "STUDENT'S CURRENT CODE FILES (workspace, current "
+                "state — only files visible to the student):\n" + ws_files
             )
         elif not ws_code_readable:
             ws_files_context = (
-                "CODE DES STUDENTEN NICHT VERFÜGBAR: Der aktuelle Code "
-                "konnte nicht geladen werden, weil der Workspace nicht "
-                "läuft (oder nicht lesbar ist). Falls du den Code "
-                "benötigst, um die Frage zu beantworten, fordere den "
-                "Studenten auf, den Workspace zu starten (▶ Starten) "
-                "und danach erneut zu fragen."
+                "STUDENT'S CODE NOT AVAILABLE: The current code "
+                "could not be loaded because the workspace is not "
+                "running (or not readable). If you need the code "
+                "to answer the question, ask the student "
+                "to start the workspace (▶ Start) "
+                "and then ask again."
             )
 
     # Rufe LLM fuer sokratischen Hinweis auf
@@ -1802,7 +1802,7 @@ async def request_hint(
         task_description=task.description,
         model_solution=mc_model_solution
         or task.model_solution
-        or "(Keine Musterloesung hintergelegt)",
+        or "(No model solution provided)",
         # Vorlagen-Kontext: Text-Vorlage (falls vorhanden)
         text_template=task.text_template or "",
         current_solution=hint_request.current_solution,
@@ -1931,19 +1931,19 @@ async def generate_student_report(
     if not tasks:
         raise HTTPException(400, tr("No tasks found. Adjust the filter."))
 
-    # ── Daten für das LLM sammeln ──────────────────────────────
+    # ── Collect data for the LLM ──────────────────────────────
 
-    # Aufgaben-Informationen formatieren
+    # Format task information
     tasks_lines = []
     for t in tasks:
-        tasks_lines.append(f"- **{t.title}** ({t.task_type.value}) — {t.max_points} Punkte, Max. Versuche: {t.max_attempts or 'unlimitiert'}")
-        tasks_lines.append(f"  Aufgabenstellung: {t.description[:500]}")
+        tasks_lines.append(f"- **{t.title}** ({t.task_type.value}) — {t.max_points} points, max. attempts: {t.max_attempts or 'unlimited'}")
+        tasks_lines.append(f"  Task description: {t.description[:500]}")
         if t.model_solution:
-            tasks_lines.append(f"  Musterlösung: {t.model_solution[:500]}")
+            tasks_lines.append(f"  Model solution: {t.model_solution[:500]}")
         tasks_lines.append("")
     tasks_data = "\n".join(tasks_lines)
 
-    # Persönliche Studentendaten formatieren (Submissions + Feedback + Hinweise)
+    # Format personal student data (submissions + feedback + hints)
     student_lines = []
     student_lines.append(f"Student: {user.name} ({user.username})")
     student_lines.append("")
@@ -1959,7 +1959,7 @@ async def generate_student_report(
         ).all()
 
         if not subs:
-            student_lines.append(f"- **{task.title}**: Keine Einreichung")
+            student_lines.append(f"- **{task.title}**: No submission")
             student_lines.append("")
             continue
 
@@ -1981,20 +1981,20 @@ async def generate_student_report(
         max_time = max(solve_times) if solve_times else 0
 
         student_lines.append(f"- **{task.title}**:")
-        student_lines.append(f"  Punkte: {best_points}/{task.max_points}, Versuche: {total_attempts}")
+        student_lines.append(f"  Points: {best_points}/{task.max_points}, attempts: {total_attempts}")
         if solve_times:
-            student_lines.append(f"  Bearbeitungsdauer: Ø {avg_time/60:.1f}min, Max {max_time/60:.1f}min")
+            student_lines.append(f"  Working time: avg {avg_time/60:.1f}min, max {max_time/60:.1f}min")
 
-        # Feedback-Kommentare der letzten Submission (leere Kommentare
-        # überspringen — bei MC ist der Kommentar per Design leer)
+        # Feedback comments of the latest submission (skip empty
+        # comments — for MC the comment is empty by design)
         for fb in latest_sub.feedback_list:
             if not fb.comment:
                 continue
             source_label = "LLM" if fb.source == FeedbackSource.LLM else "Tutor"
             student_lines.append(f"  [{source_label}]: {fb.comment[:300]}")
 
-        # MC: Feedback-Texte liegen in mc_result → kompakte Zusammenfassung
-        # für das LLM (wird NICHT in der Feedback-UI angezeigt)
+        # MC: feedback texts live in mc_result → compact summary
+        # for the LLM (NOT shown in the feedback UI)
         if task.task_type.value == "mc" and latest_sub.mc_result:
             try:
                 mc_lines = mc_report_summary(json.loads(latest_sub.mc_result))
@@ -2002,22 +2002,22 @@ async def generate_student_report(
             except (json.JSONDecodeError, TypeError):
                 pass
 
-        # Hinweis-Anfragen für diese Aufgabe
+        # Hint requests for this task
         hints = session.exec(
             select(HintExchange)
             .where(HintExchange.task_id == task.id)
             .where(HintExchange.student_id == user.id)
         ).all()
         if hints:
-            student_lines.append(f"  Hinweise angefragt: {len(hints)} mal")
+            student_lines.append(f"  Hints requested: {len(hints)} times")
             for h in hints[:3]:
-                student_lines.append(f"    Frage: {h.question[:200]}")
-                student_lines.append(f"    Antwort: {h.llm_response[:200]}")
+                student_lines.append(f"    Question: {h.question[:200]}")
+                student_lines.append(f"    Answer: {h.llm_response[:200]}")
 
         student_lines.append("")
 
     if not has_submissions:
-        student_lines.append("Keine Einreichungen bei den gefilterten Aufgaben.")
+        student_lines.append("No submissions for the filtered tasks.")
 
     student_data = "\n".join(student_lines)
 

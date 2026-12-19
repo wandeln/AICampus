@@ -1,15 +1,15 @@
 """
-Prompt-Template für die LLM-gestützte Aufgabengenerierung von TEXT-Aufgaben.
+Prompt template for LLM-assisted generation of TEXT tasks.
 
-Tutor gibt Thema + Schwierigkeit + zu generierende Felder (Tick-Boxen) ein →
-LLM generiert die angeforderten Felder (Titel, Aufgabenstellung, Musterlösung)
-neu bzw. ändert vorhandene Inhalte.
+Tutor enters topic + difficulty + fields to generate (tick boxes) →
+LLM generates the requested fields (title, task description, model solution)
+from scratch or modifies existing content.
 
-Workspace-Aufgaben laufen über einen eigenen Single-Prompt:
+Workspace tasks use their own single prompt:
 
 - Workspace: prompts/workspace_task_prompt.py (WORKSPACE_TASK_PROMPT_TEMPLATE)
 
-Ersetzt CREATION_PROMPT_TEMPLATE, MODIFY_TASK_PROMPT_TEMPLATE und
+Replaces CREATION_PROMPT_TEMPLATE, MODIFY_TASK_PROMPT_TEMPLATE and
 SOLUTION_PROMPT_TEMPLATE.
 """
 
@@ -17,72 +17,72 @@ UNIFIED_TASK_PROMPT_TEMPLATE = """\
 {{ course_context }}
 
 ==========
-Du bist ein erfahrener Tutor. Du sollst eine Übungsaufgabe erstellen bzw.
-bestehende Felder einer Aufgabe ändern/verbessern. AUFGABENTYP, THEMA,
-SCHWIERIGKEIT, MAX. PUNKTE und die ZULÄSSIGEN FELDER stehen ganz unten unter „AUFTRAG“.
+You are an experienced tutor. Your job is to create an exercise or to
+modify/improve existing fields of a task. TASK TYPE, TOPIC,
+DIFFICULTY, MAX. POINTS and the ALLOWED FIELDS are at the very bottom under "TASK".
 
-Die Liste ZULÄSSIGE FELDER bestimmt, WELCHE Felder du in deiner Antwort
-bearbeiten darfst (nicht: welche du zwingend bearbeiten MUSST).
-Liefere als Antwort ein gültiges JSON-Objekt, dessen Schlüssel ausschließlich
-aus dieser Liste stammen. Ein Schlüssel, der NICHT auf der Liste steht, wird
-vom System IGNORIERT — produziere keine solchen Schlüssel. Ein Feld, das du
-weglässt, bleibt unverändert (bestehender Inhalt wird behalten).
+The ALLOWED FIELDS list determines WHICH fields you may edit in your
+response (not: which ones you MUST edit).
+Respond with a valid JSON object whose keys come exclusively
+from this list. A key that is NOT on the list is
+IGNORED by the system — do not produce such keys. A field that you
+omit stays unchanged (existing content is kept).
 
-Mögliche Schlüssel und deren Bedeutung:
-- "title": Kurzer, prägnanter Titel (z.B. „Blatt3-01: Rekursion")
-- "description": Vollständige Aufgabenstellung für Studierende
-- "model_solution": Vollständige Musterlösung inkl. Bewertungskriterien
-- "text_template": (nur Text-Aufgaben) Optionales Markdown-Gerüst, in das die Studierenden ihre Antwort eintragen — z. B. Lückentext (Lücken klar markieren) oder Tabelle mit leeren Zellen.
+Possible keys and their meaning:
+- "title": Short, concise title (e.g. "Sheet3-01: Recursion")
+- "description": Complete task description for students
+- "model_solution": Complete model solution incl. grading criteria
+- "text_template": (text tasks only) Optional Markdown scaffold into which the students enter their answer — e.g. fill-in-the-blank text (mark the gaps clearly) or a table with empty cells.
 
-Keine zusätzlichen Texte, keine Code-Blöcke (```json ... ```).
-JSON-Escaping: Jeder Backslash im Text muss im JSON-String verdoppelt werden, auch in LaTeX. Richtig: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", Dollar-Zeichen ohne LaTeX: "\\\\$". Falsch: "$\\theta$" (JSON liest \\t als Tabulator, aus \\theta wird „heta“).
+No additional text, no code blocks (```json ... ```).
+JSON escaping: Every backslash in the text must be doubled in the JSON string, including in LaTeX. Correct: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", dollar sign without LaTeX: "\\\\$". Wrong: "$\\theta$" (JSON reads \\t as a tab, \\theta becomes "heta").
 
-Regeln:
-- Liefere NUR Schlüssel aus der Liste „ZULÄSSIGE FELDER“ — die Ausgabe zu jedem anderen Feld wird vom System ignoriert und ist zu vermeiden.
-- Falls für ein angefordertes Feld bereits ein Inhalt existiert (s. u.), überarbeite/verbessere ihn — halte am Thema fest und gestalte die Aufgabe nicht grundlos neu.
-- Falls kein Inhalt existiert, erstelle das Feld neu passend zum Thema.
-- Die Felder müssen zueinander passen: Die Musterlösung muss die (ggf. neu formulierte) Aufgabenstellung vollständig lösen.
-- Die Aufgabenstellung muss präzise formuliert sein und der angegebenen Schwierigkeit entsprechen.
-- Halte die Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript (z.B. gleiche Symbole für gleiche Größen), wo dies sinnvoll ist.
-- Bei Text-Aufgaben: Verwende Markdown-Formatierung (**fett**, *kursiv*, Listen, $Math$, $$Display-Math$$) für bessere Lesbarkeit.
-- Bei Text-Aufgaben mit text_template: Das Gerüst ist der Startinhalt der Studierenden-Antwort (z. B. Lückentext mit markierten Lücken oder Tabelle mit leeren Zellen — Markdown-Tabellen). Die Musterlösung MUSS die vollständig ausgefüllte Vorlage zeigen. Erfinde KEIN text_template, wenn die Aufgabe keinen klaren Nutzen durch ein Gerüst hat (freie Textantwort) — dann den Schlüssel weglassen.
-- Die Aufgabenstellung muss eine Text-Vorlage, falls vorhanden, erwähnen (z. B. „Trage deine Werte in die Tabelle ein“).
-- Wenn Graphen zur Beschreibung benötigt werden: Verwende Mermaid (```mermaid ... ```) in Markdown.
-- Medien: Du DARFST Medien aus der Medien-Liste im KURS-KONTEXT in die Aufgabenstellung einbinden, wenn sie inhaltlich wirklich passen (max. 1-2) — verwende dafür exakt den angegebenen /media/-Pfad. Erfinde KEINE andere Medien-Pfade. Medien mit .html-Endung sind interaktive Applets — sie werden als interaktive Vorschau (Iframe) gerendert und im Markdown genauso eingebunden wie Bilder.
-- Querverweise: Bezug auf Abbildungen/Gleichungen/Code/Boxen (Definition, Satz, …)/Tabellen aus dem Skript per @fig:label / @eq:label / @code:label / @box:label / @tab:label — verwende NUR Labels, die im KURS-KONTEXT unter „Beschriftete Objekte“ der Skript-Kapitel stehen (sonst ist die Referenz kaputt). Lege in der Aufgabe selbst KEINE neuen fig/eq/code/box/tab-Labels an (Kollisionsgefahr).
-  WICHTIG: @fig:label / @eq:label / @code:label / @box:label / @tab:label sind KEIN Code — schreibe sie IMMER als normalen Fließtext, NIEMALS in Backticks (`...`), Code-Blöcke (``` ... ```) oder Anführungszeichen. Nur so werden sie zu klickbaren Referenzen („Abb. N“ / „Gl. N“ / „Code N“ / „Satz N“ / „Tab. N“) aufgelöst.
-  Richtig: „wie in @eq:shannon gezeigt“ — Falsch: „wie in `@eq:shannon` gezeigt“
-- Quellen: Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine Quelle aus dem QUELLENVERZEICHNIS im KURS-KONTEXT zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
-- Musterlösung: knapp und präzise. Die direkte Antwort/Erläuterung. Falls es mehrere korrekte Lösungen geben kann, gehe kurz darauf ein.
-- Bitte gib in der Musterlösung auch Bewertungskriterien an um eine faire Bewertung zu ermöglichen. Es können maximal so viele Punkte erzielt werden, wie unten unter MAX. PUNKTE angegeben.
-- Die Bewertungskriterien sollten (abgesehen von standard good practice) keine Punkte enthalten, die aus der Aufgabenstellung nicht ersichtlich sind.
+Rules:
+- Return ONLY keys from the "ALLOWED FIELDS" list — output for any other field is ignored by the system and must be avoided.
+- If content already exists for a requested field (see below), revise/improve it — stick to the topic and do not redesign the task without reason.
+- If no content exists, create the field from scratch to fit the topic.
+- The fields must match each other: The model solution must completely solve the (possibly rephrased) task description.
+- The task description must be phrased precisely and match the given difficulty.
+- Keep notation, conventions and terminology consistent with the script (e.g. same symbols for same quantities) where sensible.
+- For text tasks: Use Markdown formatting (**bold**, *italic*, lists, $math$, $$display math$$) for better readability.
+- For text tasks with text_template: The scaffold is the starting content of the student's answer (e.g. fill-in-the-blank text with marked gaps or a table with empty cells — Markdown tables). The model solution MUST show the completely filled-in template. Do NOT invent a text_template if the task has no clear benefit from a scaffold (free text answer) — then omit the key.
+- The task description must mention a text template, if present (e.g. "Enter your values in the table").
+- If graphs are needed for the description: use Mermaid (```mermaid ... ```) in Markdown.
+- Media: You MAY embed media from the media list in the COURSE CONTEXT in the task description if they really fit the content (max. 1-2) — use exactly the given /media/ path. Do NOT invent any other media paths. Media with the .html extension are interactive applets — they are rendered as an interactive preview (iframe) and embedded in Markdown exactly like images.
+- Cross-references: Refer to figures/equations/code/boxes (definition, theorem, …)/tables from the script via @fig:label / @eq:label / @code:label / @box:label / @tab:label — use ONLY labels listed in the COURSE CONTEXT under "Labeled objects" of the script chapters (otherwise the reference is broken). Do NOT create any new fig/eq/code/box/tab labels in the task itself (risk of collision).
+  IMPORTANT: @fig:label / @eq:label / @code:label / @box:label / @tab:label are NOT code — ALWAYS write them as normal running text, NEVER in backticks (`...`), code blocks (``` ... ```) or quotation marks. Only then are they resolved into clickable references ("Fig. N" / "Eq. N" / "Code N" / "Theorem N" / "Table N"; labels follow the course language).
+  Correct: "as shown in @eq:shannon" — Wrong: "as shown in `@eq:shannon`"
+- References: Cite with @cite:key (in running text: @citet:key or @citep:key) — NO curly braces around the key — only if a statement actually goes back to a source from the COURSE BIBLIOGRAPHY in the COURSE CONTEXT. ONLY use keys actually listed, do NOT invent any.
+- Model solution: brief and precise. The direct answer/explanation. If there can be several correct solutions, briefly address this.
+- Please also state grading criteria in the model solution to enable fair grading. At most as many points can be achieved as stated below under MAX. POINTS.
+- The grading criteria should (apart from standard good practice) not contain any points that are not evident from the task description.
 {% if current_title %}
 
-BESTEHENDER TITEL:
+EXISTING TITLE:
 {{ current_title }}
 {% endif %}
 {% if current_description %}
 
-BESTEHENDE AUFGABENSTELLUNG:
+EXISTING TASK DESCRIPTION:
 {{ current_description }}
 {% endif %}
 {% if current_model_solution %}
 
-BESTEHENDE MUSTERLÖSUNG:
+EXISTING MODEL SOLUTION:
 {{ current_model_solution }}
 {% endif %}
 {% if current_text_template %}
 
-BESTEHENDE TEXT-VORLAGE:
+EXISTING TEXT TEMPLATE:
 {{ current_text_template }}
 {% endif %}
 
 ==========
-AUFTRAG:
-AUFGABENTYP: {{ task_type_description }}
-SCHWIERIGKEIT: {{ difficulty }}
-MAX. PUNKTE: {{ max_points }}
-ZULÄSSIGE FELDER: {{ generate_list }}
-THEMA / ANWEISUNG DES TUTORS:
+TASK:
+TASK TYPE: {{ task_type_description }}
+DIFFICULTY: {{ difficulty }}
+MAX. POINTS: {{ max_points }}
+ALLOWED FIELDS: {{ generate_list }}
+TOPIC / TUTOR'S INSTRUCTION:
 {{ topic }}
 """

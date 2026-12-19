@@ -1,14 +1,14 @@
 """
-MCP-Client-Kontext: Der Browser des Users meldet seinen aktuellen
-UI-Zustand (offene Seite, markierter Text, aktuelles Kapitel/Folie) —
-das MCP-Tool `get_user_focus` (api/mcp_server.py) nutzt ihn.
+MCP client context: the user's browser reports its current
+UI state (open page, selected text, current chapter/slide) —
+the MCP tool `get_user_focus` (api/mcp_server.py) uses it.
 
-- POST /api/mcp/client-context → Upsert (Session-Auth, eigene Zustände)
+- POST /api/mcp/client-context → upsert (session auth, own state only)
 
-Last-write-wins: Bei mehreren Tabs zählt der zuletzt aktive
-(versteckte Tabs melden nicht — s. static/js/mcp-context.js).
-Nur nicht-sensible UI-Zustände; kein Logging des Inhalts
-(s. docs/LLM-plans/mcp-client-context.md).
+Last-write-wins: with several tabs, the most recently active one counts
+(hidden tabs do not report — see static/js/mcp-context.js).
+Only non-sensitive UI state; the content is not logged
+(see docs/LLM-plans/mcp-client-context.md).
 """
 
 import logging
@@ -46,7 +46,7 @@ async def report_client_context(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Aktuellen UI-Zustand des Users updaten (für MCP get_user_focus)."""
+    """Update the user's current UI state (for MCP get_user_focus)."""
     slide_index: int | None = None
     slide_count: int | None = None
     slide_text: str | None = None

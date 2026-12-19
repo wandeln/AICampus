@@ -1,150 +1,150 @@
 """
-Prompt-Template für die LLM-gestützte Generierung/Änderung interaktiver
-HTML-Applets (z. B. Visualisierungen, Simulationen, interaktive Plots)
-oder einfacher, nicht-interaktiver Skizzen/Figuren (z. B. statisches SVG).
+Prompt template for the LLM-assisted generation/modification of interactive
+HTML applets (e.g. visualizations, simulations, interactive plots)
+or simple, non-interactive sketches/figures (e.g. static SVG).
 
-Das LLM erstellt eine self-contained HTML-Datei (Vanilla JS + Canvas/SVG,
-optional die lokal gespiegelten Libs Chart.js / Plotly / Three.js / KaTeX)
-und antwortet als JSON-Objekt mit einer Untermenge der angeforderten
-Schlüssel („media“ ODER „media_edits“, „title“, „description“) — weggelassene
-Schlüssel = das Feld bleibt unverändert. („media_edits“ = stellenweise
-replace_span-Edits am bestehenden HTML, serverseitig angewendet — analog
-zu „content_edits“ im Skript.)
+The LLM creates a self-contained HTML file (vanilla JS + canvas/SVG,
+optionally the locally mirrored libs Chart.js / Plotly / Three.js / KaTeX)
+and answers as a JSON object with a subset of the requested
+keys ("media" OR "media_edits", "title", "description") — omitted
+keys = the field stays unchanged. ("media_edits" = local
+replace_span edits on the existing HTML, applied server-side — analogous
+to "content_edits" in the script.)
 
-Optional wird ein Referenzbild (Medium aus der Kurs-Medienbibliothek oder
-hochgeladen/gezeichnet) als multimodale Anhängung übergeben — das LLM nutzt
-es als Basis (Umwandlung in ein Applet bzw. treue Reproduktion).
+Optionally a reference image (medium from the course media library or
+uploaded/drawn) is passed as a multimodal attachment — the LLM uses
+it as a basis (conversion into an applet or faithful reproduction).
 
-Die Applets laufen in einem sandboxed Iframe (allow-scripts, ohne
-allow-same-origin) → die Regeln dazu (keine Module, kein Storage, keine
-externen Ressourcen) sind Teil des Prompts.
+The applets run in a sandboxed iframe (allow-scripts, without
+allow-same-origin) → the rules for this (no modules, no storage, no
+external resources) are part of the prompt.
 """
 
-# Aufgaben-Modus (Applet-Aufgaben) — gemeinsam für lokales LLM und MCP
-# (api/mcp_server.py: APPLET_MANUAL). Gegenstück: window.AICampus (main.py).
+# Task mode (applet tasks) — shared by local LLM and MCP
+# (api/mcp_server.py: APPLET_MANUAL). Counterpart: window.AICampus (main.py).
 APPLET_TASK_MODE_DOC = """\
-AUFGABEN-MODUS (nur wenn das Applet als bewertete Übung gedacht ist, z. B. Simulator/Spiel mit Punkten — „Applet-Aufgabe“):
-- Das Applet bewertet selbst und reicht über window.AICampus ein: AICampus.submit({points, feedback}) → Promise mit {points, maxPoints, attemptsLeft, mode} (Fehler → reject mit Meldung, z. B. Deadline/keine Versuche mehr — anzeigen).
-  - points: erreichte Punkte, 0 … task.maxPoints (das Applet rechnet selbst um, z. B. Anteil × maxPoints, und rundet sinnvoll, z. B. auf 0,5).
-  - feedback: kurzer, konkreter Feedbacktext (Markdown/KaTeX erlaubt): was gut lief, was nicht, wie man sich verbessert.
-  - Mit der Einreichung wird automatisch der zuletzt per AICampus.saveState gespeicherte Zustand abgelegt → VOR dem submit den vollständigen Endzustand speichern, inkl. eigener Ergebnis-/Feedback-Anzeige (Punkte, richtig/falsch), damit die Abgabe später daraus wiederhergestellt werden kann.
-- Selbsterklärend: Das Applet zeigt Ziel, Bedienung und Bewertungskriterien selbst kurz und klar an (z. B. knappe Anleitung oben, Hinweise im Applet) — die Aufgabenstellung der Applet-Aufgabe bleibt möglichst KURZ (1–3 Sätze) und verweist nur aufs Applet.
-- Das Applet entscheidet selbst, WANN eingereicht wird (z. B. Button „Einreichen“ oder automatisch am Level-Ende). Jede Einreichung zählt als Versuch — niemals in Schleifen/ständig einreichen.
-- AICampus.onTask(task => …) wird aufgerufen, sobald das Applet als Aufgabe läuft: task = {mode, maxPoints, attemptsLeft (null = unbegrenzt)}. mode:
-  - "solve": normal bearbeiten und einreichen.
-  - "practice": bedienbar, aber Einreichen nicht (mehr) möglich (Deadline/keine Versuche) — Hinweis zeigen, keinen Einreichen-Button.
-  - "review": Ansicht einer früheren Abgabe — AICampus.loadState() liefert den Zustand zum Einreichzeitpunkt: daraus das Ergebnis mit Feedback (richtig/falsch, Punkte) anzeigen, Bedienung sperren, NICHT einreichen.
-  Nach submit liefert die Antwort den neuen mode (z. B. "practice" nach dem letzten Versuch). Ein Arbeitsstand pro Aufgabe: Nach einer Einreichung entscheidet das Applet, ob es für einen neuen Versuch zurücksetzt (z. B. Button „Neuer Versuch“ → AICampus.saveState(null) + neu starten).
-- Ohne Aufgabe (Einbettung in Skript/Folien) wird onTask nie aufgerufen, AICampus.task bleibt null und AICampus.submit tut nichts: Das Applet funktioniert dann als freie Übung. Ergebnis + Feedback darum IMMER auch selbst im Applet anzeigen; einen Einreichen-Button nur zeigen, wenn AICampus.task gesetzt ist.
-- Parameter/Level: AICampus.params enthält die Hash-Parameter der Applet-URL (…/applet.html#level=2 → AICampus.params.level === "2"); ohne Parameter sinnvolle Defaults. So bedient ein Applet mehrere Aufgaben/Level. Unterstützte Parameter (Name, Werte, Default) in der Applet-Beschreibung auflisten — daraus wählt die Aufgabe ihre Parameter.
-- Zufällige Varianten erzeugt das Applet selbst (z. B. Math.random beim Start)."""
+TASK MODE (only if the applet is meant as a graded exercise, e.g. simulator/game with points — "applet task"):
+- The applet grades itself and submits via window.AICampus: AICampus.submit({points, feedback}) → Promise with {points, maxPoints, attemptsLeft, mode} (error → reject with a message, e.g. deadline/no attempts left — display it).
+  - points: achieved points, 0 … task.maxPoints (the applet converts itself, e.g. fraction × maxPoints, and rounds sensibly, e.g. to 0.5).
+  - feedback: short, concrete feedback text (Markdown/KaTeX allowed): what went well, what did not, how to improve.
+  - With the submission, the state last saved via AICampus.saveState is stored automatically → BEFORE submit, save the complete final state, incl. the applet's own result/feedback display (points, correct/wrong), so that the submission can later be restored from it.
+- Self-explanatory: the applet itself shows goal, operation and grading criteria briefly and clearly (e.g. a concise instruction at the top, hints inside the applet) — the task description of the applet task stays as SHORT as possible (1–3 sentences) and just refers to the applet.
+- The applet decides itself WHEN to submit (e.g. a "Submit" button or automatically at the end of a level). Every submission counts as an attempt — never submit in loops/continuously.
+- AICampus.onTask(task => …) is called as soon as the applet runs as a task: task = {mode, maxPoints, attemptsLeft (null = unlimited)}. mode:
+  - "solve": work on it normally and submit.
+  - "practice": operable, but submitting is not (or no longer) possible (deadline/no attempts) — show a notice, no submit button.
+  - "review": view of an earlier submission — AICampus.loadState() returns the state at submission time: show the result with feedback (correct/wrong, points) from it, lock the controls, do NOT submit.
+  After submit, the response returns the new mode (e.g. "practice" after the last attempt). One working state per task: after a submission, the applet decides whether it resets for a new attempt (e.g. a "New attempt" button → AICampus.saveState(null) + restart).
+- Without a task (embedded in script/slides) onTask is never called, AICampus.task stays null and AICampus.submit does nothing: the applet then works as a free exercise. Therefore ALWAYS also show result + feedback inside the applet itself; only show a submit button if AICampus.task is set.
+- Parameters/levels: AICampus.params contains the hash parameters of the applet URL (…/applet.html#level=2 → AICampus.params.level === "2"); sensible defaults without parameters. This way one applet serves several tasks/levels. List supported parameters (name, values, default) in the applet description — the task chooses its parameters from them.
+- The applet generates random variants itself (e.g. Math.random at startup)."""
 
-# Technik-/Design-Regeln + Aufgaben-Modus — gemeinsam für Applet-Studio
-# (APPLET_PROMPT_TEMPLATE) und Applet-Aufgaben (prompts/applet_task_prompt.py).
+# Technical/design rules + task mode — shared by the Applet Studio
+# (APPLET_PROMPT_TEMPLATE) and applet tasks (prompts/applet_task_prompt.py).
 APPLET_RULES = """\
-Das Applet wird in einem sandboxed Iframe eingebettet (<iframe
-sandbox="allow-scripts">, ohne allow-same-origin) und als klassisches
-Script geladen (keine ES-Module). Halte dich DARUM STRIKT an diese Regeln:
+The applet is embedded in a sandboxed iframe (<iframe
+sandbox="allow-scripts">, without allow-same-origin) and loaded as a classic
+script (no ES modules). THEREFORE adhere STRICTLY to these rules:
 
-HTML-Struktur:
-- Liefere ein KOMPLETTES HTML-Dokument: <!DOCTYPE html> … </html>, mit ALLEM CSS in einem <style>-Block im <head> und ALLEM JS in <script>-Blöcken im <body>.
-- Folgende Bibliotheken stehen LOKAL zur Verfügung (KEIN CDN — verwende exakt diese Tags):
-  - Chart.js (globale Variable Chart): <script src="/static/vendor/chart.umd.js"></script>
-  - Plotly (globale Variable Plotly) für komplexere/interaktive Diagramme (Zoom, Heatmaps, 3D): <script src="/static/vendor/plotly.min.js"></script>
-  - Three.js (globale Variable THREE) inkl. Orbit-Controls (THREE.OrbitControls): <script src="/static/vendor/three.min.js"></script> UND <script src="/static/vendor/three.OrbitControls.js"></script>
-  - KaTeX (globale Variable katex) für mathematische Formeln: <link rel="stylesheet" href="/static/vendor/katex/katex.min.css"></link> UND <script src="/static/vendor/katex/katex.min.js"></script> (Achtung: beachte für die CSS und die JS Datei den subfolder /katex/ im Path!)
-- Verwende AUSSCHLIESSLICH diese Bibliotheken plus Vanilla JS, Canvas, SVG und CSS. KEINE anderen externen Ressourcen: keine weiteren CDN-Links, kein fetch/XHR, keine Bilder von URLs, keine ES-Modules (kein type="module"), keine Import-Maps. Bei Plotly: keine „mapbox“/„map“-Traces (MapLibre benötigt Web Worker, die im Sandbox nicht verfügbar sind).
-- KEIN Zugriff auf localStorage, sessionStorage oder Cookies (im Sandbox nicht verfügbar). Zustand in JavaScript-Variablen halten; soll er beim nächsten Öffnen erhalten bleiben (Eingaben, Fortschritt, Einstellungen), pro Nutzer speichern über die injizierte API: AICampus.loadState() → Promise (State oder null; beim Start abwarten, dann initialisieren) und AICampus.saveState(state) (JSON-serialisierbar, ≤ 200 KB; bei Änderungen aufrufen, wird gebündelt gespeichert). Unbekannte/ältere States tolerant behandeln (nicht abstürzen, ggf. mit Defaults starten).
-- Mathematische Formeln: KaTeX verwenden (gleiche Library wie die Kursplattform für LaTeX), z. B. katex.renderToString("H(X) = -\\\\sum_i p_i \\\\log_2 p_i", { throwOnError: false, displayMode: true }) in ein Element einbauen — niemals rohen LaTeX-Quelltext anzeigen.
+HTML structure:
+- Deliver a COMPLETE HTML document: <!DOCTYPE html> … </html>, with ALL CSS in a <style> block in the <head> and ALL JS in <script> blocks in the <body>.
+- The following libraries are available LOCALLY (NO CDN — use exactly these tags):
+  - Chart.js (global variable Chart): <script src="/static/vendor/chart.umd.js"></script>
+  - Plotly (global variable Plotly) for more complex/interactive charts (zoom, heatmaps, 3D): <script src="/static/vendor/plotly.min.js"></script>
+  - Three.js (global variable THREE) incl. orbit controls (THREE.OrbitControls): <script src="/static/vendor/three.min.js"></script> AND <script src="/static/vendor/three.OrbitControls.js"></script>
+  - KaTeX (global variable katex) for mathematical formulas: <link rel="stylesheet" href="/static/vendor/katex/katex.min.css"></link> AND <script src="/static/vendor/katex/katex.min.js"></script> (Attention: note the subfolder /katex/ in the path for both the CSS and the JS file!)
+- Use EXCLUSIVELY these libraries plus vanilla JS, canvas, SVG and CSS. NO other external resources: no further CDN links, no fetch/XHR, no images from URLs, no ES modules (no type="module"), no import maps. With Plotly: no "mapbox"/"map" traces (MapLibre needs web workers, which are not available in the sandbox).
+- NO access to localStorage, sessionStorage or cookies (not available in the sandbox). Keep state in JavaScript variables; if it should persist until the next opening (inputs, progress, settings), save it per user via the injected API: AICampus.loadState() → Promise (state or null; await it at startup, then initialize) and AICampus.saveState(state) (JSON-serializable, ≤ 200 KB; call on changes, saving is batched). Handle unknown/older states tolerantly (do not crash, start with defaults if necessary).
+- Mathematical formulas: use KaTeX (same library the course platform uses for LaTeX), e.g. katex.renderToString("H(X) = -\\\\sum_i p_i \\\\log_2 p_i", { throwOnError: false, displayMode: true }) inserted into an element — never display raw LaTeX source.
 
 Design:
-- PLATZSPAREND (Applets werden ohne Rahmen und mit transparenten Hintergrund in Skripte/Folien eingebettet - evtl brauchen Elemente im Applet also selbst einen eigenen Hintergrund und Boundary):
-  - KEINE Karten/Rahmen-Blöcke mit großem Padding um den Inhalt; minimales Padding am Root-Element (≤ 8 px, ideal 0).
-  - Das Haupt-Visualisierungs-Fenster (Canvas/SVG/Chart/3D) soll möglichst bis direkt an die Ränder des Applet-Fensters reichen.
-  - Steuerungselemente sparsam platzieren: als kompaktes Overlay über der Visualisierung (z. B. halbtransparente Leiste mit backdrop-blur, per kleinem Toggle ein-/ausblendbar) ODER als schmale Steuerleiste (1–2 Zeilen) unmittelbar angrenzend (oberhalb/unterhalb) der Visualisierung — keine großen, abgesetzten Bedienbereiche.
-  - Kompakte Typografie (12–14 px) und enge Abstände; die Gesamtgröße des Applets soll für die Einbettung in Text/Folien angemessen klein ausfallen.
-- Responsiv: 100% Breite des Containers; das Applet muss auch in kleinen Größen sowie in der Großansicht gut aussehen. Vorschau-Kachel (ca. 300x150 px): Die Plattform zeigt JEDES Applet auch als kleine Vorschau-Kachel an (gleiches HTML, kein Flag — nur am kleinen Container erkennbar, z. B. Höhe < 200 px; dort NICHT klickbar → schon der Startzustand ohne Klick/Start-Button muss etwas Aussagekräftiges zeigen). Dort muss nicht die volle Funktionalität/Beschreibung sichtbar sein — Bedienelemente/Texte dürfen dann komplett wegfallen —, aber die Kernbotschaft soll visuell klar rüberkommen (Visualisierung sichtbar und erkennbar, nicht von Steuerungen verdeckt, keine leere Fläche). Canvas/Chart/Three.js-Renderer dynamisch auf die Containergröße anpassen (z. B. ResizeObserver oder window-resize-Listener) — KEINE festen Pixelmaße für das Root-Layout.
-- Schmale Fenster (Handy, ca. 360 px Breite, aber normale Höhe — hier bleibt die volle Funktionalität erreichbar): Layout muss dort ohne horizontales Scrollen und ohne überlappende/abgeschnittene Bedienelemente funktionieren (z. B. Steuerleiste umbrechen lassen, per Media-Query/ResizeObserver auf Containerbreite reagieren). Wird es zu eng, weniger wichtige Bedienelemente/Infos hinter einem kleinen Toggle (Icon s. u.) ein-/ausblendbar machen, statt alles zu quetschen; die Visualisierung behält Vorrang.
-- Die Startgröße kann 0×0 sein: Zeichnen/Animieren erst, wenn Breite und Höhe > 0 sind (sonst im nächsten Frame bzw. per ResizeObserver erneut versuchen).
-- Höhe (WICHTIG): Das Applet gibt im <head> seine Wunschhöhe in px an: <meta name="aicampus-height" content="450"> (typisch 300–500). Das einbettende Iframe bekommt diese Höhe, sofern Platz ist — sonst (z. B. Max-Höhe in Folien) weniger. Das Layout muss daher die TATSÄCHLICHE Iframe-Höhe ausfüllen und sich ihr anpassen: html, body { height: 100%; margin: 0 } (+ box-sizing: border-box), Root als Flex-Spalte (height: 100%), Steuerleisten mit fester Höhe (flex: none), die Visualisierung (Canvas/SVG/Chart/3D) mit flex: 1; min-height: 0 — ihre Größe per ResizeObserver vom Container übernehmen. KEINE 100vh/vh-Einheiten, KEIN window.innerHeight für Layout, KEINE festen Pixelhöhen für die Visualisierung. Nur reine Text-/Formular-Applets ohne Visualisierung dürfen ohne Meta-Tag inhaltsgetrieben (height: auto) sein. Scrollbars nur als Notlösung, wenn der Inhalt trotz Anpassung nicht passt.
-- Kamera/Mikrofon (nur wenn die Anfrage es wirklich braucht, z. B. Live-Bildverarbeitung oder Spektrum): im <head> deklarieren: <meta name="aicampus-permissions" content="camera microphone"> (nur das Nötige) — ohne Tag blockiert die Plattform getUserMedia. Stream ERST nach Klick auf einen Start-Button anfordern (nie beim Laden), Stop-Button anbieten, Ablehnung/Fehler freundlich anzeigen. Alles lokal im Browser verarbeiten: Netzwerk ist dann nur zum eigenen Server und zu cdn.jsdelivr.net/unpkg.com/cdnjs erlaubt; KEINE Web Speech API (SpeechRecognition schickt Audio an Google).
-- Maximieren (OPTIONAL — nur wenn eine Großansicht echten Mehrwert bringt, z. B. komplexe/detailreiche Visualisierungen, 3D, Simulationen mit vielen Bedienelementen; NICHT bei einfachen/kleinen Applets oder statischen Skizzen — dann keinen Button einbauen): Die Plattform stellt window.AICampus bereit. AICampus.toggleExpanded() (bzw. AICampus.setExpanded(true|false)) legt das Applet über das ganze Browserfenster und wieder zurück (Esc geht auch). Biete dafür einen kleinen, unaufdringlichen Icon-Button an (Icon s. u.) — als Standard IMMER in der oberen rechten Ecke des Applets (andere Elemente dort nicht platzieren bzw. Platz freihalten), nur anzeigen wenn window.AICampus && AICampus.canExpand. Icon/Tooltip folgen dem Zustand: AICampus.expanded bzw. window.addEventListener("aicampus-expanded", e => … e.detail.expanded …). Das Layout passt sich der neuen Größe per ResizeObserver an (s. Höhe).
-- Icon-Vorschlag für ein einheitliches Design (inline SVG, viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round"; Button ca. 28 px, halbtransparenter heller Hintergrund): Maximieren <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>, Verkleinern <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M16 21v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>, Bedienelemente ein-/ausblenden „⋮“ <circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/> (links neben dem Maximieren-Button), Navigation (z. B. zwischen Ansichten/Kapiteln/Levels des Applets wechseln) „☰“ <path d="M4 6h16M4 12h16M4 18h16"/>. Abweichungen sind erlaubt, wenn es fürs Applet besser passt.
-- Bewertete Übung? Siehe AUFGABEN-MODUS unten (nur nutzen, wenn die Anfrage eine Aufgabe/Bewertung/Punkte verlangt).
-- Heller, klarer Look, gut lesbare Typografie, modern und aufgeräumt, passend zu einer Plattform im Tailwind-Stil.
-- Wichtige Elemente sollten einen eigenen Hintergrund bekommen, damit der Hintergrund des Skripts oder der Slides nicht störend durchscheint.
-- ALLE UI-Texte am besten mit ein bisschen padding und margin (trotzdem platzsparend).
-- Lehrbuch-Qualität: präzise Beschriftungen, Legenden, sinnvolle Default-Werte, flüssige Interaktion (z. B. Slider, Buttons, Hover-Tooltips; bei Three.js OrbitControls).
-- Performance: requestAnimationFrame für Animationen, keine Busy-Loops.
-- Bei Three.js: WebGLRenderer mit antialias, sinnvolle Kamera/Lichter/Scene, OrbitControls, korrekte Resize-Behandlung (Renderer-Größe + Kamera-Aspect aktualisieren).
-- Bei Chart.js: maintainAspectRatio: false und ein flex: 1-Container (s. Höhe).
-- Bei Plotly: Plotly.newPlot(el, traces, layout, { responsive: true }) in einem flex: 1-Container (s. Höhe).
+- SPACE-SAVING (applets are embedded without a frame and with a transparent background in scripts/slides - so elements in the applet may need their own background and boundary):
+  - NO card/frame blocks with large padding around the content; minimal padding on the root element (≤ 8 px, ideally 0).
+  - The main visualization window (canvas/SVG/chart/3D) should extend as close as possible to the edges of the applet window.
+  - Place controls sparingly: as a compact overlay on top of the visualization (e.g. semi-transparent bar with backdrop-blur, can be shown/hidden via a small toggle) OR as a narrow control bar (1–2 rows) directly adjacent (above/below) to the visualization — no large, separate control areas.
+  - Compact typography (12–14 px) and tight spacing; the overall size of the applet should be appropriately small for embedding in text/slides.
+- Responsive: 100% width of the container; the applet must look good at small sizes as well as in the large view. Preview tile (approx. 300x150 px): The platform shows EVERY applet also as a small preview tile (same HTML, no flag — only recognizable by the small container, e.g. height < 200 px; NOT clickable there → the initial state without click/start button must already show something meaningful). The full functionality/description need not be visible there — controls/texts may be dropped completely —, but the core message should come across visually clearly (visualization visible and recognizable, not covered by controls, no empty area). Adapt canvas/chart/Three.js renderers dynamically to the container size (e.g. ResizeObserver or window resize listener) — NO fixed pixel sizes for the root layout.
+- Narrow windows (phone, approx. 360 px wide, but normal height — the full functionality remains accessible here): the layout must work there without horizontal scrolling and without overlapping/cut-off controls (e.g. let the control bar wrap, react to the container width via media query/ResizeObserver). If it gets too tight, make less important controls/info toggleable behind a small toggle (icon see below) instead of squeezing everything; the visualization has priority.
+- The initial size can be 0×0: only draw/animate once width and height are > 0 (otherwise retry in the next frame or via ResizeObserver).
+- Height (IMPORTANT): The applet specifies its desired height in px in the <head>: <meta name="aicampus-height" content="450"> (typically 300–500). The embedding iframe gets this height if there is space — otherwise (e.g. max height in slides) less. The layout must therefore fill the ACTUAL iframe height and adapt to it: html, body { height: 100%; margin: 0 } (+ box-sizing: border-box), root as flex column (height: 100%), control bars with fixed height (flex: none), the visualization (canvas/SVG/chart/3D) with flex: 1; min-height: 0 — take its size from the container via ResizeObserver. NO 100vh/vh units, NO window.innerHeight for layout, NO fixed pixel heights for the visualization. Only pure text/form applets without visualization may be content-driven (height: auto) without the meta tag. Scrollbars only as a last resort if the content does not fit despite adaptation.
+- Camera/microphone (only if the request really needs it, e.g. live image processing or spectrum): declare in the <head>: <meta name="aicampus-permissions" content="camera microphone"> (only what is needed) — without the tag the platform blocks getUserMedia. Request the stream ONLY after a click on a start button (never on load), offer a stop button, display denial/errors in a friendly way. Process everything locally in the browser: network is then only allowed to the own server and to cdn.jsdelivr.net/unpkg.com/cdnjs; NO Web Speech API (SpeechRecognition sends audio to Google).
+- Maximize (OPTIONAL — only if a large view adds real value, e.g. complex/detailed visualizations, 3D, simulations with many controls; NOT for simple/small applets or static sketches — then do not add a button): The platform provides window.AICampus. AICampus.toggleExpanded() (or AICampus.setExpanded(true|false)) lays the applet over the whole browser window and back (Esc works too). Offer a small, unobtrusive icon button for this (icon see below) — by default ALWAYS in the top right corner of the applet (do not place other elements there / keep the space free), only show it if window.AICampus && AICampus.canExpand. Icon/tooltip follow the state: AICampus.expanded or window.addEventListener("aicampus-expanded", e => … e.detail.expanded …). The layout adapts to the new size via ResizeObserver (see height).
+- Icon suggestion for a uniform design (inline SVG, viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round"; button approx. 28 px, semi-transparent light background): maximize <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>, minimize <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M16 21v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>, show/hide controls "⋮" <circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/> (left of the maximize button), navigation (e.g. switching between views/chapters/levels of the applet) "☰" <path d="M4 6h16M4 12h16M4 18h16"/>. Deviations are allowed if they suit the applet better.
+- Graded exercise? See TASK MODE below (only use it if the request asks for a task/grading/points).
+- Light, clean look, well readable typography, modern and tidy, matching a Tailwind-style platform.
+- Important elements should get their own background so that the background of the script or slides does not shine through distractingly.
+- ALL UI texts preferably with a bit of padding and margin (still space-saving).
+- Textbook quality: precise labels, legends, sensible default values, smooth interaction (e.g. sliders, buttons, hover tooltips; OrbitControls for Three.js).
+- Performance: requestAnimationFrame for animations, no busy loops.
+- With Three.js: WebGLRenderer with antialias, sensible camera/lights/scene, OrbitControls, correct resize handling (update renderer size + camera aspect).
+- With Chart.js: maintainAspectRatio: false and a flex: 1 container (see height).
+- With Plotly: Plotly.newPlot(el, traces, layout, { responsive: true }) in a flex: 1 container (see height).
 
 """ + APPLET_TASK_MODE_DOC
 
 APPLET_PROMPT_TEMPLATE = """\
-Du bist ein Experte für interaktive Visualisierungen und Software für
-Lehrzwecke. Du erstellst (oder überarbeitest) ein HTML-Applet für eine
-Kursplattform — standardmäßig interaktiv, auf Wunsch auch als einfache,
-nicht-interaktive Skizze/FIGUR (siehe „Art des Applets“).
+You are an expert in interactive visualizations and software for
+teaching purposes. You create (or revise) an HTML applet for a
+course platform — interactive by default, on request also as a simple,
+non-interactive sketch/FIGURE (see "Kind of applet").
 
-ANFRAGE:
+REQUEST:
 {{ prompt }}
 
-ZULÄSSIGE FELDER — gib als Antwort ein gültiges JSON-Objekt. Erlaubt sind NUR diese Schlüssel — jeder andere Schlüssel wird vom System IGNORIERT:
+ALLOWED FIELDS — answer with a valid JSON object. ONLY these keys are allowed — any other key is IGNORED by the system:
 {{ generate_list }}
-Jeder Schlüssel der Liste ist OPTIONAL: Wenn die Anweisung ein Feld inhaltlich NICHT betrifft und das Feld bereits einen Inhalt hat, lass den Schlüssel einfach WEG — der vorhandene Wert bleibt dann unverändert. Wenn das Feld geändert werden soll, liefere den aktualisierten Wert. Für Felder OHNE vorhandenen Inhalt ist der Schlüssel PFLICHT.
+Every key in the list is OPTIONAL: If the instruction does NOT affect a field's content and the field already has content, simply OMIT the key — the existing value then stays unchanged. If the field is to be changed, provide the updated value. For fields WITHOUT existing content the key is MANDATORY.
 {% if existing_media and '"media"' in generate_list %}
-Außerdem: Bei rein lokalen Änderungen am vorhandenen Code darf der Schlüssel "media" durch "media_edits" ersetzt werden (Format siehe unten).
+Also: For purely local changes to the existing code, the key "media" may be replaced by "media_edits" (format see below).
 {% endif %}
 {% if existing_media %}
 
-BESTEHENDES APPLET — überarbeite es gemäß der Anfrage (funktionierende Teile
-beibehalten, nicht grundlos neu gestalten):
+EXISTING APPLET — revise it according to the request (keep working parts,
+do not redesign without reason):
 ```html
 {{ existing_media }}
 ```
 {% endif %}
 {% if has_image %}
 
-REFERENZBILD:
-Es wurde ein Bild angehängt (Medium aus der Kurs-Medienbibliothek oder
-hochgeladen/gezeichnet). Nutze es als Basis für das Applet:
-- Reproduziere den Inhalt (Abb., Diagramm, Schaltung, Geometrie, Formeln, …) treu in deinem Code — Beschriftungen, Einheiten, Struktur und Farben so wie abgebildet. Erfinde NICHTS hinzu, das nicht zu sehen ist.
-- Fordert die Anfrage die UMWANDLUNG des Mediums in ein INTERAKTIVES Applet: erweitere die Reproduktion um didaktisch sinnvolle Interaktivität (Parameter per Slider, Schalter/Steps, Tooltips, Animation).
-- Fordert die Anfrage nur eine einfache SKIZZE: treue, aufgeräumte Nachbildung OHNE interaktive Elemente (siehe „Art des Applets“).
+REFERENCE IMAGE:
+An image has been attached (medium from the course media library or
+uploaded/drawn). Use it as the basis for the applet:
+- Reproduce its content (figure, diagram, circuit, geometry, formulas, …) faithfully in your code — labels, units, structure and colors as depicted. Do NOT invent anything that is not visible.
+- If the request asks for CONVERTING the medium into an INTERACTIVE applet: extend the reproduction with didactically meaningful interactivity (parameters via sliders, switches/steps, tooltips, animation).
+- If the request only asks for a simple SKETCH: faithful, tidy reproduction WITHOUT interactive elements (see "Kind of applet").
 {% endif %}
 {% if console_errors %}
 
-KONSOLE-FEHLER (aus der Applet-Preview):
-Beim Laden/Laufen des Applets wurden in der Web-Konsole folgende Fehler gemeldet:
+CONSOLE ERRORS (from the applet preview):
+While loading/running the applet, the following errors were reported in the web console:
 {% for err in console_errors %}
 {{ loop.index }}. {{ err }}
 {% endfor %}
-Nutze diese Fehler als Diagnose-Hinweis: Falls die Anfrage sie betrifft (oder das Applet offensichtlich fehlerhaft ist), analysiere die Ursache und behebe den Code. Stelle sicher, dass die neuen/geänderten Code-Pfade diese Fehlerursachen nicht wieder aufweisen — lasse funktionierende, nicht betroffene Bereiche unverändert.
+Use these errors as a diagnostic hint: If the request concerns them (or the applet is obviously broken), analyze the cause and fix the code. Make sure the new/changed code paths do not reintroduce these error causes — leave working, unaffected areas unchanged.
 {% endif %}
 {% if current_title %}
 
-BESTEHENDER TITEL:
+EXISTING TITLE:
 {{ current_title }}
 {% endif %}
 {% if current_description %}
 
-BESTEHENDE BESCHREIBUNG:
+EXISTING DESCRIPTION:
 {{ current_description }}
 {% endif %}
-Art des Applets (je nach Anfrage):
-- Standard: INTERAKTIVES Applet mit Steuerungen (Slider, Buttons, Steps, Animation, Hover-Tooltips …).
-- Auf Wunsch auch eine EINFACHE, NICHT-INTERAKTIVE SKIZZE/FIGUR: dann eine saubere, statische SVG (Lehrbuch-Qualität, vektorbasiert, präzise Beschriftungen/Formeln) innerhalb des kompletten HTML-Dokuments — KEINE Steuerungen, KEINE Animation, KEIN State.
+Kind of applet (depending on the request):
+- Default: INTERACTIVE applet with controls (sliders, buttons, steps, animation, hover tooltips …).
+- On request also a SIMPLE, NON-INTERACTIVE SKETCH/FIGURE: then a clean, static SVG (textbook quality, vector-based, precise labels/formulas) inside the complete HTML document — NO controls, NO animation, NO state.
 
 """ + APPLET_RULES + """
 
-Antwort:
-Antworte NUR mit einem gültigen JSON-Objekt (keine Code-Blöcke, kein zusätzlicher Text). Erlaubt sind NUR die in „ZULÄSSIGE FELDER“ aufgeführten Schlüssel — jeder andere Schlüssel wird vom System IGNORIERT:
-{% if '"title"' in generate_list %}- "title": Kurzer, aussagekräftiger Titel für das Applet (max. 8 Wörter).
-{% endif %}{% if '"description"' in generate_list %}- "description": Kurze Beschreibung (2-4 Sätze), was das Applet zeigt/ermöglicht und für welchen Lehrinhalt es passt.
-{% endif %}{% if '"media"' in generate_list %}- "media" ODER "media_edits" (genau eines davon):
-  - "media": Die komplette HTML-Datei des Applets als String (inkl. <!DOCTYPE html>). Verwende diesen Schlüssel für NEUE Applets und bei größeren Überarbeitungen.
-  - "media_edits": Nur bei BESTEHENDEN Applets und KLEINEN, lokalen Änderungen — eine Liste von Edit-Objekten der Form {"op": "replace_span", "old": "<exakter Text, der EXAKT EINMAL im bestehenden HTML vorkommt>", "new": "<Ersetzung>"}. Nimm für "old" möglichst kurze, eindeutige Snippets (einzelne Zeile oder ein kurzes Fragment, niemals das ganze Dokument).
-Achte in "media" bzw. den Edit-Strings auf korrektes JSON-Escaping (insbesondere Backslashes und Anführungszeichen).
+Answer:
+Answer ONLY with a valid JSON object (no code blocks, no additional text). ONLY the keys listed under "ALLOWED FIELDS" are allowed — any other key is IGNORED by the system:
+{% if '"title"' in generate_list %}- "title": Short, meaningful title for the applet (max. 8 words).
+{% endif %}{% if '"description"' in generate_list %}- "description": Short description (2-4 sentences) of what the applet shows/enables and which teaching content it fits.
+{% endif %}{% if '"media"' in generate_list %}- "media" OR "media_edits" (exactly one of them):
+  - "media": The complete HTML file of the applet as a string (incl. <!DOCTYPE html>). Use this key for NEW applets and for larger revisions.
+  - "media_edits": Only for EXISTING applets and SMALL, local changes — a list of edit objects of the form {"op": "replace_span", "old": "<exact text that occurs EXACTLY ONCE in the existing HTML>", "new": "<replacement>"}. Use the shortest possible unique snippets for "old" (a single line or a short fragment, never the whole document).
+Make sure "media" and the edit strings use correct JSON escaping (especially backslashes and quotes).
 {% endif %}"""

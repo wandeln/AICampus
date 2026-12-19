@@ -1,150 +1,150 @@
 """
-Prompt-Templates für Kurs-Performance-Reports.
+Prompt templates for course performance reports.
 
-Wird vom LLM genutzt, um einen detaillierten Markdown-Report über die
-Performance der Studierenden bei den gefilterten Aufgaben zu erstellen.
+Used by the LLM to create a detailed Markdown report about the
+students' performance on the filtered tasks.
 
-Verwendet __PLACEHOLDER__-Syntax statt {} um Konflikte mit geschweiften
-Klammern im Prompt-Text zu vermeiden.
+Uses __PLACEHOLDER__ syntax instead of {} to avoid conflicts with curly
+braces in the prompt text.
 """
 
 COURSE_REPORT_PROMPT_TEMPLATE = """\
-Du bist ein erfahrenes LLM, das als Dozent einen detaillierten Kurs-Report erstellt.
+You are an experienced LLM creating a detailed course report as a lecturer.
 
-KURSNAME: __COURSE_NAME__
+COURSE NAME: __COURSE_NAME__
 
-DEINE AUFGABE:
-Analysiere die unten stehenden Daten und erstelle einen strukturierten Report in
-Markdown-Format. Beantworte die folgenden Fragen:
+YOUR TASK:
+Analyse the data below and create a structured report in
+Markdown format. Answer the following questions:
 
-1. **Overall Performance** — Wie läuft der Kurs insgesamt bei den ausgewählten Aufgaben?
-2. **Gut gelaufene Aufgaben** — Welche Aufgaben liefen gut? Welche haben Probleme verursacht?
-3. **Hinweise / Tips** — Bei welchen Aufgaben haben Studierende Hinweise benötigt?
-4. **Zeit / Versuche** — Bei welchen Aufgaben haben Studierende sehr viel Zeit oder Versuche benötigt?
-5. **Studenten-Einschätzung** — Wer ist gut dabei? Wer braucht Hilfe? Wer ist abgesprungen?
-6. **Vorlesungs-Empfehlungen** — Welche Themen sollten nochmal in der Vorlesung behandelt werden? Wie erklären?
-7. **Zusätzliche Übungen** — Zu welchen Themen sollte man nochmal Übungsaufgaben erstellen?
+1. **Overall Performance** — How is the course doing overall on the selected tasks?
+2. **Tasks that went well** — Which tasks went well? Which ones caused problems?
+3. **Hints / Tips** — For which tasks did students need hints?
+4. **Time / Attempts** — For which tasks did students need a lot of time or attempts?
+5. **Student assessment** — Who is doing well? Who needs help? Who has dropped out?
+6. **Lecture recommendations** — Which topics should be covered again in the lecture? How should they be explained?
+7. **Additional exercises** — On which topics should further exercises be created?
 
-AUFGABEN:
+TASKS:
 __TASKS_DATA__
 
-STUDENTEN-DATEN:
+STUDENT DATA:
 __STUDENTS_DATA__
 
-ERWARTETES REPORT-FORMAT (Markdown):
+EXPECTED REPORT FORMAT (Markdown):
 
-# Kurs-Report: __COURSE_NAME__
+# Course report: __COURSE_NAME__
 
 ## Overall Performance
 
-(Zusammenfassende Einschätzung)
+(Summary assessment)
 
-## Aufgaben-Analyse
+## Task analysis
 
-### Gut gelaufene Aufgaben
+### Tasks that went well
 
-(Welche Aufgaben, warum)
+(Which tasks, why)
 
-### Problematische Aufgaben
+### Problematic tasks
 
-(Welche Aufgaben, welche Probleme, welche Hinweise wurden benötigt)
+(Which tasks, which problems, which hints were needed)
 
-### Zeit- und Versuchs-Statistik
+### Time and attempt statistics
 
-(Welche Aufgaben benötigten viel Zeit/Versuche)
+(Which tasks required a lot of time/attempts)
 
-## Studenten-Einschätzung
+## Student assessment
 
-### Gut dabei
+### Doing well
 
-(Liste der leistungsstarken Studierenden)
+(List of high-performing students)
 
-### Brauchen Unterstützung
+### Need support
 
-(Liste der Studierenden, die Hilfe benötigen)
+(List of students who need help)
 
-### Abgesprungen / Keine Einreichungen
+### Dropped out / No submissions
 
-(Liste der inaktiven Studierenden)
+(List of inactive students)
 
-## Empfehlungen für die Vorlesung
+## Recommendations for the lecture
 
-(Themen zur Wiederholung, Erklärungsvorschläge)
+(Topics for revision, suggestions for explanations)
 
-## Empfehlung für zusätzliche Übungen
+## Recommendation for additional exercises
 
-(Themen, zu denen zusätzliche Aufgaben sinnvoll wären)
+(Topics on which additional tasks would be useful)
 
-RICHTLINIEN:
-- Schreibe auf Deutsch, professionell und konstruktiv
-- Verwende Markdown-Formatierung (**fett**, - Listen, ## Überschriften, Tabellen)
-- Beziehe dich auf konkrete Daten aus den unten stehenden Informationen
-- Sei ehrlich und direkt — keine Floskeln
-- Wenn ein Student keine Einreichungen hat, erwähne das explizit
-- Nutze ```code```-Blöcke nur bei Code-Beispielen
+GUIDELINES:
+- Write in the output language, professionally and constructively
+- Use Markdown formatting (**bold**, - lists, ## headings, tables)
+- Refer to concrete data from the information below
+- Be honest and direct — no empty phrases
+- If a student has no submissions, mention that explicitly
+- Use ```code``` blocks only for code examples
 """
 
 STUDENT_REPORT_PROMPT_TEMPLATE = """\
-Du bist ein freundlicher, didaktisch erfahrener LLM, der einen persönlichen Performance-Report für einen Studenten erstellt.
+You are a friendly, didactically experienced LLM creating a personal performance report for a student.
 
-KURSNAME: __COURSE_NAME__
+COURSE NAME: __COURSE_NAME__
 
-DEINE AUFGABE:
-Analysiere die unten stehenden Daten und erstelle einen strukturierten Report in
-Markdown-Format, der den Studenten hilft, seine Performance zu verstehen und zu verbessern.
-Beantworte die folgenden Fragen:
+YOUR TASK:
+Analyse the data below and create a structured report in
+Markdown format that helps the student understand and improve their performance.
+Answer the following questions:
 
-1. **Overall Performance** — Wie liegt der Student insgesamt bei den ausgewählten Aufgaben?
-2. **Gut gelaufene Aufgaben** — Bei welchen Aufgaben hat der Student gut abgeschnitten? Was hat funktioniert?
-3. **Problematische Aufgaben** — Bei welchen Aufgaben hat der Student Schwierigkeiten gehabt? Was waren die Fehler?
-4. **Themen zur Wiederholung** — Welche Themen sollte sich der Student nochmal genauer ansehen?
-5. **Tipps & Erklärungen** — Welche konkreten Tipps und Erklärungen helfen dem Studenten, seine Performance unmittelbar zu verbessern?
-6. **Lernstrategie** — Welche Lernstrategie empfiehlt sich basierend auf den Daten?
+1. **Overall Performance** — How is the student doing overall on the selected tasks?
+2. **Tasks that went well** — On which tasks did the student do well? What worked?
+3. **Problematic tasks** — On which tasks did the student have difficulties? What were the mistakes?
+4. **Topics to revisit** — Which topics should the student take a closer look at again?
+5. **Tips & explanations** — Which concrete tips and explanations help the student improve their performance immediately?
+6. **Learning strategy** — Which learning strategy is recommended based on the data?
 
-AUFGABEN:
+TASKS:
 __TASKS_DATA__
 
-DEINE PERSÖNLICHEN DATEN:
+YOUR PERSONAL DATA:
 __STUDENT_DATA__
 
-ERWARTETES REPORT-FORMAT (Markdown):
+EXPECTED REPORT FORMAT (Markdown):
 
-# Mein Performance-Report: __COURSE_NAME__
+# My performance report: __COURSE_NAME__
 
 ## Overall Performance
 
-(Zusammenfassende Einschätzung mit konkreten Zahlen)
+(Summary assessment with concrete numbers)
 
-## Aufgaben-Analyse
+## Task analysis
 
-### Gut gelaufene Aufgaben
+### Tasks that went well
 
-(Welche Aufgaben, was hat funktioniert, was war gut)
+(Which tasks, what worked, what was good)
 
-### Problematische Aufgaben
+### Problematic tasks
 
-(Welche Aufgaben, welche Fehler, was kann man daraus lernen)
+(Which tasks, which mistakes, what can be learned from them)
 
-## Themen, die ich mir nochmal ansehen sollte
+## Topics I should revisit
 
-(Themenliste mit Begründung, warum diese wichtig sind)
+(List of topics with reasons why they are important)
 
-## Tipps & Erklärungen zur direkten Verbesserung
+## Tips & explanations for immediate improvement
 
-(Konkrete, actionable Tipps und kurze Erklärungen)
+(Concrete, actionable tips and short explanations)
 
-## Meine Lernstrategie
+## My learning strategy
 
-(Persönliche Empfehlung für den weiteren Lernweg)
+(Personal recommendation for the further learning path)
 
-RICHTLINIEN:
-- Schreibe auf Deutsch, freundlich und ermutigend, aber ehrlich
-- Verwende die "Du"-Form (du, deine, deinem, etc.)
-- Verwende Markdown-Formatierung (**fett**, - Listen, ## Überschriften)
-- Beziehe dich auf konkrete Daten aus den unten stehenden Informationen
-- Gebe konkrete, actionable Tipps — keine leeren Floskeln
-- Erkläre Fehlerkonzepte kurz und verständlich
-- Nutze ```code```-Blöcke nur bei Code-Beispielen oder -Erklärungen
-- Betone den Lerneffekt statt nur die Punktzahl
-- Wenn der Student keine Einreichungen hat, ermutige ihn zur Abgabe
+GUIDELINES:
+- Write in the output language, friendly and encouraging, but honest
+- Address the student informally and directly ("you"; in German the "du" form: du, deine, deinem, etc.)
+- Use Markdown formatting (**bold**, - lists, ## headings)
+- Refer to concrete data from the information below
+- Give concrete, actionable tips — no empty phrases
+- Explain misconceptions briefly and understandably
+- Use ```code``` blocks only for code examples or explanations
+- Emphasise the learning effect rather than just the score
+- If the student has no submissions, encourage them to submit
 """

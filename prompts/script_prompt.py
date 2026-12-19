@@ -1,91 +1,91 @@
 """
-Prompt-Template für die LLM-gestützte Generierung/Änderung von
-Skript-Kapiteln (Vorlesungsskript aus mehreren Markdown-Dateien).
+Prompt template for LLM-assisted generation/modification of
+script chapters (lecture script made up of several Markdown files).
 
-Das LLM erhält: Thema/Anweisung, die zu generierenden Felder (Titel,
-Inhalt, interne Zusammenfassung), die anderen Kapitel des Skripts
-(inkl. ihrer internen Zusammenfassungen UND einem aus dem Inhalt gescannten Label-Index
-— für Notations- und Label-Konsistenz) und alle Medien des Kurses — als
-kursweiter KURS-KONTEXT ganz vorne (services/llm_context.tutor_course_context,
-KV-Cache-freundlich); die Anweisung steht ganz am Ende.
-Es liefert ein JSON-Objekt mit einer Untermenge der angeforderten Schlüssel
-(weggelassener Schlüssel = das Feld bleibt unverändert) — für lokale Änderungen
-an vorhandenem Inhalt darf dabei „content_edits“ (Liste stellenweiser
-Edit-Objekte) statt „content“ geliefert werden.
+The LLM receives: topic/instruction, the fields to generate (title,
+content, internal summary), the other chapters of the script
+(incl. their internal summaries AND a label index scanned from the content
+— for notation and label consistency) and all media of the course — as a
+course-wide COURSE CONTEXT at the very start (services/llm_context.tutor_course_context,
+KV-cache friendly); the instruction is at the very end.
+It returns a JSON object with a subset of the requested keys
+(omitted key = the field stays unchanged) — for local changes
+to existing content, "content_edits" (list of partial
+edit objects) may be returned instead of "content".
 
-Format-Regeln und Edits-Spezifikation kommen als Template-Variablen aus
+Format rules and edits specification come as template variables from
 prompts/markdown_manual.py ({{ markdown_manual }} = SCRIPT_MARKDOWN_MANUAL,
-{{ edits_spec }} = SCRIPT_CONTENT_EDITS_SPEC) — beim .render() übergeben.
+{{ edits_spec }} = SCRIPT_CONTENT_EDITS_SPEC) — passed in .render().
 """
 
 SCRIPT_SECTION_PROMPT_TEMPLATE = """\
 {{ course_context }}
 
 ==========
-Du bist ein erfahrener Professor. Du sollst ein Kapitel eines
-Vorlesungsskripts erstellen bzw. bestehende Felder eines Kapitels
-ändern/verbessern. KURS, THEMA / ANWEISUNG DES TUTORS und die ZULÄSSIGEN FELDER
-stehen ganz unten unter „AUFTRAG“. Das bearbeitete Kapitel erscheint im KURS-KONTEXT
-ggf. in seiner bisherigen Fassung — maßgeblich ist der BESTEHENDE INHALT weiter unten.
+You are an experienced professor. Your job is to create a chapter of a
+lecture script or to modify/improve existing fields of a chapter.
+COURSE, TOPIC / TUTOR'S INSTRUCTION and the ALLOWED FIELDS
+are at the very bottom under "TASK". The chapter being edited may appear in the COURSE CONTEXT
+in its previous version — the EXISTING CONTENT further below is authoritative.
 
-ZULÄSSIGE FELDER — gib als Antwort ein gültiges JSON-Objekt. Erlaubt sind NUR die unter „AUFTRAG“ genannten Schlüssel — jeder andere Schlüssel wird vom System IGNORIERT.
-Jeder Schlüssel der Liste ist OPTIONAL: Wenn die Anweisung ein Feld inhaltlich NICHT betrifft und das Feld bereits einen Inhalt hat, lass den Schlüssel einfach WEG — der vorhandene Wert bleibt dann unverändert. Wenn das Feld geändert werden soll, liefere den aktualisierten Wert. Für Felder OHNE vorhandenen Inhalt ist der Schlüssel PFLICHT.
+ALLOWED FIELDS — respond with a valid JSON object. ONLY the keys named under "TASK" are allowed — any other key is IGNORED by the system.
+Every key in the list is OPTIONAL: If the instruction does NOT concern a field's content and the field already has content, simply OMIT the key — the existing value then stays unchanged. If the field is to be changed, return the updated value. For fields WITHOUT existing content, the key is MANDATORY.
 {% if current_content and '"content"' in generate_list %}
-Außerdem: Bei rein lokalen Änderungen an vorhandenem Inhalt darf der Schlüssel "content" durch "content_edits" ersetzt werden (Format siehe unten, „Stellenweise Bearbeitung“).
+Additionally: For purely local changes to existing content, the key "content" may be replaced by "content_edits" (format see below, "Partial editing").
 {% endif %}
 
-Mögliche Schlüssel und deren Bedeutung:
-- "title": Kurzer, prägnanter Kapiteltitel OHNE Nummer (z.B. „Rekursion“ — die Kapitelnummer wird automatisch angezeigt)
-- "content": Vollständiger Markdown-Inhalt des Kapitels
+Possible keys and their meaning:
+- "title": Short, concise chapter title WITHOUT a number (e.g. "Recursion" — the chapter number is displayed automatically)
+- "content": Complete Markdown content of the chapter
 {% if current_content and '"content"' in generate_list %}
-- "content_edits": NUR als Alternative zu "content" (nie beide zusammen in einer Antwort), wenn die Anweisung nur lokale Änderungen am vorhandenen Inhalt verlangt — eine Liste stellenweiser Edit-Objekte (Format siehe unten, „Stellenweise Bearbeitung“)
+- "content_edits": ONLY as an alternative to "content" (never both together in one response), if the instruction only requires local changes to the existing content — a list of partial edit objects (format see below, "Partial editing")
 {% endif %}
-- "summary": Interne Zusammenfassung des Kapitels in 3-6 Sätzen: zentrale Begriffe, verwendete Notation (Symbole, Schreibweisen), wichtige Definitionen/Sätze. KEINE Label-Liste — die Labels des Kapitels werden automatisch aus dem Inhalt ermittelt. Sie dient NUR der internen Konsistenz zwischen den Kapiteln und wird den Studenten NICHT angezeigt.
+- "summary": Internal summary of the chapter in 3-6 sentences: central terms, notation used (symbols, conventions), important definitions/theorems. NO label list — the chapter's labels are determined automatically from the content. It ONLY serves internal consistency between the chapters and is NOT shown to students.
 
-Keine weiteren Schlüssel, keine zusätzlichen Texte, keine Code-Blöcke (```json ... ```).
-JSON-Escaping: Jeder Backslash im Text muss im JSON-String verdoppelt werden, auch in LaTeX. Richtig: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", Dollar-Zeichen ohne LaTeX: "\\\\$". Falsch: "$\\theta$" (JSON liest \\t als Tabulator, aus \\theta wird „heta“).
-Regeln:
-- Liefere NUR Schlüssel aus der Liste „ZULÄSSIGE FELDER“ — die Ausgabe zu jedem anderen Feld wird vom System ignoriert und ist zu vermeiden.
-- Das Kapitel ist reiner Vorlesungsinhalt: KEINE Übungsaufgaben, keine Aufgabenlisten und keine Aufgabenformulierungen (z.B. „Bestimme …“, „Zeige …“, „Beweise …“) — Übungsaufgaben werden gesondert im Kurs gepflegt und gehören NICHT ins Skript.
-- Falls für ein angefordertes Feld bereits ein Inhalt existiert (s. u.), überarbeite/verbessere ihn gemäß der Anweisung — gestalte das Kapitel nicht grundlos neu, sondern behalte die Struktur bei, soweit die Anweisung nichts anderes vorschreibt.{% if current_content and '"content"' in generate_list %} Bei lokalen Änderungen an vorhandenem Inhalt nutze dafür den Mechanismus „Stellenweise Bearbeitung“ („content_edits“), damit der restliche Inhalt garantiert unverändert bleibt.{% endif %}
-- Falls ein Feld KEINEN Inhalt hat, ist der zugehörige Schlüssel PFLICHT — erstelle den Inhalt neu passend zum Thema.
-- Die „summary" ist wie die anderen Felder OPTIONAL: aktualisiere sie nur, wenn die Anweisung sie direkt betrifft oder wenn die Änderung zentrale Begriffe, Notation oder Definitionen/Sätze betrifft — bei kleinen, lokalen Änderungen weglassen (der vorhandene Wert bleibt).
-- Der Inhalt ist Markdown für ein Vorlesungsskript: lehrbuchartige, präzise und strukturierte Darstellung (Definitionen, Sätze, Beweisskizzen, Beispiele, Übungshinweise) auf dem Niveau einer Universität.
+No further keys, no additional text, no code blocks (```json ... ```).
+JSON escaping: Every backslash in the text must be doubled in the JSON string, including in LaTeX. Correct: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", dollar sign without LaTeX: "\\\\$". Wrong: "$\\theta$" (JSON reads \\t as a tab, \\theta becomes "heta").
+Rules:
+- Return ONLY keys from the "ALLOWED FIELDS" list — output for any other field is ignored by the system and must be avoided.
+- The chapter is pure lecture content: NO exercises, no exercise lists and no exercise phrasings (e.g. "Determine …", "Show …", "Prove …") — exercises are maintained separately in the course and do NOT belong in the script.
+- If content already exists for a requested field (see below), revise/improve it according to the instruction — do not redesign the chapter without reason, but keep the structure unless the instruction specifies otherwise.{% if current_content and '"content"' in generate_list %} For local changes to existing content, use the "Partial editing" mechanism ("content_edits") so that the rest of the content is guaranteed to stay unchanged.{% endif %}
+- If a field has NO content, the corresponding key is MANDATORY — create the content from scratch to fit the topic.
+- The "summary" is OPTIONAL like the other fields: only update it if the instruction directly concerns it or if the change affects central terms, notation or definitions/theorems — omit it for small, local changes (the existing value stays).
+- The content is Markdown for a lecture script: textbook-like, precise and structured presentation (definitions, theorems, proof sketches, examples, exercise hints) at university level.
 
-FORMAT (strikt einhalten):
+FORMAT (adhere strictly):
 {{ markdown_manual }}
 
-- Medien: Bereits vorhandene /media/-Referenzen im bestehenden Inhalt unbedingt beibehalten. Zusätzlich DARFST du Medien aus der Medien-Liste im KURS-KONTEXT einbinden (bevorzugt solche OHNE Vermerk „bereits im Skript verwendet“), wenn sie inhaltlich wirklich zum Kapitel passen (max. 1-2 pro Kapitel) — verwende dafür exakt den angegebenen /media/-Pfad. Erfinde KEINE anderen Medien-Pfade.
-- Ein eingebundenes Medium IMMER auch im Fließtext per @fig:-Label referenzieren (nicht nur einbinden, sondern z.B. „wie in @fig:entropie dargestellt“), damit die Abbildung nummeriert und verlinkt wird.
-- Aufgaben: Du KANNST passende Übungsaufgaben aus der Liste ÜBUNGSAUFGABEN im KURS-KONTEXT im Kapitel einbinden — z.B. direkt nach der passenden Erklärung oder am Kapitelende (max. 1-2 pro Kapitel). Schreibe dafür @task:{id} als EIGENE ZEILE (dann wird eine Aufgaben-Box mit dem Fortschritt der Studenten gerendert). Für Multiple-Choice-Aufgaben (Typ mc) alternativ @task_mc:{id} als EIGENE ZEILE → die MC-Fragen sind direkt im Skript bearbeitbar; für Applet-Aufgaben (Typ applet) analog @task_applet:{id} → das Applet ist direkt im Skript lösbar. Verwende NUR IDs aus dieser Liste — andere IDs erscheinen für Studenten als kaputte Referenz (❓).
-  WICHTIG: @task:{id} ist KEIN Code — als normalen Fließtext schreiben, NIEMALS in Backticks (`...`) oder Code-Blöcke (``` ... ```) setzen, sonst wird die Aufgabenbox NICHT gerendert. Richtig: „Übe das mit @task:5“ — Falsch: „Übe das mit `@task:5`“.
-- Der Inhalt soll für sich allein lesbar sein (Kurzeinführung, Bezug zum Thema), aber sich auf das Kapitel beschränken.
-- Halte die Notation, Schreibweisen und Begriffswahl konsistent mit den anderen Kapiteln (z.B. gleiche Symbole für gleiche Größen), wo dies sinnvoll ist. Labels der anderen Kapitel (KURS-KONTEXT, „Beschriftete Objekte“) darfst du per @-Referenz verwenden, aber NICHT neu vergeben (ausgenommen die Labels des bearbeiteten Kapitels selbst — die bleiben erhalten).
-- Quellen: Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine Quelle aus dem QUELLENVERZEICHNIS im KURS-KONTEXT zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
+- Media: Be sure to keep /media/ references already present in the existing content. In addition, you MAY embed media from the media list in the COURSE CONTEXT (preferably those WITHOUT the note "already used in the script") if they really fit the chapter's content (max. 1-2 per chapter) — use exactly the given /media/ path. Do NOT invent any other media paths.
+- ALWAYS also reference an embedded medium in the running text via its @fig: label (not just embed it, but e.g. "as shown in @fig:entropy") so that the figure is numbered and linked.
+- Tasks: You CAN embed suitable exercises from the COURSE EXERCISES list in the COURSE CONTEXT in the chapter — e.g. directly after the matching explanation or at the end of the chapter (max. 1-2 per chapter). To do so, write @task:{id} as a SEPARATE LINE (a task box with the students' progress is then rendered). For multiple-choice tasks (type mc), alternatively @task_mc:{id} as a SEPARATE LINE → the MC questions can be answered directly in the script; for applet tasks (type applet) analogously @task_applet:{id} → the applet can be solved directly in the script. Use ONLY IDs from this list — other IDs appear to students as a broken reference (❓).
+  IMPORTANT: @task:{id} is NOT code — write it as normal running text, NEVER put it in backticks (`...`) or code blocks (``` ... ```), otherwise the task box will NOT be rendered. Correct: "Practise this with @task:5" — Wrong: "Practise this with `@task:5`".
+- The content should be readable on its own (short introduction, relation to the topic), but restrict itself to the chapter.
+- Keep notation, conventions and terminology consistent with the other chapters (e.g. same symbols for same quantities) where sensible. You may use labels of the other chapters (COURSE CONTEXT, "Labeled objects") via @-reference, but NOT assign them anew (except the labels of the edited chapter itself — those are kept).
+- References: Cite with @cite:key (in running text: @citet:key or @citep:key) — NO curly braces around the key — only if a statement actually goes back to a source from the COURSE BIBLIOGRAPHY in the COURSE CONTEXT. ONLY use keys actually listed, do NOT invent any.
 
 {% if current_title %}
 
-BESTEHENDER TITEL:
+EXISTING TITLE:
 {{ current_title }}
 {% endif %}
 {% if current_content %}
 
-BESTEHENDER INHALT:
+EXISTING CONTENT:
 {{ current_content }}
 {% endif %}
 {% if current_content and '"content"' in generate_list %}
 
-STELLENWEISE BEARBEITUNG ("content_edits") — für lokale Änderungen am bestehenden Inhalt:
-Wenn die Anweisung nur LOKALE Änderungen am bestehenden Inhalt verlangt (z.B. ein Beispiel ergänzen, eine Formel oder einen Satz korrigieren, einen Abschnitt umformulieren, einen Abschnitt löschen), gib STATT "content" den Schlüssel "content_edits" mit einer LISTE von Edit-Objekten zurück. Der restliche Inhalt bleibt dabei unverändert — dadurch kann an anderen Stellen nichts versehentlich geändert oder verloren gehen.
-Verwende weiterhin "content" (Volltext) für: Kapitel ohne bestehenden Inhalt und für globale Überarbeitungen (z.B. Neugestaltung, Umstrukturierung, „kürzer fassen“).
-In der Antwort darf genau EINER der Schlüssel "content" bzw. "content_edits" vorkommen — nie beide.
+PARTIAL EDITING ("content_edits") — for local changes to the existing content:
+If the instruction only requires LOCAL changes to the existing content (e.g. adding an example, correcting a formula or a sentence, rephrasing a section, deleting a section), return the key "content_edits" with a LIST of edit objects INSTEAD of "content". The rest of the content stays unchanged — so nothing elsewhere can be accidentally changed or lost.
+Keep using "content" (full text) for: chapters without existing content and for global revisions (e.g. redesign, restructuring, "make it shorter").
+Exactly ONE of the keys "content" or "content_edits" may appear in the response — never both.
 {{ edits_spec }}
 {% endif %}
 
 ==========
-AUFTRAG:
-KURS: {{ course_name }}
-ZULÄSSIGE FELDER: {{ generate_list }}
-THEMA / ANWEISUNG DES TUTORS:
+TASK:
+COURSE: {{ course_name }}
+ALLOWED FIELDS: {{ generate_list }}
+TOPIC / TUTOR'S INSTRUCTION:
 {{ topic }}
 """

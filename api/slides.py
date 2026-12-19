@@ -213,11 +213,11 @@ async def ai_generate_slide_deck(
 
     current_title = (body.get("current_title") or "").strip()
     current_content = (body.get("current_content") or "").strip()
-    # Für das LLM: Folien mit expliziten Nummern („%% Folie N %%“), damit es
-    # bei „content_edits“ fehlerfrei auf Folien referenzieren kann (nur wenn
-    # „content“ angefordert ist — sonst fehlen die Marker-Erklärung und die
-    # STELLENWEISE-Sektion). Die Rohversion bleibt für das serverseitige
-    # Anwenden der Edits erhalten.
+    # For the LLM: slides with explicit numbers ("%% Folie N %%" markers — kept
+    # literally, they are stripped/parsed elsewhere), so that it can reference
+    # slides reliably in "content_edits" (only if "content" is requested —
+    # otherwise the marker explanation and the local-edits section are
+    # missing). The raw version is kept for applying the edits server-side.
     llm_content = (
         numbered_slide_content(current_content)
         if current_content and "content" in generate_fields

@@ -1,11 +1,11 @@
 """
-LLM-Service: Kommunikation mit OpenAI-kompatiblen Endpoints.
+LLM service: communication with OpenAI-compatible endpoints.
 
-Unterstützt:
-- Qwen3, Llama, Mistral, etc. (jedes OpenAI-kompatible Modell)
-- Grading (Korrektur) mit JSON-Response
-- Task-Generierung (Aufgaben neu erstellen/ändern, Musterlösung, Code-Templates)
-- Config pro Kurs (URL, Modell, Prompt)
+Supports:
+- Qwen3, Llama, Mistral, etc. (any OpenAI-compatible model)
+- Grading with JSON response
+- Task generation (create/modify tasks, model solution, code templates)
+- Config per course (URL, model, prompt)
 """
 
 import asyncio
@@ -77,47 +77,47 @@ from prompts.import_prompt import (
 
 logger = logging.getLogger(__name__)
 
-# Report-Timeout ist höher, da der Prompt sehr groß sein kann
+# Report timeout is higher because the prompt can be very large
 REPORT_TIMEOUT = int(os.getenv("REPORT_TIMEOUT", "180"))
-# Applet-Generierung: komplettes HTML-Dokument → längeres Budget + mehr Tokens
+# Applet generation: complete HTML document → longer budget + more tokens
 APPLET_TIMEOUT = int(os.getenv("APPLET_TIMEOUT", "600"))
 APPLET_MAX_TOKENS = int(os.getenv("APPLET_MAX_TOKENS", "40000"))
-# Slide-Deck-Generierung: Decks können lang sein (viele Folien + Sprechernotizen)
+# Slide deck generation: decks can be long (many slides + speaker notes)
 SLIDES_MAX_TOKENS = int(os.getenv("SLIDES_MAX_TOKENS", "16384"))
-# Fortsetzen abgeschnittener Antworten (finish_reason=length): max. Folge-Queries
+# Continuing truncated answers (finish_reason=length): max. follow-up queries
 LLM_MAX_CONTINUATIONS = int(os.getenv("LLM_MAX_CONTINUATIONS", "4"))
 
 
-# ── LLM Debug Log (persistent, letzte 7 Tage) ────────────────────
-# Protokolliert jeden LLM-Call für die Admin-Konsole (Tab "LLM-Debug-Log").
-# Gespeichert in der Datenbank (Tabelle llm_debug_entries, überlebt
-# Server-Restarts); alte Einträge werden automatisch purgt
-# (TTL + Größen-/Eintragslimits).
+# ── LLM debug log (persistent, last 7 days) ────────────────────
+# Logs every LLM call for the admin console (tab "LLM debug log").
+# Stored in the database (table llm_debug_entries, survives
+# server restarts); old entries are purged automatically
+# (TTL + size/entry limits).
 _LLM_DEBUG_TTL = timedelta(days=7)
-_LLM_DEBUG_MAX_FIELD = 200_000        # max. Zeichen je Textfeld
-_LLM_DEBUG_MAX_TOTAL_CHARS = 5_000_000  # max. Gesamtgröße aller Einträge
-_LLM_DEBUG_MAX_DB_ENTRIES = 500       # max. Einträge, die in der DB gespeichert werden
-_LLM_DEBUG_PURGE_INTERVAL = 3600      # Purge-Intervall in Sekunden
+_LLM_DEBUG_MAX_FIELD = 200_000        # max. chars per text field
+_LLM_DEBUG_MAX_TOTAL_CHARS = 5_000_000  # max. total size of all entries
+_LLM_DEBUG_MAX_DB_ENTRIES = 500       # max. entries stored in the DB
+_LLM_DEBUG_PURGE_INTERVAL = 3600      # purge interval in seconds
 
 _llm_debug_lock = threading.Lock()
 _llm_debug_last_purge = 0.0
 
 
 def _debug_truncate(text: Optional[str]) -> str:
-    """Begrenzt ein Log-Feld auf _LLM_DEBUG_MAX_FIELD Zeichen (Speicher-Schutz)."""
+    """Limits a log field to _LLM_DEBUG_MAX_FIELD chars (memory protection)."""
     if not text:
         return ""
     if len(text) <= _LLM_DEBUG_MAX_FIELD:
         return text
-    return text[:_LLM_DEBUG_MAX_FIELD] + f"\n… [abgeschnitten: {len(text) - _LLM_DEBUG_MAX_FIELD} weitere Zeichen]"
+    return text[:_LLM_DEBUG_MAX_FIELD] + f"\n… [truncated: {len(text) - _LLM_DEBUG_MAX_FIELD} more chars]"
 
 
 def _debug_caller_label() -> str:
-    """Bestimmt das Label aus dem Namen der aufrufenden Service-Methode.
+    """Determines the label from the name of the calling service method.
 
-    Geht die Call-Stack um die internen Helper (_call_plain/_call_with_json)
-    herum, z. B. grade_text_task → GRADE_TEXT_TASK, import_convert_chapter →
-    IMPORT_CONVERT_CHAPTER. Damit alle Aufrufer automatisch geloggt werden.
+    Walks the call stack past the internal helpers (_call_plain/_call_with_json),
+    e.g. grade_text_task → GRADE_TEXT_TASK, import_convert_chapter →
+    IMPORT_CONVERT_CHAPTER. So that all callers are logged automatically.
     """
     internal = {"_debug_caller_label", "_call_plain", "_call_with_json"}
     try:
@@ -134,7 +134,7 @@ def _debug_caller_label() -> str:
 
 
 def _entry_chars(entry: LLMDebugEntry) -> int:
-    """Gesamtgröße der Textfelder eines Log-Eintrags."""
+    """Total size of the text fields of a log entry."""
     return sum(
         len(getattr(entry, key) or "")
         for key in ("system_prompt", "prompt", "response", "thinking", "error")
@@ -142,10 +142,10 @@ def _entry_chars(entry: LLMDebugEntry) -> int:
 
 
 def _purge_llm_debug_entries(session: Session) -> None:
-    """Löscht abgelaufene Einträge und begrenzt Größe/Eintragszahl (älteste zuerst).
+    """Deletes expired entries and limits size/entry count (oldest first).
 
-    Geht von den neuesten Einträgen zurück und behält so viele bei, wie die
-    Limits zulassen; alles Ältere (inkl. älter als TTL) wird gelöscht.
+    Walks back from the newest entries and keeps as many as the
+    limits allow; everything older (incl. older than TTL) is deleted.
     """
     rows = session.exec(select(LLMDebugEntry).order_by(LLMDebugEntry.ts.asc())).all()
     if not rows:
@@ -153,7 +153,7 @@ def _purge_llm_debug_entries(session: Session) -> None:
     cutoff = datetime.now() - _LLM_DEBUG_TTL
     keep: list[LLMDebugEntry] = []
     total = 0
-    for row in reversed(rows):  # neueste zuerst
+    for row in reversed(rows):  # newest first
         if row.ts < cutoff:
             break
         chars = _entry_chars(row)
@@ -171,7 +171,7 @@ def _purge_llm_debug_entries(session: Session) -> None:
 
 
 def _maybe_purge_llm_debug() -> None:
-    """Führt höchstens alle _LLM_DEBUG_PURGE_INTERVAL Sekunden einen Purge aus."""
+    """Runs a purge at most every _LLM_DEBUG_PURGE_INTERVAL seconds."""
     global _llm_debug_last_purge
     if time.monotonic() - _llm_debug_last_purge < _LLM_DEBUG_PURGE_INTERVAL:
         return
@@ -180,7 +180,7 @@ def _maybe_purge_llm_debug() -> None:
         with Session(engine) as session:
             _purge_llm_debug_entries(session)
     except Exception as e:
-        logger.warning(f"LLM-Debug-Log: Purge fehlgeschlagen: {e}")
+        logger.warning(f"LLM debug log: purge failed: {e}")
 
 
 def record_llm_debug_entry(
@@ -197,11 +197,11 @@ def record_llm_debug_entry(
     latency_ms: int = 0,
     attempts: int = 1,
 ) -> None:
-    """Hängt einen LLM-Call an das persistente Debug-Log an (lässt Aufrufer nie scheitern).
+    """Appends an LLM call to the persistent debug log (never makes the caller fail).
 
-    Der auslösende User wird aus dem Request-Context (ContextVar, gesetzt von
-    den Auth-Dependencies) übernommen — auch in Hintergrund-Tasks, die vom
-    auslösenden Request geerbt haben.
+    The triggering user is taken from the request context (ContextVar, set by
+    the auth dependencies) — also in background tasks that inherited it from
+    the triggering request.
     """
     try:
         with _llm_debug_lock:
@@ -225,11 +225,11 @@ def record_llm_debug_entry(
                 ))
                 session.commit()
     except Exception as e:
-        logger.warning(f"LLM-Debug-Log: Eintrag konnte nicht gespeichert werden: {e}")
+        logger.warning(f"LLM debug log: entry could not be saved: {e}")
 
 
 def _llm_debug_user_names(session: Session, user_ids: set[int]) -> dict[int, str]:
-    """user_id → Anzeigename (name, Fallback username)."""
+    """user_id → display name (name, fallback username)."""
     if not user_ids:
         return {}
     return {
@@ -239,11 +239,11 @@ def _llm_debug_user_names(session: Session, user_ids: set[int]) -> dict[int, str
 
 
 def get_llm_debug_log(offset: int = 0, limit: int = 20, user_id: Optional[int] = None) -> dict:
-    """Paginiertes Debug-Log (neueste zuerst) — NUR Metadaten, keine Volltexte.
+    """Paginated debug log (newest first) — ONLY metadata, no full texts.
 
-    Die Volltexte (System-Prompt/Prompt/Antwort/Thinking) werden erst auf
-    Anfrage via get_llm_debug_entry() geladen (Lazy-Loading in der UI).
-    Returns: entries (Metadaten), total, users (distinct für den Filter), offset, limit.
+    The full texts (system prompt/prompt/response/thinking) are only loaded on
+    request via get_llm_debug_entry() (lazy loading in the UI).
+    Returns: entries (metadata), total, users (distinct for the filter), offset, limit.
     """
     offset = max(0, int(offset or 0))
     limit = max(1, min(int(limit or 20), 100))
@@ -262,8 +262,8 @@ def get_llm_debug_log(offset: int = 0, limit: int = 20, user_id: Optional[int] =
                     select(LLMDebugEntry.id).where(LLMDebugEntry.ts >= cutoff)
                 ).all()
             )
-            # Alle distinct Users im Retention-Fenster (für den Filter-Dropdown,
-            # unabhängig vom aktuell gesetzten User-Filter)
+            # All distinct users in the retention window (for the filter dropdown,
+            # independent of the currently set user filter)
             distinct_user_ids = {
                 u for u in session.exec(
                     select(LLMDebugEntry.user_id)
@@ -296,10 +296,10 @@ def get_llm_debug_log(offset: int = 0, limit: int = 20, user_id: Optional[int] =
                     "url": row.url,
                     "is_public": row.is_public,
                     "success": row.success,
-                    "error": (row.error or "")[:300],  # Exzerpt (Volltext via Detail-Endpoint)
+                    "error": (row.error or "")[:300],  # excerpt (full text via detail endpoint)
                     "latency_ms": row.latency_ms,
                     "attempts": row.attempts,
-                    # Partielle Antwort/Thinking vor einem Fehler (Debug-Log)
+                    # Partial response/thinking before an error (debug log)
                     "response_chars": len(row.response or ""),
                     "thinking_chars": len(row.thinking or ""),
                 }
@@ -307,12 +307,12 @@ def get_llm_debug_log(offset: int = 0, limit: int = 20, user_id: Optional[int] =
             ],
         }
     except Exception as e:
-        logger.warning(f"LLM-Debug-Log: Log konnte nicht geladen werden: {e}")
+        logger.warning(f"LLM debug log: log could not be loaded: {e}")
         return {"total": 0, "offset": offset, "limit": limit, "users": [], "entries": []}
 
 
 def get_llm_debug_entry(entry_id: int) -> Optional[dict]:
-    """Einzelnes Debug-Log-Eintrag MIT Volltexten — nur auf Anfrage (Lazy-Loading)."""
+    """Single debug log entry WITH full texts — only on request (lazy loading)."""
     try:
         cutoff = datetime.now() - _LLM_DEBUG_TTL
         with Session(engine) as session:
@@ -342,21 +342,21 @@ def get_llm_debug_entry(entry_id: int) -> Optional[dict]:
                 "attempts": row.attempts,
             }
     except Exception as e:
-        logger.warning(f"LLM-Debug-Log: Eintrag {entry_id} konnte nicht geladen werden: {e}")
+        logger.warning(f"LLM debug log: entry {entry_id} could not be loaded: {e}")
         return None
 
 
 _CONTINUE_INSTRUCTION = (
-    "Deine vorherige Antwort wurde wegen des Output-Limits abgeschnitten. Setze sie EXAKT an "
-    "der Stelle fort, an der sie abbrach: gib NUR die fehlende Fortsetzung aus und beginne mit "
-    "dem nächsten Zeichen — ohne Wiederholung der bereits geschriebenen Zeilen, ohne "
-    "Einleitung, ohne Kommentare."
+    "Your previous answer was cut off because of the output limit. Continue it EXACTLY at "
+    "the point where it broke off: output ONLY the missing continuation and start with "
+    "the next character — without repeating the lines already written, without "
+    "introduction, without comments."
 )
 
 
 def _overlap_len(prev: str, nxt: str, max_check: int = 2000) -> int:
-    """Länge des längsten Präfixes von `nxt`, der zugleich Suffix von `prev` ist
-    (Overlap bei Antwort-Fortsetzungen, die das Modell manchmal wiederholt)."""
+    """Length of the longest prefix of `nxt` that is also a suffix of `prev`
+    (overlap in answer continuations, which the model sometimes repeats)."""
     if not nxt:
         return 0
     for n in range(min(max_check, len(nxt)), 0, -1):
@@ -366,27 +366,29 @@ def _overlap_len(prev: str, nxt: str, max_check: int = 2000) -> int:
 
 
 def _timeout_error(timeout, content_parts=(), thinking_parts=()) -> str:
-    """Timeout-Fehlermeldung — inkl. Hinweis, wie viel partielle Ausgabe geloggt wurde."""
-    base = f"LLM-Timeout: Antwort nicht innerhalb von {timeout}s erhalten"
+    """Timeout error message — incl. a note on how much partial output was logged."""
+    base = f"LLM timeout: no answer received within {timeout}s"
     partial = "".join(content_parts)
     thinking = "".join(thinking_parts)
     if not partial and not thinking:
         return base
     return (
-        f"{base} (partiell geloggt: {len(partial)} Zeichen Antwort, "
-        f"{len(thinking)} Zeichen Thinking)"
+        f"{base} (partially logged: {len(partial)} chars answer, "
+        f"{len(thinking)} chars thinking)"
     )
 
 
 def _with_output_language(messages: list) -> list:
     """Append the output-language instruction (course language, s.
-    services/i18n.py) to the system prompt — the prompts themselves are German."""
+    services/i18n.py) to the system prompt — the prompts themselves are English."""
     lang = i18n.course_lang()
     note = (
         f"\n\nOUTPUT LANGUAGE: Write all natural-language output (content, feedback, hints, "
         f"titles, explanations) in {i18n.english_name(lang)}, regardless of the language of these "
         f"instructions. Do not translate code, identifiers, JSON keys, fixed enum values or "
-        f"Markdown/AICampus syntax keywords."
+        f"Markdown/AICampus syntax keywords. Exceptions: transcriptions and quotes keep their "
+        f"original language; a direct reply to a person's question or chat message follows the "
+        f"language that person wrote in."
     )
     out = [dict(m) for m in messages]
     for m in out:
@@ -398,7 +400,7 @@ def _with_output_language(messages: list) -> list:
 
 class LLMService:
     """
-    Client für OpenAI-kompatible LLM-APIs.
+    Client for OpenAI-compatible LLM APIs.
 
     Usage:
         llm = LLMService()
@@ -425,10 +427,10 @@ class LLMService:
 
     @staticmethod
     def _render_prompt(template: str, **kwargs: Any) -> str:
-        """Substituiert __PLACEHOLDER__-Muster in einem Prompt-Template.
+        """Substitutes __PLACEHOLDER__ patterns in a prompt template.
 
-        Verwendet .replace() statt str.format() oder Jinja2, damit geschweifte
-        Klammern im Prompt-Text (z. B. JSON-Beispiele) keine Probleme bereiten.
+        Uses .replace() instead of str.format() or Jinja2, so that curly
+        braces in the prompt text (e.g. JSON examples) cause no problems.
         """
         result = template
         for key, value in kwargs.items():
@@ -449,7 +451,7 @@ class LLMService:
         previous_feedback: str = "",
         config: Optional[dict] = None,
     ):
-        """Korrigiert eine Textaufgabe via LLM."""
+        """Grades a text task via LLM."""
 
         prompt = self._render_prompt(
             custom_prompt or GRADING_TEXT_PROMPT_TEMPLATE,
@@ -457,7 +459,7 @@ class LLMService:
             model_solution=model_solution,
             student_solution=student_solution,
             max_points=max_points,
-            text_template=text_template or "(Keine Vorlage hintergelegt)",
+            text_template=text_template or "(No template provided)",
             previous_feedback=previous_feedback,
         )
 
@@ -474,8 +476,8 @@ class LLMService:
         previous_feedback: str = "",
         config: Optional[dict] = None,
     ):
-        """Korrigiert eine Workspace-Aufgabe via LLM
-        (Dateien + Test-Ausführung inkl. Test-Output-Metriken)."""
+        """Grades a workspace task via LLM
+        (files + test execution incl. test output metrics)."""
 
         prompt = self._render_prompt(
             custom_prompt or GRADING_WORKSPACE_PROMPT_TEMPLATE,
@@ -500,8 +502,8 @@ class LLMService:
         previous_feedback: str = "",
         config: Optional[dict] = None,
     ):
-        """Korrigiert eine Upload-Aufgabe via LLM
-        (Musterlösung/-Dateien + hochgeladene Studenten-Dateien)."""
+        """Grades an upload task via LLM
+        (model solution/files + uploaded student files)."""
 
         prompt = self._render_prompt(
             custom_prompt or GRADING_UPLOAD_PROMPT_TEMPLATE,
@@ -529,29 +531,29 @@ class LLMService:
         course_context: str = "",
         config: Optional[dict] = None,
     ):
-        """Generiert/ändert die angeforderten Felder einer Text-Aufgabe via LLM.
+        """Generates/modifies the requested fields of a text task via LLM.
 
-        generate_fields: Untermenge von ["title", "description", "model_solution",
+        generate_fields: subset of ["title", "description", "model_solution",
         "text_template"].
-        Das LLM liefert JSON mit EXAKT diesen Schlüsseln — nicht angeforderte
-        Felder werden nicht zurückgegeben.
-        references: Kurs-Quellenverzeichnis als Text (Zitations-Keys) — leer,
-        wenn der Kurs kein Quellenverzeichnis hat.
+        The LLM returns JSON with EXACTLY these keys — fields not requested
+        are not returned.
+        references: course bibliography as text (citation keys) — empty
+        if the course has no bibliography.
 
-        Workspace-Aufgaben laufen über einen eigenen Single-Prompt:
+        Workspace tasks use their own single prompt:
         generate_workspace_task_fields.
 
-        Enthält keine sensitive Studentendaten — nutzt daher den Public
-        Endpoint, falls konfiguriert.
+        Contains no sensitive student data — therefore uses the public
+        endpoint, if configured.
         """
         task_type_description = {
-            "text": "Textaufgabe",
-            "upload": ("Upload-Aufgabe (Studierende reichen ihre Lösung als Datei/Zip "
-                       "ein; der Musterlösungstext dient hier als Bewertungskriterien)"),
-            "extern": ("Externe Aufgabe (wird außerhalb des Systems bewertet, z. B. "
-                       "Vortrag oder Notenübertragung aus anderen Systemen; "
-                       "Studierende geben nichts ab; der Musterlösungstext = "
-                       "Bewertungskriterien)"),
+            "text": "Text task",
+            "upload": ("Upload task (students submit their solution as a file/zip; "
+                       "the model solution text serves as grading criteria here)"),
+            "extern": ("External task (graded outside the system, e.g. "
+                       "a presentation or grades transferred from other systems; "
+                       "students submit nothing; the model solution text = "
+                       "grading criteria)"),
         }.get(task_type, task_type)
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
 
@@ -588,20 +590,20 @@ class LLMService:
         course_context: str = "",
         config: Optional[dict] = None,
     ):
-        """Generiert/ändert eine APPLET-AUFGABE in EINEM LLM-Call: Aufgabe
-        (title, description, model_solution, applet_params) UND Applet
-        (applet_title, applet_description, applet_code) — Untermenge.
+        """Generates/modifies an APPLET TASK in ONE LLM call: task
+        (title, description, model_solution, applet_params) AND applet
+        (applet_title, applet_description, applet_code) — subset.
 
-        applet_*: aktuell gewähltes Applet (Kontext; leer = noch kein Applet).
-        Wird der Code generiert, gelten Applet-Timeout und -Token-Budget.
+        applet_*: currently selected applet (context; empty = no applet yet).
+        If the code is generated, the applet timeout and token budget apply.
 
-        Enthält keine sensitiven Studentendaten — nutzt den Public Endpoint,
-        falls konfiguriert.
+        Contains no sensitive student data — uses the public endpoint,
+        if configured.
         """
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
         prompt = Template(APPLET_TASK_PROMPT_TEMPLATE).render(
             course_context=course_context,
-            topic=topic or "(Kein Thema angegeben — überarbeite die Aufgabe sinnvoll.)",
+            topic=topic or "(No topic given — revise the task sensibly.)",
             difficulty=difficulty,
             max_points=max_points,
             generate_list=generate_list,
@@ -636,21 +638,21 @@ class LLMService:
         course_context: str = "",
         config: Optional[dict] = None,
     ):
-        """Generiert/ändert die angeforderten Felder einer MC-AUFGABE in
-        EINEM LLM-Call (Single-Prompt): title, description, model_solution,
-        mc_questions (Untermenge).
+        """Generates/modifies the requested fields of an MC TASK in
+        ONE LLM call (single prompt): title, description, model_solution,
+        mc_questions (subset).
 
         mc_questions: [{question, points, multi_select,
-        options: [{text, correct, feedback}]}] — das LLM legt auch das
-        Feedback je Option an (wird Studenten nach dem Einreichen gezeigt).
+        options: [{text, correct, feedback}]}] — the LLM also creates the
+        feedback per option (shown to students after submitting).
 
-        current_questions: bestehende Fragen als JSON-Text (Kontext für
-        Änderungs-Wünsche) — leer bei Neu-Generierung.
+        current_questions: existing questions as JSON text (context for
+        change requests) — empty for a new generation.
 
-        Enthält keine sensitive Studentendaten — nutzt daher den Public
-        Endpoint, falls konfiguriert.
+        Contains no sensitive student data — therefore uses the public
+        endpoint, if configured.
         """
-        # Fragen-Anzahl passend zum Punktebudget andeuten
+        # Suggest a question count matching the points budget
         if max_points <= 3:
             question_count_hint = "2"
         elif max_points <= 6:
@@ -662,7 +664,7 @@ class LLMService:
 
         prompt = Template(MC_TASK_PROMPT_TEMPLATE).render(
             course_context=course_context,
-            topic=topic or "(Kein Thema angegeben — überarbeite die Aufgabe sinnvoll.)",
+            topic=topic or "(No topic given — revise the task sensibly.)",
             difficulty=difficulty,
             max_points=max_points,
             question_count_hint=question_count_hint,
@@ -694,30 +696,30 @@ class LLMService:
         course_context: str = "",
         config: Optional[dict] = None,
     ):
-        """Generiert/ändert die angeforderten Felder einer Workspace-Aufgabe
-        in EINEM LLM-Call (Single-Prompt): title, description,
-        model_solution (Skizze + Bewertungskriterien), env, files
-        (Volltext ODER stellenweise Datei-„edits“), folders,
-        delete_files (NUR bei bestehenden Dateien) — plus
-        workspace_image/workspace_engines/proposed_image_spec, wenn
-        require_image_selection (das LLM schlägt vor, die
-        Infrastruktur befehligt nie; Validierung serverseitig).
+        """Generates/modifies the requested fields of a workspace task
+        in ONE LLM call (single prompt): title, description,
+        model_solution (outline + grading criteria), env, files
+        (full text OR local file "edits"), folders,
+        delete_files (ONLY with existing files) — plus
+        workspace_image/workspace_engines/proposed_image_spec if
+        require_image_selection (the LLM proposes, it never commands the
+        infrastructure; validation server-side).
 
-        generate_fields ist in der Abarbeitungs-REIHENFOLGE übergeben
-        (Implementierung zuerst, dann Lösungsskizze/Kriterien, dann
-        Beschreibung/Titel) — das Template weist das LLM darauf hin, genau
-        dieser Reihenfolge zu folgen.
-        current_env: bestehende Umgebungsfelder
+        generate_fields is passed in PROCESSING ORDER
+        (implementation first, then solution outline/criteria, then
+        description/title) — the template tells the LLM to follow exactly
+        this order.
+        current_env: existing environment fields
         {workspace_timeout, workspace_cpu, workspace_memory, workspace_internet,
-        workspace_main_file} als Prompt-Kontext (JSON).
-        current_files: bestehende Task-Dateien [{path, content}] als Kontext.
-        engines: Compute-Engines des Kurses [{name, healthy, gpu_info,
-        installed_specs: [{name, dockerfile}]}] (Prompt-Kontext für
-        workspace_engines + das passende Image+Engine-Paar).
-        image_specs: Image-Specs [{name, scope, base, dockerfile}]
-        (Prompt-Kontext für workspace_image/proposed_image_spec).
+        workspace_main_file} as prompt context (JSON).
+        current_files: existing task files [{path, content}] as context.
+        engines: compute engines of the course [{name, healthy, gpu_info,
+        installed_specs: [{name, dockerfile}]}] (prompt context for
+        workspace_engines + the matching image+engine pair).
+        image_specs: image specs [{name, scope, base, dockerfile}]
+        (prompt context for workspace_image/proposed_image_spec).
 
-        Enthält keine Studentendaten — nutzt den Public Endpoint, falls konfiguriert.
+        Contains no student data — uses the public endpoint, if configured.
         """
         import json as _json
         mandatory = list(IMAGE_SELECTION_FIELDS) if require_image_selection else []
@@ -727,7 +729,7 @@ class LLMService:
 
         prompt = Template(WORKSPACE_TASK_PROMPT_TEMPLATE).render(
             course_context=course_context,
-            topic=topic or "(Kein Thema angegeben — überarbeite die Aufgabe sinnvoll.)",
+            topic=topic or "(No topic given — revise the task sensibly.)",
             difficulty=difficulty,
             max_points=max_points,
             generate_list=generate_list,
@@ -753,24 +755,24 @@ class LLMService:
         current_dockerfile: Optional[str] = None,
         config: Optional[dict] = None,
     ):
-        """LLM generiert ein komplettes Dockerfile (Image-Spec) aus einer
-        Beschreibung. Das Ergebnis ist
-        ein ENTWURF: validiert hier (Dockerfile-Regeln), bestätigt vom
-        Tutor/Prof in der UI, erst dann gespeichert/installiert.
+        """The LLM generates a complete Dockerfile (image spec) from a
+        description. The result is
+        a DRAFT: validated here (Dockerfile rules), confirmed by the
+        tutor/prof in the UI, only then saved/installed.
 
-        Mit current_dockerfile: LLM passt das bestehende Dockerfile an
-        (description = Änderungswunsch) statt eines neuen zu erzeugen.
+        With current_dockerfile: the LLM adapts the existing Dockerfile
+        (description = change request) instead of creating a new one.
 
-        Der Name kommt aus dem vorgegebenen name-Param (das Dockerfile
-        selbst enthält keinen Namen).
+        The name comes from the given name param (the Dockerfile
+        itself contains no name).
 
-        Liefert {success, dockerfile?, name?, error?}.
+        Returns {success, dockerfile?, name?, error?}.
         """
         from prompts.image_spec_prompt import IMAGE_SPEC_PROMPT_TEMPLATE
         from compute_agent.image_spec import ImageSpecError, validate
 
         prompt = Template(IMAGE_SPEC_PROMPT_TEMPLATE).render(
-            description=description or "(Keine Beschreibung angegeben)",
+            description=description or "(No description given)",
             name=name or "",
             current_dockerfile=current_dockerfile or "",
         )
@@ -778,21 +780,21 @@ class LLMService:
                                         max_tokens=4096)
         if not result.get("success"):
             return {"success": False,
-                    "error": result.get("error", "LLM-Fehler")}
+                    "error": result.get("error", "LLM error")}
         dockerfile = self._extract_code_block(result.get("raw_response") or "")
-        if not dockerfile or dockerfile == "(keine Antwort)":
-            return {"success": False, "error": "LLM lieferte kein Dockerfile."}
+        if not dockerfile or dockerfile == "(no answer)":
+            return {"success": False, "error": "LLM returned no Dockerfile."}
         try:
             validate(dockerfile)
         except ImageSpecError as e:
-            return {"success": False, "error": f"LLM-Dockerfile ungültig: {e}"}
+            return {"success": False, "error": f"LLM Dockerfile invalid: {e}"}
         return {"success": True, "dockerfile": dockerfile,
                 "name": (name or "").strip()}
 
     @staticmethod
     def _extract_code_block(text: str) -> str:
-        """Codeblock aus der LLM-Antwort extrahieren (Code-Zaun optional,
-        beliebiges Sprach-Tag, z. B. yaml/dockerfile)."""
+        """Extract a code block from the LLM answer (code fence optional,
+        any language tag, e.g. yaml/dockerfile)."""
         import re as _re
         m = _re.search(r"```(?:[a-zA-Z0-9_-]+)?\s*\n(.*?)```", text, _re.DOTALL)
         if m:
@@ -809,29 +811,29 @@ class LLMService:
         course_context: str = "",
         config: Optional[dict] = None,
     ):
-        """Generiert/ändert die angeforderten Felder eines Skript-Kapitels via LLM.
+        """Generates/modifies the requested fields of a script chapter via LLM.
 
-        topic: Vereinheitlichtes Feld aus der UI (Thema des Kapitels und/oder
-        konkrete Änderungswünsche).
-        generate_fields: Untermenge von ["title", "content", "summary"].
-        course_context: kursweiter KURS-KONTEXT (services/llm_context.tutor_course_context:
-        Kapitel + Label-Index, Medien, Aufgaben, Quellen) — ganz vorne im Prompt.
-        Das LLM liefert JSON mit einer Untermenge der angeforderten Schlüssel —
-        weggelassene Schlüssel = das Feld bleibt unverändert (leeres Feld im
-        Response, Frontend behält den vorhandenen Wert). Für lokale Änderungen
-        an vorhandenem Inhalt kann es „content_edits“ (Liste von Edit-Objekten)
-        statt „content“ liefern — die Anwendung auf den bestehenden Inhalt
-        erfolgt serverseitig (api.script._apply_content_edits).
+        topic: unified field from the UI (topic of the chapter and/or
+        concrete change requests).
+        generate_fields: subset of ["title", "content", "summary"].
+        course_context: course-wide COURSE CONTEXT (services/llm_context.tutor_course_context:
+        chapters + label index, media, tasks, references) — at the very start of the prompt.
+        The LLM returns JSON with a subset of the requested keys —
+        omitted keys = the field stays unchanged (empty field in the
+        response, the frontend keeps the existing value). For local changes
+        to existing content it can return "content_edits" (list of edit objects)
+        instead of "content" — they are applied to the existing content
+        server-side (api.script._apply_content_edits).
 
-        Enthält keine sensitive Studentendaten — nutzt daher den Public
-        Endpoint, falls konfiguriert.
+        Contains no sensitive student data — therefore uses the public
+        endpoint, if configured.
         """
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
 
         prompt = Template(SCRIPT_SECTION_PROMPT_TEMPLATE).render(
             course_context=course_context,
             course_name=course_name,
-            topic=topic or "(Kein Thema angegeben — überarbeite das Kapitel sinnvoll.)",
+            topic=topic or "(No topic given — revise the chapter sensibly.)",
             generate_list=generate_list,
             current_title=current_title,
             current_content=current_content,
@@ -855,36 +857,36 @@ class LLMService:
         course_context: str = "",
         config: Optional[dict] = None,
     ):
-        """Generiert/ändert ein Slide-Deck (Vorlesungsfolien) via LLM.
+        """Generates/modifies a slide deck (lecture slides) via LLM.
 
-        topic: Vereinheitlichtes Feld aus der UI (Thema des Decks und/oder
-        konkrete Änderungswünsche, z.B. „Folien zu Kapitel 3 erstellen“).
-        minutes: Dauer der Präsentation in Minuten → das LLM plant die
-        Folienanzahl entsprechend (Richtwert 1,5–2 min/Folie).
-        generate_fields: Untermenge von ["title", "content", "summary"].
-        chapters: [{title, content}] der Skript-Kapitel (gekürzter Inhalt als
-        Folien-Basis; die Labels stehen im course_context).
-        course_context: kursweiter KURS-KONTEXT (services/llm_context.tutor_course_context).
-        current_content: bestehendes Deck — für die Folien-Referenz in
-        „content_edits“ mit expliziten Nummern („%% Folie N %%“) vorliegen
-        (s. slides_service.numbered_slide_content); die Marker sind KEIN
-        Deck-Inhalt und werden vom LLM nicht zurückgeliefert.
-        Das LLM liefert JSON mit einer Untermenge der angeforderten Schlüssel —
-        weggelassene Schlüssel = das Feld bleibt unverändert (leeres Feld im
-        Response, Frontend behält den vorhandenen Wert). Für lokale Änderungen
-        an vorhandenem Inhalt kann es „content_edits“ (Liste von Edit-Objekten)
-        statt „content“ liefern — die Anwendung auf den bestehenden Inhalt
-        erfolgt serverseitig (slides_service.apply_slide_edits).
+        topic: unified field from the UI (topic of the deck and/or
+        concrete change requests, e.g. "create slides for chapter 3").
+        minutes: duration of the presentation in minutes → the LLM plans the
+        number of slides accordingly (guideline 1.5–2 min/slide).
+        generate_fields: subset of ["title", "content", "summary"].
+        chapters: [{title, content}] of the script chapters (truncated content as
+        slide basis; the labels are in course_context).
+        course_context: course-wide COURSE CONTEXT (services/llm_context.tutor_course_context).
+        current_content: existing deck — for referencing slides in
+        "content_edits" it comes with explicit numbers ("%% Folie N %%" markers, kept
+        literally; s. slides_service.numbered_slide_content); the markers are NOT
+        deck content and are not returned by the LLM.
+        The LLM returns JSON with a subset of the requested keys —
+        omitted keys = the field stays unchanged (empty field in the
+        response, the frontend keeps the existing value). For local changes
+        to existing content it can return "content_edits" (list of edit objects)
+        instead of "content" — they are applied to the existing content
+        server-side (slides_service.apply_slide_edits).
 
-        Enthält keine sensitive Studentendaten — nutzt daher den Public
-        Endpoint, falls konfiguriert.
+        Contains no sensitive student data — therefore uses the public
+        endpoint, if configured.
         """
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
 
         prompt = Template(SLIDES_PROMPT_TEMPLATE).render(
             course_context=course_context,
             course_name=course_name,
-            topic=topic or "(Kein Thema angegeben — erstelle ein sinnvolles Deck bzw. überarbeite das bestehende Deck.)",
+            topic=topic or "(No topic given — create a sensible deck or revise the existing deck.)",
             minutes=minutes,
             generate_list=generate_list,
             chapters=chapters or [],
@@ -913,31 +915,31 @@ class LLMService:
         config: Optional[dict] = None,
         format: str = "html",
     ):
-        """Generiert/überarbeitet ein Applet (HTML oder SVG) via LLM.
+        """Generates/revises an applet (HTML or SVG) via LLM.
 
-        prompt: Was das Applet zeigen/ermöglichen soll (bzw. Änderungswunsch
-        bei existing_media).
-        generate_fields: Untermenge von ["title", "description", "media"],
-        die das LLM in seiner JSON-Antwort liefern darf (Default: alle) —
-        nicht angeforderte Felder bleiben unverändert. Das LLM MUSS sie aber
-        nicht alle ändern, wenn die Anweisung sie nicht betrifft (Schlüssel
-        weglassen = unverändert).
-        existing_media: aktueller Applet-Code, HTML ODER SVG (Refinement).
-        current_title/current_description: vorhandene Metadaten (Kontext für
-        das LLM, z. B. für „nur Titel ändern“).
-        image_data_url: optionales Referenzbild (Data-URL, z. B. Medium aus
-        der Bibliothek oder hochgeladen/gezeichnet) — wird multimodal
-        angehängt; das LLM nutzt es als Basis (Umwandlung/Skizze).
-        console_errors: optionale Web-Konsole-Fehler aus der Applet-Preview
-        (Fehlermeldung + Stack) — dienen dem LLM als Diagnose-Hinweis
-        (nur HTML-Applets, die in der Preview laufen).
-        format: "html" (Default) ODER "svg" — wählt das Prompt-Template.
-        Das LLM liefert JSON mit einer Untermenge der angeforderten Schlüssel
-        ({"media" ODER "media_edits", "title", "description"}) — wird hier
-        NICHT gespeichert (Preview-first im Applet-Studio).
+        prompt: what the applet should show/enable (or change request
+        with existing_media).
+        generate_fields: subset of ["title", "description", "media"]
+        the LLM may return in its JSON answer (default: all) —
+        fields not requested stay unchanged. The LLM does NOT have to
+        change all of them if the instruction does not affect them (omitting
+        the key = unchanged).
+        existing_media: current applet code, HTML OR SVG (refinement).
+        current_title/current_description: existing metadata (context for
+        the LLM, e.g. for "only change the title").
+        image_data_url: optional reference image (data URL, e.g. medium from
+        the library or uploaded/drawn) — attached multimodally;
+        the LLM uses it as a basis (conversion/sketch).
+        console_errors: optional web console errors from the applet preview
+        (error message + stack) — serve the LLM as a diagnostic hint
+        (only HTML applets running in the preview).
+        format: "html" (default) OR "svg" — selects the prompt template.
+        The LLM returns JSON with a subset of the requested keys
+        ({"media" OR "media_edits", "title", "description"}) — NOT
+        saved here (preview-first in the Applet Studio).
 
-        Applets enthalten keine Studentendaten — nutzt den Public Endpoint,
-        falls konfiguriert.
+        Applets contain no student data — uses the public endpoint,
+        if configured.
         """
         generate_list = ", ".join(
             f'"{f}"' for f in (generate_fields or ["title", "description", "media"])
@@ -953,7 +955,7 @@ class LLMService:
             console_errors=console_errors or [],
         )
 
-        # Komplettes HTML-Dokument → großzügiges Timeout + Token-Budget.
+        # Complete HTML document → generous timeout + token budget.
         cfg = dict(config or {})
         cfg["timeout"] = max(cfg.get("timeout", self.timeout), APPLET_TIMEOUT)
 
@@ -980,23 +982,23 @@ class LLMService:
         custom_prompt: Optional[str] = None,
         config: Optional[dict] = None,
     ):
-        """Generiert einen sokratischen Hinweis fuer einen Studenten.
+        """Generates a Socratic hint for a student.
 
-        Verwendet die Sokratische Methode: Stellt Fragen, gibt gezielte Hinweise,
-        aber verratet niemals die direkte Loesung.
+        Uses the Socratic method: asks questions, gives targeted hints,
+        but never reveals the direct solution.
 
-        Returns JSON mit:
-            hint: Markdown-formatierter Text
+        Returns JSON with:
+            hint: Markdown-formatted text
             suggestion_type: 'question' | 'hint' | 'encouragement' | 'correction'
         """
         prompt = self._render_prompt(
             custom_prompt or SOCRATIC_HINT_PROMPT_TEMPLATE,
             task_description=task_description,
             model_solution=model_solution,
-            text_template=text_template or "(Keine Vorlage hintergelegt)",
-            current_solution=current_solution or "(Noch keine Loesung)",
-            previous_submissions=previous_submissions or "(Keine vorherigen Abgaben)",
-            hint_history=hint_history or "(Dies ist die erste Frage)",
+            text_template=text_template or "(No template provided)",
+            current_solution=current_solution or "(No solution yet)",
+            previous_submissions=previous_submissions or "(No previous submissions)",
+            hint_history=hint_history or "(This is the first question)",
             student_question=student_question,
             course_context=course_context,
             mc_context=mc_context,
@@ -1014,16 +1016,16 @@ class LLMService:
         mime_type: str = "image/png",
         config: Optional[dict] = None,
     ):
-        """Konvertiert ein Foto einer handgeschriebenen Notiz mit Formeln in Markdown mit LaTeX.
+        """Converts a photo of a handwritten note with formulas into Markdown with LaTeX.
 
-        Nutzt die multimodalen Faehigkeiten des LLM, um das Bild zu analysieren
-        und den enthaltenen Text, Graphen und die enthaltene(n) Formel(n) als Markdown mit LaTeX-Code zurueckzugeben.
+        Uses the multimodal capabilities of the LLM to analyze the image
+        and return the contained text, graphs and formula(s) as Markdown with LaTeX code.
 
-        Laueft gestreamt, damit bei Timeout die bereits eingetroffene (partialle)
-        Ausgabe erhalten bleibt und im Debug-Log landend — man sieht so, womit
-        sich das Modell aufgehaelt hat. Das Reasoning ist deaktiviert
-        (vLLM chat_template_kwargs): Transkription braucht kein Denken, und
-        gerade das langsame Thinking ueberschritt bisher die Timeout-Schranke.
+        Runs streamed, so that on timeout the (partial) output received so far
+        is kept and ends up in the debug log — this shows what the model
+        got stuck on. Reasoning is disabled
+        (vLLM chat_template_kwargs): transcription needs no thinking, and
+        the slow thinking in particular used to exceed the timeout limit.
         """
         client = self._get_client(config)
         model = config.get("model", self.model) if config else self.model
@@ -1038,26 +1040,26 @@ class LLMService:
         last_thinking = ""
 
         image_prompt_text = (
-            "Transkribiere den Inhalt dieses Fotos: Text als Markdown, Formeln als LaTeX, "
-            "Diagramme (z. B. mit Boxen, Pfeilen oder Baeumen) als ```mermaid ... ```-Block. "
-            "Deine Antwort ist SELBST Markdown — gib sie direkt aus, ohne Codeblock-Zaun "
-            "drumherum (kein ```markdown). "
-            "Enthält das Bild weder Text noch Formeln, gib eine leere Antwort zurueck."
+            "Transcribe the content of this photo: text as Markdown, formulas as LaTeX, "
+            "diagrams (e.g. with boxes, arrows or trees) as a ```mermaid ... ``` block. "
+            "Your answer IS Markdown itself — output it directly, without a code fence "
+            "around it (no ```markdown). "
+            "If the image contains neither text nor formulas, return an empty answer."
         )
-        # Bild-Base64 wird NICHT geloggt (Speicher + Datenschutz)
-        log_prompt = f"[BILD: {mime_type}, {len(image_base64)} Zeichen Base64] {image_prompt_text}"
+        # Image base64 is NOT logged (memory + privacy)
+        log_prompt = f"[IMAGE: {mime_type}, {len(image_base64)} chars base64] {image_prompt_text}"
 
         system_prompt = (
-            "Deine Antwort ist SELBST Markdown: Beginne direkt mit dem Inhalt und umgebe die "
-            "Antwort niemals in einen Codeblock (kein ```markdown, kein ```text, kein anderer Zaun). "
-            "Gib keine Erklaerungen oder Kommentare dazu — nur der transkribierte Inhalt. "
-            "Du bist ein Experte fuer das Erkennen von Text, Diagrammen und mathematischen Formeln in Bildern. "
-            "Nutze ```mermaid ... ``` fuer Diagramme (Ablaufdiagramme, Baumdiagramme, Pfeildiagramme, "
-            "Graphen mit Knoten und Kanten), $ ... $ fuer inline Math und $$ ... $$ fuer display Math. "
-            "Uebernimm Diagramme so treu wie moeglich: Layout-Richtung (graph TD bzw. LR), "
-            "Knotenformen ([..] Rechteck, (..) abgerundet, {..} Rhombus/Entscheidung, ((..)) Kreis, {{..}} Sechseck), "
-            "Kanten (durchgezogen, gestrichelt, dick, mit/ohne Pfeilspitze, Kantenlabels) und ggf. Farben via classDef. "
-            "Knoten-IDs kurz und ohne Sonderzeichen (? oder . duerfen nur im Label stehen)."
+            "Your answer IS Markdown itself: start directly with the content and never wrap the "
+            "answer in a code block (no ```markdown, no ```text, no other fence). "
+            "Give no explanations or comments — only the transcribed content. "
+            "You are an expert in recognizing text, diagrams and mathematical formulas in images. "
+            "Use ```mermaid ... ``` for diagrams (flowcharts, tree diagrams, arrow diagrams, "
+            "graphs with nodes and edges), $ ... $ for inline math and $$ ... $$ for display math. "
+            "Reproduce diagrams as faithfully as possible: layout direction (graph TD or LR), "
+            "node shapes ([..] rectangle, (..) rounded, {..} rhombus/decision, ((..)) circle, {{..}} hexagon), "
+            "edges (solid, dashed, thick, with/without arrowhead, edge labels) and colors via classDef if applicable. "
+            "Node IDs short and without special characters (? or . may only appear in the label)."
         )
 
         messages = [
@@ -1082,7 +1084,7 @@ class LLMService:
             },
         ]
 
-        # Transkription braucht kein Reasoning: Thinking aus (vLLM).
+        # Transcription needs no reasoning: thinking off (vLLM).
         no_thinking_body = {"chat_template_kwargs": {"enable_thinking": False}}
 
         deadline = time.monotonic() + timeout
@@ -1114,8 +1116,8 @@ class LLMService:
                         thinking_parts,
                     )
                 except BadRequestError:
-                    # Provider ohne vLLM-Unterstützung lehnt chat_template_kwargs ab
-                    # (z. B. OpenAI) — ohne Thinking-Optimierung erneut versuchen.
+                    # Provider without vLLM support rejects chat_template_kwargs
+                    # (e.g. OpenAI) — retry without the thinking optimization.
                     await self._stream_completion(
                         client,
                         {
@@ -1132,7 +1134,7 @@ class LLMService:
                 total_ms += round(elapsed * 1000)
                 content = "".join(content_parts).strip()
                 thinking = "".join(thinking_parts)
-                last_content = content or "(keine Antwort)"
+                last_content = content or "(no answer)"
                 last_thinking = thinking
 
                 if is_temp:
@@ -1157,8 +1159,8 @@ class LLMService:
                 last_error = _timeout_error(timeout, content_parts, thinking_parts)
                 logger.warning(
                     f"convert_image_to_latex timeout (attempt {attempt+1}/{max_retries}), "
-                    f"partiell: {len(''.join(content_parts))} Zeichen Antwort, "
-                    f"{len(''.join(thinking_parts))} Zeichen Thinking"
+                    f"partial: {len(''.join(content_parts))} chars answer, "
+                    f"{len(''.join(thinking_parts))} chars thinking"
                 )
                 if attempt < max_retries - 1:
                     await asyncio.sleep(1 * (attempt + 1))
@@ -1190,10 +1192,10 @@ class LLMService:
 
     @staticmethod
     def _extract_thinking_delta(delta) -> str:
-        """Extrahiert optionales Reasoning/Thinking aus einem Streaming-Delta.
+        """Extracts optional reasoning/thinking from a streaming delta.
 
-        Je nach Provider (z. B. Qwen3 via vLLM/Ollama) liegt das Reasoning in
-        reasoning_content/reasoning — teils nur in model_extra.
+        Depending on the provider (e.g. Qwen3 via vLLM/Ollama) the reasoning is in
+        reasoning_content/reasoning — sometimes only in model_extra.
         """
         for attr in ("reasoning_content", "reasoning"):
             value = getattr(delta, attr, None)
@@ -1215,12 +1217,12 @@ class LLMService:
         content_parts: list,
         thinking_parts: list,
     ) -> str:
-        """Streamt eine Chat-Completion und sammelt die Teile in die uebergebenen Listen.
+        """Streams a chat completion and collects the parts into the given lists.
 
-        Gibt das finish_reason des letzten Chunks zurueck. Bei Timeout wird der
-        Stream abgebrochen und asyncio.TimeoutError geworfen — die bereits
-        empfangenen Teile bleiben in den Listen erhalten, damit der Aufrufer
-        die partielle Ausgabe im Debug-Log loggen kann.
+        Returns the finish_reason of the last chunk. On timeout the
+        stream is aborted and asyncio.TimeoutError is raised — the parts
+        received so far remain in the lists, so that the caller
+        can log the partial output in the debug log.
         """
         kwargs = dict(create_kwargs)
         kwargs["stream"] = True
@@ -1260,10 +1262,10 @@ class LLMService:
         label: str,
         config: Optional[dict] = None,
     ):
-        """Gemeinsamer LLM-Call für die Beschreibung von Kurs-Medien (Bild/Video).
+        """Shared LLM call for describing course media (image/video).
 
-        media_part: fertiger OpenAI-Content-Part (image_url bzw. video_url) mit
-        data:...-URL — das Base64 wird NICHT geloggt (Speicher + Datenschutz).
+        media_part: ready OpenAI content part (image_url or video_url) with
+        data:... URL — the base64 is NOT logged (memory + privacy).
         """
         client = self._get_client(config)
         model = config.get("model", self.model) if config else self.model
@@ -1288,8 +1290,8 @@ class LLMService:
                 logger.warning(f"{label} total timeout")
                 break
 
-            # Sammel-Listen ueber den ganzen Versuch: Bei Timeout/Fehler bleibt
-            # die partielle Ausgabe hier erhalten (Debug-Log).
+            # Collector lists over the whole attempt: on timeout/error the
+            # partial output is kept here (debug log).
             attempt_content: list = []
             attempt_thinking: list = []
 
@@ -1330,7 +1332,7 @@ class LLMService:
                     except json.JSONDecodeError:
                         result = self._extract_json(content)
                 if result is None or not isinstance(result.get("description"), str):
-                    last_error = "LLM hat kein gultiges JSON geliefert"
+                    last_error = "LLM returned no valid JSON"
                     logger.warning(f"{label} JSON extraction failed (attempt {attempt+1}/{max_retries})")
                     if attempt < max_retries - 1:
                         await asyncio.sleep(1 * (attempt + 1))
@@ -1389,14 +1391,14 @@ class LLMService:
         }
 
     _MEDIA_DESCRIBE_PROMPT = (
-        "Beschreibe dieses Medium fuer eine Kurs-Medienbibliothek. "
-        "Der Titel wird in Markdown-Referenzen verwendet, die "
-        "Beschreibung hilft, das Medium korrekt in Skript, "
-        "Slides oder Aufgaben einzubinden."
+        "Describe this medium for a course media library. "
+        "The title is used in Markdown references, the "
+        "description helps to embed the medium correctly in the script, "
+        "slides or tasks."
     )
     _MEDIA_DESCRIBE_JSON_RULE = (
-        'Antworte NUR mit einem JSON-Objekt der Form {"title": "...", "description": "..."} '
-        "ohne Code-Bloecke oder Erklaerungen."
+        'Answer ONLY with a JSON object of the form {"title": "...", "description": "..."} '
+        "without code blocks or explanations."
     )
 
     async def describe_media_image(
@@ -1405,23 +1407,23 @@ class LLMService:
         mime_type: str = "image/png",
         config: Optional[dict] = None,
     ):
-        """Erstellt per LLM einen Titel und eine kurze Beschreibung für ein Kurs-Medium.
+        """Creates a title and a short description for a course medium via LLM.
 
-        Nutzt die multimodalen Faehigkeiten des LLM, um das Bild zu analysieren.
+        Uses the multimodal capabilities of the LLM to analyze the image.
 
-        Returns JSON mit:
+        Returns JSON with:
             title, description
         """
         system_prompt = (
-            "Du bist ein Experte fuer die Beschreibung von Kurs-Medien (Abbildungen, Diagramme, "
-            "Plots, Fotos) in Lehrmaterialien. Analysiere das Bild und erstelle "
-            "(1) einen kurzen, aussagekraeftigen Titel (max. 8 Woerter, kein voelliger Satz) und "
-            "(2) eine praezise Beschreibung (2-4 Saetze), die erklaert, was das Medium zeigt und "
-            f"welchen Lehrinhalt es illustriert. {self._MEDIA_DESCRIBE_JSON_RULE}"
+            "You are an expert in describing course media (figures, diagrams, "
+            "plots, photos) in teaching materials. Analyze the image and create "
+            "(1) a short, meaningful title (max. 8 words, not a full sentence) and "
+            "(2) a precise description (2-4 sentences) explaining what the medium shows and "
+            f"which teaching content it illustrates. {self._MEDIA_DESCRIBE_JSON_RULE}"
         )
         return await self._describe_media(
             media_part={"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_base64}"}},
-            log_hint=f"[BILD: {mime_type}, {len(image_base64)} Zeichen Base64]",
+            log_hint=f"[IMAGE: {mime_type}, {len(image_base64)} chars base64]",
             prompt_text=self._MEDIA_DESCRIBE_PROMPT,
             system_prompt=system_prompt,
             label="DESCRIBE_MEDIA_IMAGE",
@@ -1433,23 +1435,23 @@ class LLMService:
         video_base64: str,
         config: Optional[dict] = None,
     ):
-        """Erstellt per LLM einen Titel und eine kurze Beschreibung für ein Kurs-Video (mp4).
+        """Creates a title and a short description for a course video (mp4) via LLM.
 
-        Das LLM analysiert das Video (visuelle Abfolge + Tonspur, falls vorhanden).
+        The LLM analyzes the video (visual sequence + audio track, if present).
 
-        Returns JSON mit:
+        Returns JSON with:
             title, description
         """
         system_prompt = (
-            "Du bist ein Experte fuer die Beschreibung von Kurs-Medien (Videos) in Lehrmaterialien. "
-            "Analysiere das VIDEO (visuelle Abfolge und Tonspur, falls vorhanden) und erstelle "
-            "(1) einen kurzen, aussagekraeftigen Titel (max. 8 Woerter, kein voelliger Satz) und "
-            "(2) eine praezise Beschreibung (2-4 Saetze), die erklaert, was das Video zeigt und "
-            f"welchen Lehrinhalt es illustriert. {self._MEDIA_DESCRIBE_JSON_RULE}"
+            "You are an expert in describing course media (videos) in teaching materials. "
+            "Analyze the VIDEO (visual sequence and audio track, if present) and create "
+            "(1) a short, meaningful title (max. 8 words, not a full sentence) and "
+            "(2) a precise description (2-4 sentences) explaining what the video shows and "
+            f"which teaching content it illustrates. {self._MEDIA_DESCRIBE_JSON_RULE}"
         )
         return await self._describe_media(
             media_part={"type": "video_url", "video_url": {"url": f"data:video/mp4;base64,{video_base64}"}},
-            log_hint=f"[VIDEO: {len(video_base64)} Zeichen Base64]",
+            log_hint=f"[VIDEO: {len(video_base64)} chars base64]",
             prompt_text=self._MEDIA_DESCRIBE_PROMPT,
             system_prompt=system_prompt,
             label="DESCRIBE_MEDIA_VIDEO",
@@ -1463,19 +1465,19 @@ class LLMService:
         students_data: str,
         config: Optional[dict] = None,
     ):
-        """Generiert einen detaillierten Kurs-Performance-Report als Markdown.
+        """Generates a detailed course performance report as Markdown.
 
-        Analysiert die Daten aller gefilterten Aufgaben und Studierenden und erstellt
-        einen strukturierten Report fuer Tutoren.
+        Analyzes the data of all filtered tasks and students and creates
+        a structured report for tutors.
 
         Args:
-            course_name: Name des Kurses
-            tasks_data: Formatierter Text mit Aufgaben-Informationen (Titel, Typ, Punkte, etc.)
-            students_data: Formatierter Text mit Studentendaten (Einreichungen, Feedback, Hinweise)
-            config: Optionale LLM-Konfiguration pro Kurs
+            course_name: name of the course
+            tasks_data: formatted text with task information (title, type, points, etc.)
+            students_data: formatted text with student data (submissions, feedback, hints)
+            config: optional LLM configuration per course
 
         Returns:
-            Dict mit "success", "data"{"report": markdown_text}, "latency_ms", "raw_response"
+            Dict with "success", "data"{"report": markdown_text}, "latency_ms", "raw_response"
         """
         prompt = self._render_prompt(
             COURSE_REPORT_PROMPT_TEMPLATE,
@@ -1486,7 +1488,7 @@ class LLMService:
 
         result = await self._call_plain(prompt, config=config)
 
-        # Passe das Return-Format an, um "report" statt "model_solution" zu verwenden
+        # Adapt the return format to use "report" instead of "model_solution"
         if result["success"]:
             result["data"] = {"report": result["data"]["model_solution"]}
 
@@ -1499,20 +1501,20 @@ class LLMService:
         student_data: str,
         config: Optional[dict] = None,
     ):
-        """Generiert einen persönlichen Performance-Report für einen Studenten als Markdown.
+        """Generates a personal performance report for a student as Markdown.
 
-        Analysiert die Daten der gefilterten Aufgaben des Studenten und erstellt
-        einen strukturierten Report mit Tipps und Empfehlungen zur Verbesserung.
+        Analyzes the data of the student's filtered tasks and creates
+        a structured report with tips and recommendations for improvement.
 
         Args:
-            course_name: Name des Kurses
-            tasks_data: Formatierter Text mit Aufgaben-Informationen (Titel, Typ, Punkte, etc.)
-            student_data: Formatierter Text mit den persönlichen Daten des Studenten
-                (Einreichungen, Feedback, Hinweise, Bearbeitungsdauer)
-            config: Optionale LLM-Konfiguration pro Kurs
+            course_name: name of the course
+            tasks_data: formatted text with task information (title, type, points, etc.)
+            student_data: formatted text with the student's personal data
+                (submissions, feedback, hints, working time)
+            config: optional LLM configuration per course
 
         Returns:
-            Dict mit "success", "data"{"report": markdown_text}, "latency_ms", "raw_response"
+            Dict with "success", "data"{"report": markdown_text}, "latency_ms", "raw_response"
         """
         prompt = self._render_prompt(
             STUDENT_REPORT_PROMPT_TEMPLATE,
@@ -1523,7 +1525,7 @@ class LLMService:
 
         result = await self._call_plain(prompt, config=config)
 
-        # Passe das Return-Format an, um "report" statt "model_solution" zu verwenden
+        # Adapt the return format to use "report" instead of "model_solution"
         if result["success"]:
             result["data"] = {"report": result["data"]["model_solution"]}
 
@@ -1539,16 +1541,16 @@ class LLMService:
         course_context: str = "",
         config: Optional[dict] = None,
     ):
-        """Beantwortet eine Studenten-Frage zum Skript (Freitext, kein JSON).
+        """Answers a student question about the script (free text, no JSON).
 
-        section_context: Markdown-Inhalt des zitierten Kapitels (ggf. gekürzt)
-            oder Hinweis, dass die Frage allgemein ist.
-        quote_context: Textauswahl des Studenten oder Hinweis, dass keine da ist.
-        course_context: KURS-KONTEXT (services/llm_context.student_course_context).
-        question_history: Die letzten Fragen des Studenten (Kontext).
+        section_context: Markdown content of the quoted chapter (possibly truncated)
+            or a note that the question is general.
+        quote_context: the student's text selection or a note that there is none.
+        course_context: COURSE CONTEXT (services/llm_context.student_course_context).
+        question_history: the student's recent questions (context).
 
         Returns:
-            Dict mit "success", "data"{"text": markdown}, "latency_ms", "raw_response"
+            Dict with "success", "data"{"text": markdown}, "latency_ms", "raw_response"
         """
         prompt = self._render_prompt(
             SCRIPT_QUESTION_PROMPT_TEMPLATE,
@@ -1562,7 +1564,7 @@ class LLMService:
 
         result = await self._call_plain(prompt, config=config, system_prompt=STUDENT_SYSTEM_PROMPT)
 
-        # Passe das Return-Format an: "text" statt "model_solution"
+        # Adapt the return format: "text" instead of "model_solution"
         if result["success"]:
             result["data"] = {"text": result["data"]["model_solution"]}
 
@@ -1580,16 +1582,16 @@ class LLMService:
         course_context: str = "",
         config: Optional[dict] = None,
     ):
-        """Prüft, ob eine neue menschliche Nachricht in einem Skript-Fragen-Thread
-        die KI anspricht (Folgefrage/Hinterfragung), und beantwortet sie ggf.
+        """Checks whether a new human message in a script question thread
+        addresses the AI (follow-up question/challenge), and answers it if so.
 
-        thread_text: chronologischer Verlauf (Frage + vorherige Antworten inkl.
-            Namen/Rollen; die KI spricht dort als „AICampus (KI)“).
-        author_name/author_role: Absender:in der neuen Nachricht.
+        thread_text: chronological history (question + previous answers incl.
+            names/roles; the AI speaks there as "AICampus (AI)").
+        author_name/author_role: sender of the new message.
 
         Returns:
-            Dict mit "success", "data"{"respond": bool, "answer": markdown},
-            "latency_ms", "raw_response" — "answer" ist leer, wenn respond=False.
+            Dict with "success", "data"{"respond": bool, "answer": markdown},
+            "latency_ms", "raw_response" — "answer" is empty if respond=False.
         """
         prompt = self._render_prompt(
             SCRIPT_FOLLOW_UP_PROMPT_TEMPLATE,
@@ -1608,12 +1610,12 @@ class LLMService:
             system_prompt=STUDENT_SYSTEM_PROMPT,
         )
 
-        # Daten normalisieren (respond=bool, answer=str, ggf. leer)
+        # Normalize data (respond=bool, answer=str, possibly empty)
         if result["success"] and isinstance(result.get("data"), dict):
             data = result["data"]
             respond_raw = data.get("respond", False)
             if isinstance(respond_raw, str):
-                # Modell liefert teils "true"/"false" als String
+                # The model sometimes returns "true"/"false" as a string
                 respond = respond_raw.strip().lower() in ("true", "1", "ja", "yes")
             else:
                 respond = bool(respond_raw)
@@ -1622,7 +1624,7 @@ class LLMService:
 
         return result
 
-    # ── Import (Kurs-Materialien aus Zip) ─────────────────────
+    # ── Import (course materials from zip) ─────────────────────
 
     async def import_analyze_file(
         self,
@@ -1631,7 +1633,7 @@ class LLMService:
         chunk_text: str,
         config: Optional[dict] = None,
     ):
-        """Struktur-Digest (JSON) für einen Text-Chunk: summary + headings."""
+        """Structure digest (JSON) for a text chunk: summary + headings."""
         prompt = self._render_prompt(
             FILE_SUMMARY_PROMPT_TEMPLATE,
             filename=filename,
@@ -1651,10 +1653,10 @@ class LLMService:
         steps: str,
         config: Optional[dict] = None,
     ):
-        """Ein Schritt des agentic Skript-Kapitel-Planners (JSON-Action).
+        """One step of the agentic script chapter planner (JSON action).
 
-        previous_plan: frühere Vorschläge (Titel + Beschreibung) oder "(keine)";
-        der neue Plan ERSETZT die alte Liste.
+        previous_plan: earlier proposals (title + description) or "(none)";
+        the new plan REPLACES the old list.
         """
         prompt = self._render_prompt(
             SCRIPT_PLANNER_PROMPT_TEMPLATE,
@@ -1678,10 +1680,10 @@ class LLMService:
         steps: str,
         config: Optional[dict] = None,
     ):
-        """Ein Schritt des agentic Folien-Planners (JSON-Action).
+        """One step of the agentic slides planner (JSON action).
 
-        previous_plan: frühere Vorschläge (Titel + Beschreibung) oder "(keine)";
-        der neue Plan ERSETZT die alte Liste.
+        previous_plan: earlier proposals (title + description) or "(none)";
+        the new plan REPLACES the old list.
         """
         prompt = self._render_prompt(
             SLIDES_PLANNER_PROMPT_TEMPLATE,
@@ -1704,10 +1706,10 @@ class LLMService:
         steps: str,
         config: Optional[dict] = None,
     ):
-        """Ein Schritt des agentic Aufgaben-Planners (JSON-Action).
+        """One step of the agentic task planner (JSON action).
 
-        previous_plan: frühere Vorschläge (Titel + Beschreibung) oder "(keine)";
-        der neue Plan ERSETZT die alte Liste.
+        previous_plan: earlier proposals (title + description) or "(none)";
+        the new plan REPLACES the old list.
         """
         prompt = self._render_prompt(
             TASKS_PLANNER_PROMPT_TEMPLATE,
@@ -1733,10 +1735,10 @@ class LLMService:
         config: Optional[dict] = None,
         max_tokens: Optional[int] = None,
     ):
-        """Wortgetreue Konvertierung EINER Übungsaufgabe (Text/MC) — 1 LLM-Call (JSON).
+        """Verbatim conversion of ONE exercise (text/MC) — 1 LLM call (JSON).
 
-        script_context: Skript-Kapitel (Titel + Summary, inkl. Labels) für
-        @fig:/@eq:-Querverweise; media/references: Kurs-Kontext für Einbindungen.
+        script_context: script chapters (title + summary, incl. labels) for
+        @fig:/@eq: cross-references; media/references: course context for embeddings.
         """
         prompt = self._render_prompt(
             TASKS_GENERATE_PROMPT_TEMPLATE,
@@ -1766,7 +1768,7 @@ class LLMService:
         steps: str,
         config: Optional[dict] = None,
     ):
-        """Ein Schritt der agentic Quellen-Sammlung (JSON-Action)."""
+        """One step of the agentic source gathering (JSON action)."""
         prompt = self._render_prompt(
             GATHER_PROMPT_TEMPLATE,
             kind=kind,
@@ -1791,7 +1793,7 @@ class LLMService:
         steps: str,
         config: Optional[dict] = None,
     ):
-        """Ein Schritt der agentic Quellen-Extraktion (JSON-Action)."""
+        """One step of the agentic reference extraction (JSON action)."""
         prompt = self._render_prompt(
             REF_EXTRACT_PROMPT_TEMPLATE,
             bib_text=bib_text,
@@ -1813,9 +1815,9 @@ class LLMService:
         config: Optional[dict] = None,
         max_tokens: Optional[int] = None,
     ):
-        """Wortgetreue Konvertierung eines Kapitels in Skript-Markdown (ein Call).
+        """Verbatim conversion of a chapter into script Markdown (one call).
 
-        references: Kurs-Quellenverzeichnis (Zitations-Keys) als Kontext.
+        references: course bibliography (citation keys) as context.
         """
         prompt = self._render_prompt(
             CONVERT_CHAPTER_PROMPT_TEMPLATE,
@@ -1835,7 +1837,7 @@ class LLMService:
         chapter_content: str,
         config: Optional[dict] = None,
     ):
-        """Kurze interne Zusammenfassung eines generierten Skript-Kapitels."""
+        """Short internal summary of a generated script chapter."""
         prompt = self._render_prompt(
             CHAPTER_SUMMARY_PROMPT_TEMPLATE,
             chapter_title=chapter_title,
@@ -1848,21 +1850,21 @@ class LLMService:
         entry_text: str,
         config: Optional[dict] = None,
     ):
-        """Inhalts-/Kernpunkt-Beschreibung einer importierten Bibliographie-Quelle.
+        """Content/key-point description of an imported bibliography reference.
 
-        Ziel: Das LLM im Kurs soll anhand der Beschreibung entscheiden können,
-        WANN diese Quelle zitiert werden sollte.
+        Goal: the LLM in the course should be able to decide from the description
+        WHEN this reference should be cited.
         """
         prompt = (
-            "Du pflegst die wissenschaftliche Quellenbibliothek eines Kurses. "
-            "Gegeben ist eine Bibliographie-Quelle:\n\n"
+            "You maintain the scientific reference library of a course. "
+            "Given is a bibliography reference:\n\n"
             f"{entry_text}\n\n"
-            "Erstelle eine kurze Beschreibung (1-3 Saetze) des Inhalts bzw. der Kernpunkte "
-            "dieser Quelle, sodass ein LLM anhand der Beschreibung entscheiden kann, "
-            "WANN diese Quelle zitiert werden sollte. Nutze dein Wissen ueber bekannte "
-            "Werke; ist dir das Werk unbekannt, leite die Beschreibung konservativ aus "
-            "Titel und Kontextfeldern ab und merke das in einem kurzen Zusatz an. "
-            "Antworte NUR mit dem Beschreibungstext, ohne Anfuehrungszeichen oder Einleitung."
+            "Write a short description (1-3 sentences) of the content or key points "
+            "of this reference, so that an LLM can decide from the description "
+            "WHEN this reference should be cited. Use your knowledge of well-known "
+            "works; if you do not know the work, derive the description conservatively from "
+            "the title and context fields and note this in a short remark. "
+            "Answer ONLY with the description text, without quotation marks or introduction."
         )
         return await self._call_plain(prompt, config=config)
 
@@ -1878,13 +1880,13 @@ class LLMService:
         config: Optional[dict] = None,
         max_tokens: Optional[int] = None,
     ):
-        """Slide-Deck für ein Kapitel (plain Text im Slide-Format).
+        """Slide deck for a chapter (plain text in slide format).
 
-        other_context: Summaries der andern Kapitel/Folien-Decks (Konsistenz/Querverweise).
-        script_labels: Labels der Skript-Quell-Kapitel (gemeinsame Objekte wiederverwenden).
-        image_map: importierte Medien (Original-Pfad → URL, mit Kurzbeschreibung).
-        references: Kurs-Quellenverzeichnis (Zitations-Keys für @cite: etc.).
-        max_tokens: optional höheres Output-Budget (z. B. 1:1-Decks mit vielen Folien).
+        other_context: summaries of the other chapters/slide decks (consistency/cross-references).
+        script_labels: labels of the script source chapters (reuse shared objects).
+        image_map: imported media (original path → URL, with short description).
+        references: course bibliography (citation keys for @cite: etc.).
+        max_tokens: optional higher output budget (e.g. 1:1 decks with many slides).
         """
         prompt = self._render_prompt(
             SLIDE_DECK_PROMPT_TEMPLATE,
@@ -1906,7 +1908,7 @@ class LLMService:
         deck_content: str,
         config: Optional[dict] = None,
     ):
-        """Kurze interne Zusammenfassung eines generierten Slide-Decks."""
+        """Short internal summary of a generated slide deck."""
         prompt = self._render_prompt(
             DECK_SUMMARY_PROMPT_TEMPLATE,
             deck_title=deck_title,
@@ -1924,23 +1926,23 @@ class LLMService:
         pdf_images: list[dict],
         config: Optional[dict] = None,
     ):
-        """M3: Vision-Transkription einer PDF-Seite (Markdown + Bild-Triage).
+        """M3: vision transcription of a PDF page (Markdown + image triage).
 
-        pdf_images: M2-Liste [{idx, pfad, position, width_px, height_px}] —
-        das LLM triagt jedes Bild (import/applet/ignore, M3b-Schema) im
-        selben Call.
-        Base64 wird nie geloggt (_call_with_json loggt nur den Prompt).
+        pdf_images: M2 list [{idx, pfad, position, width_px, height_px}] —
+        the LLM triages each image (import/applet/ignore, M3b schema) in the
+        same call.
+        Base64 is never logged (_call_with_json only logs the prompt).
         """
         image_list = "\n".join(
-            f"{i}. idx={im.get('idx')} · Lage: {im.get('position') or 'unbekannt'} · "
+            f"{i}. idx={im.get('idx')} · position: {im.get('position') or 'unknown'} · "
             f"{im.get('width_px') or '?'}×{im.get('height_px') or '?'} px"
             for i, im in enumerate(pdf_images or [], 1)
-        ) or "(keine Bilder auf dieser Seite)"
+        ) or "(no images on this page)"
         prompt = self._render_prompt(
             PAGE_TRANSCRIBE_PROMPT_TEMPLATE,
             page_no=page_no,
             page_count=page_count,
-            text_layer=(text_layer or "(Seite hat keine Textschicht — vom Bild transkribieren)").strip(),
+            text_layer=(text_layer or "(page has no text layer — transcribe from the image)").strip(),
             image_list=image_list,
         )
         return await self._call_with_json(
@@ -1959,18 +1961,18 @@ class LLMService:
         context: str,
         config: Optional[dict] = None,
     ):
-        """M3b: Vision-Triage EINER eingebetteten Grafik (1 Call pro unikatem
-        Bild). Liefert {"recommendation": import|applet|ignore, "title",
+        """M3b: vision triage of ONE embedded graphic (1 call per unique
+        image). Returns {"recommendation": import|applet|ignore, "title",
         "description", "reason"}.
-        Bei "ignore" mit übernehmbarem Inhalt steckt der komplette Bildinhalt
-        (Markdown/LaTeX/Mermaid) direkt in der "description".
+        For "ignore" with transferable content, the complete image content
+        (Markdown/LaTeX/Mermaid) is placed directly in the "description".
 
-        Base64 wird nie geloggt (_call_with_json loggt nur den Prompt).
+        Base64 is never logged (_call_with_json only logs the prompt).
         """
         prompt = self._render_prompt(
             IMAGE_TRIAGE_PROMPT_TEMPLATE,
-            file_name=file_name or "Vorlesungsdatei",
-            context=(context or "(kein Kontext verfügbar)").strip(),
+            file_name=file_name or "lecture file",
+            context=(context or "(no context available)").strip(),
         )
         return await self._call_with_json(
             prompt,
@@ -1983,14 +1985,14 @@ class LLMService:
     # ── Private call methods ───────────────────────────────────
 
     async def _call_plain(self, prompt: str, config: Optional[dict] = None, max_tokens: Optional[int] = None, system_prompt: Optional[str] = None):
-        """Einfacher LLM-Aufruf ohne JSON-Parser — gibt rohen Text zurück.
+        """Simple LLM call without JSON parser — returns raw text.
 
-        Gestreamt: Bei Timeout oder Fehler bleibt die bis dahin eingetroffene
-        (partielle) Antwort erhalten und wird im Debug-Log geloggt.
+        Streamed: on timeout or error, the (partial) answer received so far
+        is kept and logged in the debug log.
 
-        Falls config uebergeben wird, wird ein temporares Client mit dieser Config
-        verwendet (unterstuetzt global_settings / course_settings Resolver).
-        max_tokens: optionale Obergrenze fuer die Antwortlaenge (sonst Modell-Default).
+        If config is passed, a temporary client with this config is
+        used (supports global_settings / course_settings resolver).
+        max_tokens: optional upper limit for the answer length (otherwise model default).
         """
         max_retries = 2
         last_error = None
@@ -1999,7 +2001,7 @@ class LLMService:
         timeout = config.get("timeout", self.timeout) if config else self.timeout
         url, model, is_public = self._effective_endpoint(config)
         label = _debug_caller_label()
-        system_prompt = system_prompt or "Du bist ein hilfsbereiter Tutor."
+        system_prompt = system_prompt or "You are a helpful tutor."
         total_ms = 0
         last_content = ""
         last_thinking = ""
@@ -2013,8 +2015,8 @@ class LLMService:
                 logger.warning(f"_call_plain total timeout")
                 break
 
-            # Sammel-Listen ueber den ganzen Versuch (inkl. Fortsetzungen):
-            # Bei Timeout/Fehler bleibt die partielle Ausgabe erhalten.
+            # Collector lists over the whole attempt (incl. continuations):
+            # on timeout/error the partial output is kept.
             attempt_content: list = []
             attempt_thinking: list = []
             chunk_parts: list = []
@@ -2039,8 +2041,8 @@ class LLMService:
                 )
                 attempt_content.extend(chunk_parts)
 
-                # Output-Limit erreicht → an der Bruchstelle fortsetzen (max.
-                # LLM_MAX_CONTINUATIONS Mal): ein Prompt, Output in Teilstücken.
+                # Output limit reached → continue at the break point (max.
+                # LLM_MAX_CONTINUATIONS times): one prompt, output in pieces.
                 n_cont = 0
                 while finish == "length" and n_cont < LLM_MAX_CONTINUATIONS:
                     n_cont += 1
@@ -2062,22 +2064,22 @@ class LLMService:
                         client, cont_kwargs, remaining, chunk_parts, attempt_thinking
                     )
                     chunk = "".join(chunk_parts)
-                    # Overlap an der Naht: das Modell wiederholt teils den
-                    # vorherigen Endabschnitt — Trimmen.
+                    # Overlap at the seam: the model sometimes repeats the
+                    # previous final section — trim it.
                     attempt_content.extend(chunk[_overlap_len("".join(attempt_content), chunk):])
-                    logger.info(f"_call_plain: Fortsetzung {n_cont} (+{len(chunk)} Zeichen)")
+                    logger.info(f"_call_plain: continuation {n_cont} (+{len(chunk)} chars)")
 
                 total_ms += round((time.time() - start) * 1000)
-                content = "".join(attempt_content) or "(keine Antwort)"
+                content = "".join(attempt_content) or "(no answer)"
                 last_content = content
                 last_thinking = "".join(attempt_thinking)
 
                 if finish == "length":
                     last_error = (
-                        f"LLM-Antwort nach {n_cont} Fortsetzungen noch abgeschnitten "
-                        f"(Output-Limit des Modells erreicht)."
+                        f"LLM answer still truncated after {n_cont} continuations "
+                        f"(model output limit reached)."
                     )
-                    logger.warning("_call_plain: Antwort auch nach Fortsetzungen abgeschnitten")
+                    logger.warning("_call_plain: answer truncated even after continuations")
                     break
 
                 if config:
@@ -2131,19 +2133,19 @@ class LLMService:
 
     async def _call_with_json(self, prompt: str, response_format: Optional[dict] = None, config: Optional[dict] = None, max_tokens: Optional[int] = None, images: Optional[list[str]] = None, system_prompt: Optional[str] = None):
         """
-        Generischer LLM-Aufruf mit JSON-Response-Format.
+        Generic LLM call with JSON response format.
 
-        Gestreamt: Bei Timeout oder Fehler bleibt die bis dahin eingetroffene
-        (partielle) Antwort erhalten und wird im Debug-Log geloggt.
+        Streamed: on timeout or error, the (partial) answer received so far
+        is kept and logged in the debug log.
 
-        Falls config uebergeben wird, wird ein temporares Client mit dieser Config
-        verwendet (unterstuetzt global_settings / course_settings Resolver).
-        max_tokens: optionale Obergrenze für die Antwortlänge (z. B. für große
-        HTML-Generierungen), sonst Modell-Default.
-        images: optionale Data-URLs (z. B. Referenzbilder) — werden als
-        image_url-Content-Parts vor dem Prompt-Text übergeben (multimodal).
+        If config is passed, a temporary client with this config is
+        used (supports global_settings / course_settings resolver).
+        max_tokens: optional upper limit for the answer length (e.g. for large
+        HTML generations), otherwise model default.
+        images: optional data URLs (e.g. reference images) — passed as
+        image_url content parts before the prompt text (multimodal).
 
-        retry=2 bei Fehlern (Rate Limits, Timeouts).
+        retry=2 on errors (rate limits, timeouts).
         """
         max_retries = 2
         last_error = None
@@ -2152,8 +2154,8 @@ class LLMService:
         timeout = config.get("timeout", self.timeout) if config else self.timeout
         url, model, is_public = self._effective_endpoint(config)
         label = _debug_caller_label()
-        # system_prompt: optional einheitlich (Prefix-Caching, s. services/llm_context.py)
-        system_prompt = system_prompt or "Du bist ein hilfsbereiter Tutor. Antworte NUR mit gueltigem JSON."
+        # system_prompt: optionally uniform (prefix caching, s. services/llm_context.py)
+        system_prompt = system_prompt or "You are a helpful tutor. Answer ONLY with valid JSON."
         total_ms = 0
         last_content = ""
         last_thinking = ""
@@ -2187,8 +2189,8 @@ class LLMService:
                 logger.warning(f"_call_with_json total timeout")
                 break
 
-            # Sammel-Listen ueber den ganzen Versuch: Bei Timeout/Fehler bleibt
-            # die partielle Ausgabe hier erhalten (Debug-Log).
+            # Collector lists over the whole attempt: on timeout/error the
+            # partial output is kept here (debug log).
             attempt_content: list = []
             attempt_thinking: list = []
 
@@ -2206,11 +2208,11 @@ class LLMService:
                 last_content = content
                 last_thinking = "".join(attempt_thinking)
                 if not content:
-                    # Leere Antwort — bei finish=length: max_tokens erreicht
+                    # Empty answer — with finish=length: max_tokens reached
                     last_error = (
-                        "LLM-Antwort wurde abgeschnitten (max_tokens)."
+                        "LLM answer was truncated (max_tokens)."
                         if finish == "length"
-                        else "LLM hat keine Antwort geliefert."
+                        else "LLM returned no answer."
                     )
                     logger.warning(f"_call_with_json empty response (attempt {attempt+1}/{max_retries})")
                     continue
@@ -2218,10 +2220,10 @@ class LLMService:
                 try:
                     result = json.loads(content)#.replace('\\','\\\\'))
                 except json.JSONDecodeError:
-                    # Fallback: JSON aus freiem Text extrahieren
+                    # Fallback: extract JSON from free text
                     result = self._extract_json(content)
                     if result is None:
-                        last_error = "LLM hat kein gueltiges JSON geliefert"
+                        last_error = "LLM returned no valid JSON"
                         logger.warning(f"_call_with_json JSON extraction failed (attempt {attempt+1}/{max_retries})")
                         continue
 
@@ -2275,12 +2277,12 @@ class LLMService:
         }
 
     def _public_config(self, config: Optional[dict]) -> Optional[dict]:
-        """Config für nicht-sensitive Aufgaben (z. B. Task-/Musterlösung-Generierung).
+        """Config for non-sensitive tasks (e.g. task/model solution generation).
 
-        Nutzt den Public Endpoint (api_url_public), falls konfiguriert.
-        API-Key und Modell fallen pro Feld auf die Private-Endpoint-Config
-        zurück. Ohne api_url_public wird die Config unverändert zurückgegeben
-        (gleicher Endpoint wie für sensitive Daten).
+        Uses the public endpoint (api_url_public), if configured.
+        API key and model fall back per field to the private endpoint
+        config. Without api_url_public the config is returned unchanged
+        (same endpoint as for sensitive data).
         """
         if not config:
             return config
@@ -2290,14 +2292,14 @@ class LLMService:
         public["api_url"] = config["api_url_public"]
         public["api_key"] = config.get("api_key_public") or config.get("api_key") or self.api_key
         public["model"] = config.get("model_public") or config.get("model") or self.model
-        public["is_public"] = True  # explizit markiert (fürs Debug-Log)
+        public["is_public"] = True  # explicitly marked (for the debug log)
         return public
 
     def _get_client(self, config: Optional[dict] = None) -> AsyncOpenAI:
-        """Gibt einen OpenAI-Client zurueck.
+        """Returns an OpenAI client.
 
-        Falls config uebergeben wird, wird ein temporares Client mit dieser Config
-        erstellt. Sonst wird der persistente self.client verwendet.
+        If config is passed, a temporary client with this config is
+        created. Otherwise the persistent self.client is used.
         """
         if config:
             return AsyncOpenAI(
@@ -2308,11 +2310,11 @@ class LLMService:
         return self.client
 
     def _effective_endpoint(self, config: Optional[dict]) -> tuple[str, str, bool]:
-        """Liefert (url, model, is_public) des effektiven Endpoints für einen Call.
+        """Returns (url, model, is_public) of the effective endpoint for a call.
 
-        is_public ist nur True, wenn die Config explizit per _public_config()
-        (bzw. Import-Config) auf den Public Endpoint umgestellt wurde — nicht per
-        URL-Vergleich (bei identischen URLs wären sonst alle Calls „public“).
+        is_public is only True if the config was explicitly switched to the public
+        endpoint via _public_config() (or the import config) — not via
+        URL comparison (with identical URLs all calls would otherwise be "public").
         """
         url = (config.get("api_url") if config else None) or self.api_url
         model = (config.get("model") if config else None) or self.model
@@ -2321,10 +2323,10 @@ class LLMService:
 
     @staticmethod
     def _extract_json(text: str) -> Optional[dict]:
-        """Versucht, JSON aus freiem Text zu extrahieren.
+        """Tries to extract JSON from free text.
 
-        Prueft zuerst auf ```json-Codeblocks, dann auf { }-Muster.
-        Gibt None zurueck, wenn kein gultiges JSON gefunden wurde.
+        Checks for ```json code blocks first, then for { } patterns.
+        Returns None if no valid JSON was found.
         """
         # First try to extract from ```json ... ``` code blocks
         json_block = None

@@ -1,18 +1,18 @@
 """
-Gemeinsame Kurs-Kontexte für LLM-Prompts.
+Shared course contexts for LLM prompts.
 
-- script_chapters_context: Skript-Kapitel als Titel + interne Zusammenfassung
-  + deterministischer Label-Index (services/script_scan.label_index_lines).
-  Die Labels kommen aus dem gespeicherten Inhalt — nicht aus der LLM-Summary.
-- student_course_context: KURS-KONTEXT-Block für studentische Flows
-  (Aufgaben-Hinweis, Skript-/Folien-Frage, Follow-up) inkl. Ansprechpartner
-  (Profs/Tutoren als @username, nur lokales LLM). Steht GANZ VORNE im
-  Prompt und ist für alle diese Flows eines Kurses byte-identisch → der
-  LLM-Server kann den KV-Cache (Prefix-Caching) wiederverwenden. Deshalb:
-  feste Reihenfolge, keine anfrage-spezifischen Inhalte hier hinein.
-- tutor_course_context: dasselbe Prinzip für Tutor-Flows (Aufgaben-, Skript-
-  und Folien-Generierung): ALLE Kapitel/Medien/Aufgaben + Quellen, ganz vorne
-  im Prompt, für alle diese Flows eines Kurses byte-identisch.
+- script_chapters_context: script chapters as title + internal summary
+  + deterministic label index (services/script_scan.label_index_lines).
+  The labels come from the stored content — not from the LLM summary.
+- student_course_context: COURSE CONTEXT block for student flows
+  (task hint, script/slides question, follow-up) incl. contact persons
+  (profs/tutors as @username, local LLM only). Sits at the VERY START of the
+  prompt and is byte-identical for all these flows of a course → the
+  LLM server can reuse the KV cache (prefix caching). Therefore:
+  fixed order, no request-specific content in here.
+- tutor_course_context: same principle for tutor flows (task, script
+  and slides generation): ALL chapters/media/tasks + references, at the very
+  start of the prompt, byte-identical for all these flows of a course.
 """
 
 from sqlmodel import Session, select
@@ -27,23 +27,23 @@ from services.references_service import build_references_text
 from services.script_scan import label_index_lines
 from services.username_service import MENTION_RE
 
-# Einheitlicher System-Prompt der studentischen Flows (Prefix-Caching:
-# Hinweis (JSON-Call) und Skript-Frage (Plain-Call) teilen sonst keinen Präfix).
-STUDENT_SYSTEM_PROMPT = "Du bist ein hilfsbereiter Tutor."
+# Uniform system prompt of the student flows (prefix caching:
+# hint (JSON call) and script question (plain call) would share no prefix otherwise).
+STUDENT_SYSTEM_PROMPT = "You are a helpful tutor."
 
 REFERENCE_RULES = (
-    "QUERVERWEISE: Auf Objekte aus dem Skript verweist du per @fig:label / @eq:label / "
-    "@tab:label / @box:label / @code:label / @sec:label — verwende NUR Labels, die in diesem "
-    "Prompt tatsächlich vorkommen (sonst ist die Referenz kaputt) und lege KEINE neuen Labels an.\n"
-    "WICHTIG: Diese Referenzen sind KEIN Code — schreibe sie IMMER als normalen Fließtext, "
-    "NIEMALS in Backticks (`...`), Code-Blöcke oder Anführungszeichen. Nur so werden sie zu "
-    "klickbaren Referenzen. Richtig: „wie in @eq:shannon gezeigt“ — Falsch: „wie in `@eq:shannon` gezeigt“.\n"
-    "Halte Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript, wo dies sinnvoll ist."
+    "CROSS-REFERENCES: You refer to objects from the script via @fig:label / @eq:label / "
+    "@tab:label / @box:label / @code:label / @sec:label — use ONLY labels that actually appear "
+    "in this prompt (otherwise the reference is broken) and do NOT create new labels.\n"
+    "IMPORTANT: These references are NOT code — ALWAYS write them as normal running text, "
+    "NEVER in backticks (`...`), code blocks or quotation marks. Only then do they become "
+    "clickable references. Correct: 'as shown in @eq:shannon' — Wrong: 'as shown in `@eq:shannon`'.\n"
+    "Keep notation, spelling and terminology consistent with the script where sensible."
 )
 
 
 def script_chapters_context(session: Session, course_id: int, visible_only: bool) -> str:
-    """Kapitel als Kontext-Text: Titel, Zusammenfassung, Label-Index ("" wenn keine)."""
+    """Chapters as context text: title, summary, label index ("" if none)."""
     q = select(ScriptSection).where(ScriptSection.course_id == course_id)
     if visible_only:
         q = q.where(ScriptSection.is_visible == True)  # noqa: E712
@@ -56,18 +56,18 @@ def script_chapters_context(session: Session, course_id: int, visible_only: bool
             parts.append(sec.summary.strip())
         labels = label_index_lines(sec.content or "")
         if labels:
-            parts.append("Beschriftete Objekte:\n" + "\n".join(labels))
+            parts.append("Labeled objects:\n" + "\n".join(labels))
         blocks.append("\n".join(parts))
     return "\n\n".join(blocks)
 
 
 def student_course_context(session: Session, course_id: int) -> str:
-    """KURS-KONTEXT für studentische Flows (nur für Studierende Sichtbares)."""
+    """COURSE CONTEXT for student flows (only what is visible to students)."""
     chapters = script_chapters_context(session, course_id, visible_only=True)
     parts = [
-        "KURS-KONTEXT (Hintergrund für deine Antwort; die eigentliche Anfrage folgt weiter unten)",
-        "SKRIPT-KAPITEL (für Studierende sichtbar; interne Zusammenfassung + beschriftete Objekte):\n"
-        + (chapters or "(keine sichtbaren Kapitel)"),
+        "COURSE CONTEXT (background for your answer; the actual request follows further below)",
+        "SCRIPT CHAPTERS (visible to students; internal summary + labeled objects):\n"
+        + (chapters or "(no visible chapters)"),
         REFERENCE_RULES,
     ]
     media = student_media_context(session, course_id)
@@ -80,10 +80,10 @@ def student_course_context(session: Session, course_id: int) -> str:
 
 
 def staff_contacts_context(session: Session, course_id: int) -> str:
-    """Profs/Tutoren des Kurses als @username-Ansprechpartner ("" wenn keine).
+    """Profs/tutors of the course as @username contact persons ("" if none).
 
-    Nur für das lokale LLM (NICHT über MCP nach außen geben — Datenschutz).
-    Usernamen, die kein @-Verweis sein können (Leerzeichen/@), fehlen.
+    Only for the local LLM (do NOT expose via MCP — privacy).
+    Usernames that cannot be an @-mention (spaces/@) are omitted.
     """
     rows = session.exec(
         select(User, UserCourse.role_in_course)
@@ -99,18 +99,18 @@ def staff_contacts_context(session: Session, course_id: int) -> str:
     if not lines:
         return ""
     return (
-        "ANSPRECHPARTNER DES KURSES (Profs/Tutoren):\n" + "\n".join(lines) + "\n"
-        "Wenn eine Frage einen Menschen braucht (Organisation, Noten, Prüfung, Bewertung, "
-        "persönliche Anliegen), darfst du auf passende Ansprechpartner per @username verweisen "
-        "(Fließtext, keine Backticks; Klick öffnet einen Direktnachrichten-Chat). Nur Usernamen aus "
-        "dieser Liste verwenden, keine erfinden — und nur, wenn es inhaltlich passt."
+        "COURSE CONTACT PERSONS (profs/tutors):\n" + "\n".join(lines) + "\n"
+        "If a question needs a human (organization, grades, exam, grading, "
+        "personal matters), you may refer to suitable contact persons via @username "
+        "(running text, no backticks; clicking opens a direct-message chat). Only use usernames from "
+        "this list, do not invent any — and only when it fits the content."
     )
 
 
 def summary_with_labels(summary: str, content: str) -> str:
-    """Einzeiliger Kontext-Eintrag (Import): Zusammenfassung + „Labels:“-Block
-    aus dem gespeicherten Inhalt (die Import-Label-Regeln verweisen auf
-    „Labels:“-Zeilen der anderen Kapitel)."""
+    """Single-entry context line (import): summary + "Labels:" block
+    from the stored content (the import label rules refer to the
+    "Labels:" lines of the other chapters)."""
     labels = label_index_lines(content or "")
     if not labels:
         return (summary or "").strip()
@@ -118,14 +118,14 @@ def summary_with_labels(summary: str, content: str) -> str:
 
 
 def tutor_course_context(session: Session, course_id: int) -> str:
-    """KURS-KONTEXT für Tutor-Flows (Aufgaben-/Skript-/Folien-Generierung):
-    alle Kapitel (Zusammenfassung + Label-Index), alle Medien (mit Vermerk,
-    ob im Skript verwendet), alle Aufgaben (ID — Titel) und Quellen."""
+    """COURSE CONTEXT for tutor flows (task/script/slides generation):
+    all chapters (summary + label index), all media (with a note whether
+    used in the script), all tasks (ID — title) and references."""
     chapters = script_chapters_context(session, course_id, visible_only=False)
     unused = {m["url"] for m in unused_media_for_script(session, course_id)}
     media = [
         f"- {m['title']}{' — ' + ' '.join(m['description'].split()) if m['description'] else ''}"
-        f"{'' if m['url'] in unused else ' (bereits im Skript verwendet)'} | ![{m['title']}]({m['url']})"
+        f"{'' if m['url'] in unused else ' (already used in the script)'} | ![{m['title']}]({m['url']})"
         for m in all_media_for_course(session, course_id)
     ]
     tasks = session.exec(
@@ -134,14 +134,14 @@ def tutor_course_context(session: Session, course_id: int) -> str:
     ).all()
     references = build_references_text(session, course_id)
     parts = [
-        "KURS-KONTEXT (alle Inhalte des Kurses — Hintergrund; die eigentliche Anweisung folgt weiter unten)",
-        "SKRIPT-KAPITEL DES KURSES (interne Zusammenfassung + beschriftete Objekte, Label: gekürzter Inhalt):\n"
-        + (chapters or "(noch keine Kapitel)"),
-        "MEDIEN DES KURSES (Titel — Beschreibung | Einbindung-Snippet; Medien mit .html-Endung sind "
-        "interaktive Applets):\n" + ("\n".join(media) or "(keine)"),
-        "ÜBUNGSAUFGABEN DES KURSES (ID — Titel):\n"
-        + ("\n".join(f"- {t.id} — {t.title}" for t in tasks) or "(keine)"),
-        "QUELLENVERZEICHNIS DES KURSES (Zitations-Keys, Autoren, Titel, Kernpunkte):\n"
-        + (references or "(keine Quellen)"),
+        "COURSE CONTEXT (all contents of the course — background; the actual instruction follows further below)",
+        "SCRIPT CHAPTERS OF THE COURSE (internal summary + labeled objects, label: shortened content):\n"
+        + (chapters or "(no chapters yet)"),
+        "COURSE MEDIA (title — description | embed snippet; media with .html extension are "
+        "interactive applets):\n" + ("\n".join(media) or "(none)"),
+        "COURSE EXERCISES (ID — title):\n"
+        + ("\n".join(f"- {t.id} — {t.title}" for t in tasks) or "(none)"),
+        "COURSE BIBLIOGRAPHY (citation keys, authors, title, key points):\n"
+        + (references or "(no references)"),
     ]
     return "\n\n".join(parts)

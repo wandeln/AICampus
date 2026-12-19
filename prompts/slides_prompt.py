@@ -1,72 +1,72 @@
 """
-Prompt-Template für die LLM-gestützte Generierung/Änderung von
-Slide-Decks (Vorlesungsfolien) eines Kurses.
+Prompt template for LLM-assisted generation/modification of
+slide decks (lecture slides) of a course.
 
-Das LLM erhält: ganz vorne den kursweiten KURS-KONTEXT
-(services/llm_context.tutor_course_context — KV-Cache-freundlich: Kapitel mit
-Label-Index, Medien, Aufgaben, Quellen), dann Regeln, die Skript-Kapitel mit
-(gekürztem) Inhalt, das bestehende Deck und ganz am Ende Thema/Anweisung und
-Dauer. Über den Label-Index kennt es die vorhandenen fig/eq/code/box/sec-Labels (damit das LLM dieselben Labels
-für dieselben Objekte wiederverwendet → gleiche Nummerierung wie im Skript
-+ Verlinkung der Folien-Nummer zum Skript), die Medien des Kurses
-(Skript- und Folien-Medien dürfen sich überlappen) und die Übungsaufgaben.
-Es liefert ein JSON-Objekt mit den Schlüsseln "title", "content" und "summary"
-(weggelassener Schlüssel = das Feld bleibt unverändert) — für lokale
-Änderungen an vorhandenem Inhalt darf dabei „content_edits“ (Liste
-stellenweiser Edit-Objekte) statt „content“ geliefert werden.
+The LLM receives: at the very start the course-wide COURSE CONTEXT
+(services/llm_context.tutor_course_context — KV-cache friendly: chapters with
+label index, media, tasks, references), then rules, the script chapters with
+(shortened) content, the existing deck and at the very end topic/instruction and
+duration. Through the label index it knows the existing fig/eq/code/box/sec labels (so that the LLM reuses the same labels
+for the same objects → same numbering as in the script
++ linking of the slide number to the script), the course media
+(script and slide media may overlap) and the exercises.
+It returns a JSON object with the keys "title", "content" and "summary"
+(omitted key = the field stays unchanged) — for local
+changes to existing content, "content_edits" (list of
+partial edit objects) may be returned instead of "content".
 
-Format-Regeln und Edits-Spezifikation kommen als Template-Variablen aus
+Format rules and edits specification come as template variables from
 prompts/markdown_manual.py ({{ markdown_manual }} = SLIDES_MARKDOWN_MANUAL,
-{{ edits_spec }} = SLIDES_CONTENT_EDITS_SPEC) — beim .render() übergeben.
+{{ edits_spec }} = SLIDES_CONTENT_EDITS_SPEC) — passed in .render().
 """
 
 SLIDES_PROMPT_TEMPLATE = """\
 {{ course_context }}
 
 ==========
-Du bist ein erfahrener Professor. Du sollst ein Slide-Deck (Vorlesungsfolien) für eine Präsentation erstellen bzw. das bestehende Deck ändern/verbessern.
-KURS, THEMA / ANWEISUNG DES TUTORS, DAUER und die ZULÄSSIGEN FELDER stehen ganz unten unter „AUFTRAG“.
+You are an experienced professor. Your job is to create a slide deck (lecture slides) for a presentation or to modify/improve the existing deck.
+COURSE, TOPIC / TUTOR'S INSTRUCTION, DURATION and the ALLOWED FIELDS are at the very bottom under "TASK".
 
-Plane die Anzahl der Folien passend zur DAUER (Richtwert: 1,5–2 Minuten pro Inhaltsfolie): zuerst eine Titelfolie (mit der Direktive "layout: center"), dann ggf. kurze Folien mit Abschnitts-Überschrift, danach die Inhaltsfolien und zum Abschluss eine Zusammenfassungsfolie.
+Plan the number of slides to fit the DURATION (guideline: 1.5–2 minutes per content slide): first a title slide (with the directive "layout: center"), then possibly short slides with a section heading, then the content slides and finally a summary slide.
 
-ZULÄSSIGE FELDER — gib als Antwort ein gültiges JSON-Objekt. Erlaubt sind NUR die unter „AUFTRAG“ genannten Schlüssel — jeder andere Schlüssel wird vom System IGNORIERT.
-Jeder Schlüssel der Liste ist OPTIONAL: Wenn die Anweisung ein Feld inhaltlich NICHT betrifft und das Feld bereits einen Inhalt hat, lass den Schlüssel einfach WEG — der vorhandene Wert bleibt dann unverändert. Wenn das Feld geändert werden soll, liefere den aktualisierten Wert. Für Felder OHNE vorhandenen Inhalt ist der Schlüssel PFLICHT.
+ALLOWED FIELDS — respond with a valid JSON object. ONLY the keys named under "TASK" are allowed — any other key is IGNORED by the system.
+Every key in the list is OPTIONAL: If the instruction does NOT concern a field's content and the field already has content, simply OMIT the key — the existing value then stays unchanged. If the field is to be changed, return the updated value. For fields WITHOUT existing content, the key is MANDATORY.
 {% if current_content and '"content"' in generate_list %}
-Außerdem: Bei rein lokalen Änderungen an vorhandenem Inhalt darf der Schlüssel "content" durch "content_edits" ersetzt werden (Format siehe unten, „Stellenweise Bearbeitung“).
+Additionally: For purely local changes to existing content, the key "content" may be replaced by "content_edits" (format see below, "Partial editing").
 {% endif %}
 
-Mögliche Schlüssel und deren Bedeutung:
-- "title": Kurzer, prägnanter Decktitel (z. B. „Kapitel 3: Rekursion“ — OHNE Foliennummern)
-- "content": Das KOMPLETTE Slide-Deck im Folien-Format (Format siehe unten)
+Possible keys and their meaning:
+- "title": Short, concise deck title (e.g. "Chapter 3: Recursion" — WITHOUT slide numbers)
+- "content": The COMPLETE slide deck in slide format (format see below)
 {% if current_content and '"content"' in generate_list %}
-- "content_edits": NUR als Alternative zu "content" (nie beide zusammen in einer Antwort), wenn die Anweisung nur lokale Änderungen am vorhandenen Inhalt verlangt — eine Liste stellenweiser Edit-Objekte (Format siehe unten, „Stellenweise Bearbeitung“)
+- "content_edits": ONLY as an alternative to "content" (never both together in one response), if the instruction only requires local changes to the existing content — a list of partial edit objects (format see below, "Partial editing")
 {% endif %}
-- "summary": Interne Zusammenfassung des Decks in 2-5 Sätzen: zentrale Inhalte, verwendete Notation, wichtige Definitionen/Sätze. KEINE Label-Liste — die Labels des Decks werden automatisch aus dem Inhalt ermittelt. Sie dient NUR der internen Konsistenz zwischen den Decks und wird den Studenten NICHT angezeigt.
+- "summary": Internal summary of the deck in 2-5 sentences: central content, notation used, important definitions/theorems. NO label list — the deck's labels are determined automatically from the content. It ONLY serves internal consistency between the decks and is NOT shown to students.
 
-Keine weiteren Schlüssel, keine zusätzlichen Texte, keine Code-Blöcke (```json ... ```).
-JSON-Escaping: Jeder Backslash im Text muss im JSON-String verdoppelt werden, auch in LaTeX. Richtig: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", Dollar-Zeichen ohne LaTeX: "\\\\$". Falsch: "$\\theta$" (JSON liest \\t als Tabulator, aus \\theta wird „heta“).
+No further keys, no additional text, no code blocks (```json ... ```).
+JSON escaping: Every backslash in the text must be doubled in the JSON string, including in LaTeX. Correct: "$\\\\theta = \\\\frac{1}{2}$", "$$A \\\\rightarrow B$$", dollar sign without LaTeX: "\\\\$". Wrong: "$\\theta$" (JSON reads \\t as a tab, \\theta becomes "heta").
 
-FORMAT DES SLIDE-DECKS ("content") — strikt einhalten, sonst wird das Deck abgelehnt:
+FORMAT OF THE SLIDE DECK ("content") — adhere strictly, otherwise the deck will be rejected:
 {{ markdown_manual }}
 
-Medien (aus der Medienbibliothek des Kurses):
-- Du DARFST Medien aus der Medien-Liste im KURS-KONTEXT einbinden — verwende dafür exakt den angegebenen /media/-Pfad: ![Titel](/media/…). Erfinde KEINE anderen Medien-Pfade.
-- Medien, die auch im Skript vorkommen (Vermerk „bereits im Skript verwendet“), darfst du in den Folien wiederverwenden — referenziere sie dabei mit demselben @fig:-Label wie im Skript.
-- Ein eingebundenes Medium IMMER auch im Fließtext per @fig:-Label referenzieren (nicht nur einbinden, sondern z. B. „wie in @fig:baum dargestellt“), damit die Abbildung nummeriert und verlinkt wird.
+Media (from the course's media library):
+- You MAY embed media from the media list in the COURSE CONTEXT — use exactly the given /media/ path: ![Title](/media/…). Do NOT invent any other media paths.
+- Media that also occur in the script (note "already used in the script") may be reused in the slides — reference them with the same @fig: label as in the script.
+- ALWAYS also reference an embedded medium in the running text via its @fig: label (not just embed it, but e.g. "as shown in @fig:tree") so that the figure is numbered and linked.
 
-Übungsaufgaben (optional):
-- Du KANNST passende Übungsaufgaben aus der Liste ÜBUNGSAUFGABEN im KURS-KONTEXT einbinden (z.B. eine eigene Folie „Übung“ nach der passenden Erklärung oder am Deckende) — max. 1–2 im ganzen Deck. Schreibe dafür @task:{id} als EIGENE ZEILE (dann wird eine Aufgaben-Box gerendert). Für Multiple-Choice-Aufgaben (Typ mc) kannst du stattdessen @task_mc:{id} als EIGENE ZEILE schreiben → interaktive Abstimmung direkt auf der Folie (eigene Folie dafür verwenden); für Applet-Aufgaben (Typ applet) analog @task_applet:{id} → Applet direkt auf der Folie lösbar. Verwende NUR IDs aus dieser Liste — andere IDs erscheinen als kaputte Referenz (❓).
-- WICHTIG: @task:{id} ist KEIN Code — als normalen Fließtext schreiben, NIEMALS in Backticks (`...`) oder Code-Blöcke (``` ... ```) setzen, sonst wird die Aufgabenbox NICHT gerendert. Richtig: „Übe das mit @task:5“ — Falsch: „Übe das mit `@task:5`“.
+Exercises (optional):
+- You CAN embed suitable exercises from the COURSE EXERCISES list in the COURSE CONTEXT (e.g. a dedicated "Exercise" slide after the matching explanation or at the end of the deck) — max. 1–2 in the whole deck. To do so, write @task:{id} as a SEPARATE LINE (a task box is then rendered). For multiple-choice tasks (type mc) you can instead write @task_mc:{id} as a SEPARATE LINE → interactive poll directly on the slide (use a slide of its own for it); for applet tasks (type applet) analogously @task_applet:{id} → applet solvable directly on the slide. Use ONLY IDs from this list — other IDs appear as a broken reference (❓).
+- IMPORTANT: @task:{id} is NOT code — write it as normal running text, NEVER put it in backticks (`...`) or code blocks (``` ... ```), otherwise the task box will NOT be rendered. Correct: "Practise this with @task:5" — Wrong: "Practise this with `@task:5`".
 
-Regeln:
-- Das Deck ist reine Vorlesungsfolien: KEINE kompletten Übungsaufgaben-Formulierungen im Folientext (nur Referenzen @task:{id}, s. o.).
-- Das Deck soll für sich allein verständlich sein (Titelfolie mit Kursnamen, kurze Einordnung), darf aber auf das Skript verweisen (z.B. „Details im Skript, Abs. @sec:…“).
-- Halte die Notation, Schreibweisen und Begriffswahl konsistent mit dem Skript, wo dies sinnvoll ist (gleiche Symbole für gleiche Größen).
-- Die „summary“ ist wie die anderen Felder OPTIONAL: aktualisiere sie nur, wenn die Anweisung sie direkt betrifft oder wenn die Änderung zentrale Inhalte, Notation oder Definitionen/Sätze betrifft — bei kleinen, lokalen Änderungen weglassen (der vorhandene Wert bleibt).
-- Quellen: Zitiere mit @cite:key (im Fließtext: @citet:key bzw. @citep:key) — KEINE geschweiften Klammern um den Key — nur wenn eine Aussage tatsächlich auf eine Quelle aus dem QUELLENVERZEICHNIS im KURS-KONTEXT zurückgeht. NUR tatsächlich gelistete Keys verwenden, KEINE erfinden.
+Rules:
+- The deck is pure lecture slides: NO complete exercise phrasings in the slide text (only references @task:{id}, see above).
+- The deck should be understandable on its own (title slide with course name, short context), but may refer to the script (e.g. "Details in the script, Sec. @sec:…").
+- Keep notation, conventions and terminology consistent with the script where sensible (same symbols for same quantities).
+- The "summary" is OPTIONAL like the other fields: only update it if the instruction directly concerns it or if the change affects central content, notation or definitions/theorems — omit it for small, local changes (the existing value stays).
+- References: Cite with @cite:key (in running text: @citet:key or @citep:key) — NO curly braces around the key — only if a statement actually goes back to a source from the COURSE BIBLIOGRAPHY in the COURSE CONTEXT. ONLY use keys actually listed, do NOT invent any.
 
 {% if chapters %}
-SKRIPT-KAPITEL MIT INHALT (gekürzt — daraus baust du die Folien; ihre Labels stehen im KURS-KONTEXT unter „Beschriftete Objekte“ — dieselben Objekte mit DEMSELBEN Label referenzieren/wiederverwenden):
+SCRIPT CHAPTERS WITH CONTENT (shortened — you build the slides from these; their labels are in the COURSE CONTEXT under "Labeled objects" — reference/reuse the same objects with the SAME label):
 {% for ch in chapters %}
 ### {{ ch.title }}
 {{ ch.content }}
@@ -74,33 +74,33 @@ SKRIPT-KAPITEL MIT INHALT (gekürzt — daraus baust du die Folien; ihre Labels 
 {% endif %}
 {% if current_title %}
 
-BESTEHENDER TITEL:
+EXISTING TITLE:
 {{ current_title }}
 {% endif %}
 {% if current_content %}
 
-BESTEHENDER INHALT (das aktuelle Slide-Deck):
+EXISTING CONTENT (the current slide deck):
 {% if '"content"' in generate_list %}
-Die Marker „%% Folie N %%“ zeigen die Foliennummern an — sie sind KEIN Teil des Deck-Inhalts und dürfen NIEMALS im ausgelieferten „content“ bzw. in „content_edits“ vorkommen.
+The markers "%% Folie N %%" indicate the slide numbers (N = slide number) — they are NOT part of the deck content and must NEVER appear in the returned "content" or in "content_edits".
 {% endif %}
 {{ current_content }}
 
-Wenn ein bestehendes Deck vorhanden ist: überarbeite/verbessere es gemäß der Anweisung — bewahre die vorhandene Struktur und die Labels bei, soweit die Anweisung nichts anderes vorschreibt; gestalte das Deck nicht grundlos neu.{% if '"content"' in generate_list %} Bei lokalen Änderungen nutze den Mechanismus „Stellenweise Bearbeitung“ („content_edits“), damit die übrigen Folien garantiert unverändert bleiben.{% endif %}
+If an existing deck is present: revise/improve it according to the instruction — preserve the existing structure and the labels unless the instruction specifies otherwise; do not redesign the deck without reason.{% if '"content"' in generate_list %} For local changes, use the "Partial editing" mechanism ("content_edits") so that the other slides are guaranteed to stay unchanged.{% endif %}
 {% endif %}
 {% if current_content and '"content"' in generate_list %}
 
-STELLENWEISE BEARBEITUNG ("content_edits") — für lokale Änderungen am bestehenden Inhalt:
-Wenn die Anweisung nur LOKALE Änderungen am bestehenden Deck verlangt (z.B. eine Folie korrigieren oder ergänzen, eine Folie einfügen oder löschen, ein paar Worte auf einer Folie ändern), gib STATT "content" den Schlüssel "content_edits" mit einer LISTE von Edit-Objekten zurück. Die übrigen Folien bleiben dabei unverändert — dadurch kann an anderen Stellen nichts versehentlich geändert oder verloren gehen.
-Verwende weiterhin "content" (Volltext) für: Decks ohne bestehenden Inhalt und für globale Überarbeitungen (z.B. Neugestaltung, Umstrukturierung, „kürzer fassen“, Änderungen auf vielen Folien).
-In der Antwort darf genau EINER der Schlüssel "content" bzw. "content_edits" vorkommen — nie beide.
+PARTIAL EDITING ("content_edits") — for local changes to the existing content:
+If the instruction only requires LOCAL changes to the existing deck (e.g. correcting or extending a slide, inserting or deleting a slide, changing a few words on a slide), return the key "content_edits" with a LIST of edit objects INSTEAD of "content". The other slides stay unchanged — so nothing elsewhere can be accidentally changed or lost.
+Keep using "content" (full text) for: decks without existing content and for global revisions (e.g. redesign, restructuring, "make it shorter", changes on many slides).
+Exactly ONE of the keys "content" or "content_edits" may appear in the response — never both.
 {{ edits_spec }}
 {% endif %}
 
 ==========
-AUFTRAG:
-KURS: {{ course_name }}
-DAUER DER PRÄSENTATION: ca. {{ minutes }} Minuten
-ZULÄSSIGE FELDER: {{ generate_list }}
-THEMA / ANWEISUNG DES TUTORS:
+TASK:
+COURSE: {{ course_name }}
+DURATION OF THE PRESENTATION: approx. {{ minutes }} minutes
+ALLOWED FIELDS: {{ generate_list }}
+TOPIC / TUTOR'S INSTRUCTION:
 {{ topic }}
 """

@@ -144,7 +144,7 @@ def check_deck(session: Session, user: User, course_id: int, deck_id: int) -> Co
 
 
 def _slide_context(deck: CourseMaterial, h: int, v: int) -> str:
-    """LLM-Kontext für Folien-Fragen: die betroffene Folie + (gekürzt) das ganze Deck."""
+    """LLM context for slide questions: the slide concerned + (truncated) the whole deck."""
     content = deck.content or ""
     slide = ""
     try:
@@ -156,12 +156,12 @@ def _slide_context(deck: CourseMaterial, h: int, v: int) -> str:
         slide = ""
     deck_text = content[:_SECTION_CONTENT_LIMIT]
     if len(content) > _SECTION_CONTENT_LIMIT:
-        deck_text += "\n…(Ausschnitt — der Foliensatz ist länger)"
+        deck_text += "\n…(excerpt — the slide deck is longer)"
     return (
-        f"(Die Frage bezieht sich auf die FOLIEN „{deck.title}“, nicht auf das Skript. "
-        f"Folien sind Markdown-Blöcke, getrennt durch Zeilen mit ---.)\n\n"
-        f"BETROFFENE FOLIE (Folie {h + 1}):\n{slide.strip() or '(unbekannt)'}\n\n"
-        f"GESAMTER FOLIENSATZ:\n{deck_text}"
+        f"(The question refers to the SLIDES \"{deck.title}\", not to the script. "
+        f"Slides are Markdown blocks, separated by lines with ---.)\n\n"
+        f"SLIDE CONCERNED (slide {h + 1}):\n{slide.strip() or '(unknown)'}\n\n"
+        f"FULL SLIDE DECK:\n{deck_text}"
     )
 
 
@@ -195,9 +195,9 @@ def _spawn_llm_task(coro) -> None:
 
 
 def _llm_context(session: Session, q: ScriptQuestion) -> tuple[str, dict, str, str, str]:
-    """LLM-Kontext für eine Frage: (Kursname, Config, Kapitel, Zitat, KURS-KONTEXT)."""
+    """LLM context for a question: (course name, config, chapter, quote, COURSE CONTEXT)."""
     course = session.get(Course, q.course_id)
-    course_name = course.name if course else "Kurs"
+    course_name = course.name if course else "Course"
     config = get_effective_llm_config(session, q.course_id)
     section = session.get(ScriptSection, q.section_id) if q.section_id else None
     deck = session.get(CourseMaterial, q.deck_id) if q.deck_id else None
@@ -207,10 +207,10 @@ def _llm_context(session: Session, q: ScriptQuestion) -> tuple[str, dict, str, s
         sec_content = section.content or ""
         section_context = sec_content[:_SECTION_CONTENT_LIMIT]
         if len(sec_content) > _SECTION_CONTENT_LIMIT:
-            section_context += "\n…(Ausschnitt — das Kapitel ist länger)"
+            section_context += "\n…(excerpt — the chapter is longer)"
     else:
-        section_context = "(Kein Kapitel ausgewählt — die Frage ist allgemein zum Skript.)"
-    quote_context = f"„{q.quote}“" if q.quote else "(Keine Textauswahl — die Frage ist keiner konkreten Stelle zugeordnet.)"
+        section_context = "(No chapter selected — the question is about the script in general.)"
+    quote_context = f"\"{q.quote}\"" if q.quote else "(No text selection — the question is not linked to a specific passage.)"
     course_context = student_course_context(session, q.course_id)
     return course_name, config, section_context, quote_context, course_context
 
@@ -229,7 +229,7 @@ async def _llm_initial_answer(question_id: int) -> None:
                 return  # Frage wurde inzwischen gelöscht
             course_name, config, section_context, quote_context, course_context = _llm_context(session, q)
             question_text = q.question
-            # Eigene letzte Fragen als Kontext für das LLM
+            # Own recent questions as context for the LLM
             history = session.exec(
                 select(ScriptQuestion)
                 .where(ScriptQuestion.course_id == q.course_id)
@@ -237,7 +237,7 @@ async def _llm_initial_answer(question_id: int) -> None:
                 .where(ScriptQuestion.id != q.id)  # type: ignore[union-attr]
                 .order_by(ScriptQuestion.created_at.desc())  # type: ignore[attr-defined]
             ).all()[:_HISTORY_LIMIT]
-            history_text = "(Dies ist die erste Frage.)"
+            history_text = "(This is the first question.)"
             if history:
                 history_text = "\n".join(f"Q{i}: {h.question}" for i, h in enumerate(history, 1))
 
@@ -320,8 +320,8 @@ async def _llm_followup_check(
             author_name = author.name
             course_name, config, section_context, quote_context, course_context = _llm_context(session, q)
 
-            # Verlauf bis kurz vor der neuen Nachricht (die wird per ID
-            # ausgeschlossen und kommt als „NEUE NACHRICHT“ in den Prompt)
+            # History up to just before the new message (it is excluded by ID
+            # and goes into the prompt as "NEW MESSAGE")
             previous = session.exec(
                 select(ScriptQuestionResponse)
                 .where(ScriptQuestionResponse.question_id == q.id)
@@ -378,10 +378,10 @@ def _followup_thread_text(
     q: ScriptQuestion,
     responses: list[ScriptQuestionResponse],
 ) -> str:
-    """Chronologischer Thread (Frage + vorherige Antworten) als Text für das LLM.
+    """Chronological thread (question + previous answers) as text for the LLM.
 
-    Namen/Rollen werden mitgegeben, damit die KI eigene („AICampus (KI)“) von
-    menschlichen Beiträgen unterscheiden kann.
+    Names/roles are included so that the AI can distinguish its own ("AICampus (AI)")
+    from human contributions.
     """
     user_ids = {q.student_id}
     user_ids.update(r.user_id for r in responses if r.user_id is not None)
@@ -403,12 +403,12 @@ def _followup_thread_text(
         name = u.name if u else "unknown"
         return f"{name} ({roles.get(user_id) or 'STUDENT'})"
 
-    # Anonyme Frage: der/die Fragesteller:in bleibt im Prompt namenlos,
-    # damit die KI niemanden deanonymisieren kann.
-    questioner = "anonym (STUDENT)" if q.is_anonymous else speaker(q.student_id)
-    lines = [f"FRAGE — {questioner}: {q.question[:_FOLLOWUP_QUESTION_CHARS]}"]
+    # Anonymous question: the asker stays nameless in the prompt,
+    # so that the AI cannot de-anonymize anyone.
+    questioner = "anonymous (STUDENT)" if q.is_anonymous else speaker(q.student_id)
+    lines = [f"QUESTION — {questioner}: {q.question[:_FOLLOWUP_QUESTION_CHARS]}"]
     for r in responses[-_FOLLOWUP_RESPONSE_LIMIT:]:
-        prefix = "AICampus (KI)" if (r.source == "llm" or r.user_id is None) else speaker(r.user_id)
+        prefix = "AICampus (AI)" if (r.source == "llm" or r.user_id is None) else speaker(r.user_id)
         lines.append(f"{prefix}: {r.content[:_FOLLOWUP_RESPONSE_CHARS]}")
     return "\n\n".join(lines)
 

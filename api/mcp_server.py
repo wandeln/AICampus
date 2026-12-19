@@ -1,29 +1,29 @@
 """
-AICampus MCP-Server (Streamable HTTP, stateless) — Read- + Write-Tools.
+AICampus MCP server (Streamable HTTP, stateless) — read + write tools.
 
-Wird unter /mcp gemountet (main.py). Auth: Bearer-Token pro Request —
-entsweder PAT (`aic_…`, s. services/mcp_token_service.py) oder OAuth
-(Authorization-Code-Flow, s. api/mcp_oauth.py); bei jedem Tool-Call
-werden Token, Kurs-Allowlist, Kurs-Mitgliedschaft und Rolle live geprüft.
+Mounted under /mcp (main.py). Auth: bearer token per request —
+either a PAT (`aic_…`, see services/mcp_token_service.py) or OAuth
+(authorization code flow, see api/mcp_oauth.py); on every tool call
+token, course allowlist, course membership and role are checked live.
 
-Design: flach, ohne „entered course"-State — alle Kurs-Tools nehmen
-`course_id` als Parameter (s. docs/LLM-plans/mcp-integration.md).
+Design: flat, without "entered course" state — all course tools take
+`course_id` as a parameter (see docs/LLM-plans/mcp-integration.md).
 
-Datenschutz (bewusste Tool-Whitelist, keine generischen Read-Tools):
-- Rolle STUDENT: nur `is_visible=True`-Content; Aufgaben ohne
-  Musterlösung und ohne MC-Richtigkeitsflags (mc_service.student_view)
-- Write-Tools (create_chapter / create_slide_deck / create_task /
-  reorder_content / edit_content / edit_applet / create_applet / edit_task / Versions-Tools /
-  create_event / edit_event / delete_event / import_gallery_item (+ Staff/Admin);
-  edit_course nur Prof):
-  nur Tutor/Prof +
-  Schreibzugriff für den Kurs (McpTokenCourse/McpOAuthGrantCourse.access,
-  Einstellungen → MCP bzw. Consent — gilt auch für Admins). Versionierung:
-  neues Element → Initial-Version „Erstellt“; jedes MCP-Edit → Version
-  „MCP Edit“ (neuer Zustand) — der Zustand vorher bleibt in der Version
-  davor erhalten (Rückgängig: list_versions + restore_version)
-- Nie erreichbar: Einreichungen, Feedback, Punkte, Mitglieder, Forum,
-  Hint-Dialoge, interne LLM-Summaries, Settings
+Privacy (deliberate tool whitelist, no generic read tools):
+- Role STUDENT: only `is_visible=True` content; tasks without
+  sample solution and without MC correctness flags (mc_service.student_view)
+- Write tools (create_chapter / create_slide_deck / create_task /
+  reorder_content / edit_content / edit_applet / create_applet / edit_task / version tools /
+  create_event / edit_event / delete_event / import_gallery_item (+ staff/admin);
+  edit_course prof only):
+  only tutor/prof +
+  write access for the course (McpTokenCourse/McpOAuthGrantCourse.access,
+  Settings → MCP or consent — applies to admins too). Versioning:
+  new element → initial version "Created"; every MCP edit → version
+  "MCP Edit" (new state) — the previous state is kept in the version
+  before it (undo: list_versions + restore_version)
+- Never reachable: submissions, feedback, points, members, forum,
+  hint dialogs, internal LLM summaries, settings
 """
 
 import base64
@@ -90,6 +90,7 @@ from services import notifications as notify
 from services import course_service, gallery_service, media_service, upload_service, version_service
 from services import applet_task_service
 from services.auth_service import set_current_user_id
+from services.i18n import tr
 from services.content_edits import ContentEditError, _resolve_span, apply_content_edits
 from services.mc_service import McValidationError, mc_total_points, parse_mc_data, student_view, tutor_view
 from services.media_service import sync_media_usages
@@ -98,24 +99,24 @@ from services.timeutil import deadline_from_local, deadline_iso
 
 logger = logging.getLogger(__name__)
 
-_MCP_NOOP_VERSION_NOTE = "Keine neue Version angelegt: Inhalt blieb unverändert."
+_MCP_NOOP_VERSION_NOTE = "No new version created: content unchanged."
 
 
-# ─── Versionierung ───────────────────────────────────────────────
+# ─── Versioning ──────────────────────────────────────────────────
 def _mcp_version_note(
     session: Session, user: User, entity_type: str, entity_id: int, label: Optional[str] = None
 ) -> str:
-    """Version aus dem aktuellen Zustand nach einem MCP-Edit anlegen —
-    Name: optionales version_label, sonst „MCP Edit“. Aber nur, wenn sich
-    wirklich etwas geändert hat (sonst: Hinweis ohne Version)."""
+    """Create a version from the current state after an MCP edit —
+    name: optional version_label, otherwise "MCP Edit". But only if
+    something actually changed (otherwise: note without version)."""
     name = (label or "").strip()[:200] or "MCP Edit"
     v = version_service.snapshot_current(
         session, user, entity_type, entity_id, name=name, skip_if_same_as_latest=True)
     if not v:
         return _MCP_NOOP_VERSION_NOTE
     return (
-        f"Automatisch angelegt: Version „{name}“ (neuer Zustand). Zustand vorher = "
-        "die Version davor (Rückgängig: list_versions + restore_version)."
+        f"Created automatically: version \"{name}\" (new state). Previous state = "
+        "the version before it (undo: list_versions + restore_version)."
     )
 
 
@@ -127,17 +128,17 @@ ROLE_LABELS = {
 
 
 class McpToolError(ToolError):
-    """Tool-Fehler mit Meldung für den LLM-Client (statt generischem 500).
+    """Tool error with a message for the LLM client (instead of a generic 500).
 
-    Subclass von ToolError, damit die Meldung ans Modell durchgeht
-    (andere Exceptions erreichen den Client nur als "Error executing tool …").
+    Subclass of ToolError so the message reaches the model
+    (other exceptions only reach the client as "Error executing tool …").
     """
 
 
-# ─── Auth / Hilfsfunktionen ───────────────────────────────────────
+# ─── Auth / helpers ───────────────────────────────────────────────
 
 def _bearer_token(ctx: Context) -> Optional[str]:
-    """Bearer-Header → rohes Token (PAT `aic_…` ODER OAuth `aio_…`)."""
+    """Bearer header → raw token (PAT `aic_…` OR OAuth `aio_…`)."""
     headers = ctx.headers or {}
     value = headers.get("authorization") or headers.get("Authorization")
     if not value:
@@ -155,34 +156,34 @@ def _auth(
     write: bool = False,
     tool_name: Optional[str] = None,
 ):
-    """Token + (falls course_id) Allowlist + Mitgliedschaft + Rolle prüfen.
+    """Check token + (if course_id) allowlist + membership + role.
 
-    Liefert (user, token, role). Bei course_id=None (list_courses) ist die
-    Rolle egal (STUDENT) und wird nicht geprüft. Global-Admin zählt wie
-    PROF (analog require_course_access) — die Token-Allowlist gilt trotzdem.
+    Returns (user, token, role). With course_id=None (list_courses) the
+    role does not matter (STUDENT) and is not checked. Global admin counts as
+    PROF (like require_course_access) — the token allowlist still applies.
 
-    Token-Typen: PAT (`aic_…`) und OAuth (Consent-Flow). Der Zugriff pro
-    Kurs ('read'/'write') kommt aus McpTokenCourse bzw. McpOAuthGrantCourse
-    (Einstellungen → MCP); Write braucht zusätzlich die Rolle Tutor/Prof.
+    Token types: PAT (`aic_…`) and OAuth (consent flow). Per-course access
+    ('read'/'write') comes from McpTokenCourse or McpOAuthGrantCourse
+    (Settings → MCP); write additionally requires the tutor/prof role.
     """
     raw = _bearer_token(ctx)
     if not raw:
         raise McpToolError(
-            "Nicht authentifiziert. Erwartet wird ein Header "
-            f"'Authorization: Bearer aic_…' (Token unter {_MCP_SETTINGS_URL} anlegen)."
+            "Not authenticated. Expected a header "
+            f"'Authorization: Bearer aic_…' (create a token at {_MCP_SETTINGS_URL})."
         )
     if raw.startswith("aic_"):
         token = mcp_token_service.verify_token(session, raw)
         if not token:
-            raise McpToolError("Token ist ungültig, unbekannt oder abgelaufen.")
+            raise McpToolError("Token is invalid, unknown or expired.")
     else:
         token = mcp_oauth_service.lookup_access(session, raw)
         if not token:
-            raise McpToolError("Token ist ungültig, unbekannt oder abgelaufen.")
+            raise McpToolError("Token is invalid, unknown or expired.")
     access = _token_access(session, token)
     user = session.get(User, token.user_id)
     if not user:
-        raise McpToolError("Der Token-Besitzer existiert nicht mehr.")
+        raise McpToolError("The token owner no longer exists.")
     set_current_user_id(user.id)
     logger.info("[MCP] tool=%s user=%s course=%s write=%s",
                 tool_name or "?", user.username, course_id, write)
@@ -197,27 +198,26 @@ def _auth(
             else mcp_oauth_service.client_name(session, token.client_id)
         ),
     })
-
     if course_id is None:
         return user, token, CourseRole.STUDENT
 
     if session.get(Course, course_id) is None:
         raise McpToolError(
-            f"Kurs {course_id} existiert nicht (mehr). Nutze list_courses, um "
-            "deine verfügbaren Kurse zu sehen."
+            f"Course {course_id} does not exist (any more). Use list_courses to "
+            "see your available courses."
         )
 
     if course_id not in access:
         raise McpToolError(
-            f"Kurs {course_id} ist für dieses Token nicht freigegeben. "
-            "Prüfe list_courses für deine Kurse; der User kann den Kurs unter "
-            f"{_MCP_SETTINGS_URL} freigeben."
+            f"Course {course_id} is not enabled for this token. "
+            "Check list_courses for your courses; the user can enable the course at "
+            f"{_MCP_SETTINGS_URL}."
         )
 
     if write and access[course_id] != "write":
         raise McpToolError(
-            "Dieses Tool erfordert Schreibzugriff — der ist für diesen "
-            f"Client in diesem Kurs nicht erteilt (der User kann ihn unter {_MCP_SETTINGS_URL} erteilen)."
+            "This tool requires write access — it has not been granted to this "
+            f"client in this course (the user can grant it at {_MCP_SETTINGS_URL})."
         )
 
     if user.role == GlobalUserRole.ADMIN:
@@ -229,18 +229,18 @@ def _auth(
         .where(UserCourse.course_id == course_id)
     ).first()
     if not membership:
-        raise McpToolError("Du bist nicht mehr Mitglied dieses Kurses.")
+        raise McpToolError("You are no longer a member of this course.")
     role = membership.role_in_course
     if write and role not in (CourseRole.PROF, CourseRole.TUTOR):
         raise McpToolError(
-            "Dieses Tool erfordert die Rolle Tutor oder Professor "
-            "(Studenten haben nur Lesezugriff)."
+            "This tool requires the role tutor or professor "
+            "(students only have read access)."
         )
     return user, token, role
 
 
 def _token_access(session: Session, token) -> dict[int, str]:
-    """{course_id: 'read'|'write'} des Tokens (PAT oder OAuth)."""
+    """{course_id: 'read'|'write'} of the token (PAT or OAuth)."""
     if isinstance(token, McpToken):
         return {tc.course_id: tc.access for tc in token.courses}
     return mcp_oauth_service.grant_access(session, token.user_id, token.client_id)
@@ -255,7 +255,7 @@ def _json(obj) -> str:
 
 
 def _snippet(text: str, query: str, width: int = 200) -> str:
-    """~400 Zeichen um die erste Trefferstelle (für Search-Results)."""
+    """~400 characters around the first match (for search results)."""
     text = text or ""
     idx = text.lower().find(query.lower())
     if idx < 0:
@@ -266,11 +266,11 @@ def _snippet(text: str, query: str, width: int = 200) -> str:
 
 
 def _resolve(session: Session, model, course_id: int, ref: Union[int, str], label: str):
-    """ref = ID (int) oder exakter Titel (case-insensitive)."""
+    """ref = ID (int) or exact title (case-insensitive)."""
     if isinstance(ref, int) or (isinstance(ref, str) and ref.isdigit()):
         obj = session.get(model, int(ref))
         if not obj or obj.course_id != course_id:
-            raise McpToolError(f"{label} mit ID {ref} nicht in diesem Kurs gefunden.")
+            raise McpToolError(f"{label} with ID {ref} not found in this course.")
         return obj
     rows = session.exec(
         select(model)
@@ -281,15 +281,15 @@ def _resolve(session: Session, model, course_id: int, ref: Union[int, str], labe
         return rows[0]
     if not rows:
         raise McpToolError(
-            f"{label} '{ref}' nicht gefunden. Nutze course_overview für die ID-Liste."
+            f"{label} '{ref}' not found. Use course_overview for the list of IDs."
         )
     names = "; ".join(f"{r.title} (ID {r.id})" for r in rows)
-    raise McpToolError(f"Titel '{ref}' ist mehrdeutig: {names}. Bitte per ID aufrufen.")
+    raise McpToolError(f"Title '{ref}' is ambiguous: {names}. Please call by ID.")
 
 
 def _resolve_media(session: Session, course_id: int, ref: Union[int, str], label: str) -> CourseMedia:
-    """Wie _resolve, akzeptiert aber zusätzlich die Medien-URL aus dem
-    Markdown (/media/55/<hash>.png, auch absolut) oder den Dateinamen."""
+    """Like _resolve, but additionally accepts the media URL from the
+    Markdown (/media/55/<hash>.png, also absolute) or the file name."""
     if isinstance(ref, str) and not ref.strip().isdigit():
         name = ref.strip().split("?", 1)[0].split("#", 1)[0].rstrip("/").rsplit("/", 1)[-1]
         if "." in name:
@@ -304,8 +304,8 @@ def _resolve_media(session: Session, course_id: int, ref: Union[int, str], label
         return _resolve(session, CourseMedia, course_id, ref, label)
     except McpToolError as e:
         raise McpToolError(
-            f"{e} Medien suchen: list_media(course_id, query=…) — "
-            "IDs nicht raten; ref darf auch die Medien-URL (/media/…/<datei>) sein."
+            f"{e} Search media: list_media(course_id, query=…) — "
+            "do not guess IDs; ref may also be the media URL (/media/…/<file>)."
         ) from None
 
 
@@ -313,110 +313,110 @@ def _ref_match(text: str, query: str) -> bool:
     return query.lower() in (text or "").lower()
 
 
-# ─── Server + Tools ───────────────────────────────────────────────
+# ─── Server + tools ───────────────────────────────────────────────
 
-# Basis-URL für Deep-Links in den Tool-Antworten (s. instructions unten)
+# Base URL for deep links in the tool answers (see instructions below)
 _MCP_BASE = f"https://{PUBLIC_DOMAIN}" if PUBLIC_DOMAIN else "https://aicampus.example.com"
-# Kurs-Freigaben / Schreibrechte für Tokens & OAuth-Clients
+# Course enablement / write permissions for tokens & OAuth clients
 _MCP_SETTINGS_URL = f"{_MCP_BASE}/settings#mcp"
 
-# Server-Instructions: wandern per initialize an Clients, die das anzeigen
-# (Claude Desktop & Co.); für Clients ohne Instructions-Support (ChatGPT)
-# liefert das aicampus_mcp_instructions-Tool denselben Text.
+# Server instructions: sent via initialize to clients that display them
+# (Claude Desktop & co.); for clients without instructions support (ChatGPT)
+# the aicampus_mcp_instructions tool returns the same text.
 _MCP_INSTRUCTIONS = (
-        "AICampus-Kursinhalte: Vorlesungsskripte, Folien (Slide-Decks), "
-        "Übungsaufgaben, Quellen-Bibliothek, Bilder und interaktive Applets. Alle "
-        "Kurs-Tools brauchen ein course_id: rufe zuerst list_courses() auf, "
-        "um deine Kurse und deine Rolle zu ermitteln. Orientiere dich dann "
-        "mit course_overview(course_id) oder search_course(course_id, query) "
-        "und lies Details mit read_script_section / read_material / read_task "
+        "AICampus course content: lecture scripts, slides (slide decks), "
+        "exercise tasks, reference library, images and interactive applets. All "
+        "course tools need a course_id: call list_courses() first "
+        "to find your courses and your role. Then orient yourself "
+        "with course_overview(course_id) or search_course(course_id, query) "
+        "and read details with read_script_section / read_material / read_task "
         "/ read_applet / list_references / search_references / list_media "
-        "(Bilder + Applets mit"
-        " fertiger Markdown-Referenz zum Einbinden in Skript/Folien; "
-        "Bild-Inhalt ansehen: read_image).\n"
-        "Rufe nach jeder User-Eingabe / Prompt ZUERST get_user_focus() auf um den aktuellen"
-        "Fokus (offene Seite, aktuelles Kapitel/Folie, Textmarkierung) des Nutzers zu erfassen. "
-        "Das ist insbesondere wichtig, wenn sich der User auf etwas bezieht, das er gerade sieht („das“, „diesen "
-        "Absatz“, „diese Folie“, „kürze das“), oder du dir unsicher bist, "
-        "worauf sich seine Anweisung bezieh — nicht raten oder suchen.\n"
-        "Das visible-Flag in course_overview betrifft NUR die Sichtbarkeit "
-        "für Studierende: visible=false bedeutet 'noch nicht für Studierende "
-        "freigeschaltet'. Als Tutor/Prof sind dir ALLE Inhalte sichtbar und "
-        "editierbar, unabhängig vom Flag.\n"
-        "Als Tutor/Prof mit Write-Schalter kannst du Inhalte anlegen und "
-        "bearbeiten: create_chapter, create_slide_deck (neue Inhalte sind per"
-        " Default NICHT für Studenten sichtbar — is_visible=True zum "
-        "Freischalten), edit_content (stellenweise Edits ODER kompletter "
-        "Content-Ersatz, plus Titel/Kurzfassung/Sichtbarkeit), reorder_content "
-        "(Kapitel/Decks/Aufgaben/Quellen umsortieren), edit_applet (inkl. "
-        "Formatwechsel html↔svg, Titel/Beschreibung), create_applet "
-        "(HTML-/SVG-Applets) und create_image "
-        "(Bilder und Videos (mp4/WebM) per Data-URL oder öffentlicher URL; "
-        "SVG-Dateien werden nicht rasterisiert, sondern als SVG-Applet "
-        "gespeichert, Video-Dateien als Video-Medium). "
-        "Content Gallery (nur Staff/Admin, kursübergreifend von Lehrenden geteilte "
-        "Applets/Bilder/Videos): search_gallery / read_gallery_item, in einen Kurs "
-        "übernehmen mit import_gallery_item (Write) — vor dem Selbstbauen eines "
-        "Applets lohnt sich ein Blick in die Gallery. "
-        "Als Prof: edit_course ändert Kurs-Titel, Kurzinfo, Beschreibung "
-        "(Markdown, auch stellenweise per description_edits) und Teaser "
-        "(einzelne Felder möglich). "
-        "Übungsaufgaben: "
-        "create_task (type 'text', 'mc', 'upload', 'extern' oder 'applet' — Workspace-Aufgaben nur "
-        "in der Kurs-Web-UI) und edit_task (bestehende Aufgaben, inkl. "
-        "MC-Fragen-Ersatz); Upload-Aufgaben: Template-/Musterlösungs-Datei "
-        "setzen mit set_upload_task_file (Text, data:-URL oder URL) und lesen "
-        "mit read_upload_task_file (Tutor/Prof). "
-        "Kurs-Kalender: list_events (alle), create_event / edit_event / "
-        "delete_event (Tutor/Prof; wöchentliche Serien per repeat_until, "
-        "Gruppenfilter, Farben). "
-        "Quellen-Bibliothek: create_reference / edit_reference (einzelne) und "
-        "import_bibtex (mehrere auf einmal aus BibTeX) — zitierbar mit "
-        "@cite:shannon1948 (key der Quelle, OHNE Klammern; Liste: list_references). "
-        "Alle Inhalte (inkl. Aufgabenstellung/Template/Musterlösung) in "
-        "AICampus-Markdown (markdown_manual); Musterlösungen IMMER mit "
-        "Bewertungskriterien (max. max_points Punkte, nur aus der "
-        "Aufgabenstellung ersichtliche). Querverweise einbauen, wo sinnvoll: "
-        "@sec:/@eq:/@fig:/@code:/@box:/@tab:/@cite: als normaler Fließtext "
-        "(NUR tatsächlich vorhandene Labels — Inhalte vorher lesen, NIEMALS "
-        "in Backticks) sowie Aufgaben aus Skript/Folien per @task:243 "
-        "(Aufgaben-ID OHNE Klammern; IDs: course_overview; als EIGENE Zeile — "
-        "MC-Aufgaben interaktiv per @task_mc:243, Applet-Aufgaben per @task_applet:243). "
-        "Personen: @username (Name, Klick → DM) bzw. @profile:username (Profil-Kachel, eigene Zeile). "
-        "Vor JEDEM Edit wird "
-        "automatisch eine Version des alten Zustands angelegt — Historie: "
-        "list_versions, Rückgängig: restore_version. Bevor du Inhalte anlegst"
-        " oder änderst, rufe markdown_manual(kind) auf, um die "
-        "AICampus-Markdown-Syntax zu lernen (KaTeX, Abbildungen/Labels, "
-        "Querverweise, Folien-Direktiven, Applets).\n"
-        f"Links: Wenn der User nach einem Link zu einem Kurs-Element fragt, "
-        f"konstruiere die URL direkt aus den von den Tools zurückgegebenen "
-        f"IDs (Basis-URL {_MCP_BASE}): "
-        f"Kurs /courses/{{course_id}}; Übungsaufgabe /courses/{{course_id}}/tasks/{{task_id}}; "
-        f"Slide-Deck (Ansicht) /courses/{{course_id}}/slides/{{deck_id}}, "
-        f"(Präsentation) /courses/{{course_id}}/slides/{{deck_id}}/present "
-        f"(PDF-Variante: ?print-pdf anhängen; einzelne Folie: /present#/H/V anhängen, "
-        f"H = 0-basierte Foliennummer, V = Fragment-Nummer im Slide (0, wenn keine)); "
-        f"Skript-Kapitel /courses/{{course_id}}/script/{{section_id}}. "
-        f"Zu einzelnen Elementen im Skript: auf die Basis-URL "
-        f"/courses/{{course_id}}/script einen Fragment-Link anhängen — "
-        f"#chapter-{{section_id}} (Kapitel), #eq:{{label}} (Formel), #fig:{{label}} "
-        f"(Abbildung), #code:{{label}}, #box:{{label}}, #tab:{{label}}, #sec:{{label}} "
-        f"(Abschnitts-Heading); das Kapitel klappt dabei automatisch auf. Die Labels "
-        f"siehst du als Marker wie {{#eq:label}} in den von read_script_section() "
-        f"gelieferten Inhalten — nur tatsächlich vorhandene Labels verwenden, "
-        f"keine erfinden. Die Links funktionieren "
-        f"nur für eingeloggte AICampus-User mit Kurs-Mitgliedschaft — course_id "
-        f"immer aus list_courses()/course_overview() nehmen, nicht raten."
+        "(images + applets with a"
+        " ready-made Markdown reference for embedding in script/slides; "
+        "view image content: read_image).\n"
+        "After every user input / prompt, FIRST call get_user_focus() to capture the user's current "
+        "focus (open page, current chapter/slide, text selection). "
+        "This is especially important when the user refers to something they are currently looking at (\"this\", \"this "
+        "paragraph\", \"this slide\", \"shorten this\"), or when you are unsure "
+        "what their instruction refers to — do not guess or search.\n"
+        "The visible flag in course_overview ONLY concerns visibility "
+        "for students: visible=false means 'not yet released to students'. "
+        "As tutor/prof you can see and "
+        "edit ALL content, regardless of the flag.\n"
+        "As tutor/prof with the write switch you can create and "
+        "edit content: create_chapter, create_slide_deck (new content is by"
+        " default NOT visible to students — is_visible=True to "
+        "release it), edit_content (targeted edits OR complete "
+        "content replacement, plus title/summary/visibility), reorder_content "
+        "(reorder chapters/decks/tasks/references), edit_applet (incl. "
+        "format change html↔svg, title/description), create_applet "
+        "(HTML/SVG applets) and create_image "
+        "(images and videos (mp4/WebM) via data URL or public URL; "
+        "SVG files are not rasterized but stored as an SVG applet, "
+        "video files as a video medium). "
+        "Content Gallery (staff/admin only, applets/images/videos shared by teachers "
+        "across courses): search_gallery / read_gallery_item, copy into a course "
+        "with import_gallery_item (write) — before building an "
+        "applet yourself, it is worth checking the gallery. "
+        "As prof: edit_course changes the course title, short info, description "
+        "(Markdown, also targeted via description_edits) and teaser "
+        "(individual fields possible). "
+        "Exercise tasks: "
+        "create_task (type 'text', 'mc', 'upload', 'extern' or 'applet' — workspace tasks only "
+        "in the course web UI) and edit_task (existing tasks, incl. "
+        "MC question replacement); upload tasks: set the template/sample solution file "
+        "with set_upload_task_file (text, data: URL or URL) and read it "
+        "with read_upload_task_file (tutor/prof). "
+        "Course calendar: list_events (all), create_event / edit_event / "
+        "delete_event (tutor/prof; weekly series via repeat_until, "
+        "group filter, colors). "
+        "Reference library: create_reference / edit_reference (single) and "
+        "import_bibtex (several at once from BibTeX) — citable with "
+        "@cite:shannon1948 (key of the reference, WITHOUT brackets; list: list_references). "
+        "All content (incl. task description/template/sample solution) in "
+        "AICampus Markdown (markdown_manual); sample solutions ALWAYS with "
+        "grading criteria (max. max_points points, only ones evident from the "
+        "task description). Add cross-references where useful: "
+        "@sec:/@eq:/@fig:/@code:/@box:/@tab:/@cite: as normal running text "
+        "(ONLY labels that actually exist — read the content first, NEVER "
+        "in backticks) as well as tasks from script/slides via @task:243 "
+        "(task ID WITHOUT brackets; IDs: course_overview; on its OWN line — "
+        "MC tasks interactive via @task_mc:243, applet tasks via @task_applet:243). "
+        "People: @username (name, click → DM) or @profile:username (profile tile, own line). "
+        "Before EVERY edit, a version of the old state is "
+        "created automatically — history: "
+        "list_versions, undo: restore_version. Before you create"
+        " or change content, call markdown_manual(kind) to learn the "
+        "AICampus Markdown syntax (KaTeX, figures/labels, "
+        "cross-references, slide directives, applets).\n"
+        f"Links: When the user asks for a link to a course element, "
+        f"construct the URL directly from the IDs returned by the tools "
+        f"(base URL {_MCP_BASE}): "
+        f"course /courses/{{course_id}}; exercise task /courses/{{course_id}}/tasks/{{task_id}}; "
+        f"slide deck (view) /courses/{{course_id}}/slides/{{deck_id}}, "
+        f"(presentation) /courses/{{course_id}}/slides/{{deck_id}}/present "
+        f"(PDF variant: append ?print-pdf; single slide: append /present#/H/V, "
+        f"H = 0-based slide number, V = fragment number within the slide (0 if none)); "
+        f"script chapter /courses/{{course_id}}/script/{{section_id}}. "
+        f"For individual elements in the script: append a fragment link to the base URL "
+        f"/courses/{{course_id}}/script — "
+        f"#chapter-{{section_id}} (chapter), #eq:{{label}} (equation), #fig:{{label}} "
+        f"(figure), #code:{{label}}, #box:{{label}}, #tab:{{label}}, #sec:{{label}} "
+        f"(section heading); the chapter expands automatically. You can see the labels "
+        f"as markers like {{#eq:label}} in the content returned by read_script_section() "
+        f"— only use labels that actually exist, "
+        f"do not invent any. The links work "
+        f"only for logged-in AICampus users with course membership — always take course_id "
+        f"from list_courses()/course_overview(), do not guess."
 )
 
 server = MCPServer("AICampus", instructions=_MCP_INSTRUCTIONS)
 
 
-# ─── Nutzungs-Tracking (Analytics-Dashboard) ───────────────────────
-# _MCP_CALL wird von _auth gesetzt; der mcp_tool-Wrapper (ersetzt
-# @server.tool()) loggt das Ergebnis jedes Calls in mcp_events
-# (s. services/analytics.py: record_mcp_event / mcp_usage / mcp_recent).
+# ─── Usage tracking (analytics dashboard) ──────────────────────────
+# _MCP_CALL is set by _auth; the mcp_tool wrapper (replaces
+# @server.tool()) logs the result of every call in mcp_events
+# (see services/analytics.py: record_mcp_event / mcp_usage / mcp_recent).
 
 _MCP_CALL: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
     "mcp_call", default=None
@@ -426,7 +426,7 @@ _MCP_CALL: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
 def _record_call(ok: bool, error: Optional[str] = None) -> None:
     info = _MCP_CALL.get()
     if not info:
-        return  # u. a. Auth-Fehler ohne identifizierbaren User
+        return  # e.g. auth errors without an identifiable user
     try:
         analytics.record_mcp_event(
             user_id=info["user_id"],
@@ -438,7 +438,7 @@ def _record_call(ok: bool, error: Optional[str] = None) -> None:
             error=error[:500] if error else None,
         )
     except Exception:
-        logger.exception("[MCP] Nutzungs-Tracking fehlgeschlagen")
+        logger.exception("[MCP] usage tracking failed")
 
 
 _READ_PREFIXES = ("list_", "read_", "search_", "get_")
@@ -446,9 +446,9 @@ _READ_TOOLS = {"aicampus_mcp_instructions", "course_overview", "markdown_manual"
 
 
 def _tool_annotations(name: str) -> ToolAnnotations:
-    """Hints für Clients (z. B. Claude: Rückfrage vs. "Immer erlauben").
-    Ohne Angabe gilt laut MCP-Spec jedes Tool als destruktiv. Edits sind
-    nicht destruktiv, da vorher automatisch eine Version angelegt wird."""
+    """Hints for clients (e.g. Claude: ask vs. "Always allow").
+    Without them, per MCP spec every tool counts as destructive. Edits are
+    not destructive, since a version is created automatically beforehand."""
     if name in _READ_TOOLS or name.startswith(_READ_PREFIXES):
         return ToolAnnotations(readOnlyHint=True, openWorldHint=False)
     return ToolAnnotations(readOnlyHint=False, destructiveHint=name.startswith("delete_"),
@@ -456,14 +456,14 @@ def _tool_annotations(name: str) -> ToolAnnotations:
 
 
 def mcp_tool(fn):
-    """@server.tool() + Nutzungs-Logging (s. _record_call) + Annotations."""
+    """@server.tool() + usage logging (see _record_call) + annotations."""
 
     @functools.wraps(fn)
     async def wrapper(*args, **kwargs):
         try:
             result = await fn(*args, **kwargs)
         except Exception as e:
-            # McpToolError = erwartete Meldung; sonst Typ voranstellen (Crash)
+            # McpToolError = expected message; otherwise prepend the type (crash)
             msg = str(e) if isinstance(e, McpToolError) else f"{type(e).__name__}: {e}"
             _record_call(False, msg)
             raise
@@ -471,11 +471,9 @@ def mcp_tool(fn):
         return result
 
     return server.tool(annotations=_tool_annotations(fn.__name__))(wrapper)
-
-
 @mcp_tool
 async def aicampus_mcp_instructions(ctx: Context) -> str:
-    """AICampus-MCP-Anweisungen — READ FIRST (once per session).
+    """AICampus MCP instructions — READ FIRST (once per session).
 
     Please read these instructions first if you don't already have access
     to the AICampus MCP server instructions (some clients, e.g. ChatGPT,
@@ -491,9 +489,9 @@ async def aicampus_mcp_instructions(ctx: Context) -> str:
 
 @mcp_tool
 async def list_courses(ctx: Context) -> str:
-    """Alle für dieses Token freigegebenen Kurse (ID, Name, Kurzbeschreibung, deine Rolle).
+    """All courses enabled for this token (ID, name, short description, your role).
 
-    Erst aufrufen, um das course_id für alle anderen Tools zu ermitteln."""
+    Call this first to get the course_id for all other tools."""
     with Session(engine) as session:
         user, token, _ = _auth(ctx, session, None, tool_name="list_courses")
         access = _token_access(session, token)
@@ -524,22 +522,22 @@ async def list_courses(ctx: Context) -> str:
             "courses": courses,
             "can_use_gallery": gallery_service.can_use_gallery(session, user),
             "hint": (
-                "Nutze das course_id aus dieser Liste für alle anderen Tools. Fehlt ein "
-                "Kurs oder fehlen Schreibrechte (can_write=false), kann der User das "
-                f"unter {_MCP_SETTINGS_URL} für diesen Token/Client freischalten "
-                "(Schreibrechte zusätzlich nur als Tutor/Prof)."
+                "Use the course_id from this list for all other tools. If a "
+                "course is missing or write permissions are missing (can_write=false), the user can "
+                f"enable that at {_MCP_SETTINGS_URL} for this token/client "
+                "(write permissions additionally only as tutor/prof)."
             ),
         })
 
 
-# ─── User-Fokus (welche Seite/Markierung hat der User gerade offen?) ──
+# ─── User focus (which page/selection does the user currently have open?) ──
 
-_FOCUS_STALE_SECONDS = 600  # > 10 min → „keine aktuelle Seite“
+_FOCUS_STALE_SECONDS = 600  # > 10 min → "no current page"
 
 
 def _parse_focus_url(url: str):
     """/courses/{id}/… → (course_id, page, entity_type, entity_id) —
-    Seite + Entity kommen aus der URL, die das Frontend meldet."""
+    page + entity come from the URL reported by the frontend."""
     m = re.fullmatch(r"/courses/(\d+)(?:/(.*))?", url or "")
     if not m:
         return None
@@ -581,76 +579,76 @@ def _focus_entity_title(session: Session, entity_type: Optional[str], entity_id:
 
 def _focus_hint(page: str, entity_id: Optional[int], section: Optional[dict], can_write: bool) -> str:
     if not can_write:
-        return ("Dieses Token hat hier nur Lesezugriff — zum Bearbeiten bitte "
-                "den User um einen Client/Token mit Schreibrecht bitten.")
+        return ("This token only has read access here — to edit, please ask "
+                "the user for a client/token with write permission.")
     if page == "script" and section:
-        return (f"Aktuelles Kapitel: „{section['title']}“ (ID {section['id']}). "
-                f"Bearbeiten: edit_content (type='script_section', ref={section['id']}, "
-                "edits=[{\"op\": \"replace_span\", …}] für die markierte Stelle, "
-                "content für ein Neuschreiben) — selection/selection_context "
-                "identifiziert die exakte Stelle.")
+        return (f"Current chapter: \"{section['title']}\" (ID {section['id']}). "
+                f"Edit: edit_content (type='script_section', ref={section['id']}, "
+                "edits=[{\"op\": \"replace_span\", …}] for the selected passage, "
+                "content for a rewrite) — selection/selection_context "
+                "identifies the exact passage.")
     if page in ("slides", "slides_present") and entity_id:
-        return (f"Bearbeiten: edit_content (type='slide_deck', ref={entity_id}, …) — "
-                "Folien sind mit '---' getrennt; selection bzw. slide identifizieren "
-                "die Stelle.")
+        return (f"Edit: edit_content (type='slide_deck', ref={entity_id}, …) — "
+                "slides are separated by '---'; selection or slide identify "
+                "the passage.")
     if page == "info":
-        return ("Info-Seite (Kursbeschreibung): aktuelle Beschreibung per course_overview "
-                "lesen, ändern mit edit_course (nur Professor): description_edits="
-                "[{\"op\": \"replace_span\", …}] für die markierte Stelle, description "
-                "für ein Neuschreiben — selection/selection_context identifiziert die "
-                "Stelle (gerenderter Text).")
+        return ("Info page (course description): read the current description via course_overview, "
+                "change it with edit_course (professor only): description_edits="
+                "[{\"op\": \"replace_span\", …}] for the selected passage, description "
+                "for a rewrite — selection/selection_context identifies the "
+                "passage (rendered text).")
     if page == "task" and entity_id:
-        return f"Bearbeiten: edit_task (ref={entity_id})."
+        return f"Edit: edit_task (ref={entity_id})."
     if page == "applet" and entity_id:
-        return f"Quelle ansehen: read_applet; bearbeiten: edit_applet (ref={entity_id})."
-    return "Details: course_overview / read_…-Tools; Bearbeiten: die Write-Tools."
+        return f"View source: read_applet; edit: edit_applet (ref={entity_id})."
+    return "Details: course_overview / read_… tools; editing: the write tools."
 
 
 @mcp_tool
 async def get_user_focus(ctx: Context) -> str:
-    """Was schaut sich der User gerade in AICampus an?
+    """What is the user currently looking at in AICampus?
 
-    Wenn du dir nicht sicher bist, worauf sich die Anweisung des Users
-    bezieht — besonders wenn er auf das Bezug nimmt, was er gerade
-    sieht/öffnet/gerade gemacht hat („das hier“, „diesen Absatz“, „diese Folie“,
-    „bitte kürze das“, „bitte formuliere das ein bisschen aus“, „die Stelle mit X“) —
-    rufe immer ZUERST dieses Tool auf, statt zu raten oder zu suchen: Es
-    liefert die offene Seite (Info/Skript/Slides/Aufgabe/Applet), das aktuelle
-    Kapitel (Skript) bzw. die aktuelle Folie (Slides inkl. Präsentationsmodus)
-    und — falls der User Text markiert hat — die Markierung inkl.
-    Umgebung. Danach bearbeiten: edit_content / edit_applet / edit_task
-    (ref kommt aus diesem Rückgabewert)."""
+    If you are not sure what the user's instruction refers to —
+    especially when they refer to what they are currently
+    seeing/opening/have just done ("this here", "this paragraph", "this slide",
+    "please shorten this", "please elaborate this a bit", "the part with X") —
+    always call this tool FIRST instead of guessing or searching: it
+    returns the open page (info/script/slides/task/applet), the current
+    chapter (script) or the current slide (slides incl. presentation mode)
+    and — if the user has selected text — the selection incl.
+    surrounding context. Then edit: edit_content / edit_applet / edit_task
+    (ref comes from this return value)."""
     with Session(engine) as session:
         user, _token, _ = _auth(ctx, session, None, tool_name="get_user_focus")
         row = session.get(McpClientContext, user.id)
         if not row:
             return _json({"focus": None,
-                          "note": "Der User hat gerade keine AICampus-Seite geöffnet (oder noch keine gemeldet). "
-                                  "Bitte den User bitten, die Seite zu öffnen und ggf. Text zu markieren."})
+                          "note": "The user currently has no AICampus page open (or has not reported one yet). "
+                                  "Please ask the user to open the page and select text if needed."})
         age = (datetime.now() - row.updated_at).total_seconds()
         if age > _FOCUS_STALE_SECONDS:
             return _json({"focus": None,
-                          "note": f"Kein aktueller Zustand (zuletzt vor {int(age // 60)} min gemeldet — "
-                                  "Browser ggf. geschlossen). Bitte den User bitten, die Seite zu öffnen "
-                                  "und ggf. Text zu markieren."})
+                          "note": f"No current state (last reported {int(age // 60)} min ago — "
+                                  "browser possibly closed). Please ask the user to open the page "
+                                  "and select text if needed."})
         parsed = _parse_focus_url(row.url)
         if not parsed:
             return _json({"focus": None,
-                          "note": f"Der User ist auf einer Seite, aus der sich der Kurs nicht ableiten lässt ({row.url}). "
-                                  "Bitte den User fragen, welchen Kurs er meint."})
+                          "note": f"The user is on a page from which the course cannot be derived ({row.url}). "
+                                  "Please ask the user which course they mean."})
         course_id, page, entity_type, entity_id = parsed
         course = session.get(Course, course_id)
-        course_name = course.name if course else f"Kurs {course_id}"
-        # Zugriffs-Check: derselbe Pfad wie alle anderen Kurs-Tools.
+        course_name = course.name if course else f"Course {course_id}"
+        # Access check: same path as all other course tools.
         try:
             _u, token, role = _auth(ctx, session, course_id, tool_name="get_user_focus")
         except McpToolError as e:
             reason = str(e)
-            note = (f"Der User hat gerade offen: {course_name} – Seite „{page}“ — aber "
-                    f"dieses Token hat dort keinen Zugriff. Ursache: {reason}")
-            if "nicht freigegeben" in reason:
-                note += (f" Bitte den User bitten, den Kurs unter {_MCP_SETTINGS_URL} "
-                         "für diesen Token/Client freizugeben.")
+            note = (f"The user currently has open: {course_name} – page \"{page}\" — but "
+                    f"this token has no access there. Reason: {reason}")
+            if "not enabled for this token" in reason:
+                note += (f" Please ask the user to enable the course at {_MCP_SETTINGS_URL} "
+                         "for this token/client.")
             return _json({
                 "focus": page,
                 "course_id": course_id,
@@ -700,17 +698,17 @@ async def get_user_focus(ctx: Context) -> str:
 
 @mcp_tool
 async def course_overview(course_id: int, ctx: Context) -> str:
-    """Kursübersicht ohne Inhalt: Kurs-Grunddaten (Titel, Kurzinfo, Beschreibung,
-    Teaser), Skript-Kapitel, Slide-Decks, Aufgaben, Quellen-Anzahl.
+    """Course overview without content: basic course data (title, short info, description,
+    teaser), script chapters, slide decks, tasks, number of references.
 
-    Für Studenten nur freigeschaltete Inhalte; für Tutor/Prof ALLE Einträge
-    plus visible-Flag (visible=false = noch nicht für Studenten freigeschaltet
-    — für dich als Tutor/Prof trotzdem les- und editierbar)."""
+    For students only released content; for tutor/prof ALL entries
+    plus visible flag (visible=false = not yet released to students
+    — still readable and editable for you as tutor/prof)."""
     with Session(engine) as session:
         _user, _token, role = _auth(ctx, session, course_id, tool_name="course_overview")
         course = session.get(Course, course_id)
         if not course:
-            raise McpToolError(f"Kurs {course_id} nicht gefunden (siehe list_courses).")
+            raise McpToolError(f"Course {course_id} not found (see list_courses).")
         tutor = _is_tutor(role)
 
         sections = session.exec(
@@ -771,7 +769,7 @@ async def course_overview(course_id: int, ctx: Context) -> str:
                 "course_id": course.id,
                 "name": course.name,
                 "short_info": course.short_info,
-                "description": course.description,  # Markdown (Info-Tab)
+                "description": course.description,  # Markdown (info tab)
                 "teaser_media_id": teaser.id if teaser and not teaser.deleted_at else None,
             },
             "script_sections": section_list,
@@ -780,20 +778,20 @@ async def course_overview(course_id: int, ctx: Context) -> str:
             "reference_count": ref_count,
             "hint": (
                 "Details: read_script_section / read_material / read_task; "
-                "Volltextsuche: search_course; Quellen: list_references / "
-                "search_references; Medien (Bilder/Videos/Applets) zur "
-                "Einbindung: list_media."
+                "full-text search: search_course; references: list_references / "
+                "search_references; media (images/videos/applets) for "
+                "embedding: list_media."
             ),
         }
         if tutor:
             out["hint"] += (
-                " visible=false heißt nur: noch nicht für Studenten freigeschaltet;"
-                " den Inhalt kannst du normal lesen/editieren."
-                " Aufgaben: read_task (inkl. Musterlösung); anlegen/editieren:"
-                " create_task (Typ 'text'/'mc') / edit_task."
+                " visible=false only means: not yet released to students;"
+                " you can read/edit the content normally."
+                " Tasks: read_task (incl. sample solution); create/edit:"
+                " create_task (type 'text'/'mc') / edit_task."
             )
             if role == CourseRole.PROF:
-                out["hint"] += " Kurs-Grunddaten (Titel/Kurzinfo/Beschreibung/Teaser): edit_course."
+                out["hint"] += " Basic course data (title/short info/description/teaser): edit_course."
             out["applets"] = [
                 {"id": m.id, "title": m.title}
                 for m in session.exec(
@@ -808,17 +806,17 @@ async def course_overview(course_id: int, ctx: Context) -> str:
 
 @mcp_tool
 async def search_course(ctx: Context, course_id: int, query: str, limit: int = 10) -> str:
-    """Volltextsuche (Keyword) über Skript-Kapitel, Folien/Skripte, Aufgabenstellungen
-    und Quellen. Liefert je Treffer Ort + Snippet um die Trefferstelle.
+    """Full-text search (keyword) across script chapters, slides/scripts, task descriptions
+    and references. Returns location + snippet around the match for each hit.
 
-    Für Studenten nur freigeschaltete Inhalte; Musterlösungen werden NICHT durchsucht."""
+    For students only released content; sample solutions are NOT searched."""
     with Session(engine) as session:
         _user, _token, role = _auth(ctx, session, course_id, tool_name="search_course")
         if not (query or "").strip():
-            raise McpToolError("Leere Suchanfrage.")
+            raise McpToolError("Empty search query.")
         course = session.get(Course, course_id)
         if not course:
-            raise McpToolError(f"Kurs {course_id} nicht gefunden (siehe list_courses).")
+            raise McpToolError(f"Course {course_id} not found (see list_courses).")
         tutor = _is_tutor(role)
         lim = max(1, min(int(limit), 25))
 
@@ -893,18 +891,18 @@ async def search_course(ctx: Context, course_id: int, query: str, limit: int = 1
             "query": query,
             "total_hits": total,
             "hits": hits[:lim],
-            "hint": "Ggf. limit erhöhen oder Suchbegriff verfeinern." if total > lim else None,
+            "hint": "Increase limit or refine the search term if needed." if total > lim else None,
         })
 
 
 @mcp_tool
 async def read_script_section(course_id: int, ref: Union[int, str], ctx: Context) -> str:
-    """Komplettes Skript-Kapitel (Markdown). ref = Kapitel-ID oder exakter Titel."""
+    """Complete script chapter (Markdown). ref = chapter ID or exact title."""
     with Session(engine) as session:
         _user, _token, role = _auth(ctx, session, course_id, tool_name="read_script_section")
-        section = _resolve(session, ScriptSection, course_id, ref, "Skript-Kapitel")
+        section = _resolve(session, ScriptSection, course_id, ref, "Script chapter")
         if not _is_tutor(role) and not section.is_visible:
-            raise McpToolError("Kapitel nicht gefunden oder noch nicht freigeschaltet.")
+            raise McpToolError("Chapter not found or not yet released.")
         return _json({
             "id": section.id,
             "course_id": course_id,
@@ -915,14 +913,14 @@ async def read_script_section(course_id: int, ref: Union[int, str], ctx: Context
 
 @mcp_tool
 async def read_material(course_id: int, ref: Union[int, str], ctx: Context) -> str:
-    """Slide-Deck oder (Legacy-)Skript als Markdown. ref = ID oder exakter Titel.
+    """Slide deck or (legacy) script as Markdown. ref = ID or exact title.
 
-    Slides-Folien sind mit `---` getrennt."""
+    Slides are separated by `---`."""
     with Session(engine) as session:
         _user, _token, role = _auth(ctx, session, course_id, tool_name="read_material")
         material = _resolve(session, CourseMaterial, course_id, ref, "Material")
         if not _is_tutor(role) and not material.is_visible:
-            raise McpToolError("Material nicht gefunden oder noch nicht freigeschaltet.")
+            raise McpToolError("Material not found or not yet released.")
         return _json({
             "id": material.id,
             "course_id": course_id,
@@ -934,16 +932,16 @@ async def read_material(course_id: int, ref: Union[int, str], ctx: Context) -> s
 
 @mcp_tool
 async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
-    """Übungsaufgabe inkl. Aufgabenstellung. ref = Aufgaben-ID oder exakter Titel.
+    """Exercise task incl. task description. ref = task ID or exact title.
 
-    Für Studenten nur freigeschaltete Aufgaben OHNE Musterlösung und ohne
-    MC-Richtigkeitszeichen; für Tutor/Prof vollständig."""
+    For students only released tasks WITHOUT sample solution and without
+    MC correctness markers; complete for tutor/prof."""
     with Session(engine) as session:
         user, _token, role = _auth(ctx, session, course_id, tool_name="read_task")
-        task = _resolve(session, Task, course_id, ref, "Aufgabe")
+        task = _resolve(session, Task, course_id, ref, "Task")
         tutor = _is_tutor(role)
         if not tutor and not task.is_visible:
-            raise McpToolError("Aufgabe nicht gefunden oder noch nicht freigeschaltet.")
+            raise McpToolError("Task not found or not yet released.")
         out = {
             "id": task.id,
             "course_id": course_id,
@@ -956,15 +954,15 @@ async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
         if task.text_template:
             out["text_template"] = task.text_template
         if task.task_type.value == "upload":
-            # Template: alle sehen den Dateinamen (Studierende können die
-            # Datei in der Web-UI herunterladen); Musterlösung nur Tutor.
+            # Template: everyone sees the file name (students can download the
+            # file in the web UI); sample solution tutor only.
             if task.upload_template:
                 out["upload_template"] = task.upload_template
             if tutor and task.upload_solution_file:
                 out["upload_solution_file"] = task.upload_solution_file
             if tutor:
                 out["hint"] = (
-                    "Datei-Inhalt lesen: read_upload_task_file(course_id, task_id, kind)"
+                    "Read file content: read_upload_task_file(course_id, task_id, kind)"
                 )
         if task.task_type.value == "applet":
             out["applet_src"] = task.applet_src
@@ -985,17 +983,17 @@ async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
 
 @mcp_tool
 async def search_references(course_id: int, query: str, ctx: Context) -> str:
-    """Quellen-Bibliothek durchsuchen (Key, Titel, Autoren, Venue, Beschreibung).
+    """Search the reference library (key, title, authors, venue, description).
 
-    Liefert Zitat + Kurzbeschreibung je Treffer. Vollständige Liste:
+    Returns citation + short description per hit. Complete list:
     list_references."""
     with Session(engine) as session:
         _user, _token, _role = _auth(ctx, session, course_id, tool_name="search_references")
         if not (query or "").strip():
-            raise McpToolError("Leere Suchanfrage.")
+            raise McpToolError("Empty search query.")
         course = session.get(Course, course_id)
         if not course:
-            raise McpToolError(f"Kurs {course_id} nicht gefunden (siehe list_courses).")
+            raise McpToolError(f"Course {course_id} not found (see list_courses).")
         refs = session.exec(
             select(CourseReference).where(CourseReference.course_id == course_id)
         ).all()
@@ -1019,11 +1017,11 @@ async def search_references(course_id: int, query: str, ctx: Context) -> str:
             "course": course.name,
             "query": query,
             "hits": hits,
-            "hint": "Zitieren im Kurs-Markdown mit @cite:shannon1948 (key ohne Klammern)." if hits else None,
+            "hint": "Cite in course Markdown with @cite:shannon1948 (key without brackets)." if hits else None,
         })
 
 
-# ─── Quellen-Tools (Quellen-Bibliothek, Zitation per @cite:{key}) ──
+# ─── Reference tools (reference library, citation via @cite:{key}) ──
 
 _REF_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # = api/references.py
 
@@ -1060,13 +1058,13 @@ def _next_ref_order(session: Session, course_id: int) -> int:
 
 
 def _resolve_reference(session: Session, course_id: int, ref: Union[int, str]) -> CourseReference:
-    """ref = ID (int) oder exakter Quellen-Key (case-insensitive)."""
+    """ref = ID (int) or exact reference key (case-insensitive)."""
     if isinstance(ref, int) or (isinstance(ref, str) and ref.isdigit()):
         r = session.get(CourseReference, int(ref))
         if not r or r.course_id != course_id:
             raise McpToolError(
-                f"Quelle mit ID {ref} nicht in diesem Kurs gefunden "
-                "(Liste: list_references)."
+                f"Reference with ID {ref} not found in this course "
+                "(list: list_references)."
             )
         return r
     rows = session.exec(
@@ -1078,10 +1076,10 @@ def _resolve_reference(session: Session, course_id: int, ref: Union[int, str]) -
         return rows[0]
     if not rows:
         raise McpToolError(
-            f"Quelle mit Key '{ref}' nicht gefunden (Liste: list_references)."
+            f"Reference with key '{ref}' not found (list: list_references)."
         )
     names = "; ".join(f"{r.key} (ID {r.id})" for r in rows)
-    raise McpToolError(f"Key '{ref}' ist mehrdeutig: {names}. Bitte per ID aufrufen.")
+    raise McpToolError(f"Key '{ref}' is ambiguous: {names}. Please call by ID.")
 
 
 def _set_ref_fields(
@@ -1100,8 +1098,8 @@ def _set_ref_fields(
     note: Optional[str] = None,
     description: Optional[str] = None,
 ) -> None:
-    """Setzt die angegebenen Quellen-Felder (None = unberührt, '' = leeren);
-    Trimming/Längen analog api/references.py."""
+    """Sets the given reference fields (None = untouched, '' = clear);
+    trimming/lengths as in api/references.py."""
     if key is not None:
         ref.key = key.strip()
     if entry_type is not None:
@@ -1133,26 +1131,26 @@ def _set_ref_fields(
 
 @mcp_tool
 async def list_references(course_id: int, ctx: Context) -> str:
-    """Alle Quellen (Quellen-Bibliothek) des Kurses in Zitations-Reihenfolge.
+    """All references (reference library) of the course in citation order.
 
-    key = BibTeX-Schlüssel — Zitieren im Kurs-Markdown mit @cite:shannon1948
-    (key ohne Klammern; Varianten @citet:/@citep: — Details: markdown_manual). description =
-    Inhalt/Kernpunkte der Quelle (wichtig für korrekte Zitation). Anlegen:
-    create_reference / import_bibtex; durchsuchen: search_references."""
+    key = BibTeX key — cite in course Markdown with @cite:shannon1948
+    (key without brackets; variants @citet:/@citep: — details: markdown_manual). description =
+    content/key points of the reference (important for correct citation). Create:
+    create_reference / import_bibtex; search: search_references."""
     with Session(engine) as session:
         _user, _token, role = _auth(ctx, session, course_id, tool_name="list_references")
         course = session.get(Course, course_id)
         if not course:
-            raise McpToolError(f"Kurs {course_id} nicht gefunden (siehe list_courses).")
+            raise McpToolError(f"Course {course_id} not found (see list_courses).")
         refs = session.exec(
             select(CourseReference).where(CourseReference.course_id == course_id)
         ).all()
         refs.sort(key=lambda r: (r.display_order, r.id))
         hint = None
         if refs:
-            hint = "Zitieren im Kurs-Markdown mit @cite:shannon1948 (key ohne Klammern)."
+            hint = "Cite in course Markdown with @cite:shannon1948 (key without brackets)."
             if _is_tutor(role):
-                hint += " Anlegen: create_reference / import_bibtex; ändern: edit_reference."
+                hint += " Create: create_reference / import_bibtex; change: edit_reference."
         return _json({
             "course": course.name,
             "references": [_ref_dict(r) for r in refs],
@@ -1178,28 +1176,28 @@ async def create_reference(
     description: Optional[str] = None,
     version_label: Optional[str] = None,
 ) -> str:
-    """Legt eine neue Quelle in der Kurs-Quellen-Bibliothek an (Write).
+    """Creates a new reference in the course reference library (write).
 
-    key = BibTeX-Schlüssel (Pflicht; nur Buchstaben, Ziffern, '_' und '-',
-    z. B. 'smith2021deep'), einzig pro Kurs — danach mit @cite:smith2021deep
-    (key ohne Klammern) in Skript/Folien/Aufgaben zitierbar. Mehrere Quellen auf einmal:
-    import_bibtex (rohes BibTeX). authors: Liste von Namen ODER String mit
-    ' and ' als Trenner (BibTeX-Konvention, z. B. 'Smith, J. and Doe, A.').
-    entry_type: article/book/inproceedings/… (Default 'misc').
-    venue: Zeitschrift / Konferenz / Verlag. detail: Band(Heft), Seiten,
-    Edition. description (empfohlen): 1–2 Sätze zum Inhalt der Quelle —
-    Skript/Aufgaben nutzen sie, um die Quelle korrekt zu zitieren.
-    Die neue Quelle erhält die nächste Zitations-Nummer. version_label:
-    optionales kurzes Label für die Initial-Version (Default „Erstellt")."""
+    key = BibTeX key (required; only letters, digits, '_' and '-',
+    e.g. 'smith2021deep'), unique per course — afterwards citable with @cite:smith2021deep
+    (key without brackets) in script/slides/tasks. Several references at once:
+    import_bibtex (raw BibTeX). authors: list of names OR string with
+    ' and ' as separator (BibTeX convention, e.g. 'Smith, J. and Doe, A.').
+    entry_type: article/book/inproceedings/… (default 'misc').
+    venue: journal / conference / publisher. detail: volume(issue), pages,
+    edition. description (recommended): 1–2 sentences on the content of the reference —
+    script/tasks use it to cite the reference correctly.
+    The new reference gets the next citation number. version_label:
+    optional short label for the initial version (default "Created")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_reference")
         k = (key or "").strip()
         if not _REF_KEY_RE.fullmatch(k):
             raise McpToolError(
-                "Ungültiger Quellen-Key (erlaubt: Buchstaben, Ziffern, '_' und '-')."
+                "Invalid reference key (allowed: letters, digits, '_' and '-')."
             )
         if not (title or "").strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         clash = session.exec(
             select(CourseReference)
             .where(CourseReference.course_id == course_id)
@@ -1207,8 +1205,8 @@ async def create_reference(
         ).first()
         if clash:
             raise McpToolError(
-                f"Der Key '{k}' existiert bereits in diesem Kurs "
-                "(Liste: list_references — ändern: edit_reference)."
+                f"The key '{k}' already exists in this course "
+                "(list: list_references — change: edit_reference)."
             )
         ref = CourseReference(
             course_id=course_id,
@@ -1224,8 +1222,8 @@ async def create_reference(
         version_service.mark_created(session, user, "reference", int(ref.id), name=version_label)
         return _json(_ref_dict(ref) | {
             "note": (
-                f"Quelle angelegt (Zitations-Nummer {ref.display_order + 1}). "
-                f"Zitieren mit @cite:{ref.key}."
+                f"Reference created (citation number {ref.display_order + 1}). "
+                f"Cite with @cite:{ref.key}."
             ),
         })
 
@@ -1249,20 +1247,20 @@ async def edit_reference(
     description: Optional[str] = None,
     version_label: Optional[str] = None,
 ) -> str:
-    """Bearbeitet eine bestehende Quelle (Write). ref = Quellen-Key
-    (z. B. 'smith2021deep') oder ID (Liste: list_references).
+    """Edits an existing reference (write). ref = reference key
+    (e.g. 'smith2021deep') or ID (list: list_references).
 
-    Alle Parameter optional — nur angegebene Felder werden geändert
-    ('' = Feld leeren). ACHTUNG: key ist der Zitier-Schlüssel — ein
-    Schlüssel-Wechsel bricht @cite:-Referenzen in Skript/Folien,
-    bis der Inhalt angepasst ist. description = Inhalt/Kernpunkte der
-    Quelle (wichtig, dass Skript/Aufgaben sie korrekt zitieren).
+    All parameters optional — only the given fields are changed
+    ('' = clear field). CAUTION: key is the citation key — changing the
+    key breaks @cite: references in script/slides
+    until the content is adjusted. description = content/key points of the
+    reference (important so that script/tasks cite it correctly).
 
-    Nach dem Edit wird automatisch die Version „MCP Edit“ (neuer Zustand)
-    angelegt — der Zustand vorher ist die Version davor
-    (Rückgängig: list_versions + restore_version). version_label: optionales
-    kurzes Label für die angelegte Version (z. B. "DOI korrigiert");
-    Default „MCP Edit“."""
+    After the edit, the version "MCP Edit" (new state) is created
+    automatically — the previous state is the version before it
+    (undo: list_versions + restore_version). version_label: optional
+    short label for the created version (e.g. "DOI fixed");
+    default "MCP Edit"."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="edit_reference")
         existing = _resolve_reference(session, course_id, ref)
@@ -1271,14 +1269,14 @@ async def edit_reference(
                       doi=doi, url=url, note=note, description=description)
         if all(v is None for v in params.values()):
             raise McpToolError(
-                "Nichts zu ändern: mindestens ein Feld angeben (key, title, authors, "
+                "Nothing to change: specify at least one field (key, title, authors, "
                 "entry_type, year, venue, detail, address, doi, url, note, description)."
             )
         if key is not None:
             k = key.strip()
             if not _REF_KEY_RE.fullmatch(k):
                 raise McpToolError(
-                    "Ungültiger Quellen-Key (erlaubt: Buchstaben, Ziffern, '_' und '-')."
+                    "Invalid reference key (allowed: letters, digits, '_' and '-')."
                 )
             if k.lower() != existing.key.lower():
                 clash = session.exec(
@@ -1287,9 +1285,9 @@ async def edit_reference(
                     .where(func.lower(CourseReference.key) == k.lower())
                 ).first()
                 if clash and clash.id != existing.id:
-                    raise McpToolError(f"Der Key '{k}' existiert bereits in diesem Kurs.")
+                    raise McpToolError(f"The key '{k}' already exists in this course.")
         if title is not None and not title.strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         changed = [f for f, v in params.items() if v is not None]
         _set_ref_fields(existing, **params)
         session.add(existing)
@@ -1305,21 +1303,21 @@ async def edit_reference(
 @mcp_tool
 async def import_bibtex(course_id: int, bibtex: str, ctx: Context,
                         version_label: Optional[str] = None) -> str:
-    """Importiert mehrere Quellen auf einmal aus rohem BibTeX (Write).
+    """Imports several references at once from raw BibTeX (write).
 
-    bibtex = BibTeX-Text mit einem oder mehreren @-Entries (z. B.
+    bibtex = BibTeX text with one or more @ entries (e.g.
     '@article{smith2021deep, author = {Smith, J.}, title = {…}, …}').
-    Vorhandene Keys werden übersprungen (NICHT überschrieben). description
-    (Inhalt/Kernpunkte) bleibt leer — bei Bedarf danach per edit_reference
-    ergänzen. Einzelne Quelle: create_reference. version_label: optionales
-    kurzes Label für die Initial-Version aller neu angelegten Quellen
-    (Default „Erstellt")."""
+    Existing keys are skipped (NOT overwritten). description
+    (content/key points) stays empty — add it afterwards via edit_reference
+    if needed. Single reference: create_reference. version_label: optional
+    short label for the initial version of all newly created references
+    (default "Created")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="import_bibtex")
         entries = bib.parse_bibtex(bibtex or "")
         if not entries:
             raise McpToolError(
-                "Keine BibTeX-Entries erkannt (erwartet: @article{key, …} o. ä.)."
+                "No BibTeX entries recognized (expected: @article{key, …} or similar)."
             )
         existing_keys = {
             (r.key or "").lower()
@@ -1333,7 +1331,7 @@ async def import_bibtex(course_id: int, bibtex: str, ctx: Context,
             k = e["key"]
             if not _REF_KEY_RE.fullmatch(k):
                 errors.append(
-                    f"'{k}': ungültiger Key (erlaubt: Buchstaben, Ziffern, '_' und '-')"
+                    f"'{k}': invalid key (allowed: letters, digits, '_' and '-')"
                 )
                 continue
             if k.lower() in existing_keys:
@@ -1359,9 +1357,9 @@ async def import_bibtex(course_id: int, bibtex: str, ctx: Context,
             "skipped": skipped,
             "errors": errors,
             "note": (
-                "Neue Quellen sind per @cite: zitierbar (key ohne Klammern, z. B. "
-                "@cite:smith2021deep); description (Inhalt) fehlt — bei Bedarf per "
-                "edit_reference ergänzen."
+                "New references are citable via @cite: (key without brackets, e.g. "
+                "@cite:smith2021deep); description (content) is missing — add it via "
+                "edit_reference if needed."
             ),
         })
 
@@ -1375,25 +1373,25 @@ async def list_media(
     offset: int = 0,
     limit: int = 50,
 ) -> str:
-    """Alle Medien (Bilder + Videos + Applets) des Kurses — mit FERTIGER
-    Markdown-Referenz zum Einbinden in Skript/Folien:
+    """All media (images + videos + applets) of the course — with a READY-MADE
+    Markdown reference for embedding in script/slides:
 
-        ![<Titel>](<url>)   (Applets zusätzlich: {height=X} / {zoom=X})
+        ![<title>](<url>)   (applets additionally: {height=X} / {zoom=X})
 
-    kind (optional): "image" (nur Bilder) | "applet" (nur Applets);
-    weggelassen = alles. query (optional): Teilstring-Suche in Titel,
-    Beschreibung und Dateiname (case-insensitive). offset/limit: Blättern
-    (max. 200 pro Aufruf; "total" = Anzahl Treffer). description =
-    Kurzbeschreibung, was das Medium zeigt. Bild-Inhalt ansehen: read_image
-    (nimmt auch die URL aus dem Skript). Neues Bild: create_image.
-    Syntax/Einbettungsregeln: markdown_manual("script"|"slides")."""
+    kind (optional): "image" (images only) | "applet" (applets only);
+    omitted = everything. query (optional): substring search in title,
+    description and file name (case-insensitive). offset/limit: paging
+    (max. 200 per call; "total" = number of hits). description =
+    short description of what the medium shows. View image content: read_image
+    (also accepts the URL from the script). New image: create_image.
+    Syntax/embedding rules: markdown_manual("script"|"slides")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, tool_name="list_media")
         course = session.get(Course, course_id)
         if not course:
-            raise McpToolError(f"Kurs {course_id} nicht gefunden (siehe list_courses).")
+            raise McpToolError(f"Course {course_id} not found (see list_courses).")
         if kind not in (None, "image", "applet"):
-            raise McpToolError("kind muss 'image', 'applet' oder weggelassen sein.")
+            raise McpToolError("kind must be 'image', 'applet' or omitted.")
         rows = session.exec(
             select(CourseMedia).where(CourseMedia.course_id == course_id)
         ).all()
@@ -1405,7 +1403,7 @@ async def list_media(
                 if _ref_match(m.title, q) or _ref_match(m.llm_description, q)
                 or _ref_match(m.file_path, q)
             ]
-        # Bilder zuerst, dann Applets, jeweils in Anlegereihenfolge.
+        # Images first, then applets, each in creation order.
         rows.sort(key=lambda m: (m.media_type != "image", m.created_at))
         lim = max(1, min(int(limit), 200))
         off = max(0, int(offset))
@@ -1426,12 +1424,12 @@ async def list_media(
             "total": len(rows),
             "offset": off,
             "more": (
-                f"Weitere Treffer: offset={off + lim}" if off + lim < len(rows) else None
+                f"More hits: offset={off + lim}" if off + lim < len(rows) else None
             ),
             "hint": (
-                "Zum Einbinden den 'reference'-Wert in den Inhalt kopieren "
-                "(Größe/Zoom: {height=X} / {zoom=X} danach). Bild ansehen: "
-                "read_image. Einbettungsregeln: markdown_manual. "
+                "To embed, copy the 'reference' value into the content "
+                "(size/zoom: {height=X} / {zoom=X} after it). View image: "
+                "read_image. Embedding rules: markdown_manual. "
                 if entries else ""
             ) + _MEDIA_SOURCES_HINT + (
                 _GALLERY_HINT if gallery_service.can_use_gallery(session, user) else ""
@@ -1440,23 +1438,23 @@ async def list_media(
 
 
 _MEDIA_SOURCES_HINT = (
-    "Nichts Passendes? Neue Medien: create_image (Bild/Video/SVG per Data-URL "
-    "oder öffentlicher URL, z. B. Wikimedia Commons) oder create_applet "
-    "(interaktives HTML-/SVG-Applet selbst bauen)."
+    "Nothing suitable? New media: create_image (image/video/SVG via data URL "
+    "or public URL, e.g. Wikimedia Commons) or create_applet "
+    "(build an interactive HTML/SVG applet yourself)."
 )
 _GALLERY_HINT = (
-    " Vorher lohnt sich search_gallery: von Lehrenden geteilte Applets/Bilder/"
-    "Videos, übernehmen mit import_gallery_item."
+    " Before that, search_gallery is worth a look: applets/images/videos "
+    "shared by teachers, copy them with import_gallery_item."
 )
 
 
-# ─── Content Gallery (nur Staff/Admin) ──────────────────────
+# ─── Content Gallery (staff/admin only) ─────────────────────
 
 def _gallery_user(ctx: Context, session: Session, tool_name: str,
                   course_id: Optional[int] = None, write: bool = False) -> User:
     user, _token, _role = _auth(ctx, session, course_id, write=write, tool_name=tool_name)
     if not gallery_service.can_use_gallery(session, user):
-        raise McpToolError("Die Content Gallery ist nur für Lehrende (Staff/Admin) verfügbar.")
+        raise McpToolError("The Content Gallery is only available to teachers (staff/admin).")
     return user
 
 
@@ -1464,7 +1462,7 @@ def _gallery_item(session: Session, item_id: int):
     try:
         return gallery_service.get_active(session, int(item_id))
     except HTTPException:
-        raise McpToolError(f"Gallery-Eintrag {item_id} nicht gefunden (siehe search_gallery).")
+        raise McpToolError(f"Gallery item {item_id} not found (see search_gallery).")
 
 
 @mcp_tool
@@ -1476,22 +1474,22 @@ async def search_gallery(
     offset: int = 0,
     limit: int = 20,
 ) -> str:
-    """Durchsucht die Content Gallery: von Lehrenden kursübergreifend geteilte
-    Applets, Bilder und Videos (CC0) — nur für Staff/Admin.
+    """Searches the Content Gallery: applets, images and videos (CC0) shared
+    by teachers across courses — staff/admin only.
 
-    query: Stichworte; JEDES Wort muss in Titel, Beschreibung, Herkunftskurs
-    oder Name der teilenden Person vorkommen (Teilstring, UND-verknüpft) —
-    also wenige, kurze Stichworte nutzen und ggf. Varianten/Synonyme
-    (auch Englisch) probieren; leer = alles. kind: "applet" | "image" |
-    "video" | weggelassen. sort: "popular" (👍) | "imports" (am häufigsten
-    übernommen) | "newest" | "updated". offset/limit: Blättern (max. 50).
+    query: keywords; EVERY word must occur in title, description, source course
+    or name of the sharing person (substring, AND-combined) —
+    so use few, short keywords and try variants/synonyms if needed
+    (also in German); empty = everything. kind: "applet" | "image" |
+    "video" | omitted. sort: "popular" (👍) | "imports" (most often
+    copied) | "newest" | "updated". offset/limit: paging (max. 50).
 
-    Ansehen: read_gallery_item. In einen Kurs übernehmen: import_gallery_item
-    (Gallery-URLs NICHT direkt im Kurs einbinden — erst übernehmen)."""
+    View: read_gallery_item. Copy into a course: import_gallery_item
+    (do NOT embed gallery URLs directly in the course — copy first)."""
     with Session(engine) as session:
         user = _gallery_user(ctx, session, "search_gallery")
         if kind not in (None, *gallery_service.MEDIA_TYPES):
-            raise McpToolError("kind muss 'applet', 'image', 'video' oder weggelassen sein.")
+            raise McpToolError("kind must be 'applet', 'image', 'video' or omitted.")
         off = max(0, int(offset))
         lim = max(1, min(int(limit), 50))
         res = gallery_service.list_items(session, user, query, kind, sort, off, lim)
@@ -1512,21 +1510,21 @@ async def search_gallery(
             "items": items,
             "total": res["total"],
             "offset": off,
-            "more": f"Weitere Treffer: offset={off + lim}" if res["has_more"] else None,
+            "more": f"More hits: offset={off + lim}" if res["has_more"] else None,
             "hint": (
-                "Ansehen: read_gallery_item(item_id); übernehmen: "
+                "View: read_gallery_item(item_id); copy: "
                 "import_gallery_item(course_id, item_id)."
                 if items else
-                "Keine Treffer — andere/kürzere Stichworte probieren. " + _MEDIA_SOURCES_HINT
+                "No hits — try other/shorter keywords. " + _MEDIA_SOURCES_HINT
             ),
         })
 
 
 @mcp_tool
 async def read_gallery_item(item_id: int, ctx: Context) -> list[TextContent | Image]:
-    """Zeigt ein Gallery-Medium (item_id aus search_gallery), um vor dem
-    Übernehmen zu prüfen, ob es passt: Applets → HTML-/SVG-Quelle,
-    Bilder → das Bild selbst, Videos → nur Metadaten. Nur Staff/Admin."""
+    """Shows a gallery medium (item_id from search_gallery) to check before
+    copying whether it fits: applets → HTML/SVG source,
+    images → the image itself, videos → metadata only. Staff/admin only."""
     with Session(engine) as session:
         user = _gallery_user(ctx, session, "read_gallery_item")
         item = _gallery_item(session, item_id)
@@ -1542,11 +1540,11 @@ async def read_gallery_item(item_id: int, ctx: Context) -> list[TextContent | Im
             "imported_in_courses": meta["import_count"],
             "version": item.version,
             "size_kb": round(item.file_size / 1024, 1),
-            "hint": "In einen Kurs übernehmen: import_gallery_item(course_id, item_id).",
+            "hint": "Copy into a course: import_gallery_item(course_id, item_id).",
         }
         path = gallery_service.gallery_path(item)
         if not path.is_file():
-            raise McpToolError("Gallery-Datei fehlt (Eintrag defekt).")
+            raise McpToolError("Gallery file is missing (item broken).")
         if item.media_type == "applet":
             info["format"] = media_service.applet_format_of(item.file_path)
             info["source"] = path.read_text(encoding="utf-8")
@@ -1558,11 +1556,11 @@ async def read_gallery_item(item_id: int, ctx: Context) -> list[TextContent | Im
 
 @mcp_tool
 async def import_gallery_item(course_id: int, item_id: int, ctx: Context) -> str:
-    """Übernimmt ein Gallery-Medium (item_id aus search_gallery) als Kopie in
-    die Medienbibliothek des Kurses (Tutor/Prof mit Schreibzugriff; nur
-    Staff/Admin). Liegt dort schon eine identische Datei, wird sie
-    wiederverwendet (created=false). Liefert die fertige Markdown-Referenz
-    zum Einbinden in Skript/Folien (z. B. per edit_content)."""
+    """Copies a gallery medium (item_id from search_gallery) into the
+    course's media library (tutor/prof with write access; staff/admin
+    only). If an identical file already exists there, it is
+    reused (created=false). Returns the ready-made Markdown reference
+    for embedding in script/slides (e.g. via edit_content)."""
     with Session(engine) as session:
         user = _gallery_user(ctx, session, "import_gallery_item", course_id=course_id, write=True)
         item = _gallery_item(session, item_id)
@@ -1577,16 +1575,16 @@ async def import_gallery_item(course_id: int, item_id: int, ctx: Context) -> str
             "created": created,
             "reference": f"![{media.title}]({media_service.media_url(media)})",
             "hint": (
-                "Zum Einbinden den 'reference'-Wert in Skript/Folien kopieren "
-                "(edit_content; Größe/Zoom: {height=X} / {zoom=X}). "
-                "Anpassen: edit_applet (die Kopie gehört jetzt zum Kurs)."
+                "To embed, copy the 'reference' value into script/slides "
+                "(edit_content; size/zoom: {height=X} / {zoom=X}). "
+                "Adapt: edit_applet (the copy now belongs to the course)."
             ),
         })
 
 
-# ─── Bild-Tools ─────────────────────────────────────────────
+# ─── Image tools ────────────────────────────────────────────
 
-MAX_IMAGE_READ_BYTES = 2 * 1024 * 1024  # Cap für read_image (Base64-Block)
+MAX_IMAGE_READ_BYTES = 2 * 1024 * 1024  # cap for read_image (base64 block)
 
 _DATA_URL_RE = re.compile(r"^data:[\w/+.-]+;base64,([A-Za-z0-9+/=]+)\Z")
 _IMAGE_MAGIC: list[tuple[bytes, str, str]] = [
@@ -1598,52 +1596,52 @@ _IMAGE_MAGIC: list[tuple[bytes, str, str]] = [
 
 
 def _detect_image(data: bytes) -> tuple[str, str]:
-    """Erkennt das Bildformat per Magic-Bytes → (extension, format).
+    """Detects the image format via magic bytes → (extension, format).
 
-    Die Extension allein wird NICHT vertraut (Upload/URL dürfen die
-    wahre Datei-Typus tarnen)."""
+    The extension alone is NOT trusted (upload/URL may disguise the
+    true file type)."""
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return ".webp", "webp"
     for magic, ext, fmt in _IMAGE_MAGIC:
         if data.startswith(magic):
             return ext, fmt
-    raise McpToolError("Ungültiges Bildformat. Erlaubt: PNG, JPEG, WebP, GIF.")
+    raise McpToolError("Invalid image format. Allowed: PNG, JPEG, WebP, GIF.")
 
 
 def _decode_data_url(source: str) -> bytes:
-    """'data:<mime>;base64, …' → Bytes."""
+    """'data:<mime>;base64, …' → bytes."""
     m = _DATA_URL_RE.match(source.strip())
     if not m:
-        raise McpToolError("source muss eine Data-URL (data:image/png;base64,…) sein.")
+        raise McpToolError("source must be a data URL (data:image/png;base64,…).")
     try:
         return base64.b64decode(m.group(1))
     except ValueError:
-        raise McpToolError("Ungültiges Base64 in der Data-URL.")
+        raise McpToolError("Invalid base64 in the data URL.")
 
 
-# Wikimedia-Datei-URLs (Pfad /wikipedia/<lang>/… oder /wikimedia/<projekt>/…):
-# LLMs raten die Hash-Pfade und Thumbnail-Breiten häufig falsch (→ 404/400),
-# daher wird die Datei NACH NAME über die MediaWiki-API aufgelöst (kanonische
-# URL; große Bilder kommen als Thumbnail mit erlaubter Breite zurück, SVGs
-# als ORIGINALE Vektor-Quelle — die thumburl wäre eine rasterisierte PNG).
+# Wikimedia file URLs (path /wikipedia/<lang>/… or /wikimedia/<project>/…):
+# LLMs often guess the hash paths and thumbnail widths wrong (→ 404/400),
+# so the file is resolved BY NAME via the MediaWiki API (canonical
+# URL; large images come back as a thumbnail with an allowed width, SVGs
+# as the ORIGINAL vector source — the thumburl would be a rasterized PNG).
 _WIKIMEDIA_PROJECTS = {
     "commons", "meta", "species", "wikibooks", "wikinews",
     "wikiquote", "wikisource", "wikiversity", "wikidata",
 }
 _WM_DOWNLOAD_HOSTS = ("upload.wikimedia.org", "thumb.wikimedia.org")
 
-# User-Agent für Bild-Downloads: viele Hosts (z. B. Wikimedia) blockieren
-# Standard-Client-User-Agents (python-httpx/…) mit 403.
+# User-Agent for image downloads: many hosts (e.g. Wikimedia) block
+# standard client user agents (python-httpx/…) with 403.
 _UA_IMAGE_DOWNLOAD = (
     f"AICampus/1.0 (+https://{PUBLIC_DOMAIN})" if PUBLIC_DOMAIN else "AICampus/1.0"
 )
 
 
 def _wikimedia_file_ref(url: httpx.URL) -> Optional[tuple[str, str]]:
-    """(api_host, dateiname) für Wikimedia-Datei-URLs, sonst None.
+    """(api_host, filename) for Wikimedia file URLs, otherwise None.
 
-    Pfade: /wikipedia/<lang>/[thumb/]<x>/<y>/<name>[/Wpx-…] oder
-           /wikimedia/<projekt>/… (commons, meta, …)."""
+    Paths: /wikipedia/<lang>/[thumb/]<x>/<y>/<name>[/Wpx-…] or
+           /wikimedia/<project>/… (commons, meta, …)."""
     if url.host not in _WM_DOWNLOAD_HOSTS:
         return None
     parts = [p for p in url.path.split("/") if p]
@@ -1656,8 +1654,8 @@ def _wikimedia_file_ref(url: httpx.URL) -> Optional[tuple[str, str]]:
         api_host = f"{wiki}.wikipedia.org"
     else:
         return None
-    # Original-Dateiname: bei Thumbnails das Segment VOR „<Wpx-…“,
-    # sonst das letzte Pfad-Segment.
+    # Original file name: for thumbnails the segment BEFORE "<Wpx-…",
+    # otherwise the last path segment.
     if parts[2] == "thumb" and len(parts) >= 7:
         name = parts[5]
     else:
@@ -1666,7 +1664,7 @@ def _wikimedia_file_ref(url: httpx.URL) -> Optional[tuple[str, str]]:
 
 
 async def _resolve_wikimedia_url(client: httpx.AsyncClient, api_host: str, filename: str) -> httpx.URL:
-    """Kanonische (Thumbnail-)URL einer Datei per MediaWiki-API auflösen."""
+    """Resolve the canonical (thumbnail) URL of a file via the MediaWiki API."""
     resp = await client.get(
         f"https://{api_host}/w/api.php",
         params={
@@ -1679,16 +1677,16 @@ async def _resolve_wikimedia_url(client: httpx.AsyncClient, api_host: str, filen
         },
     )
     if resp.status_code != 200:
-        raise McpToolError(f"MediaWiki-API ({api_host}) Fehler (HTTP {resp.status_code}).")
+        raise McpToolError(f"MediaWiki API ({api_host}) error (HTTP {resp.status_code}).")
     try:
         data = resp.json()
     except ValueError:
-        raise McpToolError(f"MediaWiki-API ({api_host}): ungültige Antwort.")
+        raise McpToolError(f"MediaWiki API ({api_host}): invalid response.")
     pages = data.get("query", {}).get("pages") or {}
     page = next(iter(pages.values()), {})
     info = (page.get("imageinfo") or [{}])[0]
-    # SVG: Original-Vektor-Quelle (die thumburl wäre eine rasterisierte PNG);
-    # Videos: Original-Datei (die thumburl wäre nur ein JPEG-Frame).
+    # SVG: original vector source (the thumburl would be a rasterized PNG);
+    # videos: original file (the thumburl would only be a JPEG frame).
     wm_mime = info.get("mime") or ""
     if wm_mime == "image/svg+xml" or wm_mime.startswith("video/"):
         target = info.get("url")
@@ -1696,47 +1694,47 @@ async def _resolve_wikimedia_url(client: httpx.AsyncClient, api_host: str, filen
         target = info.get("thumburl") or info.get("url")
     if not target:
         raise McpToolError(
-            f"Datei 'File:{filename}' existiert nicht auf {api_host} — Dateiname prüfen."
+            f"File 'File:{filename}' does not exist on {api_host} — check the file name."
         )
     parsed = httpx.URL(target)
     if parsed.host not in _WM_DOWNLOAD_HOSTS:
-        raise McpToolError("Unerwartete URL von der MediaWiki-API (abgelehnt).")
+        raise McpToolError("Unexpected URL from the MediaWiki API (rejected).")
     return parsed
 
 
 async def _download_image_bytes(client: httpx.AsyncClient, url: httpx.URL, max_bytes: int) -> bytes:
-    """Stream-Download mit Größen-Limit (keine Redirects)."""
+    """Streaming download with size limit (no redirects)."""
     chunks: list[bytes] = []
     total = 0
     async with client.stream("GET", url) as resp:
         if resp.status_code >= 300:
-            extra = " (Redirects werden nicht gefolgt)" if resp.status_code < 400 else ""
-            raise McpToolError(f"Download fehlgeschlagen (HTTP {resp.status_code}){extra}.")
+            extra = " (redirects are not followed)" if resp.status_code < 400 else ""
+            raise McpToolError(f"Download failed (HTTP {resp.status_code}){extra}.")
         async for chunk in resp.aiter_bytes(64 * 1024):
             total += len(chunk)
             if total > max_bytes:
-                raise McpToolError(f"Datei zu groß (max. {max_bytes // (1024 * 1024)} MB).")
+                raise McpToolError(f"File too large (max. {max_bytes // (1024 * 1024)} MB).")
             chunks.append(chunk)
     return b"".join(chunks)
 
 
 async def _fetch_file_bytes(url_str: str, max_bytes: int, timeout: float = 20.0) -> bytes:
-    """Lädt eine Datei von einer öffentlichen http(s)-URL.
+    """Downloads a file from a public http(s) URL.
 
-    Sicherheit: keine Redirects, keine lokalen/internen Ziel-Adressen
-    (SSRF-Schutz via DNS-Auflösung vor dem Download)."""
+    Security: no redirects, no local/internal target addresses
+    (SSRF protection via DNS resolution before the download)."""
     url = httpx.URL(url_str.strip())
     if url.scheme not in ("http", "https") or not url.host:
-        raise McpToolError("Die URL muss http(s) sein.")
+        raise McpToolError("The URL must be http(s).")
     try:
         infos = socket.getaddrinfo(url.host, None)
     except (socket.gaierror, OSError):
-        raise McpToolError(f"Hostname '{url.host}' konnte nicht aufgelöst werden.")
+        raise McpToolError(f"Hostname '{url.host}' could not be resolved.")
     for _fam, _ty, _pr, _cn, sockaddr in infos:
         ip = ipaddress.ip_address(sockaddr[0].split("%", 1)[0])
         if (ip.is_private or ip.is_loopback or ip.is_link_local
                 or ip.is_multicast or ip.is_reserved or ip.is_unspecified):
-            raise McpToolError("Der Download von lokalen/internen Adressen ist nicht erlaubt.")
+            raise McpToolError("Downloading from local/internal addresses is not allowed.")
     try:
         async with httpx.AsyncClient(
             follow_redirects=False,
@@ -1747,31 +1745,31 @@ async def _fetch_file_bytes(url_str: str, max_bytes: int, timeout: float = 20.0)
     except McpToolError:
         raise
     except (httpx.HTTPError, OSError):
-        raise McpToolError("Download fehlgeschlagen (Netzwerk-Fehler).")
+        raise McpToolError("Download failed (network error).")
 
 
 async def _fetch_image_bytes(url_str: str, max_bytes: int = media_service.MAX_UPLOAD_BYTES,
                              timeout: float = 20.0) -> bytes:
-    """Lädt eine Datei (Bild/Video) von einer öffentlichen http(s)-URL.
+    """Downloads a file (image/video) from a public http(s) URL.
 
-    Sicherheit: keine Redirects, keine lokalen/internen Ziel-Adressen
-    (SSRF-Schutz via DNS-Auflösung vor dem Download).
-    User-Agent: viele Hosts (z. B. Wikimedia) blockieren Standard-Client-User-Agents
-    (python-httpx/…) mit 403 — daher eigener, beschreibender UA.
-    Wikimedia-URLs werden per MediaWiki-API nach Dateiname aufgelöst
-    (s. _wikimedia_file_ref)."""
+    Security: no redirects, no local/internal target addresses
+    (SSRF protection via DNS resolution before the download).
+    User-Agent: many hosts (e.g. Wikimedia) block standard client user agents
+    (python-httpx/…) with 403 — hence our own descriptive UA.
+    Wikimedia URLs are resolved by file name via the MediaWiki API
+    (see _wikimedia_file_ref)."""
     url = httpx.URL(url_str.strip())
     if url.scheme not in ("http", "https") or not url.host:
-        raise McpToolError("source muss eine http(s)-URL sein.")
+        raise McpToolError("source must be an http(s) URL.")
     try:
         infos = socket.getaddrinfo(url.host, None)
     except (socket.gaierror, OSError):
-        raise McpToolError(f"Hostname '{url.host}' konnte nicht aufgelöst werden.")
+        raise McpToolError(f"Hostname '{url.host}' could not be resolved.")
     for _fam, _ty, _pr, _cn, sockaddr in infos:
         ip = ipaddress.ip_address(sockaddr[0].split("%", 1)[0])
         if (ip.is_private or ip.is_loopback or ip.is_link_local
                 or ip.is_multicast or ip.is_reserved or ip.is_unspecified):
-            raise McpToolError("Der Download von lokalen/internen Adressen ist nicht erlaubt.")
+            raise McpToolError("Downloading from local/internal addresses is not allowed.")
     try:
         async with httpx.AsyncClient(
             follow_redirects=False,
@@ -1785,37 +1783,37 @@ async def _fetch_image_bytes(url_str: str, max_bytes: int = media_service.MAX_UP
     except McpToolError:
         raise
     except (httpx.HTTPError, OSError):
-        raise McpToolError("Download fehlgeschlagen (Netzwerk-Fehler).")
+        raise McpToolError("Download failed (network error).")
 
 
 @mcp_tool
 async def read_image(course_id: int, ref: Union[int, str], ctx: Context) -> list[TextContent | Image]:
-    """Zeigt ein Bild-Medium des Kurses (das BILD selbst + Metadaten).
+    """Shows an image medium of the course (the IMAGE itself + metadata).
 
-    ref = Medium-ID (aus list_media), exakter Titel oder die Medien-URL aus
-    dem Skript/den Folien (/media/<course_id>/<datei>). Unbekannte ID?
-    → list_media(course_id, kind="image", query=…). Liefert das Bild
-    zum Betrachten/Verstehen plus Metadaten (Titel, Beschreibung und die
-    fertige Markdown-Referenz zum Einbinden in Skript/Folien)."""
+    ref = medium ID (from list_media), exact title or the media URL from
+    the script/slides (/media/<course_id>/<file>). Unknown ID?
+    → list_media(course_id, kind="image", query=…). Returns the image
+    for viewing/understanding plus metadata (title, description and the
+    ready-made Markdown reference for embedding in script/slides)."""
     with Session(engine) as session:
         _user, _token, _role = _auth(ctx, session, course_id, tool_name="read_image")
-        media = _resolve_media(session, course_id, ref, "Bild")
+        media = _resolve_media(session, course_id, ref, "Image")
         if media.media_type != "image":
-            raise McpToolError(f"Medium '{media.title}' ist kein Bild (für Applets: read_applet).")
+            raise McpToolError(f"Medium '{media.title}' is not an image (for applets: read_applet).")
         path = media_service.resolve_media_path(course_id, media.file_path.rsplit("/", 1)[-1])
         if not path:
-            raise McpToolError("Bild-Datei fehlt (Element defekt).")
+            raise McpToolError("Image file is missing (element broken).")
         size = path.stat().st_size
         if size > MAX_IMAGE_READ_BYTES:
             raise McpToolError(
-                f"Bild zu groß zum Anzeigen ({size // 1024} KB > {MAX_IMAGE_READ_BYTES // 1024} KB) — "
-                "Metadaten liefert list_media."
+                f"Image too large to display ({size // 1024} KB > {MAX_IMAGE_READ_BYTES // 1024} KB) — "
+                "list_media returns the metadata."
             )
         meta = (
             f"Medium {media.id}: {media.title}\n"
-            f"Typ: {media.mime_type} ({size // 1024} KB)"
-            + (f"\nBeschreibung: {media.llm_description}" if media.llm_description else "")
-            + f"\nMarkdown-Referenz: ![{media.title}]({media_service.media_url(media)})"
+            f"Type: {media.mime_type} ({size // 1024} KB)"
+            + (f"\nDescription: {media.llm_description}" if media.llm_description else "")
+            + f"\nMarkdown reference: ![{media.title}]({media_service.media_url(media)})"
         )
         return [
             TextContent(type="text", text=meta),
@@ -1823,137 +1821,137 @@ async def read_image(course_id: int, ref: Union[int, str], ctx: Context) -> list
         ]
 
 
-# ─── Markdown-Manual + Write-Tools (Tutor/Prof) ────────────
+# ─── Markdown manual + write tools (tutor/prof) ────────────
 
 APPLET_MANUAL = """\
-Applets = SELF-CONTAINED-HTML- oder SVG-Dokumente, die im Kurs-Markdown
-wie Bilder eingebunden werden:
+Applets = SELF-CONTAINED HTML or SVG documents that are embedded in the course Markdown
+like images:
 
-    ![Titel](/media/<course_id>/<datei>)   (z. B. ![](…/course_3/ab12.html)
-                                           oder ![](…/course_3/ab12.svg))
+    ![Title](/media/<course_id>/<file>)   (e.g. ![](…/course_3/ab12.html)
+                                          or ![](…/course_3/ab12.svg))
 
-Größe steuern direkt nach dem Snippet: {height=X} = Max-Höhe in Pixeln
-(HTML und SVG; begrenzt die Wunschhöhe des Applets, s. u.), {zoom=X} =
-Zoom-Faktor des Applet-Inhalts (nur HTML).
+Control the size directly after the snippet: {height=X} = max height in pixels
+(HTML and SVG; caps the applet's desired height, see below), {zoom=X} =
+zoom factor of the applet content (HTML only).
 
-Format "html" — interaktives Applet, läuft in einem sandboxed Iframe
-(nur allow-scripts):
-- KOMPLETTES HTML-DOKUMENT: <!DOCTYPE html> … </html>, ALLES CSS in einem
-  <style>-Block im <head>, ALLES JS in <script>-Blöcken im <body>.
-  Keine ES-Module (kein type="module"), keine Import-Maps.
-- NUR Vanilla JS, Canvas, SVG, CSS plus die LOKAL gespiegelten Libs (KEIN CDN):
+Format "html" — interactive applet, runs in a sandboxed iframe
+(allow-scripts only):
+- COMPLETE HTML DOCUMENT: <!DOCTYPE html> … </html>, ALL CSS in one
+  <style> block in the <head>, ALL JS in <script> blocks in the <body>.
+  No ES modules (no type="module"), no import maps.
+- ONLY vanilla JS, canvas, SVG, CSS plus the LOCALLY mirrored libs (NO CDN):
   - Chart.js:  <script src="/static/vendor/chart.umd.js"></script>
   - Plotly:    <script src="/static/vendor/plotly.min.js"></script>
-  - Three.js:  <script src="/static/vendor/three.min.js"></script> und
+  - Three.js:  <script src="/static/vendor/three.min.js"></script> and
                <script src="/static/vendor/three.OrbitControls.js"></script>
-  - KaTeX:     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css"></link> und
+  - KaTeX:     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css"></link> and
                <script src="/static/vendor/katex/katex.min.js"></script>
-- Keine anderen externen Ressourcen (keine weiteren CDN-Links, kein
-  fetch/XHR, keine Bilder von URLs). Bei Plotly keine mapbox/map-Traces.
-- KEIN localStorage/sessionStorage/Cookies. Zustand pro Nutzer dauerhaft
-  speichern: AICampus.loadState() → Promise(State|null) beim Start abwarten,
-  AICampus.saveState(state) bei Änderungen (JSON, ≤ 200 KB, gebündelt).
-  Unbekannte/ältere States tolerant behandeln.
-- Mathematische Formeln: KaTeX (katex.renderToString("…", {displayMode: true})),
-  niemals rohen LaTeX-Quelltext anzeigen.
+- No other external resources (no further CDN links, no
+  fetch/XHR, no images from URLs). With Plotly no mapbox/map traces.
+- NO localStorage/sessionStorage/cookies. To persist state per user:
+  await AICampus.loadState() → Promise(state|null) at startup,
+  AICampus.saveState(state) on changes (JSON, ≤ 200 KB, batched).
+  Handle unknown/older states tolerantly.
+- Mathematical formulas: KaTeX (katex.renderToString("…", {displayMode: true})),
+  never display raw LaTeX source.
 
-Design (HTML-Applets werden rahmenlos mit transparentem Hintergrund eingebettet):
-- PLATZSPAREND: keine Karten/großes Padding am Root (≤ 8 px), das Haupt-
-  Visualisierungsfenster reicht bis an die Ränder; Steuerungen als kompaktes
-  Overlay oder schmale Leiste (1–2 Zeilen), keine großen Bedienbereiche.
-- Kompakte Typografie (12–14 px); responsiv 100 % Breite (ResizeObserver
-  bzw. resize-Listener, KEINE festen Pixelmaße für das Root-Layout).
-- VORSCHAU-KACHEL (~300x150 px): Die Plattform zeigt JEDES Applet auch als
-  kleine Kachel an (gleiches HTML, kein Flag — nur am kleinen Container
-  erkennbar, z. B. Höhe < 200 px; dort NICHT klickbar → schon der Start-
-  zustand ohne Klick/Start-Button muss etwas Aussagekräftiges zeigen). Dort muss nicht die volle Funktionalität/
-  Beschreibung sichtbar sein (Bedienelemente/Texte dürfen komplett wegfallen),
-  aber die Kernbotschaft soll visuell klar rüberkommen (Visualisierung
-  sichtbar, nicht von Steuerungen verdeckt, keine leere Fläche).
-- SCHMALE FENSTER (Handy, ~360 px Breite, normale Höhe — volle Funktionalität
-  bleibt erreichbar): kein horizontales Scrollen, keine
-  überlappenden/abgeschnittenen Bedienelemente (Steuerleiste umbrechen,
-  auf Containerbreite reagieren). Wird es zu eng, weniger wichtige
-  Bedienelemente/Infos hinter einem kleinen Toggle (Icon s. u.) ein-/ausblendbar
-  machen statt alles zu quetschen; die Visualisierung hat Vorrang.
-- Die Startgröße kann 0×0 sein: Zeichnen/Animieren erst, wenn Breite und
-  Höhe > 0 sind (sonst im nächsten Frame bzw. per ResizeObserver erneut).
-- HÖHE (wichtig): Wunschhöhe im <head> angeben:
-  <meta name="aicampus-height" content="450">  (px, typisch 300–500).
-  Das Iframe bekommt diese Höhe, sofern Platz ist — sonst (z. B. {height=X}
-  in Folien) weniger. Das Layout muss die TATSÄCHLICHE Iframe-Höhe füllen:
-  html, body { height: 100%; margin: 0 }, Root als Flex-Spalte (height:
-  100%), Steuerleisten flex: none, Visualisierung (Canvas/SVG/Chart/3D)
-  flex: 1; min-height: 0, Größe per ResizeObserver vom Container.
-  KEIN 100vh/vh, KEIN window.innerHeight fürs Layout, KEINE feste Pixel-
-  höhe der Visualisierung. Nur reine Text-/Formular-Applets dürfen ohne
-  Meta-Tag inhaltsgetrieben (height: auto) sein. Scrollbars nur als Not-
-  lösung, wenn der Inhalt trotz Anpassung nicht passt.
-- KAMERA/MIKROFON (nur wenn die Idee es wirklich braucht, z. B. Live-
-  Bildverarbeitung, Spektrum): im <head> deklarieren
-  <meta name="aicampus-permissions" content="camera microphone"> (nur das
-  Nötige) — ohne Tag blockiert die Plattform getUserMedia. Stream ERST nach
-  Klick auf einen Start-Button anfordern (nie beim Laden), Stop-Button
-  anbieten, Fehler/Ablehnung freundlich anzeigen. Alles lokal im Browser
-  verarbeiten: Netzwerk ist dann nur zum eigenen Server und zu
-  cdn.jsdelivr.net/unpkg.com/cdnjs erlaubt; KEINE Web Speech API
-  (SpeechRecognition schickt Audio an Google).
-- MAXIMIEREN (OPTIONAL — nur wenn eine Großansicht echten Mehrwert bringt,
-  z. B. detailreiche Visualisierungen, 3D, Simulationen mit vielen
-  Bedienelementen; bei einfachen/kleinen Applets oder statischen Skizzen
-  KEINEN Button einbauen): die
-  Plattform stellt window.AICampus bereit — AICampus.toggleExpanded() bzw.
-  AICampus.setExpanded(true|false) legt das Applet über das ganze
-  Browserfenster und zurück (Esc geht auch). Kleinen Icon-Button anbieten
-  — Standard: IMMER in der oberen rechten Ecke (dort Platz freihalten) —, nur wenn window.AICampus && AICampus.canExpand;
-  Zustand: AICampus.expanded bzw. window-Event "aicampus-expanded"
-  (e.detail.expanded). Layout passt sich per ResizeObserver an.
-- Icon-Vorschlag für ein einheitliches Design (inline SVG, viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round"; Button ca. 28 px, halbtransparenter heller Hintergrund): Maximieren <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>, Verkleinern <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M16 21v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>, Bedienelemente ein-/ausblenden „⋮“ <circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/> (links neben dem Maximieren-Button), Navigation (z. B. zwischen Ansichten/Kapiteln/Levels des Applets wechseln) „☰“ <path d="M4 6h16M4 12h16M4 18h16"/>. Abweichungen sind erlaubt, wenn es fürs Applet besser passt.
-- Lehrbuch-Qualität: präzise Beschriftungen, Legenden, sinnvolle Defaults,
-  flüssige Interaktion (Slider, Buttons, Hover-Tooltips; Three.js: OrbitControls).
-- Wichtige Elemente bekommen einen eigenen Hintergrund, damit der Skript-/Folien-
-  Hintergrund nicht störend durchscheint.
-- requestAnimationFrame für Animationen (keine Busy-Loops); Chart.js:
+Design (HTML applets are embedded frameless with a transparent background):
+- SPACE-SAVING: no cards/large padding at the root (≤ 8 px), the main
+  visualization area extends to the edges; controls as a compact
+  overlay or narrow bar (1–2 rows), no large control areas.
+- Compact typography (12–14 px); responsive 100 % width (ResizeObserver
+  or resize listener, NO fixed pixel sizes for the root layout).
+- PREVIEW TILE (~300x150 px): the platform also shows EVERY applet as a
+  small tile (same HTML, no flag — only recognizable by the small container,
+  e.g. height < 200 px; NOT clickable there → the initial
+  state without click/start button must already show something meaningful). The full functionality/
+  description does not need to be visible there (controls/texts may be dropped entirely),
+  but the core message should come across visually (visualization
+  visible, not covered by controls, no empty area).
+- NARROW WINDOWS (phone, ~360 px width, normal height — full functionality
+  stays reachable): no horizontal scrolling, no
+  overlapping/cut-off controls (wrap the control bar,
+  react to the container width). If it gets too tight, make less important
+  controls/info toggleable behind a small toggle (icon see below)
+  instead of squeezing everything; the visualization has priority.
+- The initial size can be 0×0: only draw/animate once width and
+  height are > 0 (otherwise retry in the next frame or via ResizeObserver).
+- HEIGHT (important): specify the desired height in the <head>:
+  <meta name="aicampus-height" content="450">  (px, typically 300–500).
+  The iframe gets this height if there is room — otherwise (e.g. {height=X}
+  on slides) less. The layout must fill the ACTUAL iframe height:
+  html, body { height: 100%; margin: 0 }, root as a flex column (height:
+  100%), control bars flex: none, visualization (canvas/SVG/chart/3D)
+  flex: 1; min-height: 0, size via ResizeObserver from the container.
+  NO 100vh/vh, NO window.innerHeight for the layout, NO fixed pixel
+  height of the visualization. Only pure text/form applets may be
+  content-driven (height: auto) without the meta tag. Scrollbars only as a last
+  resort if the content does not fit despite adjustments.
+- CAMERA/MICROPHONE (only if the idea really needs it, e.g. live
+  image processing, spectrum): declare in the <head>
+  <meta name="aicampus-permissions" content="camera microphone"> (only what is
+  needed) — without the tag the platform blocks getUserMedia. Request the stream ONLY after
+  a click on a start button (never on load), offer a stop button,
+  show errors/denial in a friendly way. Process everything locally in the browser:
+  network is then only allowed to the own server and to
+  cdn.jsdelivr.net/unpkg.com/cdnjs; NO Web Speech API
+  (SpeechRecognition sends audio to Google).
+- MAXIMIZE (OPTIONAL — only if a large view adds real value,
+  e.g. detailed visualizations, 3D, simulations with many
+  controls; for simple/small applets or static sketches
+  do NOT add a button): the
+  platform provides window.AICampus — AICampus.toggleExpanded() or
+  AICampus.setExpanded(true|false) lays the applet over the whole
+  browser window and back (Esc works too). Offer a small icon button
+  — default: ALWAYS in the top right corner (keep that space free) —, only if window.AICampus && AICampus.canExpand;
+  state: AICampus.expanded or the window event "aicampus-expanded"
+  (e.detail.expanded). The layout adapts via ResizeObserver.
+- Icon suggestion for a consistent design (inline SVG, viewBox="0 0 24 24", fill="none", stroke="currentColor", stroke-width="2", stroke-linecap="round"; button approx. 28 px, semi-transparent light background): maximize <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>, minimize <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M16 21v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>, show/hide controls "⋮" <circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/> (left of the maximize button), navigation (e.g. switching between views/chapters/levels of the applet) "☰" <path d="M4 6h16M4 12h16M4 18h16"/>. Deviations are allowed if it suits the applet better.
+- Textbook quality: precise labels, legends, sensible defaults,
+  smooth interaction (sliders, buttons, hover tooltips; Three.js: OrbitControls).
+- Important elements get their own background so the script/slide
+  background does not shine through distractingly.
+- requestAnimationFrame for animations (no busy loops); Chart.js:
   maintainAspectRatio: false, Plotly: {responsive: true}.
 
 """ + APPLET_TASK_MODE_DOC + """
-Als Übungsaufgabe nutzen: create_task(type="applet", applet_src="/media/<course_id>/<datei>.html#level=1", max_points=…); im Skript/auf Folien dann bewertbar per @task_applet:ID (eigene Zeile) statt als bloßes Applet-Bild.
+Use as an exercise task: create_task(type="applet", applet_src="/media/<course_id>/<file>.html#level=1", max_points=…); in the script/on slides it is then gradable via @task_applet:ID (own line) instead of a plain applet image.
 
-Format "svg" — statische ODER animierte Vektorgrafik, rendert als <img>
-(KEIN JavaScript, keine Interaktion — nur SMIL/CSS-Animation):
-- ROTES <svg>-Element als Wurzel (KEIN HTML-Dokument), mit
-  xmlns="http://www.w3.org/2000/svg" und viewBox (z. B. viewBox="0 0 800 600");
-  width/height weglassen (Größe über Seitenverhältnis, responsiv).
-- KEIN <script>, KEINE Event-Handler (onclick="…"), KEIN <foreignObject>,
-  KEIN iframe/object/embed, KEINE externen Referenzen (keine http(s)-URLs,
-  keine data:text/… in href/src).
-- Animation: SMIL (<animate>, <animateTransform>, <set>) oder CSS
-  @keyframes in einem <style>-Block IM SVG.
-- Formeln als <text>/<tspan> (kein LaTeX-Rendering — vereinfacht als Text mit
-  Unicode-Symbolen, z. B. H(X) = −Σ p(x)·log₂ p(x)).
-- Braucht die Figur Interaktion (Slider, Buttons, …)? Dann Format "html"
-  statt "svg" wählen.
+Format "svg" — static OR animated vector graphic, renders as <img>
+(NO JavaScript, no interaction — only SMIL/CSS animation):
+- A PURE <svg> element as root (NO HTML document), with
+  xmlns="http://www.w3.org/2000/svg" and viewBox (e.g. viewBox="0 0 800 600");
+  omit width/height (size via aspect ratio, responsive).
+- NO <script>, NO event handlers (onclick="…"), NO <foreignObject>,
+  NO iframe/object/embed, NO external references (no http(s) URLs,
+  no data:text/… in href/src).
+- Animation: SMIL (<animate>, <animateTransform>, <set>) or CSS
+  @keyframes in a <style> block INSIDE the SVG.
+- Formulas as <text>/<tspan> (no LaTeX rendering — simplified as text with
+  Unicode symbols, e.g. H(X) = −Σ p(x)·log₂ p(x)).
+- Does the figure need interaction (sliders, buttons, …)? Then choose format "html"
+  instead of "svg".
 
-Stellenweise Änderungen an BESTEHENDEN Applets: „media_edits“ — Liste von
-Edit-Objekten {"op": "replace_span", "old": "…", "new": "…"}, wobei "old" exakt
-einmal im bestehenden Code vorkommen muss (s. Tool edit_applet).
+Targeted changes to EXISTING applets: "media_edits" — list of
+edit objects {"op": "replace_span", "old": "…", "new": "…"}, where "old" must occur exactly
+once in the existing code (see tool edit_applet).
 
-Formatwechsel (html↔svg): edit_applet mit "format" — die Datei wird
-umbenannt und alle Markdown-Referenzen repariert. Der Code muss im selben
-Aufruf konvertiert werden: "media" mit dem umgewandelten Code im NEUEN
-Format anliefern (z. B. möglichst getreue Umwandlung HTML → SVG).
+Format change (html↔svg): edit_applet with "format" — the file is
+renamed and all Markdown references are repaired. The code must be converted in the same
+call: supply "media" with the converted code in the NEW
+format (e.g. as faithful a conversion HTML → SVG as possible).
 """
 
 
 def _apply_html_edits(html: str, edits: object) -> str:
-    """Stellenweise Edits am Applet-Code (HTML/SVG) — nur replace_span mit
-eindeutig vorkommendem Anker (Analogie: services/content_edits.py)."""
+    """Targeted edits to applet code (HTML/SVG) — only replace_span with
+a uniquely occurring anchor (analogous to services/content_edits.py)."""
     if not isinstance(edits, list) or not edits:
-        raise McpToolError("'media_edits' muss eine (nicht-leere) Liste von Edit-Objekten sein.")
+        raise McpToolError("'media_edits' must be a (non-empty) list of edit objects.")
     spans: list[tuple[int, int, str]] = []
     for i, edit in enumerate(edits):
         if not isinstance(edit, dict) or str(edit.get("op") or "").strip() != "replace_span":
-            raise McpToolError(f"Edit {i + 1} ungültig: es wird nur \"op\": \"replace_span\" unterstützt.")
+            raise McpToolError(f"Edit {i + 1} invalid: only \"op\": \"replace_span\" is supported.")
         try:
             s, e = _resolve_span(html, str(edit.get("old") or ""))
         except ContentEditError as err:
@@ -1967,9 +1965,9 @@ eindeutig vorkommendem Anker (Analogie: services/content_edits.py)."""
                 p = a1 if a1 == a2 else b1
                 lo, hi = (b1, b2) if a1 == a2 else (a1, a2)
                 if lo < p < hi:
-                    raise McpToolError(f"Edit {a + 1} überschneidet sich mit Edit {b + 1}.")
+                    raise McpToolError(f"Edit {a + 1} overlaps with edit {b + 1}.")
             elif a1 < b2 and b1 < a2:
-                raise McpToolError(f"Edit {a + 1} überschneidet sich mit Edit {b + 1}.")
+                raise McpToolError(f"Edit {a + 1} overlaps with edit {b + 1}.")
     spans.sort(key=lambda sp: (sp[0], sp[1]))
     parts: list[str] = []
     pos = 0
@@ -1982,67 +1980,67 @@ eindeutig vorkommendem Anker (Analogie: services/content_edits.py)."""
 
 
 def _resolve_editable(session: Session, course_id: int, ref: Union[int, str], type: str):
-    """type + ref auflösen → Element (inkl. Typ-Check)."""
+    """Resolve type + ref → element (incl. type check)."""
     if type == "script_section":
-        return _resolve(session, ScriptSection, course_id, ref, "Skript-Kapitel")
+        return _resolve(session, ScriptSection, course_id, ref, "Script chapter")
     if type == "slide_deck":
-        m = _resolve(session, CourseMaterial, course_id, ref, "Slide-Deck")
+        m = _resolve(session, CourseMaterial, course_id, ref, "Slide deck")
         if m.material_type != MaterialType.SLIDES:
-            raise McpToolError("Dieses Material ist kein Slide-Deck (MCP-Edits: nur Slide-Decks).")
+            raise McpToolError("This material is not a slide deck (MCP edits: slide decks only).")
         return m
     if type == "applet":
         m = _resolve_media(session, course_id, ref, "Applet")
         if m.media_type != "applet":
-            raise McpToolError("Dieses Medium ist kein Applet.")
+            raise McpToolError("This medium is not an applet.")
         return m
     if type == "task":
-        return _resolve(session, Task, course_id, ref, "Aufgabe")
+        return _resolve(session, Task, course_id, ref, "Task")
     if type == "reference":
         return _resolve_reference(session, course_id, ref)
-    if type == "course":  # ref wird ignoriert (der Kurs ist durch course_id gegeben)
+    if type == "course":  # ref is ignored (the course is given by course_id)
         return session.get(Course, course_id)
     raise McpToolError(
-        "type muss 'script_section', 'slide_deck', 'applet', 'task', "
-        "'reference' oder 'course' sein."
+        "type must be 'script_section', 'slide_deck', 'applet', 'task', "
+        "'reference' or 'course'."
     )
 
 
 @mcp_tool
 async def markdown_manual(ctx: Context, kind: str = "script") -> str:
-    """AICampus-Formatierung für Kursinhalte — VOR dem Anlegen/Bearbeiten
-    von Skript-, Folien-, Applet- oder Aufgaben-Inhalten aufrufen.
+    """AICampus formatting for course content — call BEFORE creating/editing
+    script, slide, applet or task content.
 
-    kind: "script" (Skript-Kapitel; GILT AUCH FÜR AUFGABENTEXT: Aufgabe/
-    Template/Musterlösung) | "slides" (Slide-Decks) | "applet" (Applets:
+    kind: "script" (script chapters; ALSO APPLIES TO TASK TEXT: task/
+    template/sample solution) | "slides" (slide decks) | "applet" (applets:
     HTML/SVG)."""
     with Session(engine) as session:
         _auth(ctx, session, None, tool_name="markdown_manual")
         if kind == "slides":
-            return SLIDES_MARKDOWN_MANUAL + "\n\nStellenweise Edits (\u201econtent_edits\u201c):\n" + SLIDES_CONTENT_EDITS_SPEC
+            return SLIDES_MARKDOWN_MANUAL + "\n\nTargeted edits (\"content_edits\"):\n" + SLIDES_CONTENT_EDITS_SPEC
         if kind == "applet":
             return APPLET_MANUAL
         if kind != "script":
-            raise McpToolError("kind muss 'script', 'slides' oder 'applet' sein.")
-        return SCRIPT_MARKDOWN_MANUAL + "\n\nStellenweise Edits (\u201econtent_edits\u201c):\n" + SCRIPT_CONTENT_EDITS_SPEC
+            raise McpToolError("kind must be 'script', 'slides' or 'applet'.")
+        return SCRIPT_MARKDOWN_MANUAL + "\n\nTargeted edits (\"content_edits\"):\n" + SCRIPT_CONTENT_EDITS_SPEC
 
 
 @mcp_tool
 async def read_applet(course_id: int, ref: Union[int, str], ctx: Context) -> str:
-    """Applet-Quelle (HTML oder SVG; "format" sagt welches). ref = Applet-ID
-    oder exakter Titel (Liste: course_overview → applets).
+    """Applet source (HTML or SVG; "format" says which). ref = applet ID
+    or exact title (list: course_overview → applets).
 
-    Nur für Tutor/Prof: Applet-Quellen sind kursleiterorientiert.
-    Einbindung im Kurs-Markdown s. markdown_manual("applet")."""
+    Tutor/prof only: applet sources are aimed at course staff.
+    Embedding in course Markdown see markdown_manual("applet")."""
     with Session(engine) as session:
         _user, _token, role = _auth(ctx, session, course_id, tool_name="read_applet")
         if not _is_tutor(role):
-            raise McpToolError("Applet-Quellen sind nur mit der Rolle Tutor oder Professor lesbar.")
+            raise McpToolError("Applet sources are only readable with the role tutor or professor.")
         media = _resolve_media(session, course_id, ref, "Applet")
         if media.media_type != "applet":
-            raise McpToolError(f"Medium '{media.title}' ist kein Applet.")
+            raise McpToolError(f"Medium '{media.title}' is not an applet.")
         path = media_service.MEDIA_DIR / media.file_path
         if not path.is_file():
-            raise McpToolError("Applet-Datei fehlt (Element defekt).")
+            raise McpToolError("Applet file is missing (element broken).")
         return _json({
             "id": media.id,
             "course_id": course_id,
@@ -2067,63 +2065,63 @@ async def edit_content(
     is_visible: Optional[bool] = None,
     version_label: Optional[str] = None,
 ) -> str:
-    """Bearbeitet ein Skript-Kapitel (type="script_section") oder Slide-Deck
-    (type="slide_deck"). ref = ID oder exakter Titel (Liste: course_overview).
-    Inhalte zuerst mit read_script_section / read_material lesen; Syntax des
-    neuen Contents: markdown_manual("script"|"slides"). Neue/änderte
-    Querverweise: NUR Labels/IDs, die tatsächlich existieren (@fig:/@eq:/
-    @sec:/…, Aufgaben: @task:243 = ID ohne Klammern) — aus dem gelesenen
-    Inhalt bzw. course_overview.
+    """Edits a script chapter (type="script_section") or slide deck
+    (type="slide_deck"). ref = ID or exact title (list: course_overview).
+    Read the content first with read_script_section / read_material; syntax of
+    the new content: markdown_manual("script"|"slides"). New/changed
+    cross-references: ONLY labels/IDs that actually exist (@fig:/@eq:/
+    @sec:/…, tasks: @task:243 = ID without brackets) — from the content read
+    or course_overview.
 
-    Genau EINE Content-Änderung angeben:
-    - edits: stellenweise Edits (unabhängig angewendet; fehlgeschlagene
-      Edits werden als Warnung gemeldet)
-    - content: KOMPLETTER neuer Inhalt (Ersatz; große Überarbeitungen)
-    … oder NUR title/summary/is_visible, wenn nur Metadaten geändert werden sollen.
+    Specify exactly ONE content change:
+    - edits: targeted edits (applied independently; failed
+      edits are reported as warnings)
+    - content: COMPLETE new content (replacement; large revisions)
+    … or ONLY title/summary/is_visible if only metadata should be changed.
 
-    title: neuer Titel (optional). summary: neue Kurzfassung (optional;
-    "" leeren String = zurücksetzen). Diese interne LLM-Zusammenfassung ist
-    NICHT für Studenten sichtbar (Dienlich: Konsistenz zwischen Kapiteln).
-    is_visible: für Studenten sichtbar schalten (True) / verstecken (False).
+    title: new title (optional). summary: new summary (optional;
+    "" empty string = reset). This internal LLM summary is
+    NOT visible to students (useful for: consistency between chapters).
+    is_visible: make visible to students (True) / hide (False).
 
-    Nach dem Edit wird automatisch die Version „MCP Edit“ (neuer Zustand)
-    angelegt — der Zustand vorher ist die Version davor
-    (Rückgängig: list_versions + restore_version). version_label: optionales
-    kurzes Label für die angelegte Version (z. B. "Gleichung 3 korrigiert");
-    Default „MCP Edit“.
+    After the edit, the version "MCP Edit" (new state) is created
+    automatically — the previous state is the version before it
+    (undo: list_versions + restore_version). version_label: optional
+    short label for the created version (e.g. "Equation 3 fixed");
+    default "MCP Edit".
 
-    Edits (script_section) — "heading" = EXISTIERENDE Heading, wortgleich
-    (Überschriften tragen im Quelltext KEINE Nummern — die werden beim
-    Rendern automatisch vorangestellt):
-    - {"op": "replace_section", "heading": "### Beispiel", "content": "…"}
-    - {"op": "insert_after", "heading": "## Grundlagen", "content": "…"}
-    - {"op": "delete_section", "heading": "### Altes Beispiel"}
+    Edits (script_section) — "heading" = EXISTING heading, verbatim
+    (headings carry NO numbers in the source — they are prepended
+    automatically when rendering):
+    - {"op": "replace_section", "heading": "### Example", "content": "…"}
+    - {"op": "insert_after", "heading": "## Basics", "content": "…"}
+    - {"op": "delete_section", "heading": "### Old example"}
     - {"op": "replace_span", "old": "…", "new": "…"}
 
-    Edits (slide_deck) — "slide" = Foliennummer (1. Folie = 1):
+    Edits (slide_deck) — "slide" = slide number (1st slide = 1):
     - {"op": "replace_slide", "slide": 3, "content": "…"}
-    - {"op": "insert_slide_after", "slide": 3, "content": "…"}   (0 = als erste Folie)
+    - {"op": "insert_slide_after", "slide": 3, "content": "…"}   (0 = as first slide)
     - {"op": "delete_slide", "slide": 4}
-    - {"op": "replace_span", "old": "…", "new": "…"}   (innerhalb EINER Folie,
-      "old" darf keinen Trenner "---"/"--" enthalten)
+    - {"op": "replace_span", "old": "…", "new": "…"}   (within ONE slide,
+      "old" must not contain a separator "---"/"--")
     """
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="edit_content")
         if type not in ("script_section", "slide_deck"):
-            raise McpToolError("type muss 'script_section' oder 'slide_deck' sein.")
-        full_rewrite = bool(content)  # ("" = nicht angegeben, s. Docstring)
+            raise McpToolError("type must be 'script_section' or 'slide_deck'.")
+        full_rewrite = bool(content)  # ("" = not given, see docstring)
         partial = isinstance(edits, list) and bool(edits)
         if full_rewrite and partial:
             raise McpToolError(
-                "Genau EINE Content-Änderung angeben: 'edits' (stellenweise) "
-                "ODER 'content' (kompletter Ersatz) — oder NUR title/summary/is_visible."
+                "Specify exactly ONE content change: 'edits' (targeted) "
+                "OR 'content' (complete replacement) — or ONLY title/summary/is_visible."
             )
         if title is None and summary is None and is_visible is None and not (full_rewrite or partial):
-            raise McpToolError("Nichts zu ändern: 'edits', 'content', 'title', 'summary' oder 'is_visible' angeben.")
+            raise McpToolError("Nothing to change: specify 'edits', 'content', 'title', 'summary' or 'is_visible'.")
         if title is not None and not title.strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         if type == "script_section":
-            section = _resolve(session, ScriptSection, course_id, ref, "Skript-Kapitel")
+            section = _resolve(session, ScriptSection, course_id, ref, "Script chapter")
             warnings = None
             if full_rewrite:
                 new_content, applied = content, None
@@ -2132,7 +2130,7 @@ async def edit_content(
                     new_content, applied, warnings = apply_content_edits(section.content or "", edits)
                 except ContentEditError as e:
                     raise McpToolError(str(e))
-            else:  # nur Metadaten
+            else:  # metadata only
                 new_content, applied = section.content or "", 0
             if full_rewrite or partial:
                 section.content = new_content
@@ -2148,24 +2146,24 @@ async def edit_content(
             session.commit()
             sync_media_usages(session, course_id)
             version_note = _mcp_version_note(session, user, "script_section", int(section.id), version_label)
-            if vis_changed and version_note == _MCP_NOOP_VERSION_NOTE:  # Sichtbarkeit nicht versioniert → Live-Event selbst
+            if vis_changed and version_note == _MCP_NOOP_VERSION_NOTE:  # visibility not versioned → send live event ourselves
                 notify.push_content_updated(session, course_id, "script_section", int(section.id))
             return _json({
                 "id": section.id,
                 "title": section.title,
                 "visible": section.is_visible,
                 "changed": (
-                    "kompletter Content-Ersatz" if full_rewrite
-                    else f"{applied} Edit(s) angewendet" if partial
-                    else "nur Metadaten ge\u00e4ndert"
+                    "complete content replacement" if full_rewrite
+                    else f"{applied} edit(s) applied" if partial
+                    else "metadata only changed"
                 ),
                 "content": section.content,
                 "warnings": warnings,
                 "note": version_note,
             })
-        material = _resolve(session, CourseMaterial, course_id, ref, "Slide-Deck")
+        material = _resolve(session, CourseMaterial, course_id, ref, "Slide deck")
         if material.material_type != MaterialType.SLIDES:
-            raise McpToolError("Dieses Material ist kein Slide-Deck (MCP-Edits: nur Slide-Decks).")
+            raise McpToolError("This material is not a slide deck (MCP edits: slide decks only).")
         try:
             if full_rewrite:
                 new_content = content
@@ -2173,10 +2171,10 @@ async def edit_content(
             elif partial:
                 new_content = apply_slide_edits(material.content or "", edits)
                 parse_slides(new_content)
-            else:  # nur Metadaten
+            else:  # metadata only
                 new_content = None
         except SlideError as e:
-            raise McpToolError(f"Kein g\u00fcltiges Slide-Deck: {e}")
+            raise McpToolError(f"Not a valid slide deck: {e}")
         if new_content is not None:
             material.content = new_content
         if title is not None:
@@ -2191,16 +2189,16 @@ async def edit_content(
         session.commit()
         sync_media_usages(session, course_id)
         version_note = _mcp_version_note(session, user, "slide_deck", int(material.id), version_label)
-        if vis_changed and version_note == _MCP_NOOP_VERSION_NOTE:  # Sichtbarkeit nicht versioniert → Live-Event selbst
+        if vis_changed and version_note == _MCP_NOOP_VERSION_NOTE:  # visibility not versioned → send live event ourselves
             notify.push_content_updated(session, course_id, "slide_deck", int(material.id))
         return _json({
             "id": material.id,
             "title": material.title,
             "visible": material.is_visible,
             "changed": (
-                "kompletter Content-Ersatz" if full_rewrite
-                else f"{len(edits)} Edit(s) angewendet" if partial
-                else "nur Metadaten ge\u00e4ndert"
+                "complete content replacement" if full_rewrite
+                else f"{len(edits)} edit(s) applied" if partial
+                else "metadata only changed"
             ),
             "content": material.content,
             "note": version_note,
@@ -2219,58 +2217,58 @@ async def edit_applet(
     format: Optional[str] = None,
     version_label: Optional[str] = None,
 ) -> str:
-    """Ändert Code, Format, Titel oder Beschreibung eines bestehenden Applets.
-    ref = Applet-ID oder exakter Titel (Quelle zuerst mit read_applet lesen).
+    """Changes code, format, title or description of an existing applet.
+    ref = applet ID or exact title (read the source first with read_applet).
 
-    Code: genau EINES angeben (oder weglassen, wenn nur Format/Metadaten):
-    - media: kompletter neuer Code (größere Überarbeitungen)
-    - media_edits: stellenweise Edits, nur {"op": "replace_span", "old": "…",
-      "new": "…"} — "old" muss EXAKT EINMAL im bestehenden Code vorkommen
-      (kurze, eindeutige Snippets)
+    Code: specify exactly ONE (or omit if only format/metadata):
+    - media: complete new code (larger revisions)
+    - media_edits: targeted edits, only {"op": "replace_span", "old": "…",
+      "new": "…"} — "old" must occur EXACTLY ONCE in the existing code
+      (short, unique snippets)
 
-    format: "html" ODER "svg" — Formatwechsel (Datei-Umbenennung mit gleicher
-    UUID + Reparatur aller Markdown-Referenzen). Der Code bleibt dabei
-    UNGEKONVERTIERT, außer im selben Aufruf konvertiert: "media" mit dem
-    Code im NEUEN Format anliefern (empfohlen, z. B. möglichst getreue
-    Umwandlung). Ohne konvertierten Code ist das Applet vorübergehend
-    ungültig — der nächste gültige Code-Ersatz im neuen Format repariert es.
+    format: "html" OR "svg" — format change (file rename with the same
+    UUID + repair of all Markdown references). The code stays
+    UNCONVERTED unless converted in the same call: supply "media" with the
+    code in the NEW format (recommended, e.g. as faithful a
+    conversion as possible). Without converted code the applet is temporarily
+    invalid — the next valid code replacement in the new format repairs it.
 
-    title: neuer Applet-Titel (optional). description: neue Kurzbeschreibung,
-    was das Applet zeigt (optional; "" = zurücksetzen).
+    title: new applet title (optional). description: new short description
+    of what the applet shows (optional; "" = reset).
 
-    Nach dem Edit wird automatisch die Version „MCP Edit“ (neuer Zustand)
-    angelegt — der Zustand vorher ist die Version davor
-    (Rückgängig: list_versions + restore_version). version_label: optionales
-    kurzes Label für die angelegte Version (z. B. "Slider für Lernrate");
-    Default „MCP Edit“. Syntax-Regeln: markdown_manual("applet")."""
+    After the edit, the version "MCP Edit" (new state) is created
+    automatically — the previous state is the version before it
+    (undo: list_versions + restore_version). version_label: optional
+    short label for the created version (e.g. "Slider for learning rate");
+    default "MCP Edit". Syntax rules: markdown_manual("applet")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="edit_applet")
         full_media = bool(media)
         media_partial = isinstance(media_edits, list) and bool(media_edits)
         if full_media and media_partial:
-            raise McpToolError("Genau eines angeben: 'media' (kompletter Ersatz) ODER 'media_edits' (stellenweise Edits).")
+            raise McpToolError("Specify exactly one: 'media' (complete replacement) OR 'media_edits' (targeted edits).")
         if format is not None and format not in ("html", "svg"):
-            raise McpToolError("'format' muss 'html' oder 'svg' sein.")
+            raise McpToolError("'format' must be 'html' or 'svg'.")
         if title is None and description is None and format is None and not (full_media or media_partial):
-            raise McpToolError("Nichts zu ändern: 'media', 'media_edits', 'title', 'description' oder 'format' angeben.")
+            raise McpToolError("Nothing to change: specify 'media', 'media_edits', 'title', 'description' or 'format'.")
         if title is not None and not title.strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         applet = _resolve_media(session, course_id, ref, "Applet")
         if applet.media_type != "applet":
-            raise McpToolError(f"Medium '{applet.title}' ist kein Applet.")
+            raise McpToolError(f"Medium '{applet.title}' is not an applet.")
         parts = []
         if format is not None and format != media_service.applet_format_of(applet.file_path):
-            # Formatwechsel ERST (Datei wird umbenannt), dann evtl. Content.
-            # Vorher Sicherheits-Snapshot (Rollback über Versions-History) —
-            # analog Studio-Endpoint; ohne Skip, da ein reiner Wechsel
-            # ansonsten spurlos bleibt (Snapshot wäre identisch).
+            # Format change FIRST (file is renamed), then possibly content.
+            # Safety snapshot beforehand (rollback via version history) —
+            # like the studio endpoint; without skip, since a pure change
+            # would otherwise leave no trace (snapshot would be identical).
             version_service.snapshot_current(
-                session, user, "applet", int(applet.id), name=f"Formatwechsel → {format}")
+                session, user, "applet", int(applet.id), name=tr("Format change → {format}", format=format))
             media_service.switch_applet_format(session, course_id, applet, format)
-            parts.append(f"Format auf '{format}' gewechselt (Datei umbenannt, Referenzen repariert)")
+            parts.append(f"Format changed to '{format}' (file renamed, references repaired)")
         path = media_service.MEDIA_DIR / applet.file_path
         if not path.is_file():
-            raise McpToolError("Applet-Datei fehlt (Element defekt).")
+            raise McpToolError("Applet file is missing (element broken).")
         old_content = path.read_text(encoding="utf-8")
         if full_media:
             new_content = media
@@ -2287,18 +2285,18 @@ async def edit_applet(
             applet.mime_type = mime
             applet.file_size = size
             parts.append(
-                f"{len(media_edits)} Edit(s) angewendet" if media_partial
-                else "Code vollständig ersetzt"
+                f"{len(media_edits)} edit(s) applied" if media_partial
+                else "code completely replaced"
             )
         if title is not None:
             applet.title = title.strip()
         if description is not None:
             applet.llm_description = description.strip() or None
         if title is not None or description is not None:
-            parts.append("Metadaten: " + "/".join(
-                n for n, v in (("Titel", title), ("Beschreibung", description)) if v is not None))
+            parts.append("Metadata: " + "/".join(
+                n for n, v in (("title", title), ("description", description)) if v is not None))
         if not parts:
-            parts.append("nichts geändert")
+            parts.append("nothing changed")
         session.add(applet)
         session.commit()
         sync_media_usages(session, course_id)
@@ -2309,7 +2307,7 @@ async def edit_applet(
             "url": media_service.media_url(applet),
             "format": media_service.applet_format_of(applet.file_path),
             "changed": "; ".join(parts),
-            **({"hint": "Die Markdown-Referenz im Kursinhalt zeigt weiter auf das Applet (Pfad unverändert) — bei Titelwechsel den Alt-Text der Referenz ggf. per edit_content anpassen."} if title is not None else {}),
+            **({"hint": "The Markdown reference in the course content still points to the applet (path unchanged) — after a title change, adjust the alt text of the reference via edit_content if needed."} if title is not None else {}),
             "note": version_note,
         })
 
@@ -2324,21 +2322,21 @@ async def create_applet(
     format: Optional[str] = "html",
     version_label: Optional[str] = None,
 ) -> str:
-    """Legt ein neues Applet (HTML oder SVG) im Kurs an.
+    """Creates a new applet (HTML or SVG) in the course.
 
-    media = kompletter self-contained Code (Regeln: markdown_manual("applet")).
-    format = "html" (Default) ODER "svg". description = 2–4 Sätze, was das
-    Applet zeigt (optional). Der Rückgabewert enthält die fertige
-    Markdown-Referenz zur Einbindung in Skript/Folien:
-    ![<Titel>](/media/<course_id>/<datei>). version_label: optionales kurzes
-    Label für die Initial-Version (Default „Erstellt")."""
+    media = complete self-contained code (rules: markdown_manual("applet")).
+    format = "html" (default) OR "svg". description = 2–4 sentences on what the
+    applet shows (optional). The return value contains the ready-made
+    Markdown reference for embedding in script/slides:
+    ![<title>](/media/<course_id>/<file>). version_label: optional short
+    label for the initial version (default "Created")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_applet")
         if not (title or "").strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         fmt = (format or "html").strip().lower()
         if fmt not in ("html", "svg"):
-            raise McpToolError("'format' muss 'html' oder 'svg' sein.")
+            raise McpToolError("'format' must be 'html' or 'svg'.")
         try:
             rel_path, mime, size = media_service.save_applet(course_id, media or "", fmt)
         except HTTPException as e:
@@ -2364,7 +2362,7 @@ async def create_applet(
             "url": media_service.media_url(applet),
             "format": fmt,
             "markdown_reference": f"![{applet.title}]({media_service.media_url(applet)})",
-            "note": "Applet anlegen UND im Kurs einbinden: die Markdown-Referenz per edit_content in ein Skript-Kapitel oder Slide-Deck einfügen (Syntax: markdown_manual).",
+            "note": "Create the applet AND embed it in the course: insert the Markdown reference into a script chapter or slide deck via edit_content (syntax: markdown_manual).",
         })
 
 
@@ -2372,7 +2370,7 @@ def _create_svg_applet(
     session: Session, user, course_id: int, title: str, data: bytes,
     description: Optional[str], label: Optional[str] = None,
 ) -> str:
-    """SVG-Eingang in create_image → SVG-Applet (Vektor, nicht rasterisiert)."""
+    """SVG input in create_image → SVG applet (vector, not rasterized)."""
     try:
         rel_path, mime, size = media_service.save_svg_upload(course_id, data)
     except HTTPException as e:
@@ -2398,18 +2396,18 @@ def _create_svg_applet(
         "url": media_service.media_url(applet),
         "format": "svg",
         "markdown_reference": f"![{applet.title}]({media_service.media_url(applet)})",
-        "note": "SVG-Datei als SVG-Applet gespeichert (Vektor, nicht rasterisiert). "
-                "Einbinden: Markdown-Referenz per edit_content in Skript/Folien "
-                "einfügen (Syntax: markdown_manual). Konvertierung zu "
-                "interaktivem HTML: edit_applet (format='html').",
+        "note": "SVG file stored as an SVG applet (vector, not rasterized). "
+                "Embed: insert the Markdown reference into script/slides via edit_content "
+                "(syntax: markdown_manual). Conversion to "
+                "interactive HTML: edit_applet (format='html').",
     })
 
 
 def _video_ext(data: bytes) -> Optional[str]:
-    """Video-Format per Magic-Bytes erkennen → Extension, sonst None.
+    """Detect the video format via magic bytes → extension, otherwise None.
 
-    mp4: Bytes 4–8 = b"ftyp" (nach 4-Byte-Size-Header);
-    webm/Matroska: EBML-Header (die ersten 4 Bytes)."""
+    mp4: bytes 4–8 = b"ftyp" (after the 4-byte size header);
+    webm/Matroska: EBML header (the first 4 bytes)."""
     if len(data) >= 8 and data[4:8] == b"ftyp":
         return ".mp4"
     if data[:4] == b"\x1a\x45\xdf\xa3":
@@ -2421,7 +2419,7 @@ def _create_video(
     session: Session, user, course_id: int, title: str, data: bytes,
     description: Optional[str], ext: str,
 ) -> str:
-    """Video-Eingang in create_image → Video-Medium (media_type='video')."""
+    """Video input in create_image → video medium (media_type='video')."""
     try:
         rel_path, mime, size = media_service.save_video_upload(
             course_id, f"video{ext}", io.BytesIO(data), len(data)
@@ -2449,9 +2447,9 @@ def _create_video(
         "url": media_service.media_url(media),
         "format": ext.lstrip("."),
         "markdown_reference": f"![{media.title}]({media_service.media_url(media)})",
-        "note": "Video anlegen UND im Kurs einbinden: die Markdown-Referenz per "
-                "edit_content in ein Skript-Kapitel oder Slide-Deck einfügen "
-                "(Syntax: markdown_manual). Höhe steuern: {.height=<px>}.",
+        "note": "Create the video AND embed it in the course: insert the Markdown reference "
+                "into a script chapter or slide deck via edit_content "
+                "(syntax: markdown_manual). Control the height: {.height=<px>}.",
     })
 
 
@@ -2464,39 +2462,39 @@ async def create_image(
     description: Optional[str] = None,
     version_label: Optional[str] = None,
 ) -> str:
-    """Legt ein neues Bild- ODER Video-Medium im Kurs an.
+    """Creates a new image OR video medium in the course.
 
-    Bilder: PNG/JPEG/WebP/GIF, max. 5 MB. Videos: mp4/WebM, max. 500 MB —
-    werden erkannt und als Video-Medium gespeichert (kein Bild; Einbindung
-    wie bei Bildern, Höhe via {.height=<px>}).
+    Images: PNG/JPEG/WebP/GIF, max. 5 MB. Videos: mp4/WebM, max. 500 MB —
+    are detected and stored as a video medium (not an image; embedding
+    like images, height via {.height=<px>}).
 
-    source = Data-URL (data:image/png;base64,…) für kleine Dateien ODER eine
-    öffentliche http(s)-URL, die der Server lädt (keine Redirects, keine
-    lokalen/internen Adressen). description = 2–4 Sätze, was das Medium zeigt
-    (optional). Der Rückgabewert enthält die fertige Markdown-Referenz zum
-    Einbinden in Skript/Folien: ![<Titel>](/media/<course_id>/<datei>).
+    source = data URL (data:image/png;base64,…) for small files OR a
+    public http(s) URL that the server downloads (no redirects, no
+    local/internal addresses). description = 2–4 sentences on what the medium shows
+    (optional). The return value contains the ready-made Markdown reference for
+    embedding in script/slides: ![<title>](/media/<course_id>/<file>).
 
-    SVG (Data-URL oder URL): wird NICHT rasterisiert, sondern als editierbares
-    SVG-Applet gespeichert (Media-Format „svg“). Konvertierung zu interaktivem
+    SVG (data URL or URL): is NOT rasterized but stored as an editable
+    SVG applet (media format "svg"). Conversion to interactive
     HTML: edit_applet (format='html').
 
-    Wikimedia-URLs (upload.wikimedia.org / thumb.wikimedia.org): die Datei
-    wird AUTOMATISCH über die MediaWiki-API nach Dateiname aufgelöst — der
-    Dateiname in der URL muss stimmen, Hash-Pfad und Thumbnail-Breite dürfen
-    ungenau/ungültig sein (der Server holt die korrekte URL).
-    Im Chat selbst generierte Bilder (z. B. DALL·E) sind meist zu groß für
-    die Data-URL-Variante — dann nur die URL-Variante nutzen, wenn eine
-    öffentliche Download-URL vorliegt; andernfalls das Bild in der
-    Kurs-Web-UI hochladen. version_label: optionales kurzes Label für die
-    Initial-Version — greift NUR bei SVG-Eingang (SVG-Applet); Raster-Bilder
-    und Videos haben keine Versions-History (Default „Erstellt")."""
+    Wikimedia URLs (upload.wikimedia.org / thumb.wikimedia.org): the file
+    is resolved AUTOMATICALLY by file name via the MediaWiki API — the
+    file name in the URL must be correct, hash path and thumbnail width may be
+    inaccurate/invalid (the server fetches the correct URL).
+    Images generated in the chat itself (e.g. DALL·E) are usually too large for
+    the data URL variant — then only use the URL variant if a
+    public download URL is available; otherwise upload the image in the
+    course web UI. version_label: optional short label for the
+    initial version — applies ONLY to SVG input (SVG applet); raster images
+    and videos have no version history (default "Created")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_image")
         if not (title or "").strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         src = (source or "").strip()
         if not src:
-            raise McpToolError("source fehlt (Data-URL oder http(s)-URL).")
+            raise McpToolError("source is missing (data URL or http(s) URL).")
         if src.lower().startswith("data:"):
             data = _decode_data_url(src)
         else:
@@ -2504,17 +2502,17 @@ async def create_image(
                 src, max_bytes=media_service.MAX_VIDEO_BYTES, timeout=120.0
             )
         if not data:
-            raise McpToolError("Leere Datei.")
+            raise McpToolError("Empty file.")
         vext = _video_ext(data)
         if vext:
             return _create_video(session, user, course_id, title, data, description, vext)
         if len(data) > media_service.MAX_UPLOAD_BYTES:
-            raise McpToolError(f"Bild zu groß (max. {media_service.MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+            raise McpToolError(f"Image too large (max. {media_service.MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
         try:
             ext, _fmt = _detect_image(data)
         except McpToolError:
-            # Kein Raster-Format → SVG-Versuch (sanitize_svg validiert hart
-            # und lehnt alles Nicht-SVG mit klarer Fehlermeldung ab).
+            # Not a raster format → try SVG (sanitize_svg validates strictly
+            # and rejects anything non-SVG with a clear error message).
             return _create_svg_applet(session, user, course_id, title, data, description, version_label)
         try:
             rel_path, mime, size = media_service.save_upload(course_id, f"img{ext}", data)
@@ -2540,7 +2538,7 @@ async def create_image(
             "title": media.title,
             "url": media_service.media_url(media),
             "markdown_reference": f"![{media.title}]({media_service.media_url(media)})",
-            "note": "Bild anlegen UND im Kurs einbinden: die Markdown-Referenz per edit_content in ein Skript-Kapitel oder Slide-Deck einfügen (Syntax: markdown_manual).",
+            "note": "Create the image AND embed it in the course: insert the Markdown reference into a script chapter or slide deck via edit_content (syntax: markdown_manual).",
         })
 
 
@@ -2554,23 +2552,23 @@ async def create_chapter(
     is_visible: bool = False,
     version_label: Optional[str] = None,
 ) -> str:
-    """Legt ein neues Skript-Kapitel am ENDE des Kurs-Skripts an.
+    """Creates a new script chapter at the END of the course script.
 
-    content = Kapitel-Inhalt in der AICampus-Markdown-Syntax
-    (markdown_manual("script")). Querverweise einbauen, wo sinnvoll:
-    @sec:/@eq:/@fig:/… auf bestehende Labels (vorher z. B. per
-    read_script_section lesen) und passende Übungsaufgaben per @task:243
-    bzw. MC-/Applet-Aufgaben interaktiv per @task_mc:243 / @task_applet:243 (je eigene Zeile;
-    Aufgaben-ID ohne Klammern; IDs: course_overview). summary = Kurzfassung
-    (optional, intern —
-    NICHT für Studenten sichtbar). is_visible = für Studenten sichtbar
-    (Default: False = Entwurf; erst bei fertigen Inhalt auf True setzen).
-    version_label: optionales kurzes Label für die Initial-Version
-    (Default „Erstellt")."""
+    content = chapter content in AICampus Markdown syntax
+    (markdown_manual("script")). Add cross-references where useful:
+    @sec:/@eq:/@fig:/… to existing labels (read them first, e.g. via
+    read_script_section) and matching exercise tasks via @task:243
+    or MC/applet tasks interactively via @task_mc:243 / @task_applet:243 (each on its own line;
+    task ID without brackets; IDs: course_overview). summary = summary
+    (optional, internal —
+    NOT visible to students). is_visible = visible to students
+    (default: False = draft; only set to True once the content is finished).
+    version_label: optional short label for the initial version
+    (default "Created")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_chapter")
         if not (title or "").strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         max_order = session.exec(
             select(func.max(ScriptSection.display_order))
             .where(ScriptSection.course_id == course_id)
@@ -2595,9 +2593,9 @@ async def create_chapter(
             "display_order": section.display_order,
             "visible": section.is_visible,
             "note": (
-                "Kapitel am Ende des Skripts angelegt. "
-                + ("Für Studenten sichtbar." if section.is_visible
-                   else "Noch NICHT für Studenten sichtbar (Entwurf) — nach Fertigstellung in der Kurs-Web-UI freischalten.")
+                "Chapter created at the end of the script. "
+                + ("Visible to students." if section.is_visible
+                   else "NOT yet visible to students (draft) — release it in the course web UI once finished.")
             ),
         })
 
@@ -2612,25 +2610,25 @@ async def create_slide_deck(
     is_visible: bool = False,
     version_label: Optional[str] = None,
 ) -> str:
-    """Legt ein neues Slide-Deck am ENDE der Deck-Liste des Kurses an.
+    """Creates a new slide deck at the END of the course's deck list.
 
-    content = Folien als Markdown, je Folie getrennt durch eine eigene Zeile
-    "---" (Syntax: markdown_manual("slides")); der Inhalt wird strikt
-    validiert. Querverweise einbauen, wo sinnvoll: @sec:/@eq:/@fig:/… auf
-    das Skript (bestehende Labels) und passende Übungsaufgaben per
-    @task:243 bzw. MC-/Applet-Aufgaben interaktiv per @task_mc:243 / @task_applet:243 (je eigene
-    Zeile; Aufgaben-ID ohne Klammern; IDs: course_overview). summary /
-    is_visible wie bei
-    create_chapter. version_label: optionales kurzes Label für die
-    Initial-Version (Default „Erstellt")."""
+    content = slides as Markdown, slides separated by a line of their own
+    "---" (syntax: markdown_manual("slides")); the content is strictly
+    validated. Add cross-references where useful: @sec:/@eq:/@fig:/… to
+    the script (existing labels) and matching exercise tasks via
+    @task:243 or MC/applet tasks interactively via @task_mc:243 / @task_applet:243 (each on its own
+    line; task ID without brackets; IDs: course_overview). summary /
+    is_visible as in
+    create_chapter. version_label: optional short label for the
+    initial version (default "Created")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_slide_deck")
         if not (title or "").strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         try:
             parse_slides(content or "")
         except SlideError as e:
-            raise McpToolError(f"Kein gültiges Slide-Deck: {e}")
+            raise McpToolError(f"Not a valid slide deck: {e}")
         max_order = session.exec(
             select(func.max(CourseMaterial.display_order))
             .where(CourseMaterial.course_id == course_id)
@@ -2656,9 +2654,9 @@ async def create_slide_deck(
             "display_order": material.display_order,
             "visible": material.is_visible,
             "note": (
-                "Slide-Deck angelegt. "
-                + ("Für Studenten sichtbar." if material.is_visible
-                   else "Noch NICHT für Studenten sichtbar (Entwurf) — nach Fertigstellung in der Kurs-Web-UI freischalten.")
+                "Slide deck created. "
+                + ("Visible to students." if material.is_visible
+                   else "NOT yet visible to students (draft) — release it in the course web UI once finished.")
             ),
         })
 
@@ -2670,24 +2668,24 @@ async def reorder_content(
     order: list[int],
     ctx: Context,
 ) -> str:
-    """Sortiert Skript-Kapitel (type="script_section"), Slide-Decks
-    ("slide_deck"), Übungsaufgaben ("task") oder Quellen ("reference")
-    eines Kurses neu (Write).
+    """Reorders script chapters (type="script_section"), slide decks
+    ("slide_deck"), exercise tasks ("task") or references ("reference")
+    of a course (write).
 
-    order = IDs in der gewünschten neuen Reihenfolge (IDs: course_overview /
-    list_references). Die Liste muss ALLE Elemente dieses Typs im Kurs genau
-    einmal enthalten (Papierkorb-Elemente zählen nicht). ACHTUNG Quellen: die
-    Zitations-Nummern = Position in der Reihenfolge, ein Umsortieren ändert
-    also die Nummern aller Quellen. Es werden keine Versionen angelegt (nur
-    die Reihenfolge ändert sich, kein Inhalt). Offene Seiten aktualisieren sich still."""
+    order = IDs in the desired new order (IDs: course_overview /
+    list_references). The list must contain ALL elements of this type in the course exactly
+    once (trashed elements do not count). CAUTION references: the
+    citation numbers = position in the order, so reordering changes
+    the numbers of all references. No versions are created (only
+    the order changes, no content). Open pages update silently."""
     models = {
-        "script_section": (ScriptSection, "Kapitel"),
-        "slide_deck": (CourseMaterial, "Slide-Decks"),
-        "task": (Task, "Aufgaben"),
-        "reference": (CourseReference, "Quellen"),
+        "script_section": (ScriptSection, "chapters"),
+        "slide_deck": (CourseMaterial, "slide decks"),
+        "task": (Task, "tasks"),
+        "reference": (CourseReference, "references"),
     }
     if type not in models:
-        raise McpToolError(f"type muss einer von {', '.join(models)} sein.")
+        raise McpToolError(f"type must be one of {', '.join(models)}.")
     with Session(engine) as session:
         _auth(ctx, session, course_id, write=True, tool_name="reorder_content")
         model, label = models[type]
@@ -2696,23 +2694,23 @@ async def reorder_content(
             stmt = stmt.where(CourseMaterial.material_type == MaterialType.SLIDES)
         items = {i.id: i for i in session.exec(stmt).all()}
         if len(order) != len(set(order)):
-            raise McpToolError("order enthält doppelte IDs.")
+            raise McpToolError("order contains duplicate IDs.")
         unknown = [i for i in order if i not in items]
         missing = [i for i in items if i not in order]
         if unknown or missing:
             raise McpToolError(
-                f"order muss genau alle {label} des Kurses enthalten. "
-                f"Unbekannte IDs: {unknown or '–'}; fehlende IDs: {missing or '–'}."
+                f"order must contain exactly all {label} of the course. "
+                f"Unknown IDs: {unknown or '–'}; missing IDs: {missing or '–'}."
             )
         for idx, item_id in enumerate(order):
             items[item_id].display_order = idx
             session.add(items[item_id])
         session.commit()
         if order:
-            # Quiet-Live-Update: offene Seiten holen sich die neue Reihenfolge
-            # (origin_type="reorder"); bei Quellen ändern sich zudem die Nummern.
+            # Quiet live update: open pages fetch the new order
+            # (origin_type="reorder"); for references the numbers change too.
             notify.push_content_updated(session, course_id, type, order[0], origin_type="reorder")
-        return _json({"type": type, "order": order, "note": f"{label}-Reihenfolge aktualisiert."})
+        return _json({"type": type, "order": order, "note": f"Order of {label} updated."})
 
 
 def _validate_deadline(deadline: Optional[str]) -> None:
@@ -2722,24 +2720,24 @@ def _validate_deadline(deadline: Optional[str]) -> None:
         datetime.fromisoformat(deadline.replace("Z", "+00:00"))
     except ValueError:
         raise McpToolError(
-            f"deadline ist kein gültiges ISO-Datum ('2025-02-15T23:59'): {deadline!r}"
+            f"deadline is not a valid ISO date ('2025-02-15T23:59'): {deadline!r}"
         )
 
 
 def _normalize_deadline_mcp(deadline: Optional[str]) -> Optional[str]:
-    """Deadline → ISO-UTC (Z). Ohne Zonen-Marker gilt die Campus-Zone
-    (Europe/Berlin) — der Agent liefert lokale Wall-Clock-Zeiten."""
+    """Deadline → ISO UTC (Z). Without a zone marker the campus zone
+    (Europe/Berlin) applies — the agent supplies local wall-clock times."""
     if not deadline:
         return None
     try:
         return deadline_from_local(deadline)
     except (ValueError, KeyError):
-        raise McpToolError(f"deadline ist nicht interpretierbar: {deadline!r}")
+        raise McpToolError(f"deadline cannot be interpreted: {deadline!r}")
 
 
 def _mc_data_from_questions(existing: Optional[str], questions: list[dict]) -> dict:
-    """Fragen-Liste → validiertes mc_data-Dict. penalty_enabled wird aus dem
-    bestehenden mc_data übernommen (neue Aufgabe → False)."""
+    """Question list → validated mc_data dict. penalty_enabled is taken from the
+    existing mc_data (new task → False)."""
     penalty = False
     if existing:
         try:
@@ -2751,7 +2749,7 @@ def _mc_data_from_questions(existing: Optional[str], questions: list[dict]) -> d
             {"penalty_enabled": penalty, "questions": questions}, ensure_ascii=False
         ))
     except McValidationError as e:
-        raise McpToolError(f"Ungültige Multiple-Choice-Fragen: {e}")
+        raise McpToolError(f"Invalid multiple-choice questions: {e}")
 
 
 @mcp_tool
@@ -2771,100 +2769,100 @@ async def create_task(
     is_visible: bool = False,
     version_label: Optional[str] = None,
 ) -> str:
-    """Legt eine neue Übungsaufgabe am ENDE der Aufgaben-Liste des Kurses an.
+    """Creates a new exercise task at the END of the course's task list.
 
-    type = "text" (Klassische Aufgabe, Abgabe als Text), "mc" (Multiple
-    Choice mit sofortigem Feedback), "upload" (Abgabe als Datei/Zip —
-    Template- und Musterlösungs-Datei danach mit set_upload_task_file
-    setzen) oder "extern" (außerhalb des Systems bewertet, z. B. Vortrag
-    oder Notenübertragung — Studierende geben NICHTS ab; die Bewertung
-    erfolgt vom Tutor/Prof in der Kurs-Web-UI) oder "applet" (ein
-    interaktives HTML-Applet bewertet selbst und reicht per
-    AICampus.submit({points, feedback}) ein — Applet vorher mit
-    create_applet anlegen, Aufgaben-Modus s. markdown_manual("applet");
-    Aufgabenstellung möglichst KURZ, das Applet selbst selbsterklärend).
-    Workspace-Aufgaben
-    (Code-Runs) sind via MCP NICHT unterstützt — bitte Kurs-Web-UI.
+    type = "text" (classic task, submission as text), "mc" (multiple
+    choice with immediate feedback), "upload" (submission as file/zip —
+    set the template and sample solution file afterwards with set_upload_task_file)
+    or "extern" (graded outside the system, e.g. talk
+    or grade transfer — students submit NOTHING; grading
+    is done by the tutor/prof in the course web UI) or "applet" (an
+    interactive HTML applet grades by itself and submits via
+    AICampus.submit({points, feedback}) — create the applet beforehand with
+    create_applet, task mode see markdown_manual("applet");
+    keep the task description as SHORT as possible, the applet itself self-explanatory).
+    Workspace tasks
+    (code runs) are NOT supported via MCP — please use the course web UI.
 
-    description / text_template / model_solution: AICampus-Markdown wie
-    im Skript (Details: markdown_manual("script")) — **fett**, Listen,
-    $math$, $$formel$$, Tabellen, ```mermaid```-Graphen, Medien aus
-    list_media. Querverweise auf Skript/Quellen als NORMALER FLOSSTEXT
-    (nie in Backticks): @fig:/@eq:/@code:/@box:/@tab:/@sec:/@cite: — NUR
-    Labels/Keys, die im Kurs tatsächlich existieren (vorher z. B. per
-    read_script_section lesen); in der Aufgabe selbst KEINE neuen
-    fig/eq/code/box/tab-Labels anlegen.
-    model_solution: IMMER inkl. Bewertungskriterien (max. max_points
-    Punkte; nur Punkte, die aus der Aufgabenstellung ersichtlich sind);
-    für Studenten nur nach Abgabe sichtbar.
-    text_template (nur type="text"): Antwort-Gerüst für die Studenten
-    (Lückentext, Tabelle, …) — nur wenn ein Gerüst sinnvoll ist; die
-    Musterlösung zeigt die vollständig ausgefüllte Vorlage. Bei
-    type="upload" dient model_solution als Bewertungskriterien-Text;
-    die eigentliche Musterlösung ist eine DATEI (set_upload_task_file,
+    description / text_template / model_solution: AICampus Markdown as
+    in the script (details: markdown_manual("script")) — **bold**, lists,
+    $math$, $$formula$$, tables, ```mermaid``` graphs, media from
+    list_media. Cross-references to script/references as NORMAL RUNNING TEXT
+    (never in backticks): @fig:/@eq:/@code:/@box:/@tab:/@sec:/@cite: — ONLY
+    labels/keys that actually exist in the course (read them first, e.g. via
+    read_script_section); do NOT create new
+    fig/eq/code/box/tab labels in the task itself.
+    model_solution: ALWAYS incl. grading criteria (max. max_points
+    points; only points that are evident from the task description);
+    visible to students only after submission.
+    text_template (type="text" only): answer scaffold for the students
+    (cloze text, table, …) — only if a scaffold makes sense; the
+    sample solution shows the completely filled-in template. With
+    type="upload", model_solution serves as the grading criteria text;
+    the actual sample solution is a FILE (set_upload_task_file,
     kind="solution").
-    applet_src (nur type="applet", Pflicht): URL des HTML-Applets aus
-    list_media/create_applet, optional mit Parametern als Hash, z. B.
-    "/media/3/ab12.html#level=2" (im Applet: AICampus.params.level) —
-    so lässt sich ein Applet für mehrere Aufgaben/Level wiederverwenden.
-    Das Applet liefert die Punkte (0…max_points). model_solution optional (z. B.
-    Lösungsweg/Strategie).
-    max_points: Pflicht bei type="text"/"upload"/"extern"/"applet"; bei type="mc"
-    wird sie aus der Punkte-Summe der Fragen abgeleitet (Angabe wird
-    ignoriert).
-    mc_questions (nur type="mc", Pflicht): Liste von Fragen im Format
-    {"question": str, "points": int ≥ 0, "multi_select": bool (Default false),
+    applet_src (type="applet" only, required): URL of the HTML applet from
+    list_media/create_applet, optionally with parameters as a hash, e.g.
+    "/media/3/ab12.html#level=2" (in the applet: AICampus.params.level) —
+    this way one applet can be reused for several tasks/levels.
+    The applet supplies the points (0…max_points). model_solution optional (e.g.
+    solution path/strategy).
+    max_points: required for type="text"/"upload"/"extern"/"applet"; for type="mc"
+    it is derived from the sum of the question points (a given value is
+    ignored).
+    mc_questions (type="mc" only, required): list of questions in the format
+    {"question": str, "points": int ≥ 0, "multi_select": bool (default false),
      "options": [{"text": str, "correct": bool, "feedback": str (optional),
-                  "feedback_wrong": str (optional, bei multi_select)}]}
-    Regeln: mind. 2 Optionen je Frage; multi_select=false → genau EINE
-    richtige Option; multi_select=true → mind. 1 richtig UND mind. 1
-    falsch; insgesamt mind. 1 Punkt.
-    max_attempts: max. Versuchszahl (optional, weggelassen =
-    unlimitiert). deadline: "2025-02-15T23:59" (optional; ohne Zeitzone
-    = Campus-Zone Europe/Berlin, wird intern in UTC gespeichert).
-    is_visible: für Studenten sichtbar (Default: False = Entwurf — erst bei
-    fertiger Aufgabe auf True setzen). version_label: optionales kurzes
-    Label für die Initial-Version (Default „Erstellt")."""
+                  "feedback_wrong": str (optional, for multi_select)}]}
+    Rules: at least 2 options per question; multi_select=false → exactly ONE
+    correct option; multi_select=true → at least 1 correct AND at least 1
+    wrong; at least 1 point in total.
+    max_attempts: max. number of attempts (optional, omitted =
+    unlimited). deadline: "2025-02-15T23:59" (optional; without time zone
+    = campus zone Europe/Berlin, stored internally in UTC).
+    is_visible: visible to students (default: False = draft — only set to True
+    once the task is finished). version_label: optional short
+    label for the initial version (default "Created")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_task")
         if type not in ("text", "mc", "upload", "extern", "applet"):
             raise McpToolError(
-                "type muss 'text', 'mc', 'upload', 'extern' oder 'applet' sein "
-                "(Workspace-Aufgaben werden via MCP nicht unterstützt — "
-                "bitte in der Kurs-Web-UI anlegen)."
+                "type must be 'text', 'mc', 'upload', 'extern' or 'applet' "
+                "(workspace tasks are not supported via MCP — "
+                "please create them in the course web UI)."
             )
         if not (title or "").strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         if not (description or "").strip():
-            raise McpToolError("Die Aufgabenstellung (description) darf nicht leer sein.")
+            raise McpToolError("The task description (description) must not be empty.")
         _validate_deadline(deadline)
         if max_attempts is not None and max_attempts < 1:
-            raise McpToolError("max_attempts muss ≥ 1 sein (weggelassen = unlimitiert).")
+            raise McpToolError("max_attempts must be ≥ 1 (omitted = unlimited).")
         if max_points is not None and max_points < 0:
-            raise McpToolError("max_points muss ≥ 0 sein.")
+            raise McpToolError("max_points must be ≥ 0.")
         mc_data = None
         if type == "mc":
             if text_template is not None:
-                raise McpToolError("text_template ist nur für type='text' erlaubt.")
+                raise McpToolError("text_template is only allowed for type='text'.")
             if not (isinstance(mc_questions, list) and mc_questions):
-                raise McpToolError("type='mc' erfordert mc_questions (Liste von mind. einer Frage).")
+                raise McpToolError("type='mc' requires mc_questions (list of at least one question).")
             mc_data = _mc_data_from_questions(None, mc_questions)
         else:
             if mc_questions is not None:
-                raise McpToolError("mc_questions ist nur für type='mc' erlaubt.")
+                raise McpToolError("mc_questions is only allowed for type='mc'.")
             if type in ("upload", "extern", "applet") and text_template is not None:
-                raise McpToolError("text_template ist nur für type='text' erlaubt.")
+                raise McpToolError("text_template is only allowed for type='text'.")
             if max_points is None:
-                raise McpToolError(f"type='{type}' erfordert max_points.")
+                raise McpToolError(f"type='{type}' requires max_points.")
         if type == "applet":
             if not (applet_src or "").strip():
-                raise McpToolError("type='applet' erfordert applet_src (z. B. /media/3/<datei>.html#level=1).")
+                raise McpToolError("type='applet' requires applet_src (e.g. /media/3/<file>.html#level=1).")
             try:
                 applet_src = applet_task_service.normalize_applet_src(session, course_id, applet_src)
             except applet_task_service.AppletTaskError as e:
                 raise McpToolError(str(e))
         elif applet_src is not None:
-            raise McpToolError("applet_src ist nur für type='applet' erlaubt.")
+            raise McpToolError("applet_src is only allowed for type='applet'.")
         max_order = session.exec(
             select(func.max(Task.display_order)).where(Task.course_id == course_id)
         ).one()
@@ -2898,14 +2896,14 @@ async def create_task(
             "display_order": task.display_order,
             "visible": task.is_visible,
             "note": (
-                "Aufgabe am Ende der Aufgaben-Liste angelegt. "
-                + ("Für Studenten sichtbar." if task.is_visible
-                   else "Noch NICHT für Studenten sichtbar (Entwurf) — nach Fertigstellung in der Kurs-Web-UI freischalten.")
-                + (" Template- und Musterlösungs-Datei mit set_upload_task_file setzen."
+                "Task created at the end of the task list. "
+                + ("Visible to students." if task.is_visible
+                   else "NOT yet visible to students (draft) — release it in the course web UI once finished.")
+                + (" Set the template and sample solution file with set_upload_task_file."
                    if task.task_type.value == "upload" else "")
-                + (" Extern bewertet: Tutor/Prof vergibt in der Kurs-Web-UI Punkte + Feedback (keine Abgabe, kein LLM-Grading)."
+                + (" Graded externally: tutor/prof assigns points + feedback in the course web UI (no submission, no LLM grading)."
                    if task.task_type.value == "extern" else "")
-                + (" Das Applet bewertet selbst (AICampus.submit({points, feedback}))."
+                + (" The applet grades by itself (AICampus.submit({points, feedback}))."
                    if task.task_type.value == "applet" else "")
             ),
         })
@@ -2929,64 +2927,64 @@ async def edit_task(
     applet_src: Optional[str] = None,
     version_label: Optional[str] = None,
 ) -> str:
-    """Bearbeitet eine bestehende Übungsaufgabe. ref = Aufgabe-ID oder
-    exakter Titel (Liste: course_overview); Aufgabe zuerst mit read_task
-    lesen. Der Aufgabentyp kann NICHT gewechselt werden. Gleiche
-    Inhalts-Regeln wie create_task (AICampus-Markdown, Musterlösung mit
-    Bewertungskriterien, Querverweise nur mit tatsächlich vorhandenen
-    Labels).
+    """Edits an existing exercise task. ref = task ID or
+    exact title (list: course_overview); read the task first with read_task.
+    The task type can NOT be changed. Same
+    content rules as create_task (AICampus Markdown, sample solution with
+    grading criteria, cross-references only with labels that actually
+    exist).
 
-    Alle Parameter optional — nur angegebene Felder werden geändert:
-    - title / description: neuer Wert
-    - model_solution: neue Musterlösung ("" = entfernen)
-    - max_points: nur für Text-Aufgaben; bei MC-Aufgaben wird sie aus der
-      Fragen-Punkte-Summe abgeleitet (→ mc_questions angeben)
-    - max_attempts / hints_enabled / is_visible: neuer Wert
-    - deadline: neues ISO-Datum ("" = entfernen; ohne Zeitzone = Campus-Zone Europe/Berlin)
-    - text_template: nur für Text-Aufgaben ("" = entfernen)
-    - mc_questions: nur für MC-Aufgaben — KOMPLETTER Ersatz der Fragen
-      (Format wie bei create_task)
-    - applet_src: nur für Applet-Aufgaben — Applet-URL inkl. optionalem
-      #Parameter-Hash (z. B. "/media/3/ab12.html#level=3")
+    All parameters optional — only the given fields are changed:
+    - title / description: new value
+    - model_solution: new sample solution ("" = remove)
+    - max_points: only for text tasks; for MC tasks it is derived from the
+      sum of the question points (→ specify mc_questions)
+    - max_attempts / hints_enabled / is_visible: new value
+    - deadline: new ISO date ("" = remove; without time zone = campus zone Europe/Berlin)
+    - text_template: only for text tasks ("" = remove)
+    - mc_questions: only for MC tasks — COMPLETE replacement of the questions
+      (format as in create_task)
+    - applet_src: only for applet tasks — applet URL incl. optional
+      #parameter hash (e.g. "/media/3/ab12.html#level=3")
 
-    Nach dem Edit wird automatisch die Version „MCP Edit“ (neuer Zustand)
-    angelegt — der Zustand vorher ist die Version davor
-    (Rückgängig: list_versions + restore_version). version_label: optionales
-    kurzes Label für die angelegte Version (z. B. "Frage 2 hinzugefügt");
-    Default „MCP Edit“."""
+    After the edit, the version "MCP Edit" (new state) is created
+    automatically — the previous state is the version before it
+    (undo: list_versions + restore_version). version_label: optional
+    short label for the created version (e.g. "Question 2 added");
+    default "MCP Edit"."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="edit_task")
-        task = _resolve(session, Task, course_id, ref, "Aufgabe")
+        task = _resolve(session, Task, course_id, ref, "Task")
         params = (
             title, description, model_solution, max_points, max_attempts,
             deadline, hints_enabled, is_visible, text_template, mc_questions, applet_src,
         )
         if all(p is None for p in params):
             raise McpToolError(
-                "Nichts zu ändern: mindestens ein Feld angeben (title, description, "
+                "Nothing to change: specify at least one field (title, description, "
                 "model_solution, max_points, max_attempts, deadline, hints_enabled, "
                 "is_visible, text_template, mc_questions, applet_src)."
             )
         _validate_deadline(deadline)
         if max_attempts is not None and max_attempts < 1:
-            raise McpToolError("max_attempts muss ≥ 1 sein (weggelassen = unlimitiert).")
+            raise McpToolError("max_attempts must be ≥ 1 (omitted = unlimited).")
         if max_points is not None and max_points < 0:
-            raise McpToolError("max_points muss ≥ 0 sein.")
+            raise McpToolError("max_points must be ≥ 0.")
         if title is not None and not title.strip():
-            raise McpToolError("Der Titel darf nicht leer sein.")
+            raise McpToolError("The title must not be empty.")
         if description is not None and not description.strip():
-            raise McpToolError("Die Aufgabenstellung darf nicht leer sein.")
+            raise McpToolError("The task description must not be empty.")
         ttype = task.task_type
         if text_template is not None and ttype != TaskType.TEXT:
-            raise McpToolError("text_template ist nur für Text-Aufgaben erlaubt.")
+            raise McpToolError("text_template is only allowed for text tasks.")
         if mc_questions is not None and ttype != TaskType.MC:
-            raise McpToolError("mc_questions ist nur für MC-Aufgaben erlaubt.")
+            raise McpToolError("mc_questions is only allowed for MC tasks.")
         if applet_src is not None and ttype != TaskType.APPLET:
-            raise McpToolError("applet_src ist nur für Applet-Aufgaben erlaubt.")
+            raise McpToolError("applet_src is only allowed for applet tasks.")
         if max_points is not None and ttype == TaskType.MC:
             raise McpToolError(
-                "Bei MC-Aufgaben wird max_points aus der Punkte-Summe der Fragen "
-                "abgeleitet — mc_questions statt max_points angeben."
+                "For MC tasks, max_points is derived from the sum of the question points "
+                "— specify mc_questions instead of max_points."
             )
         changed: list[str] = []
         if title is not None:
@@ -3018,7 +3016,7 @@ async def edit_task(
             changed.append("text_template")
         if mc_questions is not None:
             if not (isinstance(mc_questions, list) and mc_questions):
-                raise McpToolError("mc_questions muss eine Liste von mind. einer Frage sein.")
+                raise McpToolError("mc_questions must be a list of at least one question.")
             mc_data = _mc_data_from_questions(task.mc_data, mc_questions)
             task.mc_data = json.dumps(mc_data, ensure_ascii=False)
             task.max_points = mc_total_points(mc_data)
@@ -3029,7 +3027,7 @@ async def edit_task(
             except applet_task_service.AppletTaskError as e:
                 raise McpToolError(str(e))
             if not task.applet_src:
-                raise McpToolError("applet_src darf bei Applet-Aufgaben nicht leer sein.")
+                raise McpToolError("applet_src must not be empty for applet tasks.")
             changed.append("applet_src")
         task.updated_at = datetime.now(timezone.utc)
         session.add(task)
@@ -3056,32 +3054,32 @@ async def set_upload_task_file(
     source: str,
     ctx: Context,
 ) -> str:
-    """Setzt die Datei einer Upload-Aufgabe: Template (kind="template",
-    von Studierenden zum Bearbeiten herunterladbar) oder Musterlösung
-    (kind="solution", nur für die LLM-Bewertung relevant). ERSETZT eine
-    bestehende Datei — ein Löschen gibt es nicht (neues Setzen =
-    Überschreiben).
+    """Sets the file of an upload task: template (kind="template",
+    downloadable by students to work on) or sample solution
+    (kind="solution", only relevant for LLM grading). REPLACES an
+    existing file — there is no deletion (setting again =
+    overwriting).
 
-    source: die Datei als TEXT (Code/Text/Markdown — einfach der Inhalt)
-    ODER eine data:-URL (base64, für Binärdateien und Zips) ODER eine
-    öffentliche http(s)-URL. Max. 200 MB.
+    source: the file as TEXT (code/text/Markdown — simply the content)
+    OR a data: URL (base64, for binary files and zips) OR a
+    public http(s) URL. Max. 200 MB.
 
-    task_id: die Upload-Aufgabe (read_task zeigt bei type="upload" die
-    vorhandenen Dateinamen; Liste: course_overview)."""
+    task_id: the upload task (read_task shows the existing file names
+    for type="upload"; list: course_overview)."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="set_upload_task_file")
-        task = _resolve(session, Task, course_id, task_id, "Aufgabe")
+        task = _resolve(session, Task, course_id, task_id, "Task")
         if task.task_type.value != "upload":
-            raise McpToolError("Das ist keine Upload-Aufgabe (type muss 'upload' sein).")
+            raise McpToolError("This is not an upload task (type must be 'upload').")
         if kind not in ("template", "solution"):
-            raise McpToolError('kind muss "template" oder "solution" sein.')
+            raise McpToolError('kind must be "template" or "solution".')
         try:
             safe_name = upload_service.safe_filename(filename)
         except ValueError:
-            raise McpToolError("filename: ungültiger Dateiname (nur Basisname ohne Pfade).")
+            raise McpToolError("filename: invalid file name (base name only, without paths).")
         src = (source or "").strip()
         if not src:
-            raise McpToolError("source darf nicht leer sein.")
+            raise McpToolError("source must not be empty.")
         if src.startswith("data:"):
             data = _decode_data_url(src)
         elif src.startswith(("http://", "https://")):
@@ -3089,7 +3087,7 @@ async def set_upload_task_file(
         else:
             data = src.encode("utf-8")
         if len(data) > UPLOAD_MAX_FILE_BYTES:
-            raise McpToolError(f"Datei zu groß (max. {UPLOAD_MAX_FILE_BYTES // (1024 * 1024)} MB).")
+            raise McpToolError(f"File too large (max. {UPLOAD_MAX_FILE_BYTES // (1024 * 1024)} MB).")
         field = "upload_template" if kind == "template" else "upload_solution_file"
         old = getattr(task, field)
         upload_service.save_task_file(int(task.id), safe_name, data)
@@ -3100,9 +3098,9 @@ async def set_upload_task_file(
         session.add(task)
         session.commit()
         session.refresh(task)
-        # Datei kann sich bei gleichem Dateinamen geändert haben →
-        # bewusst OHNE skip_if_same_as_latest (Feld-Snapshot allein
-        # würde den no-op melden).
+        # The file may have changed with the same file name →
+        # deliberately WITHOUT skip_if_same_as_latest (the field snapshot alone
+        # would report a no-op).
         version_service.snapshot_current(
             session, user, "task", int(task.id), name="MCP Edit")
         return _json({
@@ -3111,8 +3109,8 @@ async def set_upload_task_file(
             "filename": safe_name,
             "size": len(data),
             "note": (
-                'Automatisch angelegt: Version „MCP Edit“ (neuer Zustand). Zustand '
-                "vorher = die Version davor (Rückgängig: list_versions + restore_version)."
+                'Created automatically: version "MCP Edit" (new state). Previous '
+                "state = the version before it (undo: list_versions + restore_version)."
             ),
         })
 
@@ -3125,26 +3123,26 @@ async def read_upload_task_file(
     ctx: Context,
     path: Optional[str] = None,
 ) -> str:
-    """Liest die Template- (kind="template") oder Musterlösungs-Datei
-    (kind="solution") einer Upload-Aufgabe (Inhalt als Text, gekürzt).
+    """Reads the template (kind="template") or sample solution file
+    (kind="solution") of an upload task (content as text, truncated).
 
-    Bei ZIP-Dateien: ohne path = Dateiliste im Archiv; mit path = Inhalt
-    einer Datei aus dem Archiv (Pfade aus der Liste). Nur für Tutor/Prof."""
+    For ZIP files: without path = file list in the archive; with path = content
+    of a file from the archive (paths from the list). Tutor/prof only."""
     with Session(engine) as session:
         user, _token, role = _auth(ctx, session, course_id, tool_name="read_upload_task_file")
         if not _is_tutor(role):
             raise McpToolError(
-                "Nur für Tutor/Prof (Studenten sehen die Template-Datei in der Web-UI).")
-        task = _resolve(session, Task, course_id, task_id, "Aufgabe")
+                "Tutor/prof only (students see the template file in the web UI).")
+        task = _resolve(session, Task, course_id, task_id, "Task")
         if task.task_type.value != "upload":
-            raise McpToolError("Das ist keine Upload-Aufgabe (type muss 'upload' sein).")
+            raise McpToolError("This is not an upload task (type must be 'upload').")
         if kind not in ("template", "solution"):
-            raise McpToolError('kind muss "template" oder "solution" sein.')
+            raise McpToolError('kind must be "template" or "solution".')
         name = task.upload_template if kind == "template" else task.upload_solution_file
         p = upload_service.task_upload_file(int(task.id), name)
         if not p:
             raise McpToolError(
-                f"Keine {kind}-Datei für diese Aufgabe (setzen: set_upload_task_file).")
+                f"No {kind} file for this task (set it: set_upload_task_file).")
         truncated = False
         if upload_service.is_zip_file(p):
             if not path:
@@ -3153,16 +3151,16 @@ async def read_upload_task_file(
                     "file": name,
                     "type": "zip",
                     "files": [{"path": f["path"], "size": f["size"]} for f in files],
-                    "hint": "Inhalt lesen: path = Pfad aus der Liste.",
+                    "hint": "Read content: path = path from the list.",
                 })
             try:
                 data = upload_service.read_upload_file(p, path)
             except (ValueError, OSError, zipfile.BadZipFile):
                 raise McpToolError(
-                    f"Datei '{path}' nicht im Archiv (Liste: ohne path aufrufen).")
+                    f"File '{path}' not in the archive (list: call without path).")
         else:
             if path:
-                raise McpToolError("path ist nur für ZIP-Dateien relevant.")
+                raise McpToolError("path is only relevant for ZIP files.")
             data = p.read_bytes()
             if len(data) > 2_000_000:
                 data = data[:2_000_000]
@@ -3172,18 +3170,18 @@ async def read_upload_task_file(
                 "file": name,
                 "path": path,
                 "binary": True,
-                "note": f"Binärdatei ({len(data)} Bytes) — Inhalt nicht als Text lesbar.",
+                "note": f"Binary file ({len(data)} bytes) — content not readable as text.",
             })
         text = data.decode("utf-8", errors="replace")
         if len(text) > 100_000:
-            text = text[:100_000] + "\n… (gekürzt) …"
+            text = text[:100_000] + "\n… (truncated) …"
             truncated = True
         return _json({"file": name, "path": path, "truncated": truncated, "content": text})
 
 
 def _require_prof_for_course_type(type: str, role: CourseRole) -> None:
     if type == "course" and role != CourseRole.PROF:
-        raise McpToolError("Kurs-Einstellungen (type='course') dürfen nur Professoren bearbeiten.")
+        raise McpToolError("Only professors may edit course settings (type='course').")
 
 
 @mcp_tool
@@ -3197,33 +3195,33 @@ async def edit_course(
     teaser_media_id: Optional[int] = None,
     version_label: Optional[str] = None,
 ) -> str:
-    """Ändert die Kurs-Grunddaten (nur Professor). Es werden NUR die
-    angegebenen Felder geändert; alle anderen bleiben unverändert.
+    """Changes the basic course data (professor only). ONLY the
+    given fields are changed; all others remain unchanged.
 
-    - name: Kurstitel (nicht leer)
-    - short_info: Kurzinfo (max. 50 Zeichen, z. B. "WS 2025/26"; "" = leeren)
-    - description: Kursbeschreibung im Info-Tab, AICampus-Markdown
-      (markdown_manual; "" = leeren). Zum Ändern zuerst den aktuellen Wert
-      aus course_overview lesen.
-    - description_edits: STELLENWEISE Edits an der Beschreibung (statt
-      komplettem Ersatz; nicht zusammen mit description) — gleiche Ops wie
-      edit_content (script_section), "heading" = existierende Heading,
-      wortgleich:
-        {"op": "replace_section", "heading": "## Ziele", "content": "…"}
-        {"op": "insert_after", "heading": "## Ziele", "content": "…"}
-        {"op": "delete_section", "heading": "## Altes"}
-        {"op": "replace_span", "old": "…", "new": "…"}   (für die meisten
-        Änderungen am einfachsten; "old" muss eindeutig vorkommen)
-      Fehlgeschlagene Edits werden als Warnung gemeldet, die übrigen
-      angewendet.
-    - teaser_media_id: Medium-ID aus list_media (Bild/Video/Applet) als
-      Kurs-Teaser; 0 = Teaser entfernen
+    - name: course title (not empty)
+    - short_info: short info (max. 50 characters, e.g. "WS 2025/26"; "" = clear)
+    - description: course description in the info tab, AICampus Markdown
+      (markdown_manual; "" = clear). To change it, first read the current value
+      from course_overview.
+    - description_edits: TARGETED edits to the description (instead of
+      complete replacement; not together with description) — same ops as
+      edit_content (script_section), "heading" = existing heading,
+      verbatim:
+        {"op": "replace_section", "heading": "## Goals", "content": "…"}
+        {"op": "insert_after", "heading": "## Goals", "content": "…"}
+        {"op": "delete_section", "heading": "## Old"}
+        {"op": "replace_span", "old": "…", "new": "…"}   (easiest for most
+        changes; "old" must occur uniquely)
+      Failed edits are reported as warnings, the others are
+      applied.
+    - teaser_media_id: medium ID from list_media (image/video/applet) as
+      course teaser; 0 = remove teaser
 
-    Vor der ersten Änderung wird der Ausgangszustand als Version gesichert;
-    nach dem Edit wird die Version „MCP Edit“ (neuer Zustand) angelegt
-    (Rückgängig: list_versions(type="course") + restore_version).
-    version_label: optionales kurzes Label für diese Version
-    (z. B. "Beschreibung überarbeitet"); Default „MCP Edit“."""
+    Before the first change, the initial state is saved as a version;
+    after the edit, the version "MCP Edit" (new state) is created
+    (undo: list_versions(type="course") + restore_version).
+    version_label: optional short label for this version
+    (e.g. "Description revised"); default "MCP Edit"."""
     with Session(engine) as session:
         user, _token, role = _auth(ctx, session, course_id, write=True, tool_name="edit_course")
         _require_prof_for_course_type("course", role)
@@ -3236,7 +3234,7 @@ async def edit_course(
         warnings = None
         if description is not None:
             if description_edits:
-                raise McpToolError("Entweder 'description' (Ersatz) ODER 'description_edits' angeben, nicht beides.")
+                raise McpToolError("Specify either 'description' (replacement) OR 'description_edits', not both.")
             fields["description"] = description
         elif description_edits:
             try:
@@ -3245,11 +3243,11 @@ async def edit_course(
             except ContentEditError as e:
                 raise McpToolError(str(e))
         if teaser_media_id is not None:
-            fields["teaser_media_id"] = teaser_media_id or None  # 0 = entfernen
+            fields["teaser_media_id"] = teaser_media_id or None  # 0 = remove
         if not fields:
             raise McpToolError(
-                "Nichts zu ändern: 'name', 'short_info', 'description', "
-                "'description_edits' oder 'teaser_media_id' angeben."
+                "Nothing to change: specify 'name', 'short_info', 'description', "
+                "'description_edits' or 'teaser_media_id'."
             )
         label = (version_label or "").strip()[:200] or "MCP Edit"
         try:
@@ -3267,8 +3265,8 @@ async def edit_course(
             "changed": sorted(fields),
             "warnings": warnings,
             "note": (
-                f"Automatisch angelegt: Version „{version}“ (neuer Zustand). Zustand vorher = "
-                "die Version davor (Rückgängig: list_versions + restore_version)."
+                f"Created automatically: version \"{version}\" (new state). Previous state = "
+                "the version before it (undo: list_versions + restore_version)."
                 if version else _MCP_NOOP_VERSION_NOTE
             ),
         })
@@ -3281,15 +3279,15 @@ async def list_versions(
     ref: Union[int, str],
     ctx: Context,
 ) -> str:
-    """Version-Historie eines Skript-Kapitels, Slide-Decks, Applets, einer
-    Aufgabe oder Quelle.
+    """Version history of a script chapter, slide deck, applet,
+    task or reference.
 
     type = "script_section" | "slide_deck" | "applet" | "task" | "reference"
-    | "course" (bei reference: ref = Quellen-Key oder ID; bei course = Kurs-
-    Einstellungen (nur Prof): ref wird ignoriert; sonst: ID oder exakter Titel).
-    Neues Element → Version „Erstellt“; jedes MCP-Edit → Version „MCP Edit“
-    (neuer Zustand). Zum Zurücksetzen: die Version VOR dem Edit per
-    restore_version wiederherstellen."""
+    | "course" (for reference: ref = reference key or ID; for course = course
+    settings (prof only): ref is ignored; otherwise: ID or exact title).
+    New element → version "Created"; every MCP edit → version "MCP Edit"
+    (new state). To revert: restore the version BEFORE the edit via
+    restore_version."""
     with Session(engine) as session:
         user, _token, role = _auth(ctx, session, course_id, write=True, tool_name="list_versions")
         _require_prof_for_course_type(type, role)
@@ -3299,7 +3297,7 @@ async def list_versions(
             "id": entity.id,
             "title": getattr(entity, "title", None) or entity.name,
             "versions": versions,
-            "hint": "Rückgängig: restore_version(course_id, type, ref, version_id).",
+            "hint": "Undo: restore_version(course_id, type, ref, version_id).",
         })
 
 
@@ -3311,43 +3309,43 @@ async def restore_version(
     version_id: int,
     ctx: Context,
 ) -> str:
-    """Setzt ein Skript-Kapitel, Slide-Deck, Applet, eine Aufgabe, Quelle oder
-    die Kurs-Einstellungen (type="course") auf eine frühere Version zurück (version_id aus list_versions; ref/Type
-    wie bei list_versions). Der alte Zustand wird angewendet und als NEUE
-    Version gespeichert — nichts geht verloren, Rückrollen ist jederzeit
-    wieder möglich."""
+    """Resets a script chapter, slide deck, applet, task, reference or
+    the course settings (type="course") to an earlier version (version_id from list_versions; ref/type
+    as in list_versions). The old state is applied and saved as a NEW
+    version — nothing is lost, rolling back is possible again
+    at any time."""
     with Session(engine) as session:
         user, _token, role = _auth(ctx, session, course_id, write=True, tool_name="restore_version")
         _require_prof_for_course_type(type, role)
         entity = _resolve_editable(session, course_id, ref, type)
         v = session.get(ContentVersion, version_id)
         if not v or v.entity_type != type or v.entity_id != entity.id:
-            raise McpToolError(f"Version {version_id} gehört nicht zu diesem Element (siehe list_versions).")
+            raise McpToolError(f"Version {version_id} does not belong to this element (see list_versions).")
         result = version_service.restore_version(session, user, version_id)
         return _json({
-            "message": f"Element '{getattr(entity, 'title', None) or entity.name}' wurde auf Version {version_id} zurückgesetzt.",
+            "message": f"Element '{getattr(entity, 'title', None) or entity.name}' was reset to version {version_id}.",
             "new_version_id": result["id"],
-            "note": "Der wiederhergestellte Zustand ist jetzt die aktuelle (neueste) Version.",
+            "note": "The restored state is now the current (newest) version.",
         })
 
 
-# ─── Kalender (s. docs/LLM-plans/course-calendar.md) ──────────────
+# ─── Calendar (see docs/LLM-plans/course-calendar.md) ─────────────
 
 def _cal_event(session: Session, course_id: int, event_id: int) -> CourseEvent:
     ev = session.get(CourseEvent, event_id)
     if not ev or ev.course_id != course_id:
-        raise McpToolError(f"Termin {event_id} nicht gefunden (IDs: list_events).")
+        raise McpToolError(f"Event {event_id} not found (IDs: list_events).")
     return ev
 
 
 @mcp_tool
 async def list_events(course_id: int, ctx: Context, start: Optional[str] = None,
                       end: Optional[str] = None) -> str:
-    """Termine des Kurs-Kalenders im Zeitraum [start, end) (ISO-Datum/-Zeit;
-    Default: heute −30 Tage bis +180 Tage). Wiederholte Termine erscheinen
-    als einzelne Instanzen (gleiche id, occurrence = Wochen-Index; Änderungen
-    wirken immer auf die ganze Serie). Studierende sehen nur Termine ohne
-    bzw. mit passendem Gruppenfilter."""
+    """Events of the course calendar in the period [start, end) (ISO date/time;
+    default: today −30 days to +180 days). Recurring events appear
+    as individual instances (same id, occurrence = week index; changes
+    always affect the whole series). Students only see events without
+    a group filter or with a matching one."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, tool_name="list_events")
         now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -3370,15 +3368,15 @@ async def create_event(
     group_filter: Optional[str] = None, color: Optional[str] = None,
     description: Optional[str] = None,
 ) -> str:
-    """Legt einen Termin im Kurs-Kalender an (Write, Tutor/Prof). Ohne end:
-    1 Stunde (bzw. 1 Tag bei all_day).
-    Zeiten: ISO ohne Zone = Campus-Zone (Europe/Berlin), z. B.
-    '2026-10-12T10:15'; ganztägig (all_day=True): start/end als Datum
-    'YYYY-MM-DD', end inklusiv. repeat_until: wöchentliche Wiederholung bis
-    inkl. Datum (keine Ausnahmen — Ausfälle über getrennte Serien abbilden).
-    group_filter: Freitext wie der Annotations-Filter der Punkteübersicht
-    (z. B. 'Gruppe 2'; leer = alle Studierenden). color: blue (Vorlesung),
-    green (Übung), orange (Praktikum), red (Klausur), gray (Sonstiges),
+    """Creates an event in the course calendar (write, tutor/prof). Without end:
+    1 hour (or 1 day for all_day).
+    Times: ISO without zone = campus zone (Europe/Berlin), e.g.
+    '2026-10-12T10:15'; all-day (all_day=True): start/end as date
+    'YYYY-MM-DD', end inclusive. repeat_until: weekly recurrence up to
+    and including the date (no exceptions — model cancellations via separate series).
+    group_filter: free text like the annotation filter of the points overview
+    (e.g. 'Group 2'; empty = all students). color: blue (lecture),
+    green (exercise), orange (lab), red (exam), gray (other),
     purple, teal, pink. description: Markdown."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_event")
@@ -3400,21 +3398,21 @@ async def edit_event(
     location: Optional[str] = None, group_filter: Optional[str] = None,
     color: Optional[str] = None, description: Optional[str] = None,
 ) -> str:
-    """Ändert einen Termin bzw. die ganze Serie (Write, Tutor/Prof). Nur
-    übergebene Felder werden geändert; leerer String '' löscht ein optionales
-    Feld (z. B. repeat_until='' beendet die Wiederholung, group_filter='' =
-    für alle). Eine einzelne Instanz einer Serie lässt sich NICHT separat
-    ändern — stattdessen delete_event(scope='one', occurrence=k) und den
-    geänderten Termin per create_event als Einzeltermin anlegen. Achtung:
-    nach scope='one'-Löschungen besteht eine Serie aus mehreren Einträgen
-    (ids) — in list_events prüfen und ggf. alle Teile bearbeiten.
-    Zeiten: ISO ohne Zone = Campus-Zone (Europe/Berlin), z. B.
-    '2026-10-12T10:15'; ganztägig (all_day=True): start/end als Datum
-    'YYYY-MM-DD', end inklusiv. repeat_until: wöchentliche Wiederholung bis
-    inkl. Datum (keine Ausnahmen — Ausfälle über getrennte Serien abbilden).
-    group_filter: Freitext wie der Annotations-Filter der Punkteübersicht
-    (z. B. 'Gruppe 2'; leer = alle Studierenden). color: blue (Vorlesung),
-    green (Übung), orange (Praktikum), red (Klausur), gray (Sonstiges),
+    """Changes an event or the whole series (write, tutor/prof). Only
+    passed fields are changed; an empty string '' clears an optional
+    field (e.g. repeat_until='' ends the recurrence, group_filter='' =
+    for everyone). A single instance of a series can NOT be changed
+    separately — instead use delete_event(scope='one', occurrence=k) and create the
+    changed event via create_event as a single event. Caution:
+    after scope='one' deletions a series consists of several entries
+    (ids) — check in list_events and edit all parts if needed.
+    Times: ISO without zone = campus zone (Europe/Berlin), e.g.
+    '2026-10-12T10:15'; all-day (all_day=True): start/end as date
+    'YYYY-MM-DD', end inclusive. repeat_until: weekly recurrence up to
+    and including the date (no exceptions — model cancellations via separate series).
+    group_filter: free text like the annotation filter of the points overview
+    (e.g. 'Group 2'; empty = all students). color: blue (lecture),
+    green (exercise), orange (lab), red (exam), gray (other),
     purple, teal, pink. description: Markdown."""
     with Session(engine) as session:
         _auth(ctx, session, course_id, write=True, tool_name="edit_event")
@@ -3434,11 +3432,11 @@ async def edit_event(
 @mcp_tool
 async def delete_event(course_id: int, event_id: int, ctx: Context,
                        scope: str = "all", occurrence: int = 0) -> str:
-    """Löscht einen Termin (Write, Tutor/Prof). Bei Serien: scope='all'
-    (ganze Serie, Default), 'following' (Instanz `occurrence` und alle
-    folgenden) oder 'one' (nur Instanz `occurrence`; die Serie wird dafür
-    ggf. in zwei Serien geteilt → neue id, s. list_events). occurrence =
-    Wochen-Index aus list_events."""
+    """Deletes an event (write, tutor/prof). For series: scope='all'
+    (whole series, default), 'following' (instance `occurrence` and all
+    following ones) or 'one' (only instance `occurrence`; for this the series is
+    split into two series if needed → new id, see list_events). occurrence =
+    week index from list_events."""
     with Session(engine) as session:
         _auth(ctx, session, course_id, write=True, tool_name="delete_event")
         ev = _cal_event(session, course_id, event_id)
@@ -3451,20 +3449,20 @@ async def delete_event(course_id: int, event_id: int, ctx: Context,
 
 
 
-# ─── Mount-App (stateless Streamable HTTP + OAuth) ─────────────
+# ─── Mount app (stateless Streamable HTTP + OAuth) ─────────────
 #
-# stateless_http: neue Session pro Request, kein serverseitiger State —
-# passt zum flachen Design (Auth kommt ohnehin pro Request per Header).
-# DNS-Rebinding-Schutz wird deaktiviert: die eigentliche Sicherheitsebene
-# ist TLS (nginx) + hochentropiges Bearer-Token; Browser-Clients sind
-# nicht Zielgruppe dieses Endpunkts.
+# stateless_http: new session per request, no server-side state —
+# fits the flat design (auth comes per request via header anyway).
+# DNS rebinding protection is disabled: the actual security layer
+# is TLS (nginx) + high-entropy bearer token; browser clients are
+# not the target audience of this endpoint.
 #
-# Auth: OAuth-2.0 Authorization-Code + PKCE (s. api/mcp_oauth.py), PAT-Tokens
-# bleiben parallel über den Bearer-Header nutzbar.
-# Lowlevel-Server statt MCPServer, weil die Highlevel-Klasse
-# auth_server_provider und token_verifier nicht zusammen akzeptiert
-# (ValueError) — hier ist beides nötig, weil Authorization- und
-# Resource-Server in derselben App laufen.
+# Auth: OAuth 2.0 authorization code + PKCE (see api/mcp_oauth.py), PAT tokens
+# remain usable in parallel via the bearer header.
+# Low-level server instead of MCPServer, because the high-level class
+# does not accept auth_server_provider and token_verifier together
+# (ValueError) — both are needed here, because authorization and
+# resource server run in the same app.
 MCP_ISSUER = (
     f"https://{PUBLIC_DOMAIN}/mcp"
     if PUBLIC_DOMAIN
@@ -3472,18 +3470,18 @@ MCP_ISSUER = (
 )
 
 provider = AICampusAuthProvider()
-# RFC 9728: Protected-Resource-Metadata gehört unter die Domain-Root
-# (dorthin verweist der WWW-Authenticate-Header). Die Sub-App kopiert sie
-# zusätzlich unter dem /mcp-Prefix (falsche URL, harmlos) — main.py hängt
-# diese Routen an der Root an.
+# RFC 9728: protected resource metadata belongs under the domain root
+# (that is where the WWW-Authenticate header points). The sub-app additionally
+# copies it under the /mcp prefix (wrong URL, harmless) — main.py attaches
+# these routes at the root.
 protected_resource_routes = create_protected_resource_routes(
     resource_url=f"{MCP_ISSUER}/",
     authorization_servers=[MCP_ISSUER],
 )
 
-# RFC 8414 Authorization-Server-Metadata: main.py spiegelt sie über
-# create_auth_routes(…) am Domain-Root (Claude-Discovery) — die Optionen
-# dort müssen mit den AuthSettings unten synchron bleiben!
+# RFC 8414 authorization server metadata: main.py mirrors it via
+# create_auth_routes(…) at the domain root (Claude discovery) — the options
+# there must stay in sync with the AuthSettings below!
 
 mcp_app_raw = server._lowlevel_server.streamable_http_app(
     streamable_http_path="/",
@@ -3492,8 +3490,8 @@ mcp_app_raw = server._lowlevel_server.streamable_http_app(
     auth=AuthSettings(
         issuer_url=MCP_ISSUER,
         resource_server_url=f"{MCP_ISSUER}/",
-        # Unsere Tokens tragen keinen resource-Claim; die Verifikation läuft
-        # selbst über die DB-Lookups (ProviderTokenVerifier) → kein Check.
+        # Our tokens carry no resource claim; verification itself runs
+        # via the DB lookups (ProviderTokenVerifier) → no check.
         validate_token_resource=False,
         client_registration_options=ClientRegistrationOptions(enabled=True),
         revocation_options=RevocationOptions(enabled=True),
@@ -3503,14 +3501,14 @@ mcp_app_raw = server._lowlevel_server.streamable_http_app(
 )
 
 
-# ─── CORS für Browser-basierte MCP-Clients (z. B. lokale LLM-WebUIs) ───
+# ─── CORS for browser-based MCP clients (e.g. local LLM web UIs) ───
 #
-# Das SDK hängt CORS-Header nur an die OAuth-Metadata-/Token-Endpunkte, nicht
-# an den Streamable-HTTP-Endpunkt selbst — Browser-Clients (cross-site Origin
-# + Authorization-Header) scheitern am fehlenden Preflight + ACAO-Header.
-# Reines ASGI (kein BaseHTTPMiddleware): streamt SSE ohne Pufferung.
-# ACAO „*“ ist sicher: ohne gültiges Bearer-Token gibt es 401, Cookies
-# spielt der Endpunkt keine Rolle.
+# The SDK only attaches CORS headers to the OAuth metadata/token endpoints, not
+# to the Streamable HTTP endpoint itself — browser clients (cross-site origin
+# + Authorization header) fail due to the missing preflight + ACAO header.
+# Pure ASGI (no BaseHTTPMiddleware): streams SSE without buffering.
+# ACAO "*" is safe: without a valid bearer token there is a 401, cookies
+# play no role for this endpoint.
 _CORS_ALLOW_HEADERS = (
     "authorization, content-type, accept, mcp-session-id, last-event-id, "
     "mcp-protocol-version"
@@ -3528,8 +3526,8 @@ def _with_cors(app):
                 await send(message)
             await app(scope, receive, send_with_cors)
             return
-        # Angefragte Header 1:1 erlauben (Echo) — so funktionieren auch
-        # MCP-Header, die wir hier nicht einzeln kennen müssen.
+        # Allow requested headers 1:1 (echo) — this way MCP headers work too
+        # that we do not need to know individually here.
         requested = next(
             (v.decode() for k, v in scope.get("headers", [])
              if k == b"access-control-request-headers"),
@@ -3550,6 +3548,6 @@ def _with_cors(app):
     return wrapped
 
 
-# mcp_app_raw bleibt für main.py referenziert: der Sub-App-Lifespan
-# (Session-Manager-Task-Group) muss über das nackte SDK-App laufen.
+# mcp_app_raw stays referenced for main.py: the sub-app lifespan
+# (session manager task group) must run via the bare SDK app.
 mcp_app = _with_cors(mcp_app_raw)

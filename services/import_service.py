@@ -1,29 +1,29 @@
 """
-Kurs-Material-Import (Zip) — 3-stufiger LLM-Wizard (PROF/Admin).
+Course material import (zip) — multi-stage LLM wizard (PROF/admin).
 
-Stufen (Status pro Stufe in CourseImport — der Status IST das Steuerungs-Flag):
-  filemap     : Zip-Extraktion (mehrere Zips mergbar) + Manifest + Sidecars
-                (docx/pptx/pdf → .md) + LLM-Struktur-Digests (summary + headings
-                pro Text-Chunk) — die "Staging"-Phase (Dateien sind ab hier löschbar)
-  media       : ausgewählte Medien in die Kurs-Medienbibliothek + LLM-Beschreibung
-  references  : ausgewählte Quellen in die Kurs-Quellenbibliothek
-  ref_extract : agentic LLM-Extraktion aller Quellen (Text + .bib/.bbl + \\cite-Keys)
-                inkl. Deduplizierung + "wann zitieren"-Beschreibungen
-  plan        : agentic Skript-Kapitel-Planner (LLM-Action-Loop) → chapter_plan
-  slides_plan : agentic Folien-Planner (LLM-Action-Loop) → slides_plan
-  script      : agentic Quellen-Sammlung + wortgetreue Kapitel-Konvertierung
+Stages (status per stage in CourseImport — the status IS the control flag):
+  filemap     : zip extraction (multiple zips can be merged) + manifest + sidecars
+                (docx/pptx/pdf → .md) + LLM structure digests (summary + headings
+                per text chunk) — the "staging" phase (files can be deleted from here on)
+  media       : selected media into the course media library + LLM description
+  references  : selected references into the course reference library
+  ref_extract : agentic LLM extraction of all references (text + .bib/.bbl + \\cite keys)
+                incl. deduplication + "when to cite" descriptions
+  plan        : agentic lecture-notes chapter planner (LLM action loop) → chapter_plan
+  slides_plan : agentic slides planner (LLM action loop) → slides_plan
+  script      : agentic source gathering + verbatim chapter conversion
                 → ScriptSection (Markdown)
-  slides      : agentic Quellen-Sammlung + Slide-Decks → CourseMaterial (SLIDES)
+  slides      : agentic source gathering + slide decks → CourseMaterial (SLIDES)
 
-Stateless Runner: Pause/Resume/Cancel/Neustart laufen über denselben Code-Pfad.
-Der Job liest den Stufen-Status stateless aus der DB (frische Session pro
-Gate/Unit): running = weiter, paused = warten, cancelled/interrupted = stoppen.
-Fertige Units werden bei Resume übersprungen (Idempotenz via file_map/media_map/
+Stateless runner: pause/resume/cancel/restart run through the same code path.
+The job reads the stage status statelessly from the DB (fresh session per
+gate/unit): running = continue, paused = wait, cancelled/interrupted = stop.
+Finished units are skipped on resume (idempotency via file_map/media_map/
 section_id/material_id in chapter_plan).
 
 Staging: data/imports/course_{id}/{job_id}/ (upload.zip, extracted/, sidecars/)
-Sicherheit: Zip-Slip/Symlink-Schutz, Größen-Limits, Sanitizer für LLM-Output,
-Security-Block in allen Prompts, frische DB-Session nie über await gehalten.
+Security: zip-slip/symlink protection, size limits, sanitizer for LLM output,
+security block in all prompts, fresh DB session never held across await.
 """
 
 from __future__ import annotations
@@ -105,7 +105,7 @@ logger = logging.getLogger(__name__)
 llm_service = LLMService()
 
 # ═══════════════════════════════════════════════════════════════════
-# Job-Spawn — starke Task-Referenz gegen GC
+# Job spawn — strong task reference against GC
 # ═══════════════════════════════════════════════════════════════════
 
 _JOB_TASKS: set[asyncio.Task] = set()
@@ -120,12 +120,12 @@ def _job_task_done(t: asyncio.Task) -> None:
 
 
 def spawn_job(coro) -> asyncio.Task:
-    """asyncio.create_task + starke Referenz, damit der Job nicht GC'd wird.
+    """asyncio.create_task + strong reference so the job is not GC'd.
 
-    Das Event-Loop hält nur Weak-References auf Tasks. Hält eine Request-
-    Handler-Funktion den Task nur lokal (z. B. `_ = asyncio.create_task(...)`),
-    kann der Garbage Collector den Task stillsam abräumen, während er noch
-    läuft — der Job stirbt ohne Log, der Stufen-Status bleibt "running".
+    The event loop only holds weak references to tasks. If a request
+    handler function keeps the task only locally (e.g. `_ = asyncio.create_task(...)`),
+    the garbage collector can silently collect the task while it is still
+    running — the job dies without a log, the stage status stays "running".
     """
     t = asyncio.create_task(coro)
     _JOB_TASKS.add(t)
@@ -155,14 +155,14 @@ def _source_range(src: dict) -> str:
               end=src.get("end_line"))
 
 
-# Reihenfolge der Stufen (für UI/Validierung)
+# Order of the stages (for UI/validation)
 IMPORT_STAGES = ("filemap", "media", "references", "ref_extract", "plan",
                  "slides_plan", "script", "slides", "tasks_plan", "tasks")
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 
-# Endungen, die als Einzeldateien (ohne Zip-Archiv) importiert werden können —
-# genau die Typen, die build_manifest sinnvoll klassifiziert.
+# Extensions that can be imported as single files (without a zip archive) —
+# exactly the types that build_manifest classifies meaningfully.
 IMPORT_LOOSE_FILE_EXTS = (
     ".pdf", ".tex", ".md", ".markdown", ".docx", ".pptx", ".odt", ".odp",
     ".bib", ".bbl", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".eps",
@@ -176,9 +176,8 @@ IMAGE_MIME = {
     ".gif": "image/gif",
 }
 
-# M3b: Triage-Empfehlungen — Legacy-Werte (M3: keep/latex/noise, Doc-Entwurf:
-# text) + neue Werte werden überall auf import|applet|ignore|unbekannt
-# normalisiert.
+# M3b: triage recommendations — legacy values (M3: keep/latex/noise, doc draft:
+# text) + new values are normalized everywhere to import|applet|ignore|unbekannt.
 _REC_NORM = {
     "keep": "import", "import": "import",
     "applet": "applet",
@@ -187,7 +186,7 @@ _REC_NORM = {
 
 
 def normalize_triage(v: Any) -> str:
-    """M3b: Triage-Wert → import|applet|ignore (sonst „unbekannt“)."""
+    """M3b: triage value → import|applet|ignore (otherwise "unbekannt")."""
     key = str(v or "").strip().lower()
     if key in _REC_NORM:
         return _REC_NORM[key]
@@ -195,11 +194,11 @@ def normalize_triage(v: Any) -> str:
 
 
 TEXT_TYPES = ("tex", "markdown", "docx", "pptx", "pdf_doc")
-MAX_MEDIA_PAGES = 5  # figure_pdf: max. Seiten, die als eigene Medien importiert werden
+MAX_MEDIA_PAGES = 5  # figure_pdf: max. pages imported as separate media
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Pfade
+# Paths
 # ═══════════════════════════════════════════════════════════════════
 
 def staging_dir(course_id: int, job_id: str) -> Path:
@@ -211,11 +210,11 @@ def course_staging_root(course_id: int) -> Path:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# DB-Helfer (kurze Sessions, JSON-Spalten immer NEU zuweisen!)
+# DB helpers (short sessions, always RE-ASSIGN JSON columns!)
 # ═══════════════════════════════════════════════════════════════════
 
 def job_snapshot(import_id: int) -> Optional[dict]:
-    """Einmaliger Snapshot des Imports für einen Job (keine Session über await!)."""
+    """One-time snapshot of the import for a job (no session across await!)."""
     with Session(engine) as s:
         imp = s.get(CourseImport, import_id)
         if not imp:
@@ -257,7 +256,7 @@ def _mutate(
     import_id: int,
     fn,
 ):
-    """Öffnet eine Session, wendet fn(imp) an und committet (best effort)."""
+    """Opens a session, applies fn(imp) and commits (best effort)."""
     try:
         with Session(engine) as s:
             imp = s.get(CourseImport, import_id)
@@ -315,7 +314,7 @@ def set_progress(
 
 
 def report_entry_msg(entry) -> str:
-    """Report-Eintrag ([ts, msg] bzw. Legacy-String) → Nachrichtentext."""
+    """Report entry ([ts, msg] or legacy string) → message text."""
     if isinstance(entry, (list, tuple)) and len(entry) > 1:
         return str(entry[1])
     return str(entry)
@@ -386,8 +385,8 @@ def set_filemap_chunk(import_id: int, path: str, idx: int, chunk: dict) -> None:
 
 
 def set_filemap_page(import_id: int, path: str, idx: int, page: dict) -> None:
-    """M3: Status einer transkribierten PDF-Seite speichern (pages-Liste im
-    file_map-Eintrag, notfalls mit Platzhaltern bis idx erweitern)."""
+    """M3: store the status of a transcribed PDF page (pages list in the
+    file_map entry, extended with placeholders up to idx if needed)."""
     def fn(imp: CourseImport):
         fm = dict(imp.file_map or {})
         entry = dict(fm.get(path) or {"status": "running"})
@@ -403,12 +402,12 @@ def set_filemap_page(import_id: int, path: str, idx: int, page: dict) -> None:
 
 
 def set_filemap_image(import_id: int, doc: str, media_path: str, patch: dict) -> None:
-    """M3b: Triage-State einer eingebetteten Grafik speichern.
+    """M3b: store the triage state of an embedded graphic.
 
-    States liegen pro Dokument in file_map[doc]["images"] (Eintrag pro
-    Medien-Pfad) — merge-sicher (Patch über bestehendem Eintrag, notfalls neu
-    angelegt). doc = Eltern-Dokument (Office-Datei oder PDF, = Vor dem
-    letzten „.media/“ im Medien-Pfad; für lose Medien der Pfad selbst).
+    States live per document in file_map[doc]["images"] (one entry per
+    media path) — merge-safe (patch over the existing entry, created if
+    missing). doc = parent document (Office file or PDF, = part before the
+    last ".media/" in the media path; for loose media the path itself).
     """
     def fn(imp: CourseImport):
         fm = dict(imp.file_map or {})
@@ -453,7 +452,7 @@ def get_media_map_entry(import_id: int, path: str) -> dict:
 
 
 def set_reference_map_entry(import_id: int, key: str, patch: dict) -> None:
-    """Quellen-Map-Eintrag ergänzen (MERGE — Bib-Daten bleiben erhalten)."""
+    """Extend a reference map entry (MERGE — bib data is preserved)."""
     def fn(imp: CourseImport):
         rm = dict(imp.reference_map or {})
         cur = dict(rm.get(key) or {})
@@ -482,7 +481,7 @@ def update_plan_chapter(import_id: int, idx: int, patch: dict) -> None:
 
 
 def get_slides_plan(imp: CourseImport) -> list[dict]:
-    """Folien-Plan; legacy (noch kein slides_plan): 1:1-Ableitung aus dem Skript-Plan."""
+    """Slides plan; legacy (no slides_plan yet): 1:1 derivation from the lecture-notes plan."""
     if imp.slides_plan:
         return [dict(d) for d in imp.slides_plan]
     return _derive_slides_plan(imp.chapter_plan or [])
@@ -523,14 +522,14 @@ def update_tasks_entry(import_id: int, idx: int, patch: dict) -> None:
 
 
 def get_llm_config(course_id: int, timeout: int) -> dict:
-    """Effektive LLM-Config + Feature-Timeout.
+    """Effective LLM config + feature timeout.
 
-    Wird pro Job-Einheit (Kapitel/Deck/Aufgabe/Medium/Planner-Schritt) frisch
-    geladen, damit LLM-Config-Änderungen laufende Jobs sofort betreffen.
+    Loaded fresh per job unit (chapter/deck/task/medium/planner step) so that
+    LLM config changes affect running jobs immediately.
 
-    Nutzt die Public-Config (wenn konfiguriert): Import-Jobs dürfen teure
-    LLM-/Vision-Calls nicht auf der lokalen GPU ausführen — das lokale Modell
-    ist für das Grading von Studentendaten da und würde sonst verdrängt werden.
+    Uses the public config (if configured): import jobs must not run expensive
+    LLM/vision calls on the local GPU — the local model is reserved for
+    grading student data and would otherwise be displaced.
     """
     with Session(engine) as s:
         cfg = get_effective_llm_config(s, course_id)
@@ -546,14 +545,14 @@ def get_llm_config(course_id: int, timeout: int) -> dict:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Gate + Unit-Loop (Pause/Resume/Cancel stateless über DB)
+# Gate + unit loop (pause/resume/cancel statelessly via DB)
 # ═══════════════════════════════════════════════════════════════════
 
 async def gate(import_id: int, stage: str) -> bool:
-    """Wartet, solange die Stufe gepausht ist.
+    """Waits while the stage is paused.
 
-    Returns: True = weiter (running), False = stoppen
-    (cancelled/interrupted/ gelöscht / andere Terminal-Status).
+    Returns: True = continue (running), False = stop
+    (cancelled/interrupted/ deleted / other terminal status).
     """
     while True:
         status = stage_status(import_id, stage)
@@ -563,7 +562,7 @@ async def gate(import_id: int, stage: str) -> bool:
             "pending", "skipped", "done", "error", "cancelled", "interrupted",
         ):
             return False
-        # paused → warten
+        # paused → wait
         await asyncio.sleep(1.0)
 
 
@@ -576,10 +575,10 @@ async def run_units(
     concurrency: int = 1,
     label: Optional[callable] = None,
 ) -> dict:
-    """Führt Units aus (parallelität über Semaphore gesteuert).
+    """Runs units (parallelism controlled via semaphore).
 
-    process(unit) ist async; per-Unit-Fehler werden isoliert (von process()
-    selbst protokolliert) — hier nur unerwartete Exceptions auffangen.
+    process(unit) is async; per-unit errors are isolated (logged by process()
+    itself) — only unexpected exceptions are caught here.
     Returns: {"stopped": bool, "crashed": [unit_labels]}
     """
     def unit_label(u: dict) -> str:
@@ -618,7 +617,7 @@ async def run_units(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Zip-Extraktion (sicher) + Manifest
+# Zip extraction (safe) + manifest
 # ═══════════════════════════════════════════════════════════════════
 
 def safe_extract_zip(
@@ -627,14 +626,14 @@ def safe_extract_zip(
     skip: Optional[set[str]] = None,
     existing: Optional[set[str]] = None,
 ) -> tuple[list[dict], list[str]]:
-    """Zip sicher extrahieren (Zip-Slip/Symlink/Größen-Schutz).
+    """Extract a zip safely (zip-slip/symlink/size protection).
 
-    Merge-Support (weitere Zips in denselben Staging):
-    - skip:     Pfade, die der Nutzer aus der Stage gelöscht hat (nie wieder extrahieren)
-    - existing: bereits extrahierte Pfade; bei Identität (SHA256) wird übersprungen,
-                bei Kollision umbenannt ("name (2).ext")
+    Merge support (further zips into the same staging):
+    - skip:     paths the user deleted from the stage (never extract again)
+    - existing: already extracted paths; skipped if identical (SHA256),
+                renamed on collision ("name (2).ext")
 
-    Returns: ([{path, size}], warnings). Raises ValueError bei harten Limits.
+    Returns: ([{path, size}], warnings). Raises ValueError on hard limits.
     """
     warnings: list[str] = []
     entries: list[dict] = []
@@ -653,7 +652,7 @@ def safe_extract_zip(
             if not target.is_relative_to(extracted.resolve()):
                 warnings.append(tr("Entry skipped (path outside): {name}", name=name))
                 continue
-            # Symlinks (und andere Sockets/FIFOs) aus external_attr erkennen
+            # Detect symlinks (and other sockets/FIFOs) from external_attr
             mode = (info.external_attr >> 28) & 0o170000
             if mode == 0o120000 or mode == 0o140000 or mode == 0o010000:
                 warnings.append(tr("Entry skipped (symlink/special): {name}", name=name))
@@ -664,11 +663,11 @@ def safe_extract_zip(
                 )
                 continue
             if skip and name in skip:
-                continue  # von der Stage gelöscht → nicht wiederholen
+                continue  # deleted from the stage → do not repeat
             total += info.file_size
             if total > IMPORT_MAX_EXTRACTED_BYTES:
                 raise ValueError(tr("Zip extracts too much data (max. 1 GB)."))
-            # Merge: vorhandene Datei? identisch → überspringen, sonst umbenennen
+            # Merge: existing file? identical → skip, otherwise rename
             final_rel = rel.as_posix()
             if existing is not None:
                 if (extracted / final_rel).is_file():
@@ -698,26 +697,26 @@ def store_loose_files(
     staging: Path,
     items: list[tuple[str, Any]],
 ) -> tuple[list[dict], list[str]]:
-    """Einzeldatei-Uploads (ohne Zip) → extracted/ mit denselben Merge-
-    Semantiken wie die Zip-Extraktion: identischer Inhalt (SHA256) wird
-    übersprungen, Namenskollisionen werden umbenannt ("name (2).ext").
+    """Single-file uploads (without zip) → extracted/ with the same merge
+    semantics as the zip extraction: identical content (SHA256) is
+    skipped, name collisions are renamed ("name (2).ext").
 
-    items: [(Dateiname, binärer Stream)]. Limits: max.
-    IMPORT_MAX_SINGLE_FILE_BYTES pro Datei, IMPORT_MAX_ZIP_BYTES gesamt.
+    items: [(file name, binary stream)]. Limits: max.
+    IMPORT_MAX_SINGLE_FILE_BYTES per file, IMPORT_MAX_ZIP_BYTES in total.
 
-    Returns: ([{path, size}], warnings). Raises ValueError bei
-    ungültigem Namen/Dateityp oder überschrittenen Limits (Temp-Dateien
-    werden dabei bereinigt).
+    Returns: ([{path, size}], warnings). Raises ValueError on
+    invalid name/file type or exceeded limits (temp files are
+    cleaned up in that case).
     """
     extracted = staging / "extracted"
     extracted.mkdir(parents=True, exist_ok=True)
     added: list[dict] = []
     warnings: list[str] = []
     total = 0
-    pending: list[Path] = []  # Temp-Dateien (bereinigt in finally)
+    pending: list[Path] = []  # temp files (cleaned up in finally)
     try:
         for orig_name, stream in items:
-            name = Path(orig_name or "").name  # Pfade aus dem Namen herausschneiden
+            name = Path(orig_name or "").name  # strip paths from the name
             if not name or name.startswith(".") or len(name) > 300:
                 raise ValueError(tr("Invalid file name: {name}", name=repr(orig_name)))
             ext = Path(name).suffix.lower()
@@ -739,14 +738,14 @@ def store_loose_files(
                         raise ValueError(
                             tr("File too large (max. {mb} MB): {name}", mb=IMPORT_MAX_SINGLE_FILE_BYTES // (1024 * 1024), name=name)
                         )
-                    total += len(block)  # Block-Größe (nicht kumulative size!)
+                    total += len(block)  # block size (not cumulative size!)
                     if total > IMPORT_MAX_ZIP_BYTES:
                         raise ValueError(
                             tr("Upload too large in total (max. {mb} MB).", mb=IMPORT_MAX_ZIP_BYTES // (1024 * 1024))
                         )
                     out.write(block)
 
-            # Merge: vorhandene Datei? identisch → überspringen, sonst umbenennen
+            # Merge: existing file? identical → skip, otherwise rename
             final = Path(name)
             if (extracted / final).is_file():
                 if _sha256_file(tmp) == _sha256_file(extracted / final):
@@ -772,7 +771,7 @@ _INC_GRAPHICS_RE = re.compile(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}")
 
 
 def _pdf_info(path: Path) -> tuple[int, int]:
-    """(Seitenanzahl, Textzeichen [nur erste 5 Seiten]) eines PDFs."""
+    """(page count, text characters [first 5 pages only]) of a PDF."""
     import fitz  # pymupdf
 
     doc = fitz.open(str(path))
@@ -787,30 +786,30 @@ def _pdf_info(path: Path) -> tuple[int, int]:
 
 
 def _describe_image_position(rect, page_rect) -> str:
-    """Lage-Beschreibung eines Bild-Rects relativ zur Seite (Input für M3-Prompt)."""
+    """Position description of an image rect relative to the page (input for the M3 prompt)."""
     try:
         if page_rect is None or page_rect.width <= 0 or page_rect.height <= 0:
-            return "unbekannt"
+            return "unknown"
         if (rect.width * rect.height) / (page_rect.width * page_rect.height) >= 0.8:
-            return "ganze Seite"
+            return "full page"
         cx = (rect.x0 + rect.x1) / 2 / page_rect.width
         cy = (rect.y0 + rect.y1) / 2 / page_rect.height
-        col = "links" if cx < 1 / 3 else ("rechts" if cx > 2 / 3 else "zentral")
-        row = "oben" if cy < 1 / 3 else ("unten" if cy > 2 / 3 else "mittig")
+        col = "left" if cx < 1 / 3 else ("right" if cx > 2 / 3 else "center")
+        row = "top" if cy < 1 / 3 else ("bottom" if cy > 2 / 3 else "middle")
         return f"{row} {col}"
     except Exception:
-        return "unbekannt"
+        return "unknown"
 
 
 def _analyze_pdf_doc(path: Path, need_text: bool) -> dict:
-    """Einmaliger Vollscan eines PDF-Dokuments (M1/M2, ohne LLM).
+    """One-time full scan of a PDF document (M1/M2, without LLM).
 
-    need_text=True speichert den Seitentext (für die Sidecar); beim Resume
-    (Sidecar existiert) läuft der Scan ohne Textspeicherung.
+    need_text=True stores the page text (for the sidecar); on resume
+    (sidecar exists) the scan runs without storing text.
 
     Returns: {page_count, no_text_pages, pages: [{no, text, images: [{idx,
-    xref, width_px, height_px, position}]}]} — images pro Seite in visueller
-    Reihenfolge (y, dann x; idx 1-basiert).
+    xref, width_px, height_px, position}]}]} — images per page in visual
+    order (y, then x; idx 1-based).
     """
     import fitz  # pymupdf
 
@@ -869,15 +868,15 @@ def _classify_entry(ext: str, pages: Optional[int], text_chars: Optional[int], i
 
 
 def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list[str]]:
-    """Manifest bauen: Klassifizierung + Sidecar-Konvertierung + line_count.
+    """Build the manifest: classification + sidecar conversion + line_count.
 
-    read_path ist relativ zum Staging-Root (extracted/<rel> oder sidecars/<rel>.md).
+    read_path is relative to the staging root (extracted/<rel> or sidecars/<rel>.md).
     """
     warnings: list[str] = []
     extracted = staging / "extracted"
     sidecars = staging / "sidecars"
 
-    # 1) includegraphics-Pfade aus allen .tex-Dateien sammeln (figure_pdf-Erkennung)
+    # 1) collect includegraphics paths from all .tex files (figure_pdf detection)
     included: set[str] = set()
     for e in entries:
         if e["path"].endswith(".tex"):
@@ -913,7 +912,7 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
         elif ext == ".pdf":
             try:
                 pages, chars = _pdf_info(p)
-            except Exception as exc:  # kaputtes PDF
+            except Exception as exc:  # broken PDF
                 m["type"] = "figure_pdf" if _is_included(path) else "pdf_doc"
                 m["error"] = tr("PDF not readable: {error}", error=exc)
                 warnings.append(tr("PDF not readable: {path} ({error})", path=path, error=exc))
@@ -925,8 +924,8 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                 read_path = f"sidecars/{path}.md"
                 sp = sidecars / f"{path}.md"
                 need_text = not sp.is_file()
-                # M1/M2: Vollscan — Textschicht-Zählung (UI) + eingebettete
-                # Bilder (Medien-Kandidaten + M3-Triage-Input)
+                # M1/M2: full scan — text-layer count (UI) + embedded
+                # images (media candidates + M3 triage input)
                 analysis: Optional[dict] = None
                 try:
                     analysis = _analyze_pdf_doc(p, need_text)
@@ -964,7 +963,7 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                         "path": mp,
                         "size": int((extracted / mp).stat().st_size) if (extracted / mp).is_file() else 0,
                         "type": "image",
-                        # wird von der M3-Triage (keep/latex/noise) aktualisiert
+                        # updated by the M3 triage (keep/latex/noise)
                         "triage": "unbekannt",
                     })
         elif ext == ".tex":
@@ -977,8 +976,8 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
             except OSError:
                 pass
         elif ext in (".bib", ".bbl"):
-            # Quellen-Bibliothek: deterministisch geparst (Quellen-Detektion),
-            # kein LLM-Digest nötig → bewusst ohne read_path.
+            # Reference library: parsed deterministically (reference detection),
+            # no LLM digest needed → deliberately without read_path.
             m["type"] = "bib"
         elif ext in (".md", ".markdown"):
             m["type"] = "markdown"
@@ -1005,9 +1004,9 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                     m["type"] = "other"
                     read_path = None
                     warnings.append(tr("{ext} conversion failed: {path} ({error})", ext=ext, path=path, error=exc))
-            # Eingebettete Office-Medien extrahieren: eigene Manifest-Einträge
-            # (Pfad = <office>.media/<Datei>), importierbar in der Medien-Stufe;
-            # die Sidecar-Bild-Marker referenzieren exakt diese Pfade.
+            # Extract embedded Office media: separate manifest entries
+            # (path = <office>.media/<file>), importable in the media stage;
+            # the sidecar image markers reference exactly these paths.
             for base in _extract_office_media(p, extracted / f"{path}.media", _OFFICE_MEDIA_PREFIXES[ext]):
                 mp = f"{path}.media/{base}"
                 mp_ext = Path(base).suffix.lower()
@@ -1015,7 +1014,7 @@ def build_manifest(staging: Path, entries: list[dict]) -> tuple[list[dict], list
                     "path": mp,
                     "size": int((extracted / mp).stat().st_size) if (extracted / mp).is_file() else 0,
                     "type": "image" if mp_ext in IMAGE_EXTS else ("svg" if mp_ext == ".svg" else ("eps" if mp_ext == ".eps" else "other")),
-                    # wird von der M3b-Triage (import/applet/ignore) aktualisiert
+                    # updated by the M3b triage (import/applet/ignore)
                     "triage": "unbekannt",
                 })
         else:
@@ -1051,18 +1050,18 @@ def _pdf_to_md(path: Path) -> str:
 
 
 def _normalize_pdf_image(data: bytes, ext: str, dest: Path) -> Optional[Path]:
-    """Extrahiertes PDF-Bild nach dest schreiben; exotische Formate/
-    Colorspaces (z.B. CMYK-JPEG, JBig2, 16-Bit) per PIL nach PNG konvertieren.
+    """Write an extracted PDF image to dest; convert exotic formats/
+    colorspaces (e.g. CMYK JPEG, JBig2, 16-bit) to PNG via PIL.
 
-    Returns: geschriebener Pfad (ggf. andere Extension) oder None (undekodierbar).
+    Returns: written path (possibly a different extension) or None (undecodable).
     """
     import io
     from PIL import Image
 
-    # Extension ohne Punkt normalisieren (Caller übergeben "png"/"jpeg").
-    # Ohne diese Normalisierung würde der Fast-Path nie greifen und jedes
-    # Bild — auch RGBA-PNGs mit SMask-Alpha — via convert("RGB") den
-    # Alpha-Kanal verlieren (→ schwarzer Hintergrund).
+    # Normalize the extension without a dot (callers pass "png"/"jpeg").
+    # Without this normalization the fast path would never apply and every
+    # image — including RGBA PNGs with SMask alpha — would lose its alpha
+    # channel via convert("RGB") (→ black background).
     ext = ext.lower().lstrip(".")
     try:
         im = Image.open(io.BytesIO(data))
@@ -1077,15 +1076,15 @@ def _normalize_pdf_image(data: bytes, ext: str, dest: Path) -> Optional[Path]:
 
 
 def _merge_pdf_smask(doc, xref: int, base: bytes, ext: str) -> Optional[bytes]:
-    """SMask (getrennte Alpha-Kanal-Referenz im PDF) in das Basis-Image
-    mergen und als RGBA-PNG zurückgeben.
+    """Merge the SMask (separate alpha-channel reference in the PDF) into the
+    base image and return it as an RGBA PNG.
 
-    `extract_image` liefert bei SMask-Bildern nur den Basis-RGB-Stream —
-    transparente Bereiche zeigen dann die Roh-RGB-Werte (meist schwarz).
-    Die SMask-Semantik (0 = transparent, 255 = opak) entspricht direkt
-    PIL-Alpha, daher ohne Invertierung via putalpha überlagerbar.
+    For SMask images `extract_image` only returns the base RGB stream —
+    transparent areas then show the raw RGB values (usually black).
+    The SMask semantics (0 = transparent, 255 = opaque) map directly to
+    PIL alpha, so it can be applied via putalpha without inversion.
 
-    Returns: PNG-Bytes oder None (kein SMask / Fehler → Caller behält Raw).
+    Returns: PNG bytes or None (no SMask / error → caller keeps the raw image).
     """
     try:
         key = doc.xref_get_key(xref, "SMask")
@@ -1114,15 +1113,15 @@ def _merge_pdf_smask(doc, xref: int, base: bytes, ext: str) -> Optional[bytes]:
 def _extract_pdf_media(
     src: Path, src_rel: str, analysis: dict, extracted: Path
 ) -> tuple[list[str], list[dict]]:
-    """Eingebettete PDF-Bilder nach extracted/<src_rel>.media/ extrahieren
-    (idempotent, M2). Deterministische Namen img-<seite>-<xref>.<ext>
-    (seite = Erstvorkommen); Dedup per Content-Hash (wiederkehrende
-    Logos/Hintergründe landen so nur einmal). Filter: max. Kante ≥
-    IMPORT_EMBED_MIN_PX. Fullpage-Bilder bleiben (kein Inhalt-Filter, D2).
+    """Extract embedded PDF images to extracted/<src_rel>.media/
+    (idempotent, M2). Deterministic names img-<seite>-<xref>.<ext>
+    (seite = first occurrence); dedup via content hash (recurring
+    logos/backgrounds thus end up only once). Filter: max. edge ≥
+    IMPORT_EMBED_MIN_PX. Full-page images are kept (no content filter, D2).
 
-    Returns: (eindeutige Medien-Pfade für das Manifest, Seiten-Liste
+    Returns: (unique media paths for the manifest, page list
     [{seite, images: [{idx, xref, pfad, position, width_px, height_px}]}]
-    — nur bestandene Bilder; Input für M3-Triage + Sidecar-Marker).
+    — only images that passed; input for M3 triage + sidecar markers).
     """
     import fitz  # pymupdf
 
@@ -1146,8 +1145,8 @@ def _extract_pdf_media(
                 data = info.get("image") or b""
                 if not data:
                     continue
-                # Transparente PDF-Bilder: SMask-Alpha-Kanal mergen
-                # (extract_image liefert sonst nur den RGB-Basis-Stream).
+                # Transparent PDF images: merge the SMask alpha channel
+                # (extract_image otherwise only returns the RGB base stream).
                 ext = (info.get("ext") or "").lower()
                 merged = _merge_pdf_smask(doc, im["xref"], data, ext)
                 if merged is not None:
@@ -1182,8 +1181,8 @@ def _extract_pdf_media(
 
 
 def _pdf_sidecar_md(analysis: dict, page_markers: dict[int, list[str]]) -> str:
-    """Markdown-Sidecar aus der Textschicht + Bild-Markern in visueller
-    Reihenfolge (M2-Fallback ohne Transkription; M3 überschreibt pro Seite)."""
+    """Markdown sidecar from the text layer + image markers in visual
+    order (M2 fallback without transcription; M3 overwrites per page)."""
     out: list[str] = []
     for pg in analysis["pages"]:
         marks = page_markers.get(pg["no"]) or []
@@ -1196,10 +1195,10 @@ def _pdf_sidecar_md(analysis: dict, page_markers: dict[int, list[str]]) -> str:
     return "\n\n".join(out)
 
 
-# ─── M3: Vision-Transkription der PDF-Seiten ─────────────────────────────
+# ─── M3: vision transcription of the PDF pages ───────────────────────────
 
 def _triage_idx(item) -> int:
-    """idx eines Triage-/Figures-Eintrags als int (0 = ungültig)."""
+    """idx of a triage/figures entry as int (0 = invalid)."""
     try:
         return int(item.get("idx") or 0)
     except (AttributeError, TypeError, ValueError):
@@ -1207,7 +1206,7 @@ def _triage_idx(item) -> int:
 
 
 def _items_by_idx(items) -> dict[int, dict]:
-    """{idx: Eintrag} aus einer Dict-Liste (ungültige/fehlende idx ignoriert)."""
+    """{idx: entry} from a list of dicts (invalid/missing idx ignored)."""
     out: dict[int, dict] = {}
     for it in items or []:
         if isinstance(it, dict):
@@ -1218,7 +1217,7 @@ def _items_by_idx(items) -> dict[int, dict]:
 
 
 def _pdf_media_page_images(img_pages: list[dict], pno: int) -> list[dict]:
-    """M2-Bildliste einer PDF-Seite (aus [{seite, images: [{idx, xref, …}]}])."""
+    """M2 image list of a PDF page (from [{seite, images: [{idx, xref, …}]}])."""
     for pg in img_pages or []:
         if pg.get("seite") == pno:
             return list(pg.get("images") or [])
@@ -1226,7 +1225,7 @@ def _pdf_media_page_images(img_pages: list[dict], pno: int) -> list[dict]:
 
 
 def _read_pdf_page_texts(src: Path, page_nos: list[int]) -> dict[int, str]:
-    """Textschicht der angegebenen PDF-Seiten (1-basiert) → {seite: text}."""
+    """Text layer of the given PDF pages (1-based) → {seite: text}."""
     import fitz  # pymupdf
 
     out: dict[int, str] = {}
@@ -1241,10 +1240,10 @@ def _read_pdf_page_texts(src: Path, page_nos: list[int]) -> dict[int, str]:
 
 
 def _render_pdf_page_png(src: Path, pno: int, out_dir: Path) -> Optional[Path]:
-    """Seite als Weißgrund-PNG (M3-Vision-Input); idempotent.
+    """Page as a white-background PNG (M3 vision input); idempotent.
 
-    Ausgabe: out_dir/page-<NN>.png (NN = 2-stellige Seitennummer).
-    Returns: Pfad oder None (Seite existiert nicht).
+    Output: out_dir/page-<NN>.png (NN = 2-digit page number).
+    Returns: path or None (page does not exist).
     """
     import fitz  # pymupdf
 
@@ -1269,8 +1268,8 @@ def _render_pdf_page_png(src: Path, pno: int, out_dir: Path) -> Optional[Path]:
 
 
 def _is_suspect(text_layer: str, markdown: str) -> bool:
-    """Sanity-Check (D1): nennenswerte Textschicht wird zu verdächtig wenig
-    Markdown transkribiert → mögliche LLM-Auslassung (in der UI markiert)."""
+    """Sanity check (D1): a substantial text layer is transcribed into suspiciously
+    little Markdown → possible LLM omission (flagged in the UI)."""
     core = len(re.sub(r"\s+", "", text_layer or ""))
     if core < 50:
         return False
@@ -1278,13 +1277,13 @@ def _is_suspect(text_layer: str, markdown: str) -> bool:
 
 
 def _crop_fig_png(page_png: Path, bbox, out: Path) -> None:
-    """Scan-Figur aus dem Seiten-PNG croppen (M3 scan_figure).
+    """Crop a scan figure from the page PNG (M3 scan_figure).
 
-    bbox = LLM-Koordinaten [x0, y0, x1, y1] in relativen Einheiten 0-1000
-    (0,0 = oben links; 1000,1000 = unten rechts), mit 5%-Padding und
-    Klemmen an die Seitengröße. Fallback bei fehlender/ungültiger/
-    degenerierter bbox: komplette Seite kopieren (Inhalt bleibt erhalten —
-    der User kann es in der Medien-Stage verwerfen/als Applet neu zeichnen).
+    bbox = LLM coordinates [x0, y0, x1, y1] in relative units 0-1000
+    (0,0 = top left; 1000,1000 = bottom right), with 5% padding and
+    clamping to the page size. Fallback for missing/invalid/
+    degenerate bbox: copy the whole page (content is preserved —
+    the user can discard it in the media stage/redraw it as an applet).
     """
     from PIL import Image
 
@@ -1313,12 +1312,12 @@ async def _ensure_scan_figures(
     import_id: int, staging: Path, path: str, pno: int,
     figures: list[dict], page_png: Optional[Path],
 ) -> None:
-    """M3b: Scan-Figuren (zeichnerische Abbildungen) einer Seite als Dateien
-    + Image-States sicherstellen (idempotent — Neu-Transkription UND Resume).
+    """M3b: ensure scan figures (drawn illustrations) of a page as files
+    + image states (idempotent — re-transcription AND resume).
 
-    Ohne gültige LLM-bbox fällt die Datei auf die komplette Seite zurück.
-    Default-Empfehlung „import“: das LLM hat die Figur explizit per [[FIG:n]]
-    als Abbildung markiert — der User kann in der Medien-Stage neu einstufen.
+    Without a valid LLM bbox the file falls back to the whole page.
+    Default recommendation "import": the LLM explicitly marked the figure as
+    an illustration via [[FIG:n]] — the user can reclassify it in the media stage.
     """
     for fig in figures or []:
         if not isinstance(fig, dict):
@@ -1369,13 +1368,13 @@ def _resolve_page_tokens(
     page_imgs: list[dict],
     out_warnings: list[str],
 ) -> tuple[str, list[dict]]:
-    """LLM-Tokens einer Seite auflösen (serverseitig, deterministische Pfade).
+    """Resolve the LLM tokens of a page (server-side, deterministic paths).
 
-    [[IMG:idx]] → Markdown-Bildmarker mit M2-Pfad (nur bei Triage „keep“,
-    sonst entfernen + Warnung). [[FIG:n]] → Marker auf
-    sidecars/<pdf>.pages/fig-<NN>-<NN>.png + scan_figure-Manifest-Element.
-    Figures ohne Token: Marker ans Seitenende + Warnung.
-    Returns: (aufgelöstes Markdown, scan_figure-Elemente).
+    [[IMG:idx]] → Markdown image marker with M2 path (only for triage "keep",
+    otherwise remove + warning). [[FIG:n]] → marker pointing to
+    sidecars/<pdf>.pages/fig-<NN>-<NN>.png + scan_figure manifest element.
+    Figures without token: marker at the end of the page + warning.
+    Returns: (resolved Markdown, scan_figure elements).
     """
     pages_dir = f"sidecars/{pdf_path}.pages"
     fig_by_idx = _items_by_idx(figures)
@@ -1412,8 +1411,8 @@ def _resolve_page_tokens(
     for n in sorted(fig_by_idx):
         fig = fig_by_idx[n]
         caption = str(fig.get("caption") or "").strip() or f"Abbildung {n}"
-        # Jede gescannte Figur bekommt ein Manifest-Element (M4b-Input) —
-        # auch wenn das Token gefehlt hat (Marker liegt dann am Seitenende).
+        # Every scanned figure gets a manifest element (M4b input) —
+        # even if the token was missing (marker is then at the end of the page).
         scan_figures.append({
             "path": f"{pages_dir}/fig-{pno:02d}-{n:02d}.png",
             "size": 0,
@@ -1438,11 +1437,11 @@ def _rebuild_pdf_sidecar(
     texts: dict[int, str],
     page_count: int,
 ) -> None:
-    """PDF-Sidecar aus den Seiten-States neu schreiben (M3).
+    """Rewrite the PDF sidecar from the page states (M3).
 
-    Done-Seiten: transkribiertes Markdown mit passendem Header
-    („%% Folie N %%“ bei layout=slides, sonst „%% Seite N %%“); übrige
-    Seiten: Textschicht-Fallback mit mechanischen Bild-Markern.
+    Done pages: transcribed Markdown with matching header
+    ("%% Folie N %%" for layout=slides, otherwise "%% Seite N %%"); other
+    pages: text-layer fallback with mechanical image markers.
     """
     sp = staging / "sidecars" / f"{pdf_path}.md"
     states_by_no = {
@@ -1470,11 +1469,11 @@ def _rebuild_pdf_sidecar(
 def _reapply_page_manifests_from_states(
     import_id: int, path: str, states: list[dict], img_pages: list[dict]
 ) -> None:
-    """Ergebnisse der done-M3-Seiten in das (frisch gebaute) Manifest
-    zurückschreiben: scan_figure-Elemente (dedupliziert nach Pfad) +
-    Medien-Triage-Felder. Notwendig bei JEDEM filemap-Lauf, weil
-    build_manifest() das Manifest neu aufbaut."""
-    # (seite, idx) → M2-Bild (idx ist pro Seite gezählt)
+    """Write the results of the done M3 pages back into the (freshly built)
+    manifest: scan_figure elements (deduplicated by path) +
+    media triage fields. Required on EVERY filemap run because
+    build_manifest() rebuilds the manifest."""
+    # (seite, idx) → M2 image (idx is counted per page)
     by_page_idx: dict[int, dict[int, dict]] = {}
     for pg in img_pages or []:
         d = by_page_idx.setdefault(pg.get("seite") or 0, {})
@@ -1485,8 +1484,8 @@ def _reapply_page_manifests_from_states(
     def fn(imp: CourseImport):
         man = [dict(m) for m in (imp.manifest or [])]
         existing = {m.get("path") for m in man}
-        # M3b: Image-States (user-edited, file_map[doc]["images"]) haben
-        # Vorrang vor dem rohen LLM-Ergebnis der Seite.
+        # M3b: image states (user-edited, file_map[doc]["images"]) take
+        # precedence over the raw LLM result of the page.
         images_by_path: dict[str, dict] = {}
         for entry in (imp.file_map or {}).values():
             for im in (entry or {}).get("images") or []:
@@ -1534,8 +1533,8 @@ def _reapply_page_manifests_from_states(
             upd = triage_updates.get(m.get("path") or "")
             if upd:
                 m.update(upd)
-        # Scan-Figuren: echte Dateigröße synchronisieren (die fig-Dateien
-        # werden erst beim Croppen angelegt; Manifest-Default ist size 0).
+        # Scan figures: sync the real file size (the fig files are only
+        # created when cropping; manifest default is size 0).
         staging_root = staging_dir(imp.course_id, imp.job_id)
         for m in man:
             if m.get("type") == "scan_figure" and m.get("path"):
@@ -1553,14 +1552,14 @@ def _reapply_page_manifests_from_states(
 async def _transcribe_pdf_pages(
     import_id: int, staging: Path, pdf_entries: list[dict], llm_cfg: dict
 ) -> None:
-    """M3: Vision-Transkription der PDF-Seiten (1 LLM-Call pro Seite).
+    """M3: vision transcription of the PDF pages (1 LLM call per page).
 
-    Pro Seite: Seiten-PNG + Textschicht + M2-Bildliste → wortgetreues
-    Markdown + Bild-Triage (keep/latex/noise) im selben Call. Die
-    Ergebnisse liegen pro Seite im file_map (resume-safe); Sidecar +
-    Manifest (scan_figure-Einträge, Medien-Triage) werden nach jeder
-    Seite neu zusammengeführt. Nach 3 aufeinanderfolgenden Fehlern wird
-    abgebrochen — die restlichen Seiten bleiben auf Textschicht-Fallback.
+    Per page: page PNG + text layer + M2 image list → verbatim
+    Markdown + image triage (keep/latex/noise) in the same call. The
+    results are stored per page in file_map (resume-safe); sidecar +
+    manifest (scan_figure entries, media triage) are re-merged after each
+    page. After 3 consecutive errors the run is aborted — the remaining
+    pages stay on the text-layer fallback.
     """
     page_count_by_path = {m["path"]: int(m.get("pages") or 0) for m in pdf_entries}
     img_pages_by_path = {m["path"]: (m.get("pdf_images") or []) for m in pdf_entries}
@@ -1600,8 +1599,8 @@ async def _transcribe_pdf_pages(
         return texts_cache[path]
 
     async def _reapply(path: str, pno: int) -> None:
-        """Frische Seiten-States in Sidecar + Manifest zusammenführen
-        (per-PDF-Lock, damit parallele Seiten sich nicht überlagern)."""
+        """Merge fresh page states into sidecar + manifest
+        (per-PDF lock so that parallel pages do not overwrite each other)."""
         pc = page_count_by_path.get(path, 0)
         async with _lock(path):
             states = (get_filemap_entry(import_id, path) or {}).get("pages") or []
@@ -1626,12 +1625,12 @@ async def _transcribe_pdf_pages(
         cur = (get_filemap_entry(import_id, path) or {}).get("pages") or []
         cur = cur[pno - 1] if 0 <= pno - 1 < len(cur) else {}
         if cur.get("status") == "done":
-            # Resume: Seite fertig → LLM überspringen, State bleibt erhalten
-            # (der Re-Apply stellt die Manifest-Einträge wieder her).
+            # Resume: page done → skip LLM, state is preserved
+            # (the re-apply restores the manifest entries).
             await _reapply(path, pno)
-            # M3b: Scan-Figuren idempotent nachrüsten (Datei croppen +
-            # Image-State) — auch für Seiten, die vor der Scan-Figuren-
-            # Pipeline transkribiert wurden (Fallback: komplette Seite).
+            # M3b: retrofit scan figures idempotently (crop file +
+            # image state) — also for pages transcribed before the scan-figure
+            # pipeline existed (fallback: whole page).
             await _ensure_scan_figures(
                 import_id, staging, path, pno, cur.get("figures") or [],
                 staging / "sidecars" / f"{path}.pages" / f"page-{pno:02d}.png",
@@ -1664,7 +1663,7 @@ async def _transcribe_pdf_pages(
                 res = await _call()
             data = res.get("data") if res.get("success") else None
             if not isinstance(data, dict) or not isinstance(data.get("markdown"), str):
-                # Ein Retry (JSON-Abschnitt, transiente Fehler)
+                # One retry (JSON section, transient errors)
                 async with llm_sem:
                     if not await gate(import_id, "filemap"):
                         return
@@ -1695,10 +1694,10 @@ async def _transcribe_pdf_pages(
                 "figures": scan_figures,
                 "suspect": _is_suspect(text_layer, markdown),
             })
-            # M3b: Triage in die unified Image-States spiegeln
-            # (file_map[doc]["images"]) — Basis für Medien-Stage (Hash-
-            # Gruppierung, Edit) + Reapply. Bestehende Empfehlungen (User-
-            # Edits, frühere Läufe) bleiben erhalten.
+            # M3b: mirror the triage into the unified image states
+            # (file_map[doc]["images"]) — basis for the media stage (hash
+            # grouping, edit) + reapply. Existing recommendations (user
+            # edits, earlier runs) are preserved.
             for im in page_imgs:
                 t = tri_by_idx.get(im["idx"])
                 if not t:
@@ -1724,8 +1723,8 @@ async def _transcribe_pdf_pages(
                 except OSError:
                     pass
                 set_filemap_image(import_id, path, mp, patch)
-            # M3b: Scan-Figuren der Seite als Dateien (Cropp aus dem
-            # Seiten-PNG) + Image-States sicherstellen (Medien-Stage-Basis).
+            # M3b: ensure the page's scan figures as files (cropped from the
+            # page PNG) + image states (media stage basis).
             await _ensure_scan_figures(import_id, staging, path, pno, scan_figures, png)
         except Exception as exc:
             set_filemap_page(import_id, path, pno - 1,
@@ -1744,15 +1743,15 @@ async def _transcribe_pdf_pages(
                     label=lambda u: tr("{path} (page {page})", path=u["path"], page=u["page"]))
 
 
-# ─── M3b: Triage eingebetteter Medien (Office + PDF) ──────────────────────
+# ─── M3b: triage of embedded media (Office + PDF) ──────────────────────
 
 _M3B_HEADING_RE = re.compile(r"^%%\s*(?:Folie|Seite)\s*(\d+)\s*%%")
 
 
 def _image_context_from_sidecar(sp: Path, media_path: str) -> tuple[str, list[int]]:
-    """M3b: Text-Umfeld + Folien-/Seiten-Nummern aller Marker-Vorkommen eines
-    Medien-Pfads in einem Sidecar (Kontext für den Triage-Call). Returns:
-    (Kontext-Text ~600 Zeichen, Nummern)."""
+    """M3b: surrounding text + slide/page numbers of all marker occurrences of a
+    media path in a sidecar (context for the triage call). Returns:
+    (context text ~600 characters, numbers)."""
     if not sp.is_file():
         return "", []
     try:
@@ -1780,7 +1779,7 @@ def _image_context_from_sidecar(sp: Path, media_path: str) -> tuple[str, list[in
             if len(ctx) > 400:
                 ctx = "…" + ctx[-400:]
             if ctx:
-                contexts.append(f"Folie {cur_no}: {ctx}" if cur_no is not None else ctx)
+                contexts.append(f"Slide {cur_no}: {ctx}" if cur_no is not None else ctx)
         elif line.strip():
             buf.append(line.strip())
             if len(buf) > 40:
@@ -1789,9 +1788,9 @@ def _image_context_from_sidecar(sp: Path, media_path: str) -> tuple[str, list[in
 
 
 def _reapply_office_media_from_states(import_id: int) -> None:
-    """M3b: Triage-States (file_map[doc]["images"]) in das (frisch gebaute)
-    Manifest zurückschreiben — bei JEDEM filemap-Lauf nötig (build_manifest
-    baut neu). Deckt Office- UND PDF-Medien ab (Pfad-basiert)."""
+    """M3b: write the triage states (file_map[doc]["images"]) back into the
+    (freshly built) manifest — required on EVERY filemap run (build_manifest
+    rebuilds). Covers Office AND PDF media (path-based)."""
     def fn(imp: CourseImport):
         updates: dict[str, dict] = {}
         for entry in (imp.file_map or {}).values():
@@ -1824,8 +1823,8 @@ def _reapply_office_media_from_states(import_id: int) -> None:
 
 
 def edit_media_triage(import_id: int, group_paths: list[str], patch: dict) -> None:
-    """M3b: Triage-Felder für alle Pfade einer Hash-Gruppe setzen (UI-Edit):
-    Image-States + Manifest-Reapply."""
+    """M3b: set triage fields for all paths of a hash group (UI edit):
+    image states + manifest reapply."""
     for mp in group_paths:
         doc = mp.rsplit(".media/", 1)[0] if ".media/" in mp else mp
         set_filemap_image(import_id, doc, mp, dict(patch))
@@ -1833,11 +1832,11 @@ def edit_media_triage(import_id: int, group_paths: list[str], patch: dict) -> No
 
 
 def reset_media_triage(import_id: int) -> int:
-    """M3b: Triage für alle NOCH NICHT importierten eingebetteten Medien
-    zurücksetzen (Empfehlung/Titel/Beschreibung/Content), damit ein
-    filemap-Neulauf die Bilder mit dem aktuellen Prompt neu triagt.
-    Bereits importierte Medien (media_map) bleiben unangetastet.
-    Returns: Anzahl zurückgesetzter Einträge."""
+    """M3b: reset the triage for all NOT YET imported embedded media
+    (recommendation/title/description/content) so that a filemap
+    re-run re-triages the images with the current prompt.
+    Already imported media (media_map) remain untouched.
+    Returns: number of reset entries."""
     n = 0
     with Session(engine) as s:
         imp0 = s.get(CourseImport, import_id)
@@ -1889,12 +1888,12 @@ def reset_media_triage(import_id: int) -> int:
 
 
 def _vision_encode(path: Path, max_px: int = 2048) -> tuple[str, str]:
-    """M3b: Rastergrafik für den Vision-Call kodieren → (base64, mime).
+    """M3b: encode a raster graphic for the vision call → (base64, mime).
 
-    Große Bilder werden vorher verkleinert (Maxkante max_px), damit die
-    Request-Payload stabil bleibt — sehr große PNGs/JPEGs aus Scans oder
-    Exports würden sonst Timeouts/413er auslösen. Alpha-Kanäle werden auf
-    Weiß komposited (JPEG).
+    Large images are downscaled first (max edge max_px) so the
+    request payload stays stable — very large PNGs/JPEGs from scans or
+    exports would otherwise trigger timeouts/413s. Alpha channels are
+    composited onto white (JPEG).
     """
     data = path.read_bytes()
     try:
@@ -1921,13 +1920,13 @@ def _vision_encode(path: Path, max_px: int = 2048) -> tuple[str, str]:
 
 
 def _svg_preview(src: Path, out_dir: Path) -> Optional[Path]:
-    """M3b: SVG → PNG-Vorschau für die Vision-Triage (cairosvg).
+    """M3b: SVG → PNG preview for the vision triage (cairosvg).
 
-    Returns den Vorschau-Pfad oder None (cairosvg fehlt / Rendering
-    fehlgeschlagen) — das SVG bleibt dann „unbekannt“ (empfohlen).
+    Returns the preview path or None (cairosvg missing / rendering
+    failed) — the SVG then stays "unbekannt" (recommended).
     """
     try:
-        import cairosvg  # nur im Container verfügbar (libcairo2)
+        import cairosvg  # only available in the container (libcairo2)
     except ImportError:
         return None
     try:
@@ -1943,18 +1942,18 @@ def _svg_preview(src: Path, out_dir: Path) -> Optional[Path]:
 async def _triage_office_media(
     import_id: int, staging: Path, manifest: list[dict], llm_cfg: dict
 ) -> None:
-    """M3b: LLM-Triage der eingebetteten Medien (Office + PDF, 1 Vision-Call
-    pro unikatem Bild — SHA256-Dedup über den ganzen Import).
+    """M3b: LLM triage of the embedded media (Office + PDF, 1 vision call
+    per unique image — SHA256 dedup across the whole import).
 
-    Kandidaten: Manifest-Medien mit .media/-Pfad + Raster-Extension (oder
-    SVG, das per cairosvg als Vorschau gerastert wird), die noch keine
-    Triage-Empfehlung haben (PDF-Bilder werden von der Seiten-Transkription
-    mitgetriage; hier landen Office-Bilder, nicht transkribierte PDFs und
-    LLM-Auslassungen). Pre-Filter ohne LLM: max. Kante < IMPORT_EMBED_MIN_PX
-    → deterministisch „ignore“; eps & Co. bleiben „unbekannt“ (empfohlen).
-    States: file_map[doc]["images"]; Manifest via
-    _reapply_office_media_from_states. Nach 3 aufeinanderfolgenden Fehlern
-    Abbruch (Rest bleibt „unbekannt“), Cap: IMPORT_MEDIA_TRIAGE_MAX_IMAGES.
+    Candidates: manifest media with a .media/ path + raster extension (or
+    SVG, rasterized as a preview via cairosvg) that have no triage
+    recommendation yet (PDF images are triaged along with the page
+    transcription; this covers Office images, untranscribed PDFs and
+    LLM omissions). Pre-filter without LLM: max. edge < IMPORT_EMBED_MIN_PX
+    → deterministically "ignore"; eps & co. stay "unbekannt" (recommended).
+    States: file_map[doc]["images"]; manifest via
+    _reapply_office_media_from_states. After 3 consecutive errors
+    abort (rest stays "unbekannt"), cap: IMPORT_MEDIA_TRIAGE_MAX_IMAGES.
     """
     extracted = staging / "extracted"
 
@@ -1964,7 +1963,7 @@ async def _triage_office_media(
              if i.get("path") == mp), {})
         return normalize_triage(st.get("recommendation")) in ("import", "applet", "ignore")
 
-    # Lage-Hinweise für PDF-Bilder (Seite + Position aus dem M2-Index)
+    # Position hints for PDF images (page + position from the M2 index)
     pdf_img_meta: dict[str, tuple[int, str]] = {}
     for m in manifest:
         for pg in m.get("pdf_images") or []:
@@ -1974,8 +1973,8 @@ async def _triage_office_media(
 
     candidates: list[dict] = []
     for m in manifest:
-        # Office-Extraktion erzeugt für Vektoren type="svg" — beide Typen
-        # triagieren (eps & Co. als "other" bleiben ohne Call).
+        # Office extraction produces type="svg" for vectors — triage both
+        # types (eps & co. as "other" stay without a call).
         if m.get("type") not in ("image", "svg"):
             continue
         mp = m.get("path") or ""
@@ -1983,7 +1982,7 @@ async def _triage_office_media(
             continue
         ext = Path(mp).suffix.lower()
         if ext not in IMAGE_MIME and ext != ".svg":
-            continue  # eps & Co.: kein Vision-Call (bleibt ohne Empfehlung);
+            continue  # eps & co.: no vision call (stays without recommendation);
         doc = mp.rsplit(".media/", 1)[0]
         if not (extracted / mp).is_file() or _has_rec(doc, mp):
             continue
@@ -1991,7 +1990,7 @@ async def _triage_office_media(
     if not candidates:
         return
 
-    # Hash-Cache aus bestehenden States (Resume/Merge) vorbefüllen
+    # Prefill the hash cache from existing states (resume/merge)
     hash_cache: dict[str, dict] = {}
     with Session(engine) as s:
         imp = s.get(CourseImport, import_id)
@@ -2002,7 +2001,7 @@ async def _triage_office_media(
                     hash_cache.setdefault(str(h), im)
 
     def _prep() -> None:
-        """SHA256 + Pre-Filter (sehr kleine Grafiken → deterministisch ignore)."""
+        """SHA256 + pre-filter (very small graphics → deterministically ignore)."""
         from PIL import Image as _PILImage
         for c in candidates:
             try:
@@ -2020,8 +2019,8 @@ async def _triage_office_media(
                         "reason": tr("Very small graphic ({w}×{h} px) — automatically ignored as icon/styling.", w=w, h=h),
                     })
             except Exception:
-                pass  # undekodierbar (z.B. SVG) → LLM-Call versuchen
-            # SVG: Vorschau für den Vision-Call rasterisieren
+                pass  # undecodable (e.g. SVG) → try the LLM call
+            # SVG: rasterize a preview for the vision call
             if c["ext"] == ".svg":
                 c["preview"] = str(_svg_preview(extracted / c["path"], staging / "triage_preview") or "")
 
@@ -2046,7 +2045,7 @@ async def _triage_office_media(
 
     async def process(c: dict) -> None:
         mp = c["path"]
-        # Resume/Pre-Filter: fertig (eigener State) → überspringen
+        # Resume/pre-filter: done (own state) → skip
         cur = next(
             (i for i in (get_filemap_entry(import_id, c["doc"]) or {}).get("images") or []
              if i.get("path") == mp), {})
@@ -2056,7 +2055,7 @@ async def _triage_office_media(
             counts["resume"] += 1
             _doc_progress(c)
             return
-        # Dedup: gleicher Hash bereits triagt (dieser oder früherer Lauf)
+        # Dedup: same hash already triaged (this or an earlier run)
         if c.get("hash") and c["hash"] in hash_cache:
             src = hash_cache[c["hash"]]
             set_filemap_image(import_id, c["doc"], mp, {
@@ -2069,7 +2068,7 @@ async def _triage_office_media(
             counts["dedup"] += 1
             _doc_progress(c)
             return
-        # SVG ohne Vorschau (cairosvg fehlt/Rendering fehlgeschlagen)
+        # SVG without preview (cairosvg missing/rendering failed)
         if c["ext"] == ".svg" and not (c.get("preview") and Path(c["preview"]).is_file()):
             _doc_progress(c)
             return
@@ -2081,7 +2080,7 @@ async def _triage_office_media(
                 cap_reported["v"] = True
                 append_report(import_id, log=[
                     tr("Image triage: cap of {n} LLM calls reached — the remaining images stay „unknown“ (recommended).", n=IMPORT_MEDIA_TRIAGE_MAX_IMAGES)])
-            consecutive["aborted"] = True  # Rest ohne Calls durchlaufen (Progress)
+            consecutive["aborted"] = True  # run through the rest without calls (progress)
             _doc_progress(c)
             return
         if not await gate(import_id, "filemap"):
@@ -2099,7 +2098,7 @@ async def _triage_office_media(
             _image_context_from_sidecar, staging / "sidecars" / f"{c['doc']}.md", mp)
         side = pdf_img_meta.get(mp)
         if side and side[0]:
-            extra = f"Seite {side[0]} des PDFs" + (f", Lage: {side[1]}" if side[1] else "")
+            extra = f"page {side[0]} of the PDF" + (f", position: {side[1]}" if side[1] else "")
             ctx = f"{ctx} · {extra}" if ctx else extra
         counts["llm"] += 1
 
@@ -2107,7 +2106,7 @@ async def _triage_office_media(
             return llm_service.import_triage_image(
                 image_base64=b64, mime_type=mime,
                 file_name=Path(c["doc"]).name,
-                context=ctx or f"(kein Kontext — eingebettete Grafik aus „{Path(c['doc']).name}“)",
+                context=ctx or f"(no context — embedded graphic from \"{Path(c['doc']).name}\")",
                 config=llm_cfg)
 
         async with llm_sem:
@@ -2117,7 +2116,7 @@ async def _triage_office_media(
         data = res.get("data") if res.get("success") else None
         rec0 = str((data or {}).get("recommendation") or "").strip().lower()
         if rec0 not in ("import", "applet", "ignore"):
-            # 1 Retry (JSON-Fehler, transiente LLM-Probleme)
+            # 1 retry (JSON errors, transient LLM problems)
             async with llm_sem:
                 if not await gate(import_id, "filemap"):
                     return
@@ -2141,12 +2140,12 @@ async def _triage_office_media(
             "status": "done",
             "recommendation": rec0,
             "title": str(data.get("title") or "").strip()[:200],
-            # M3b+: LLM-Caption = Alt-Text für ![Caption](URL) im
-            # generierten Skript/in den Folien (siehe Bild-Mapping).
+            # M3b+: LLM caption = alt text for ![Caption](URL) in the
+            # generated lecture notes/slides (see image mapping).
             "caption": str(data.get("caption") or "").strip()[:200],
-            # Runde 3: bei „ignore“ mit übernehmbarem Inhalt steckt der
-            # komplette Bildinhalt (LaTeX/Markdown/Mermaid) in der
-            # Beschreibung → großzügiger Cap.
+            # Round 3: for "ignore" with reusable content the complete image
+            # content (LaTeX/Markdown/Mermaid) is in the
+            # description → generous cap.
             "description": str(data.get("description") or "").strip()[:4000],
             "reason": str(data.get("reason") or "").strip()[:300],
             "refs": refs,
@@ -2155,7 +2154,7 @@ async def _triage_office_media(
         if c.get("hash"):
             hash_cache[c["hash"]] = {**patch, "path": mp}
         _doc_progress(c)
-        # Live-Anzeige in der UI: Manifest aktuell halten
+        # Live display in the UI: keep the manifest up to date
         _reapply_office_media_from_states(import_id)
 
     await run_units(import_id, "filemap", candidates, process,
@@ -2167,7 +2166,7 @@ async def _triage_office_media(
 
 
 def _docx_para_images(para: "Paragraph", doc: "Document") -> list[str]:
-    """Eingebettete Bild-Basenames eines docx-Paragraphs (in Reihenfolge)."""
+    """Embedded image basenames of a docx paragraph (in order)."""
     from docx.oxml.ns import qn
 
     names: list[str] = []
@@ -2211,8 +2210,8 @@ def _docx_to_md(path: Path, media_dir: str = "") -> str:
                     out.append(f"1. {text}")
                 else:
                     out.append(text)
-            # Bild-Marker: extrahierte Office-Medien am Dokumentort verankern
-            # (Pfad = Manifest-Pfad der extrahierten Datei)
+            # Image marker: anchor extracted Office media at their document position
+            # (path = manifest path of the extracted file)
             if media_dir:
                 for base in _docx_para_images(para, doc):
                     out.append(f"![Bild]({media_dir}/{base})")
@@ -2232,7 +2231,7 @@ def _docx_to_md(path: Path, media_dir: str = "") -> str:
 
 
 def _pptx_slide_images(slide) -> list[str]:
-    """Eingebettete Bild-Basenames einer pptx-Folie (via Slide-Part-Relationships)."""
+    """Embedded image basenames of a pptx slide (via slide part relationships)."""
     names: list[str] = []
     for rel in slide.part.rels.values():
         if "image" not in rel.reltype:
@@ -2264,8 +2263,8 @@ def _pptx_to_md(path: Path, media_dir: str = "") -> str:
                     if line.strip():
                         texts.append(line)
         out.extend(texts)
-        # Bild-Marker: extrahierte Office-Medien am Folienort verankern
-        # (Pfad = Manifest-Pfad der extrahierten Datei)
+        # Image marker: anchor extracted Office media at their slide position
+        # (path = manifest path of the extracted file)
         if media_dir:
             for base in _pptx_slide_images(slide):
                 out.append(f"![Bild]({media_dir}/{base})")
@@ -2284,7 +2283,7 @@ _ODT_TEXT_P = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}p"
 
 
 def _odt_to_md(path: Path) -> str:
-    """Best-effort-Text aus einer odt-Datei (content.xml, Absätze; ohne Bild-Marker)."""
+    """Best-effort text from an odt file (content.xml, paragraphs; without image markers)."""
     import xml.etree.ElementTree as ET
     import zipfile
 
@@ -2299,7 +2298,7 @@ def _odt_to_md(path: Path) -> str:
 
 
 def _odp_to_md(path: Path) -> str:
-    """Best-effort-Text aus einer odp-Datei (Folien-Titel/Texte; ohne Bild-Marker)."""
+    """Best-effort text from an odp file (slide titles/texts; without image markers)."""
     import xml.etree.ElementTree as ET
     import zipfile
 
@@ -2331,8 +2330,8 @@ _OFFICE_MEDIA_PREFIXES = {
 
 
 def _extract_office_media(src: Path, dest_dir: Path, prefixes: tuple[str, ...]) -> list[str]:
-    """Eingebettete Medien einer Office-Zip (docx/pptx/odt/odp) nach dest_dir
-    extrahieren. Returns: extrahierte Basenames."""
+    """Extract embedded media of an Office zip (docx/pptx/odt/odp) to dest_dir.
+    Returns: extracted basenames."""
     import zipfile
 
     out: list[str] = []
@@ -2356,7 +2355,7 @@ def _extract_office_media(src: Path, dest_dir: Path, prefixes: tuple[str, ...]) 
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Chunking + Digest-Verifikation
+# Chunking + digest verification
 # ═══════════════════════════════════════════════════════════════════
 
 _HEADING_LINE_RE = re.compile(
@@ -2365,9 +2364,9 @@ _HEADING_LINE_RE = re.compile(
 
 
 def chunk_lines(lines: list[str], max_chars: int) -> list[tuple[int, int]]:
-    """Teilt Zeilen in Chunks ≤ max_chars (weich) ein.
+    """Splits lines into chunks ≤ max_chars (soft limit).
 
-    Schnittpunkte: bevorzugt Heading-Zeilen, sonst Leerzeilen (1-basiert, inclusive).
+    Cut points: preferably heading lines, otherwise blank lines (1-based, inclusive).
     """
     if not lines:
         return []
@@ -2379,7 +2378,7 @@ def chunk_lines(lines: list[str], max_chars: int) -> list[tuple[int, int]]:
     for i, line in enumerate(lines, 1):
         l = len(line) + 1
         if cur + l > max_chars and i > start:
-            # Heading-Schnitt nur, wenn nicht zu weit zurück liegt
+            # cut at heading only if it is not too far back
             if i - last_heading <= max(10, max_chars // 4000) and last_heading > start:
                 cut = last_heading
             else:
@@ -2401,7 +2400,7 @@ def _norm_ws(s: Any) -> str:
 
 
 def _heading_core(s: Any) -> str:
-    r"""Überschrift auf ihren reinen Text reduzieren (##/\section{}/%% Folie N %%)."""
+    r"""Reduce a heading to its plain text (##/\section{}/%% Folie N %%)."""
     t = str(s or "").strip()
     m = re.match(r"^#{1,6}\s*(.*)$", t)
     if m:
@@ -2418,9 +2417,9 @@ def _heading_core(s: Any) -> str:
 def verify_headings(
     headings: Any, lines: list[str], start: int, end: int
 ) -> list[dict]:
-    """Verifiziert LLM-Headings gegen den Chunk-Text (fuzzy, ±15 Zeilen).
+    """Verifies LLM headings against the chunk text (fuzzy, ±15 lines).
 
-    Unverifizierbare Headings werden entfernt. Cap: 60 pro Chunk.
+    Unverifiable headings are removed. Cap: 60 per chunk.
     """
     if not isinstance(headings, list):
         return []
@@ -2450,7 +2449,7 @@ def verify_headings(
                     target = n
                     break
         if target is None:
-            continue  # nicht im Chunk nachweisbar → verwerfen
+            continue  # not found in the chunk → discard
         verified.append({"text": text[:200], "line": target, "level": level})
         if len(verified) >= 60:
             break
@@ -2458,7 +2457,7 @@ def verify_headings(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# STUFE 1: filemap (Extraktion + Manifest + Sidecars + LLM-Digests)
+# STAGE 1: filemap (extraction + manifest + sidecars + LLM digests)
 # ═══════════════════════════════════════════════════════════════════
 
 def _read_text(p: Path) -> str:
@@ -2473,8 +2472,8 @@ def _read_slice(p: Path, start: int, end: int) -> str:
 
 
 async def run_filemap_job(course_id: int, import_id: int) -> None:
-    """Stufe 1 (Staging): alle Zips extrahieren (Merge), Manifest + Sidecars bauen,
-    LLM-Digests für neue/geänderte Text-Dateien erstellen (idempotent)."""
+    """Stage 1 (staging): extract all zips (merge), build manifest + sidecars,
+    create LLM digests for new/changed text files (idempotent)."""
     logger.info("Import %s (Kurs %s): filemap gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "filemap", "running")
@@ -2486,11 +2485,11 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
         staging = staging_dir(course_id, snap["job_id"])
         extracted = staging / "extracted"
 
-        # 1) Extraktion ALLER noch nicht extrahierten Zips (Merge-Support)
+        # 1) Extraction of ALL not yet extracted zips (merge support)
         try:
             zips = sorted(staging.glob("upload*.zip"))
-            # Ohne Zips geht's weiter, wenn Einzeldatei-Uploads bereits in
-            # extracted/ liegen; nur komplett leeres Staging ist ein Fehler.
+            # Without zips we continue if single-file uploads are already in
+            # extracted/; only a completely empty staging is an error.
             has_files = extracted.is_dir() and any(extracted.rglob("*"))
             if not zips and not has_files:
                 raise ValueError(tr("No files found in staging."))
@@ -2510,7 +2509,7 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
                     append_report(import_id, warnings=[w])
                 for e in entries:
                     existing.add(e["path"])
-                # erst nach erfolgreicher Extraktion als fertig markieren (Resume-Sicherheit)
+                # mark as done only after successful extraction (resume safety)
                 def _mk(name: str):
                     def fn(imp: CourseImport):
                         r = dict(imp.report or {})
@@ -2526,15 +2525,15 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
             set_stage_status(import_id, "filemap", "error")
             return
 
-        # 2) Manifest + Sidecars aus dem kompletten extracted/-Verzeichnis
+        # 2) Manifest + sidecars from the complete extracted/ directory
         set_progress(import_id, current=tr("Building manifest …"))
         disk_entries: list[dict] = []
         for p in sorted(extracted.rglob("*")):
             if p.is_file():
                 rel_parts = p.relative_to(extracted).parts
-                # Synthetische Medienverzeichnisse (<doc>.media/ — Office-Media
-                # + PDF-M2) gehören zum Eltern-Dokument: aus dem Disk-Scan
-                # ausnehmen, sonst Doppel-Manifest-Einträge ab dem 2. Lauf.
+                # Synthetic media directories (<doc>.media/ — Office media
+                # + PDF M2) belong to the parent document: exclude them from the
+                # disk scan, otherwise duplicate manifest entries from the 2nd run on.
                 if any(part.endswith(".media") for part in rel_parts[:-1]):
                     continue
                 disk_entries.append(
@@ -2544,25 +2543,25 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
         for w in warnings2:
             append_report(import_id, warnings=[w])
         set_manifest(import_id, manifest)
-        # Counter pro Run neu: beim Resume werden fertige Units erneut als
-        # done gezählt, alte Läufe dürfen sich nicht aufaddieren.
+        # Counters reset per run: on resume finished units are counted as
+        # done again, old runs must not add up.
         set_progress(import_id, stage="filemap", stage_total=len(manifest), stage_reset=True)
 
         if not await gate(import_id, "filemap"):
             return
 
-        # 3) M3: Vision-Transkription der PDF-Seiten (vor den Digests —
-        #    das transkribierte Sidecar ist der Digest-Input)
+        # 3) M3: vision transcription of the PDF pages (before the digests —
+        #    the transcribed sidecar is the digest input)
         llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_ANALYSIS)
         pdf_entries = [m for m in manifest if m.get("type") == "pdf_doc" and m.get("read_path")]
         if pdf_entries:
             await _transcribe_pdf_pages(import_id, staging, pdf_entries, llm_cfg)
             if not await gate(import_id, "filemap"):
                 return
-            # Transkription verändert die Sidecars → line_count synchronisieren
-            # (nur via _mutate auf dem DB-Manifest: die lokale manifest-Liste
-            # hier neu zu speichern, würde die neuen scan_figure-/Triage-
-            # Einträge wieder wischen!)
+            # Transcription changes the sidecars → sync line_count
+            # (only via _mutate on the DB manifest: re-saving the local manifest
+            # list here would wipe the new scan_figure/triage
+            # entries again!)
             def _sync_line_counts():
                 def fn(imp: CourseImport):
                     man = [dict(m) for m in (imp.manifest or [])]
@@ -2581,21 +2580,21 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
 
             _sync_line_counts()
 
-        # 3b) M3b: LLM-Triage der eingebetteten Medien (1 Call pro unikatem
-        #     Bild, SHA256-Dedup) + Triage-Felder ins Manifest spiegeln
+        # 3b) M3b: LLM triage of the embedded media (1 call per unique
+        #     image, SHA256 dedup) + mirror triage fields into the manifest
         await _triage_office_media(import_id, staging, manifest, llm_cfg)
         _reapply_office_media_from_states(import_id)
         if not await gate(import_id, "filemap"):
             return
 
-        # 4) LLM-Digests der Text-Dateien
+        # 4) LLM digests of the text files
         text_entries = [m for m in manifest if m.get("read_path")]
         if text_entries:
             await _digest_files(import_id, staging, text_entries, llm_cfg)
             if not await gate(import_id, "filemap"):
                 return
 
-        # Ergebnis: done (auch bei 0 Text-Dateien) / error (alle Dateien fehlgeschlagen)
+        # Result: done (also with 0 text files) / error (all files failed)
         with Session(engine) as s:
             imp = s.get(CourseImport, import_id)
             fm = dict(imp.file_map or {}) if imp else {}
@@ -2617,7 +2616,7 @@ async def run_filemap_job(course_id: int, import_id: int) -> None:
 async def _digest_files(
     import_id: int, staging: Path, text_entries: list[dict], llm_cfg: dict
 ) -> None:
-    """LLM-Struktur-Digests pro Text-Datei (parallel, mit LLM-Semaphore)."""
+    """LLM structure digests per text file (parallel, with LLM semaphore)."""
     file_sem = asyncio.Semaphore(IMPORT_FILE_CONCURRENCY)
     llm_sem = asyncio.Semaphore(IMPORT_LLM_CONCURRENCY)
 
@@ -2631,7 +2630,7 @@ async def _digest_files(
             try:
                 text = await asyncio.to_thread(_read_text, p)
             except OSError as exc:
-                # Merge statt Entry-Ersatz: M3-`pages`-States (Transkription) bleiben erhalten
+                # Merge instead of entry replacement: M3 `pages` states (transcription) are preserved
                 cur = get_filemap_entry(import_id, path)
                 kept = {k: v for k, v in cur.items() if k not in ("status", "chunks", "error")}
                 set_filemap_entry(import_id, path, {**kept, "status": "error", "chunks": [], "error": str(exc)})
@@ -2641,7 +2640,7 @@ async def _digest_files(
             chunks = chunk_lines(lines, IMPORT_CHUNK_CHARS)
             set_progress(import_id, unit_key=unit_key, unit_total=len(chunks), unit_done=0)
 
-            # Resume: bereits fertige Chunks überspringen
+            # Resume: skip already finished chunks
             existing = get_filemap_entry(import_id, path)
             old_chunks = existing.get("chunks") or []
 
@@ -2656,7 +2655,7 @@ async def _digest_files(
                         return
                     numbered = "\n".join(f"{n:>6}| {lines[n - 1]}" for n in range(cs, ce + 1))
                     res = await llm_service.import_analyze_file(
-                        path, f"{cs}-{ce} von {len(lines)}", numbered, config=llm_cfg
+                        path, f"{cs}-{ce} of {len(lines)}", numbered, config=llm_cfg
                     )
                 if res["success"]:
                     data = res["data"] or {}
@@ -2673,12 +2672,12 @@ async def _digest_files(
                         "summary": "", "headings": [],
                         "error": str(res.get("error") or tr("LLM error"))[:300],
                     })
-                    done += 1  # als behandelt zählen (beim Resume wird erneut versucht)
+                    done += 1  # count as handled (retried on resume)
                 set_progress(import_id, unit_key=unit_key, unit_done=done)
 
-            # Datei-Fazit (fertig = mind. ein Chunk mit Summary)
-            # Merge statt Entry-Ersatz: M3-`pages`-States (Transkription) bleiben
-            # erhalten — sonst würde jedes Resume die LLM-Transkription wiederholen.
+            # File result (done = at least one chunk with summary)
+            # Merge instead of entry replacement: M3 `pages` states (transcription) are
+            # preserved — otherwise every resume would repeat the LLM transcription.
             cur = get_filemap_entry(import_id, path)
             cur_chunks = cur.get("chunks") or []
             ok = any(c.get("summary") and not c.get("error") for c in cur_chunks)
@@ -2698,12 +2697,12 @@ async def _digest_files(
 
 
 def remove_staged_files(course_id: int, import_id: int, paths: list[str]) -> int:
-    """Dateien aus der Stage entfernen (Staging + Manifest + Digests + Maps).
+    """Remove files from the stage (staging + manifest + digests + maps).
 
-    Bereits importierte Medien/Quellen bleiben in der Kurs-Bibliothek (sie wurden
-    kopiert); aus den Plan-Quellen werden die Pfade stillschweigend verwaist
-    (Generierung meldet dann "Datei nicht gefunden" bzw. der Planner schlägt
-    neue Quellen vor). Returns: Anzahl entfernter Dateien.
+    Already imported media/references stay in the course library (they were
+    copied); paths in the plan sources are silently orphaned
+    (generation then reports "file not found" or the planner suggests
+    new sources). Returns: number of removed files.
     """
     with Session(engine) as s:
         imp = s.get(CourseImport, import_id)
@@ -2718,8 +2717,8 @@ def remove_staged_files(course_id: int, import_id: int, paths: list[str]) -> int
     def fn(imp2: CourseImport):
         nonlocal removed
         man = [dict(m) for m in (imp2.manifest or [])]
-        # M3: ein gelöschtes PDF-Dokument verwaist auch seine gescannten
-        # Figuren (scan_figure-Einträge zeigen auf sidecars/<path>.pages/)
+        # M3: a deleted PDF document also orphans its scanned
+        # figures (scan_figure entries point to sidecars/<path>.pages/)
         dead_prefixes = tuple(f"sidecars/{pth}.pages/" for pth in wanted)
         kept = []
         for m in man:
@@ -2734,7 +2733,7 @@ def remove_staged_files(course_id: int, import_id: int, paths: list[str]) -> int
         imp2.file_map = fm
         mm = {k: v for k, v in (imp2.media_map or {}).items() if k not in wanted}
         imp2.media_map = mm
-        # Quellen ohne verbleibende Quelle entfernen
+        # Remove references without a remaining source file
         rm = imp2.reference_map or {}
         new_rm = {}
         for key, e in rm.items():
@@ -2744,7 +2743,7 @@ def remove_staged_files(course_id: int, import_id: int, paths: list[str]) -> int
                 e2["sources"] = srcs
                 new_rm[key] = e2
             elif not e2.get("imported_ref_id"):
-                pass  # nicht importiert + keine Quelle mehr → weg
+                pass  # not imported + no source left → remove
             else:
                 e2["sources"] = []
                 new_rm[key] = e2
@@ -2758,7 +2757,7 @@ def remove_staged_files(course_id: int, import_id: int, paths: list[str]) -> int
 
     _mutate(import_id, fn)
 
-    # Dateien vom Dateisystem entfernen (best effort)
+    # Remove files from the file system (best effort)
     for pth in removed:
         for cand in (staging / "extracted" / pth,
                      staging / (by_path.get(pth) or {}).get("read_path", "")):
@@ -2767,7 +2766,7 @@ def remove_staged_files(course_id: int, import_id: int, paths: list[str]) -> int
                     cand.unlink()
             except OSError:
                 pass
-        # M3: die gescannten Seiten-PNGs verschwinden mit dem PDF-Dokument
+        # M3: the scanned page PNGs disappear with the PDF document
         if (by_path.get(pth) or {}).get("type") == "pdf_doc":
             pages_dir = staging / "sidecars" / f"{pth}.pages"
             if pages_dir.is_dir():
@@ -2776,14 +2775,14 @@ def remove_staged_files(course_id: int, import_id: int, paths: list[str]) -> int
 
 
 # ═══════════════════════════════════════════════════════════════════
-# STUFE 2: media (Medien-Import + LLM-Beschreibung)
+# STAGE 2: media (media import + LLM description)
 # ═══════════════════════════════════════════════════════════════════
 
 def _pixmap_to_white_png(pix) -> bytes:
-    """PNG-Bytes aus einem gerenderten Pixmap; transparente Bereiche → weiß.
+    """PNG bytes from a rendered pixmap; transparent areas → white.
 
-    PDF-Seiten mit transparentem Hintergrund würden ohne Alpha-Channel
-    sonst auf schwarz gerendert.
+    PDF pages with a transparent background would otherwise be rendered
+    on black without an alpha channel.
     """
     import io
     from PIL import Image
@@ -2792,7 +2791,7 @@ def _pixmap_to_white_png(pix) -> bytes:
     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
         img = img.convert("RGBA")
         alpha = img.getchannel("A")
-        if alpha.getextrema()[0] < 255:  # nur bei echter Transparenz compositen
+        if alpha.getextrema()[0] < 255:  # composite only for real transparency
             bg = Image.new("RGB", img.size, (255, 255, 255))
             bg.paste(img, mask=alpha)
             img = bg
@@ -2805,7 +2804,7 @@ def _pixmap_to_white_png(pix) -> bytes:
 
 
 def _sniff_image_magic(path: Path) -> Optional[str]:
-    """Raster-Dateiendung anhand der Magic Bytes erkennen (z.B. JPEG als .eps getarmt)."""
+    """Detect the raster file extension from magic bytes (e.g. JPEG disguised as .eps)."""
     try:
         with path.open("rb") as f:
             head = f.read(16)
@@ -2831,10 +2830,10 @@ def _sha256_file(path: Path) -> str:
 
 
 def _backfill_course_media_hashes(course_id: int) -> None:
-    """Best-effort: content_hash für bereits existierende Kurs-Medien ohne Hash berechnen.
+    """Best effort: compute content_hash for existing course media without a hash.
 
-    Idempotent; ohne die Backfill kann nur gegen Medien-Dedup geprüft werden, die
-    mit Hash importiert wurden (z. B. nach Import-Delete + Re-Upload derselben Zip).
+    Idempotent; without the backfill, dedup can only match media that were
+    imported with a hash (e.g. after import delete + re-upload of the same zip).
     """
     with Session(engine) as s:
         rows = [
@@ -2859,26 +2858,26 @@ def _backfill_course_media_hashes(course_id: int) -> None:
 
 
 def _media_title(entry: dict, src: Path) -> str:
-    """M3b: Triage-Titel (LLM) bevorzugt, sonst Dateiname."""
+    """M3b: triage title (LLM) preferred, otherwise file name."""
     t = str(entry.get("triage_caption") or "").strip()
     return (t or src.stem)[:300]
 
 
 def _staging_media_src(staging: Path, rel: str) -> Path:
-    """Absoluter Staging-Pfad einer Medien-Datei: Scan-Figuren (sidecars/…)
-    liegen direkt unter dem Staging-Root, alles andere unter extracted/."""
+    """Absolute staging path of a media file: scan figures (sidecars/…)
+    are directly under the staging root, everything else under extracted/."""
     if rel.startswith("sidecars/"):
         return staging / rel
     return staging / "extracted" / rel
 
 
 def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: int) -> dict:
-    """Eine Mediendatei (image/figure_pdf/svg/eps) in die Kurs-Medienbibliothek schreiben.
+    """Write a media file (image/figure_pdf/svg/eps) into the course media library.
 
-    Direkt nach MEDIA_DIR (nicht über save_upload — dessen Whitelist/Limits
-    sind für normale Uploads gedacht). UUID-Namen → kein Kollisionsrisiko.
-    Dedup: SHA256 der Quelldatei — bei bereits vorhandenem Medium werden die
-    bestehenden CourseMedia-Rows zurückgegeben (duplicate=True, kein neuer Eintrag).
+    Directly into MEDIA_DIR (not via save_upload — its whitelist/limits
+    are meant for normal uploads). UUID names → no collision risk.
+    Dedup: SHA256 of the source file — if the medium already exists, the
+    existing CourseMedia rows are returned (duplicate=True, no new entry).
     """
     src = _staging_media_src(staging, entry["path"])
     if not src.is_file():
@@ -2900,13 +2899,13 @@ def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: in
                 return {"duplicate": True, "media_ids": [r.id for r in dup], "urls": urls, "url": urls[0]}
     ext = src.suffix.lower()
     etype = entry["type"]
-    # Altes Manifest (vor SVG/EPS-Support) hat diese als "other" klassifiziert
+    # Old manifest (before SVG/EPS support) classified these as "other"
     if etype == "other" and ext in (".svg", ".eps"):
         etype = ext.lstrip(".")
-    # M3b: Scan-Figuren (aus dem Seiten-PNG gecropte PNGs) importieren wie Bilder
+    # M3b: import scan figures (PNGs cropped from the page PNG) like images
     if etype == "scan_figure":
         etype = "image"
-    # .eps-Dateien sind häufig in Wirklichkeit Rastergrafiken (z.B. JPEG) — importieren wie Bild
+    # .eps files are often actually raster graphics (e.g. JPEG) — import like an image
     if etype == "eps":
         sniffed = _sniff_image_magic(src)
         if sniffed:
@@ -2955,7 +2954,7 @@ def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: in
                 "media_ids": [media.id], "urls": [media_service.media_url(media)],
                 "url": media_service.media_url(media),
                 "file": str(MEDIA_DIR / rel), "mime": "image/svg+xml",
-                # Vektorgrafik: kein Vision-Call, Text-Hint aus <title>/<desc>
+                # Vector graphic: no vision call, text hint from <title>/<desc>
                 "no_vision": True, "description_hint": sanitized["hint"],
             }
         elif etype == "eps":
@@ -2979,13 +2978,13 @@ def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: in
                     except subprocess.TimeoutExpired:
                         raise RuntimeError(tr("EPS conversion: timeout"))
                     if proc.returncode != 0 or not out.is_file():
-                        # gs kann binäres Müll in stderr schreiben → tolerant decodieren
+                        # gs may write binary garbage to stderr → decode tolerantly
                         err = proc.stderr.decode("utf-8", errors="replace").strip()
                         raise RuntimeError(tr("EPS conversion failed: {error}", error=err[:200] or tr("unknown error")))
                     return out.read_bytes()
 
             png = _gs_to_png_bytes(IMPORT_PNG_DPI)
-            # Dimensions-Cap: bei Bedarf mit kleinerem DPI neu rendern
+            # Dimension cap: re-render with a lower DPI if needed
             with Image.open(io.BytesIO(png)) as im:
                 if max(im.size) > IMPORT_PNG_MAX_DIM:
                     new_dpi = max(1, int(IMPORT_PNG_DPI * IMPORT_PNG_MAX_DIM / max(im.size)))
@@ -3007,7 +3006,7 @@ def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: in
                 "url": media_service.media_url(media),
                 "file": str(MEDIA_DIR / rel), "mime": "image/png",
             }
-        # figure_pdf → PNG (max. 5 Seiten, DPI/Dimensions-Cap)
+        # figure_pdf → PNG (max. 5 pages, DPI/dimension cap)
         import fitz  # pymupdf
 
         doc = fitz.open(str(src))
@@ -3053,19 +3052,19 @@ def _import_one_media(staging: Path, course_id: int, entry: dict, created_by: in
 async def _convert_media_to_applet(
     staging: Path, course_id: int, entry: dict, created_by: int, llm_cfg: dict
 ) -> dict:
-    """M3b: eingebettetes Bild → HTML-Applet (analog Applet-Studio, aber
-    direkt aus der Staging-Datei; kein Zwischen-Import).
+    """M3b: embedded image → HTML applet (like the applet studio, but
+    directly from the staging file; no intermediate import).
 
-    Das Bild selbst ist das Referenzbild; Titel/Beschreibung/Content der
-    Triage dienen als Prompt-Anweisung. Returns: wie _import_one_media
-    ({media_ids, urls, url, description_hint, no_vision}) oder {"error"}.
+    The image itself is the reference image; title/description/content of the
+    triage serve as prompt instructions. Returns: like _import_one_media
+    ({media_ids, urls, url, description_hint, no_vision}) or {"error"}.
     """
     src = _staging_media_src(staging, entry["path"])
     if not src.is_file():
         return {"error": tr("File not found (applet conversion)")}
     ext = src.suffix.lower()
     if ext == ".svg":
-        # PNG-Vorschau der Vision-Triage (deterministischer Name) als Referenzbild
+        # PNG preview of the vision triage (deterministic name) as reference image
         src = staging / "triage_preview" / (src.stem + ".png")
         if not src.is_file():
             return {"error": tr("No PNG preview available for SVG (applet conversion)")}
@@ -3075,18 +3074,18 @@ async def _convert_media_to_applet(
     mime = IMAGE_MIME[ext]
     title = str(entry.get("triage_caption") or "").strip() or src.stem
     parts = [
-        "Wandle das angehängte Referenzbild in ein HTML-Applet um, das die "
-        "Abbildung möglichst inhaltsgetreu (und wo sinnvoll interaktiv) wiedergibt."
+        "Convert the attached reference image into an HTML applet that reproduces the "
+        "figure as faithfully as possible (and interactively where sensible)."
     ]
     if title:
-        parts.append(f"Titel: {title}")
+        parts.append(f"Title: {title}")
     desc = str(entry.get("triage_description") or "").strip()
     if desc:
-        parts.append(f"Anweisung: {desc}")
+        parts.append(f"Instruction: {desc}")
     content = str(entry.get("triage_content") or "").strip()
     if content:
-        parts.append("Im Bild enthaltene Inhalte (z.B. Formeln/Werte), die das "
-                     "Applet übernehmen soll:\n" + content[:2000])
+        parts.append("Content contained in the image (e.g. formulas/values) that the "
+                     "applet should take over:\n" + content[:2000])
     try:
         b64 = await asyncio.to_thread(lambda: base64.b64encode(src.read_bytes()).decode())
     except OSError as exc:
@@ -3130,12 +3129,12 @@ async def _backfill_descriptions(
     llm_cfg: dict,
     llm_sem: asyncio.Semaphore,
 ) -> None:
-    """Fehlende LLM-Beschreibungen für bereits importierte Medien nachrüsten (best effort).
+    """Backfill missing LLM descriptions for already imported media (best effort).
 
-    Medien, die bei fehlgeschlagenen Vision-Calls (z. B. Timeout auf der
-    langsamen lokalen GPU) ohne Beschreibung importiert wurden, werden beim
-    Resume hier nachbeschrieben. Pro Medium ein Vision-Call, begrenzt durch
-    llm_sem; bei Stop (Pause/Cancel) bricht der Loop ab.
+    Media imported without a description due to failed vision calls (e.g.
+    timeout on the slow local GPU) get their description here on resume.
+    One vision call per medium, limited by llm_sem; on stop
+    (pause/cancel) the loop aborts.
     """
     if not media_ids:
         return
@@ -3180,9 +3179,9 @@ async def _backfill_descriptions(
 async def run_media_job(
     course_id: int, import_id: int, selected_paths: Optional[list[str]] = None
 ) -> None:
-    """Stufe 2: ausgewählte Medien importieren + LLM-Beschreibung.
+    """Stage 2: import selected media + LLM description.
 
-    selected_paths=None (Resume): Pfade werden aus report[media_options] gelesen.
+    selected_paths=None (resume): paths are read from report[media_options].
     """
     logger.info("Import %s (Kurs %s): media gestartet", import_id, course_id)
     try:
@@ -3194,15 +3193,15 @@ async def run_media_job(
         if selected_paths is None:
             selected_paths = (snap["report"].get("media_options") or {}).get("paths") or []
         staging = staging_dir(course_id, snap["job_id"])
-        # Best-effort-Backfill: alte Medien ohne Hash bekommen einen → Dedup funktioniert
+        # Best-effort backfill: old media without a hash get one → dedup works
         await asyncio.to_thread(_backfill_course_media_hashes, course_id)
         def _is_media(m: dict) -> bool:
-            # Extension-Fallback: altes Manifest kennt svg/eps noch nicht
+            # Extension fallback: old manifest does not know svg/eps yet
             return (m.get("type") in ("image", "figure_pdf", "svg", "eps", "scan_figure")
                     or m.get("path", "").lower().endswith((".svg", ".eps")))
 
         units = [m for m in snap["manifest"] if m["path"] in selected_paths and _is_media(m)]
-        # Counter pro Run neu (s. filemap) – sonst addieren sich Läufe auf.
+        # Counters reset per run (see filemap) – otherwise runs add up.
         set_progress(import_id, stage="media", stage_total=len(units), stage_reset=True)
         llm_sem = asyncio.Semaphore(IMPORT_LLM_CONCURRENCY)
 
@@ -3212,8 +3211,8 @@ async def run_media_job(
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_MEDIA)
             mm = get_media_map_entry(import_id, path)
             if mm:
-                # idempotent: bereits importiert (Resume) — fehlende
-                # Beschreibungen (früher fehlgeschlagene Vision-Calls) nachrüsten
+                # idempotent: already imported (resume) — backfill missing
+                # descriptions (previously failed vision calls)
                 await _backfill_descriptions(
                     import_id, course_id, mm.get("media_ids") or [], llm_cfg, llm_sem
                 )
@@ -3221,14 +3220,14 @@ async def run_media_job(
                 return
             set_progress(import_id, unit_key=unit_key, unit_total=1, current=tr("Media: {path}", path=path))
             tri = normalize_triage(entry.get("triage"))
-            # SVG: immer direkt importieren — die Triage-Empfehlung „applet“
-            # betrifft Rasterbilder (LLM-Konvertierung aus dem Bild); eine
-            # SVG ist bereits ein Applet und kann später im Studio nach HTML
-            # konvertiert werden (Formatwechsel).
+            # SVG: always import directly — the triage recommendation "applet"
+            # concerns raster images (LLM conversion from the image); an
+            # SVG already is an applet and can later be converted to HTML
+            # in the studio (format switch).
             if tri == "applet" and str(path).lower().endswith(".svg"):
                 tri = "import"
             if tri == "applet":
-                # M3b: Bild → HTML-Applet (LLM-Konvertierung, analog Applet-Studio)
+                # M3b: image → HTML applet (LLM conversion, like the applet studio)
                 async with llm_sem:
                     if not await gate(import_id, "media"):
                         return
@@ -3241,7 +3240,7 @@ async def run_media_job(
                 set_progress(import_id, stage="media", stage_failed_delta=1)
                 return
             if result.get("duplicate"):
-                # Bereits in der Kurs-Medienbibliothek vorhanden → nur verknüpfen
+                # Already present in the course media library → just link
                 set_media_map_entry(import_id, path, {
                     "url": result["url"], "urls": result["urls"],
                     "media_id": result["media_ids"][0], "media_ids": result["media_ids"],
@@ -3251,8 +3250,8 @@ async def run_media_job(
                 ])
                 set_progress(import_id, unit_key=unit_key, unit_done=1, stage="media", stage_done_delta=1)
                 return
-            # Beschreibung: Applet-/SVG-Hint > Triage-Beschreibung (M3b:
-            # import/applet; legacy M3: keep-Caption) > Vision-Call (best effort)
+            # Description: applet/SVG hint > triage description (M3b:
+            # import/applet; legacy M3: keep caption) > vision call (best effort)
             description = str(result.get("description_hint") or "")
             if not description and tri in ("import", "applet") and entry.get("triage_description"):
                 description = str(entry["triage_description"]).strip()[:2000]
@@ -3290,7 +3289,7 @@ async def run_media_job(
             return
         if outcome["crashed"]:
             append_report(import_id, errors=[tr("Media import: unexpected errors for: {items}", items=", ".join(outcome["crashed"][:10]))])
-        # Referenz-Sync (Medien sind jetzt in der Bibliothek)
+        # Reference sync (media are now in the library)
         with Session(engine) as s:
             media_service.sync_media_usages(s, course_id)
         set_stage_status(import_id, "media", "done")
@@ -3304,11 +3303,11 @@ async def run_media_job(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# STUFE 3: references (Quellen-Bibliothek aus .bib/.bbl + \cite-Keys)
+# STAGE 3: references (reference library from .bib/.bbl + \cite keys)
 # ═══════════════════════════════════════════════════════════════════
 
-# \cite{...}, \citep[...]{...}, \citet[...]{...}, \nocite{...} u. a. —
-# Keys liegen in der letzten {...}-Gruppe (ohne geschachtelte Klammern).
+# \cite{...}, \citep[...]{...}, \citet[...]{...}, \nocite{...} etc. —
+# keys are in the last {...} group (without nested braces).
 _CITE_KEYS_RE = re.compile(
     r"\\(?:cite|citep|citet|nocite|citeauthor|citeyear|citetitle|parencite|textcite)"
     r"(?:\s*\[[^\]]*\]){0,2}\s*\{([^{}]*)\}"
@@ -3323,11 +3322,11 @@ def _empty_reference_fields() -> dict:
 
 
 def detect_references(course_id: int, import_id: int) -> Optional[dict]:
-    """Deterministische Quellen-Detektion (ohne LLM).
+    """Deterministic reference detection (without LLM).
 
-    .bib-Files → vollständige BibTeX-Entries; .bbl-Files und \\cite-Keys in TeX
-    liefern Keys (ohne Bib-Daten = Stubs, im Quellen-Tab von Hand auffüllbar).
-    Rückgabe: reference_map-Dict (None, wenn der Import nicht mehr existiert).
+    .bib files → complete BibTeX entries; .bbl files and \\cite keys in TeX
+    yield keys (without bib data = stubs, can be filled in manually in the references tab).
+    Returns: reference_map dict (None if the import no longer exists).
     """
     with Session(engine) as s:
         imp = s.get(CourseImport, import_id)
@@ -3346,8 +3345,8 @@ def detect_references(course_id: int, import_id: int) -> Optional[dict]:
             sources.append(src)
 
     def _bib_entries() -> list[dict]:
-        # type "bib" (neue Manifeste); Pfad-Check als Fallback für ältere
-        # Manifeste, in denen .bib/.bbl noch als "other" klassifiziert sind.
+        # type "bib" (new manifests); path check as fallback for older
+        # manifests in which .bib/.bbl are still classified as "other".
         out = []
         for m in manifest:
             if m.get("type") == "bib" or m["path"].lower().endswith((".bib", ".bbl")):
@@ -3363,8 +3362,8 @@ def detect_references(course_id: int, import_id: int) -> Optional[dict]:
         except OSError:
             return None
 
-    # 1) .bib-Files → vollständige Entries (erster Fund eines Keys gewinnt) —
-    #    vor .bbl verarbeiten, sonst würden bbl-Keys als Stubs "gewinnen"
+    # 1) .bib files → complete entries (first occurrence of a key wins) —
+    #    process before .bbl, otherwise bbl keys would "win" as stubs
     for m in _bib_entries():
         if not m["path"].lower().endswith(".bib"):
             continue
@@ -3380,8 +3379,8 @@ def detect_references(course_id: int, import_id: int) -> Optional[dict]:
             data["sources"] = [m["path"]]
             refs[key] = data
 
-    # 2) .bbl-Files → nur Keys (kompilierte Bibliographie; Stub, falls der
-    #    Key nicht in einer .bib vorhanden ist)
+    # 2) .bbl files → keys only (compiled bibliography; stub if the
+    #    key is not present in a .bib)
     for m in _bib_entries():
         if m["path"].lower().endswith(".bib"):
             continue
@@ -3394,7 +3393,7 @@ def detect_references(course_id: int, import_id: int) -> Optional[dict]:
             else:
                 _add_source(key, m["path"])
 
-    # 3) TeX-\cite-Keys (Stub, falls nicht in einer .bib vorhanden)
+    # 3) TeX \cite keys (stub if not present in a .bib)
     for m in manifest:
         if m.get("type") != "tex" or not m.get("read_path"):
             continue
@@ -3419,13 +3418,13 @@ def detect_references(course_id: int, import_id: int) -> Optional[dict]:
 async def run_references_job(
     course_id: int, import_id: int, selected_keys: Optional[list[str]] = None
 ) -> None:
-    """Stufe 3: ausgewählte Quellen in die Kurs-Quellenbibliothek importieren
-    (+ LLM-Inhaltsbeschreibung für vollständige Entries).
+    """Stage 3: import selected references into the course reference library
+    (+ LLM content description for complete entries).
 
-    selected_keys=None (Resume): Keys werden aus report[references_options] gelesen;
-    bereits importierte Quellen werden übersprungen (idempotent). Expliziter Start
-    mit bereits importierten Keys = Re-Import: die bestehende Quelle wird
-    überschrieben (Position bleibt erhalten).
+    selected_keys=None (resume): keys are read from report[references_options];
+    already imported references are skipped (idempotent). Explicit start
+    with already imported keys = re-import: the existing reference is
+    overwritten (position is preserved).
     """
     logger.info("Import %s (Kurs %s): references gestartet", import_id, course_id)
     try:
@@ -3434,7 +3433,7 @@ async def run_references_job(
         snap = job_snapshot(import_id)
         if snap is None:
             return
-        reimport = selected_keys is not None  # expliziter Start vs. Resume
+        reimport = selected_keys is not None  # explicit start vs. resume
         if selected_keys is None:
             selected_keys = (snap["report"].get("references_options") or {}).get("keys") or []
         refmap = snap["reference_map"] or {}
@@ -3459,7 +3458,7 @@ async def run_references_job(
                 ).first()
             overwrite = bool(existing) and entry.get("reimport")
             if existing and not overwrite:
-                # idempotent: bereits importiert (Resume)
+                # idempotent: already imported (resume)
                 set_progress(import_id, unit_key=unit_key, unit_done=1,
                              stage="references", stage_done_delta=1)
                 return
@@ -3467,7 +3466,7 @@ async def run_references_job(
                          current=tr("References: {key} (overwrite)", key=key) if overwrite else tr("References: {key}", key=key))
             description = ""
             if not data.get("stub"):
-                # Beschreibung: wann soll die Quelle zitiert werden? (Public-LLM, best effort)
+                # Description: when should the reference be cited? (public LLM, best effort)
                 async with llm_sem:
                     if await gate(import_id, "references"):
                         try:
@@ -3488,7 +3487,7 @@ async def run_references_job(
                             logger.warning("Import %s: Quellen-Beschreibung fehlgeschlagen (%s): %s",
                                            import_id, key, exc)
             if overwrite and not description and existing is not None:
-                # LLM fehlgeschlagen/Stub → bisherige Beschreibung behalten
+                # LLM failed/stub → keep the previous description
                 description = existing.description or ""
             with Session(engine) as s:
                 ref = s.exec(
@@ -3510,7 +3509,7 @@ async def run_references_job(
                         **fields,
                     )
                 else:
-                    # Re-Import → bestehende Quelle überschreiben (Position bleibt erhalten)
+                    # Re-import → overwrite the existing reference (position is preserved)
                     for k, v in fields.items():
                         setattr(ref, k, v)
                     ref.description = description
@@ -3543,7 +3542,7 @@ async def run_references_job(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# STUFE 3b: ref_extract (agentic LLM-Quellen-Extraktion + Dedup)
+# STAGE 3b: ref_extract (agentic LLM reference extraction + dedup)
 # ═══════════════════════════════════════════════════════════════════
 
 _REF_FIELDS = ("entry_type", "authors", "title", "year", "venue",
@@ -3558,7 +3557,7 @@ def set_reference_map(import_id: int, refmap: dict) -> None:
 
 
 def _read_bib_text(staging: Path, manifest: list[dict], cap: int = 30000) -> str:
-    """Inhalt aller .bib/.bbl-Dateien (concatenated, mit Cap)."""
+    """Content of all .bib/.bbl files (concatenated, with cap)."""
     parts: list[str] = []
     total = 0
     for m in manifest:
@@ -3572,17 +3571,17 @@ def _read_bib_text(staging: Path, manifest: list[dict], cap: int = 30000) -> str
         except OSError:
             continue
         if len(text) > 8000:
-            text = text[:8000] + "\n… (gekürzt)"
+            text = text[:8000] + "\n… (shortened)"
         parts.append(f"### {m['path']}\n{text}")
         total += len(text)
         if total > cap:
             break
-    return "\n\n".join(parts) or "(keine .bib/.bbl-Dateien)"
+    return "\n\n".join(parts) or "(no .bib/.bbl files)"
 
 
 def _known_refs_text(reference_map: dict) -> str:
     if not reference_map:
-        return "(keine)"
+        return "(none)"
     lines = []
     for key, e in list(reference_map.items())[:200]:
         meta = []
@@ -3591,13 +3590,13 @@ def _known_refs_text(reference_map: dict) -> str:
             if v:
                 meta.append(f"{f}={v}")
         stub = " [stub]" if e.get("stub") else ""
-        desc = f" [beschreibung: {str(e['description'])[:200]}]" if e.get("description") else ""
+        desc = f" [description: {str(e['description'])[:200]}]" if e.get("description") else ""
         lines.append(f"- {key}{stub}: " + "; ".join(str(x) for x in meta)[:400] + desc)
     return "\n".join(lines)
 
 
 def _normalize_ref_entry(raw: dict, valid_paths: set[str]) -> Optional[dict]:
-    """Ein LLM-Quellen-Eintrag validieren (untrusted → strikt whitelisten)."""
+    """Validate an LLM reference entry (untrusted → strict whitelisting)."""
     key = re.sub(r"\s+", "", str(raw.get("key") or "").strip()).lower()
     if not key or len(key) > 100:
         return None
@@ -3631,7 +3630,7 @@ def _normalize_ref_entry(raw: dict, valid_paths: set[str]) -> Optional[dict]:
 
 
 def _merge_reference_map(old: dict, raw_refs: list, valid_paths: set[str]) -> dict:
-    """LLM-Ergebnis mit der deterministischen Map mergen (Bib-Daten gewinnen)."""
+    """Merge the LLM result with the deterministic map (bib data wins)."""
     entries = [e for e in (_normalize_ref_entry(r, valid_paths)
                            for r in raw_refs if isinstance(r, dict)) if e]
     new_map: dict[str, dict] = {}
@@ -3639,7 +3638,7 @@ def _merge_reference_map(old: dict, raw_refs: list, valid_paths: set[str]) -> di
     for e in entries:
         key = e["key"]
         if key in new_map:
-            continue  # Kollision: erster Eintrag gewinnt
+            continue  # Collision: first entry wins
         for a in e.get("aliases") or []:
             alias_to_key.setdefault(a, key)
         new_map[key] = e
@@ -3647,12 +3646,12 @@ def _merge_reference_map(old: dict, raw_refs: list, valid_paths: set[str]) -> di
     for old_key, old_e in old.items():
         tgt_key = old_key if old_key in new_map else alias_to_key.get(old_key)
         if tgt_key is None or tgt_key not in new_map:
-            new_map[old_key] = old_e  # LLM kennt den Key nicht → unverändert behalten
+            new_map[old_key] = old_e  # LLM does not know the key → keep unchanged
             continue
         tgt = new_map[tgt_key]
         if old_key != tgt_key and old_key not in tgt.get("aliases", []):
             tgt.setdefault("aliases", []).append(old_key)
-        # Feld-Merge: alte (deterministische) Bib-Daten gewinnen, neue ergänzen
+        # Field merge: old (deterministic) bib data wins, new data supplements
         for f in _REF_FIELDS:
             if tgt.get(f) in (None, "", []):
                 tgt[f] = old_e.get(f, tgt.get(f))
@@ -3668,7 +3667,7 @@ def _merge_reference_map(old: dict, raw_refs: list, valid_paths: set[str]) -> di
 
 
 async def run_ref_extract_job(course_id: int, import_id: int) -> None:
-    """Stufe 3b: agentic LLM-Extraktion aller Quellen (Text + Bib) inkl. Dedup."""
+    """Stage 3b: agentic LLM extraction of all references (text + bib) incl. dedup."""
     logger.info("Import %s (Kurs %s): ref_extract gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "ref_extract", "running")
@@ -3677,7 +3676,7 @@ async def run_ref_extract_job(course_id: int, import_id: int) -> None:
         if snap is None:
             return
         staging = staging_dir(course_id, snap["job_id"])
-        # Deterministische Basis sicherstellen (bib/bbl/cite-Keys)
+        # Ensure the deterministic basis (bib/bbl/cite keys)
         if not snap["reference_map"]:
             refs = detect_references(course_id, import_id)
             if refs:
@@ -3691,9 +3690,9 @@ async def run_ref_extract_job(course_id: int, import_id: int) -> None:
         bib_text = await asyncio.to_thread(_read_bib_text, staging, manifest)
         digests = _build_digests_text(manifest, snap["file_map"])
         if len(digests) > 24000:
-            digests = digests[:24000] + "\n… (Digests gekürzt)"
+            digests = digests[:24000] + "\n… (digests shortened)"
 
-        steps = "(noch keine)"
+        steps = "(none yet)"
         tool_budget = 0
         for i in range(IMPORT_PLAN_MAX_ITERATIONS):
             if not await gate(import_id, "ref_extract"):
@@ -3714,10 +3713,10 @@ async def run_ref_extract_job(course_id: int, import_id: int) -> None:
             if kind == "read_file":
                 tool_out = _planner_read(manifest, staging, action)
                 tool_budget += len(tool_out)
-                steps += (f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+                steps += (f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
                           f"Tool: {tool_out}\n")
                 if tool_budget > IMPORT_PLAN_TOOL_BUDGET:
-                    steps += "(Werkzeug-Budget erschöpft — gib JETZT final_refs aus.)\n"
+                    steps += "(Tool budget exhausted — output final_refs NOW.)\n"
                 continue
             if kind == "final_refs":
                 raw = action.get("references")
@@ -3733,8 +3732,8 @@ async def run_ref_extract_job(course_id: int, import_id: int) -> None:
                 set_progress(import_id, current=tr("Reference extraction completed."))
                 logger.info("Import %s: ref_extract abgeschlossen (%d Quellen)", import_id, len(new_map))
                 return
-            steps += (f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
-                      "Tool: (unbekannte Aktion — verwende read_file oder final_refs)\n")
+            steps += (f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+                      "Tool: (unknown action — use read_file or final_refs)\n")
 
         append_report(import_id, warnings=[
             tr("Reference extraction incomplete (iteration budget) — the deterministic references are still available.")
@@ -3748,7 +3747,7 @@ async def run_ref_extract_job(course_id: int, import_id: int) -> None:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# STUFE 4: plan (agentic Planner)
+# STAGE 4: plan (agentic planner)
 # ═══════════════════════════════════════════════════════════════════
 
 def _build_file_tree_text(manifest: list[dict]) -> str:
@@ -3758,12 +3757,12 @@ def _build_file_tree_text(manifest: list[dict]) -> str:
         if m.get("main_tex"):
             extra.append("main_tex")
         if m.get("line_count"):
-            extra.append(f"{m['line_count']} Zeilen")
+            extra.append(f"{m['line_count']} lines")
         if m.get("pages"):
-            extra.append(f"{m['pages']} Seiten")
+            extra.append(f"{m['pages']} pages")
         suffix = f" ({', '.join(extra)})" if extra else ""
         lines.append(f"- {m['path']} [{m['type']}]{suffix}")
-    return "\n".join(lines) or "(leer)"
+    return "\n".join(lines) or "(empty)"
 
 
 def _build_digests_text(manifest: list[dict], file_map: dict) -> str:
@@ -3776,15 +3775,15 @@ def _build_digests_text(manifest: list[dict], file_map: dict) -> str:
         head = f"### {m['path']} [{m['type']}]"
         if not chunks:
             err = entry.get("error")
-            out.append(f"{head}\n  (keine Zusammenfassung{': ' + err if err else ''})")
+            out.append(f"{head}\n  (no summary{': ' + err if err else ''})")
             continue
         parts = []
         for c in chunks:
-            parts.append(f"  - Zeilen {c['start_line']}-{c['end_line']}: {c['summary']}")
+            parts.append(f"  - lines {c['start_line']}-{c['end_line']}: {c['summary']}")
             for h in (c.get("headings") or [])[:30]:
-                parts.append(f"    - [Z{h['line']} L{h['level']}] {h['text']}")
+                parts.append(f"    - [line {h['line']} L{h['level']}] {h['text']}")
         out.append(head + "\n" + "\n".join(parts))
-    return "\n".join(out) or "(keine Text-Dateien analysiert)"
+    return "\n".join(out) or "(no text files analyzed)"
 
 
 def _pptx_slide_blocks(sidecar_text: str) -> list[tuple[int, str]]:
@@ -3813,16 +3812,16 @@ def _build_zip_decks_text(manifest: list[dict], staging: Path) -> str:
         blocks = _pptx_slide_blocks(text)
         if not blocks:
             continue
-        lines = [f"### {m['path']} ({len(blocks)} Folien)"]
+        lines = [f"### {m['path']} ({len(blocks)} slides)"]
         for n, body in blocks[:80]:
             first = next((l.strip() for l in body.splitlines() if l.strip()), "")
-            lines.append(f"  - Folie {n}: {first[:120]}")
+            lines.append(f"  - slide {n}: {first[:120]}")
         out.append("\n".join(lines))
-    return "\n".join(out) or "(keine pptx-Folien in der Zip)"
+    return "\n".join(out) or "(no pptx slides in the zip)"
 
 
 def _course_decks(course_id: int) -> list[dict]:
-    """Bestehende Slide-Decks des Zielkurses (id, title, display_order, content)."""
+    """Existing slide decks of the target course (id, title, display_order, content)."""
     with Session(engine) as s:
         decks = s.exec(
             select(CourseMaterial)
@@ -3834,7 +3833,7 @@ def _course_decks(course_id: int) -> list[dict]:
 
 
 def _course_sections(course_id: int) -> list[dict]:
-    """Bestehende Skript-Kapitel des Zielkurses (id, title, display_order, summary)."""
+    """Existing lecture-notes chapters of the target course (id, title, display_order, summary)."""
     with Session(engine) as s:
         secs = s.exec(
             select(ScriptSection)
@@ -3847,7 +3846,7 @@ def _course_sections(course_id: int) -> list[dict]:
 
 
 def _course_media_list(course_id: int) -> list[dict]:
-    """Medienbibliothek des Zielkurses (title, url, description)."""
+    """Media library of the target course (title, url, description)."""
     with Session(engine) as s:
         rows = s.exec(
             select(CourseMedia).where(CourseMedia.course_id == course_id)
@@ -3859,7 +3858,7 @@ def _course_media_list(course_id: int) -> list[dict]:
 def _build_media_list_text(course_id: int) -> str:
     media = _course_media_list(course_id)
     if not media:
-        return "(keine Medien in der Kurs-Medienbibliothek)"
+        return "(no media in the course media library)"
     lines = []
     for m in media:
         lines.append(f"- {m['title']} ({m['url']})" + (f": {m['description']}" if m["description"] else ""))
@@ -3867,9 +3866,9 @@ def _build_media_list_text(course_id: int) -> str:
 
 
 def _build_references_text(course_id: int) -> str:
-    """Quellenverzeichnis des Zielkurses (Key, Autoren, Titel, Kernpunkte) als Text."""
+    """Reference list of the target course (key, authors, title, key points) as text."""
     with Session(engine) as s:
-        return build_references_text(s, course_id) or "(leeres Quellenverzeichnis)"
+        return build_references_text(s, course_id) or "(empty bibliography)"
 
 
 def _as_int(v: Any, default: int, lo: int = 1, hi: int = 10**9) -> int:
@@ -3881,10 +3880,10 @@ def _as_int(v: Any, default: int, lo: int = 1, hi: int = 10**9) -> int:
 
 
 def _normalize_plan(raw: Any) -> list[dict]:
-    """Validiert/normalisiert den LLM-Plan (NUR Titel/Aktiv/Beschreibung).
+    """Validates/normalizes the LLM plan (ONLY title/active/description).
 
-    Quellen werden NICHT im Plan gehalten — sie ermittelt der Gather-Schritt
-    vor der Generierung aus Beschreibung + Dateibaum.
+    Sources are NOT kept in the plan — the gather step determines them
+    before generation from description + file tree.
     """
     out: list[dict] = []
     if not isinstance(raw, list):
@@ -3910,15 +3909,15 @@ def _normalize_plan(raw: Any) -> list[dict]:
 
 
 def normalize_plan(raw: Any) -> list[dict]:
-    """Öffentliche Hülle für die API (manuelle Plan-Edits der UI validieren)."""
+    """Public wrapper for the API (validate manual plan edits from the UI)."""
     return _normalize_plan(raw)
 
 
 def _derive_slides_plan(chapter_plan: list[dict]) -> list[dict]:
-    """Legacy-Ableitung: 1:1-Folien-Plan aus dem Skript-Plan (Titel/Aktiv/Status).
+    """Legacy derivation: 1:1 slides plan from the lecture-notes plan (title/active/status).
 
-    Wird genutzt, solange ein Import noch kein eigenes slides_plan hat (vor der
-    Pläne-Separierung erstellte Imports).
+    Used as long as an import has no slides_plan of its own (imports created
+    before the plans were separated).
     """
     out: list[dict] = []
     for ch in chapter_plan or []:
@@ -3937,10 +3936,10 @@ def _derive_slides_plan(chapter_plan: list[dict]) -> list[dict]:
 
 
 def _normalize_slides_plan(raw: Any) -> list[dict]:
-    """Validiert/normalisiert den Folien-Plan (NUR Titel/Aktiv/Beschreibung).
+    """Validates/normalizes the slides plan (ONLY title/active/description).
 
-    Analog zum Skript-Plan: Quellen (inkl. pptx-Folienbereiche) werden NICHT im
-    Plan gehalten — der Gather-Schritt ermittelt sie vor der Generierung.
+    Like the lecture-notes plan: sources (incl. pptx slide ranges) are NOT kept
+    in the plan — the gather step determines them before generation.
     """
     out: list[dict] = []
     if not isinstance(raw, list):
@@ -3963,16 +3962,16 @@ def _normalize_slides_plan(raw: Any) -> list[dict]:
 
 
 def normalize_slides_plan(raw: Any) -> list[dict]:
-    """Öffentliche Hülle für die API (manuelle Folien-Plan-Edits der UI)."""
+    """Public wrapper for the API (manual slides plan edits from the UI)."""
     return _normalize_slides_plan(raw)
 
 
 def _normalize_tasks_plan(raw: Any) -> list[dict]:
-    """Validiert/normalisiert den Aufgaben-Plan (1 Eintrag = 1 Übungsaufgabe).
+    """Validates/normalizes the tasks plan (1 entry = 1 exercise).
 
-    Status-Felder (task_id/tasks_status/tasks_error) werden hier NICHT mitgeführt
-    — die Save-API übernimmt sie pro Index aus dem client-seitigen Plan
-    (analog slides_plan/material_id).
+    Status fields (task_id/tasks_status/tasks_error) are NOT carried here
+    — the save API takes them per index from the client-side plan
+    (like slides_plan/material_id).
     """
     out: list[dict] = []
     if not isinstance(raw, list):
@@ -4002,12 +4001,12 @@ def _normalize_tasks_plan(raw: Any) -> list[dict]:
 
 
 def normalize_tasks_plan(raw: Any) -> list[dict]:
-    """Öffentliche Hülle für die API (manuelle Aufgaben-Plan-Edits der UI)."""
+    """Public wrapper for the API (manual tasks plan edits from the UI)."""
     return _normalize_tasks_plan(raw)
 
 
 def _fallback_plan(manifest: list[dict], file_map: dict) -> list[dict]:
-    """Fallback: je Text-Datei ein Kapitel (ganze Datei)."""
+    """Fallback: one chapter per text file (whole file)."""
     out = []
     for m in manifest:
         if not m.get("read_path"):
@@ -4015,7 +4014,7 @@ def _fallback_plan(manifest: list[dict], file_map: dict) -> list[dict]:
         out.append({
             "title": Path(m["path"]).stem[:300],
             "enabled": True,
-            "description": f"Quelldatei: {m['path']} (ganze Datei).",
+            "description": f"Source file: {m['path']} (whole file).",
             "section_id": None,
             "material_id": None,
             "script_status": "pending",
@@ -4027,21 +4026,21 @@ def _fallback_plan(manifest: list[dict], file_map: dict) -> list[dict]:
 
 
 def _planner_read(manifest: list[dict], staging: Path, action: dict) -> str:
-    """read_file-Tool des Planners (Pfad strikt gegen Manifest, Limits)."""
+    """read_file tool of the planner (path strictly checked against manifest, limits)."""
     path = str(action.get("path") or "")
     entry = next((m for m in manifest if m["path"] == path and m.get("read_path")), None)
     if not entry:
-        return "FEHLER: Pfad nicht gefunden (nur Pfade aus dem Dateibaum mit read_path sind gültig)."
+        return "ERROR: path not found (only paths from the file tree with read_path are valid)."
     p = staging / entry["read_path"]
     if not p.is_file():
-        return "FEHLER: Datei nicht lesbar."
+        return "ERROR: file not readable."
     try:
         lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
-        return "FEHLER: Datei nicht lesbar."
+        return "ERROR: file not readable."
     n = len(lines)
     if n == 0:
-        return "(Datei leer)"
+        return "(file empty)"
     start = _as_int(action.get("start_line"), 1, 1, n)
     end = _as_int(action.get("end_line"), n, start, n)
     out_lines: list[str] = []
@@ -4053,28 +4052,28 @@ def _planner_read(manifest: list[dict], staging: Path, action: dict) -> str:
         out_lines.append(line)
         chars += len(line)
     shown_end = start + len(out_lines) - 1 if out_lines else start
-    note = f" (Zeilen {shown_end + 1}-{end} wegen Größenlimit nicht gezeigt)" if shown_end < end else ""
-    return f"Zeilen {start}-{shown_end} von {n}{note}:\n" + "".join(out_lines)
+    note = f" (lines {shown_end + 1}-{end} not shown due to size limit)" if shown_end < end else ""
+    return f"Lines {start}-{shown_end} of {n}{note}:\n" + "".join(out_lines)
 
 
 def _previous_plan_text(entries: list[dict]) -> str:
-    """Frühere Plan-Vorschläge (Titel + Beschreibung) als Text für den LLM-Planner."""
+    """Earlier plan proposals (title + description) as text for the LLM planner."""
     lines: list[str] = []
     for e in entries or []:
         title = str(e.get("title") or "").strip()
         if not title:
             continue
-        desc = str(e.get("description") or "").strip() or "(keine Beschreibung)"
+        desc = str(e.get("description") or "").strip() or "(no description)"
         lines.append(f"- {title} — {desc}")
-    return "\n".join(lines[:40]) if lines else "(keine vorherigen Vorschläge)"
+    return "\n".join(lines[:40]) if lines else "(no previous proposals)"
 
 
 async def run_planner_job(course_id: int, import_id: int) -> None:
-    """Stufe 4: agentic Skript-Planner → chapter_plan.
+    """Stage 4: agentic lecture-notes planner → chapter_plan.
 
-    Der neue Plan ERSETZT die alten Vorschläge vollständig (die alten Vorschläge
-    werden dem LLM mitgegeben, damit es sie übernehmen/ergänzen kann). Bestehende
-    Kurs-Kapitel werden bei der Planung NICHT berücksichtigt.
+    The new plan fully REPLACES the old proposals (the old proposals are
+    passed to the LLM so it can adopt/extend them). Existing
+    course chapters are NOT taken into account during planning.
     """
     logger.info("Import %s (Kurs %s): plan gestartet", import_id, course_id)
     try:
@@ -4088,12 +4087,12 @@ async def run_planner_job(course_id: int, import_id: int) -> None:
         digests = _build_digests_text(snap["manifest"], snap["file_map"])
         main_tex_entries = [m["path"] for m in snap["manifest"] if m.get("main_tex")]
         main_tex = (
-            f"HINWEIS: Main-TeX-Datei(en): {', '.join(main_tex_entries)} — darin steckt meist die Dokumentstruktur."
-            if main_tex_entries else "(keine main.tex mit \\documentclass gefunden)"
+            f"NOTE: main TeX file(s): {', '.join(main_tex_entries)} — these usually contain the document structure."
+            if main_tex_entries else "(no main.tex with \\documentclass found)"
         )
         previous_plan = _previous_plan_text(snap["chapter_plan"])
 
-        steps = "(noch keine)"
+        steps = "(none yet)"
         tool_budget = 0
         chapters: Optional[list[dict]] = None
         for i in range(IMPORT_PLAN_MAX_ITERATIONS):
@@ -4112,23 +4111,23 @@ async def run_planner_job(course_id: int, import_id: int) -> None:
                 tool_out = _planner_read(snap["manifest"], staging, action)
                 tool_budget += len(tool_out)
                 steps += (
-                    f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+                    f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
                     f"Tool: {tool_out}\n"
                 )
                 if tool_budget > IMPORT_PLAN_TOOL_BUDGET:
-                    steps += "(Werkzeug-Budget erschöpft — gib JETZT den final_plan aus.)\n"
+                    steps += "(Tool budget exhausted — output the final_plan NOW.)\n"
                 continue
             if kind == "final_plan":
                 raw_chapters = action.get("script_plan")
                 if raw_chapters is None:
-                    raw_chapters = action.get("chapters")  # altes (einzelnes) Format
+                    raw_chapters = action.get("chapters")  # old (single) format
                 chapters = _normalize_plan(raw_chapters)
                 if action.get("notes"):
                     append_report(import_id, warnings=[tr("Planner note: {note}", note=str(action["notes"])[:300])])
                 break
             steps += (
-                f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
-                "Tool: (unbekannte Aktion — verwende entweder read_file oder final_plan)\n"
+                f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+                "Tool: (unknown action — use either read_file or final_plan)\n"
             )
 
         if chapters is None or not chapters:
@@ -4136,7 +4135,7 @@ async def run_planner_job(course_id: int, import_id: int) -> None:
             append_report(import_id, warnings=[
                 tr("Chapter planner did not finish successfully — fallback plan created (one chapter per text file).")
             ])
-        # Der neue Plan ersetzt die alten Vorschläge komplett.
+        # The new plan completely replaces the old proposals.
         set_chapter_plan(import_id, chapters)
         set_stage_status(import_id, "plan", "done")
         set_progress(import_id, current=tr("Chapter suggestions created."))
@@ -4149,11 +4148,11 @@ async def run_planner_job(course_id: int, import_id: int) -> None:
 
 
 async def run_slides_planner_job(course_id: int, import_id: int) -> None:
-    """Stufe 4b: agentic Folien-Planner → slides_plan.
+    """Stage 4b: agentic slides planner → slides_plan.
 
-    Der neue Plan ERSETZT die alten Vorschläge vollständig (die alten Vorschläge
-    werden dem LLM mitgegeben, damit es sie übernehmen/ergänzen kann). Bestehende
-    Kurs-Decks/-Kapitel werden bei der Planung NICHT berücksichtigt.
+    The new plan fully REPLACES the old proposals (the old proposals are
+    passed to the LLM so it can adopt/extend them). Existing
+    course decks/chapters are NOT taken into account during planning.
     """
     logger.info("Import %s (Kurs %s): slides_plan gestartet", import_id, course_id)
     try:
@@ -4168,7 +4167,7 @@ async def run_slides_planner_job(course_id: int, import_id: int) -> None:
         zip_decks = _build_zip_decks_text(snap["manifest"], staging)
         previous_plan = _previous_plan_text(snap["slides_plan"])
 
-        steps = "(noch keine)"
+        steps = "(none yet)"
         tool_budget = 0
         decks: Optional[list[dict]] = None
         for i in range(IMPORT_PLAN_MAX_ITERATIONS):
@@ -4187,11 +4186,11 @@ async def run_slides_planner_job(course_id: int, import_id: int) -> None:
                 tool_out = _planner_read(snap["manifest"], staging, action)
                 tool_budget += len(tool_out)
                 steps += (
-                    f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+                    f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
                     f"Tool: {tool_out}\n"
                 )
                 if tool_budget > IMPORT_PLAN_TOOL_BUDGET:
-                    steps += "(Werkzeug-Budget erschöpft — gib JETZT den final_plan aus.)\n"
+                    steps += "(Tool budget exhausted — output the final_plan NOW.)\n"
                 continue
             if kind == "final_plan":
                 raw = action.get("slides_plan")
@@ -4202,17 +4201,17 @@ async def run_slides_planner_job(course_id: int, import_id: int) -> None:
                     append_report(import_id, warnings=[tr("Slides planner note: {note}", note=str(action["notes"])[:300])])
                 break
             steps += (
-                f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
-                "Tool: (unbekannte Aktion — verwende entweder read_file oder final_plan)\n"
+                f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+                "Tool: (unknown action — use either read_file or final_plan)\n"
             )
 
         if decks is None or not decks:
-            # Fallback: 1:1 aus den Skript-Kapiteln ableiten
+            # Fallback: derive 1:1 from the lecture-notes chapters
             decks = _derive_slides_plan(snap["chapter_plan"])
             append_report(import_id, warnings=[
                 tr("Slides planner did not finish successfully — slides plan derived from the lecture notes plan.")
             ])
-        # Der neue Plan ersetzt die alten Vorschläge komplett.
+        # The new plan completely replaces the old proposals.
         set_slides_plan(import_id, decks)
         set_stage_status(import_id, "slides_plan", "done")
         set_progress(import_id, current=tr("Deck suggestions created."))
@@ -4225,11 +4224,11 @@ async def run_slides_planner_job(course_id: int, import_id: int) -> None:
 
 
 async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
-    """Stufe 7a: agentic Aufgaben-Planner → tasks_plan (1 Eintrag = 1 Übungsaufgabe).
+    """Stage 7a: agentic tasks planner → tasks_plan (1 entry = 1 exercise).
 
-    Der neue Plan ERSETZT die alten Vorschläge vollständig (die alten Vorschläge
-    werden dem LLM mitgegeben, damit es sie übernehmen/ergänzen kann). Bestehende
-    Kurs-Aufgaben werden bei der Planung NICHT berücksichtigt.
+    The new plan fully REPLACES the old proposals (the old proposals are
+    passed to the LLM so it can adopt/extend them). Existing
+    course tasks are NOT taken into account during planning.
     """
     logger.info("Import %s (Kurs %s): tasks_plan gestartet", import_id, course_id)
     try:
@@ -4243,7 +4242,7 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
         digests = _build_digests_text(snap["manifest"], snap["file_map"])
         previous_plan = _previous_plan_text(snap["tasks_plan"])
 
-        steps = "(noch keine)"
+        steps = "(none yet)"
         tool_budget = 0
         tasks: Optional[list[dict]] = None
         llm_error: Optional[str] = None
@@ -4264,11 +4263,11 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
                 tool_out = _planner_read(snap["manifest"], staging, action)
                 tool_budget += len(tool_out)
                 steps += (
-                    f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+                    f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
                     f"Tool: {tool_out}\n"
                 )
                 if tool_budget > IMPORT_PLAN_TOOL_BUDGET:
-                    steps += "(Werkzeug-Budget erschöpft — gib JETZT den final_plan aus.)\n"
+                    steps += "(Tool budget exhausted — output the final_plan NOW.)\n"
                 continue
             if kind == "final_plan":
                 raw = action.get("tasks_plan")
@@ -4279,8 +4278,8 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
                     append_report(import_id, warnings=[tr("Task planner note: {note}", note=str(action["notes"])[:300])])
                 break
             steps += (
-                f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
-                "Tool: (unbekannte Aktion — verwende entweder read_file oder final_plan)\n"
+                f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+                "Tool: (unknown action — use either read_file or final_plan)\n"
             )
 
         if tasks is None:
@@ -4291,8 +4290,8 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
             append_report(import_id, errors=[err])
             set_stage_status(import_id, "tasks_plan", "error")
             return
-        # Der neue Plan ersetzt die alten Vorschläge komplett (leer = keine
-        # Übungsaufgaben in den Materialien — gültiges Ergebnis).
+        # The new plan completely replaces the old proposals (empty = no
+        # exercises in the materials — valid result).
         set_tasks_plan(import_id, tasks)
         set_stage_status(import_id, "tasks_plan", "done")
         set_progress(import_id, current=tr("Task suggestions created."))
@@ -4310,7 +4309,7 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
 
 
 def _resolve_image_path(ref: str, image_map: dict) -> Optional[str]:
-    """LaTeX-Bildpfad → importierte /media-URL (exakt, mit Exts, per Basename)."""
+    """LaTeX image path → imported /media URL (exact, with extensions, by basename)."""
     ref = (ref or "").strip()
     if not ref:
         return None
@@ -4327,7 +4326,7 @@ def _resolve_image_path(ref: str, image_map: dict) -> Optional[str]:
     return None
 
 
-# ─── Sanitizer (LLM-Output mit untrusted Input — Defense in Depth) ───
+# ─── Sanitizer (LLM output with untrusted input — defense in depth) ───
 
 _DANGEROUS_TAG_RE = re.compile(
     r"</?\s*(?:script|style|iframe|object|embed|link|meta|base|form|input|button|select|"
@@ -4340,16 +4339,16 @@ _EXT_URL_RE = re.compile(r"https?://[^\s)\]}>\"'`]+")
 
 
 def sanitize_untrusted_markdown(text: str) -> tuple[str, list[str]]:
-    """Fence-aware: gefährliche HTML-Elemente/Event-Handler aus LLM-Output entfernen.
+    """Fence-aware: remove dangerous HTML elements/event handlers from LLM output.
 
-    Returns: (gereinigter Text, Warnungen)
+    Returns: (cleaned text, warnings)
     """
     warnings: list[str] = []
     out: list[str] = []
     in_fence = False
     fence_char = ""
     fence_len = 0
-    skip_tag = ""  # offener gefährlicher Block (script/style/iframe) über mehrere Zeilen
+    skip_tag = ""  # open dangerous block (script/style/iframe) spanning multiple lines
     n_dangerous = 0
     for line in (text or "").splitlines():
         stripped = line.strip()
@@ -4395,7 +4394,7 @@ def sanitize_untrusted_markdown(text: str) -> tuple[str, list[str]]:
 
 
 def strip_outer_fence(text: str) -> str:
-    """Wrapping ```-Codeblock von der LLM-Antwort entfernen (falls vorhanden)."""
+    """Remove a wrapping ``` code block from the LLM response (if present)."""
     t = (text or "").strip()
     m = re.match(r"^```[a-zA-Z]*\s*\n(.*?)\n```", t, re.S)
     if m:
@@ -4405,7 +4404,7 @@ def strip_outer_fence(text: str) -> str:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# STUFE 5: script (wortgetreue Kapitel-Konvertierung → ScriptSection)
+# STAGE 5: script (verbatim chapter conversion → ScriptSection)
 # ═══════════════════════════════════════════════════════════════════
 
 def _existing_section_labels(course_id: int) -> set[str]:
@@ -4435,7 +4434,7 @@ def _chapter_label(title: str, idx: int, used_labels: set[str]) -> str:
 
 
 def _plan_digest(ch: dict, file_map: dict) -> str:
-    """Grobe Zusammenfassung eines Plan-Kapitels aus den Chunk-Digests (Fallback-Kontext)."""
+    """Rough summary of a plan chapter from the chunk digests (fallback context)."""
     parts = []
     desc = (ch.get("description") or "").strip()
     if desc:
@@ -4447,13 +4446,13 @@ def _plan_digest(ch: dict, file_map: dict) -> str:
                 continue
             if c.get("start_line", 0) <= src.get("end_line", 10**9) and c.get("end_line", 0) >= src.get("start_line", 1):
                 parts.append(c["summary"])
-    return " ".join(parts)[:400] or "(keine Zusammenfassung)"
+    return " ".join(parts)[:400] or "(no summary)"
 
 
 def _collect_sources(staging: Path, ch: dict, by_path: dict) -> tuple[str, set[str], bool]:
-    """Liest alle Quell-Slices eines Kapitels.
+    """Reads all source slices of a chapter.
 
-    Returns: (concatenierter Text, referenzierte Bild-Pfade, enthalt_tex)
+    Returns: (concatenated text, referenced image paths, contains_tex)
     """
     parts: list[str] = []
     img_refs: set[str] = set()
@@ -4477,25 +4476,25 @@ def _collect_sources(staging: Path, ch: dict, by_path: dict) -> tuple[str, set[s
             has_tex = True
             img_refs.update(_INC_GRAPHICS_RE.findall(text))
         else:
-            # Markdown-Bilder in md-Quellen (1 Capture-Gruppe → findall
-            # liefert einfache Strings, kein (alt, url)-Tuple)
+            # Markdown images in md sources (1 capture group → findall
+            # returns plain strings, not (alt, url) tuples)
             for url in re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", text):
                 if not url.startswith(("http", "/media/")):
                     img_refs.add(url)
-        # Marker-Zeile: Datei + Zeilenbereich, damit das LLM die Herkunft jedes
-        # Ausschnitts zuordnen kann (im Prompt als ignorierbare Marker erklärt).
-        parts.append(f"%--- start {src.get('file') or m['path']}, Zeilen {sline}-{eline} ---\n{text}")
+        # Marker line: file + line range so the LLM can attribute the origin of each
+        # excerpt (explained in the prompt as ignorable markers).
+        parts.append(f"%--- start {src.get('file') or m['path']}, lines {sline}-{eline} ---\n{text}")
     return "\n\n".join(parts), img_refs, has_tex
 
 
 def _rewrite_image_urls(text: str, url_map: dict) -> str:
-    """Ersetzt auflösbare Bildpfade im Quelltext deterministisch durch die
-    Medien-URLs (vor dem LLM-Call).
+    """Deterministically replaces resolvable image paths in the source text with
+    the media URLs (before the LLM call).
 
-    Markdown-Bildmarker ``]([…](ref)`` und ``\\includegraphics{ref}`` werden
-    auf die URL aus der Medien-Mapping-Tabelle umgeschrieben — das LLM
-    wendet die Tabelle (linke Spalte = Original-Pfad) sonst nicht immer an
-    und entfernt laut Prompt-Regel das Bild (Caption bleibt nur als Text).
+    Markdown image markers ``]([…](ref)`` and ``\\includegraphics{ref}``
+    are rewritten to the URL from the media mapping table — otherwise the LLM
+    does not always apply the table (left column = original path)
+    and removes the image per prompt rule (caption remains only as text).
     """
     if not text:
         return text
@@ -4516,11 +4515,11 @@ def _image_table(
     content_map: Optional[dict[str, str]] = None,
     alt_texts: Optional[dict[str, str]] = None,
 ) -> str:
-    """ALLE importierten Medien (Zip-Pfad → Medien-URL, mit LLM-Alt-Text und
-    Kurzbeschreibung); in den Quellen referenzierte Einträge werden markiert.
-    Nicht auflösbare Referenzen werden separat gemeldet — Bilder mit
-    Triage-Content (M3b: „ignore“ mit Inhalt) bekommen eine
-    Integration-Anweisung statt „entfernen“."""
+    """ALL imported media (zip path → media URL, with LLM alt text and
+    short description); entries referenced in the sources are marked.
+    Unresolvable references are reported separately — images with
+    triage content (M3b: "ignore" with content) get an
+    integration instruction instead of "remove"."""
     lines = []
     entries = []
     descs = descriptions or {}
@@ -4534,19 +4533,19 @@ def _image_table(
         entry = f"{path} → {url}"
         alt = (alts.get(path) or "").strip()
         if alt:
-            entry += f" — Alt-Text: „{alt}“"
+            entry += f" — alt text: \"{alt}\""
         d = (descs.get(path) or "").strip()
         if d:
-            entry += f" — „{d}“"
+            entry += f" — \"{d}\""
         if marked:
-            entry += "  [in den Quellen referenziert]"
+            entry += "  [referenced in the sources]"
         entries.append(entry)
     if entries:
         lines.append(
-            "ALLE importierten Medien (Original-Pfad → Medien-URL; bei Bildern den "
-           "angegebenen Alt-Text als Caption ![Alt-Text](URL) verwenden, falls "
-            "vorhanden, sonst eine passende selbst formulieren; für Bilder NUR "
-            "diese URLs verwenden):"
+            "ALL imported media (original path → media URL; for images use the "
+            "given alt text as caption ![alt text](URL) if present, "
+            "otherwise formulate a fitting one yourself; for images use ONLY "
+            "these URLs):"
         )
         lines.append("\n".join(entries[:300]))
     unresolved = [ref for ref in sorted(img_refs) if not _resolve_image_path(ref, image_map)]
@@ -4554,26 +4553,27 @@ def _image_table(
     no_content = [ref for ref in unresolved if not cmaps.get(ref, "").strip()]
     if with_content:
         lines.append(
-            "NICHT importiert — INHALT an der Marker-Stelle übernehmen "
-            "(statt des Bildes; der Text enthält ggf. eine kurze Einleitung "
-            "und den vollständigen Inhalt als LaTeX/Markdown/Mermaid — "
-            "wortgetreu wiedergeben):"
+            "NOT imported — take over the CONTENT at the marker position "
+            "(instead of the image; the text may contain a short introduction "
+            "and the complete content as LaTeX/Markdown/Mermaid — "
+            "reproduce it verbatim):"
         )
         for ref in with_content[:50]:
             lines.append(f"  - {ref}:\n{cmaps[ref].strip()[:4000]}")
     if no_content:
-        lines.append("NICHT importiert (Bild entfernen, Caption als Text behalten): " + ", ".join(no_content[:50]))
-    return "\n".join(lines) or "(keine Medien importiert)"
+        lines.append("NOT imported (remove the image, keep the caption as text): " + ", ".join(no_content[:50]))
+    return "\n".join(lines) or "(no media imported)"
 
 
 def _content_map(snap: dict) -> dict[str, str]:
-    """M3b: Marker-Pfad → Content (LaTeX/Markdown) von NICHT importierten
-    Bildern (Triage „ignore“ mit übernehmbarem Inhalt) — wird beim Generieren
-    an der Marker-Stelle integriert statt des Bildes.
+    """M3b: marker path → content (LaTeX/Markdown) of NOT imported
+    images (triage "ignore" with reusable content) — integrated at the marker
+    position instead of the image during generation.
 
-    Legacy: separates Feld „triage_content“. Seit Runde 3: der komplette
-    Inhalt steckt in der Beschreibung (erkennbar am Marker „Der Inhalt des
-    Bildes lautet:“); reine Design-Beschreibungen gehören NICHT hierher.
+    Legacy: separate field "triage_content". Since round 3: the complete
+    content is in the description (recognizable by the marker "The content of
+    the image is:", older imports: "Der Inhalt des Bildes lautet:"); pure design
+    descriptions do NOT belong here.
     """
     out: dict[str, str] = {}
     for m in snap["manifest"] or []:
@@ -4584,7 +4584,7 @@ def _content_map(snap: dict) -> dict[str, str]:
         content = str(m.get("triage_content") or "").strip()
         if not content:
             desc = str(m.get("triage_description") or "").strip()
-            if "Der Inhalt des Bildes lautet:" in desc:
+            if "The content of the image is:" in desc or "Der Inhalt des Bildes lautet:" in desc:
                 content = desc
         if content and m.get("path"):
             out[m["path"]] = content
@@ -4592,10 +4592,10 @@ def _content_map(snap: dict) -> dict[str, str]:
 
 
 def _media_descriptions(snap: dict) -> dict[str, str]:
-    """Zip-Pfad → Kurzbeschreibung (llm_description) der importierten Medien.
+    """Zip path → short description (llm_description) of the imported media.
 
-    Für Bild-Mappings in den Import-Prompts: Das LLM soll anhand der Beschreibung
-    die passende Abbildung an der richtigen Stelle einsetzen.
+    For image mappings in the import prompts: the LLM should use the description
+    to insert the matching figure at the right place.
     """
     ids: set[int] = set()
     for info in snap["media_map"].values():
@@ -4626,9 +4626,9 @@ def _media_descriptions(snap: dict) -> dict[str, str]:
 
 
 def _media_alt_texts(snap: dict) -> dict[str, str]:
-    """M3b+: Medien-Pfad → LLM-Caption (Alt-Text) aus der Triage — wird beim
-    Generieren als ![Alt-Text](URL)-Caption in Skript/Folien übernommen
-    (erscheint im Bild-Mapping des Prompts)."""
+    """M3b+: media path → LLM caption (alt text) from the triage — used as
+    ![Alt-Text](URL) caption in lecture notes/slides during generation
+    (appears in the prompt's image mapping)."""
     out: dict[str, str] = {}
     for m in snap["manifest"] or []:
         alt = str(m.get("triage_alt_text") or "").strip()
@@ -4638,7 +4638,7 @@ def _media_alt_texts(snap: dict) -> dict[str, str]:
 
 
 def _deck_summary_lines(course_id: int, exclude_ids: Optional[set[int]] = None) -> list[str]:
-    """Folien-Decks des Kurses (Titel + interne Zusammenfassung) für Cross-Ref-Kontexte."""
+    """Slide decks of the course (title + internal summary) for cross-ref contexts."""
     exclude = exclude_ids or set()
     lines: list[str] = []
     with Session(engine) as s:
@@ -4658,8 +4658,8 @@ def _deck_summary_lines(course_id: int, exclude_ids: Optional[set[int]] = None) 
 
 
 def _deck_other_context(snap: dict, course_id: int, current_material_id: Optional[int]) -> str:
-    """Kontext-Block für Deck-Prompts (generieren): andere Folien-Decks und
-    Skript-Kapitel mit internen Zusammenfassungen (Medien kommen über das Bild-Mapping)."""
+    """Context block for deck prompts (generate): other slide decks and
+    lecture-notes chapters with internal summaries (media come via the image mapping)."""
     deck_lines = _deck_summary_lines(course_id, exclude_ids={current_material_id} if current_material_id else set())
     chapter_lines: list[str] = []
     with Session(engine) as s:
@@ -4670,18 +4670,18 @@ def _deck_other_context(snap: dict, course_id: int, current_material_id: Optiona
             summ = summary_with_labels(sec.summary or "", sec.content or "") if sec else ""
             chapter_lines.append(f"- {c['title']}: {summ or _plan_digest(c, snap['file_map'])}")
     return (
-        "FOLIEN-DECKS:\n" + ("\n".join(deck_lines) or "(keine)") + "\n\n"
-        "SKRIPT-KAPITEL:\n" + ("\n".join(chapter_lines) or "(keine)")
+        "SLIDE DECKS:\n" + ("\n".join(deck_lines) or "(none)") + "\n\n"
+        "SCRIPT CHAPTERS:\n" + ("\n".join(chapter_lines) or "(none)")
     )
 
 
 def _with_decks(others: str, deck_context: str) -> str:
-    """Kapitel-Kontext + Folien-Deck-Zusammenfassungen unter einem Block vereinen."""
+    """Combine chapter context + slide deck summaries into one block."""
     if not deck_context:
-        return others or "(keine)"
-    if not others or others == "(keine)":
-        return "FOLIEN-DECKS DES KURSES:\n" + deck_context
-    return others + "\n\nFOLIEN-DECKS DES KURSES:\n" + deck_context
+        return others or "(none)"
+    if not others or others == "(none)":
+        return "SLIDE DECKS OF THE COURSE:\n" + deck_context
+    return others + "\n\nSLIDE DECKS OF THE COURSE:\n" + deck_context
 
 
 async def _generate_chapter(
@@ -4699,29 +4699,29 @@ async def _generate_chapter(
     deck_context: str = "",
     media_descs: Optional[dict[str, str]] = None,
 ) -> tuple[str, str, list[str]]:
-    """Generiert das Markdown eines Kapitels. Returns: (content, sec_label, warnings).
+    """Generates the Markdown of a chapter. Returns: (content, sec_label, warnings).
 
-    deck_context: Zusammenfassungen der Folien-Decks des Kurses (Cross-Ref-Kontext).
-    media_descs: Zip-Pfad → Kurzbeschreibung der importierten Medien (Bild-Mapping).
+    deck_context: summaries of the course's slide decks (cross-ref context).
+    media_descs: zip path → short description of the imported media (image mapping).
     """
     warns: list[str] = []
     raw, img_refs, _has_tex = await asyncio.to_thread(_collect_sources, staging, ch, by_path)
     if not raw.strip():
         raise RuntimeError(tr("No source text for this chapter (sources empty/invalid)."))
 
-    # Bild-URLs (nur importierte Medien)
+    # Image URLs (imported media only)
     url_map = {}
     for p, info in snap["media_map"].items():
         if info.get("url"):
             url_map[p] = info["url"]
-    # Deterministisch: auflösbare Bildpfade im Quelltext direkt durch die
-    # Medien-URLs ersetzen (sonst sieht das LLM Staging-/LaTeX-Pfade und
-    # entfernt die Bilder statt sie zu mappen).
+    # Deterministic: replace resolvable image paths in the source text directly
+    # with the media URLs (otherwise the LLM sees staging/LaTeX paths and
+    # removes the images instead of mapping them).
     raw = _rewrite_image_urls(raw, url_map)
-    # Nicht auflösbare Bildreferenzen: explizit melden (sonst fallen die Bilder
-    # still weg, wenn das LLM sie laut Prompt entfernt, und der User sieht es
-    # nicht) — M3b: Bilder mit Triage-Content fallen nicht weg, der Content
-    # wird an der Marker-Stelle integriert (kein Warning).
+    # Unresolvable image references: report explicitly (otherwise the images
+    # silently disappear when the LLM removes them per prompt, and the user does
+    # not notice) — M3b: images with triage content do not disappear, the content
+    # is integrated at the marker position (no warning).
     ccontent = _content_map(snap)
     unresolved_imgs = [
         r for r in sorted(img_refs)
@@ -4732,7 +4732,7 @@ async def _generate_chapter(
             tr("Lecture notes „{title}“: {n} image reference(s) not found in the imported media — the images are dropped: {refs}",
                title=ch["title"], n=len(unresolved_imgs), refs=", ".join(unresolved_imgs[:10]))
         )
-    # Debug-Log: welche Quellen (Dateien/Zeilen) + Bildstatistik
+    # Debug log: which sources (files/lines) + image statistics
     src_desc = ", ".join(
         _source_range(s) for s in (ch.get("sources") or [])[:20]
     ) or tr("(none)")
@@ -4740,26 +4740,26 @@ async def _generate_chapter(
     if img_refs:
         log_bits.append(tr("Images: {n}/{m} resolved", n=len(img_refs) - len(unresolved_imgs), m=len(img_refs)))
     append_report(import_id, log=[tr("Lecture notes „{title}“: {details}", title=ch["title"], details=" | ".join(log_bits))])
-    # Roh bleibt roh: Das LLM konvertiert LaTeX/Markdown selbst (Prompt erklärt
-    # die Marker-Zeilen) — eine vor-konvertierte Fassung verwirrte es eher.
-    # EIN LLM-Call pro Kapitel (wie bei Slides): der Quelltext wird NICHT
-    # gekappt — bei sehr großen Inputs nur warnen (kleine Kontextfenster
-    # könnten überlaufen).
+    # Raw stays raw: the LLM converts LaTeX/Markdown itself (the prompt explains
+    # the marker lines) — a pre-converted version tended to confuse it.
+    # ONE LLM call per chapter (as with slides): the source text is NOT
+    # truncated — for very large inputs only warn (small context windows
+    # might overflow).
     if len(raw) > CHAPTER_INPUT_WARN_CHARS:
         warns.append(
             tr("Lecture notes „{title}“: caution, very large input ({n} characters) — problems may occur with context windows that are too small.",
                title=ch["title"], n=len(raw))
         )
 
-    # Kontext: andere Kapitel (generierte Summaries, sonst Plan-Digests) — auch
-    # bereits existierende Kapitel (section_id), selbst wenn sie in diesem Lauf
-    # nicht (neu)generiert werden
+    # Context: other chapters (generated summaries, otherwise plan digests) — also
+    # already existing chapters (section_id), even if they are not
+    # (re)generated in this run
     others = []
     for i, c in enumerate(snap["chapter_plan"]):
         if i == idx:
             continue
         if not c.get("enabled") and not c.get("section_id"):
-            continue  # weder aktiv noch bereits generiert → kein Kontext
+            continue  # neither active nor already generated → no context
         s = chapter_summaries.get(i) or _plan_digest(c, snap["file_map"])
         others.append(f"- {c['title']}: {s}")
     other_text = _with_decks("\n".join(others), deck_context)
@@ -4776,10 +4776,10 @@ async def _generate_chapter(
             references=references_text,
             source_text=raw,
             config=llm_cfg,
-            # Output-Budget: das konvertierte Kapitel ist grob so lang wie die
-            # Quelle (≈1 Token pro 4 Zeichen) + Puffer. (Provider clamps ggf. auf
-            # das Modell-Output-Limit; abgeschnittene Antworten werden in
-            # _call_plain automatisch fortgesetzt.)
+            # Output budget: the converted chapter is roughly as long as the
+            # source (≈1 token per 4 characters) + buffer. (Provider may clamp to
+            # the model output limit; truncated responses are automatically
+            # continued in _call_plain.)
             max_tokens=min(65536, len(raw) // 4 + 8192),
         )
     if not res["success"]:
@@ -4787,11 +4787,11 @@ async def _generate_chapter(
     content = strip_outer_fence(res["data"]["model_solution"]).strip()
     if not content:
         raise RuntimeError(tr("LLM returned empty content."))
-    # Das LLM-Kapitel-Label (aus dem Quell-\label abgeleitet, s. Label-Regeln im
-    # Prompt) wird übernommen — es ist Single Source of Truth für Cross-Refs
-    # (Summaries, andere Kapitel, Folien). Fehlt es, wird ein deterministischer
-    # Title-Slug-Label vorgeworfen (damit @sec:-Referenzen aufs Kapitel
-    # funktionieren); used_labels hält den Slug kollisionsfrei.
+    # The LLM chapter label (derived from the source \label, see label rules in the
+    # prompt) is adopted — it is the single source of truth for cross-refs
+    # (summaries, other chapters, slides). If missing, a deterministic
+    # title-slug label is prepended (so that @sec: references to the chapter
+    # work); used_labels keeps the slug collision-free.
     m = re.match(r"^\s*\{#sec:([\w-]+)\}\s*", content)
     if m:
         sec_label = m.group(1)
@@ -4804,7 +4804,7 @@ async def _generate_chapter(
     content, sanitize_warns = sanitize_untrusted_markdown(content)
     warns.extend(sanitize_warns)
 
-    # Post-Check: erwartete Bild-URLs vorhanden?
+    # Post-check: expected image URLs present?
     expected = [_resolve_image_path(r, url_map) for r in img_refs]
     for url in {u for u in expected if u}:
         if url not in content:
@@ -4813,8 +4813,8 @@ async def _generate_chapter(
 
 
 def _mark_import_created(s: Session, created_by: int, entity_type: str, entity_id: int) -> None:
-    """Initial-Version „Erstellt“ für beim Import neu angelegte Elemente
-    (Fehler werden von mark_created geschluckt, blockieren den Import nie)."""
+    """Initial "Created" version for elements newly created by the import
+    (errors are swallowed by mark_created, never block the import)."""
     user = s.get(User, created_by)
     if user:
         version_service.mark_created(s, user, entity_type, entity_id)
@@ -4852,18 +4852,18 @@ def _save_section(
 
 GATHER_KIND_RULES = {
     "script": (
-        "- Für das Skript-Kapitel muss der Inhalt möglichst WORTGETREU generiert werden:"
-        " nimm in 'sources' ALLE Dateien/Bereiche auf, die den Lehrinhalt dieses Kapitels enthalten"
-        " (nichts Wichtiges auslassen, in Lehrstoff-Reihenfolge)."
+        "- For the script chapter, the content must be generated as VERBATIM as possible:"
+        " include in 'sources' ALL files/ranges that contain the teaching content of this chapter"
+        " (do not leave out anything important, in the order of the teaching material)."
     ),
     "slides": (
-        "- Für Slide-Decks genügen kompakte Quellen (die Folien fassen den Inhalt zusammen)."
+        "- For slide decks, compact sources are sufficient (the slides summarize the content)."
     ),
     "tasks": (
-        "- Für die Übungsaufgabe müssen die Quellen KOMPLETT und WORTGETREU sein:"
-        " der gesamte Aufgabenkomplex (alle Teilfragen a), b), …, Punkte, Abbildungen)"
-        " in Dokument-Reihenfolge, plus — falls in der Quelle vorhanden — die zugehörige"
-        " Muster-/Beispiel-Lösung (ggf. in einer eigenen Lösungs-Datei)."
+        "- For the exercise, the sources must be COMPLETE and VERBATIM:"
+        " the entire exercise (all sub-questions a), b), …, points, figures)"
+        " in document order, plus — if present in the source — the corresponding"
+        " model/sample solution (possibly in a separate solution file)."
     ),
 }
 
@@ -4879,25 +4879,25 @@ async def _gather_sources(
     llm_cfg: dict,
     llm_sem: asyncio.Semaphore,
 ) -> Optional[tuple[list[dict], str]]:
-    """Agentic Quellen-Sammlung für ein Kapitel/Deck (LLM-Action-Loop).
+    """Agentic source gathering for a chapter/deck (LLM action loop).
 
-    Das LLM ermittelt aus BESCHREIBUNG (Quelldateien mit Pfad + Zeilenbereich,
-    vom Plan) + Dateibaum + Digests die konkreten Quellen in der Zip.
-    Tools: read_file (gestagte Dateien), finish (sources + notes).
-    Returns: (sources, notes) oder None = LLM-Aufruf fehlgeschlagen.
-    LLM-Output ist untrusted: Pfade werden gegen das Manifest gewhitelisted,
-    Zeilen gegen line_count geclamped.
+    From DESCRIPTION (source files with path + line range, from the plan)
+    + file tree + digests the LLM determines the concrete sources in the zip.
+    Tools: read_file (staged files), finish (sources + notes).
+    Returns: (sources, notes) or None = LLM call failed.
+    LLM output is untrusted: paths are whitelisted against the manifest,
+    lines clamped to line_count.
     """
     manifest = snap["manifest"]
     by_path = {m["path"]: m for m in manifest}
     file_tree = _build_file_tree_text(manifest)
     digests = _build_digests_text(manifest, snap["file_map"])
     if len(digests) > 24000:
-        digests = digests[:24000] + "\n… (Digests gekürzt)"
+        digests = digests[:24000] + "\n… (digests shortened)"
     media_text = _build_media_list_text(course_id)
     references_text = _build_references_text(course_id)
 
-    steps = "(noch keine)"
+    steps = "(none yet)"
     tool_budget = 0
     for i in range(IMPORT_GATHER_MAX_ITERATIONS):
         if not await gate(import_id, stage):
@@ -4908,7 +4908,7 @@ async def _gather_sources(
         )
         async with llm_sem:
             res = await llm_service.import_gather_step(
-                kind, GATHER_KIND_RULES.get(kind, ""), title, description or "(keine)",
+                kind, GATHER_KIND_RULES.get(kind, ""), title, description or "(none)",
                 file_tree, digests, media_text, references_text, steps, config=llm_cfg,
             )
         if not res["success"]:
@@ -4922,11 +4922,11 @@ async def _gather_sources(
             tool_out = _planner_read(manifest, staging, action)
             tool_budget += len(tool_out)
             steps += (
-                f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+                f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
                 f"Tool: {tool_out}\n"
             )
             if tool_budget > IMPORT_PLAN_TOOL_BUDGET:
-                steps += "(Werkzeug-Budget erschöpft — gib JETZT finish aus.)\n"
+                steps += "(Tool budget exhausted — output finish NOW.)\n"
             continue
         if act == "finish":
             out: list[dict] = []
@@ -4945,11 +4945,11 @@ async def _gather_sources(
             notes = str(action.get("notes") or "").strip()[:500]
             return out, notes
         steps += (
-            f"\n### Schritt {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
-            "Tool: (unbekannte Aktion — verwende read_file oder finish)\n"
+            f"\n### Step {i + 1}\nLLM: {json.dumps(action, ensure_ascii=False)}\n"
+            "Tool: (unknown action — use read_file or finish)\n"
         )
 
-    # Iterations-Budget erschöpft → keine Quellen ermittelt
+    # Iteration budget exhausted → no sources determined
     append_report(import_id, warnings=[
         tr("Gathering sources „{title}“ incomplete (iteration budget) — no sources found.", title=title)
     ])
@@ -4957,7 +4957,7 @@ async def _gather_sources(
 
 
 async def run_script_job(course_id: int, import_id: int) -> None:
-    """Stufe 5: enabled Kapitel (Status != done) sequentiell konvertieren."""
+    """Stage 5: convert enabled chapters (status != done) sequentially."""
     logger.info("Import %s (Kurs %s): script gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "script", "running")
@@ -4973,7 +4973,7 @@ async def run_script_job(course_id: int, import_id: int) -> None:
             return
 
         used_labels = _existing_section_labels(course_id)
-        # Labels bereits generierter Kapitel dieses Imports mitzählen
+        # Also count labels of chapters already generated by this import
         for i, c in enumerate(snap["chapter_plan"]):
             if c.get("section_id"):
                 with Session(engine) as s:
@@ -4984,23 +4984,23 @@ async def run_script_job(course_id: int, import_id: int) -> None:
                             used_labels.add(m.group(1))
         chapter_summaries: dict[int, str] = {}
         for i, c in enumerate(snap["chapter_plan"]):
-            # Bestehende Kapitel mit Summary gehören immer in den Kontext —
-            # unabhängig davon, ob sie in diesem Job (neu)generiert werden.
+            # Existing chapters with summary always belong in the context —
+            # regardless of whether they are (re)generated in this job.
             if c.get("section_id"):
                 with Session(engine) as s:
                     sec = s.get(ScriptSection, c["section_id"])
                     if sec and (sec.summary or sec.content):
                         chapter_summaries[i] = summary_with_labels(sec.summary or "", sec.content or "")
-        # Folien-Decks des Kurses (Summary) + Medien-Kurzbeschreibungen für den Kontext
+        # Slide decks of the course (summary) + short media descriptions for the context
         deck_context = "\n".join(_deck_summary_lines(course_id))
         media_descs = await asyncio.to_thread(_media_descriptions, snap)
 
         llm_sem = asyncio.Semaphore(IMPORT_LLM_CONCURRENCY)
 
-        # Plan-Reihenfolge = Ziel-Reihenfolge im Kurs: bestehende Kapitel werden zu
-        # Job-Start durchnummeriert; neue Kapitel erhalten beim Speichern dieselbe
-        # Position (order=idx); Kurs-Kapitel AUSSERHALB des Plans rücken ans Ende
-        # (in ihrer bisherigen relativen Reihenfolge).
+        # Plan order = target order in the course: existing chapters are renumbered
+        # at job start; new chapters get the same position when saved
+        # (order=idx); course chapters OUTSIDE the plan move to the end
+        # (in their previous relative order).
         plan_section_ids = [ch["section_id"] for ch in snap["chapter_plan"] if ch.get("section_id")]
         with Session(engine) as s:
             order = 0
@@ -5031,11 +5031,11 @@ async def run_script_job(course_id: int, import_id: int) -> None:
             set_progress(import_id, current=tr("Lecture notes: {title}", title=ch["title"]), unit_key=unit_key, unit_total=1)
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_CONVERT)
             try:
-                # Kapitel ohne Quellen → LLM ermittelt sie aus Beschreibung + Dateibaum.
-                # Auch bereits generierte Kapitel (section_id, erneute Generierung)
-                # werden „gathered“, solange sie keine Quellen haben; das Kapitel wird
-                # danach komplett neu aus den Import-Materialien generiert.
-                # (Sobald sources gesetzt sind → Gather wird übersprungen, resume-safe.)
+                # Chapter without sources → LLM determines them from description + file tree.
+                # Already generated chapters (section_id, regeneration) are also
+                # "gathered" as long as they have no sources; the chapter is then
+                # regenerated completely from the import materials.
+                # (Once sources are set → gather is skipped, resume-safe.)
                 if not ch.get("sources"):
                     set_progress(import_id, current=tr("Lecture notes: {title} — determining sources from the materials …", title=ch["title"]))
                     gathered = await _gather_sources(
@@ -5084,7 +5084,7 @@ async def run_script_job(course_id: int, import_id: int) -> None:
                 )
                 for w in warns:
                     append_report(import_id, warnings=[w])
-                # Summary zuerst (für Folgekapitel-Kontext), dann speichern
+                # Summary first (for the context of following chapters), then save
                 summary = ""
                 async with llm_sem:
                     if await gate(import_id, "script"):
@@ -5103,7 +5103,7 @@ async def run_script_job(course_id: int, import_id: int) -> None:
                     summary or _plan_digest(ch, snap["file_map"]), content)
                 update_plan_chapter(import_id, idx, {
                     "script_status": "done", "script_error": None, "section_id": section_id,
-                    # Generiert → Checkbox deaktivieren (erneutes Anhaken = Neu-Generierung)
+                    # Generated → uncheck the checkbox (checking again = regeneration)
                     "enabled": False,
                 })
                 set_progress(import_id, unit_key=unit_key, unit_done=1)
@@ -5129,7 +5129,7 @@ async def run_script_job(course_id: int, import_id: int) -> None:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# STUFE 6: slides (Slide-Decks pro Kapitel → CourseMaterial SLIDES)
+# STAGE 6: slides (slide decks per chapter → CourseMaterial SLIDES)
 # ═══════════════════════════════════════════════════════════════════
 
 def _extract_labels(content: str) -> set[str]:
@@ -5140,7 +5140,7 @@ def _extract_labels(content: str) -> set[str]:
 
 
 def cap_slides(content: str, max_slides: int) -> str:
-    """Deck (fence-aware) auf max_slides Folien kürzen (rest wird abgeschnitten)."""
+    """Truncate a deck (fence-aware) to max_slides slides (the rest is cut off)."""
     out: list[str] = []
     in_fence = False
     fence_char = ""
@@ -5165,19 +5165,19 @@ def cap_slides(content: str, max_slides: int) -> str:
             continue
         if stripped == "---":
             seps += 1
-            if seps >= max_slides:  # max_slides-1 Trenner = max_slides Folien
+            if seps >= max_slides:  # max_slides-1 separators = max_slides slides
                 break
         out.append(line)
     return "\n".join(out)
 
 
 def _deck_output_tokens(n_src_slides: int, source_chars: int) -> int:
-    """Output-Budget für die Deck-Generierung.
+    """Output budget for deck generation.
 
-    1:1-Modus: skaliert mit der Anzahl der Quell-Folien (~600 Token/Folie).
-    Sonst: skaliert grob mit der Quelltext-Größe (≈ 1 Token pro 4 Zeichen)
-    mit 64k-Cap — ohne Foliengrenze kann ein Deck deutlich über 25 Folien
-    werden, die Standard-SLIDES_MAX_TOKENS reichen dann nicht.
+    1:1 mode: scales with the number of source slides (~600 tokens/slide).
+    Otherwise: scales roughly with the source text size (≈ 1 token per 4 characters)
+    with a 64k cap — without a slide limit a deck can grow well beyond 25 slides,
+    and the default SLIDES_MAX_TOKENS is then not enough.
     """
     if n_src_slides:
         return max(SLIDES_MAX_TOKENS, 600 * n_src_slides)
@@ -5185,10 +5185,10 @@ def _deck_output_tokens(n_src_slides: int, source_chars: int) -> int:
 
 
 def _deck_source_sections(snap: dict, dk: dict) -> list[tuple[str, str]]:
-    """(Kapitel-Titel, Skript-Inhalt) der Quell-Kapitel eines Decks (in Reihenfolge).
+    """(chapter title, lecture-notes content) of a deck's source chapters (in order).
 
-    Bevorzugt: "sections" (ScriptSection-ids, aus Planner/Gather).
-    Fallback: "script_chapters" (0-basierte Plan-Indizes, Legacy-Pläne).
+    Preferred: "sections" (ScriptSection ids, from planner/gather).
+    Fallback: "script_chapters" (0-based plan indices, legacy plans).
     """
     out: list[tuple[str, str]] = []
     seen: set[int] = set()
@@ -5220,16 +5220,16 @@ def _deck_source_sections(snap: dict, dk: dict) -> list[tuple[str, str]]:
 
 
 def _resolve_source_slides(import_id: int, dk: dict, staging: Path, by_path: dict) -> tuple[str, int]:
-    """(Prompt-Text, Anzahl) der Quell-Folien aus den pptx-/PDF-Quellen des Decks.
+    """(prompt text, count) of the source slides from the deck's pptx/PDF sources.
 
-    Die Quellen des Decks zeigen auf pptx-Dateien oder PPT-Export-PDFs
-    (pdf_doc, M3) mit Zeilenbereich (in den Sidecar-.md, die
-    „%% Folie N %%“-Marker enthalten); alle Folien, deren Marker im
-    Zeilenbereich liegt, werden 1:1 konvertiert.
-    Returns: ("(keine Quell-Folien …)", 0), falls das Deck keine auflösbaren
-    Quell-Folien hat.
+    The deck's sources point to pptx files or PPT-export PDFs
+    (pdf_doc, M3) with a line range (in the sidecar .md files containing
+    "%% Folie N %%" markers); all slides whose marker lies within the
+    line range are converted 1:1.
+    Returns: ("(no source slides …)", 0) if the deck has no resolvable
+    source slides.
     """
-    src_slides = "(keine Quell-Folien für dieses Deck — aus der QUELLE generieren)"
+    src_slides = "(no source slides for this deck — generate from the SOURCE)"
     collected: list[tuple[int, str]] = []
     for src in dk.get("sources") or []:
         m = by_path.get(str(src.get("file") or ""))
@@ -5263,8 +5263,8 @@ def _resolve_source_slides(import_id: int, dk: dict, staging: Path, by_path: dic
                title=dk["title"], n=n_total, max=IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1)
         ])
     return (
-        f"QUELLE FOLIEN (1:1 konvertieren, Reihenfolge + Inhalt beibehalten; "
-        f"Ziel: EXAKT {len(collected)} Folien — eine Quellfolie = eine Ziel-Folie):\n"
+        f"SOURCE SLIDES (convert 1:1, keep order + content; "
+        f"target: EXACTLY {len(collected)} slides — one source slide = one target slide):\n"
         + "\n\n".join(f"%% Folie {n} %%\n{b}" for n, b in collected)
     ), len(collected)
 
@@ -5281,24 +5281,24 @@ async def _generate_deck(
     llm_sem: asyncio.Semaphore,
     media_descs: Optional[dict[str, str]] = None,
 ) -> str:
-    """Generiert + validiert ein Slide-Deck für einen Folien-Plan-Eintrag (1 Retry bei Fehler).
+    """Generates + validates a slide deck for a slides plan entry (1 retry on error).
 
-    media_descs: Zip-Pfad → Kurzbeschreibung der importierten Medien (Bild-Mapping).
+    media_descs: zip path → short description of the imported media (image mapping).
     """
-    # Quelle: Skript-Kapitel des Decks (sections bzw. legacy script_chapters), sonst rohe Sources
+    # Source: the deck's lecture-notes chapters (sections or legacy script_chapters), otherwise raw sources
     section_parts = _deck_source_sections(snap, dk)
     section_content = "\n\n".join(
-        f'=== Skript-Kapitel „{t}“ ===\n{c}' for t, c in section_parts if c.strip()
+        f'=== Script chapter "{t}" ===\n{c}' for t, c in section_parts if c.strip()
     )
-    # Quell-Folien früh auflösen: bei vorhandenen Quell-Folien sind sie die 1:1-Referenz
-    # → der Text-Quellen-Fallback (Gather/Rohtext) wird übersprungen
+    # Resolve source slides early: if present, they are the 1:1 reference
+    # → the text-source fallback (gather/raw text) is skipped
     src_slides, n_src_slides = _resolve_source_slides(import_id, dk, staging, by_path)
     url_map = {p: i["url"] for p, i in snap["media_map"].items() if i.get("url")}
     img_refs: set[str] = set()
     used_raw_sources = False
     if not section_content.strip() and n_src_slides == 0:
         if not dk.get("sources"):
-            # Deck ohne Quellen → LLM ermittelt sie aus Beschreibung + Dateibaum
+            # Deck without sources → LLM determines them from description + file tree
             set_progress(import_id, current=tr("Slides: {title} — determining sources from the materials …", title=dk["title"]))
             gathered = await _gather_sources(
                 course_id, import_id, snap, staging, dk["title"],
@@ -5324,22 +5324,22 @@ async def _generate_deck(
                                                  title=dk["title"], sources=gather_log)])
             section_parts = _deck_source_sections(snap, dk)
             section_content = "\n\n".join(
-                f'=== Skript-Kapitel „{t}“ ===\n{c}' for t, c in section_parts if c.strip()
+                f'=== Script chapter "{t}" ===\n{c}' for t, c in section_parts if c.strip()
             )
         raw, img_refs, _has_tex = await asyncio.to_thread(_collect_sources, staging, dk, by_path)
-        # Deterministisch: auflösbare Bildpfade → Medien-URLs (s. _generate_chapter)
+        # Deterministic: resolvable image paths → media URLs (see _generate_chapter)
         raw = _rewrite_image_urls(raw, url_map)
-        # Roh bleibt roh: Das LLM konvertiert LaTeX/Markdown selbst (der Prompt erklärt
-        # die Marker-Zeilen) — analog zum Skript-Import.
+        # Raw stays raw: the LLM converts LaTeX/Markdown itself (the prompt explains
+        # the marker lines) — same as the lecture-notes import.
         if raw.strip():
             section_content = (
                 section_content + "\n\n" + raw if section_content.strip() else raw
             )
             used_raw_sources = True
-        # Nach dem Gather können pptx-Quellen vorliegen → 1:1-Quell-Folien neu
-        # auflösen (die Quellen kamen erst jetzt von der LLM-Sammlung).
+        # After the gather, pptx sources may be present → re-resolve 1:1 source
+        # slides (the sources only now came from the LLM gathering).
         src_slides, n_src_slides = _resolve_source_slides(import_id, dk, staging, by_path)
-    # Debug-Log: welche Quellen (Skript-Kapitel, Dateien, 1:1-Folien) dienen diesem Deck
+    # Debug log: which sources (lecture-notes chapters, files, 1:1 slides) feed this deck
     src_bits: list[str] = []
     if section_parts:
         src_bits.append(tr("Chapters: {titles} ({n} characters)",
@@ -5351,8 +5351,8 @@ async def _generate_deck(
     append_report(import_id, log=[tr("Deck „{title}“: source: {details}", title=dk["title"],
                                      details=" | ".join(src_bits) or tr("(none)"))])
 
-    # Kontext: andere Decks + Skript-Kapitel (interne Summaries) — Medien kommen
-    # über das Bild-Mapping (inkl. Kurzbeschreibungen)
+    # Context: other decks + lecture-notes chapters (internal summaries) — media come
+    # via the image mapping (incl. short descriptions)
     other_context = _deck_other_context(snap, course_id, dk.get("material_id"))
     script_labels = _extract_labels(section_content)
     ref_text = await asyncio.to_thread(_build_references_text, course_id)
@@ -5363,11 +5363,11 @@ async def _generate_deck(
     if not section_content.strip() and n_src_slides == 0:
         raise RuntimeError(tr("No source text for this deck (chapters and sources empty)."))
 
-    # 1:1-Modus (QUELLE FOLIEN vorhanden) — für Runaway-Cap und Fallback-Text.
+    # 1:1 mode (SOURCE SLIDES present) — for runaway cap and fallback text.
     is_1to1 = n_src_slides > 0
 
     source = section_content or (
-        "(keine Text-Quelle — die QUELLE FOLIEN oben sind die Grundlage)" if is_1to1 else ""
+        "(no text source — the SOURCE SLIDES above are the basis)" if is_1to1 else ""
     )
     max_tokens = _deck_output_tokens(n_src_slides, len(source))
     if len(section_content) > IMPORT_SLIDE_DECK_SOURCE_WARN_CHARS:
@@ -5384,30 +5384,30 @@ async def _generate_deck(
                 raise _JobStopped("stopped (pause/cancel)")
             res = await llm_service.import_generate_slide_deck(
                 dk["title"], ctx,
-                ", ".join(sorted(script_labels)) or "(keine)",
+                ", ".join(sorted(script_labels)) or "(none)",
                 image_map_text, ref_text, src_slides, source,
                 config=llm_cfg, max_tokens=max_tokens,
             )
         if not res["success"]:
             last_err = str(res.get("error") or tr("LLM error"))
-            ctx = other_context + f"\n\nFEHLER DES VORIGEN VERSUCHS: {last_err} — korrigiere das Deck-Format strikt."
+            ctx = other_context + f"\n\nERROR OF THE PREVIOUS ATTEMPT: {last_err} — correct the deck format strictly."
             continue
         draft = strip_outer_fence(res["data"]["model_solution"]).strip()
         if not draft:
             last_err = tr("LLM returned empty content.")
-            ctx = other_context + f"\n\nFEHLER DES VORIGEN VERSUCHS: {last_err}"
+            ctx = other_context + f"\n\nERROR OF THE PREVIOUS ATTEMPT: {last_err}"
             continue
         try:
             n = slide_count(draft)
             if is_1to1 and n > n_src_slides + 2:
-                # Runaway-Schutz im 1:1-Modus (sonst: kein Cap — Foliengenzahl
-                # orientiert sich am Inhalt der QUELLE)
+                # Runaway protection in 1:1 mode (otherwise: no cap — the slide count
+                # follows the content of the SOURCE)
                 draft = cap_slides(draft, n_src_slides + 2)
                 append_report(import_id, warnings=[
                     tr("Deck „{title}“: {n} slides, capped at {max} (safety cap in 1:1 mode).",
                        title=dk["title"], n=n, max=n_src_slides + 2)
                 ])
-            parse_slides(draft)  # strikte Validierung (wirft SlideError)
+            parse_slides(draft)  # strict validation (raises SlideError)
             draft, warns = sanitize_untrusted_markdown(draft)
             for w in warns:
                 append_report(import_id, warnings=[w])
@@ -5415,11 +5415,11 @@ async def _generate_deck(
             break
         except SlideError as e:
             last_err = str(e)
-            ctx = other_context + f"\n\nFEHLER DES VORIGEN VERSUCHS: {last_err} — nutze das Format EXAKT wie beschrieben."
+            ctx = other_context + f"\n\nERROR OF THE PREVIOUS ATTEMPT: {last_err} — use the format EXACTLY as described."
     if content is None:
         raise RuntimeError(tr("Deck could not be generated/validated: {error}", error=last_err))
 
-    # Post-Check: erwartete Bild-URLs vorhanden?
+    # Post-check: expected image URLs present?
     for url in {u for u in (_resolve_image_path(r, url_map) for r in img_refs) if u}:
         if url not in content:
             append_report(import_id, warnings=[
@@ -5429,11 +5429,11 @@ async def _generate_deck(
 
 
 async def run_slides_job(course_id: int, import_id: int) -> None:
-    """Stufe 6: Slide-Decks für den Folien-Plan (Status != done)."""
+    """Stage 6: slide decks for the slides plan (status != done)."""
     logger.info("Import %s (Kurs %s): slides gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "slides", "running")
-        # Legacy: noch kein eigenes slides_plan → 1:1 aus dem Skript-Plan ableiten
+        # Legacy: no slides_plan of its own yet → derive 1:1 from the lecture-notes plan
         def _ensure_slides_plan(imp: CourseImport):
             if not (imp.slides_plan or []) and (imp.chapter_plan or []):
                 imp.slides_plan = _derive_slides_plan(imp.chapter_plan)
@@ -5452,10 +5452,10 @@ async def run_slides_job(course_id: int, import_id: int) -> None:
 
         decks = _course_decks(course_id)
         mode = "A" if not decks else ("B" if len(decks) == 1 else "C")
-        # Plan-Reihenfolge = Ziel-Reihenfolge im Kurs (analog Skript): Decks im Plan
-        # (mit material_id) werden zu Job-Start durchnummeriert, neue Decks erhalten
-        # beim Speichern dieselbe Position; Decks außerhalb des Plans rücken ans Ende
-        # (bisherige relative Reihenfolge).
+        # Plan order = target order in the course (like lecture notes): decks in the plan
+        # (with material_id) are renumbered at job start, new decks get the same
+        # position when saved; decks outside the plan move to the end
+        # (previous relative order).
         plan_order: dict[int, int] = {}
         plan_deck_ids = [d["material_id"] for d in plan if d.get("material_id")]
         with Session(engine) as s:
@@ -5502,7 +5502,7 @@ async def run_slides_job(course_id: int, import_id: int) -> None:
                     mat = s.get(CourseMaterial, dk["material_id"]) if dk.get("material_id") else None
                     created = mat is None
                     if mat:
-                        # Retry eines bereits generierten Decks → Inhalt aktualisieren
+                        # Retry of an already generated deck → update content
                         mat.title = dk["title"][:300]
                         mat.content = content
                         mat.display_order = plan_order[idx]
@@ -5519,8 +5519,8 @@ async def run_slides_job(course_id: int, import_id: int) -> None:
                     mat_id = mat.id
                     if created:
                         _mark_import_created(s, snap["created_by"], "slide_deck", mat.id)
-                # Interne Zusammenfassung für Cross-Deck-Kontexte (best effort):
-                # dient anderen Decks/Kapiteln als Kontext (Konsistenz, Querverweise)
+                # Internal summary for cross-deck contexts (best effort):
+                # serves as context for other decks/chapters (consistency, cross-references)
                 async with llm_sem:
                     if await gate(import_id, "slides"):
                         res = await llm_service.import_deck_summary(
@@ -5538,7 +5538,7 @@ async def run_slides_job(course_id: int, import_id: int) -> None:
                             s.commit()
                 update_slides_deck(import_id, idx, {
                     "slides_status": "done", "slides_error": None, "material_id": mat_id,
-                    # Generiert → Checkbox deaktivieren (erneutes Anhaken = Neu-Generierung)
+                    # Generated → uncheck the checkbox (checking again = regeneration)
                     "enabled": False,
                 })
                 set_progress(import_id, unit_key=unit_key, unit_done=1)
@@ -5554,7 +5554,7 @@ async def run_slides_job(course_id: int, import_id: int) -> None:
                 update_slides_deck(import_id, idx, {"slides_status": "error", "slides_error": str(e)[:500]})
                 append_report(import_id, errors=[tr("Slide deck „{title}“: {error}", title=dk["title"], error=e)])
 
-        # Modus B: Original-Deck löschen (nur bei Erfolg + Backup)
+        # Mode B: delete the original deck (only on success + backup)
         if mode == "B" and delete_original and success > 0:
             try:
                 backup = staging / "sidecars" / f"original_deck_{decks[0]['id']}.md"
@@ -5581,12 +5581,12 @@ async def run_slides_job(course_id: int, import_id: int) -> None:
             set_stage_status(import_id, "slides", "error")
 
 
-# ─── Stufe 7b: Aufgaben (wortgetreue Konvertierung) ─────────────────
+# ─── Stage 7b: tasks (verbatim conversion) ─────────────────
 
 
 def _script_chapter_context(course_id: int) -> str:
-    """Skript-Kapitel des Kurses (Titel + Summary, inkl. Labels) für
-    @fig:/@eq:/…-Querverweise in Aufgaben."""
+    """Lecture-notes chapters of the course (title + summary, incl. labels) for
+    @fig:/@eq:/… cross-references in tasks."""
     with Session(engine) as s:
         secs = s.exec(
             select(ScriptSection)
@@ -5597,18 +5597,18 @@ def _script_chapter_context(course_id: int) -> str:
             f"- {x.title}: {summ}" for x in secs
             if (summ := summary_with_labels(x.summary or "", x.content or ""))
         ]
-        return "\n".join(lines) if lines else "(noch keine Skript-Kapitel mit Zusammenfassung)"
+        return "\n".join(lines) if lines else "(no script chapters with summary yet)"
 
 
 def _next_task_display_order(course_id: int) -> int:
-    """Erste freie display_order für neue Kurs-Aufgaben (neue Tasks anhängen)."""
+    """First free display_order for new course tasks (append new tasks)."""
     with Session(engine) as s:
         rows = s.exec(select(Task.display_order).where(Task.course_id == course_id)).all()
         return (max(rows, default=-1) + 1) or 0
 
 
 def _validate_task_payload(data: dict, planned_type: str) -> Optional[str]:
-    """Struktur-Check des LLM-Aufgaben-JSON (Fehlermeldung oder None)."""
+    """Structure check of the LLM task JSON (error message or None)."""
     final_type = str(data.get("task_type") or planned_type).strip().lower()
     if final_type not in ("text", "mc"):
         final_type = "text"
@@ -5630,8 +5630,8 @@ def _save_task(
     model_solution: Optional[str], max_points: int, text_template: Optional[str],
     mc_data: Optional[str], display_order: int, task_id: Optional[int] = None,
 ) -> int:
-    """Importierte Aufgabe speichern (zunächst unsichtbar) — Regeneration
-    aktualisiert die bestehende Zeile in-place (Submissions/Hints bleiben gültig)."""
+    """Save an imported task (initially invisible) — regeneration
+    updates the existing row in place (submissions/hints stay valid)."""
     with Session(engine) as s:
         t: Optional[Task] = s.get(Task, task_id) if task_id else None
         created = t is None or t.course_id != course_id
@@ -5667,13 +5667,13 @@ async def _generate_task(
     script_ctx: str, references_text: str, media_text: str,
     llm_cfg: dict, llm_sem: asyncio.Semaphore,
 ) -> int:
-    """EINE Übungsaufgabe wortgetreu aus den Quellen konvertieren
-    (agentic Quellen-Sammlung + 1-2 LLM-Call(s)) → Task-Row. Liefert die Task-ID."""
+    """Convert ONE exercise verbatim from the sources
+    (agentic source gathering + 1-2 LLM call(s)) → task row. Returns the task ID."""
     title = tk["title"]
     planned_type = str(tk.get("task_type") or "text")
     planned_points = int(tk.get("points") or 0)
 
-    # 1. Quellen: agentic anhand der Plan-Beschreibung (Datei + Zeilen + Aufgaben-Kennung)
+    # 1. Sources: agentic, based on the plan description (file + lines + task identifier)
     gathered = await _gather_sources(
         course_id, import_id, snap, staging, title,
         tk.get("description") or "", "tasks", "tasks", llm_cfg, llm_sem,
@@ -5688,7 +5688,7 @@ async def _generate_task(
            sources=", ".join(_source_range(s) for s in sources[:20]))
     ])
 
-    # 2. Quelltext (Roh bleibt roh — das LLM normalisiert; Marker zeigen die Herkunft)
+    # 2. Source text (raw stays raw — the LLM normalizes; markers show the origin)
     raw, img_refs, _has_tex = await asyncio.to_thread(
         _collect_sources, staging, {"sources": sources}, by_path
     )
@@ -5703,8 +5703,8 @@ async def _generate_task(
                title=title, n=len(unresolved), refs=", ".join(unresolved[:5]))
         )
 
-    # 3. Generierung (1-2 Versuche: Struktur-/MC-Validierungsfehler werden beim
-    #    Wiederholungsversuch als Fehler-Feedback mitgegeben)
+    # 3. Generation (1-2 attempts: structure/MC validation errors are passed
+    #    as error feedback on the retry)
     data: Optional[dict] = None
     last_err: Optional[str] = None
     for _attempt in range(2):
@@ -5738,7 +5738,7 @@ async def _generate_task(
             tr("„{title}“: task type was changed by the LLM ({planned} → {final}).", title=title, planned=planned_type, final=final_type)
         ])
 
-    # 4. Sanitizer (untrusted input!) + Speichern
+    # 4. Sanitizer (untrusted input!) + save
     desc, w1 = sanitize_untrusted_markdown(str(data.get("description") or "").strip())
     sol, w2 = sanitize_untrusted_markdown(str(data.get("model_solution") or "").strip())
     warns.extend(w1 + w2)
@@ -5780,7 +5780,7 @@ async def _generate_task(
 
 
 async def run_tasks_job(course_id: int, import_id: int) -> None:
-    """Stufe 7b: enabled Aufgaben (Status != done) sequentiell wortgetreu konvertieren."""
+    """Stage 7b: convert enabled tasks (status != done) sequentially and verbatim."""
     logger.info("Import %s (Kurs %s): tasks gestartet", import_id, course_id)
     try:
         set_stage_status(import_id, "tasks", "running")
@@ -5813,7 +5813,7 @@ async def run_tasks_job(course_id: int, import_id: int) -> None:
             set_progress(import_id, current=tr("Task: {title}", title=title), unit_key=unit_key, unit_total=1)
             llm_cfg = get_llm_config(course_id, IMPORT_TIMEOUT_CONVERT)
             if str(tk.get("task_type") or "text") == "workspace":
-                # Workspace-Import folgt in einem späteren Update
+                # Workspace import follows in a later update
                 update_tasks_entry(import_id, idx, {"tasks_status": "skipped", "tasks_error": None, "enabled": False})
                 append_report(import_id, warnings=[
                     tr("„{title}“: workspace tasks are not yet supported by the import — skipped (choose „Text“ or „MC“ in the plan instead).",
@@ -5821,7 +5821,7 @@ async def run_tasks_job(course_id: int, import_id: int) -> None:
                 ])
                 continue
             if str(tk.get("task_type") or "text") == "extern":
-                # Externe Aufgaben werden manuell angelegt (kein Quellen-Material)
+                # External tasks are created manually (no source material)
                 update_tasks_entry(import_id, idx, {"tasks_status": "skipped", "tasks_error": None, "enabled": False})
                 append_report(import_id, warnings=[
                     tr("„{title}“: external tasks are not generated by the import — skipped (create them in the course web UI).",
@@ -5836,7 +5836,7 @@ async def run_tasks_job(course_id: int, import_id: int) -> None:
                 next_order += 1
                 update_tasks_entry(import_id, idx, {
                     "tasks_status": "done", "tasks_error": None, "task_id": task_id,
-                    # Importiert → Checkbox deaktivieren (erneutes Anhaken = Neu-Generierung)
+                    # Imported → uncheck the checkbox (checking again = regeneration)
                     "enabled": False,
                 })
                 set_progress(import_id, unit_key=unit_key, unit_done=1)
@@ -5867,7 +5867,7 @@ async def run_tasks_job(course_id: int, import_id: int) -> None:
 # ═══════════════════════════════════════════════════════════════
 
 def serialize_import(imp: CourseImport) -> dict:
-    """Kompletter Import-State für die UI (GET-Endpoint, Polling)."""
+    """Complete import state for the UI (GET endpoint, polling)."""
     decks = [
         {"id": d["id"], "title": d["title"],
          "display_order": d["display_order"], "slide_count": slide_count(d["content"])}
@@ -5908,7 +5908,7 @@ def serialize_import(imp: CourseImport) -> dict:
 
 
 def mark_interrupted_on_startup() -> None:
-    """App-Start: alle aktiven Jobs → 'interrupted' (Runner startet sie stateless neu)."""
+    """App start: all active jobs → 'interrupted' (runner restarts them statelessly)."""
     with Session(engine) as s:
         for imp in s.exec(select(CourseImport)).all():
             changed = False
@@ -5923,14 +5923,14 @@ def mark_interrupted_on_startup() -> None:
 
 
 def resolve_preview_path(course_id: int, import_id: int, path: str) -> Optional[Path]:
-    """Sichere Auflösung eines Preview-Pfads (strikt gegen Manifest, nur
-    Medien; zusätzlich M3-Seiten-PNGs + transkribierte Sidecars)."""
+    """Safe resolution of a preview path (strictly against the manifest, media
+    only; additionally M3 page PNGs + transcribed sidecars)."""
     with Session(engine) as s:
         imp = s.get(CourseImport, import_id)
         if not imp or imp.course_id != course_id:
             return None
         staging = staging_dir(course_id, imp.job_id)
-        # M3: Seiten-PNGs + transkribiertes Sidecar (stehen nicht im Manifest)
+        # M3: page PNGs + transcribed sidecar (not in the manifest)
         if path.startswith("sidecars/") and path.lower().endswith((".png", ".md")):
             p = (staging / path).resolve()
             if not p.is_relative_to(staging.resolve()) or not p.is_file():
@@ -5946,7 +5946,7 @@ def resolve_preview_path(course_id: int, import_id: int, path: str) -> Optional[
 
 
 def delete_import(course_id: int, import_id: Optional[int] = None) -> None:
-    """Import-Zeile(n) + Staging-Verzeichnis löschen (best effort)."""
+    """Delete import row(s) + staging directory (best effort)."""
     with Session(engine) as s:
         q = select(CourseImport).where(CourseImport.course_id == course_id)
         if import_id is not None:

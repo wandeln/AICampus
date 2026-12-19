@@ -2004,11 +2004,11 @@ async def ai_generate_task(
                  or not (task.workspace_image and task.workspace_engines))
         )
 
-        # Bestehende Dateien als LLM-Kontext (Text, mit Größen-Caps).
-        # NUR echte Task-Dateien (DB-Zeilen): Init-Artefakte (Ergebnisse von
-        # .init.sh/.init_hidden.sh) liegen auf der Compute-Engine (Asset-Dir,
-        # per Init-Manifest getrackt) und sind NICHT Teil des Task-Dateibaums
-        # — sie kommen daher nie in das LLM-Kontext.
+        # Existing files as LLM context (text, with size caps).
+        # ONLY real task files (DB rows): init artifacts (results of
+        # .init.sh/.init_hidden.sh) live on the compute engine (asset dir,
+        # tracked via init manifest) and are NOT part of the task file tree
+        # — so they never go into the LLM context.
         current_files: list[dict] = []
         total_chars = 0
         if task is not None:
@@ -2020,12 +2020,12 @@ async def ai_generate_task(
                 try:
                     text = file_bytes.decode("utf-8")
                 except UnicodeDecodeError:
-                    text = "(Binärdatei)"
+                    text = "(binary file)"
                 if total_chars >= 120_000:
-                    current_files.append({"path": row.path, "content": "(nicht geladen — Kontext-Limit)"})
+                    current_files.append({"path": row.path, "content": "(not loaded — context limit)"})
                 else:
                     if len(text) > 20_000:
-                        text = text[:20_000] + "\n(… gekürzt …)"
+                        text = text[:20_000] + "\n(… truncated …)"
                     total_chars += len(text)
                     current_files.append({"path": row.path, "content": text})
         # "delete_files" ist nur mit vorhandenen Dateien sinnvoll (sonst gibt
@@ -2892,19 +2892,19 @@ async def generate_course_report(
 
     students = [m.user for m in memberships]
 
-    # ── Daten für das LLM sammeln ──────────────────────────────
+    # ── Collect data for the LLM ──────────────────────────────
 
-    # Aufgaben-Informationen formatieren
+    # Format task information
     tasks_lines = []
     for t in tasks:
-        tasks_lines.append(f"- **{t.title}** ({t.task_type.value}) — {t.max_points} Punkte, Max. Versuche: {t.max_attempts or 'unlimitiert'}")
-        tasks_lines.append(f"  Aufgabenstellung: {t.description[:500]}")
+        tasks_lines.append(f"- **{t.title}** ({t.task_type.value}) — {t.max_points} points, max. attempts: {t.max_attempts or 'unlimited'}")
+        tasks_lines.append(f"  Task description: {t.description[:500]}")
         if t.model_solution:
-            tasks_lines.append(f"  Musterlösung: {t.model_solution[:500]}")
+            tasks_lines.append(f"  Model solution: {t.model_solution[:500]}")
         tasks_lines.append("")
     tasks_data = "\n".join(tasks_lines)
 
-    # Studentendaten formatieren (Submissions + Feedback + Hinweise)
+    # Format student data (submissions + feedback + hints)
     students_lines = []
     for student in students:
         students_lines.append(f"### {student.name} ({student.username})")
@@ -2941,20 +2941,20 @@ async def generate_course_report(
 
             students_lines.append("")
             students_lines.append(f"- **{task.title}**:")
-            students_lines.append(f"  Punkte: {best_points}/{task.max_points}, Versuche: {total_attempts}")
+            students_lines.append(f"  Points: {best_points}/{task.max_points}, attempts: {total_attempts}")
             if solve_times:
-                students_lines.append(f"  Bearbeitungsdauer: Ø {avg_time/60:.1f}min, Max {max_time/60:.1f}min")
+                students_lines.append(f"  Working time: avg {avg_time/60:.1f}min, max {max_time/60:.1f}min")
 
-            # Feedback-Kommentare der letzten Submission (leere Kommentare
-            # überspringen — bei MC ist der Kommentar per Design leer)
+            # Feedback comments of the latest submission (skip empty
+            # comments — for MC the comment is empty by design)
             for fb in latest_sub.feedback_list:
                 if not fb.comment:
                     continue
                 source_label = "LLM" if fb.source == FeedbackSource.LLM else "Tutor"
                 students_lines.append(f"  [{source_label}]: {fb.comment[:300]}")
 
-            # MC: Feedback-Texte liegen in mc_result → kompakte Zusammenfassung
-            # für das LLM (wird NICHT in der Feedback-UI angezeigt)
+            # MC: feedback texts live in mc_result → compact summary
+            # for the LLM (NOT shown in the feedback UI)
             if task.task_type.value == "mc" and latest_sub.mc_result:
                 try:
                     mc_lines = mc_report_summary(json.loads(latest_sub.mc_result))
@@ -2962,20 +2962,20 @@ async def generate_course_report(
                 except (json.JSONDecodeError, TypeError):
                     pass
 
-            # Hinweis-Anfragen für diese Aufgabe
+            # Hint requests for this task
             hints = session.exec(
                 select(HintExchange)
                 .where(HintExchange.task_id == task.id)
                 .where(HintExchange.student_id == student.id)
             ).all()
             if hints:
-                students_lines.append(f"  Hinweise angefragt: {len(hints)} mal")
+                students_lines.append(f"  Hints requested: {len(hints)} times")
                 for h in hints[:3]:
-                    students_lines.append(f"    Frage: {h.question[:200]}")
-                    students_lines.append(f"    Antwort: {h.llm_response[:200]}")
+                    students_lines.append(f"    Question: {h.question[:200]}")
+                    students_lines.append(f"    Answer: {h.llm_response[:200]}")
 
         if not has_submissions:
-            students_lines.append("  **Keine Einreichungen**")
+            students_lines.append("  **No submissions**")
 
         students_lines.append("")
 

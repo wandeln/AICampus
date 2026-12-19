@@ -736,7 +736,7 @@ async def test_llm(
         timeout=60,
     )
 
-    test_prompt = "Beantworte nur mit: OK"
+    test_prompt = "Reply only with: OK"
     test_error = None
     start = monotonic()
     try:
