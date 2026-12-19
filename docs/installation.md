@@ -1,239 +1,231 @@
-# AICampus — Installation (ausführlich)
+# AICampus — Installation
 
-Alle Installations- und Betriebsarten im Detail: Docker (eine Maschine),
-Produktiv-Betrieb mit nginx + HTTPS, Compute-Agent (lokal/remote,
-Multi-Server), SSH-Tunnel, GPU, Backups.
+All setups in detail: Docker (single machine), production with nginx + HTTPS,
+compute agents (local/remote, multi-server), SSH tunnels, GPU, backups.
 
-> **Schnellstart** (Docker, eine Maschine) steht in der [README](../README.md).
-> Diese Doku deckt den Produktiv-Betrieb und die restlichen Fälle ab.
+> The **quick start** (Docker, single machine) is in the
+> [main README](../README.md). This document covers production and
+> everything else.
 
-## Überblick: Betriebsarten
+## Overview: deployment modes
 
-| Modus | Wo läuft was | Für was |
+| Mode | What runs where | Use case |
 |---|---|---|
-| **A. Docker** | AICampus + Agent in einer `docker compose` auf EINER Maschine | Standard: MVP, kleine Kurse, kleine Aufgaben |
-| **B. Multi-Server** | AICampus + lokaler Agent wie A; weitere Agenten auf Compute-Servern (als Docker-Container), verbunden per SSH-Tunnel | GPU-Trainings, Skalierung |
+| **A. Docker** | AICampus + compute agent in one `docker compose` stack on ONE machine | Default: small courses, small workspace tasks |
+| **B. Multi-server** | Like A, plus further agents on compute servers (as Docker containers), connected via SSH tunnels | GPU training, scaling |
 
-Der Compute-Agent spricht immer dieselbe API (`/health`, `/workspaces`,
-`/assets`, `/tasks/{course}/{task}/init-build`, …). AICampus kennt die
-Compute-Engines über die **Engine-Registry** in der Admin-Konsole
-(Systemeinstellungen → Compute/Workspace) — dort stehen Name, URL, Key und
-der GPU-Zugang (welche der von der Engine gemeldeten GPUs erlaubt sind,
-per Checkbox; Default: alle). Alle Container einer Engine starten
-automatisch mit den erlaubten GPUs. **Routing:** erste gesunde Engine des
-Engine-Pools der Aufgabe (lokal bevorzugt); keine gesunde Engine → klarer
-Fehler, kein stilles Fallback.
+The compute agent always exposes the same API (`/health`, `/workspaces`,
+`/assets`, `/tasks/{course}/{task}/init-build`, …). AICampus knows the
+engines from the **engine registry** in the admin console
+(Compute / Workspace): name, URL, key and GPU access (checkboxes for the GPUs
+reported by the engine; default: all). All containers of an engine start
+with the allowed GPUs. **Routing:** first healthy engine of the task's engine
+pool; no healthy engine → clear error, no silent fallback.
 
-Workspace-Aufgaben sind **immer verfügbar** (kein Feature-Flag) — ohne
-erreichbare Engine degradieren die Views sauber.
+Workspace tasks are **always available** (no feature flag) — without a
+reachable engine the views degrade gracefully (run/submit disabled); all
+other task types keep working.
 
 ---
 
-## 1. Voraussetzungen
+## 1. Requirements
 
-- Linux (Debian/Ubuntu empfohlen) mit **Docker + Docker Compose v2**.
-- Ein **OpenAI-kompatibles LLM-Endpoint** ([Konfiguration](configuration.md#llm)).
-- Für Workspace-Aufgaben: Docker auf dem Host des Agents (bei Modus A ist
-  das derselbe Host); für GPU: `nvidia-container-toolkit` auf dem Host.
-- (Optional) LDAP-Server für Uni-Accounts.
+- Linux (Debian/Ubuntu recommended) with **Docker + Docker Compose v2**.
+- An **OpenAI-compatible LLM endpoint** ([configuration](configuration.md#llm)),
+  ideally with a vision-capable model.
+- For workspace tasks: Docker on the agent's host (in mode A the same host);
+  for GPUs additionally `nvidia-container-toolkit`.
+- Optional: LDAP server or OIDC identity provider for university accounts.
 
-## 2. Docker-Installation (AICampus + Agent, eine Maschine)
+## 2. Docker installation (AICampus + agent, single machine)
 
 ```bash
-# Voraussetzungen: Docker, .env im Repo-Root
 cd AICampus
-export COMPUTE_AGENT_KEY=<identisch mit COMPUTE_AGENT_KEY in der .env>
+cp .env.example .env    # set LLM_*, SECRET_KEY, DEBUG=false, COMPUTE_AGENT_KEY=<random>
+export COMPUTE_AGENT_KEY=<same value as COMPUTE_AGENT_KEY in .env>
 docker compose -f deploy/compose.local.yml up --build -d
 
-docker compose -f deploy/compose.local.yml logs -f aicampus        # Web-App
-docker compose -f deploy/compose.local.yml logs -f compute-agent   # Agent
+docker compose -f deploy/compose.local.yml logs -f aicampus        # web app
+docker compose -f deploy/compose.local.yml logs -f compute-agent   # agent
 ```
 
-Wichtige Punkte:
+Notes:
 
-- AICampus: `http://<host>:8000` (Port in `compose.local.yml` änderbar;
-  Default bindet auf `127.0.0.1` — für LAN-Zugriff ohne TLS auf
-  `"8000:8000"` ändern, Produktiv-Betrieb s. Abschnitt 3).
-- Agent: nur im Compose-Netz (`http://compute-agent:8700`) + optional
-  `127.0.0.1:8700` auf dem Host. In der Engine-Registry für den
-  AICampus-Container `http://compute-agent:8700` eintragen (die
-  `.env`-Fallback-URL `http://127.0.0.1:8700` ist **im
-  Container-Modus nicht erreichbar**).
-- `AGENT_KEY` wird per **Shell-Export oder `deploy/.env`** übergeben —
-  Compose-Interpolation liest `env_file` **nicht**.
-- Der Agent verwaltet den **Host-Docker-Daemon** (docker.sock-Mount):
-  Workspace-Container, Volumes und Images leben auf dem Host.
-- `data/` wird als Volume gemountet (`/app/data`) — DB, Uploads,
-  Workspaces, Submissions.
-- **GPU:** `nvidia-container-toolkit` auf dem Host installieren. Der Agent
-  meldet die verfügbaren GPUs per Health (`gpus: [0, 1, …]`); der
-  GPU-Zugang wird je Engine in der Engine-UI gewählt (Checkboxen;
-  Default alle, „keine" = nur CPU).
+- AICampus: `http://<host>:8000`. The port binds to `127.0.0.1` by default —
+  change it to `"8000:8000"` in `compose.local.yml` for LAN access without
+  TLS; for production see section 3.
+- First login: `admin` / `admin` — change the password immediately.
+- Agent: reachable only inside the Compose network
+  (`http://compute-agent:8700`) and optionally on `127.0.0.1:8700` of the host.
+  The compose file sets `COMPUTE_AGENT_URL=http://compute-agent:8700`, so the
+  agent is used automatically as engine "local". As soon as you register
+  global engines in the admin console, register this one there as well with
+  exactly that URL (`http://127.0.0.1:8700` does **not** work from inside the
+  container).
+- `AGENT_KEY` is passed via **shell export or `deploy/.env`** — Compose
+  interpolation does **not** read `env_file`.
+- The agent controls the **host's Docker daemon** (docker.sock mount):
+  workspace containers, volumes and images live on the host. It also mounts
+  `/var/lib/docker/volumes` for the disk quota watchdog and sleep backups.
+- `data/` is mounted as a volume (`/app/data`) — database, uploads,
+  workspaces, submissions.
+- **GPU:** install `nvidia-container-toolkit` on the host. The agent reports
+  the available GPUs via health; GPU access is chosen per engine in the
+  engine UI (checkboxes; default all, "none" = CPU only).
 
-### Entwicklungsmodus (Live-Code + Auto-Reload)
+### Development mode (live code + auto-reload)
 
-`deploy/compose.dev.yml` ist ein Overlay, das das Repo live in den
-AICampus-Container bindet und uvicorn mit `--reload` startet:
+`deploy/compose.dev.yml` is an overlay that bind-mounts the repo into the
+AICampus container and starts uvicorn with `--reload`:
 
 ```bash
 docker compose -f deploy/compose.local.yml -f deploy/compose.dev.yml up -d aicampus
 ```
 
-- Python-Änderungen → App startet automatisch neu (watchfiles);
-  Templates/CSS/JS greifen sofort, ohne Rebuild oder Neustart
-  (`AICAMPUS_DEV=1` lässt das statische `?v=` aus der Mtime kommen).
-- `--build` fällt komplett weg — nur nach `requirements.txt`-Änderungen
-  oder beim allerersten Setup: `… up -d --build aicampus`.
-- `compute-agent` bleibt unberührt (Agent-Änderungen wie üblich mit
-  `--build compute-agent`).
-- Zurück zum Normalbetrieb: `docker compose -f deploy/compose.local.yml up -d aicampus`
-  (der Container wird ohne Overlay neu angelegt).
+- Python changes → the app restarts automatically; templates, CSS, JS and
+  `i18n/*.json` take effect immediately (`AICAMPUS_DEV=1` derives the static
+  `?v=` from the file mtime).
+- No `--build` needed — only after `requirements.txt` changes or on the very
+  first setup: `… up -d --build aicampus`.
+- `compute-agent` is not affected (rebuild it with `--build compute-agent`).
+- Back to normal mode: `docker compose -f deploy/compose.local.yml up -d aicampus`.
 
-### Dev-Start ohne Docker (optional)
-
-Nur für Entwicklung ohne Docker (z. B. macOS/Windows):
+### Development without Docker (optional)
 
 ```bash
 cd AICampus
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env      # LLM-Endpoint, Secrets setzen
+cp .env.example .env      # set the LLM endpoint and secrets
 uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Ohne Compute-Agent degradieren Workspace-Aufgaben sauber (s. README);
-Text- und Multiple-Choice-Aufgaben sind voll funktionsfähig.
+Without a compute agent, workspace tasks degrade gracefully; all other task
+types work.
 
-## 3. Produktiv-Betrieb: nginx + HTTPS (vor dem Container)
+## 3. Production: nginx + HTTPS (in front of the container)
 
-Für den Produktiv-Betrieb steht **nginx auf dem Host** vor dem
-AICampus-Container (`127.0.0.1:8000`). nginx übernimmt dabei:
+In production, **nginx on the host** sits in front of the AICampus container
+(`127.0.0.1:8000`) and handles:
 
-- **TLS-Terminierung** (Let's Encrypt via certbot) + HTTP→HTTPS-Redirect
-- **`/static/` direkt von nginx** — performanter als uvicorn; die App
-  hängt einen Content-Hash (`?v=`) an die Asset-URLs, daher ist
-  1-Jahre-Cache sicher (bei Änderung ändert sich der Hash → Browser
-  holt automatisch die neue Version)
-- **`/media/` + `/avatars/` direkt von nginx** (UUID-Dateinamen) —
-  umgeht den Python/DB-Weg; ohne nginx würden dutzende Bild-Requests
-  pro Medien-Suche den App-Connection-Pool fluten
-- **Preview-Subdomains** (`*.DOMAIN`) für die Workspace-Web-UIs:
-  bewusst ohne `X-Frame-Options` (iframe), `proxy_buffering off` +
-  lange Timeouts (SSE/WebSockets)
+- **TLS termination** (Let's Encrypt via certbot) + HTTP→HTTPS redirect
+- **`/static/` directly from nginx** — the app appends a content hash
+  (`?v=`) to asset URLs, so a one-year cache is safe
+- **`/media/` + `/avatars/` directly from nginx** (unguessable UUID file
+  names) — bypasses Python/DB; without it, dozens of image requests per
+  media search would flood the app's connection pool
+- **Preview subdomains** (`*.DOMAIN`) for workspace web UIs: deliberately
+  without `X-Frame-Options` (iframe), `proxy_buffering off` + long timeouts
+  (SSE/WebSockets)
 
-### 3.1 Site einrichten
+Set `PUBLIC_DOMAIN` in `.env` so that URLs shown in the UI (e.g. the MCP URL)
+use the public domain.
 
-Das Template liegt in [`deploy/nginx.example.conf`](../deploy/nginx.example.conf)
-— dort die Platzhalter `DOMAIN` und `REPO_PATH` ersetzen. `REPO_PATH` ist
-der Pfad zum AICampus-Repo **auf dem Host** (das Verzeichnis mit
-`static/` und `data/`) — nginx serviert `static/` aus dem Repo, nicht aus
-dem Image, daher bei Updates per `git pull` automatisch aktuell.
+### 3.1 Set up the site
+
+The template is [`deploy/nginx.example.conf`](../deploy/nginx.example.conf) —
+replace the placeholders `DOMAIN` and `REPO_PATH`. `REPO_PATH` is the path of
+the AICampus repo **on the host** (the directory containing `static/` and
+`data/`) — nginx serves `static/` from the repo, not from the image, so it is
+up to date after every `git pull`.
 
 ```bash
 sudo cp deploy/nginx.example.conf /etc/nginx/sites-available/aicampus
-sudo nano /etc/nginx/sites-available/aicampus   # DOMAIN + REPO_PATH ersetzen
+sudo nano /etc/nginx/sites-available/aicampus   # replace DOMAIN + REPO_PATH
 sudo ln -s /etc/nginx/sites-available/aicampus /etc/nginx/sites-enabled/
 sudo nginx -t
 ```
 
-### 3.2 Zertifikat ausstellen
+### 3.2 Obtain a certificate
 
-**Ohne Preview-Subdomains** (einfachste Variante, HTTP-01 — certbot
-legt die Challenge automatisch über die nginx-Site ab):
+**Without preview subdomains** (simplest, HTTP-01 — certbot places the
+challenge via the nginx site automatically):
 
 ```bash
 sudo certbot --nginx -d aicampus.uni.example.edu
 ```
 
-**Mit Preview-Subdomains** ist ein **Wildcard-Zertifikat** nötig
-(`*.DOMAIN`) — das geht nur via **DNS-01**, s. Abschnitt 3.3.
+**With preview subdomains** a **wildcard certificate** (`*.DOMAIN`) is
+required — only possible via **DNS-01**, see section 3.3.
 
-Danach — egal welcher Weg:
+Afterwards, either way:
 
 ```bash
-# Zertifikats-Pfad prüfen (certbot zeigt ihn an; weicht er von
-# /etc/letsencrypt/live/DOMAIN/ ab, in der Site anpassen) und:
+# Check the certificate path (certbot prints it; if it differs from
+# /etc/letsencrypt/live/DOMAIN/, adjust the site) and:
 sudo nginx -s reload
 ```
 
-Certbot erneuert Zertifikate automatisch (systemd-Timer
-`certbot.timer`; `systemctl list-timers | grep certbot` prüfen) —
-**außer** sie wurden per `--manual` ausgestellt, s. 3.3.
+Certbot renews certificates automatically (systemd timer `certbot.timer`;
+check with `systemctl list-timers | grep certbot`) — **except** those issued
+with `--manual`, see 3.3.
 
-### 3.3 Preview-Subdomains: Wildcard-DNS + Zertifikat via DNS-01
+### 3.3 Preview subdomains: wildcard DNS + certificate via DNS-01
 
-**Was das ist:** Jede Workspace-Web-UI (Jupyter, Studenten-Web-Apps,
-noVNC) kann auf einer eigenen Subdomain laufen:
-`https://<task>-<port>-<user>-<h6>.<Basis-Domain>/`. Das Label enthält
-einen aus dem `SECRET_KEY` abgeleiteten 6-Zeichen-Tag (`<h6>`) —
-beliebige Subdomains sind dadurch nicht erratbar. Die Auth bleibt der
-access_token-Cookie (er wird per 60-s-Einmal-Ticket auf die Subdomain
-gesetzt). Aktiviert wird die Funktion mit `PREVIEW_BASE_DOMAIN` im
-`.env` (Details: [configuration.md](configuration.md#server--datenbank));
-ohne sie laufen die Previews same-origin über `/preview/…`, und ihr
-braucht **kein** Wildcard-Zertifikat — dieser Abschnitt betrifft nur
-Betrieb mit Preview-Subdomains.
+**What it is:** every workspace web UI (Jupyter, student web apps, noVNC) can
+run on its own subdomain: `https://<task>-<port>-<user>-<h6>.<base domain>/`.
+The label contains a 6-character tag (`<h6>`) derived from `SECRET_KEY`, so
+subdomains cannot be guessed. Authentication still uses the `access_token`
+cookie (set on the subdomain via a 60-second one-time ticket). Enable it with
+`PREVIEW_BASE_DOMAIN` in `.env`
+([configuration.md](configuration.md#server--database)); without it, previews
+run same-origin via `/preview/…` and **no** wildcard certificate is needed.
 
-**Warum Wildcard:** Das Label ist pro Aufgabe/Port/Nutzer dynamisch —
-ein eigenes Zertifikat pro Preview-App ist unmöglich (Dynamik +
-Let's-Encrypt-Rate-Limits). Ein einzelnes `*.DOMAIN`-Zertifikat deckt
-alle ab. Achtung: `*.DOMAIN` deckt die Basis-Domain **selbst nicht** ab
-→ das Zertifikat braucht beide Namen (`-d DOMAIN -d *.DOMAIN`).
+**Why wildcard:** the label is dynamic per task/port/user — one certificate
+per preview app is impossible (dynamics + Let's Encrypt rate limits). A single
+`*.DOMAIN` certificate covers all of them. Note: `*.DOMAIN` does **not** cover
+the base domain itself → the certificate needs both names
+(`-d DOMAIN -d *.DOMAIN`).
 
-**Warum DNS-01:** Let's Encrypt stellt Wildcard-Zertifikate nur über
-die **DNS-01-Challenge** aus — eine HTTP-Challenge kann die Kontrolle
-über *alle* Subdomains nicht beweisen. DNS-01 bedeutet: certbot lässt
-einen TXT-Record `_acme-challenge.DOMAIN` mit vorgegebenem Wert in
-eurer DNS-Zone anlegen (für `DOMAIN` und `*.DOMAIN` ist es derselbe
-Record).
+**Why DNS-01:** Let's Encrypt issues wildcard certificates only via the
+**DNS-01 challenge**: certbot has a TXT record `_acme-challenge.DOMAIN`
+created in your DNS zone (the same record for `DOMAIN` and `*.DOMAIN`).
 
-**Voraussetzung (DNS-Zone):**
+**Prerequisite (DNS zone):**
 
 ```dns
-# Wildcard-Record, damit die Preview-Subdomains auf den Server auflösen:
-*.aicampus.uni.example.edu.   IN   A   <Server-IP>
+# Wildcard record so the preview subdomains resolve to the server:
+*.aicampus.uni.example.edu.   IN   A   <server IP>
 ```
 
-**Variante A (empfohlen): DNS-Plugin — automatische Erneuerung.**
-certbot setzt den TXT-Record selbst über eine DNS-API. Für eigenen
-BIND/PowerDNS (typisch Uni) ist das `dns-rfc2136`-Plugin
-(RFC-2136-Update mit TSIG-Key):
+**Option A (recommended): DNS plugin — automatic renewal.**
+certbot sets the TXT record itself via a DNS API. For your own BIND/PowerDNS
+(typical at universities) use the `dns-rfc2136` plugin (RFC 2136 update with
+a TSIG key):
 
 ```bash
-sudo apt install python3-certbot-dns-rfc2136   # oder: pip install certbot-dns-rfc2136
+sudo apt install python3-certbot-dns-rfc2136   # or: pip install certbot-dns-rfc2136
 ```
 
-**1) TSIG-Key auf dem DNS-Master freischalten** (Admin). Die
-`update-policy` soll nur TXT-Records unter `_acme-challenge.*` ändern
-lassen (Key-Name/-Secret: eigene Wahl, danach an certbot übergeben):
+**1) Allow the TSIG key on the DNS primary** (DNS admin). The `update-policy`
+should only allow TXT records below `_acme-challenge.*`:
 
 ```text
 # named.conf
 key "acme-update" {
     algorithm   hmac-sha256;
-    secret      "<TSIG-Secret>";
+    secret      "<TSIG secret>";
 };
 
-# in der Zone-Definition:
+# inside the zone definition:
     update-policy {
         grant "acme-update" self +subdomain _acme-challenge . TXT;
     };
 ```
 
-**2) Credentials-Datei anlegen** (Key-Name/-Secret vom DNS-Admin;
-**nie im Repo committen**):
+**2) Create the credentials file** (key name/secret from the DNS admin;
+**never commit it**):
 
 ```ini
 # /etc/letsencrypt/dns-rfc2136.ini   (chmod 600)
-plugin = dns-rfc2136
-dns_rfc2136_server = <DNS-Master-IP>    # IP, kein Hostname!
+dns_rfc2136_server = <DNS primary IP>    # IP, not a host name!
 dns_rfc2136_port = 53
-dns_rfc2136_name = <TSIG-Key-Name>
-dns_rfc2136_secret = <TSIG-Secret>
+dns_rfc2136_name = <TSIG key name>
+dns_rfc2136_secret = <TSIG secret>
 dns_rfc2136_algorithm = HMAC-SHA256
 ```
 
-**3) Zertifikat ausstellen** (schreibt die Renewal-Config mit):
+**3) Issue the certificate** (also writes the renewal config):
 
 ```bash
 sudo certbot certonly --authenticator dns-rfc2136 \
@@ -241,168 +233,160 @@ sudo certbot certonly --authenticator dns-rfc2136 \
     -d DOMAIN -d *.DOMAIN
 ```
 
-Vor der Abnahme testen: `certbot renew --dry-run --force-renewal
---cert-name DOMAIN --no-random-sleep-on-renew` (setzt echte
-TXT-Records und räumt sie danach auf; ohne
-`--no-random-sleep-on-renew` schläft `renew` im Nicht-Interaktiven-
-Modus bis zu ~7,5 min ein). ⚠️ Die Property-Namen des
-Credentials-Files variieren zwischen Plugin-Versionen (`tsig_*` vs.
-`name`/`secret`) — im Zweifel Plugin-Quelltext prüfen.
+Test renewal before relying on it: `certbot renew --dry-run --force-renewal
+--cert-name DOMAIN --no-random-sleep-on-renew` (creates real TXT records and
+removes them afterwards; without `--no-random-sleep-on-renew`, `renew`
+sleeps up to ~7.5 min in non-interactive mode). The property names in the
+credentials file differ between plugin versions (`tsig_*` vs.
+`name`/`secret`) — check the plugin source if in doubt.
 
-Damit nginx die erneuerten Zertifikate aktiviert, Renewal-Config
-(`/etc/letsencrypt/renewal/DOMAIN.conf`) um eine Zeile ergänzen:
+To let nginx pick up renewed certificates, add a line to the renewal config
+(`/etc/letsencrypt/renewal/DOMAIN.conf`):
 `deploy_hook = /usr/sbin/nginx -s reload`.
 
-Bei Provider-DNS (Delegierung) gibt es äquivalente Plugins
-(`dns-cloudflare`, `dns-google`, `dns-ovh`, …) — gleiche
-Vorgehensweise. `certbot renew` (Timer) erneuert dann alles ohne
-Zutun.
+For provider DNS there are equivalent plugins (`dns-cloudflare`,
+`dns-google`, `dns-ovh`, …) — same procedure.
 
-**Variante B: manuell — ohne automatische Erneuerung.**
-Ohne DNS-API: certbot fragt interaktiv den TXT-Wert ab, ihr legt den
-Record selbst in der Zone an und bestätigt:
+**Option B: manual — no automatic renewal.**
+Without a DNS API, certbot asks for the TXT value interactively; you create
+the record yourself and confirm:
 
 ```bash
 sudo certbot certonly --manual --preferred-challenges dns \
     -d aicampus.uni.example.edu -d *.aicampus.uni.example.edu
 ```
 
-⚠️ Ein so ausgestelltes Zertifikat wird **nicht automatisch
-erneuert** — alle ~2 Monate muss der Befehl erneut manuell laufen
-(alternativ: auf Variante A umsteigen).
+A certificate issued this way is **not renewed automatically** — repeat the
+command manually every ~2 months (or switch to option A).
 
-## 4. Modus B — Multi-Server (Compute-Server + SSH-Tunnel)
+## 4. Mode B — multi-server (compute servers + SSH tunnel)
 
-### 4.1 Compute-Server vorbereiten (einmalig pro Server)
+### 4.1 Prepare a compute server (once per server)
 
-Für reine Compute-Server ohne AICampus-Installation gibt es
-`deploy/compose.compute-only.yml` — der Agent läuft als Container und
-verwaltet dabei den **Host-Docker-Daemon** (docker.sock-Mount):
+For dedicated compute servers without AICampus there is
+`deploy/compose.compute-only.yml` — the agent runs as a container and
+controls the **host's Docker daemon** (docker.sock mount).
+`deploy/install_compute_host.sh` installs Docker + NVIDIA Container Toolkit on
+Ubuntu 22.04 (adjust the user name in the script first).
 
 ```bash
-# Auf dem Compute-Server (beliebiges Linux):
-# 1) Docker installieren (GPU: + nvidia-container-toolkit)
-# 2) Repo per Git holen (sparse — nur der Agent-Code, kein Backend):
+# On the compute server (any Linux):
+# 1) Install Docker (GPU: + nvidia-container-toolkit)
+# 2) Fetch the repo (sparse — agent code only, no backend):
 git clone --filter=blob:none --no-checkout https://github.com/wandeln/AICampus.git
 cd AICampus && git sparse-checkout set compute_agent deploy && git checkout main
-# 3) Key hinterlegen — exakt derselbe Key, der in der Engine-Registry
-#    des AICampus-Servers für diese Engine eingetragen ist:
-sudo sh -c 'echo "AGENT_KEY=<Key>" > deploy/.env && chmod 600 deploy/.env'
-# 4) Starten:
+# 3) Store the key — exactly the key entered for this engine in the
+#    engine registry of the AICampus server:
+sudo sh -c 'echo "AGENT_KEY=<key>" > deploy/.env && chmod 600 deploy/.env'
+# 4) Start:
 docker compose -f deploy/compose.compute-only.yml up -d --build
-curl -s http://127.0.0.1:8700/health   # ohne Token: 401 = Auth aktiv (gut)
+curl -s http://127.0.0.1:8700/health   # without token: 401 = auth active (good)
 ```
 
-**GPU-Server:** Zusätzlich zum nvidia-container-toolkit auf dem Host
-(`sudo nvidia-ctk runtime configure --runtime=docker`) mit GPU-Overlay
-starten, damit der Agent die GPUs in der Engine-UI meldet (GPU-Checkboxen
-+ Label statt „alle/keine"-Fallback):
+**GPU servers:** in addition to the nvidia-container-toolkit on the host
+(`sudo nvidia-ctk runtime configure --runtime=docker`), start with the GPU
+overlay so the agent reports its GPUs to the engine UI:
 
 ```bash
 docker compose -f deploy/compose.compute-only.yml \
                -f deploy/compose.compute-only.gpu.yml up -d --build
 ```
 
-Ohne `AGENT_KEY` verweigert der Agent-Container den Start (bewusste
-Schutzsperre). GPU-/Queue-Parameter (`GPU_ENABLED`, `GPU_MAX_JOBS`, …)
-können in `deploy/.env` gesetzt oder direkt in der Compose-Datei
-angepasst werden.
+Without `AGENT_KEY` the agent container refuses to start (intentional).
+GPU/queue parameters (`GPU_ENABLED`, `GPU_MAX_JOBS`, …) can be set in
+`deploy/.env` or in the compose file. Set `AICAMPUS_URL` to enable sleep
+backups (idle workspace volumes are moved to the AICampus server and
+restored when the student returns).
 
-**Update nach Code-Änderungen:** `bash deploy/compute-agent-update.sh`
-— das Skript holt neue Commits und baut das Agent-Image nur neu, wenn
-sich `compute_agent/` tatsächlich geändert hat (Backend-Updates bleiben
-wirkungslos). Der Agent meldet seine Version (Content-Hash des
-Agent-Quellcodes) über `/health`; die Engine-UI (Admin-Konsole,
-Kurs-Settings, Task-Editor) zeigt pro Engine einen grünen
-Versions-Badge, solange der Agent aktuell ist, sonst eine gelbe
-„veraltet“-Warnung.
+**Updates:** `bash deploy/compute-agent-update.sh` pulls new commits and
+rebuilds the agent image only if `compute_agent/` actually changed. The agent
+reports its version (content hash of its source) via `/health`; the engine UI
+(admin console, course settings, task editor) shows a green version badge
+while the agent is current, otherwise an "outdated" warning.
 
-Der Agent bindet auf `127.0.0.1:8700` — das ist das Ziel des
-SSH-Tunnels in 4.2.
+The agent binds to `127.0.0.1:8700` — the target of the SSH tunnel in 4.2.
 
-### 4.2 SSH-Tunnel auf dem AICampus-Server
+### 4.2 SSH tunnel on the AICampus server
 
 ```bash
-# Key + Publikey auf dem Compute-Server (User aicampus)
+# Key + public key on the compute server (user aicampus)
 sudo ssh-keygen -t ed25519 -f /etc/aicampus/compute_ssh_key -N ""
 sudo ssh-copy-id -i /etc/aicampus/compute_ssh_key.pub aicampus@compute-server-1
 
-# Unit: COMPUTE_HOST ersetzen, ggf. lokalen Port (8701) bei mehreren Servern
+# Unit: replace COMPUTE_HOST, change the local port (8701) for further servers
 sudo cp deploy/aicampus-compute-tunnel.service /etc/systemd/system/
-sudo nano /etc/systemd/system/aicampus-compute-tunnel.service   # COMPUTE_HOST → Hostname
+sudo nano /etc/systemd/system/aicampus-compute-tunnel.service   # COMPUTE_HOST → host name
 sudo systemctl daemon-reload && sudo systemctl enable --now aicampus-compute-tunnel
 
-# Test: Agent hinter dem Tunnel
+# Test: agent behind the tunnel
 curl -s http://127.0.0.1:8701/health
 ```
 
-Mehrere Compute-Server: eine Tunnel-Unit pro Server (lokale Ports 8701,
+Several compute servers: one tunnel unit per server (local ports 8701,
 8702, …).
 
-**Wichtig bei Docker-Deployment** (AICampus läuft in einem Container,
-z. B. WSL): Der Container erreicht den Tunnel nicht über `127.0.0.1` —
-den Tunnel stattdessen an `0.0.0.0:8701` binden (Unit anpassen) und bei
-aktivem UFW die Docker-Subnetze freigeben (wie für den LLM-Tunnel 8001
-in Abschnitt 5):
+**Important with Docker** (AICampus runs in a container): the container
+cannot reach the tunnel via `127.0.0.1` — bind the tunnel to `0.0.0.0:8701`
+instead (adjust the unit) and, with UFW active, allow the Docker subnets (as
+for the LLM tunnel in section 5):
 
 ```bash
 sudo ufw allow from 172.17.0.0/16 to any port 8701 proto tcp
 sudo ufw allow from 172.18.0.0/16 to any port 8701 proto tcp
 ```
 
-Die Registry-URL für diese Engine lautet dann
-`http://host.docker.internal:8701` (zusätzlich `extra_hosts:
-host.docker.internal:host-gateway` in der Compose-Datei, steht bereits
-in `deploy/compose.local.yml`).
+The registry URL for this engine is then `http://host.docker.internal:8701`
+(`extra_hosts: host.docker.internal:host-gateway` is already set in
+`deploy/compose.local.yml`).
 
-### 4.3 Registry in der Admin-Konsole
+### 4.3 Registry in the admin console
 
-Admin → Systemeinstellungen → **Compute/Workspace**:
+Admin console → **Compute / Workspace**:
 
 ```
-Name: local       URL: http://127.0.0.1:8700   [🧪 Test]
-Name: compute-1   URL: http://127.0.0.1:8701   Key: …     [🧪 Test]
-Name: compute-2   URL: http://127.0.0.1:8702   Key: …     [🧪 Test]
+Name: local       URL: http://compute-agent:8700
+Name: compute-1   URL: http://host.docker.internal:8701   Key: …
+Name: compute-2   URL: http://host.docker.internal:8702   Key: …
 ```
 
-Je Engine wird der GPU-Zugang in der Engine-UI gewählt (Checkboxen für die
-von der Engine gemeldeten GPUs; Default alle, „keine" = nur CPU).
-Speichern ist automatisch (Auto-Save). Der Statusbereich zeigt die Health
-aller Engines (30-s-Cache).
+Each engine has a test button and GPU checkboxes (GPUs reported by the
+engine; default all, "none" = CPU only). Changes are saved immediately. The
+status area shows the health of all engines (30-second cache). Image specs
+(the Docker images of workspace tasks) are installed on the engines from
+the same page. Courses can add their own engines in the course settings.
 
-### 4.4 Betriebsprüfung
+### 4.4 Operational checks
 
-- **Tunnel down?** Agent im Status rot; Workspace-Aufgaben bleiben sichtbar,
-  „Ausführen/Abgeben" ausgegraut („⚠️ Compute-Server nicht erreichbar").
-  Der Tunnel stellt sich selbst wieder her (`Restart=always` +
-  `ServerAliveInterval`), AICampus braucht nicht neu gestartet zu werden.
-- **Agent neugestartet?** Lauffähige Workspaces (Volumes) bleiben erhalten;
-  laufende Jobs sind nach dem Neustart „killed" (UI zeigt das an).
-- **Image-Spec geändert?** Neuer Content-Hash → neues Tag → beim nächsten
-  Installieren werden nur die geänderten Schichten neu gebaut.
+- **Tunnel down?** Engine shows red; workspace tasks stay visible, run/submit
+  are disabled ("compute server not reachable"). The tunnel recovers by
+  itself (`Restart=always` + `ServerAliveInterval`); AICampus does not need a
+  restart.
+- **Agent restarted?** Workspaces (volumes) are kept; jobs that were running
+  are marked "killed" in the UI.
+- **Image spec changed?** New content hash → new tag → only changed layers
+  are rebuilt on the next install.
 
-## 5. LLM hinter SSH erreichen (LLM-Tunnel-Service)
+## 5. Reaching the LLM via SSH (LLM tunnel service)
 
-Wenn der LLM-Server in einem anderen Netz liegt oder per Firewall nicht
-direkt erreichbar ist (z. B. vLLM auf einem Uni-GPU-Server, nur SSH
-offen), kann man einen SSH-Local-Port-Forward als **systemd-Service**
-einrichten — reboot-fest mit Auto-Restart:
+If the LLM server is in another network or behind a firewall (e.g. vLLM on a
+university GPU server with only SSH open), set up an SSH local port forward
+as a **systemd service** — survives reboots, restarts automatically:
 
 ```bash
-# 1) SSH-Key erzeugen (falls noch nicht vorhanden) und Public-Key auf den LLM-Server kopieren
+# 1) Create an SSH key (if needed) and copy the public key to the LLM server
 ssh-keygen -t ed25519 -C "aicampus-llm-tunnel"
-ssh-copy-id user@llm-server   # alternativ: Public-Key manuell nach ~/.ssh/authorized_keys
+ssh-copy-id user@llm-server
 
-# 2) systemd-Service anlegen (er setzt Key-Auth voraus, kein Passwort-Prompt)
+# 2) Create the systemd service (key auth, no password prompt)
 sudo tee /etc/systemd/system/aicampus-llm-tunnel.service > /dev/null << 'EOF'
 [Unit]
-Description=AICampus LLM SSH-Tunnel
+Description=AICampus LLM SSH tunnel
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=wandel
+User=<local user>
 ExecStart=/usr/bin/ssh -N -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -L 0.0.0.0:8001:localhost:8001 user@llm-server
 Restart=always
 RestartSec=5
@@ -411,155 +395,141 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
 
-# 3) Aktivieren
+# 3) Enable
 sudo systemctl daemon-reload
 sudo systemctl enable --now aicampus-llm-tunnel
 
-# 4) Prüfen: Port muss lauschen
+# 4) Check: the port must be listening
 ss -tln | grep 8001
 ```
 
-Dann im `.env` einfach den lokalen Tunnel-Port als Endpoint angeben:
+Then use the local tunnel port as the endpoint in `.env`:
 
 ```bash
 LLM_API_URL=http://localhost:8001/v1
 ```
 
-**Wichtig bei Docker-Deployment** (AICampus läuft in einem Container):
+**Important with Docker** (AICampus runs in a container):
 
-1. Der Container erreicht den Host nicht über `localhost`, sondern über
-   die Docker-Host-IP. Am einfachsten per `extra_hosts` in der
-   Compose-Datei (steht bereits in `deploy/compose.local.yml`):
-   ```yaml
-   services:
-     aicampus:
-       extra_hosts: ["host.docker.internal:host-gateway"]
-   ```
-   und `LLM_API_URL=http://host.docker.internal:8001/v1` im `.env`.
-   **Wichtig:** Der Tunnel muss an die **Bridge-IP** binden
-   (`-L 172.18.0.1:8001:localhost:8001`), damit er aus dem Compose-Netz
-   erreichbar ist (Standard-Netz `172.18.0.0/16`, in
-   `docker network inspect` prüfen).
-2. Falls auf dem Host **UFW** aktiv ist: Docker-Container-Traffic auf
-   nicht-published Ports wird per Default gedroppt. Freigabe für die
-   Docker-Subnetze:
+1. The container reaches the host not via `localhost` but via
+   `host.docker.internal` (`extra_hosts: host-gateway`, already set in
+   `deploy/compose.local.yml`) → `LLM_API_URL=http://host.docker.internal:8001/v1`.
+   The tunnel must listen on the **bridge IP** of the Compose network (e.g.
+   `-L 172.18.0.1:8001:localhost:8001`, check with `docker network inspect`)
+   or on `0.0.0.0`.
+2. If **UFW** is active on the host, traffic from containers to unpublished
+   ports is dropped by default. Allow the Docker subnets:
    ```bash
    sudo ufw allow from 172.17.0.0/16 to any port 8001 proto tcp
    sudo ufw allow from 172.18.0.0/16 to any port 8001 proto tcp
    ```
 
-**Fehlersuche:** `journalctl -u aicampus-llm-tunnel -n 50` — ein
-`Permission denied (publickey)`-Fehler deutet auf ein Key-Problem (z. B.
-überschriebene `authorized_keys` auf dem LLM-Server), sonst liegt es am
-SSH-Server/Netz. In der AICampus-Admin-Konsole lässt sich die Verbindung
-jederzeit per „LLM testen" prüfen.
+**Troubleshooting:** `journalctl -u aicampus-llm-tunnel -n 50` —
+`Permission denied (publickey)` points to a key problem, otherwise to the SSH
+server/network. The connection can be tested at any time in the admin
+console (LLM configuration → test).
 
-## 6. Backups & Datenorte
+## 6. Backups & data locations
 
-| Daten | Ort |
+| Data | Location |
 |---|---|
-| DB + Uploads + Task-Dateien + Snapshots | `<repo>/data/` (Volume) |
-| Assets (Daten, Tests, Task-Skripte) | immer `<repo>/data/compute-assets/` (lokal und remote compute-only — Bind-Mount, da der Docker-Daemon Host-Pfade braucht) |
-| Task-Images (init.sh-Builds) | Docker-Images auf dem Host des jeweiligen Agents |
-| Student-Volumes | Docker-Volumes `aicampus-ws-*` auf dem Host des jeweiligen Agents |
+| Database, uploads, media, task files, submissions, sleep backups | `<repo>/data/` (volume) |
+| Workspace assets (data, tests, task scripts) | `<repo>/data/compute-assets/` on each agent host (bind mount — the Docker daemon needs host paths) |
+| Task images (`.init.sh` builds) | Docker images on the host of each agent |
+| Student volumes | Docker volumes `aicampus-ws-*` on the host of each agent |
 
-### 6.1 Automatische Backups (restic)
+### 6.1 Automatic backups (restic)
 
-Täglich um 03:00 (cron) sichert `deploy/aicampus-backup.sh` das Verzeichnis
-`data/` sowie `.env` als verschlüsselte Snapshots in ein lokales
-[restic](https://restic.net/)-Repository (AES-256, auch Dateinamen
-verschlüsselt). Die Live-DB wird dabei **online-konsistent** nach
-`data/.backup_staging/aicampus-consistent.db` kopiert — die App läuft
-weiter, die DB-Dateien selbst bleiben aus dem Snapshot draußen.
+Daily via cron, `deploy/aicampus-backup.sh` backs up `data/` and `.env` as
+encrypted snapshots into a [restic](https://restic.net/) repository. The live
+database is first copied **online-consistently** to
+`data/.backup_staging/aicampus-consistent.db` — the app keeps running; the
+live DB files themselves are excluded from the snapshot. After a successful
+run the script writes a success marker; the admin console warns if backups
+are missing or stale, and the automatic trash purge only runs after a
+successful backup.
 
-**Retention:** 14 daily + 4 weekly ≈ 35 Tage.
+**Retention:** 14 daily + 4 weekly ≈ 35 days.
 
-#### Einrichtung (einmalig)
+> The script contains hard-coded paths (restic binary, lock file, `PATH`) of
+> the reference installation — adjust them before use.
+
+#### Setup (once)
 
 ```bash
-# 1. restic installieren (static Binary von den GitHub-Releases → ~/bin)
+# 1. Install restic (static binary from the GitHub releases or package manager)
 
-# 2. Repository anlegen
-mkdir -p /home/wandel/backups/aicampus/repo
-export RESTIC_REPOSITORY=/home/wandel/backups/aicampus/repo
+# 2. Create the repository
+mkdir -p ~/backups/aicampus/repo
+export RESTIC_REPOSITORY=~/backups/aicampus/repo
 export RESTIC_PASSWORD=$(openssl rand -hex 24)
 restic init
 ```
 
-3. Beide Werte in `.env` tragen (Werte von `RESTIC_REPOSITORY` /
-   `RESTIC_PASSWORD`):
+3. Put both values into `.env`:
 
 ```ini
-BACKUP_REPO=/home/wandel/backups/aicampus/repo
-BACKUP_PASSWORD=<hex-Password>
+BACKUP_REPO=/home/<user>/backups/aicampus/repo
+BACKUP_PASSWORD=<hex password>
 ```
 
-4. Cron-Eintrag anlegen (`crontab -e`):
+4. Add a cron entry (`crontab -e`):
 
 ```cron
-0 3 * * * /home/wandel/Projects/AICampus/deploy/aicampus-backup.sh >> /home/wandel/backups/aicampus/backup.log 2>&1
+0 3 * * * /path/to/AICampus/deploy/aicampus-backup.sh >> /home/<user>/backups/aicampus/backup.log 2>&1
 ```
 
-> **Achtung:** Wer das Repository-Password verliert, verliert das Backup.
-> Es liegt in `.env` (600) — das Backup deckt `.env` selbst wieder ab,
-> aber für den allerersten Snapshot ist die Reihenfolge wichtig.
+> **Caution:** whoever loses the repository password loses the backup. Keep a
+> copy outside the server (`.env` itself is inside the backup).
 
-#### Betrieb
+#### Operation
 
-| Aufgabe | Befehl |
+| Task | Command |
 |---|---|
-| Log prüfen | `tail -50 /home/wandel/backups/aicampus/backup.log` |
-| Snapshots listen | `restic snapshots` (mit `RESTIC_REPOSITORY`/`RESTIC_PASSWORD` aus `.env`) |
-| Integrität prüfen | `restic check --read-data-subset=5%` |
-| Restore-Drill | `scripts/verify_backup.sh` (stellt letzten Snapshot in ein Temp-Verzeichnis wieder her, prüft `PRAGMA integrity_check` — überschreibt nichts) |
-
-Der Dedup-Overhead ist klein: Der zweite Lauf schreibt deutlich weniger
-als die Repository-Größe des ersten.
+| Check the log | `tail -50 ~/backups/aicampus/backup.log` |
+| List snapshots | `restic snapshots` (with `RESTIC_REPOSITORY`/`RESTIC_PASSWORD` from `.env`) |
+| Check integrity | `restic check --read-data-subset=5%` |
+| Restore drill | `scripts/verify_backup.sh` (restores the latest snapshot into a temp directory, runs `PRAGMA integrity_check` — overwrites nothing) |
 
 #### Restore
 
 ```bash
-export RESTIC_REPOSITORY=<BACKUP_REPO aus .env>
-export RESTIC_PASSWORD=<BACKUP_PASSWORD aus .env>
-restic snapshots                      # passenden Snapshot wählen
+export RESTIC_REPOSITORY=<BACKUP_REPO from .env>
+export RESTIC_PASSWORD=<BACKUP_PASSWORD from .env>
+restic snapshots                      # choose a snapshot
 restic restore <snapshot-id> --target /tmp/aicampus-restore
 ```
 
-Im Target landen `data/` und `.env`. Danach: App stoppen, `data/`
-ersetzen bzw. mergeen, `data/.backup_staging/aicampus-consistent.db` als
-`data/aicampus.db` setzen (WAL/SHM löschen), `.env` prüfen, App starten.
+The target contains `data/` and `.env`. Then: stop the app, replace or merge
+`data/`, put `data/.backup_staging/aicampus-consistent.db` in place as
+`data/aicampus.db` (delete WAL/SHM files), check `.env`, start the app.
 
-**DSGVO:** Nach einem Löschverlangen (Art. 17) dürfen **keine** älteren
-Snapshots wiederhergestellt oder daraus einzelne Datensätze extrahiert
-werden, die die gelöschte Person betreffen. Kurze Retention (~35 Tage)
-plus diese Regel machen das Backup datenschutzrechtlich tragbar (vgl.
-DSK-Leitlinie zu Löschverlangen bei Backups).
+**GDPR:** after an erasure request (Art. 17), older snapshots must **not** be
+restored, nor individual records concerning the deleted person extracted from
+them. The short retention (~35 days) plus this rule keeps the backup
+compliant.
 
-#### Compute-Agenten
+#### Compute agents
 
-Docker-Volumes (`aicampus-ws-*`) und Task-Images der laufenden
-Workspaces auf den Compute-Hosts werden von diesem Backup **nicht**
-gedeckt — zusätzlich sichern, falls Workspace-Fortschritt erhalten
-bleiben soll.
+Docker volumes (`aicampus-ws-*`) and task images on the compute hosts are
+**not** covered by this backup. With sleep backups enabled (`AICAMPUS_URL`),
+idle workspaces are moved to `data/workspace_backups/` and are covered;
+submitted solutions are always stored in `data/submissions/`.
 
-**Offen:** Zweite Speicherlage (3-2-1, z. B. Remote-Host via
-`restic backup sftp:...` bzw. `restic copy-repo`) — noch nicht
-konfiguriert.
+## 7. Security (summary)
 
-## 7. Sicherheit (Kurzfassung)
-
-- Agent bindet nur auf `127.0.0.1` bzw. nur im Compose-Netz (Docker).
-  Einziger externer Zugangsweg: SSH-Tunnel mit Key-Auth.
-- Jede AICampus→Agent-Request trägt ein HMAC-Op-Token (60 s, scopet auf
-  Workspace/Task). Key leer = offen (NUR Entwicklung!).
-- Workspace-Container: read-only Root-FS, `--network=none` (Default;
-  `internet: true` in der Spec = opt-in Bridge), CPU/RAM/PID-Limits,
-  einziger schreibbarer Ort `/workspace`.
-- Private Dateien (`.solution/`, `.tests/`) liegen nur auf der
-  AICampus-Disk und werden ausschließlich beim Grading in einen frischen
-  Container injiziert — nie ins Student-Volume.
-- Medien/Avatare werden in Produktion direkt von nginx gesendet
-  (Abschnitt 3) — die „Verstecktheit" kommt über die unguessable
-  UUID-Dateinamen.
-- **In Produktion:** `SECRET_KEY` setzen (JWT), Admin-Passwort ändern,
-  `DEBUG=false`, nginx mit TLS davor (Abschnitt 3).
+- The agent binds only to `127.0.0.1` or the Compose network. The only
+  external access path is an SSH tunnel with key auth.
+- Every AICampus → agent request carries an HMAC operation token (60 s,
+  scoped to workspace/task). Empty key = open (development only!).
+- Workspace containers: read-only root FS, `/tmp` as tmpfs,
+  `--network=none` by default (internet is opt-in per task), CPU/RAM/PID
+  limits, disk quota watchdog, only `/workspace` writable.
+- Private files (`.solution/`, private tests) live only on the AICampus disk
+  and are injected into a fresh container only for grading — never into the
+  student volume.
+- Media/avatars are served directly by nginx in production (section 3);
+  privacy comes from the unguessable UUID file names.
+- **In production:** set `SECRET_KEY`, change the admin password,
+  `DEBUG=false` (also hides the API docs), nginx with TLS in front
+  (section 3), configure backups (section 6).

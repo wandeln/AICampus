@@ -1,68 +1,87 @@
-# AICampus — Konfiguration
+# AICampus — Configuration
 
-Alle Konfigurationsoptionen und ihre Auflösung.
+All configuration options and how they are resolved.
 
-## Priorität (höchste → tiefste)
+## Precedence (highest → lowest)
 
-1. **Kurs-Settings** (Kurs → Einstellungen, Prof+)
-2. **Globale Settings** (Admin-Konsole → Systemeinstellungen)
-3. **`.env` / Umgebungsvariablen** (diese Doku)
-4. **Defaults** (`config.py`, hardcoded Fallback)
+1. **Course settings** (per course)
+2. **Global settings** (admin console)
+3. **`.env` / environment variables** (this document; read by `config.py`)
+4. **Defaults** (hard-coded in `config.py`)
 
-Geregelt wird damit: LLM (Endpoint, Modell, Prompt-Overrides), LDAP und
-Compute-Engines. Alles Weitere (Server, Import) kommt nur aus
-`.env` / Defaults.
+Layers 1–2 apply to the LLM endpoints, LDAP, OIDC and the compute engines
+(`services/settings_resolver.py`). Everything else comes from `.env` /
+defaults only. Course-level overrides that are exposed in the UI (course →
+settings) are the compute engines and workspace switches; course-level LLM
+and LDAP overrides exist in the data model but are only reachable through
+the admin API.
 
-> `.env.example` im Repo-Root ist die Vorlage; in Docker-Hybrid-Modus liegt
-> die `.env` im **Repo-Root** (wird via `env_file` geladen).
+> `.env.example` in the repo root is the template. With Docker, the `.env` in
+> the **repo root** is loaded via `env_file`.
 
-## Server & Datenbank
+## Server & database
 
-| Variable | Standard | Beschreibung |
+| Variable | Default | Description |
 |---|---|---|
-| `HOST` | `0.0.0.0` | Bind-Adresse (uvicorn) |
+| `HOST` | `0.0.0.0` | Bind address (uvicorn) |
 | `PORT` | `8000` | Port |
-| `DEBUG` | `true` | Debug-Modus — **in Produktion `false`** |
-| `DATABASE_URL` | `sqlite:///<repo>/data/aicampus.db` | SQLAlchemy-URL (SQLite oder PostgreSQL) — absoluter Pfad, im Docker-Hybrid per Compose auf `sqlite:////app/data/aicampus.db` gesetzt |
-| `PREVIEW_AGENT_PORT` | `8701` | Port des Agent-Preview-Servers (nur Agent-Netz, kein Host-Publish) — Ziel des Backend-Preview-Proxy |
-| `PREVIEW_BASE_DOMAIN` | *(leer = aus)* | Basis-Domain für **Preview-Subdomains** der Workspace-Web-UIs: jede App bekommt `https://<task>-<port>-<user>-<h6>.<domain>/`. Voraussetzungen: Wildcard-DNS + TLS (Wildcard-Zertifikat) + Nginx-Server-Block OHNE `X-Frame-Options`. Leer = Preview läuft im same-origin Proxy (Standard) |
+| `DEBUG` | `true` | Debug mode; also enables `/docs`, `/redoc`, `/openapi.json` — **set `false` in production** |
+| `DATABASE_URL` | `sqlite:///<repo>/data/aicampus.db` | SQLAlchemy URL. SQLite (WAL mode) is the supported database; in Docker the compose file sets `sqlite:////app/data/aicampus.db` |
+| `PUBLIC_DOMAIN` | *(empty)* | Public domain used for URLs shown in the UI (e.g. the MCP URL in the user settings). Empty = derived from the request |
+| `PREVIEW_AGENT_PORT` | `8701` | Port of the agent's preview server (agent network only) — target of the backend preview proxy |
+| `PREVIEW_BASE_DOMAIN` | *(empty = off)* | Base domain for **preview subdomains** of workspace web UIs: each app gets `https://<task>-<port>-<user>-<h6>.<domain>/`. Requires wildcard DNS + wildcard TLS certificate + an nginx server block without `X-Frame-Options` ([installation.md §3.3](installation.md#33-preview-subdomains-wildcard-dns--certificate-via-dns-01)). Empty = previews run through the same-origin proxy `/preview/…` |
+| `CAMPUS_TIMEZONE` | `Europe/Berlin` | Time zone for deadlines without an explicit zone (MCP, legacy data); the web UI sends the browser's zone |
 
 ## Auth / JWT
 
-| Variable | Standard | Beschreibung |
+| Variable | Default | Description |
 |---|---|---|
-| `SECRET_KEY` | `dev-secret-change-me-in-production` | **JWT-Signatur-Secret — in Produktion zwingend setzen** |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `480` | Token-Laufzeit (8 h) |
+| `SECRET_KEY` | `dev-secret-change-me-in-production` | **JWT signing secret — must be set in production** (the admin console warns otherwise). Also used to derive the preview subdomain tag |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `480` | Session lifetime (8 h) |
+
+Local passwords are stored as salted SHA-256 hashes; the session token is an
+httpOnly cookie.
 
 ## LLM
 
-OpenAI-kompatibler API-Endpoint. Vertrauliche Daten (Korrektur/Grading)
-gehen an das **Private**-Endpoint; für nicht-sensitive Aufgaben
-(Aufgabengenerierung, Musterlösungen) kann ein zweites **Public**-Endpoint
-konfiguriert werden — leer lassen = Private Endpoint wird für alles genutzt.
+AICampus talks to OpenAI-compatible endpoints. There are up to three:
 
-| Variable | Standard | Beschreibung |
+- **Private endpoint** — used for everything involving personal data
+  (grading, hints, questions) and as fallback for the others.
+- **Public endpoint** (optional) — for non-sensitive generation (tasks,
+  sample solutions). Empty = private endpoint.
+- **Image endpoint** (optional) — image generation/editing in the media
+  library (e.g. Qwen-Image via vLLM-Omni).
+
+| Variable | Default | Description |
 |---|---|---|
-| `LLM_API_URL` | `http://localhost:8001/v1` | Private Endpoint (OpenAI-kompatibel) |
-| `LLM_API_KEY` | `sk-default` | API-Key (privat) |
-| `LLM_MODEL` | `Qwen3-32B` | Modellname (privat) |
-| `LLM_TEMPERATURE` | `0.1` | Sampling-Temperatur |
-| `LLM_TIMEOUT` | `120` | Request-Timeout (Sekunden) |
-| `LLM_API_URL_PUBLIC` | *(leer)* | Public Endpoint — leer = Private Endpoint |
-| `LLM_API_KEY_PUBLIC` | *(leer)* | API-Key (public) |
-| `LLM_MODEL_PUBLIC` | *(leer)* | Modellname (public) |
+| `LLM_API_URL` | `http://localhost:8001/v1` | Private endpoint |
+| `LLM_API_KEY` | `sk-default` | API key (private) |
+| `LLM_MODEL` | `Qwen3-32B` | Model name (private) |
+| `LLM_TEMPERATURE` | `0.1` | Sampling temperature |
+| `LLM_TIMEOUT` | `120` | Request timeout (seconds) |
+| `LLM_API_URL_PUBLIC` / `LLM_API_KEY_PUBLIC` / `LLM_MODEL_PUBLIC` | *(empty)* | Public endpoint — empty = private endpoint |
+| `LLM_IMAGE_API_URL` / `LLM_IMAGE_API_KEY` / `LLM_IMAGE_MODEL` | `http://localhost:8002/v1` / `sk-default` / `qwen-image-turbo` | Image endpoint |
+| `LLM_MAX_CONTINUATIONS` | `4` | Follow-up requests when an answer is cut off (`finish_reason=length`) |
+| `REPORT_TIMEOUT` | `180` | Timeout for large report prompts (s) |
+| `APPLET_TIMEOUT` / `APPLET_MAX_TOKENS` | `600` / `40000` | Applet generation budget |
+| `SLIDES_MAX_TOKENS` | `16384` | Token budget for slide deck generation |
 
-### Beispiele
+Vision features (media descriptions, handwriting → LaTeX, PDF page
+transcription in the import) need a vision-capable model on the private
+endpoint. LLM output language follows the course language automatically.
 
-**Qwen3 auf Uni-Server (vLLM):**
+### Examples
+
+**vLLM on a university GPU server:**
 
 ```bash
-LLM_API_URL=http://llm-server.uni.de:8001/v1
+LLM_API_URL=http://llm-server.uni.example:8001/v1
 LLM_API_KEY=sk-your-key
 LLM_MODEL=Qwen3-32B
 ```
 
-**Ollama (lokal):**
+**Ollama (local):**
 
 ```bash
 LLM_API_URL=http://localhost:11434/v1
@@ -70,89 +89,132 @@ LLM_API_KEY=ollama
 LLM_MODEL=qwen2.5:32b
 ```
 
-**vLLM / TGI:**
+**SSH tunnel to an LLM server reachable only via SSH** (systemd service that
+survives reboots, incl. Docker/UFW notes):
+[installation.md §5](installation.md#5-reaching-the-llm-via-ssh-llm-tunnel-service).
 
-```bash
-LLM_API_URL=http://localhost:8000/v1
-LLM_API_KEY=
-LLM_MODEL=meta-llama/Llama-3.1-70B-Instruct
-```
+### In the UI
 
-**SSH-Tunnel zu einem nur per SSH erreichbaren LLM-Server** (reboot-fester
-systemd-Service, inkl. Docker/UFW-Hinweisen):
-[installation.md §6](installation.md#6-llm-hinter-ssh-erreichen-llm-tunnel-service).
+- **Admin console → LLM configuration:** private / public / image endpoint,
+  model, key, **connection test**, custom grading prompt (default prompts
+  live in `prompts/`).
+- **Admin console → LLM debug log:** recent LLM calls (kept 7 days).
 
-### In der UI
+## Login: LDAP and OIDC (optional)
 
-- **Globale Settings:** Admin-Konsole → Systemeinstellungen (Endpoint,
-  Modell, Key + **Verbindungstest**).
-- **Kurs-Override:** Kurs → Einstellungen — erlaubt z. B. ein anderes
-  Modell pro Kurs.
-- **Custom Grading-Prompt** je Ebene (Default-Prompts liegen in `prompts/`).
-
-## LDAP (optional)
-
-| Variable | Standard | Beschreibung |
+| Variable | Default | Description |
 |---|---|---|
-| `LDAP_ENABLED` | `false` | LDAP-Auth aktivieren |
-| `LDAP_SERVER` | `ldap.uni.de` | Server-URL (`ldap://…` / `ldaps://…`) |
-| `LDAP_BASE_DN` | `ou=people,dc=uni,dc=de` | Such-Basis |
-| `LDAP_BIND_DN` | `cn=admin,dc=uni,dc=de` | Bind-DN (Browse-Zugang) |
-| `LDAP_BIND_PW` | *(leer)* | Bind-Passwort |
-| `LDAP_USER_SEARCH` | `(uid={username})` | User-Suchfilter — bei Active Directory z. B. `(sAMAccountName={username})` |
+| `LDAP_ENABLED` | `false` | Enable LDAP authentication |
+| `LDAP_SERVER` | `ldap.uni.de` | Server URL (`ldap://…` / `ldaps://…`) |
+| `LDAP_BASE_DN` | `ou=people,dc=uni,dc=de` | Search base |
+| `LDAP_BIND_DN` | `cn=admin,dc=uni,dc=de` | Bind DN |
+| `LDAP_BIND_PW` | *(empty)* | Bind password |
+| `LDAP_USER_SEARCH` | `(uid={username})` | User filter — for Active Directory e.g. `(sAMAccountName={username})` |
 
-Die Admin-Konsole bietet eine vollständige LDAP-Konfiguration mit
-Verbindungstest. Bei aktiviertem LDAP werden neue User **automatisch
-angelegt**, wenn die LDAP-Auth erfolgreich ist; die Passwortänderung
-erfolgt dann über LDAP (der Name bleibt in AICampus änderbar).
+LDAP can also be configured (with a connection test) in the admin console.
+With LDAP enabled, users are created automatically on their first successful
+login; passwords are then managed by LDAP.
 
-## Compute / Workspaces
+**OIDC** (e.g. Shibboleth via OpenID Connect, authorization code flow + PKCE)
+is configured **only in the admin console** (discovery URL, client ID/secret,
+scopes, allowed affiliations, button label). Redirect URI:
+`https://<domain>/auth/oidc/callback`. IdP accounts are linked to AICampus
+users only via the IdP subject, never by name.
 
-| Variable | Standard | Beschreibung |
+Self-registration (`/signup`) creates ordinary users. The global role
+**Staff** (may create courses) and **Admin** are assigned in the admin
+console.
+
+## Compute / workspaces
+
+| Variable | Default | Description |
 |---|---|---|
-| `COMPUTE_AGENT_URL` | `http://127.0.0.1:8700` | URL der (Fallback-)Compute-Engine |
-| `COMPUTE_AGENT_KEY` | *(leer)* | HMAC-Key — **muss `AGENT_KEY` des Agents entsprechen**. Leer = Auth deaktiviert (NUR Entwicklung!) |
+| `COMPUTE_AGENT_URL` | `http://127.0.0.1:8700` | URL of the fallback engine "local". It is used only as long as no global engines are registered in the admin console (and shown there if set explicitly, e.g. by the compose file) |
+| `COMPUTE_AGENT_KEY` | *(empty)* | HMAC key — **must equal the agent's `AGENT_KEY`**. Empty = no auth (development only!) |
+| `WORKSPACE_BACKUP_RETENTION_DAYS` | `30` | Sleep backups (idle workspaces moved to the server) are deleted this many days after the last activity |
 
-> **Engine-Registry:** Mehrere Engines (lokal + remote) werden in der
-> Admin-Konsole registriert (Name, URL, Key, GPU-Zugang). Eine explizit
-> deklarierte `.env`-Engine erscheint dort als „local"-Engine. Kurse können
-eigene Engines definieren (Kurs → Einstellungen), die die globalen
-> ergänzen. Details: [installation.md](installation.md#4-modus-b--multi-server-compute-server--ssh-tunnel).
+> **Engine registry:** engines (local + remote) are registered in the admin
+> console (name, URL, key, allowed GPUs). Once one global engine is
+> registered, the `.env` engine no longer applies — register the local
+> agent there too if you still need it. Courses can add their own
+> engines (course → settings). Details:
+> [installation.md §4](installation.md#4-mode-b--multi-server-compute-servers--ssh-tunnel).
 
-## Frontend
+Compute agent variables (set in the compose files or `deploy/.env` on the
+compute server):
 
-| Variable | Standard | Beschreibung |
+| Variable | Default | Description |
 |---|---|---|
-| `CODEMIRROR_THEME` | `dracula` | CodeMirror-Theme (Code-Editor) |
+| `AGENT_KEY` | *(empty)* | HMAC key (required by `compose.compute-only.yml`) |
+| `AGENT_HOST` / `AGENT_PORT` | `127.0.0.1` / `8700` | Bind address / port |
+| `ASSET_ROOT` / `ASSET_ROOT_HOST` | `/opt/aicampus/assets` / — | Asset directory inside the agent container and the same path on the host (compose derives it from `${PWD}` — **run compose from the repo root**) |
+| `GPU_ENABLED` | `auto` | `auto` / `true` / `false` |
+| `GPU_MAX_JOBS` | `8` | Parallel GPU jobs per agent |
+| `IDLE_TIMEOUT` | `1200` | Seconds until an idle workspace container is stopped |
+| `AGENT_INIT_TIMEOUT` | `1800` | Timeout for task image builds (`.init.sh`) |
+| `AICAMPUS_URL` | *(empty)* | URL of the AICampus app; enables sleep backups (idle workspace volumes are moved to the server and restored on return) |
+| `QUOTA_KILL_FACTOR` | `1.5` | Container is stopped when disk usage exceeds factor × quota |
+| `AGENT_AUTOPULL` | `false` | Pull missing public images at startup |
 
-## Excel-Export
+## Web push (optional)
 
-| Variable | Standard | Beschreibung |
+Browser push notifications are enabled only if all three values are set:
+
+| Variable | Description |
+|---|---|
+| `VAPID_PRIVATE_KEY` / `VAPID_PUBLIC_KEY` | ECDSA P-256 key pair (base64url), generated once, e.g. with `npx web-push generate-vapid-keys` |
+| `PUSH_APP_URL` | Canonical site URL (used as VAPID `sub` claim) |
+
+## Languages
+
+- **UI language** per user (user settings; fallback: browser language, then
+  English). **Course language** per course (course settings): content labels
+  (Fig./Abb., box titles, references), exports and LLM output.
+- Dictionaries live in `i18n/<lang>.json` (key = English source text, value =
+  translation). English is the source language; `i18n/en.json` only holds a
+  few overrides.
+- **Adding a language:** create `i18n/<code>.json` with `_name` (native name),
+  `_name_en` (English name, used in LLM prompts) and `_flag`, then translate
+  the keys from `i18n/de.json`. No restart is needed. Check completeness with
+  `python3 scripts/i18n_check.py`.
+
+## Data retention
+
+| Variable | Default | Description |
 |---|---|---|
-| `EXCEL_SHEET_NAME` | `Punktestand` | Blattname des Excel-Exports |
+| `TRASH_AUTO_PURGE` | `dry-run` | Permanently purge the trash: `off` / `dry-run` (log only) / `on`. Only runs if the nightly backup succeeded |
+| `TRASH_RETENTION_DAYS` | `90` | Days in the trash before purging |
+| `BACKUP_REPO` / `BACKUP_PASSWORD` | *(empty)* | restic repository + password for `deploy/aicampus-backup.sh` ([installation.md §6](installation.md#6-backups--data-locations)) |
 
-## Kurs-Material-Import (Zip)
+## Miscellaneous
 
-| Variable | Standard | Beschreibung |
+| Variable | Default | Description |
 |---|---|---|
-| `IMPORT_MAX_ZIP_BYTES` | `500 MB` | Max. Zip-Größe |
-| `IMPORT_MAX_SINGLE_FILE_BYTES` | `100 MB` | Max. Größe einer einzelnen Datei |
-| `IMPORT_MAX_ENTRIES` | `10000` | Max. Einträge im Zip |
-| `IMPORT_MAX_EXTRACTED_BYTES` | `1 GB` | Max. entpacktes Volumen |
-| `IMPORT_MIN_FREE_DISK_FACTOR` | `3.0` | Freier Disk-Platz ≥ Faktor × Zip-Größe |
-| `IMPORT_LLM_CONCURRENCY` | `2` | Parallele LLM-Calls pro Import (**GPU-Schutz**) |
-| `IMPORT_FILE_CONCURRENCY` | `4` | Parallele Dateianalysen |
-| `IMPORT_TIMEOUT_ANALYSIS` / `MEDIA` / `PLAN` / `CONVERT` | `180` / `120` / `300` / `600` s | Feature-Timeouts (lokale Modelle können langsam sein) |
-| `IMPORT_PNG_DPI` / `IMPORT_PNG_MAX_DIM` | `300` / `4096` | PDF-Figur → PNG (DPI, Dimensions-Cap) |
-| `IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1` | `150` | Sicherheits-Cap Quell-Folien (1:1-Modus) |
+| `CODEMIRROR_THEME` | `dracula` | Code editor theme |
+| `EXCEL_SHEET_NAME` | `Punktestand` | Sheet name of the Excel score export |
 
-Die restlichen `IMPORT_*`-Variablen (Chunk-Größen, Planner-Budgets) sind
-Feintuning für den LLM-Wizard — Defaults sind praxistauglich.
+## Course material import (ZIP)
 
-## Docker-Compose-Spezifika
-
-| Variable (Compose-Env) | Wo | Beschreibung |
+| Variable | Default | Description |
 |---|---|---|
-| `COMPUTE_AGENT_KEY` | Shell-Export oder `deploy/.env` | Wird in den Agent als `AGENT_KEY` interpoliert — Compose liest `env_file` **nicht** für `${…}`-Interpolation |
-| `ASSET_ROOT_HOST` | `compose.local.yml` + `compose.compute-only.yml` | Host-Pfad zum Asset-Verzeichnis (wird aus `${PWD}` gebildet — **Compose vom Repo-Root starten**) |
-| `GPU_ENABLED` / `GPU_MAX_JOBS` / `IDLE_TIMEOUT` | `compose.local.yml` | Agent-GPU-/Queue-Parameter (Default `auto` / `8` / `1200 s`) |
+| `IMPORT_MAX_ZIP_BYTES` | 500 MB | Max. ZIP size |
+| `IMPORT_MAX_SINGLE_FILE_BYTES` | 200 MB | Max. size of a single file |
+| `IMPORT_MAX_ENTRIES` | `10000` | Max. entries in the ZIP |
+| `IMPORT_MAX_EXTRACTED_BYTES` | 1 GB | Max. extracted size |
+| `IMPORT_MIN_FREE_DISK_FACTOR` | `3.0` | Free disk space ≥ factor × ZIP size |
+| `IMPORT_LLM_CONCURRENCY` | `2` | Parallel LLM calls per import (**protects the GPU**) |
+| `IMPORT_FILE_CONCURRENCY` | `4` | Parallel file analyses |
+| `IMPORT_PAGE_CONCURRENCY` | `2` | Parallel PDF page transcriptions |
+| `IMPORT_TIMEOUT_ANALYSIS` / `_MEDIA` / `_PLAN` / `_CONVERT` | `180` / `120` / `900` / `600` s | Per-stage timeouts (local models can be slow) |
+| `IMPORT_PNG_DPI` / `IMPORT_PNG_MAX_DIM` | `300` / `4096` | PDF figure → PNG (DPI, max. dimension) |
+| `IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1` | `150` | Safety cap for source slides (1:1 mode) |
+
+The remaining `IMPORT_*` variables (chunk sizes, planner budgets, media
+triage) are fine-tuning for the LLM pipeline — the defaults work well.
+
+## Docker Compose specifics
+
+| Variable | Where | Description |
+|---|---|---|
+| `COMPUTE_AGENT_KEY` | shell export or `deploy/.env` | Interpolated into the agent as `AGENT_KEY` — Compose does **not** use `env_file` for `${…}` interpolation |
+| `AICAMPUS_DEV` | `compose.dev.yml` | `1` = asset version (`?v=`) from file mtime, for live editing |

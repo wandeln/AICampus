@@ -1,27 +1,34 @@
-# deploy/ — Installations- & Betriebsdateien
+# deploy/ — installation and operations files
 
-Alle Installations- und Betriebsarten sind ausführlich in
-[docs/installation.md](../docs/installation.md) dokumentiert; der
-**Schnellstart** (Docker, eine Maschine) steht in der
-[README](../README.md).
+All setups are described in detail in
+[docs/installation.md](../docs/installation.md); the **quick start**
+(Docker, single machine) is in the [main README](../README.md).
 
-| Datei | Zweck |
+| File | Purpose |
 |---|---|
-| `compose.local.yml` | AICampus + Compute-Agent in einer Compose-Stack (eine Maschine) |
-| `compose.dev.yml` | Overlay: Live-Code + Auto-Reload (Entwicklungsmodus) |
-| `compose.compute-only.yml` | Nur Compute-Agent (reine Compute-Server) |
-| `nginx.example.conf` | nginx-Produktivtemplate auf dem Host (TLS, static/media direkt vor dem Container) |
-| `aicampus-compute-tunnel.service` | systemd-Unit: SSH-Tunnel zu einem Remote-Compute-Server |
-| `aicampus-llm-tunnel.service` | systemd-Unit: LLM-Tunnel 8001 → venusberg:8001 (qwen3.6-moe) |
-| `aicampus-llm-tunnel.venusberg-qwen.service` | systemd-Unit: LLM-Tunnel 8002 → venusberg:8000 (Qwen3.8-27B-FP8) |
-| `aicampus-llm-tunnel.vci-gpu1.service` | systemd-Unit: LLM-Tunnel 8003 → vci-gpu1:8003 (qwen4-35B, vorher qwen3.8-27B) |
+| `compose.local.yml` | AICampus + compute agent in one Compose stack (single machine) |
+| `compose.dev.yml` | Overlay: live code + auto-reload (development mode) |
+| `compose.compute-only.yml` | Compute agent only (dedicated compute servers) |
+| `compose.compute-only.gpu.yml` | Overlay for compute servers with NVIDIA GPUs |
+| `compute-agent-update.sh` | Update a compute server: pulls and rebuilds the agent image only if `compute_agent/` changed |
+| `install_compute_host.sh` | One-time setup of a compute server (Ubuntu 22.04: Docker + NVIDIA Container Toolkit) — adjust the user name before use |
+| `nginx.example.conf` | nginx production template for the host (TLS, `/static`, `/media`, `/avatars` served directly, preview subdomains) |
+| `aicampus-backup.sh` | Daily restic backup of `data/` and `.env` (cron) — adjust the hard-coded paths |
+| `aicampus-compute-tunnel.service` | systemd unit template: SSH tunnel to a remote compute server |
+| `aicampus-llm-tunnel.service` | systemd unit: SSH tunnel to an LLM server (see installation.md §5) |
 
-## Temporäre Sicherheitsmaßnahmen (wieder zurückbauen!)
+The remaining `*.service` files (`aicampus-compute-tunnel.<host>.service`,
+`aicampus-llm-tunnel.<host>.service`) are site-specific variants of the two
+tunnel units for the hosts of the reference installation; use them as
+examples.
 
-| Seit | Maßnahme | Hosts | Zurückbauen, wenn … |
+## Temporary security measures (to be removed again!)
+
+| Since | Measure | Hosts | Remove when … |
 |---|---|---|---|
-| 17.12.2026 | **Dirty Wrap (CVE-2026-145930):** Kernel-Modul `tls` gesperrt über `/etc/modprobe.d/dirtywrap.conf` (`install tls /bin/false`) | hochficht (Webserver), venusberg, yongsongpeak | … der **laufende** Kernel laut <https://ubuntu.com/security/CVE-2026-145930> gefixt ist (`uname -r` nach Update + Reboot prüfen). Dann: `sudo rm /etc/modprobe.d/dirtywrap.conf` |
+| 2026-12-17 | **Dirty Wrap (CVE-2026-145930):** kernel module `tls` blocked via `/etc/modprobe.d/dirtywrap.conf` (`install tls /bin/false`) | hochficht (web server), venusberg, yongsongpeak | … the **running** kernel is fixed according to <https://ubuntu.com/security/CVE-2026-145930> (check `uname -r` after update + reboot). Then: `sudo rm /etc/modprobe.d/dirtywrap.conf` |
 
-Solange die Sperre aktiv ist, läuft TLS (nginx, stunnel, vLLM-Container) rein im
-Userspace — keine Funktionseinbuße. Kontrolle: `lsmod | grep -w tls` muss leer sein.
-Neue Compute-Hosts bis zum Kernel-Fix ebenfalls sperren (Studierenden-Code in Containern).
+While the block is active, TLS (nginx, stunnel, vLLM containers) runs purely
+in user space — no loss of functionality. Check: `lsmod | grep -w tls` must be
+empty. Block new compute hosts as well until the kernel fix is available
+(they run student code in containers).

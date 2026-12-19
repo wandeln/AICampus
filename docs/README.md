@@ -1,10 +1,11 @@
-# AICampus — Dokumentation
+# AICampus — Documentation
 
-| Dokument | Für wen | Inhalt |
+| Document | Audience | Contents |
 |---|---|---|
-| [installation.md](installation.md) | Betreuer/Instituts-Admin | Alle Betriebsarten im Detail: Docker, Produktiv-Betrieb (nginx + HTTPS), Compute-Agent (lokal/remote), Multi-Server + SSH-Tunnel, LLM-Tunnel, GPU, Backups, Sicherheit |
-| [configuration.md](configuration.md) | Betreuer/Instituts-Admin | Alle `.env`-Variablen mit Defaults, Settings-Priorität (Kurs → global → env), LLM-Setups, LDAP, Import-Feintuning |
-| [user-guide.md](user-guide.md) | Professoren, Tutoren | Rollen & Berechtigungen, Kurs-Beitritt, Aufgabentypen (Text/Code/Workspace), Kursmaterial (Skript, Slides, Medien, Applets, Quellen), Import-Wizard, Forum, Korrektur & Excel-Export |
-| [architecture.md](architecture.md) | Entwickler | Komponenten (App + Compute-Agent), Projektstruktur, Logs & Health-Endpunkte, typische Symptome |
+| [installation.md](installation.md) | Operators | Docker setup, production with nginx + HTTPS, compute agents (local/remote), SSH tunnels for compute and LLM, GPU, backups, security |
+| [configuration.md](configuration.md) | Operators | All `.env` variables with defaults, settings precedence (course → global → env), LLM setups, LDAP/OIDC, web push, languages |
+| [user-guide.md](user-guide.md) | Lecturers, tutors, admins | Roles, enrollment, task types, lecture notes, slides, media, applets, references, import wizard, communication, grading |
+| [architecture.md](architecture.md) | Developers | Components, project layout, i18n, MCP server, logs, health checks, common problems |
 
-**Schnellstart** (Docker / nativ) steht in der [README](../README.md).
+The **quick start** (Docker) is in the [main README](../README.md); the
+deployment files are listed in [deploy/README.md](../deploy/README.md).
