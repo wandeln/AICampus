@@ -86,6 +86,7 @@ body.aicampus-laser * {
   <span class="present-title tex-title">{{ deck.title }}</span>
   {% if is_tutor %}
   <a id="invite-qr-link" href="#" onclick="aicampusInvite(); return false;" title="Einladungslink (QR) anzeigen (I)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:inline-block;vertical-align:-3px"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1v1h-1z"/></svg> Invite</a>
+  {% if not export_html %}<a id="speaker-link" href="#" onclick="try { aicampusCurrentReveal.getPlugin('notes').open(); } catch (e) {} return false;" title="Speaker-View öffnen (S)">🎤 Speaker</a>{% endif %}
   <a id="edit-deck-link" href="/courses/{{ course.id }}/slides/{{ deck.id }}" title="Slide-Deck bearbeiten (E)">✏️ Edit</a>
   {% endif %}
   {% if not is_guest %}<a id="pdf-link" href="#" data-download-menu data-pdf="/courses/{{ course.id }}/slides/{{ deck.id }}/present?print-pdf" data-html="/courses/{{ course.id }}/slides/{{ deck.id }}/html" title="Herunterladen (PDF / HTML)">{{ download_icon('h-4 w-4 inline-block align-middle') }}</a>{% endif %}

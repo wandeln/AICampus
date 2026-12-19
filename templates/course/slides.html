@@ -95,10 +95,22 @@
           </svg>
         </div>
         {% endif %}
+        {% if is_tutor or is_admin %}
+        {# Split-Button (analog Editor): ▶ = präsentieren, ▾ = Menü mit Speaker-Modus (?speaker=1) #}
+        <span class="inline-flex">
+          <a href="/courses/{{ course.id }}/slides/{{ d.id }}/present" title="Präsentieren"
+             class="text-xs bg-blue-600 text-white rounded-l-lg px-2.5 py-1.5 hover:bg-blue-700 transition font-semibold">▶</a>
+          <button type="button" data-present-menu="/courses/{{ course.id }}/slides/{{ d.id }}/present" title="Weitere Optionen"
+                  class="text-xs bg-blue-600 text-white rounded-r-lg border-l border-blue-400 px-1 py-1.5 hover:bg-blue-700 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+        </span>
+        {% else %}
         <a href="/courses/{{ course.id }}/slides/{{ d.id }}/present"
            class="text-xs bg-blue-600 text-white rounded-lg px-2.5 py-1.5 hover:bg-blue-700 transition font-semibold">
           ▶
         </a>
+        {% endif %}
         {% if is_tutor or is_admin %}
         <a href="/courses/{{ course.id }}/slides/{{ d.id }}"
            class="text-xs border border-gray-300 rounded-lg px-2.5 py-1.5 text-gray-600 hover:bg-gray-50 transition"
@@ -141,6 +153,32 @@
 
 {% block extra_scripts %}
 <script src="{{ asset('js/content-live.js') }}"></script>
+<script>
+// ▾ neben ▶ (Tutoren): kleines Menü „Von Beginn" / „Mit Speaker-Modus".
+// position:fixed, da die Kachel overflow:hidden hat.
+(function () {
+  let menu = null;
+  const close = () => { if (menu) { menu.remove(); menu = null; } };
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest && e.target.closest("[data-present-menu]");
+    if (!btn) { if (menu && !menu.contains(e.target)) close(); return; }
+    e.preventDefault();
+    if (menu) return close();
+    const base = btn.dataset.presentMenu;
+    menu = document.createElement("div");
+    menu.className = "fixed z-50 w-60 bg-white border border-gray-200 rounded-lg shadow-lg py-1";
+    menu.innerHTML =
+      '<a class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-blue-50" href="' + base + '">▶ Von Beginn</a>' +
+      '<a class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-blue-50" href="' + base + '?speaker=1">🎤 Von Beginn (mit Speaker-Modus)</a>';
+    document.body.appendChild(menu);
+    const r = btn.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.left)) + "px";
+    menu.style.top = (r.bottom + 4 + menu.offsetHeight > window.innerHeight - 8 ? r.top - menu.offsetHeight - 4 : r.bottom + 4) + "px";
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  window.addEventListener("scroll", close, true);
+})();
+</script>
 <script>
 (function () {
   const decks = {{ decks | tojson }};
