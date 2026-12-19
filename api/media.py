@@ -1,13 +1,13 @@
 """
-Medien-Endpoints: Upload, Liste, Bearbeiten, Löschen (je Kurs).
+Media endpoints: upload, list, edit, delete (per course).
 
-Rollen: PROF (im Kurs) + Admin. Die Tab-Seite ist nur für PROF/Admin sichtbar;
-Tutoren erhalten Medien über PROF (Berechtigung ggf. später erweiterbar).
+Roles: PROF (in the course) + admin. The tab page is only visible to PROF/admin;
+tutors get media via PROF (permission may be extended later).
 
-Dateien landen in data/media/course_{id}/ mit UUID-Namen.
-Der Versand läuft über die authentifizierte Route GET /media/{course_id}/{filename}
-(siehe main.py) — kein Static-Mount, damit Medien versteckter Inhalte
-nicht ohne Kurs-Membership abrufbar sind.
+Files end up in data/media/course_{id}/ with UUID names.
+Delivery runs via the authenticated route GET /media/{course_id}/{filename}
+(see main.py) — no static mount, so that media of hidden content
+cannot be fetched without course membership.
 """
 
 import base64
@@ -41,24 +41,24 @@ from services.i18n import N_, tr
 router = APIRouter(prefix="/api", tags=["Medien"])
 llm_service = LLMService()
 
-# Referenzbild für die Applet-Generierung (Medium aus der Bibliothek oder
-# hochgeladen/gezeichnet): nur Rasterformate (SVG kein Vision-Input), und der
-# Base64-Payload bleibt unterhalb des 10-MB-Upload-Limits der Frontend.
+# Reference image for applet generation (medium from the library or
+# uploaded/drawn): raster formats only (SVG is no vision input), and the
+# base64 payload stays below the 10 MB upload limit of the frontend.
 REFERENCE_IMAGE_MIMES = {"image/png", "image/jpeg", "image/webp"}
-MAX_REFERENCE_IMAGE_B64 = 14 * 1024 * 1024  # ≈ 10 MB Binär → 13.4 MB Base64
+MAX_REFERENCE_IMAGE_B64 = 14 * 1024 * 1024  # ≈ 10 MB binary → 13.4 MB base64
 _REFERENCE_IMAGE_URL_RE = re.compile(r"^data:(image/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$")
 
 
 def _apply_html_edits(html: str, edits: object) -> str:
-    """Wendet die LLM-Edit-Liste („html_edits“) auf das Applet-HTML an.
+    """Applies the LLM edit list ("html_edits") to the applet HTML.
 
-    Analog zu „content_edits“ im Skript (api/script.py): nur „replace_span“
-    mit eindeutig im HTML vorkommendem „old“-Anker. Wirft HTTPException(400),
-    wenn ein Edit ungültig oder unklar ist (Anker nicht gefunden/mehrdeutig,
-    Überlappung, unbekanntes op) — dann bleibt das HTML unverändert."""
+    Analogous to "content_edits" in the script (api/script.py): only "replace_span"
+    with an "old" anchor occurring uniquely in the HTML. Raises HTTPException(400)
+    if an edit is invalid or ambiguous (anchor not found/ambiguous,
+    overlap, unknown op) — then the HTML stays unchanged."""
     if not isinstance(edits, list) or not edits:
         raise HTTPException(400, tr("Invalid LLM response: “html_edits” is not a (non-empty) list of edit objects."))
-    spans: list[tuple[int, int, str]] = []  # (start, end, Ersetzung)
+    spans: list[tuple[int, int, str]] = []  # (start, end, replacement)
     for i, edit in enumerate(edits):
         if not isinstance(edit, dict):
             raise HTTPException(400, tr("LLM edit not applicable: edit {n} is not an object.", n=i + 1))
@@ -72,8 +72,8 @@ def _apply_html_edits(html: str, edits: object) -> str:
         except ContentEditError as err:
             raise HTTPException(400, str(err))
         spans.append((s, e, new))
-    # Überlappungs-Check: Einfügepunkte (0 Breite) konfligieren nur, wenn sie
-    # STRENG innerhalb eines anderen Spans liegen.
+    # Overlap check: insertion points (zero width) only conflict if they lie
+    # STRICTLY inside another span.
     for a in range(len(spans)):
         for b in range(a + 1, len(spans)):
             a1, a2, _ = spans[a]
@@ -103,8 +103,8 @@ def _get_media(session: Session, course_id: int, media_id: int) -> CourseMedia:
     return media
 
 
-# MediaUsage.location ist (deutsch) in der DB gespeichert und wird in der Logik
-# per Präfix ausgewertet → erst bei der Ausgabe in die UI-Sprache übersetzen.
+# MediaUsage.location is stored (in German) in the DB and evaluated in the logic
+# by prefix → translate into the UI language only on output.
 _LOC_PREFIXES = {"Aufgabe: ": N_("Task: {title}"), "Skript: ": N_("Lecture notes: {title}"),
                  "Slides: ": N_("Slides: {title}")}
 _LOC_FIXED = {"Kurs-Beschreibung": N_("Course description"), "Kurs-Teaser": N_("Course teaser")}
@@ -130,14 +130,14 @@ def _media_to_dict(
     section_ids = section_ids or {}
 
     def usage_dict(u: MediaUsage) -> dict:
-        # Skript-Kapitel: Ort ist als "Skript: <Titel>" gespeichert —
-        # Kapitel-ID wird per Titel aufgelöst (keine DB-Spalte nötig).
+        # Script chapter: location is stored as "Skript: <Titel>" —
+        # chapter ID is resolved via title (no DB column needed).
         section_id = None
         if u.location.startswith("Skript: "):
             section_id = section_ids.get(u.location.removeprefix("Skript: "))
         return {
             "location": _location_label(u.location),
-            "course_settings": u.location.startswith("Kurs-"),  # Beschreibung / Teaser
+            "course_settings": u.location.startswith("Kurs-"),  # Description / teaser
             "task_id": u.task_id,
             "material_id": u.material_id,
             "section_id": section_id,
@@ -158,8 +158,8 @@ def _media_to_dict(
     }
 
 
-# Filter-Werte für die Einbunde-Zahl (mit der Frontend-Auswahl in
-# templates/course/media.html synchron halten).
+# Filter values for the usage count (keep in sync with the frontend selection in
+# templates/course/media.html).
 _USAGE_COUNT_FILTERS = {
     "none": lambda n: n == 0,
     "exactly-1": lambda n: n == 1,
@@ -177,7 +177,7 @@ def _filtered_media(
     media_filter: str | None,
     counts: dict[str, RefInfo],
 ) -> list[CourseMedia]:
-    """Alle (noch unsortierten) Medien des Kurses, gefiltert nach Suche/Filter."""
+    """All (not yet sorted) media of the course, filtered by search/filter."""
     stmt = select(CourseMedia).where(CourseMedia.course_id == course_id)
     if q:
         like = f"%{q}%"
@@ -212,7 +212,7 @@ def _filtered_media(
 
 
 def _sorted_media(media_list: list[CourseMedia], sort: str | None) -> list[CourseMedia]:
-    """Sortierung wie in der Frontend-Auswahl; ID als Tiebreaker für stabile Seiten."""
+    """Sorting as in the frontend selection; ID as tiebreaker for stable pages."""
     created = lambda m: m.created_at or datetime.min
     if sort == "oldest":
         media_list.sort(key=lambda m: (created(m), m.id))
@@ -234,15 +234,15 @@ def _load_media_payload(
     offset: int = 0,
     limit: int | None = None,
 ) -> list[dict] | dict:
-    """Medien des Kurses inkl. Verwendungs-Orten (für die Medien-Übersicht).
+    """Media of the course incl. usage locations (for the media overview).
 
-    Ohne `limit`: vollständige Liste (ältere Consumers, z.B. Applet-Studio).
-    Mit `limit` (+ `offset`): Paginierung → {"items", "total", "has_more"}.
-    Die aufwändigen Verwendungs-Details werden nur für die aktuelle Seite
-    geladen — bei 100–1000 Medien pro Kurs bleibt so der Server beim
-    Scroll-Nachladen der Medien-Übersicht entlastet.
+    Without `limit`: complete list (older consumers, e.g. applet studio).
+    With `limit` (+ `offset`): pagination → {"items", "total", "has_more"}.
+    The expensive usage details are only loaded for the current page
+    — with 100–1000 media per course this relieves the server on
+    scroll-loading of the media overview.
     """
-    # Referenz-Infos pro Datei (kurs-weit; Basis für „duplikat“-Filter und -Warnungen).
+    # Reference info per file (course-wide; basis for the "duplicate" filter and warnings).
     counts = media_service.reference_counts(session, course_id)
     media_list = _sorted_media(
         _filtered_media(session, course_id, q, media_filter, counts), sort
@@ -260,7 +260,7 @@ def _load_media_payload(
     usages = session.exec(
         select(MediaUsage).where(MediaUsage.media_id.in_([m.id for m in page]))  # type: ignore[attr-defined]
     ).all()
-    # Titel → Kapitel-ID, um "Skript: <Titel>"-Vorkommen zu verlinken.
+    # Title → chapter ID, to link "Skript: <Titel>" occurrences.
     section_ids = {
         s.title: s.id
         for s in session.exec(
@@ -290,13 +290,13 @@ async def list_media(
     offset: int = 0,
     limit: Optional[int] = Query(None, ge=1, le=200),
 ):
-    """Medien des Kurses inkl. Verwendungs-Orten.
+    """Media of the course incl. usage locations.
 
-    Ohne `limit`: vollständige Liste (Backwards-Compat, z.B. Applet-Studio,
-    Slides-Bildauswahl). Mit `limit` (+ `offset`): Paginierung →
-    {"items", "total", "has_more"} — so lädt die Medien-Übersicht nur noch
-    die sichtbare Seite nach. `q`/`filter`/`sort` filtern & sortieren
-    server-seitig (unklare Werte werden ignoriert).
+    Without `limit`: complete list (backwards compat, e.g. applet studio,
+    slides image selection). With `limit` (+ `offset`): pagination →
+    {"items", "total", "has_more"} — so the media overview only loads
+    the visible page. `q`/`filter`/`sort` filter & sort
+    server-side (unclear values are ignored).
     """
     q = q.strip() if q and q.strip() else None
     if media_filter is not None and media_filter not in _MEDIA_FILTERS:
@@ -309,8 +309,8 @@ async def list_media(
 
 
 async def _generate_image_meta(file_path: str, mime: str, llm_cfg) -> tuple[str, str]:
-    """Titel + Beschreibung per Text-LLM (multimodal) aus einer gespeicherten
-    Bilddatei. Best-effort: schlägt es fehl, bleibt ("","") (Titel-Fallback)."""
+    """Title + description via text LLM (multimodal) from a saved
+    image file. Best effort: if it fails, ("","") remains (title fallback)."""
     try:
         p = media_service.MEDIA_DIR / file_path
         if not p.is_file():
@@ -320,7 +320,7 @@ async def _generate_image_meta(file_path: str, mime: str, llm_cfg) -> tuple[str,
         if meta.get("success"):
             d = meta.get("data", {}) or {}
             return (d.get("title") or "").strip(), (d.get("description") or "").strip()
-    except Exception:  # noqa: BLE001 — Metadaten sind optional
+    except Exception:  # noqa: BLE001 — metadata is optional
         pass
     return "", ""
 
@@ -336,19 +336,19 @@ async def upload_media(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Medium hochladen (PNG/JPG/WebP/GIF, max. 5 MB; SVG → Applet, sanitized;
-    Video mp4/webm, max. 500 MB — chunkweise auf Disk, ohne RAM-Peak).
+    """Upload medium (PNG/JPG/WebP/GIF, max. 5 MB; SVG → applet, sanitized;
+    video mp4/webm, max. 500 MB — chunked to disk, without RAM peak).
 
-    `version=True` (nur Raster-Bilder): legt zusätzlich eine Bild-Version an.
-    `generate_meta=True` (nur Raster-Bilder): Titel + Beschreibung per LLM aus
-    dem Bild (Media-Studio; explizit übergebene Felder haben Vorrang)."""
+    `version=True` (raster images only): additionally creates an image version.
+    `generate_meta=True` (raster images only): title + description via LLM from
+    the image (media studio; explicitly passed fields take precedence)."""
     user, _ = user_and_course
     ext = Path(file.filename or "").suffix.lower()
     if ext == ".svg":
         rel_path, mime, size = media_service.save_svg_upload(course_id, await file.read())
         media_type = "applet"
     elif ext in media_service.ALLOWED_VIDEO:
-        # run_in_threadpool: die Chunk-Reads laufen blockierend von der Spool-Datei
+        # run_in_threadpool: the chunk reads run blocking from the spool file
         rel_path, mime, size = await run_in_threadpool(
             media_service.save_video_upload, course_id, file.filename or "upload.mp4", file.file, file.size
         )
@@ -360,7 +360,7 @@ async def upload_media(
     gen_title = gen_desc = ""
     if generate_meta and media_type == "image":
         llm_cfg = dict(get_effective_llm_config(session, course_id))
-        session.rollback()  # DB-Connection vor dem LLM-Call freigeben
+        session.rollback()  # Release DB connection before the LLM call
         gen_title, gen_desc = await _generate_image_meta(rel_path, mime, llm_cfg)
 
     default_title = (file.filename or "Medium").rsplit(".", 1)[0]
@@ -377,8 +377,8 @@ async def upload_media(
     session.add(media)
     session.commit()
     session.refresh(media)
-    # Live-Update: Medien sind nicht versioniert → kein zentrales Event
-    # (SVG-Uploads werden als Applet behandelt, damit auch Studio-Tabs updaten).
+    # Live update: media are not versioned → no central event
+    # (SVG uploads are treated as applets so that studio tabs update as well).
     notifications.push_content_updated(
         session, course_id, "applet" if media.media_type == "applet" else "media", media.id)
 
@@ -406,12 +406,12 @@ async def replace_media_file(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Ersetzt die Datei eines Mediums (gleicher Pfad → Markdown-Referenzen bleiben gültig).
+    """Replaces the file of a medium (same path → Markdown references stay valid).
 
-    Der Dateityp muss zum Mediumstyp passen (Video ← mp4/webm, Bild ← Raster).
-    `version=True` (nur Raster-Bilder): legt zusätzlich eine Bild-Version an
-    (z. B. Media-Studio: Zuschnitt oder Bild-Ersatz). `generate_meta=True`
-    (nur Raster-Bilder): Titel + Beschreibung per LLM neu aus dem Bild."""
+    The file type must match the medium type (video ← mp4/webm, image ← raster).
+    `version=True` (raster images only): additionally creates an image version
+    (e.g. media studio: crop or image replacement). `generate_meta=True`
+    (raster images only): title + description anew via LLM from the image."""
     user, _ = user_and_course
     media = _get_media(session, course_id, media_id)
     if media.media_type == "video":
@@ -432,7 +432,7 @@ async def replace_media_file(
 
     if generate_meta and media.media_type == "image":
         llm_cfg = dict(get_effective_llm_config(session, course_id))
-        session.rollback()  # Read-Txn vor dem LLM-Call freigeben
+        session.rollback()  # Release read txn before the LLM call
         gen_title, gen_desc = await _generate_image_meta(rel_path, mime, llm_cfg)
         if gen_title:
             media.title = gen_title
@@ -448,7 +448,7 @@ async def replace_media_file(
             session, user, "image", media.id, name=tr("File replaced (upload/crop)")  # type: ignore[arg-type]
         )
         version_id = v["id"] if v else None
-    # Live-Update: Seiten, die das Medium einbetten, laden es neu (Cache-Bust).
+    # Live update: pages embedding the medium reload it (cache bust).
     notifications.push_content_updated(session, course_id, "media", media.id)
     counts = media_service.reference_counts(session, course_id)
     d = _media_to_dict(media, [], counts)
@@ -457,19 +457,19 @@ async def replace_media_file(
     return {"message": tr("File replaced."), "media": d}
 
 
-# ─── Applets (LLM-generierte, self-contained HTML-Medien) ──────────────
+# ─── Applets (LLM-generated, self-contained HTML media) ──────────────
 #
-# Das Applet-Studio (course/applet_studio.html) nutzt diese Endpoints:
-# LLM-Generierung (speichert NICHT) → manuell/LLM anpassen → Speichern
-# (neu anlegen oder ersetzen). Dateien: data/media/course_{id}/<uuid>.html.
-# Einbettung über <iframe sandbox="allow-scripts"> (Medienbibliothek,
-# Skript, Aufgaben — siehe markdown-renderer.js).
+# The applet studio (course/applet_studio.html) uses these endpoints:
+# LLM generation (does NOT save) → adjust manually/LLM → save
+# (create new or replace). Files: data/media/course_{id}/<uuid>.html.
+# Embedding via <iframe sandbox="allow-scripts"> (media library,
+# script, tasks — see markdown-renderer.js).
 
 def llm_applet_code(code: object, edits: object, existing: str, fmt: str = "html") -> Optional[str]:
-    """Applet-Code aus einer LLM-Antwort: kompletter Code ODER stellenweise
-    Edits am bestehenden Code (replace_span) → validierter Code; None, wenn
-    das LLM den Code weggelassen hat (bestehender Code bleibt). Ohne
-    bestehenden Code ist Code Pflicht. Fehler → HTTPException."""
+    """Applet code from an LLM response: complete code OR partial
+    edits to the existing code (replace_span) → validated code; None if
+    the LLM omitted the code (existing code remains). Without
+    existing code, code is mandatory. Error → HTTPException."""
     content = (code or "").strip() if isinstance(code, str) else ""
     if not content and edits:
         if not existing:
@@ -495,19 +495,19 @@ async def generate_applet_llm(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """LLM erzeugt/ändert Applet-Code (HTML oder SVG) + Titel + Beschreibung (speichert NICHT).
+    """LLM creates/changes applet code (HTML or SVG) + title + description (does NOT save).
 
-    Body: {"prompt": str, "format": "html"|"svg" (optional, Default html),
-           "existing_media": str (optional, für Refinement),
-           "current_title": str (optional — vorhandener Titel, Kontext für das LLM),
-           "current_description": str (optional — vorhandene Beschreibung, Kontext für das LLM),
+    Body: {"prompt": str, "format": "html"|"svg" (optional, default html),
+           "existing_media": str (optional, for refinement),
+           "current_title": str (optional — existing title, context for the LLM),
+           "current_description": str (optional — existing description, context for the LLM),
            "generate_fields": {"title": true, "description": true, "media": true}
-           (optional — Default: alle; das LLM darf nur die aktivierten
-           Felder ändern, nicht aktivierte bleiben unverändert),
-           "media_id": int (optional — Bild-Medium aus der Bibliothek als Referenz),
-           "image_data_url": str (optional — hochgeladenes/gezeichnetes Bild),
-           "console_errors": list[str] (optional — Konsole-Fehler aus der Preview, nur HTML)}
-    media_id und image_data_url sind gegenseitig exklusiv.
+           (optional — default: all; the LLM may only change the enabled
+           fields, non-enabled ones remain unchanged),
+           "media_id": int (optional — image medium from the library as reference),
+           "image_data_url": str (optional — uploaded/drawn image),
+           "console_errors": list[str] (optional — console errors from the preview, HTML only)}
+    media_id and image_data_url are mutually exclusive.
     """
     body = await request.json()
     prompt = (body.get("prompt") or "").strip()
@@ -526,8 +526,8 @@ async def generate_applet_llm(
     raw_media_id = body.get("media_id")
     image_data_url = (body.get("image_data_url") or "").strip()
 
-    # Konsole-Fehler aus der Preview (Diagnose-Hinweis für das LLM): nur
-    # nicht-leere Strings, je max. 2000 Zeichen, insgesamt max. 10 Fehler.
+    # Console errors from the preview (diagnostic hint for the LLM): only
+    # non-empty strings, max. 2000 characters each, max. 10 errors in total.
     raw_console_errors = body.get("console_errors")
     console_errors: Optional[list[str]] = None
     if raw_console_errors is not None:
@@ -535,7 +535,7 @@ async def generate_applet_llm(
             raise HTTPException(400, tr("Invalid field “console_errors” (expected a list of at most 20 error strings)."))
         console_errors = [str(e).strip()[:2000] for e in raw_console_errors if str(e).strip()][:10] or None
 
-    # ── Referenzbild auflösen (Medium aus der Bibliothek ODER Upload) ──
+    # ── Resolve reference image (medium from the library OR upload) ──
     image_url: Optional[str] = None
     if raw_media_id is not None and image_data_url:
         raise HTTPException(400, tr("Please choose either a media item from the library OR an uploaded image — not both."))
@@ -560,9 +560,9 @@ async def generate_applet_llm(
 
     llm_cfg = dict(get_effective_llm_config(session, course_id))
 
-    # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-    # Session sie die gesamte Generierung; s. database/base.py). Der
-    # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+    # Release DB connection before the long LLM call (otherwise the
+    # session holds it for the entire generation; see database/base.py). The
+    # rollback only ends the read transaction — ORM objects remain usable.
     session.rollback()
 
     result = await llm_service.generate_applet(
@@ -591,7 +591,7 @@ async def generate_applet_llm(
             response["media"] = media_content
             if not (data.get("media") or "").strip():
                 response["edits_applied"] = len(data.get("media_edits") or [])
-        # sonst: LLM hat den Code-Schlüssel weggelassen → Code bleibt unverändert
+        # otherwise: LLM omitted the code key → code stays unchanged
     return response
 
 
@@ -602,10 +602,10 @@ async def create_applet_media(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Neues Applet-Medium anlegen (HTML oder SVG aus dem Applet-Studio).
+    """Create a new applet medium (HTML or SVG from the applet studio).
 
     Body: {"title": str, "llm_description": str, "media": str,
-           "format": "html"|"svg" (optional, Default html)}
+           "format": "html"|"svg" (optional, default html)}
     """
     user, _ = user_and_course
     body = await request.json()
@@ -649,8 +649,8 @@ async def update_applet_media(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Ersetzt den Code eines Applets (gleicher Pfad → Markdown-Referenzen
-    bleiben gültig). Das Format leitet sich aus der Datei-Extension ab.
+    """Replaces the code of an applet (same path → Markdown references
+    stay valid). The format is derived from the file extension.
 
     Body: {"media": str (optional), "title": str (optional), "llm_description": str (optional)}
     """
@@ -687,10 +687,10 @@ async def get_applet_media(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Applet-Quelle (HTML/SVG + Metadaten) bzw. Bild-Info für das Media-Studio."""
+    """Applet source (HTML/SVG + metadata) or image info for the media studio."""
     media = _get_media(session, course_id, media_id)
     if media.media_type == "image":
-        # Bild: kein Code, dafür die URL (Studio lädt das <img> daraus).
+        # Image: no code, but the URL (the studio loads the <img> from it).
         return {
             "id": media.id,
             "title": media.title,
@@ -722,13 +722,13 @@ async def switch_applet_format_endpoint(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Format eines Applets wechseln (html↔svg).
+    """Change the format of an applet (html↔svg).
 
-    Benennt die Datei um (gleiche UUID, andere Extension) und repariert die
-    Markdown-Referenzen in Skript/Folien/Aufgaben. Der Code bleibt
-    unverändert — die eigentliche Umwandlung macht das LLM (Prompt im
-    Applet-Studio). Vorher wird eine Version „Formatwechsel“ angelegt
-    (Rückgängig: list_versions + restore_version).
+    Renames the file (same UUID, different extension) and repairs the
+    Markdown references in script/slides/tasks. The code remains
+    unchanged — the actual conversion is done by the LLM (prompt in the
+    applet studio). Beforehand a version "format change" is created
+    (undo: list_versions + restore_version).
 
     Body: {"format": "html"|"svg"}
     """
@@ -743,7 +743,7 @@ async def switch_applet_format_endpoint(
     old_format = media_service.applet_format_of(media.file_path)
     if old_format == fmt:
         raise HTTPException(400, tr("The applet already has the format “{format}”.", format=fmt))
-    # Sicherheits-Snapshot des alten Zustands (Rollback über die Versions-History)
+    # Safety snapshot of the old state (rollback via the version history)
     version_service.snapshot_current(session, user, "applet", media.id, name=tr("Format change → {format}", format=fmt))
     media_service.switch_applet_format(session, course_id, media, fmt)
 
@@ -756,15 +756,15 @@ async def switch_applet_format_endpoint(
     }
 
 
-# ─── Bilder (LLM-Generierung, Text→Bild über den globalen Image-Endpoint) ──
+# ─── Images (LLM generation, text→image via the global image endpoint) ──
 #
-# Das Media-Studio (course/applet_studio.html) nutzt diese Endpoints für das
-# Format „Bild“: Erzeugen (speichert NICHT) → speichern (neu anlegen oder die
-# Datei eines bestehenden Bild-Mediums ersetzen). Dateien:
+# The media studio (course/applet_studio.html) uses these endpoints for the
+# "image" format: generate (does NOT save) → save (create new or replace the
+# file of an existing image medium). Files:
 # data/media/course_{id}/<uuid>.png  (media_type = "image").
 
 def _decode_image_data_url(data_url: str) -> tuple[str, bytes]:
-    """Validiert eine Data-URL (PNG/JPEG/WebP) und liefert (mime, bytes)."""
+    """Validates a data URL (PNG/JPEG/WebP) and returns (mime, bytes)."""
     m = _REFERENCE_IMAGE_URL_RE.fullmatch(data_url or "")
     if not m:
         raise HTTPException(400, tr("Invalid image (expected PNG, JPEG or WebP as data URL)."))
@@ -780,17 +780,17 @@ async def generate_image_llm(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Erzeugt ein Bild (Text→Bild) UND speichert es direkt als Medium.
+    """Generates an image (text→image) AND saves it directly as a medium.
 
-    Der Server hat die Bytes von der KI → sie landen direkt auf Disk (Datei +
-    Medium + Initial-Version). Der Client bekommt nur eine URL, kein 5-MB-
-    Base64-Roundtrip.
+    The server has the bytes from the AI → they land directly on disk (file +
+    medium + initial version). The client only gets a URL, no 5 MB
+    base64 round trip.
 
     Body: {"prompt": str, "size"?: str, "media_id"?: int, "edit"?: bool}
-    media_id gesetzt → Datei des bestehenden Bild-Mediums wird ersetzt
-    (Neu-Generierung), sonst wird ein neues Medium angelegt.
-    edit=True (nur mit media_id) → Bild-Bearbeitung (Bild→Bild): das aktuelle
-    Bild des Mediums ist die Basis, `prompt` beschreibt die Änderung.
+    media_id set → file of the existing image medium is replaced
+    (regeneration), otherwise a new medium is created.
+    edit=True (only with media_id) → image editing (image→image): the current
+    image of the medium is the basis, `prompt` describes the change.
     Returns: {"media": {id, url, version_id, …}, "title", "description", "latency_ms"}
     """
     user, _ = user_and_course
@@ -815,14 +815,14 @@ async def generate_image_llm(
             raise HTTPException(404, tr("Source image not found."))
         base_bytes = base_path.read_bytes()
         base_mime = media.mime_type or "image/png"
-        # Großes Ausgangsbild vor dem Edit-Call runterskalieren (längste Kante),
-        # damit der Versand + das Modell keine übermäßig große Eingabe bekommen.
+        # Downscale a large source image before the edit call (longest edge),
+        # so that transmission + the model do not get an excessively large input.
         ds_bytes, ds_mime = image_service.downscale_for_edit(base_bytes)
         if ds_mime:
             base_bytes, base_mime = ds_bytes, ds_mime
 
     llm_cfg = dict(get_effective_llm_config(session, course_id))
-    # DB-Connection vor dem langen KI-Call freigeben (s. generate_applet_llm).
+    # Release DB connection before the long AI call (see generate_applet_llm).
     session.rollback()
 
     if edit:
@@ -836,8 +836,8 @@ async def generate_image_llm(
     mime = data["mime"]
     latency_ms = data.get("latency_ms", 0)
 
-    # Titel + Beschreibung per Text-LLM (multimodal) — best-effort; schlägt es
-    # fehl, bleibt das Bild nutzbar (Titel-Fallback = Prompt).
+    # Title + description via text LLM (multimodal) — best effort; if it
+    # fails, the image remains usable (title fallback = prompt).
     title = description = ""
     try:
         b64 = base64.b64encode(png_bytes).decode("ascii")
@@ -846,14 +846,14 @@ async def generate_image_llm(
             d = meta.get("data", {}) or {}
             title = (d.get("title") or "").strip()
             description = (d.get("description") or "").strip()
-    except Exception:  # noqa: BLE001 — Metadaten sind optional
+    except Exception:  # noqa: BLE001 — metadata is optional
         pass
     final_title = title or (prompt if len(prompt) <= 80 else prompt[:77] + "…")
 
     ext = image_service._MIME_TO_EXT[mime]
     if media_id is not None:
-        # Neu-Generierung: Datei des bestehenden Bild-Mediums ersetzen (gleicher
-        # Pfad → Markdown-Referenzen bleiben gültig).
+        # Regeneration: replace file of the existing image medium (same
+        # path → Markdown references stay valid).
         media = _get_media(session, course_id, media_id)
         if media.media_type != "image":
             raise HTTPException(400, tr("This media item is not an image."))
@@ -905,7 +905,7 @@ async def create_image_media(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Neues Bild-Medium aus dem Media-Studio anlegen (Base64-Payload).
+    """Create a new image medium from the media studio (base64 payload).
 
     Body: {"title": str, "llm_description": str, "image_data_url": "data:image/png;base64,…"}
     """
@@ -937,8 +937,8 @@ async def create_image_media(
 
     counts = media_service.reference_counts(session, course_id)
     media_dict = _media_to_dict(media, [], counts)
-    # Initial-Version (ID) mitliefern → Studio-Auto-Save übernimmt sie statt
-    # eine zweite Version anzulegen (gleiche Logik wie die anderen Elementtypen).
+    # Include the initial version (ID) → studio autosave adopts it instead of
+    # creating a second version (same logic as the other element types).
     if version:
         media_dict["version_id"] = version["id"]
     return {"message": tr("Image “{title}” created.", title=media.title), "media": media_dict}
@@ -951,10 +951,10 @@ async def generate_media_metadata(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Erzeugt per LLM Titel + Beschreibung für ein vorhandenes Medium und speichert sie.
+    """Generates title + description via LLM for an existing medium and saves them.
 
-    Video (mp4): multimodale Analyse (Bilder + Tonspur) — nur bis
-    MAX_VIDEO_LLM_BYTES, darüber 400 (Titel/Beschreibung dann manuell).
+    Video (mp4): multimodal analysis (frames + audio track) — only up to
+    MAX_VIDEO_LLM_BYTES, above that 400 (title/description then manual).
     """
     media = _get_media(session, course_id, media_id)
     path = media_service.MEDIA_DIR / media.file_path
@@ -972,7 +972,7 @@ async def generate_media_metadata(
             )
         media_base64 = base64.b64encode(path.read_bytes()).decode("ascii")
     else:
-        # SVG (Vektor) zuerst rasterisieren — die Vision-API kann kein rohes SVG.
+        # SVG (vector) rasterize first — the vision API cannot handle raw SVG.
         if media.mime_type == "image/svg+xml":
             png = media_service.svg_to_png(path.read_bytes())
             media_base64 = base64.b64encode(png).decode("ascii")
@@ -982,9 +982,9 @@ async def generate_media_metadata(
             vision_mime = media.mime_type or "image/png"
     llm_cfg = get_effective_llm_config(session, course_id)
 
-    # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-    # Session die DB-Connection die gesamte Generierung; s. database/base.py). Der
-    # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+    # Release DB connection before the long LLM call (otherwise the
+    # session holds the DB connection for the entire generation; see database/base.py). The
+    # rollback only ends the read transaction — ORM objects remain usable.
     session.rollback()
 
     if is_video:
@@ -1021,7 +1021,7 @@ async def update_media(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Titel / Beschreibung ändern."""
+    """Change title / description."""
     media = _get_media(session, course_id, media_id)
     body = await request.json()
 
@@ -1047,27 +1047,27 @@ async def delete_media(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Medium in den Papierkorb legen (Datei bleibt erhalten).
+    """Move medium to the trash (file is retained).
 
-    Reversibel: nur `deleted_at` wird gesetzt; Versionen, Usages und Datei
-    bleiben. Wiederherstellung: Kurs-Settings → Papierkorb. Endgültige
-    Löschung nur via CLI-Purge.
+    Reversible: only `deleted_at` is set; versions, usages and file
+    remain. Restore: course settings → trash. Permanent
+    deletion only via CLI purge.
     """
     media = _get_media(session, course_id, media_id)
     title = media.title
     media_type = media.media_type
 
     trash_service.soft_delete(session, media)
-    # Teaser-Verweis auflösen, wenn dieses Medium der Kurs-Teaser war.
-    # media_id aus dem Path: `media` ist nach dem Commit expired, ein Refresh
-    # scheitert am Soft-Delete-Filter (ObjectDeletedError → 500).
+    # Resolve teaser reference if this medium was the course teaser.
+    # media_id from the path: `media` is expired after the commit, a refresh
+    # fails on the soft-delete filter (ObjectDeletedError → 500).
     course = session.get(Course, course_id)
     if course and course.teaser_media_id == media_id:
         course.teaser_media_id = None
         session.add(course)
         session.commit()
-    # Live-Update: offene Medien-Listen/Studio-Tabs entfernen die Kachel.
-    # (media_id aus dem Path — `media.id` wäre nach dem Commit expired)
+    # Live update: open media lists/studio tabs remove the tile.
+    # (media_id from the path — `media.id` would be expired after the commit)
     notifications.push_content_updated(
         session, course_id, "applet" if media_type == "applet" else "media", media_id)
     return {"message": tr("Media item '{title}' moved to trash.", title=title)}
@@ -1081,10 +1081,10 @@ async def duplicate_applet_media(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Applet/Bild duplizieren (neue Datei mit neuem UUID-Namen → Markdown-Referenzen
-    des Originals bleiben unangetastet).
+    """Duplicate applet/image (new file with new UUID name → Markdown references
+    of the original stay untouched).
 
-    Body: {"title": str (optional, Default: „<Original-Titel> (Kopie)“)}
+    Body: {"title": str (optional, default: "<original title> (copy)")}
     """
     user, _ = user_and_course
     media = _get_media(session, course_id, media_id)
@@ -1100,7 +1100,7 @@ async def duplicate_applet_media(
     if not path.is_file():
         raise HTTPException(404, tr("File not found."))
     if media.media_type == "image":
-        # Binär-Kopie des Bilds (neue Datei, neues UUID — Original bleibt).
+        # Binary copy of the image (new file, new UUID — original remains).
         rel_path, mime, size = media_service.save_upload(
             course_id, "dup" + path.suffix, path.read_bytes(),
         )

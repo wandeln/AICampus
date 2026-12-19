@@ -1,29 +1,29 @@
 {#-
-  Workspace-Mini-IDE (geteilt zwischen Lösungsseite + Review-Workspace).
-  Parameter (alle optional, Defaults = Student-Lösungsseite, unverändert):
-    ws_title          Heading (Default: "Deine Lösung", "" = aus)
-    ws_api            API-Base (Default: /api/student/tasks/<id>/workspace)
-    ws_show_timer     solve-timer zeigen (Default: true)
-    ws_reset_label    Reset-Button-Label (Default: "↺ Zurücksetzen")
-    ws_reset_title    Reset-Button-Title
-    ws_reset_confirm  Confirm-Text (JS) — s. workspace_ide_scripts.html
-    ws_show_grading   LLM-Grading-Progress (Default: true)
-    ws_show_submit    Abgabe-Leiste (Submit/Downloads) (Default: true)
-    ws_show_taskdesc  Aufgabenstellung-Sidebar (Default: true)
-    ws_inst           Instanz-Id für mehrere IDEs pro Seite: alle
-                      Element-IDs bekommen den Suffix "-<ws_inst>"
-                      (Default: leer = unveränderte IDs). ws-split-handle
-                      und ws-fullscreen-btn bleiben ohne Suffix —
-                      workspace.js findet sie per Wrapper-Scope.
-    ws_auto_start     Status-Poll sichert den Container idempotent zu
-                      (Default: true). false = Cold-Instanz: der
-                      Container entsteht erst per ▶ Starten.
+  Workspace mini IDE (shared between the solution page + review workspace).
+  Parameters (all optional, defaults = student solution page, unchanged):
+      ws_title          Heading (default: "Your solution", "" = off)
+      ws_api            API base (default: /api/student/tasks/<id>/workspace)
+      ws_show_timer     show solve timer (default: true)
+      ws_reset_label    Reset button label (default: "↺ Reset")
+      ws_reset_title    Reset button title
+      ws_reset_confirm  Confirm text (JS) — see workspace_ide_scripts.html
+      ws_show_grading   LLM grading progress (default: true)
+      ws_show_submit    Submission bar (submit/downloads) (default: true)
+      ws_show_taskdesc  Task description sidebar (default: true)
+      ws_inst           Instance id for multiple IDEs per page: all
+                                          element IDs get the suffix "-<ws_inst>"
+                                          (default: empty = unchanged IDs). ws-split-handle
+                                          and ws-fullscreen-btn stay without suffix —
+                                          workspace.js finds them via wrapper scope.
+      ws_auto_start     Status poll idempotently ensures the container
+                                          (default: true). false = cold instance: the
+                                          container is only created via ▶ Start.
 -#}
 {%- set sfx = ("-" ~ ws_inst) if (ws_inst is defined and ws_inst) else "" %}
-        <!-- ─── WORKSPACE-AUFGABE (Mini-IDE) ────────────────────── -->
+        <!-- ─── WORKSPACE TASK (mini IDE) ────────────────────── -->
         <div class="card">
-          {# ws_title = "" → kein Heading (eingebettete Instanzen: der
-             Kontext steht schon in der Box darüber) #}
+          {# ws_title = "" → no heading (embedded instances: the
+                context is already in the box above) #}
           {% set wsTitle = ws_title | default(_("Your solution")) %}
           {% if wsTitle %}
           <h2 class="font-semibold text-gray-800 mb-3 flex items-baseline gap-2">
@@ -34,8 +34,8 @@
           </h2>
           {% endif %}
 
-          <!-- Container-Status + RAM/Disk-Nutzung + Start/Stop-Toggle +
-               Zurücksetzen (eine dezente graue Reihe) -->
+          <!-- Container status + RAM/disk usage + start/stop toggle +
+                    reset (one subtle grey row) -->
           <div class="mb-3 flex items-center gap-x-3 gap-y-1.5 flex-wrap rounded-lg bg-gray-100 border border-gray-200 px-3 py-1.5">
             <span id="ws-status-dot{{ sfx }}" class="h-2.5 w-2.5 shrink-0 rounded-full bg-blue-400 animate-pulse"></span>
             <span id="ws-banner{{ sfx }}" class="min-w-0 text-sm text-gray-700"><span class="animate-spin inline-block">⏳</span> {{ _("Preparing work environment …") }}</span>
@@ -55,9 +55,9 @@
             </div>
           </div>
 
-          <!-- ─── Datei-Tree + Editor (gemeinsamer, nahtloser Container) ──
-               Die Toolbar ist Geschwister des Tree-Elements — workspace.js
-               räumt treeEl.innerHTML bei jedem Render auf. -->
+          <!-- ─── File tree + editor (shared, seamless container) ──
+                    The toolbar is a sibling of the tree element — workspace.js
+                    clears treeEl.innerHTML on every render. -->
           <div class="ws-tree-editor-wrap flex flex-col sm:flex-row h-[540px] sm:h-[480px] border border-gray-200 rounded-lg overflow-hidden bg-white">
             <div class="flex flex-col h-[220px] sm:h-auto sm:w-52 shrink-0 border-b sm:border-b-0 sm:border-r border-gray-200 bg-gray-50">
               <div class="flex items-center gap-1 p-1.5 border-b border-gray-200 bg-gray-100">
@@ -68,14 +68,14 @@
                 <span id="ws-save-state{{ sfx }}" class="ml-auto text-[10px] text-gray-400 truncate"></span>
                 <button type="button" id="ws-fullscreen-btn" title="{{ _('Fullscreen') }}" class="ws-tree-btn">⛶</button>
               </div>
-              <!-- p-1 bleibt: das 8-px-Padding-Strippen am Anschlag macht
-                   der Snap unsichtbar (wsTaskDescApply blendet den Baum
-                   bei < 10 px Restplatz aus; die Sektionen stapeln dann
-                   direkt an der Toolbar, die freie Fläche liegt unten). -->
+              <!-- p-1 stays: the snap makes the 8 px padding strip at the stop
+                        invisible (wsTaskDescApply hides the tree
+                        when < 10 px space remain; the sections then stack
+                        directly at the toolbar, the free area is at the bottom). -->
               <div id="ws-filetree{{ sfx }}" class="flex-1 min-h-0 overflow-y-auto p-1 text-sm">
                 <div class="text-gray-400 text-xs p-1">{{ _("Loading files …") }}</div>
               </div>
-              <!-- ─── Terminals (PTY im Container) ──────────────────── -->
+              <!-- ─── Terminals (PTY in the container) ──────────────────── -->
               <div id="ws-terminals-sec{{ sfx }}" class="hidden border-t border-gray-200">
                 <div class="flex items-center gap-1 h-7 px-1.5 bg-gray-100 border-b border-gray-200 select-none cursor-pointer touch-none"
                      title="{{ _('Click: expand/collapse · Drag: adjust height of the task description') }}">
@@ -87,7 +87,7 @@
                 </div>
                 <div id="ws-terminals-list{{ sfx }}" class="p-1 text-xs overflow-y-auto max-h-24"></div>
               </div>
-              <!-- ─── Ports (Preview der Webservices) ───────────────── -->
+              <!-- ─── Ports (preview of the web services) ───────────────── -->
               <div id="ws-ports-sec{{ sfx }}" class="hidden border-t border-gray-200">
                 <div class="flex items-center gap-1 h-7 px-1.5 bg-gray-100 border-b border-gray-200 select-none cursor-pointer touch-none"
                      title="{{ _('Click: expand/collapse · Drag: adjust height of the task description') }}">
@@ -99,10 +99,10 @@
                 <div id="ws-ports-list{{ sfx }}" class="p-1 text-xs overflow-y-auto max-h-24"></div>
               </div>
               {%- if ws_show_taskdesc | default(true) %}
-              <!-- ─── Aufgabenstellung (kompakte Zweitansicht der Task-Description) ──
-                   Immer sichtbar (unabhängig vom Container); by default
-                   einklappen — Markdown wird lazy beim ersten Aufklappen
-                   gerendert (wsTaskDescEnsure). -->
+              <!-- ─── Task description (compact second view of the task description) ──
+                        Always visible (independent of the container); collapsed
+                        by default — markdown is rendered lazily on first expand
+                        (wsTaskDescEnsure). -->
               <div id="ws-taskdesc-sec{{ sfx }}" class="border-t border-gray-200">
                 <div id="ws-taskdesc-bar{{ sfx }}" class="flex items-center gap-1 h-7 px-1.5 bg-gray-100 border-b border-gray-200 select-none cursor-pointer touch-none"
                      title="{{ _('Click: expand/collapse · Drag: adjust height of the task description') }}">
@@ -116,30 +116,30 @@
               {%- endif %}
             </div>
 
-            <!-- Ziehbarer Trenner (Tree ↔ Editor; Doppelklick = Standardgröße) -->
+            <!-- Draggable divider (tree ↔ editor; double-click = default size) -->
             <div id="ws-split-handle" class="ws-split-handle"
                  role="separator"
                  title="{{ _('Drag: resize tree/editor · Double-click: default size') }}"></div>
 
-            <!-- Editor-Spalte (nahtlos — Name/Zugriffs-Klasse stehen im Dateibaum,
-                 Speichern läuft automatisch, Löschen über Kontextmenü);
-                 Medien-Ansicht (Bilder/PDF/…) belegt denselben Bereich -->
-            <!-- min-w-0 WICHTIG: sonst wächst die Spalte nicht unter die
-                 Canvas-Breite des Terminals (min-width:auto) und verdrängt
-                 die Tree-Spalte / der Zeilenumbruch rückt aus. -->
+            <!-- Editor column (seamless — name/access class are in the file tree,
+                      saving is automatic, deleting via context menu);
+                      media view (images/PDF/…) occupies the same area -->
+            <!-- min-w-0 IMPORTANT: otherwise the column does not shrink below the
+                      terminal canvas width (min-width:auto) and pushes out
+                      the tree column / the line wrapping shifts. -->
             <div class="flex-1 min-h-0 min-w-0">
               <div id="ws-editor-wrap{{ sfx }}" class="ws-editor w-full h-full min-h-0">
                 <textarea id="ws-editor{{ sfx }}" class="w-full h-full font-mono text-sm"
                           spellcheck="false"></textarea>
                 <div id="ws-media-view{{ sfx }}" class="hidden h-full"></div>
               </div>
-              <!-- Terminal-View (belegt die Editor-Fläche; View-Schalter
-                   per wsSetView, Sessions in #ws-terminals-sec) -->
+              <!-- Terminal view (occupies the editor area; view switch
+                        via wsSetView, sessions in #ws-terminals-sec) -->
               <div id="ws-terminal-view{{ sfx }}" class="hidden w-full h-full min-h-0">
                 <div id="ws-term-host{{ sfx }}" class="w-full h-full bg-[#0a0a0a] p-1.5 pr-0 overflow-hidden"></div>
               </div>
-              <!-- Preview-View (iframe auf den Preview-Proxy; View-Schalter
-                   per wsSetView, Ports in #ws-ports-sec) -->
+              <!-- Preview view (iframe on the preview proxy; view switch
+                        via wsSetView, ports in #ws-ports-sec) -->
               <div id="ws-preview-view{{ sfx }}" class="hidden w-full h-full min-h-0">
                 <div class="flex flex-col h-full">
                   <div class="flex items-center gap-1.5 px-2 py-1 border-b border-gray-200 bg-gray-50 text-xs text-gray-600 shrink-0">
@@ -159,7 +159,7 @@
           </div>
 
           {%- if ws_show_grading | default(true) %}
-          <!-- ─── Grading Progress (ID-Vereinbarung mit Base) ──── -->
+          <!-- ─── Grading Progress (ID agreement with base) ──── -->
           <div id="grading-progress{{ sfx }}" class="hidden mt-3">
             <div class="flex items-center gap-2 text-sm text-green-700">
               <span class="animate-spin">⏳</span>
@@ -174,7 +174,7 @@
           {%- endif %}
 
           {%- if ws_show_submit | default(true) %}
-          <!-- ─── Abgabe-Leiste ──────────────────────────────── -->
+          <!-- ─── Submission bar ──────────────────────────────── -->
           <div class="flex gap-3 mt-4 items-center">
             <button id="submit-btn{{ sfx }}"
                     class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition flex items-center gap-2">
@@ -193,8 +193,8 @@
             </a>
           </div>
           {%- endif %}
-          {#- Multi-Instance: instanzspezifische Aufgabenstellung-Rohdaten
-              (ohne Suffix liefert die hostende Seite das Template) -#}
+          {#- Multi-instance: instance-specific task description raw data
+                  (without suffix the hosting page provides the template) -#}
           {%- if sfx %}
           <template id="task-description-raw{{ sfx }}">{{ (task.description or '') | tojson }}</template>
           {%- endif %}

@@ -1,34 +1,34 @@
 """
-Skript-Fragen: alle Kurs-Mitglieder (Studierende/Tutoren/PROFs) stellen Fragen
-zum Skript — die KI antwortet (asynchron im Hintergrund), zusätzlich dürfen
-alle Kurs-Mitglieder menschliche Antworten geben, sodass pro Frage ein Dialog
-entsteht.
+Script questions: all course members (students/tutors/PROFs) ask questions
+about the script — the AI answers (asynchronously in the background), and
+all course members may additionally give human answers, so that a dialog
+emerges per question.
 
-Die KI-Antworten kommen immer asynchron: Die POST-Endpoints geben sofort
-zurück, die Antwort erscheint per Polling im Fragen-Dialog (Erst-Antwort:
-_llm_initial_answer). Auf jede menschliche Antwort folgt eine
-Hintergrund-Prüfung, ob die KI von der Nachricht angesprochen wird
-(Folgefrage auf ihre Antwort, Korrektur, …) — wenn ja, antwortet sie im
-selben Thread (siehe _llm_followup_check).
+AI answers always arrive asynchronously: the POST endpoints return
+immediately, the answer appears via polling in the questions dialog (first answer:
+_llm_initial_answer). Every human answer is followed by a
+background check whether the AI is addressed by the message
+(follow-up question to its answer, correction, …) — if so, it answers in the
+same thread (see _llm_followup_check).
 
-Die Fragen werden persistiert (inkl. optionaler Text-Auswahl „quote“), damit
-Tutoren/PROFs schwierige Stellen im Skript identifizieren und es verbessern
-können. Der Status ist von Tutoren/PROFs auf „addressed“ umschaltbar.
+The questions are persisted (incl. optional text selection "quote") so that
+tutors/PROFs can identify difficult passages in the script and improve it.
+The status can be switched to "addressed" by tutors/PROFs.
 
-Sichtbarkeit: Fragesteller und Antwortende werden mit Klarnamen, Rolle und
-Avatar angezeigt — außer bei anonymen Fragen: dort wird Name/Rolle/Avatar
-allen außer dem/der Fragesteller:in selbst ausgeblendet (auch vor Staff;
-student_id bleibt in der DB gespeichert, siehe load_questions_payload).
-Fragen zu versteckten Kapiteln können nur Tutoren/PROFs stellen; sie werden
-Studierenden nicht angezeigt (siehe load_questions_payload).
+Visibility: askers and answerers are shown with real names, role and
+avatar — except for anonymous questions: there name/role/avatar are
+hidden from everyone except the asker themselves (even from staff;
+student_id stays stored in the DB, see load_questions_payload).
+Questions on hidden chapters can only be asked by tutors/PROFs; they are
+not shown to students (see load_questions_payload).
 
 Endpoints:
 - GET    /courses/{course_id}/script-questions
-- POST   /courses/{course_id}/script-questions   (alle Kurs-Mitglieder)
+- POST   /courses/{course_id}/script-questions   (all course members)
 - POST   /script-questions/{question_id}/responses
-- PATCH  /script-questions/{question_id}         (Status: Autor oder Staff;
-                                                   Anonymität: nur Autor)
-- DELETE /script-questions/{question_id}         (Autor oder Staff)
+- PATCH  /script-questions/{question_id}         (status: author or staff;
+                                                   anonymity: author only)
+- DELETE /script-questions/{question_id}         (author or staff)
 """
 
 import asyncio
@@ -67,14 +67,14 @@ router = APIRouter(prefix="/api", tags=["Skript-Fragen"])
 logger = logging.getLogger(__name__)
 llm_service = LLMService()
 
-# Forum ist für alle Kurs-Mitglieder (Student/Tutor/PROF) + Admins offen.
+# The forum is open to all course members (student/tutor/PROF) + admins.
 _ALL_COURSE_ROLES = (CourseRole.PROF, CourseRole.TUTOR, CourseRole.STUDENT)
 
-# Kapitel-Inhalt im LLM-Prompt begrenzen (Token-Budget)
+# Limit chapter content in the LLM prompt (token budget)
 _SECTION_CONTENT_LIMIT = 16000
-# Eigene letzte Fragen als Kontext für das LLM
+# Own latest questions as context for the LLM
 _HISTORY_LIMIT = 5
-# Folgefrage-Kontext: max. vorherige Antworten + Zeichen-Budgets pro Nachricht
+# Follow-up context: max. previous answers + character budgets per message
 _FOLLOWUP_RESPONSE_LIMIT = 8
 _FOLLOWUP_RESPONSE_CHARS = 1500
 _FOLLOWUP_QUESTION_CHARS = 2000
@@ -84,13 +84,13 @@ class ScriptQuestionCreate(SQLModel):
     section_id: Optional[int] = None
     question: str = Field(min_length=1, max_length=2000)
     quote: str = Field(default="", max_length=1000)
-    # Kontext um die Quote (eindeutige Ortung im Skript) + Startoffset
-    # der Quote innerhalb des Kontexts; wird verworfen, wenn inkonsistent.
+    # Context around the quote (unique location in the script) + start offset
+    # of the quote within the context; discarded if inconsistent.
     quote_ctx: Optional[str] = Field(default=None, max_length=2000)
     quote_off: int = Field(default=0, ge=0)
-    # Anonym stellen: Name/Rolle/Avatar ausgeblendet (außer für sich selbst)
+    # Ask anonymously: name/role/avatar hidden (except for oneself)
     is_anonymous: bool = False
-    # Frage zu Folien (Präsentation) statt zum Skript
+    # Question on slides (presentation) instead of the script
     deck_id: Optional[int] = None
     slide_uid: Optional[str] = Field(default=None, max_length=64)
     slide_h: int = Field(default=0, ge=0)
@@ -98,7 +98,7 @@ class ScriptQuestionCreate(SQLModel):
 
 
 class ScriptQuestionUpdate(SQLModel):
-    # Beide Felder optional — der PATCH wendet an, was gesetzt ist.
+    # Both fields optional — the PATCH applies whatever is set.
     status: Optional[str] = Field(default=None, min_length=1, max_length=20)
     is_anonymous: Optional[bool] = None
 
@@ -111,7 +111,7 @@ class ScriptQuestionResponseCreate(SQLModel):
 
 
 def _role_in_course(session: Session, user: User, course_id: int) -> Optional[str]:
-    """Rolle des Users im Kurs (als String) oder None bei keiner Membership."""
+    """Role of the user in the course (as a string) or None if no membership."""
     uc = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -123,7 +123,7 @@ def _role_in_course(session: Session, user: User, course_id: int) -> Optional[st
 
 
 def _is_staff(session: Session, user: User, course_id: int) -> bool:
-    """Admin (global) oder Tutor/PROF im Kurs."""
+    """Admin (global) or tutor/PROF in the course."""
     if user.role == GlobalUserRole.ADMIN:
         return True
     return _role_in_course(session, user, course_id) in (
@@ -133,7 +133,7 @@ def _is_staff(session: Session, user: User, course_id: int) -> bool:
 
 
 def check_deck(session: Session, user: User, course_id: int, deck_id: int) -> CourseMaterial:
-    """Slide-Deck des Kurses; für Studierende nur, wenn freigeschaltet (sonst 404)."""
+    """Slide deck of the course; for students only if released (otherwise 404)."""
     deck = session.get(CourseMaterial, deck_id)
     if (
         not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES
@@ -169,14 +169,14 @@ def _avatar_url(user: Optional[User]) -> Optional[str]:
     return media_service.avatar_url(user.avatar) if user else None
 
 
-# ─── KI-Antworten (Hintergrund-Tasks) ─────────────────────────────
-# Sowohl die Erst-Antwort auf eine neue Frage als auch die Folgefrage-Prüfung
-# laufen losgelöst vom Request: Die POST-Endpoints geben sofort zurück, die
-# KI-Antworten erscheinen per Polling im Fragen-Dialog (keine UI-Blockade,
-# kein „Denken“-Indikator).
+# ─── AI answers (background tasks) ─────────────────────────────
+# Both the first answer to a new question and the follow-up check
+# run detached from the request: the POST endpoints return immediately, the
+# AI answers appear via polling in the questions dialog (no UI blocking,
+# no "thinking" indicator).
 
-# Starke Referenzen auf laufende Tasks, damit der GC sie nicht abräumt,
-# während sie noch laufen (s. spawn_job in import_service).
+# Strong references to running tasks so the GC does not collect them
+# while they are still running (see spawn_job in import_service).
 _LLM_TASKS: set[asyncio.Task] = set()
 
 
@@ -185,7 +185,7 @@ def _llm_task_done(t: asyncio.Task) -> None:
     if not t.cancelled():
         exc = t.exception()
         if exc is not None:
-            logger.error("KI-Antwort-Task unerwartet mit Fehler beendet: %s", exc)
+            logger.error("AI answer task ended unexpectedly with error: %s", exc)
 
 
 def _spawn_llm_task(coro) -> None:
@@ -216,17 +216,17 @@ def _llm_context(session: Session, q: ScriptQuestion) -> tuple[str, dict, str, s
 
 
 async def _llm_initial_answer(question_id: int) -> None:
-    """Erst-Antwort der KI auf eine neue Frage (Hintergrund-Task).
+    """First AI answer to a new question (background task).
 
-    Bei LLM-Fehler wird ein Warnhinweis als Antwort gespeichert (der
-    Fehlerfall wird nicht per Glocke benachrichtigt). Der Call landet im
-    LLM-Debug-Log mit Label ANSWER_SCRIPT_QUESTION.
+    On an LLM error a warning notice is stored as the answer (the
+    error case is not notified via the bell). The call ends up in the
+    LLM debug log with label ANSWER_SCRIPT_QUESTION.
     """
     try:
         with Session(engine) as session:
             q = session.get(ScriptQuestion, question_id)
             if q is None:
-                return  # Frage wurde inzwischen gelöscht
+                return  # Question has meanwhile been deleted
             course_name, config, section_context, quote_context, course_context = _llm_context(session, q)
             question_text = q.question
             # Own recent questions as context for the LLM
@@ -258,16 +258,16 @@ async def _llm_initial_answer(question_id: int) -> None:
             answer = answer or N_("(The AI could not give an answer.)")
             notify = True
         else:
-            # LLM-Fehler nicht verschleiern, aber die Frage trotzdem beantworten
+            # Do not conceal LLM errors, but still answer the question
             answer = N_("⚠️ The AI could not give an answer right now. Please try again later or ask the tutors in the forum.")
             notify = False
 
         with Session(engine) as session:
             q = session.get(ScriptQuestion, question_id)
             if q is None:
-                return  # Frage wurde während der Generierung gelöscht
+                return  # Question was deleted during generation
             if not result.get("success") or not llm_answer:
-                # Hinweistext gespeichert → in der Kurssprache
+                # Notice text stored → in the course language
                 course = session.get(Course, q.course_id)
                 answer = tr(answer, lang=course.language if course else None)
             session.add(
@@ -281,18 +281,18 @@ async def _llm_initial_answer(question_id: int) -> None:
             q.updated_at = datetime.now(timezone.utc)
             session.add(q)
             session.commit()
-            # Glocke: KI-Antwort wie eine normale Antwort benachrichtigen
-            # (Auto-Read läuft über den Fragen-Dialog; Fehlerfall wird nicht
-            # benachrichtigt)
+            # Bell: notify the AI answer like a normal answer
+            # (auto-read runs via the questions dialog; error case is not
+            # notified)
             if notify:
                 notifications.notify_script_question_answer(
                     session, q.course_id, q.student_id, q.question, "AICampus",
                     question_id=q.id, deck_id=q.deck_id,
                 )
-            # Live: offene Fragen-Dialoge laden sofort nach (6-s-Poll bleibt Fallback)
+            # Live: open questions dialogs reload immediately (6 s poll stays as fallback)
             notifications.push_content_updated(session, q.course_id, "script_question", q.id)  # type: ignore[arg-type]
     except Exception:
-        logger.exception("KI-Initialantwort fehlgeschlagen (Frage %s).", question_id)
+        logger.exception("AI initial answer failed (question %s).", question_id)
 
 
 async def _llm_followup_check(
@@ -301,21 +301,21 @@ async def _llm_followup_check(
     author_id: int,
     message: str,
 ) -> None:
-    """Prüft im Hintergrund, ob die KI von einer neuen menschlichen Nachricht
-    angesprochen wird (Folgefrage auf ihre Antwort, Korrektur, …), und
-    antwortet ggf. im Thread.
+    """Checks in the background whether the AI is addressed by a new human message
+    (follow-up question to its answer, correction, …), and
+    answers in the thread if so.
 
-    Läuft losgelöst vom Request (UI blockiert nicht) und mit eigenen
-    DB-Sessions — die Antwort erscheint über das Polling des Fragen-Dialogs.
-    LLM-Fehler bleiben folgenlos (nur Log; der Call landet zusätzlich im
-    LLM-Debug-Log mit Label MAYBE_ANSWER_SCRIPT_FOLLOW_UP).
+    Runs detached from the request (UI does not block) and with its own
+    DB sessions — the answer appears via the polling of the questions dialog.
+    LLM errors have no consequences (log only; the call additionally ends up in the
+    LLM debug log with label MAYBE_ANSWER_SCRIPT_FOLLOW_UP).
     """
     try:
         with Session(engine) as session:
             q = session.get(ScriptQuestion, question_id)
             author = session.get(User, author_id)
             if q is None or author is None:
-                return  # Frage/Autor:in wurde inzwischen gelöscht
+                return  # Question/author has meanwhile been deleted
             author_role = _role_in_course(session, author, q.course_id) or "STUDENT"
             author_name = author.name
             course_name, config, section_context, quote_context, course_context = _llm_context(session, q)
@@ -345,12 +345,12 @@ async def _llm_followup_check(
         llm_data = result.get("data") or {} if result.get("success") else {}
         answer = (llm_data.get("answer") or "").strip()
         if not answer:
-            return  # respond=false, leere Antwort oder LLM-Fehler
+            return  # respond=false, empty answer or LLM error
 
         with Session(engine) as session:
             q = session.get(ScriptQuestion, question_id)
             if q is None:
-                return  # Thread wurde während der Generierung gelöscht
+                return  # Thread was deleted during generation
             session.add(
                 ScriptQuestionResponse(
                     question_id=q.id,  # type: ignore[arg-type]
@@ -362,15 +362,15 @@ async def _llm_followup_check(
             q.updated_at = datetime.now(timezone.utc)
             session.add(q)
             session.commit()
-            # Glocke: Absender:in der Folgefrage über die KI-Antwort informieren
+            # Bell: inform the sender of the follow-up question about the AI answer
             notifications.notify_script_question_answer(
                 session, q.course_id, author_id, q.question, "AICampus",  # type: ignore[arg-type]
                 question_id=q.id, deck_id=q.deck_id,
             )
-            # Live: offene Fragen-Dialoge laden sofort nach (6-s-Poll bleibt Fallback)
+            # Live: open questions dialogs reload immediately (6 s poll stays as fallback)
             notifications.push_content_updated(session, q.course_id, "script_question", q.id)  # type: ignore[arg-type]
     except Exception:
-        logger.exception("KI-Folgefrage-Prüfung fehlgeschlagen (Frage %s).", question_id)
+        logger.exception("AI follow-up check failed (question %s).", question_id)
 
 
 def _followup_thread_text(
@@ -419,18 +419,18 @@ def load_questions_payload(
     viewer: User,
     deck_id: Optional[int] = None,
 ) -> list[dict[str, Any]]:
-    """Alle Skript-Fragen des Kurses (neueste zuerst) inkl. Antworten + Rechten.
+    """All script questions of the course (newest first) incl. answers + permissions.
 
-    Fragesteller und Antwortende werden immer mit Klarnamen/Rolle/Avatar
-    angezeigt. Bulk-Load gegen N+1.
+    Askers and answerers are always shown with real name/role/avatar.
+    Bulk load against N+1.
 
-    Sichtbarkeit nach Kapitel: Fragen zu (noch) versteckten Kapiteln werden
-    nur Staff (Tutor/PROF/Admin) angezeigt — für Studierende unsichtbar.
-    Allgemeine Fragen (section_id=None) und Fragen zu freigeschalteten
-    Kapiteln bleiben für alle sichtbar. Verwaiste Kapitel-Refs (Kapitel
-    gelöscht) zählen als allgemeine Fragen → sichtbar.
+    Visibility by chapter: questions on (still) hidden chapters are
+    shown only to staff (tutor/PROF/admin) — invisible to students.
+    General questions (section_id=None) and questions on released
+    chapters remain visible to everyone. Orphaned chapter refs (chapter
+    deleted) count as general questions → visible.
     """
-    # Skript- und Folien-Fragen getrennt: deck_id=None → nur Skript-Fragen
+    # Separate script and slide questions: deck_id=None → script questions only
     questions = session.exec(
         select(ScriptQuestion)
         .where(ScriptQuestion.course_id == course_id)
@@ -442,7 +442,7 @@ def load_questions_payload(
 
     staff = _is_staff(session, viewer, course_id)
 
-    # Alle Antworten der Fragen in einem Zug laden (chronologisch)
+    # Load all answers of the questions in one go (chronological)
     question_ids = [q.id for q in questions]
     responses = session.exec(
         select(ScriptQuestionResponse)
@@ -453,7 +453,7 @@ def load_questions_payload(
     for r in responses:
         responses_by_question.setdefault(r.question_id, []).append(r)
 
-    # Nutzer (Fragesteller + Antwortende) + Rollen + Kapitel-Titel
+    # Users (askers + answerers) + roles + chapter titles
     user_ids = {q.student_id for q in questions}
     for r in responses:
         if r.user_id is not None:
@@ -483,14 +483,14 @@ def load_questions_payload(
     for q in questions:
         if q.id is None:
             continue
-        # Fragen zu versteckten Kapiteln: nur für Staff sichtbar
+        # Questions on hidden chapters: visible to staff only
         sec = sections.get(q.section_id) if q.section_id is not None else None
         if not staff and sec is not None and not sec.is_visible:
             continue
         is_mine = q.student_id == viewer.id
         student = users.get(q.student_id)
-        # Anonyme Frage: Name/Rolle/Avatar nur für den/die Autor:in selbst
-        # (auch nicht für Staff — deanonymisierungsfrei bleiben)
+        # Anonymous question: name/role/avatar only for the author themselves
+        # (not even for staff — stay non-deanonymizable)
         if q.is_anonymous and not is_mine:
             student_info = {"name": "anonym", "role": "STUDENT", "avatar": None}
         else:
@@ -560,9 +560,9 @@ async def list_script_questions(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Alle Skript-Fragen des Kurses (neueste zuerst, inkl. Antworten).
+    """All script questions of the course (newest first, incl. answers).
 
-    Mit ``deck_id``: stattdessen die Fragen zu diesem Slide-Deck.
+    With ``deck_id``: instead the questions on this slide deck.
     """
     viewer, _ = viewer_and_course
     if deck_id is not None:
@@ -578,11 +578,11 @@ async def mark_script_questions_seen(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Gelesen-Zeitpunkt für den Fragen-Dialog (Skript bzw. Deck) setzen.
+    """Set read timestamp for the questions dialog (script or deck).
 
-    ``init=true``: nur anlegen, falls noch keiner existiert (erster Besuch →
-    nichts gilt als neu) und den gespeicherten Zeitpunkt zurückgeben.
-    Basis für die rote Zahl am „?“-Button; gezählt wird im Frontend.
+    ``init=true``: only create if none exists yet (first visit →
+    nothing counts as new) and return the stored timestamp.
+    Basis for the red number on the "?" button; counting is done in the frontend.
     """
     viewer, _ = viewer_and_course
     if deck_id is not None:
@@ -602,7 +602,7 @@ async def mark_script_questions_seen(
     session.add(row)
     session.commit()
     session.refresh(row)
-    # Live: eigene andere Tabs/Geräte setzen die Zahl sofort zurück
+    # Live: own other tabs/devices reset the number immediately
     notifications.push_to_user(viewer.id, {  # type: ignore[arg-type]
         "event": "content_updated", "course_id": course_id,
         "entity_type": "script_question_seen", "entity_id": deck_id or 0,
@@ -617,10 +617,10 @@ async def create_script_question(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Neue Skript-Frage (alle Kurs-Mitglieder).
+    """New script question (all course members).
 
-    Die KI-Antwort kommt asynchron im Hintergrund (siehe _llm_initial_answer)
-    und erscheint per Polling im Fragen-Dialog — der POST gibt sofort zurück.
+    The AI answer arrives asynchronously in the background (see _llm_initial_answer)
+    and appears via polling in the questions dialog — the POST returns immediately.
     """
     viewer, _ = viewer_and_course
 
@@ -629,8 +629,8 @@ async def create_script_question(
         raise HTTPException(400, tr("The question must not be empty."))
     quote = (data.quote or "").strip()[:1000]
 
-    # Kontext nur übernehmen, wenn die Quote exakt darin enthalten ist
-    # (sonst wäre die Markierung im Skript unzuverlässig)
+    # Only keep the context if the quote is contained in it exactly
+    # (otherwise the highlight in the script would be unreliable)
     quote_ctx: Optional[str] = None
     quote_off = 0
     if data.quote_ctx and quote:
@@ -648,8 +648,8 @@ async def create_script_question(
         section = session.get(ScriptSection, data.section_id)
         if not section or section.course_id != course_id:
             raise HTTPException(404, tr("Chapter not found."))
-        # Studierende fragen nur zu freigeschalteten Kapiteln; Tutoren/PROFs
-        # dürfen auch versteckte wählen (die Frage bleibt dann staff-only).
+        # Students only ask about released chapters; tutors/PROFs
+        # may also choose hidden ones (the question then stays staff-only).
         if not section.is_visible and not _is_staff(session, viewer, course_id):
             raise HTTPException(404, tr("Chapter not found or not released yet."))
 
@@ -671,10 +671,10 @@ async def create_script_question(
     session.commit()
     session.refresh(q)
 
-    # KI-Antwort im Hintergrund (s. _llm_initial_answer) — erscheint per
-    # Polling im Fragen-Dialog, der POST gibt sofort zurück.
+    # AI answer in the background (see _llm_initial_answer) — appears via
+    # polling in the questions dialog, the POST returns immediately.
     _spawn_llm_task(_llm_initial_answer(question_id=q.id))  # type: ignore[arg-type]
-    # Live: andere offene Seiten (Zahl am „?“-Button, Dialoge) laden nach
+    # Live: other open pages (number on the "?" button, dialogs) reload
     notifications.push_content_updated(session, course_id, "script_question", q.id)  # type: ignore[arg-type]
 
     payload = load_questions_payload(session, course_id, viewer, q.deck_id)
@@ -688,18 +688,18 @@ async def add_script_question_response(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Menschliche Antwort auf eine Skript-Frage (alle Kurs-Mitglieder).
+    """Human answer to a script question (all course members).
 
-    Triggert zusätzlich eine nicht blockierende KI-Prüfung: antwortet die KI
-    auf die Nachricht (Folgefrage an sie, Korrektur, …)? Die Antwort erscheint
-    ggf. über das Polling des Fragen-Dialogs (siehe _llm_followup_check).
+    Additionally triggers a non-blocking AI check: does the AI answer
+    the message (follow-up question to it, correction, …)? The answer appears
+    possibly via the polling of the questions dialog (see _llm_followup_check).
     """
     q = session.get(ScriptQuestion, question_id)
     if not q:
         raise HTTPException(404, tr("Question not found."))
     _check_member(user, session, q.course_id)
-    # Frage zu einem versteckten Kapitel: für Studierende unsichtbar → auch
-    # dort nicht antworten (konsistent mit load_questions_payload).
+    # Question on a hidden chapter: invisible to students → do not
+    # answer there either (consistent with load_questions_payload).
     if q.section_id is not None and not _is_staff(session, user, q.course_id):
         sec = session.get(ScriptSection, q.section_id)
         if sec is not None and not sec.is_visible:
@@ -723,17 +723,17 @@ async def add_script_question_response(
     session.commit()
     session.refresh(r)
 
-    # Glocke: Fragesteller über die neue Antwort informieren
+    # Bell: inform the asker about the new answer
     notifications.notify_script_question_answer(
         session, q.course_id, q.student_id, q.question, user.name,
         question_id=q.id, responder_id=user.id, deck_id=q.deck_id,
     )
-    # Live: offene Fragen-Dialoge laden sofort nach (6-s-Poll bleibt Fallback)
+    # Live: open questions dialogs reload immediately (6 s poll stays as fallback)
     notifications.push_content_updated(session, q.course_id, "script_question", q.id)  # type: ignore[arg-type]
 
-    # KI-Folgefrage: Im Hintergrund prüfen, ob die KI von der Nachricht
-    # angesprochen wird (Folgefrage auf ihre Antwort, Korrektur, …) — die
-    # Antwort erscheint ggf. über das Polling; die UI blockiert nicht.
+    # AI follow-up: check in the background whether the AI is addressed by the
+    # message (follow-up question to its answer, correction, …) — the
+    # answer appears possibly via polling; the UI does not block.
     _spawn_llm_task(
         _llm_followup_check(
             question_id=q.id,  # type: ignore[arg-type]
@@ -761,9 +761,9 @@ async def update_script_question(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Status (offen/behandelt) und/oder Anonymität einer Frage ändern.
+    """Change status (open/handled) and/or anonymity of a question.
 
-    Status: Autor ODER Staff. Anonymität: nur der/die Autor:in selbst.
+    Status: author OR staff. Anonymity: only the author themselves.
     """
     q = session.get(ScriptQuestion, question_id)
     if not q:
@@ -790,7 +790,7 @@ async def update_script_question(
     session.commit()
     session.refresh(q)
 
-    # Live: offene Fragen-Dialoge laden nach (Name wird ggf. einge-/ausgeblendet)
+    # Live: open questions dialogs reload (name is shown/hidden as applicable)
     notifications.push_content_updated(session, q.course_id, "script_question", q.id)  # type: ignore[arg-type]
 
     result: dict[str, Any] = {"message": tr("Question updated.")}
@@ -807,7 +807,7 @@ async def delete_script_question(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Skript-Frage inkl. aller Antworten löschen (Autor oder Staff)."""
+    """Delete script question incl. all answers (author or staff)."""
     q = session.get(ScriptQuestion, question_id)
     if not q:
         raise HTTPException(404, tr("Question not found."))

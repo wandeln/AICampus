@@ -1,16 +1,16 @@
 {# ─────────────────────────────────────────────────────────────────────
-   Kurs-Teaser (Medium aus der Kurs-Medienbibliothek).
-   Kontext: teaser = {url, mime_type, media_type} oder None/leer;
-   wrapper_class für das äußere Div (Default: volle Breite, 16:9);
-   fit: cover = auf Wrapper zuschneiden (Wrapper gibt Höhe vor);
-   natural = Wrapper passt sich dem Medium an (max. Höhe 20rem; Applet: 16:9, Höhe folgt der Breite);
-   interactive=false: Applet nicht klickbar (Klick geht an umgebenden Link).
-   defer=true: data-src statt src (Seite setzt src erst bei Bedarf, z.B. Dashboard-Reiter „Kurse“).
-   Rendering: Video stumm loopend, HTML-Applet im Sandbox-Iframe (wie im
-   Skript), alles andere (Raster, SVG) als <img>. SVG (natural): Wrapper volle
-   Breite (nicht w-fit: viewBox-only-SVGs haben keine eigene Größe), <img> mit
-   max-w/max-h + auto → Box folgt dem Seitenverhältnis (Rundung am <img>);
-   bei fit=cover (Dashboard-Kacheln, Join) wie alle Medien zugeschnitten (object-cover).
+   Course teaser (medium from the course media library).
+   Context: teaser = {url, mime_type, media_type} or None/empty;
+   wrapper_class for the outer div (default: full width, 16:9);
+   fit: cover = crop to the wrapper (wrapper dictates the height);
+   natural = wrapper adapts to the medium (max. height 20rem; applet: 16:9, height follows the width);
+   interactive=false: applet not clickable (click goes to the surrounding link).
+   defer=true: data-src instead of src (page sets src only when needed, e.g. dashboard tab "Courses").
+   Rendering: video muted looping, HTML applet in a sandbox iframe (as in the
+   script), everything else (raster, SVG) as <img>. SVG (natural): wrapper full
+   width (not w-fit: viewBox-only SVGs have no intrinsic size), <img> with
+   max-w/max-h + auto → box follows the aspect ratio (rounding on the <img>);
+   with fit=cover (dashboard tiles, join) cropped like all media (object-cover).
    ───────────────────────────────────────────────────────────────────── #}
 {% macro course_teaser(teaser, wrapper_class="w-full aspect-video overflow-hidden bg-gray-100", fit="cover", interactive=true, defer=false) %}
 {% set src_attr = "data-src" if defer else "src" %}

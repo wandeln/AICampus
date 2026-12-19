@@ -1,13 +1,13 @@
 """
-Reaper: Container nach Idle-Timeout entfernen. Mit Sleep-Backup
-(AICAMPUS_URL gesetzt) wandert das Volume als tar.gz auf den
-AICampus-Server und wird danach gelöscht (s. backup.py); ohne bleibt
-es erhalten (altes Verhalten).
+Reaper: remove containers after idle timeout. With sleep backup
+(AICAMPUS_URL set) the volume is sent as tar.gz to the
+AICampus server and then deleted (see backup.py); without it, it
+is kept (old behavior).
 
-Registry (in-memory): key → {spec, last_activity}. Bei Agent-Neustart wird
-die Registry aus den Docker-Labels rekonstruiert (Spec kommt per
-idempotentem POST /workspaces nachgereicht). Workspaces mit aktivem
-Run-Job sind immun (kein Kill mitten im Training).
+Registry (in-memory): key → {spec, last_activity}. On agent restart
+the registry is reconstructed from the Docker labels (the spec is supplied
+later via the idempotent POST /workspaces). Workspaces with an active
+run job are immune (no kill in the middle of training).
 """
 
 import threading
@@ -22,8 +22,8 @@ class WorkspaceRegistry:
         self._items: dict[str, dict] = {}
 
     def register(self, key: str, spec: dict) -> None:
-        # Merge statt Replace: POST /workspaces kommt bei jedem Status-Poll,
-        # und der Zustand (disk/mem/hold) darf dabei NIE wegfallen.
+        # Merge instead of replace: POST /workspaces arrives on every status poll,
+        # and the state (disk/mem/hold) must NEVER get lost in the process.
         with self._lock:
             item = self._items.get(key) or {}
             item["spec"] = spec
@@ -45,15 +45,15 @@ class WorkspaceRegistry:
             self._items.pop(key, None)
 
     def all_items(self) -> list[tuple[str, dict]]:
-        """Alle Einträge als (key, info)-Paare (Kopien — Mutation geht
-        nur über die Registry-Methoden)."""
+        """All entries as (key, info) pairs (copies — mutation only goes
+        through the registry methods)."""
         with self._lock:
             return [(k, dict(v)) for k, v in self._items.items()]
 
     def set_disk(self, key: str, disk: dict | None) -> None:
-        """Disk-Quota-Zustand je Workspace (Cache für UI + Watchdog).
+        """Disk quota state per workspace (cache for UI + watchdog).
 
-        `all_items()`/`get()` liefern Kopien — Mutationen gehen nur so.
+        `all_items()`/`get()` return copies — mutations only go through the methods.
         """
         with self._lock:
             if key in self._items:
@@ -62,9 +62,9 @@ class WorkspaceRegistry:
     def set_hold(self, key: str, hold: dict) -> None:
         """Auto-Start-Hold: {reason: "user"|"quota"}.
 
-        "user"  = manuelles Stoppen (endet erst mit explizitem Start),
-        "quota" = Sperre nach Quota-Kill + Auto-Aufräumen (endet, wenn
-                  der Student per ▶ Starten neu startet).
+        "user"  = manual stop (ends only with an explicit start),
+        "quota" = lock after quota kill + auto cleanup (ends when
+                  the student restarts via ▶ Start).
         """
         with self._lock:
             if key in self._items:
@@ -76,31 +76,31 @@ class WorkspaceRegistry:
                 self._items[key].pop("hold", None)
 
     def set_mem(self, key: str, mem: dict | None) -> None:
-        """RAM-Usage je Workspace (UI-Cache, Reaper-Zyklus)."""
+        """RAM usage per workspace (UI cache, reaper cycle)."""
         with self._lock:
             if key in self._items:
                 self._items[key]["mem"] = mem
 
     def set_sleep(self, key: str, sleep: dict | None) -> None:
-        """Sleep-Backup-Zustand: {at, size} (None = entfernen).
+        """Sleep backup state: {at, size} (None = remove).
 
-        Setzt backup.maybe_sleep_backup nach erfolgreichem Upload —
-        das Volume ist dann weg, der Arbeitsstand liegt auf dem
-        AICampus-Server (UI: „Backup auf Server“)."""
+        Set by backup.maybe_sleep_backup after a successful upload —
+        the volume is gone then, the work state lives on the
+        AICampus server (UI: "Backup on server")."""
         with self._lock:
             if key in self._items:
                 self._items[key]["sleep"] = sleep
 
     def rebuild_from_docker(self) -> int:
-        """Nach Neustart: bekannte Container mit Grace-Periode auffüllen."""
+        """After restart: fill known containers with a grace period."""
         n = 0
         try:
             for ws in docker_ops.list_workspaces():
                 with self._lock:
                     if ws["key"] not in self._items:
                         self._items[ws["key"]] = {
-                            "spec": None,  # kommt via POST /workspaces
-                            "last_activity": time.time(),  # volle Idle-Periode
+                            "spec": None,  # comes via POST /workspaces
+                            "last_activity": time.time(),  # full idle period
                         }
                         n += 1
         except Exception:
@@ -112,10 +112,10 @@ REGISTRY = WorkspaceRegistry()
 
 
 def _sweep() -> None:
-    """Ein Reaper-Durchlauf: Disk-Quota, RAM-Cache, idle Container.
+    """One reaper pass: disk quota, RAM cache, idle containers.
 
-    RAM kommt aus EINEM docker-stats-Call für alle Container (ein Call
-    je Container kostet 1–3 s — für den 10-s-Zyklus zu teuer).
+    RAM comes from ONE docker-stats call for all containers (one call
+    per container costs 1–3 s — too expensive for the 10 s cycle).
     """
     now = time.time()
     active = runs.active_keys()
@@ -133,39 +133,39 @@ def _sweep() -> None:
             try:
                 docker_ops.stop_container_only(key)
             except Exception:
-                continue  # Retry im nächsten Sweep
+                continue  # retry in the next sweep
         if not backup.maybe_sleep_backup(key):
-            continue  # Upload fehlgeschlagen → Volume bleibt, Retry (Backoff)
-        REGISTRY.touch(key)  # Container weg + Volume weg (bzw. Feature aus) → erledigt
+            continue  # upload failed → volume stays, retry (backoff)
+        REGISTRY.touch(key)  # container gone + volume gone (or feature off) → done
 
 
 def _check_disk_quota(key: str, info: dict) -> None:
-    """Disk-Quota-Watchdog: Warnung bei 100%, Stopp + Aufräumen bei 150%.
+    """Disk quota watchdog: warning at 100%, stop + cleanup at 150%.
 
-    Die Messung läuft hostseitig (Volume-Mountpoint des Docker-Daemons,
-    s. docker_ops.workspace_disk_usage) — vom Container aus nicht
-    killbar und auch bei gestopptem Container möglich. Bei >150% wird
-    der Container SOFT-gestoppt (Volume bleibt) und automatisch
-    aufgeräumt: die neuesten Dateien (typ. Logs/Checkpoints, s.
-    purge_newest_files) werden gelöscht, bis wieder unter 100% liegt —
-    die (älteren) Eigen-Dateien des Students bleiben erhalten. Danach
-    bleibt der Auto-Start gesperrt (hold "quota"); der Student startet
-    die Umgebung in Ruhe selbst per ▶ Starten (hebt die Sperre auf).
-    Fehlende Quota (None/0) = kein Limit. Fehler bleiben stumm (best
+    Measurement happens host-side (volume mountpoint of the Docker daemon,
+    see docker_ops.workspace_disk_usage) — cannot be killed from inside the
+    container and works even with a stopped container. At >150%
+    the container is SOFT-stopped (volume stays) and automatically
+    cleaned up: the newest files (typ. logs/checkpoints, see
+    purge_newest_files) are deleted until usage is below 100% again —
+    the student's own (older) files are kept. Afterwards
+    auto-start stays locked (hold "quota"); the student restarts
+    the environment on their own time via ▶ Start (lifts the lock).
+    Missing quota (None/0) = no limit. Errors stay silent (best
     effort).
     """
     try:
         spec = info.get("spec") or {}
         quota_mb = spec.get("disk_quota_mb")
-        # ALLE Workspaces messen (nicht nur Quota-Task): die Engine-UI
-        # (Admin/Kurs-Settings) zeigt die Disk-Nutzung je Session.
+        # measure ALL workspaces (not just quota tasks): the engine UI
+        # (admin/course settings) shows disk usage per session.
         usage = docker_ops.workspace_disk_usage(
             key, spec.get("readonly_paths") or [])
         disk = dict(info.get("disk") or {})
         disk.update({"usage": usage, "quota_mb": quota_mb,
                      "at": time.time()})
         if not quota_mb:
-            # Kein Limit → kein over/hard-State (UI zeigt nur die Nutzung).
+            # No limit → no over/hard state (UI shows only the usage).
             disk.update({"over": False, "hard": False, "killed_at": None})
             REGISTRY.set_disk(key, disk)
             return
@@ -175,12 +175,12 @@ def _check_disk_quota(key: str, info: dict) -> None:
         if hard:
             if docker_ops.container_state(key) == "running":
                 _note_runs_for_quota_kill(key, usage, quota_mb)
-                # SOFT-Stopp (kein rm!): exited-Container + Volume bleiben.
+                # SOFT stop (no rm!): exited container + volume stay.
                 docker_ops.stop_container_soft(key)
                 disk["killed_at"] = time.time()
-            # Automatisches Aufräumen (hostseitig, geht auch bei
-            # gestopptem Container): neueste Dateien weg, bis wieder
-            # unter 100% — danach kann der Student in Ruhe ▶ Starten.
+            # Automatic cleanup (host-side, works even with a
+            # stopped container): newest files gone until below
+            # 100% — after that the student can ▶ Start in peace.
             n_purged, freed = docker_ops.purge_newest_files(
                 key, quota_mb * 1024 * 1024,
                 spec.get("readonly_paths") or [])
@@ -193,10 +193,10 @@ def _check_disk_quota(key: str, info: dict) -> None:
                              "hard": usage > int(quota_mb *
                                                  config.QUOTA_KILL_FACTOR)
                                                  * 1024 * 1024})
-            # Auto-Start bleibt gesperrt, bis der Student per ▶ Starten
-            # neu startet (kein Auto-Start, kein Kill-Loop). Ein
-            # manuelles Stoppen (hold "user") hat Vorrang und wird nicht
-            # überschrieben.
+            # Auto-start stays locked until the student restarts via ▶ Start
+            # (no auto-start, no kill loop). A
+            # manual stop (hold "user") takes precedence and is not
+            # overwritten.
             if (info.get("hold") or {}).get("reason") != "user":
                 REGISTRY.set_hold(key, {"reason": "quota"})
         else:
@@ -207,10 +207,10 @@ def _check_disk_quota(key: str, info: dict) -> None:
 
 
 def _note_runs_for_quota_kill(key: str, usage: int, quota_mb: int) -> None:
-    """Vor dem Quota-Kill: aktive Runs informieren + stoppen.
+    """Before the quota kill: notify + stop active runs.
 
-    Der Container-Kill beendet die Prozesse ohnehin; die Notiz macht den
-    Grund in der Konsolen-Ausgabe verständlich.
+    The container kill ends the processes anyway; the note makes the
+    reason understandable in the console output.
     """
     usage_mb = usage // (1024 * 1024)
     for rid in runs.active_run_ids(key):
@@ -229,17 +229,17 @@ def _note_runs_for_quota_kill(key: str, usage: int, quota_mb: int) -> None:
 
 
 def reaper_loop(stop_event: threading.Event) -> None:
-    """Background-Loop (alle 30 s), läuft in einem eigenen Thread."""
+    """Background loop (every 30 s), runs in its own thread."""
     last_prune = 0.0
     while not stop_event.is_set():
         try:
             _sweep()
             runs.maybe_garbage_collect()
-            docker_ops.cull_deadline_images()  # Task-Images nach Deadline
+            docker_ops.cull_deadline_images()  # task images after deadline
             now = time.time()
-            if now - last_prune >= 3600:  # stündlich, moderat (s. Helper)
+            if now - last_prune >= 3600:  # hourly, moderate (see helper)
                 last_prune = now
-                docker_ops.prune_build_artifacts()  # Build-Cache + Dangling
+                docker_ops.prune_build_artifacts()  # build cache + dangling
         except Exception:
             pass
         stop_event.wait(config.REAPER_INTERVAL)

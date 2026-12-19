@@ -1,17 +1,17 @@
 """
-Asynchrone Run-Jobs (langlaufende Trainings etc.).
+Asynchronous run jobs (long-running trainings etc.).
 
-Jeder Job: docker-exec-Prozess im Hintergrund-Thread, Log-Tail in
-Speicher (letzte N Zeilen je Stream). Stop/Timeout killen zuerst den
-Prozessbaum IM Container (PID-Datei + /proc-Walk) und dann den
-docker-exec-Client — Client-kill allein würde die Container-Prozesse
-verorphanen (ohne TTY räumt der Daemon sie nicht auf). GPU-Jobs gehen
-durch eine Semaphore (FIFO-Queue, max. GPU_MAX_JOBS parallel — die GPU
-soll bewusst nicht voll ausgelastet werden).
+Each job: docker-exec process in a background thread, log tail in
+memory (last N lines per stream). Stop/timeout first kill the
+process tree INSIDE the container (PID file + /proc walk) and then the
+docker-exec client — killing only the client would orphan the container
+processes (without a TTY the daemon doesn't clean them up). GPU jobs go
+through a semaphore (FIFO queue, max. GPU_MAX_JOBS in parallel — the GPU
+is deliberately not meant to be fully utilized).
 
-Die Jobs leben in-memory; nach Agent-Neustart sind laufende Jobs verloren
-(AICampus zeigt dann „Lauf nicht mehr verfügbar" — Workspace/State bleibt
-im Volume erhalten).
+Jobs live in memory; after an agent restart running jobs are lost
+(AICampus then shows "Run no longer available" — workspace/state stays
+in the volume).
 """
 
 import os
@@ -41,7 +41,7 @@ class RunJob:
     exit_code: int | None = None
     started_at: float = field(default_factory=time.time)
     finished_at: float | None = None
-    cancelled: bool = field(default=False)  # Stop vor Prozess-Start (z. B. GPU-Warte)
+    cancelled: bool = field(default=False)  # stop before process start (e.g. GPU wait)
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _gpu_sem: threading.Semaphore | None = None
 
@@ -57,7 +57,7 @@ class RunJob:
                 "finished_at": self.finished_at,
                 "duration": (self.finished_at or time.time()) - self.started_at,
             }
-        # GPU-Queue: wie viele GPU-Jobs stehen vor mir? (FIFO)
+        # GPU queue: how many GPU jobs are ahead of me? (FIFO)
         if self.gpu and out["status"] == "queued":
             out["queue_position"] = queue_position_ahead(self)
         return out
@@ -69,7 +69,7 @@ GPU_SEM = threading.Semaphore(config.GPU_MAX_JOBS)
 
 
 def list_runs(key: str) -> list[dict]:
-    """Runs eines Workspaces, neueste zuerst (max. 50)."""
+    """Runs of a workspace, newest first (max. 50)."""
     with RUNS_LOCK:
         jobs = [j for j in RUNS.values() if j.key == key]
     jobs.sort(key=lambda j: j.started_at, reverse=True)
@@ -77,7 +77,7 @@ def list_runs(key: str) -> list[dict]:
 
 
 def queue_position_ahead(job: RunJob) -> int:
-    """Anzahl der GPU-Jobs vor `job` in der Queue (laufende + früher gestartete)."""
+    """Number of GPU jobs ahead of `job` in the queue (running + started earlier)."""
     with RUNS_LOCK:
         return sum(
             1 for j in RUNS.values()
@@ -97,25 +97,25 @@ def get_run(key: str, run_id: str) -> RunJob | None:
 
 
 def active_keys() -> set[str]:
-    """Workspaces mit aktivem Job (Reaper-Immunität)."""
+    """Workspaces with an active job (reaper immunity)."""
     with RUNS_LOCK:
         return {j.key for j in RUNS.values() if j.status in ("queued", "running")}
 
 
 def active_run_ids(key: str) -> list[str]:
-    """Run-IDs eines Workspaces mit aktivem Job (queued/running)."""
+    """Run IDs of a workspace with an active job (queued/running)."""
     with RUNS_LOCK:
         return [j.run_id for j in RUNS.values()
                 if j.key == key and j.status in ("queued", "running")]
 
 
-# ── In-Container-Kill ─────────────────────────────────────────────
-# docker exec -i (ohne TTY): stirbt der Client, überlebt der
-# Container-Prozess, bis er selbst auf stdout schreibt (SIGPIPE) —
-# z. B. ein Trainingsloop läuft sonst ewig weiter (CPU-Leak je
-# gestopptem Run). → Beim Start notiert der exec-Prozess seine PID in
-# eine PID-Datei; Stop/Timeout killen den kompletten Prozessbaum im
-# Container per /proc-Walk (kein procps/setsid nötig).
+# ── In-container kill ─────────────────────────────────────────────
+# docker exec -i (without TTY): if the client dies, the container
+# process survives until it writes to stdout itself (SIGPIPE) —
+# e.g. a training loop would otherwise run forever (CPU leak per
+# stopped run). → At start the exec process writes its PID to
+# a PID file; stop/timeout kill the whole process tree in the
+# container via /proc walk (no procps/setsid needed).
 _TREE_KILL = (
     'kt(){ r=$1; for d in /proc/[0-9]*; do p=${d#/proc/}; '
     '[ "$p" = "$r" ] && continue; s=$(cat "$d/stat" 2>/dev/null) || continue; '
@@ -129,7 +129,7 @@ def _pidfile(run_id: str) -> str:
 
 
 def _kill_in_container(job: RunJob) -> None:
-    """Prozessbaum des Runs im Container killen (best effort)."""
+    """Kill the run's process tree in the container (best effort)."""
     pidfile = _pidfile(job.run_id)
     cmd = (f"{_TREE_KILL}; pid=$(cat {pidfile} 2>/dev/null); "
            f"rm -f {pidfile}; [ -n \"$pid\" ] && kt \"$pid\"")
@@ -137,7 +137,7 @@ def _kill_in_container(job: RunJob) -> None:
         docker_ops._docker("exec", docker_ops.container_name(job.key),
                            "sh", "-c", cmd, timeout=30, check=False)
     except Exception:
-        pass  # Container weg/Daemon-Problem → Client-Kill greift noch
+        pass  # container gone / daemon problem → client kill still works
 
 
 def _drain(pipe, lines: deque, lock: threading.Lock) -> None:
@@ -160,7 +160,7 @@ def _drain(pipe, lines: deque, lock: threading.Lock) -> None:
 
 
 def _watchdog(job: RunJob) -> None:
-    """Wartet auf den Prozess; Timeout → Kill."""
+    """Waits for the process; timeout → kill."""
     proc = job.proc
     assert proc is not None
     timed_out = False
@@ -188,7 +188,7 @@ def _watchdog(job: RunJob) -> None:
 
 def start_run(key: str, command: str, working_dir: str = "/workspace",
               timeout: int | None = None, gpu: bool = False) -> RunJob:
-    """Job starten (GPU-Jobs warten ggf. auf die Semaphore)."""
+    """Start job (GPU jobs wait on the semaphore if necessary)."""
     docker_ops._ensure_running(key)
     run_id = uuid.uuid4().hex
     job = RunJob(
@@ -207,12 +207,12 @@ def start_run(key: str, command: str, working_dir: str = "/workspace",
                 with job._lock:
                     job.status = "running"
             if job.cancelled:
-                # Stop-Anforderung vor Prozess-Start (z. B. während GPU-
-                # Warte oder kurz nach start_run) → nicht starten.
+                # stop request before process start (e.g. during GPU
+                # wait or shortly after start_run) → don't start.
                 _abort_cancelled(job)
                 return
-            # PID-Datei: der exec-Prozess (sh) notiert seine eigene PID →
-            # Stop/Timeout können den kompletten Baum IM Container killen.
+            # PID file: the exec process (sh) writes its own PID →
+            # stop/timeout can kill the whole tree INSIDE the container.
             wrapped = f"echo $$ > {_pidfile(run_id)}; {job.command}"
             cmd = ["docker", "exec", "-i", "-w", job.working_dir,
                    docker_ops.container_name(key), "sh", "-c", wrapped]
@@ -227,7 +227,7 @@ def start_run(key: str, command: str, working_dir: str = "/workspace",
             with job._lock:
                 job.status = "running"
             _watchdog(job)
-        except Exception as e:  # noqa: BLE001 — Job-Thread darf nie sterben
+        except Exception as e:  # noqa: BLE001 — job thread must never die
             with job._lock:
                 if job.status in ("queued", "running"):
                     job.status = "killed"
@@ -242,7 +242,7 @@ def start_run(key: str, command: str, working_dir: str = "/workspace",
 
 
 def _abort_cancelled(job: RunJob) -> None:
-    """Queued Job nach Stop-Anforderung nicht starten (z. B. GPU-Warte)."""
+    """Don't start a queued job after a stop request (e.g. GPU wait)."""
     with job._lock:
         job.status = "killed"
         job.stderr.append("[agent] Gestoppt (vor Start).")
@@ -253,10 +253,10 @@ def _abort_cancelled(job: RunJob) -> None:
 
 
 def stop_run(key: str, run_id: str) -> bool:
-    """Laufenden Job killen (Prozessbaum im Container + exec-Client).
+    """Kill a running job (process tree in the container + exec client).
 
-    Queued Jobs ohne Prozess (z. B. Warten auf die GPU-Semaphore) werden
-    per `cancelled`-Flag markiert — der Worker bricht vor dem Start ab.
+    Queued jobs without a process (e.g. waiting on the GPU semaphore) are
+    marked via the `cancelled` flag — the worker aborts before starting.
     """
     job = get_run(key, run_id)
     if job is None or job.status not in ("queued", "running"):
@@ -276,7 +276,7 @@ def stop_run(key: str, run_id: str) -> bool:
 
 
 def maybe_garbage_collect(max_age: float = 3600 * 6) -> None:
-    """Fertige Jobs nach 6 h aus dem Speicher entfernen (Logs bleiben in DB)."""
+    """Remove finished jobs from memory after 6 h (logs stay in DB)."""
     now = time.time()
     with RUNS_LOCK:
         dead = [rid for rid, j in RUNS.items()

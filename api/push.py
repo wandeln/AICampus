@@ -1,13 +1,13 @@
 """
-Web-Push-Subscriptions (M3): Browser-Subscriptionen (PushManager) speichern,
-damit In-App-Benachrichtigungen auch als Browser-Push zugestellt werden
-können, wenn kein AICampus-Tab offen ist (Versand: services/notifications.py
-via pywebpush/FCM, VAPID-Keys aus .env).
+Web push subscriptions (M3): store browser subscriptions (PushManager)
+so that in-app notifications can also be delivered as browser push
+when no AICampus tab is open (sending: services/notifications.py
+via pywebpush/FCM, VAPID keys from .env).
 
-- GET  /api/push/status        → Feature aktiv? + öffentlicher VAPID-Key
-- POST /api/push/subscribe     → Subscription speichern/aktualisieren
-                                 (Dedupe-Key: Endpoint, ein pro Gerät)
-- POST /api/push/unsubscribe   → Subscription löschen (Permission entzogen)
+- GET  /api/push/status        → feature active? + public VAPID key
+- POST /api/push/subscribe     → store/update subscription
+                                 (dedupe key: endpoint, one per device)
+- POST /api/push/unsubscribe   → delete subscription (permission revoked)
 """
 
 import logging
@@ -28,10 +28,10 @@ logger = logging.getLogger(__name__)
 
 
 class SubscribeRequest(BaseModel):
-    """PushSubscription-JSON aus dem Browser (PushManager.subscribe).
+    """PushSubscription JSON from the browser (PushManager.subscribe).
 
-    expirationTime & Co. bleiben bewusst unmodelliert (Pydantic ignoriert
-    unbekannte Felder) — relevant sind nur Endpoint + Keys.
+    expirationTime & co. are deliberately left unmodelled (Pydantic ignores
+    unknown fields) — only endpoint + keys are relevant.
     """
 
     endpoint: str
@@ -44,7 +44,7 @@ class UnsubscribeRequest(BaseModel):
 
 @router.get("/status")
 async def push_status(user: User = Depends(get_current_user)):
-    """Feature-Status + öffentlicher VAPID-Key für PushManager.subscribe."""
+    """Feature status + public VAPID key for PushManager.subscribe."""
     enabled = push_enabled()
     return {"enabled": enabled, "public_key": VAPID_PUBLIC_KEY if enabled else ""}
 
@@ -56,11 +56,11 @@ async def push_subscribe(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Subscription speichern oder aktualisieren (Dedupe via Endpoint).
+    """Store or update subscription (dedupe via endpoint).
 
-    Wird vom Service Worker (subscribe + pushsubscriptionchange,
-    d. h. Key-Rotation) und vom „Push aktivieren“-Button im
-    Glocken-Menü aufgerufen.
+    Called by the service worker (subscribe + pushsubscriptionchange,
+    i.e. key rotation) and by the "Enable push" button in the
+    bell menu.
     """
     p256dh = (data.keys or {}).get("p256dh", "")
     auth = (data.keys or {}).get("auth", "")
@@ -72,8 +72,8 @@ async def push_subscribe(
         select(PushSubscription).where(PushSubscription.endpoint == data.endpoint)
     ).first()
     if row:
-        # Gleicher Browser, (ggf. anderer Account): Endpoint gehört jetzt
-        # dem aktuellen User — die alte Zuordnung wäre totes Gewicht.
+        # Same browser, (possibly different account): the endpoint now belongs
+        # to the current user — the old assignment would be dead weight.
         row.user_id = user.id  # type: ignore[arg-type]
         row.p256dh = p256dh
         row.auth = auth
@@ -99,7 +99,7 @@ async def push_unsubscribe(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Subscription des Users löschen („Push abschalten“ im Glocken-Menü)."""
+    """Delete the user's subscription ("Disable push" in the bell menu)."""
     row = session.exec(
         select(PushSubscription).where(PushSubscription.endpoint == data.endpoint)
     ).first()

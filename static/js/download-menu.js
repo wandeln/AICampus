@@ -1,9 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────
-// Download-Button (Icon: partials/icons.html download_icon) mit kleinem Menü: PDF oder HTML (ZIP).
+// Download button (icon: partials/icons.html download_icon) with a small menu: PDF or HTML (ZIP).
 //   <button data-download-menu data-pdf="/…/print" data-html="/…/html">…</button>
-// Öffnet die gewählte Export-Seite in einem neuen Tab. Optik wie das
-// Zugriffs-Menü der Slides (deck-access-menu.js). Event-Delegation →
-// funktioniert auch für dynamisch erzeugte Buttons.
+// Opens the chosen export page in a new tab. Look like the
+// access menu of the slides (deck-access-menu.js). Event delegation →
+// also works for dynamically created buttons.
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   const ITEMS = [
@@ -45,7 +45,7 @@
     const r = btn.getBoundingClientRect();
     const w = menu.offsetWidth, h = menu.offsetHeight;
     menu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + "px";
-    // unterhalb des Buttons; passt es nicht in den Viewport → darüber
+    // below the button; if it does not fit in the viewport → above
     menu.style.top = (r.bottom + 6 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px";
     document.addEventListener("keydown", onKey, true);
   }

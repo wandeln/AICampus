@@ -1,18 +1,18 @@
 // ─────────────────────────────────────────────────────────────────────
-// Live-Notizen: Viewer (Studierende) + Laser-Overlay + „Presenter folgen“.
+// Live notes: viewer (students) + laser overlay + "follow presenter".
 //
-// - Student: zeichnet freigegebene Notizen (Stift = Mode 0, Whiteboard = Mode 1)
-//   live auf eigene Canvases; der Stift-Button links unten (Taste C) blendet sie aus/ein.
-// - Tutor (opts.tutor): KEINE Canvases (die zeichnet das Chalkboard-Plugin),
-//   nur Laser anderer Tutoren + Folgen-Dropdown.
-// - Folgen: Dropdown mit einem Eintrag je Dozent, der live verfolgbar ist (Taste V beim Dozenten).
-//   Ohne Notizen (nicht freigegeben / vom Studi ausgeblendet) folgt man nur der Folie,
-//   ohne Whiteboard und Laser.
+// - Student: draws shared notes (pen = mode 0, whiteboard = mode 1)
+//   live onto own canvases; the pen button bottom left (key C) toggles them.
+// - Tutor (opts.tutor): NO canvases (drawn by the chalkboard plugin),
+//   only lasers of other tutors + follow dropdown.
+// - Follow: dropdown with one entry per lecturer who can be followed live (key V on the lecturer's side).
+//   Without notes (not shared / hidden by the student) you only follow the slide,
+//   without whiteboard and laser.
 //
-// Rendering = Kopie der Plugin-Funktionen (static/vendor/reveal/plugin/chalkboard/
-// plugin.js: drawWithBoardmarker/drawWithChalk/eraseWithSponge) — in Sync halten!
-// Geometrie wie das Plugin: Config-Raum (SLIDE_W×SLIDE_H) mit min-Skala, zentriert.
-// Siehe docs/LLM-plans/slide-annotations-live-share.md.
+// Rendering = copy of the plugin functions (static/vendor/reveal/plugin/chalkboard/
+// plugin.js: drawWithBoardmarker/drawWithChalk/eraseWithSponge) — keep in sync!
+// Geometry like the plugin: config space (SLIDE_W×SLIDE_H) with min scale, centered.
+// See docs/LLM-plans/slide-annotations-live-share.md.
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   const L = window.aicampusLive;
@@ -21,13 +21,13 @@
   const CHALKS = ["rgba(255,255,255,1)", "rgba(96,154,244,1)", "rgba(237,20,28,1)", "rgba(20,237,28,1)",
     "rgba(220,133,41,1)", "rgba(220,0,220,1)", "rgba(255,220,0,1)"];
   const MARKER_W = 3, CHALK_W = 7, ERASER_R = 20;
-  const PEN_REF = 1.5;   // Skala, bei der die Breiten den Pixelwerten entsprechen (= plugin.js penK)
+  const PEN_REF = 1.5;   // scale at which widths match pixel values (= plugin.js penK)
   const GRIDS = { chalkboard: { color: "rgba(50,50,10,0.5)", distance: 80, width: 2 },
     whiteboard: { color: "rgba(127,127,255,0.1)", distance: 40, width: 2 } };
   const LASER_STALE_MS = 2000;
 
-  // ── Rendering (Kopie der Plugin-Funktionen) ──────────────────────
-  /** white: Whiteboard (Filzstift) statt Blackboard (Kreide) im Modus 1; G = {sc, xo, yo} (Config-Raum → Pixel) */
+  // ── Rendering (copy of the plugin functions) ──────────────────────
+  /** white: whiteboard (felt-tip) instead of blackboard (chalk) in mode 1; G = {sc, xo, yo} (config space → pixels) */
   function drawEvent(ctx, mode, e, G, white) {
     const X = (x) => G.xo + x * G.sc, Y = (y) => G.yo + y * G.sc;
     if (e.type === "draw") {
@@ -67,20 +67,20 @@
   const BOARD = '<svg viewBox="0 0 16 16" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="1"></rect><path d="M1.5 13.5h13"></path></svg>';
 
   /**
-   * opts: { reveal, root (#reveal-root), tutor, deckId, assetBoard (Whiteboard-Textur-URL),
+   * opts: { reveal, root (#reveal-root), tutor, deckId, assetBoard (whiteboard texture URL),
    *         selfUserId }
-   * Pro Mount (Reveal-Instanz) aufrufen; baut die DOM-Teile neu (alte werden entfernt).
+   * Call once per mount (Reveal instance); rebuilds the DOM parts (old ones are removed).
    */
-  // Zustand über Remounts hinweg (Live-Update des Decks baut den Viewer neu auf)
-  let guestAutoFollowed = false;   // Gast folgt nur beim Öffnen automatisch
-  let followUid = null;            // User-ID des gefolgten Tutors
-  let wbManual = false;            // Student hat „Whiteboard“ selbst geöffnet
-  let board = 0;                   // aktuelles Whiteboard-Board (folgt dem Tutor)
+  // State across remounts (live deck update rebuilds the viewer)
+  let guestAutoFollowed = false;   // guest follows automatically only on open
+  let followUid = null;            // user ID of the followed tutor
+  let wbManual = false;            // student opened "Whiteboard" themselves
+  let board = 0;                   // current whiteboard board (follows the tutor)
   function mount(opts) {
     const { reveal, root, tutor } = opts;
-    const WHITE = opts.board === "whiteboard";   // Whiteboard: Filzstift statt Kreide
+    const WHITE = opts.board === "whiteboard";   // whiteboard: felt-tip instead of chalk
     const GRID = GRIDS[WHITE ? "whiteboard" : "chalkboard"];
-    // Remount: alte DOM-Teile + Listener des vorigen Mounts entfernen
+    // Remount: remove old DOM parts + listeners of the previous mount
     root.querySelectorAll(".slive-root, .slive-ui, .slive-laser-box, .slive-board-btn").forEach((el) => el.remove());
     (window._sliveOffs || []).forEach((f) => f());
     const offs = (window._sliveOffs = []);
@@ -89,9 +89,9 @@
     const LS_KEY = "aicampus-live-notes-" + opts.deckId;
     let visible = localStorage.getItem(LS_KEY) !== "0";
     const cache = new Map();        // uid → Map("mode|f" → {rev, events[]})
-    const notesOn = () => visible && L.shared;   // Student: Notizen freigegeben + selbst eingeschaltet
+    const notesOn = () => visible && L.shared;   // student: notes shared + switched on by themselves
     const penBtn = tutor ? null : root.querySelector(".slides-pen-btn");
-    let navLock = 0;                // programmatische Navigation läuft (kein Auto-Unfollow)
+    let navLock = 0;                // programmatic navigation in progress (no auto-unfollow)
     let stage = null, notes = null, wb = null, wbNum = null, grid = null, laserBox = null;
     let nctx = null, wctx = null;
 
@@ -102,7 +102,7 @@
 
     const boardBtn = document.createElement("button");
     boardBtn.type = "button";
-    boardBtn.className = "slive-btn slive-board-btn";   // Studierende: links unten, über dem Stift-Button
+    boardBtn.className = "slive-btn slive-board-btn";   // students: bottom left, above the pen button
     boardBtn.title = _("Show whiteboard");
     boardBtn.innerHTML = BOARD;
     const select = document.createElement("select");
@@ -111,21 +111,21 @@
 
     if (!tutor) {
       boardBtn.addEventListener("click", () => {
-        // Folgen beenden: sonst bestimmt der gefolgte Dozent weiter allein, ob das Whiteboard offen ist
-        // (Klick wirkte dann nicht, bis ein Folienwechsel das Folgen beendete)
+        // End following: otherwise the followed lecturer alone keeps deciding whether the whiteboard is open
+        // (the click would have no effect until a slide change ended following)
         const show = wbState().show;
         followUid = null;
-        wbManual = !show;   // offen → zurück zu den Slides, sonst Whiteboard selbst öffnen
+        wbManual = !show;   // open → back to the slides, otherwise open the whiteboard yourself
         refreshUi(); render();
       });
       boardBtn.addEventListener("click", () => boardBtn.blur());
       root.appendChild(boardBtn);
     }
     ui.appendChild(select);
-    // Fokus nach Klick abgeben: kein Fokusrahmen, und Leertaste/Enter/Pfeile gehen nicht an den Button
+    // Release focus after click: no focus ring, and space/enter/arrows do not go to the button
     ui.addEventListener("click", (e) => e.target.closest?.("button")?.blur());
 
-    // Laser-Overlay (Tutor + Student): Punkte + Spur
+    // Laser overlay (tutor + student): points + trail
     laserBox = document.createElement("div");
     laserBox.className = "slive-laser-box";
     root.appendChild(laserBox);
@@ -140,7 +140,7 @@
       wbWrap.style.backgroundImage = `url("${opts.assetBoard}")`;
       grid = document.createElement("canvas");
       wb = document.createElement("canvas");
-      // Seiten-Leiste: identisches Markup + CSS wie beim Tutor (chalkboard/style.css, .boardhandle)
+      // Page bar: identical markup + CSS as for the tutor (chalkboard/style.css, .boardhandle)
       const wbNav = document.createElement("div");
       wbNav.className = "boardhandle";
       wbNav.innerHTML = '<ul><li><a href="#" title="' + _("Previous page") + '">&#8593;</a></li><li class="boardnum" title="' + _("Whiteboard page") + '">1</li><li><a href="#" title="' + _("Next page") + '">&#8595;</a></li></ul>';
@@ -150,14 +150,14 @@
       wbNum = wbNav.querySelector(".boardnum");
       wbWrap.append(grid, wb, wbNav);
       stage.append(notes, wbWrap);
-      // vor den UI-Elementen einfügen (Overlay unter den Buttons)
+      // insert before the UI elements (overlay below the buttons)
       root.insertBefore(stage, ui);
       nctx = notes.getContext("2d");
       wctx = wb.getContext("2d");
       stage._wb = wbWrap;
     }
 
-    // ── Geometrie ────────────────────────────────────────────────────
+    // ── Geometry ────────────────────────────────────────────────────
     const size = () => ({ w: root.clientWidth || window.innerWidth, h: root.clientHeight || window.innerHeight });
     function geo() {
       const { w, h } = size();
@@ -189,18 +189,18 @@
       for (let y = fy; y < h; y += d) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
     }
 
-    // ── Aktuelle Position ────────────────────────────────────────────
+    // ── Current position ────────────────────────────────────────────
     function pos() {
       const i = reveal.getIndices();
       return { h: i.h || 0, v: i.v || 0, f: i.f == null ? -1 : i.f, uid: L.uidFor(i.h || 0, i.v || 0) };
     }
     const row = (uid, mode, f) => (cache.get(uid) || new Map()).get(mode + "|" + f);
-    // Whiteboard ist global (Pseudo-Folie L.WB, eine Zeile je Seite)
+    // Whiteboard is global (pseudo slide L.WB, one row per page)
     const wbRows = () => [...(cache.get(L.WB) || new Map()).entries()].filter(([k]) => k.startsWith("1|")).map(([, r]) => r);
     const wbHasInk = () => wbRows().some((r) => r.events.length > 0);
 
-    // Whiteboard sichtbar? Folgen: wie der gefolgte Tutor (im Whiteboard + dessen Seite).
-    // Sonst nur, wenn der Student es selbst per Button geöffnet hat.
+    // Whiteboard visible? Following: like the followed tutor (in the whiteboard + its page).
+    // Otherwise only if the student opened it themselves via the button.
     function wbState() {
       if (followUid != null) {
         const t = L.presence.find((e) => e.uid === followUid);
@@ -231,8 +231,8 @@
       }
     }
 
-    // Whiteboard-Seite wechseln (Pfeil-Buttons / ↑ ↓): nur bis zur letzten beschriebenen Seite;
-    // beendet das Folgen (Student bleibt im Whiteboard, auf eigener Seite)
+    // Change whiteboard page (arrow buttons / ↑ ↓): only up to the last written page;
+    // ends following (student stays in the whiteboard, on their own page)
     function stepBoard(d) {
       if (!wbState().show) return;
       const pages = [...(cache.get(L.WB) || new Map()).entries()]
@@ -251,7 +251,7 @@
       e.stopImmediatePropagation();
       stepBoard(e.keyCode === 40 ? 1 : -1);
     };
-    // Notizen an/aus (Stift-Button links unten bzw. Taste C) — nur Studierende, nur bei Freigabe
+    // Notes on/off (pen button bottom left or key C) — students only, only when shared
     function toggleNotes() {
       if (!L.shared) return;
       visible = !visible;
@@ -279,12 +279,12 @@
       });
     }
 
-    // ── Laden ────────────────────────────────────────────────────────
+    // ── Loading ────────────────────────────────────────────────────
     async function ensureLoaded() {
       if (tutor || !notesOn()) return;
       const p = pos();
       if (!p.uid) return;
-      await Promise.all([p.uid, L.WB].map(loadUid));   // Folie + globales Whiteboard
+      await Promise.all([p.uid, L.WB].map(loadUid));   // slide + global whiteboard
       refreshUi();
       render();
     }
@@ -305,19 +305,19 @@
       }
     }
 
-    // ── UI-Zustand ───────────────────────────────────────────────────
+    // ── UI state ───────────────────────────────────────────────────
     function refreshUi() {
       if (!tutor) {
         const wbOn = notesOn() && wbState().show;
         boardBtn.style.display = notesOn() && (wbHasInk() || wbOn) ? "" : "none";
-        boardBtn.classList.toggle("slive-off", !wbOn);   // aktiv = normal, inaktiv = blass (wie der Stift-Button)
-        if (penBtn) {   // Stift-Button links unten: Notizen an/aus (nur bei freigegebenen Notizen sichtbar)
+        boardBtn.classList.toggle("slive-off", !wbOn);   // active = normal, inactive = faded (like the pen button)
+        if (penBtn) {   // pen button bottom left: notes on/off (only visible when notes are shared)
           penBtn.style.display = L.shared ? "" : "none";
           penBtn.classList.toggle("slive-off", !visible);
           penBtn.title = visible ? _("Hide the lecturer's notes (key C)") : _("Show the lecturer's notes (key C)");
         }
       }
-      // Folgen-Dropdown: eine Zeile je live verfolgbarem Dozenten (außer mir)
+      // Follow dropdown: one row per lecturer that can be followed live (except me)
       const others = L.presence.filter((e) => e.uid !== opts.selfUserId);
       const show = others.length > 0 || followUid != null;
       select.style.display = show ? "" : "none";
@@ -334,9 +334,9 @@
       select.value = followUid != null && others.some((e) => e.uid === followUid) ? String(followUid) : "";
     }
 
-    // ── Folgen ───────────────────────────────────────────────────────
-    // Dozent: Whiteboard (an/aus + Seite) des gefolgten Dozenten übernehmen
-    let wbLock = 0;                 // programmatischer Wechsel läuft (kein Auto-Unfollow)
+    // ── Following ───────────────────────────────────────────────────
+    // Lecturer: adopt whiteboard (on/off + page) of the followed lecturer
+    let wbLock = 0;                 // programmatic change in progress (no auto-unfollow)
     function followBoard(e) {
       const C = window.RevealChalkboard;
       if (!tutor || !C) return;
@@ -347,7 +347,7 @@
         if (want && C.getBoard() !== (e.board || 0)) C.switchBoard(e.board || 0);
       } finally { wbLock--; }
     }
-    // eigenes Öffnen/Schließen/Seitenwechsel des Whiteboards beendet das Folgen (wie manuelles Navigieren)
+    // own open/close/page change of the whiteboard ends following (like manual navigation)
     document.addEventListener("broadcast", (ev) => {
       const c = ev.content;
       if (tutor && followUid != null && !wbLock && c && c.sender === "chalkboard-plugin"
@@ -369,8 +369,8 @@
         reveal.slide(hv.h, hv.v, e.f >= 0 ? e.f : undefined);
         setTimeout(() => { navLock--; }, 200);
       }
-      // Ziel merken: Reveal kann Fragmente anders klemmen als beim Dozenten (z. B. geändertes Deck) —
-      // das ist kein manuelles Navigieren (s. onNav)
+      // Remember target: Reveal may clamp fragments differently than for the lecturer (e.g. changed deck) —
+      // that is not manual navigation (see onNav)
       const at = reveal.getIndices();
       followIdx = { h: at.h || 0, v: at.v || 0, f: at.f == null ? -1 : at.f };
       followBoard(e);
@@ -379,7 +379,7 @@
     select.addEventListener("change", () => {
       followUid = select.value === "" ? null : Number(select.value);
       goToFollowed();
-      refreshUi(); render();   // auch ohne Navigation: Whiteboard-Zustand des Tutors übernehmen
+      refreshUi(); render();   // also without navigation: adopt the tutor's whiteboard state
     });
     const onNav = () => {
       if (followUid != null && !navLock) {
@@ -388,7 +388,7 @@
         const atTutor = !!e && e.slide === p.uid && (e.f == null ? -1 : e.f) === p.f;
         const atTarget = !!followIdx && p.h === followIdx.h && p.v === followIdx.v && p.f === followIdx.f;
         if (!e || (!atTutor && !atTarget)) {
-          followUid = null;        // manuelles Navigieren beendet das Folgen
+          followUid = null;        // manual navigation ends following
           console.info("[follow] beendet: manuelle Navigation", { presence: e && { slide: e.slide, f: e.f }, pos: p });
           refreshUi();
         }
@@ -401,8 +401,8 @@
     reveal.on("slidechanged", onNav);
     reveal.on("fragmentshown", onNav);
     reveal.on("fragmenthidden", onNav);
-    // Remount (Deck-Update): Folgen bleibt bestehen — Wiederherstellen der eigenen Position nicht als
-    // manuelles Navigieren werten, danach wieder zur Position des Dozenten
+    // Remount (deck update): following persists — do not treat restoring the own position as
+    // manual navigation, afterwards return to the lecturer's position
     if (followUid != null) {
       navLock++;
       setTimeout(() => { navLock--; goToFollowed(); }, 500);
@@ -417,10 +417,10 @@
       setTimeout(() => t.remove(), 3500);
     }
 
-    // ── Laser (Punkte anderer Tutoren) ───────────────────────────────
-    // Der Sender schickt Pakete (`pts`, ~50 ms); sie werden hier gleichmäßig
-    // über die Paketdauer abgespielt (Queue je Laser) und die Spur wird als
-    // geglättete Kurve gezeichnet.
+    // ── Laser (points of other tutors) ───────────────────────────────
+    // The sender sends packets (`pts`, ~50 ms); they are played back here evenly
+    // over the packet duration (queue per laser) and the trail is drawn as a
+    // smoothed curve.
     const BATCH_MS = 50;
     const lasers = new Map(); // cid → {el, pts[], queue[], pressed, on, t, slide, endT, lastDue}
     const trail = document.createElement("canvas");
@@ -494,7 +494,7 @@
       else {
         const { w, h } = size();
         const raw = m.pts && m.pts.length ? m.pts : [[m.x, m.y]];
-        // Rückstand abbauen: läuft die Queue > 300 ms hinterher, direkt aufholen
+        // Reduce backlog: if the queue lags > 300 ms behind, catch up directly
         const base = s.lastDue > now + 300 ? now : Math.max(now, s.lastDue);
         const step = raw.length > 1 ? BATCH_MS / raw.length : 0;
         raw.forEach((pt, i) => {
@@ -506,8 +506,8 @@
       if (!raf) raf = requestAnimationFrame(laserFrame);
     });
 
-    // ── WS-Ereignisse ────────────────────────────────────────────────
-    // Gast (Einladungslink): beim Öffnen automatisch dem Dozenten folgen, der zuerst live war (nur einmal)
+    // ── WS events ────────────────────────────────────────────────
+    // Guest (invite link): on open, automatically follow the lecturer who was live first (only once)
     function autoFollow() {
       if (!opts.autoFollow || guestAutoFollowed || followUid != null) return;
       const others = L.presence.filter((e) => e.uid !== opts.selfUserId);
@@ -519,12 +519,12 @@
     }
     const onPresence = () => { autoFollow(); refreshUi(); goToFollowed(); render(); };
     on("presence", onPresence);
-    if (opts.autoFollow && L.presence.length) onPresence();   // Presence kam schon vor der Viewer-Initialisierung
+    if (opts.autoFollow && L.presence.length) onPresence();   // presence arrived before the viewer was initialized
     on("share", (shared) => {
       if (!shared && !tutor) { cache.clear(); L.unloadAll(); }
       refreshUi(); render(); ensureLoaded();
     });
-    on("open", () => {              // Reconnect: Stand der aktuellen Folie neu laden
+    on("open", () => {              // reconnect: reload the state of the current slide
       if (tutor) return;
       cache.clear(); L.unloadAll(); ensureLoaded();
     });

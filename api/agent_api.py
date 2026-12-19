@@ -1,10 +1,10 @@
 """
-Interne AICampus-Endpoints für den Compute-Agenten (Agent → Server).
+Internal AICampus endpoints for the compute agent (agent → server).
 
-Auth: derselbe HMAC-Op-Token-Schema wie Server → Agent, nur umgekehrte
-Richtung — der Agent signiert mit seinem AGENT_KEY, wir verifizieren gegen
-ALLE registrierten Engine-Keys (global + Kurs-Overrides; es gibt nur
-wenige Engines, die HMAC-Prüfung ist billig). Kein Session-Zugriff.
+Auth: the same HMAC op-token scheme as server → agent, just in the reverse
+direction — the agent signs with its AGENT_KEY, we verify against
+ALL registered engine keys (global + course overrides; there are only
+a few engines, the HMAC check is cheap). No session access.
 """
 
 import json
@@ -27,12 +27,12 @@ logger = logging.getLogger("agent_api")
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 
 _KEY_RE = re.compile(r"^ws-(\d+)-(\d+)-(\d+)$")
-# Harte Obergrenze (der Agent cappt ohnehin auf Task-Quota bzw. 1 GB).
+# Hard upper limit (the agent caps at the task quota or 1 GB anyway).
 _MAX_SIZE = 8 * 1024 * 1024 * 1024  # 8 GB
 
 
 def _all_engine_keys(session: Session) -> list[tuple[str, str]]:
-    """(Name, Key)-Paare aller registrierten Engines (global + Kurs-Overrides)."""
+    """(name, key) pairs of all registered engines (global + course overrides)."""
     out: list[tuple[str, str]] = []
     gs = session.exec(select(GlobalSettings)).first()
     global_agents = (
@@ -56,12 +56,12 @@ async def workspace_backup(
     session: Session = Depends(get_session),
     token: str | None = Header(default=None, alias="X-Agent-Token"),
 ):
-    """Sleep-Backup annehmen (tar.gz eines Workspace-Volumes).
+    """Accept sleep backup (tar.gz of a workspace volume).
 
-    Akzeptiert nur mit gültigem Token einer registrierten Engine und
-    nur wenn die referenzierte Aufgabe existiert (keine Waisen-Backups).
-    Überschreibt ein vorhandenes Backup desselben Keys (ein Stand je
-    Session; Meta `at` = Zeitstempel der letzten Aktivität).
+    Accepted only with a valid token of a registered engine and
+    only if the referenced task exists (no orphan backups).
+    Overwrites an existing backup with the same key (one snapshot per
+    session; meta `at` = timestamp of the last activity).
     """
     payload, engine = None, None
     for name, key in _all_engine_keys(session):
@@ -98,6 +98,6 @@ async def workspace_backup(
         "student_id": student_id, "size": len(data),
         "engine": engine, "at": time.time(),
     }, sort_keys=True), encoding="utf-8")
-    logger.info("sleep-backup gespeichert: %s (%d bytes, %s)",
+    logger.info("sleep-backup saved: %s (%d bytes, %s)",
                 ws_key, len(data), engine)
     return {"ok": True, "size": len(data)}

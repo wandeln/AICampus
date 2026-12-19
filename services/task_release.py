@@ -1,4 +1,4 @@
-"""Freigabe der Musterlösung für Studenten (Task.solution_release)."""
+"""Release of the model solution to students (Task.solution_release)."""
 from typing import Optional
 
 from services.timeutil import deadline_expired
@@ -7,14 +7,14 @@ SOLUTION_RELEASE_MODES = ("never", "closed", "always")
 
 
 def solution_release_value(value: Optional[str]) -> str:
-    """Unbekannte/leere Werte → 'never' (sicherer Default)."""
+    """Unknown/empty values → 'never' (safe default)."""
     return value if value in SOLUTION_RELEASE_MODES else "never"
 
 
 def solution_released(task, attempts_used: int) -> bool:
-    """Darf der Student die Musterlösung sehen?
+    """May the student see the model solution?
 
-    'closed': nicht mehr bearbeitbar = Deadline verstrichen ODER alle Versuche verbraucht.
+    'closed': no longer editable = deadline passed OR all attempts used.
     """
     if not task.model_solution or not task.model_solution.strip():
         return False

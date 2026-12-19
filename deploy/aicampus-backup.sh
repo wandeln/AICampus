@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# AICampus tägliches Backup via restic (ausgeführt per cron, s. docs/installation.md §6)
+# AICampus daily backup via restic (run via cron, see docs/installation.md §6)
 #
-# Sichert: data/ (ohne die live SQLite-DB) + .env
-# Die DB wird vorher online-konsistent nach data/.backup_staging/ kopiert
-# (WAL-Mode → nie die Live-Dateien direkt sichern).
+# Backs up: data/ (without the live SQLite DB) + .env
+# The DB is first copied online-consistently to data/.backup_staging/
+# (WAL mode → never back up the live files directly).
 #
-# Konfiguration in .env: BACKUP_REPO, BACKUP_PASSWORD
+# Configuration in .env: BACKUP_REPO, BACKUP_PASSWORD
 set -euo pipefail
 
-# cron hat einen minimalen PATH — Tools sicher verfügbar machen
+# cron has a minimal PATH — make tools reliably available
 export PATH="/home/wandel/anaconda3/bin:/home/wandel/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,11 +18,11 @@ CONSISTENT_DB="$PROJECT_DIR/data/.backup_staging/aicampus-consistent.db"
 
 cd "$PROJECT_DIR"
 
-# Parallel-Läufe verhindern (z. B. manuel + cron)
+# Prevent parallel runs (e.g. manual + cron)
 exec 200>"$LOCK_FILE"
 flock -n 200 || { echo "Backup läuft bereits — Abbruch."; exit 0; }
 
-# Config-Keys aus .env parsen (kein source — robust gegen Sonderzeichen)
+# Parse config keys from .env (no source — robust against special characters)
 BACKUP_REPO="$(grep -E '^BACKUP_REPO=' .env | tail -1 | cut -d= -f2-)"
 BACKUP_PASSWORD="$(grep -E '^BACKUP_PASSWORD=' .env | tail -1 | cut -d= -f2-)"
 [ -n "$BACKUP_REPO" ] && [ -n "$BACKUP_PASSWORD" ] || { echo "FEHLER: BACKUP_REPO / BACKUP_PASSWORD fehlen in .env"; exit 1; }
@@ -32,28 +32,28 @@ export RESTIC_PASSWORD="$BACKUP_PASSWORD"
 
 echo "=== $(date -Is) AICampus-Backup Start ==="
 
-# 1. Online-konsistente DB-Kopie (ohne App-Stopp)
+# 1. Online-consistent DB copy (without stopping the app)
 mkdir -p "$PROJECT_DIR/data/.backup_staging"
 sqlite3 "$PROJECT_DIR/data/aicampus.db" ".backup '$CONSISTENT_DB'"
 
-# Verwaiste restic-Locks abgebrochener Läufe entfernen (nur stale Locks; echte
-# Parallel-Läufe verhindert das flock oben) — sonst scheitern check/forget dauerhaft.
+# Remove orphaned restic locks of aborted runs (stale locks only; real
+# parallel runs are prevented by the flock above) — otherwise check/forget fail permanently.
 "$RESTIC_BIN" unlock
 
-# 2. Backup (live DB-Dateien bleiben draußen, konsistente Kopie ist drin)
+# 2. Backup (live DB files stay out, the consistent copy is in)
 "$RESTIC_BIN" backup data .env \
   --exclude aicampus.db \
   --exclude aicampus.db-wal \
   --exclude aicampus.db-shm \
   --tag aicampus
 
-# 3. Plausibilitätsprüfung (liest 5 % der Repo-Daten)
+# 3. Plausibility check (reads 5 % of the repo data)
 "$RESTIC_BIN" check --read-data-subset=5%
 
-# 4. Retention: 14 daily + 4 weekly (~35 Tage)
+# 4. Retention: 14 daily + 4 weekly (~35 days)
 "$RESTIC_BIN" forget --tag aicampus --keep-daily 14 --keep-weekly 4 --prune
 
-# 5. Erfolgs-Marker: Papierkorb-Purge der App läuft nur nach erfolgreichem Backup
+# 5. Success marker: the app's trash purge only runs after a successful backup
 touch "$PROJECT_DIR/data/.backup_staging/last-success"
 
 echo "=== $(date -Is) AICampus-Backup fertig ==="

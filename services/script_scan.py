@@ -1,10 +1,10 @@
 """
-Label-/Objekt-Scanner für Skript- und Folien-Markdown (fig/eq/code/box/tab/sec)
-inkl. gekürzter Objekt-Previews (Hover-Tooltips, LLM-Label-Index).
+Label/object scanner for script and slide Markdown (fig/eq/code/box/tab/sec)
+incl. shortened object previews (hover tooltips, LLM label index).
 
-Reine Funktionen ohne DB/HTTP — verschoben aus api/script.py, damit auch
-services/ (z. B. Import, LLM-Kontext) sie nutzen können. api/script.py und
-api/slides.py importieren die Namen unverändert weiter.
+Pure functions without DB/HTTP — moved from api/script.py so that
+services/ (e.g. import, LLM context) can use them too. api/script.py and
+api/slides.py keep importing the names unchanged.
 """
 
 import re
@@ -13,27 +13,27 @@ from typing import Optional, TypedDict
 from services import fig_labels
 from services.content_edits import mask_code_blocks
 
-# Figuren-/Label-Scan: Single Source of Truth in services/fig_labels.py
-# (Parität zum Client-Renderer s. dort) — underscore-Alias, damit die
-# Imports in api/slides.py unverändert bleiben.
+# Figure/label scan: single source of truth in services/fig_labels.py
+# (parity with the client renderer: see there) — underscore alias so the
+# imports in api/slides.py stay unchanged.
 _scan_fig_labels = fig_labels.scan_fig_labels
 _scan_figures = fig_labels.scan_figures
 
-# Regexen identisch zu static/js/markdown-renderer.js:
-# Labels werden nur außerhalb von Code-Blöcken gezählt (fenced + inline
-# Code werden vorher entfernt). [\w-] ≈ JS [\p{L}0-9_-] (Unicode-Buchstaben,
-# Ziffern, Unterstrich, Bindestrich).
+# Regexes identical to static/js/markdown-renderer.js:
+# Labels are only counted outside code blocks (fenced + inline
+# code are removed beforehand). [\w-] ≈ JS [\p{L}0-9_-] (Unicode letters,
+# digits, underscore, hyphen).
 _CODE_FENCED_RE = re.compile(r"```[\s\S]*?```")
 _CODE_INLINE_RE = re.compile(r"`[^`]+`")
-# Optionaler Custom-Tag: {#eq:label tag=Ex} bzw. {#eq:label tag="Vor 1"} →
-# „(Ex)“ statt laufender Nummer (wie LaTeX \tag; verbraucht keine Nummer).
-# Zeichen bewusst eingeschränkt (landet roh in HTML/LaTeX); Parität zu markdown-renderer.js.
+# Optional custom tag: {#eq:label tag=Ex} or {#eq:label tag="Vor 1"} →
+# "(Ex)" instead of a running number (like LaTeX \tag; consumes no number).
+# Characters deliberately restricted (ends up raw in HTML/LaTeX); parity with markdown-renderer.js.
 _EQ_TAG = r'''(?:\s+tag=(?:"([\w '*+.-]+)"|([\w'*+.-]+)))?'''
 _EQ_LABEL_RE = re.compile(r"\$\$[\s\S]*?\$\$\s*\{#eq:([\w-]+)" + _EQ_TAG + r"\}")
 
 
 def _scan_eq_labels(content: str) -> list[tuple[str, Optional[str]]]:
-    """(Label, Tag|None) der {#eq:…}-Marker in Reihenfolge des Vorkommens (Code-Blöcke ignoriert)."""
+    """(Label, tag|None) of the {#eq:…} markers in order of occurrence (code blocks ignored)."""
     return [
         (m.group(1), (m.group(2) or m.group(3) or "").strip() or None)
         for m in _EQ_LABEL_RE.finditer(fig_labels.strip_code(content))
@@ -41,34 +41,34 @@ def _scan_eq_labels(content: str) -> list[tuple[str, Optional[str]]]:
 
 
 def _scan_labels(content: str) -> tuple[list[str], list[str]]:
-    """{#fig:…}/{#eq:…}-Labels aus Markdown in Reihenfolge des Vorkommens (Code-Blöcke ignoriert)."""
+    """{#fig:…}/{#eq:…} labels from Markdown in order of occurrence (code blocks ignored)."""
     figs = _scan_fig_labels(content)
     eqs = [label for label, _tag in _scan_eq_labels(content)]
     return figs, eqs
 
 
-# Beschriftete Code-Blöcke: {#code:label} auf der ÖFFNENDEN Zeile eines
-# Fenced-Blocks (``` …), optional mit Caption [text] auf derselben Zeile
-# (Syntax {#code:label}[caption], s. parseFenceHead in markdown-renderer.js).
-# Schließende Fences haben eine leere Kopfzeile → werden nicht erkannt.
-# Caption-Zeichenkette [^\]]* ≈ JS-Token (bis zum ersten ]).
+# Captioned code blocks: {#code:label} on the OPENING line of a
+# fenced block (``` …), optionally with caption [text] on the same line
+# (syntax {#code:label}[caption], see parseFenceHead in markdown-renderer.js).
+# Closing fences have an empty head line → not recognized.
+# Caption string [^\]]* ≈ JS token (up to the first ]).
 _CODE_FENCE_OPEN_RE = re.compile(r"^```([^\n]*)$", re.MULTILINE)
 _CODE_LABEL_IN_HEAD_RE = re.compile(r"\{#code:([\w-]+)\}")
 _CODE_CAPTION_IN_HEAD_RE = re.compile(r"\[([^\]]*)\]")
-# Sektions-Label am Ende einer Heading-Zeile: ## Titel {#sec:label}
+# Section label at the end of a heading line: ## Title {#sec:label}
 _SEC_LABEL_TAIL_RE = re.compile(r"\s*\{#sec:([\w-]+)\}\s*$")
-# Kapitel-Label: {#sec:label} als EIGENE ZEILE = erste nicht-leere Zeile des Inhalts
+# Chapter label: {#sec:label} on its OWN LINE = first non-empty line of the content
 _CHAPTER_LABEL_LINE_RE = re.compile(r"\{#sec:([\w-]+)\}")
 _HEADING_NUM_LINE_RE = re.compile(r"^(#{2,6})\s+(.*\S)\s*$", re.MULTILINE)
 
 
 
 def _scan_code_labels(content: str) -> list[tuple[str, str]]:
-    """(Label, Caption) beschrifteter Code-Blöcke in Reihenfolge des Vorkommens.
+    """(Label, caption) of captioned code blocks in order of occurrence.
 
-    Im Gegensatz zu Figuren/Gleichungen wird hier genau in den Code-Blöcken
-    gesucht: {#code:label} steht auf der öffnenden ```-Zeile (Tokens in
-    beliebiger Reihenfolge, nahtlos oder mit Leerzeichen, s. parseFenceHead).
+    Unlike figures/equations, the search happens exactly inside the code blocks:
+    {#code:label} is on the opening ``` line (tokens in
+    any order, seamless or with spaces, see parseFenceHead).
     """
     out: list[tuple[str, str]] = []
     for m in _CODE_FENCE_OPEN_RE.finditer(content or ""):
@@ -82,16 +82,16 @@ def _scan_code_labels(content: str) -> list[tuple[str, str]]:
     return out
 
 
-# Beschriftete Boxen: {#box:label} und [Caption] je max. einmal auf der
-# @startbox:{typ}-Zeile (oder legacy @box:{typ}), in beliebiger Reihenfolge,
-# ansonsten nur Leerraum —
-# Semantik identisch zum Box-Tokenizer in markdown-renderer.js. WICHTIG:
-# JEDER der beiden Token-Typen ist einzeln zulässig (Label OHNE Caption =
-# nummerierte Box ohne eigene Überschrift — der Normalfall!).
-# Ungültige Schreibweise (weitere Zeilentexte) → Box bleibt literal dort,
-# daher zählt sie hier auch nicht.
-# Caption: . (greedy) = vom ERSTEN [ bis zum LETZTEN ] der Zeile (nicht bis
-# zum ersten ]!): Formeln wie $[0,1]$ im Titel enthalten Klammerpaare.
+# Captioned boxes: {#box:label} and [caption] at most once each on the
+# @startbox:{type} line (or legacy @box:{type}), in any order,
+# otherwise only whitespace —
+# semantics identical to the box tokenizer in markdown-renderer.js. IMPORTANT:
+# EACH of the two token types is allowed on its own (label WITHOUT caption =
+# numbered box without its own heading — the normal case!).
+# Invalid spelling (further text on the line) → box stays literal there,
+# so it is not counted here either.
+# Caption: . (greedy) = from the FIRST [ to the LAST ] of the line (not to
+# the first ]!): formulas like $[0,1]$ in the title contain bracket pairs.
 _BOX_LABEL_HEAD = (
     r"(?:"
     r"[ \t]*\{#box:(?P<box_lbl1>[\w-]+)\}"
@@ -105,28 +105,28 @@ _BOX_LABEL_RE = re.compile(
 
 
 def _box_label_of(m: re.Match) -> str:
-    """Label aus einem _BOX_LABEL_RE/_BOX_HEAD_RE-Match (eine der drei Gruppen)."""
+    """Label from a _BOX_LABEL_RE/_BOX_HEAD_RE match (one of the three groups)."""
     return m["box_lbl1"] or m["box_lbl2"] or m["box_lbl3"] or ""
 
 
 def _scan_box_labels(content: str) -> list[tuple[str, str]]:
-    """(Label, Typ) beschrifteter Boxen in Reihenfolge des Vorkommens.
+    """(Label, type) of captioned boxes in order of occurrence.
 
-    {#box:label} steht auf der @startbox:{typ}-Zeile (optional mit [Caption]).
-    Code-Blöcke werden ignoriert (@startbox:… in Code bleibt literal).
+    {#box:label} is on the @startbox:{type} line (optionally with [caption]).
+    Code blocks are ignored (@startbox:… in code stays literal).
     """
     text = _CODE_FENCED_RE.sub("", content or "")
     text = _CODE_INLINE_RE.sub("", text)
     return [(_box_label_of(m), m["box_type"]) for m in _BOX_LABEL_RE.finditer(text)]
 
 
-# Beschriftete Tabellen: Pipe-Tabellen-Block (Zeilen beginnend mit |) +
-# Label-Zeile {#tab:label} direkt darunter, optional mit Caption [text] und
-# Zoom {zoom=X} (Syntax {#tab:label}[caption]{zoom=X}, s. markdown-renderer.js;
-# Zoom = Tabellenschrift ×X, clientseitig via --tab-zoom). Leerzeilen zwischen
-# Tabelle und Label sind erlaubt (wie \s* bei eq/fig). Caption-Zeichenkette
-# [^\]]* ≈ JS-Token (bis zum ersten ]). Text nach der Caption/Zoom → kein Match
-# (Tippfehler bleiben literal, wie bei den Box-Labels).
+# Captioned tables: pipe table block (lines starting with |) +
+# label line {#tab:label} directly below, optionally with caption [text] and
+# zoom {zoom=X} (syntax {#tab:label}[caption]{zoom=X}, see markdown-renderer.js;
+# zoom = table font ×X, client-side via --tab-zoom). Blank lines between
+# table and label are allowed (like \s* for eq/fig). Caption string
+# [^\]]* ≈ JS token (up to the first ]). Text after caption/zoom → no match
+# (typos stay literal, as with the box labels).
 _TAB_CAPTION_RE = re.compile(
     r"(?:^[ \t]*\|[^\n]*\r?\n)+[ \t]*(?:\r?\n[ \t]*)*\{#tab:([\w-]+)\}(?:[ \t]*\[([^\]]*)\])?(?:[ \t]*\{\.?zoom=[\d.]+\})?[ \t]*(?:\r?\n|$)",
     re.MULTILINE,
@@ -134,67 +134,67 @@ _TAB_CAPTION_RE = re.compile(
 
 
 def _scan_tables(content: str) -> list[tuple[str, str]]:
-    """(Caption, Label) beschrifteter Tabellen in Reihenfolge des Vorkommens (Code-Blöcke ignoriert)."""
+    """(Caption, label) of captioned tables in order of occurrence (code blocks ignored)."""
     text = _CODE_FENCED_RE.sub("", content or "")
     text = _CODE_INLINE_RE.sub("", text)
-    # Gruppen-Reihenfolge im Regex ist (Label, Caption) → hier auf (Caption, Label) drehen
+    # group order in the regex is (label, caption) → swap to (caption, label) here
     return [(m.group(2) or "", m.group(1)) for m in _TAB_CAPTION_RE.finditer(text)]
 
 
-# ─── Hover-Previews für Referenz-Tooltips ─────────────────────────────────
-# Label → gekürzter Objektinhalt (eq: LaTeX-Quelltext, code: Code, box:
-# Box-Inhalt als Plain-Text, fig: Caption). Das Frontend rendert den Wert
-# im Hover-Tooltip aufgelöster @fig:/@eq:/@code:/@box:-Referenzen (eq per
-# KaTeX, code in <pre>, Rest als Text).
+# ─── Hover previews for reference tooltips ─────────────────────────────────
+# Label → shortened object content (eq: LaTeX source, code: code, box:
+# box content as plain text, fig: caption). The frontend renders the value
+# in the hover tooltip of resolved @fig:/@eq:/@code:/@box: references (eq via
+# KaTeX, code in <pre>, the rest as text).
 _PREVIEW_LIMIT = 320
-# $$…$$-Block inkl. Label (wie _EQ_LABEL_RE, zusätzlich mit LaTeX-Gruppe).
-# Die LaTeX-Gruppe darF keine $$-Grenze überschreiten (Tempered Token):
-# sonst zwingt ein UNbeschrifteter Display-Block vor dem beschrifteten die
-# Gruppe zu einem Span über beide Blöcke, und die Preview zeigt die falsche
-# Gleichung. Nur der Block, dem das Label direkt (nur Whitespace) folgt,
-# liefert die Preview — dieselbe Semantik wie der JS-Renderer (dort ist die
-# Label-Gruppe optional, daher spannt es nie).
+# $$…$$ block incl. label (like _EQ_LABEL_RE, additionally with LaTeX group).
+# The LaTeX group must not cross a $$ boundary (tempered token):
+# otherwise an UNlabeled display block before the labeled one forces the
+# group to span both blocks, and the preview shows the wrong
+# equation. Only the block directly followed by the label (whitespace only)
+# yields the preview — same semantics as the JS renderer (there the
+# label group is optional, so it never spans).
 _EQ_PREVIEW_RE = re.compile(r'''\$\$((?:(?!\$\$)[\s\S])*?)\$\$\s*\{#eq:([\w-]+)(?:\s+tag=(?:"[\w '*+.-]+"|[\w'*+.-]+))?\}''')
-# Fenced-Block inkl. Inhalt (Label auf der ÖFFNENDEN Zeile, s. _scan_code_labels).
+# Fenced block incl. content (label on the OPENING line, see _scan_code_labels).
 _CODE_BLOCK_RE = re.compile(r"^```([^\n]*)\n?([\s\S]*?)^```[ \t]*$", re.MULTILINE)
-# Box-Öffnung inkl. Head-Zeile (Label auf der @startbox:-Zeile, s. _BOX_LABEL_RE;
-# Gruppen: box_type, box_lbl1/2/3, box_cap2/3). NICHT verankert (wie früher):
-# eine mittelzeilige Öffnung (z. B. Bullet) zählt mit. Der Inhalt wird
-# tiefenbasiert per _find_box_close ermittelt — Boxen sind NESTBAR
-# (s. markdown-renderer.js); der alte Nicht-greedy-Regex brach beim innersten
-# @endbox ab und verlor den Rest der äußeren Box.
+# Box opening incl. head line (label on the @startbox: line, see _BOX_LABEL_RE;
+# groups: box_type, box_lbl1/2/3, box_cap2/3). NOT anchored (as before):
+# a mid-line opening (e.g. bullet) counts. The content is determined
+# depth-based via _find_box_close — boxes are NESTABLE
+# (see markdown-renderer.js); the old non-greedy regex stopped at the innermost
+# @endbox and lost the rest of the outer box.
 _BOX_HEAD_RE = re.compile(r"@(?:start)?box:(?P<box_type>[\w-]+)" + _BOX_LABEL_HEAD + r"[ \t]*\r?\n")
-# Start-/End-Events für die Tiefenzählung (Parität zu BOX_EVENT_RE in JS).
+# Start/end events for depth counting (parity with BOX_EVENT_RE in JS).
 _BOX_EVENT_RE = re.compile(r"@startbox:[\w-]+|@endbox")
 
 
 def _find_box_close(text: str, start: int) -> re.Match | None:
-    """Zugehöriges @endbox (Zeilenanfang) zur bei start geöffneten Box —
-    verschachtelte Boxen werden per Tiefenzählung gepaart; None = ungeschlossen."""
+    """Matching @endbox (line start) for the box opened at start —
+    nested boxes are paired by depth counting; None = unclosed."""
     depth = 1
     for m in _BOX_EVENT_RE.finditer(text, start):
         if m.group(0).startswith("@startbox"):
             depth += 1
             continue
         if m.start() != 0 and text[m.start() - 1] != "\n":
-            continue  # nicht Zeilenanfang → literal (wie in JS)
+            continue  # not at line start → literal (as in JS)
         depth -= 1
         if depth == 0:
             return m
     return None
-# Tabelle inkl. Block (Label-Zeile nach dem Block, s. _TAB_CAPTION_RE;
-# {zoom=X} nicht erfasst — die Preview braucht nur Tabellen-Block + Label).
+# Table incl. block (label line after the block, see _TAB_CAPTION_RE;
+# {zoom=X} not captured — the preview only needs the table block + label).
 _TAB_CONTENT_RE = re.compile(
     r"((?:^[ \t]*\|[^\n]*\r?\n)+)[ \t]*(?:\r?\n[ \t]*)*\{#tab:([\w-]+)\}(?:[ \t]*\[([^\]]*)\])?(?:[ \t]*\{\.?zoom=[\d.]+\})?[ \t]*(?:\r?\n|$)",
     re.MULTILINE,
 )
-# Formel-Span ($$…$$-Block oder $…$ inline) — für math-bewusste Preview-Bearbeitung.
+# Formula span ($$…$$ block or $…$ inline) — for math-aware preview editing.
 _MATH_SPAN_RE = re.compile(r"\$\$[\s\S]*?\$\$|\$[^$\n]+?\$")
 
 
 def _truncate_preview(text: str, limit: int = _PREVIEW_LIMIT) -> str:
-    """Kürzt auf limit Zeichen — aber nie mitten in einer Formel (sonst
-    bliebe ein offenes $ stehen, das das Frontend nicht rendern kann)."""
+    """Truncate to limit characters — but never in the middle of a formula (otherwise
+    an open $ would remain that the frontend cannot render)."""
     t = (text or "").strip()
     if len(t) <= limit:
         return t
@@ -202,24 +202,24 @@ def _truncate_preview(text: str, limit: int = _PREVIEW_LIMIT) -> str:
     for m in _MATH_SPAN_RE.finditer(t):
         if m.start() >= pos:
             break
-        if m.end() > pos:  # Schnitt liegt im Formel-Span → vor ihn schieben
+        if m.end() > pos:  # cut lies inside the formula span → move it before it
             pos = m.start()
     return t[:pos].rstrip() + " …"
 
 
 def _preview_plain(text: str, limit: int = _PREVIEW_LIMIT) -> str:
-    """Markdown → grober Plain-Text (für Box-Previews im Tooltip).
+    """Markdown → rough plain text (for box previews in the tooltip).
 
-    Formeln ($…$ / $$…$$) bleiben ERKÄNNBAR erhalten (das Frontend rendert
-    sie im Tooltip per KaTeX); Emphasis-Marker werden nur AUSSERHALB von
-    Formeln entfernt, damit z. B. $x_i^2$ nicht zu $xi^2$ wird.
+    Formulas ($…$ / $$…$$) stay RECOGNIZABLE (the frontend renders
+    them in the tooltip via KaTeX); emphasis markers are only removed OUTSIDE
+    formulas so that e.g. $x_i^2$ does not become $xi^2$.
     """
     t = _CODE_FENCED_RE.sub(" ", text or "")
     t = _CODE_INLINE_RE.sub(lambda m: m.group(0).strip("`"), t)
     t = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r" [\1] ", t)
     t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t)
     t = re.sub(r"^\s{0,3}#{1,6}\s+", "", t, flags=re.MULTILINE)
-    # Label-Marker ({#eq:x}, {#fig:x}, …) sind im Rendering unsichtbar → raus.
+    # Label markers ({#eq:x}, {#fig:x}, …) are invisible in rendering → remove.
     t = re.sub(r"[ \t]*\{#(?:eq|fig|tab|sec|code|box):[^}\n]*\}", "", t)
     parts: list[str] = []
     last = 0
@@ -235,13 +235,13 @@ def _preview_plain(text: str, limit: int = _PREVIEW_LIMIT) -> str:
 
 
 def _scan_previews(content: str, limits: Optional[dict[str, int]] = None) -> dict[str, str]:
-    """Kind-prefixed Label → Preview-Text (gekürzt) der beschrifteten Objekte.
+    """Kind-prefixed label → preview text (shortened) of the labeled objects.
 
-    Ergänzt die _scan_*-Funktionen um den INHALT (für Hover-Tooltips).
-    Pro „kind:label“ gewinnt das erste Vorkommen. fig/eq/box/tab werden wie
-    die jeweiligen _scan_* außerhalb von Code-Blöcken gesucht, code IN den
-    Code-Blöcken (Label auf der öffnenden ```-Zeile). tab = Tabellen-Zeilen
-    als Plain-Text (Formeln bleiben erkennbar, s. _preview_plain).
+    Extends the _scan_* functions with the CONTENT (for hover tooltips).
+    Per "kind:label" the first occurrence wins. fig/eq/box/tab are searched like
+    the respective _scan_* outside code blocks, code INSIDE the
+    code blocks (label on the opening ``` line). tab = table rows
+    as plain text (formulas stay recognizable, see _preview_plain).
     """
     def lim(kind: str) -> int:
         return (limits or {}).get(kind, _PREVIEW_LIMIT)
@@ -260,7 +260,7 @@ def _scan_previews(content: str, limits: Optional[dict[str, int]] = None) -> dic
     for m in _BOX_HEAD_RE.finditer(text):
         close = _find_box_close(text, m.end())
         if close is None:
-            continue  # ungeschlossene Box bleibt literal
+            continue  # unclosed box stays literal
         body = text[m.end() : close.start()]
         if body.endswith("\r\n"):
             body = body[:-2]
@@ -277,10 +277,10 @@ def _scan_previews(content: str, limits: Optional[dict[str, int]] = None) -> dic
 
 
 def _clean_heading_title(title: str) -> str:
-    """Inline-Markdown (Code, Links, Betonung) aus einem Heading-Titel entfernen —
-    für die Anzeige im Inhaltsverzeichnis. LaTeX ($…$) und Zitationen
-    (@cite:/@citet:/@citep:) bleiben erhalten, damit der Renderer
-    (renderCaptionRef) sie als KaTeX bzw. Zitations-Link rendern kann."""
+    """Strip inline Markdown (code, links, emphasis) from a heading title —
+    for display in the table of contents. LaTeX ($…$) and citations
+    (@cite:/@citet:/@citep:) are kept so that the renderer
+    (renderCaptionRef) can render them as KaTeX or citation link."""
     keep_parts: list[str] = []
 
     def _stash(m: re.Match) -> str:
@@ -296,7 +296,7 @@ def _clean_heading_title(title: str) -> str:
 
 
 class _ScannedHeading(TypedDict):
-    """Eine erkannte Markdown-Section (h2–h6) mit optionalem {#sec:label}."""
+    """A detected Markdown section (h2–h6) with optional {#sec:label}."""
 
     level: int
     title: str
@@ -304,7 +304,7 @@ class _ScannedHeading(TypedDict):
 
 
 def _scan_headings(content: str) -> list[_ScannedHeading]:
-    """Markdown-Sections h2–h6 (Code-Blöcke ignoriert): level, title, optionales {#sec:label}."""
+    """Markdown sections h2–h6 (code blocks ignored): level, title, optional {#sec:label}."""
     masked = mask_code_blocks(content or "")
     out: list[_ScannedHeading] = []
     for m in _HEADING_NUM_LINE_RE.finditer(masked):
@@ -319,7 +319,7 @@ def _scan_headings(content: str) -> list[_ScannedHeading]:
 
 
 def _local_section_numbers(headings: list[_ScannedHeading]) -> list[str]:
-    """Kapitellokale Nummerierung: h2 → N, h3 → N.M, h4 → N.M.K, h5 → N.M.K.L, h6 → N.M.K.L.M."""
+    """Chapter-local numbering: h2 → N, h3 → N.M, h4 → N.M.K, h5 → N.M.K.L, h6 → N.M.K.L.M."""
     n2 = n3 = n4 = n5 = n6 = 0
     nums = []
     for h in headings:
@@ -347,11 +347,11 @@ def _local_section_numbers(headings: list[_ScannedHeading]) -> list[str]:
 
 
 def _chapter_label(content: str) -> str:
-    """Kapitel-Label = {#sec:label} als eigene Zeile = erste nicht-leere Zeile
-    des Inhalts (sonst "").
+    """Chapter label = {#sec:label} as its own line = first non-empty line
+    of the content (otherwise "").
 
-    Die Label-Zeile selbst wird nicht gerendert (Renderer entfernt sie).
-    @sec:label verweist aus anderen Kapiteln auf das Kapitel („Kap. N“).
+    The label line itself is not rendered (the renderer removes it).
+    @sec:label refers to the chapter from other chapters ("Ch. N").
     """
     for line in (content or "").splitlines():
         line = line.strip()
@@ -362,15 +362,15 @@ def _chapter_label(content: str) -> str:
     return ""
 
 
-# ─── LLM-Label-Index ──────────────────────────────────────────────────────
-# Deterministischer Label-Index eines Kapitels/Decks für LLM-Prompts (statt
-# Label-Listen in den LLM-Zusammenfassungen): Label + gekürzter Inhalt.
-# Kürzung wie die Tooltips (math-sicher), nur mit kleineren Limits.
+# ─── LLM label index ──────────────────────────────────────────────────────
+# Deterministic label index of a chapter/deck for LLM prompts (instead of
+# label lists in the LLM summaries): label + shortened content.
+# Truncation like the tooltips (math-safe), just with smaller limits.
 LLM_INDEX_LIMITS = {"eq": 200, "fig": 200, "tab": 200, "box": 80, "code": 80}
 
 
 def label_index_lines(content: str) -> list[str]:
-    """Zeilen „- @kind:label: Inhalt“ aller beschrifteten Objekte (+ @sec-Labels)."""
+    """Lines "- @kind:label: content" of all labeled objects (+ @sec labels)."""
     lines: list[str] = []
     ch = _chapter_label(content)
     if ch:

@@ -1,12 +1,12 @@
-// ─── Motivations-Popup (Gamification) ─────────────────────────────────
-// Badge-Popup + Partikel-Effekte nach einer Einreichung. Genutzt von der
-// Aufgabenseite (task_solve_base.html) und den Inline-Widgets
+// ─── Motivation popup (gamification) ─────────────────────────────────
+// Badge popup + particle effects after a submission. Used by the
+// task page (task_solve_base.html) and the inline widgets
 // (@task_mc: task-mc.js, @task_applet: task-applet.js).
 //   AICampusMotivation.show({points, maxPoints, feedback, actions, animate})
-//     feedback: Markdown (optional) → Button „Feedback“ wechselt zur Feedback-Ansicht
-//     actions: [{label, primary, href, onClick}] (Default: „Schließen“)
-//     animate: false → ohne Partikel (z. B. Feedback erneut öffnen)
-//   AICampusMotivation.show({emoji, message, sub, actions}) — freier Inhalt
+//     feedback: Markdown (optional) → "Feedback" button switches to the feedback view
+//     actions: [{label, primary, href, onClick}] (default: "Close")
+//     animate: false → without particles (e.g. reopening feedback)
+//   AICampusMotivation.show({emoji, message, sub, actions}) — free content
 //   AICampusMotivation.tier(pct) → {key, emoji, badge, animation}
 (function () {
   const MESSAGES = {
@@ -47,7 +47,7 @@
   }
   const pick = (key) => MESSAGES[key][Math.floor(Math.random() * MESSAGES[key].length)];
 
-  // Overlay + Canvas einmalig; im Vollbild (Folien) ins Vollbild-Element hängen
+  // Overlay + canvas once; in fullscreen (slides) attach to the fullscreen element
   let overlay, canvas;
   function ensureDom() {
     if (!overlay) {
@@ -58,7 +58,7 @@
         '<div class="badge-message"></div><div class="badge-sub"></div><div class="badge-tier-wrap"></div>' +
         '<div class="badge-feedback markdown-feedback"></div><div class="badge-actions"></div></div>';
       overlay.addEventListener("click", (e) => { if (e.target === overlay) hide(); });
-      // Tasten nicht an reveal.js etc. durchreichen; Esc schließt
+      // Do not pass keys through to reveal.js etc.; Esc closes
       overlay.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") hide(); });
       canvas = document.createElement("canvas");
       canvas.className = "motivation-canvas";
@@ -69,11 +69,11 @@
   function hide() { overlay && overlay.classList.remove("active"); }
 
   function show(o) {
-    // Maximiertes Applet (Popover/Top-Layer) würde das Popup verdecken → zurück
+    // A maximized applet (popover/top layer) would cover the popup → go back
     try {
       document.querySelectorAll("iframe:popover-open").forEach((f) =>
         typeof setAppletExpanded === "function" && setAppletExpanded(f, false));
-    } catch (e) { /* :popover-open unbekannt */ }
+    } catch (e) { /* :popover-open unknown */ }
     ensureDom();
     const q = (s) => overlay.querySelector(s);
     let t = null;
@@ -82,7 +82,7 @@
       q(".badge-message").textContent = o.message;
       q(".badge-sub").textContent = o.sub || "";
       q(".badge-tier-wrap").innerHTML = "";
-    } else if (!o.maxPoints) {  // 0-Punkte-Aufgabe (z. B. Warmup): Prozent sinnlos
+    } else if (!o.maxPoints) {  // 0-point task (e.g. warmup): percentage meaningless
       q(".badge-emoji").textContent = "✅";
       q(".badge-message").textContent = _("Task submitted!");
       q(".badge-sub").textContent = _("This task gives no points.");
@@ -98,7 +98,7 @@
         ? `<span class="badge-tier ${t.badge}">${t.emoji} ${name.toUpperCase()}</span>` : "";
       if (t.badge && o.animate !== false) animate(t.animation);
     }
-    // Feedback: eigene Ansicht im Popup (Button „Feedback“ ↔ „Zurück“), damit es nicht zu hoch wird
+    // Feedback: own view in the popup ("Feedback" ↔ "Back" button) so it does not get too tall
     const fb = q(".badge-feedback");
     fb.textContent = o.feedback || "";
     if (o.feedback && typeof renderMarkdown === "function") renderMarkdown(o.feedback, fb).catch(() => {});
@@ -126,14 +126,14 @@
       setActions([{ label: "← " + _("Back"), keep: true, onClick: summary }, { label: _("Close"), primary: true }]);
     };
     summary();
-    // Emoji-Animation bei jedem Öffnen neu abspielen
+    // Replay the emoji animation on every open
     const em = q(".badge-emoji");
     em.style.animation = "none"; void em.offsetHeight; em.style.animation = "";
     overlay.classList.add("active");
     return t;
   }
 
-  // ─── Partikel-Effekte (Canvas) ───────────────────────────────
+  // ─── Particle effects (canvas) ───────────────────────────────
   let frame = null;
   function animate(type) {
     if (!canvas || type === "none") return;

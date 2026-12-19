@@ -1,33 +1,33 @@
-// MCP-Client-Kontext (get_user_focus):
-// Meldet den aktuellen UI-Zustand der Kurs-Seiten an das Backend, damit der
-// MCP-Client (z. B. ChatGPT) sieht, wo der User gerade arbeitet:
+// MCP client context (get_user_focus):
+// Reports the current UI state of the course pages to the backend so the
+// MCP client (e.g. ChatGPT) can see where the user is currently working:
 //
-//   - URL (Server leitet Kurs + Seite daraus ab)
-//   - markierten Text + Kontext (±120 Zeichen, gleiche Normalisierung wie
-//     die „Fragen im Skript"-Quote-Mechanik in script.html)
-//   - aktuelles Skript-Kapitel (data-section-id-Karte)
-//   - aktuelle Slide (Reveal-Hook, inkl. Folien-Text)
+//   - URL (the server derives course + page from it)
+//   - selected text + context (±120 characters, same normalization as
+//     the "questions in the script" quote mechanics in script.html)
+//   - current script chapter (data-section-id map)
+//   - current slide (Reveal hook, incl. slide text)
 //
-// - Nur auf /courses/{id}/…-Seiten; gemeldet wird nur aus dem fokussierten
-//   Fenster/Tab (Multi-Tab/-Fenster: zuletzt aktiver Tab gewinnt — Tabs im
-//   Hintergrund oder in nebenstehenden, unfokussierten Fenstern melden nie,
-//   z. B. Folgen-Modus oder Präsentation auf dem Beamer)
-// - Fire-and-forget: Fehler still, kein UI, kein Analytics, kein Content-Log
-// - Slide-Hook (in slides_edit.html / slides_present.html NACH
-//   reveal.initialize() einrichten):
+// - Only on /courses/{id}/… pages; reports come only from the focused
+//   window/tab (multi-tab/window: most recently active tab wins — tabs in the
+//   background or in adjacent, unfocused windows never report,
+//   e.g. follow mode or presentation on the projector)
+// - Fire-and-forget: errors silent, no UI, no analytics, no content log
+// - Slide hook (set up in slides_edit.html / slides_present.html AFTER
+//   reveal.initialize()):
 //       aicMcpWireReveal(reveal, slidesEl)
-//   Alle anderen Seiten (Aufgaben, Applet Studio, …) brauchen keinen Hook:
-//   URL + Auswahl reichen.
+//   All other pages (tasks, Applet Studio, …) need no hook:
+//   URL + selection are enough.
 // Details: docs/LLM-plans/mcp-client-context.md
 (function () {
   "use strict";
 
   if (!/^\/courses\/\d+/.test(location.pathname)) return;
 
-  // ── Text-Extraktion ─────────────────────────────────────────────────
+  // ── Text extraction ─────────────────────────────────────────────────
 
-  // Unsichtbare/übersprungene Texte (KaTeX-MathML, SVG, Sprechernotizen):
-  // gleicher Filter für Auswahl- UND Folien-Text-Extraktion.
+  // Invisible/skipped texts (KaTeX MathML, SVG, speaker notes):
+  // same filter for selection AND slide text extraction.
   const AUX_SELECTOR = ".katex-mathml, svg, aside.notes";
   function auxFilter(node) {
     if (node.nodeType !== Node.TEXT_NODE) return NodeFilter.FILTER_SKIP;
@@ -36,7 +36,7 @@
     return NodeFilter.FILTER_ACCEPT;
   }
 
-  // Plain-Text einer DOM-Teilstruktur (Whitespace kollabiert), max. limit.
+  // Plain text of a DOM subtree (whitespace collapsed), max. limit.
   function extractText(root, limit) {
     let out = "";
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, auxFilter);
@@ -48,8 +48,8 @@
     return out.slice(0, limit) || null;
   }
 
-  // Normierter Volltext der Root + Offsets-Karte: wie script.html
-  // (Whitespace → einzelnes ' '); pos[i] = Originalindex von norm[i].
+  // Normalized full text of the root + offsets map: as in script.html
+  // (whitespace → single ' '); pos[i] = original index of norm[i].
   function textMap(root) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, auxFilter);
     const nodes = [];
@@ -71,16 +71,16 @@
       }
       pos.push(i);
     }
-    // Inverse Karte: Originalindex → normierter Index (weitere Whitespace-
-    // Zeichen eines Laufs erben den Index des ersten)
+    // Inverse map: original index → normalized index (further whitespace
+    // characters of a run inherit the index of the first)
     const inv = new Array(full.length);
     for (let i = 0; i < pos.length; i++) inv[pos[i]] = i;
     for (let i = 1; i < full.length; i++) if (inv[i] === undefined) inv[i] = inv[i - 1];
     return { nodes, full, norm, inv };
   }
 
-  // Ist der Range invertiert (rechts→links gezogen)? Gleiche Primitives
-  // wie script.html (nur compareDocumentPosition).
+  // Is the range inverted (dragged right→left)? Same primitives
+  // as in script.html (only compareDocumentPosition).
   function rangeInverted(r) {
     const sc = r.startContainer, so = r.startOffset;
     const ec = r.endContainer, eo = r.endOffset;
@@ -104,9 +104,9 @@
     return false;
   }
 
-  // Auswahl → Quote (≤1000) + Kontext (±120 im normierten Raum, bei sehr
-  // langen Auswahlen weggelassen — die Quote ist dann eindeutig) + Offset
-  // der Auswahl im Kontext. Logik wie sqSelectionInfo in script.html.
+  // Selection → quote (≤1000) + context (±120 in normalized space, omitted
+  // for very long selections — the quote is then unambiguous) + offset
+  // of the selection within the context. Logic as in sqSelectionInfo in script.html.
   function selectionInfo(root, range) {
     let sc = range.startContainer, so = range.startOffset;
     let ec = range.endContainer, eo = range.endOffset;
@@ -145,8 +145,8 @@
     return { quote, ctx, off };
   }
 
-  // Aktuelle Auswahl → {quote, ctx, off, sectionId} oder null.
-  // Auswahl in Textfeldern (Edit-Modus) zählt nicht.
+  // Current selection → {quote, ctx, off, sectionId} or null.
+  // Selection inside text fields (edit mode) does not count.
   function captureSelection() {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
@@ -158,8 +158,8 @@
     if (!el || !el.closest) return null;
     const card = el.closest("[data-section-id]");
     const sectionId = card ? (parseInt(card.getAttribute("data-section-id")) || null) : null;
-    // Kontext-Root: Slide-Section > Markdown-Content (Skript-Kapitel,
-    // Aufgabenstellung/Lösung, …)
+    // Context root: slide section > markdown content (script chapter,
+    // task description/solution, …)
     let root = null;
     if (el.closest(".reveal .slides")) root = el.closest("section");
     else root = el.closest(".markdown-preview");
@@ -174,8 +174,8 @@
     };
   }
 
-  // Aktuelles Skript-Kapitel: mit Auswahl → die Karte, die sie enthält;
-  // ohne → die Karte, die die Viewport-Mitte abdeckt (sonst die nächste).
+  // Current script chapter: with a selection → the card containing it;
+  // without → the card covering the viewport center (otherwise the nearest).
   function currentSectionId(selInfo) {
     if (selInfo && selInfo.sectionId) return selInfo.sectionId;
     const cards = document.querySelectorAll("[data-section-id]");
@@ -194,11 +194,11 @@
     return best ? (parseInt(best.getAttribute("data-section-id")) || null) : null;
   }
 
-  // ── Slide-Zustand (wird durch aicMcpWireReveal gesetzt) ─────────────
-  let slideState = null; // {index (1-basiert, flach), count}
+  // ── Slide state (set by aicMcpWireReveal) ─────────────
+  let slideState = null; // {index (1-based, flat), count}
 
-  // Aktuelle Slide-Section per Reveal's .present-Klasse; bei
-  // Mehrfach-Previews (z. B. Deck-Übersicht) die bei der Viewport-Mitte.
+  // Current slide section via Reveal's .present class; with
+  // multiple previews (e.g. deck overview) the one at the viewport center.
   function currentSlideSection() {
     const sections = document.querySelectorAll(".reveal .slides section.present");
     if (!sections.length) return null;
@@ -215,8 +215,8 @@
     return best;
   }
 
-  // Aktuelle Folie → {index?, count?, text?} oder null (keine Folie
-  // sichtbar → null, statt veralteter Werte zu melden).
+  // Current slide → {index?, count?, text?} or null (no slide
+  // visible → null, instead of reporting stale values).
   function currentSlide() {
     const section = currentSlideSection();
     if (!section) return null;
@@ -230,7 +230,7 @@
     return Object.keys(out).length ? out : null;
   }
 
-  // ── Melden ──────────────────────────────────────────────────────────
+  // ── Reporting ──────────────────────────────────────────────────────────
 
   function buildPayload() {
     const selInfo = captureSelection();
@@ -251,15 +251,15 @@
     return payload;
   }
 
-  // Aktiver Tab = sichtbar UND fokussiert (zwei Fenster nebeneinander
-  // sind beide „visible“ — erst hasFocus trennt sie).
+  // Active tab = visible AND focused (two side-by-side windows
+  // are both "visible" — only hasFocus tells them apart).
   function isActive() {
     return document.visibilityState === "visible" && document.hasFocus();
   }
 
-  // Ohne Gating — Aufrufer prüfen isActive() zum Ereignis-Zeitpunkt (sonst
-  // ginge eine Markierung verloren, wenn man direkt danach ins Chat-Fenster
-  // wechselt).
+  // Without gating — callers check isActive() at event time (otherwise
+  // a selection would be lost if the user switches to the chat window
+  // right afterwards).
   function report() {
     fetch("/api/mcp/client-context", {
       method: "POST",
@@ -269,8 +269,8 @@
     }).catch(() => {}); // fire-and-forget
   }
 
-  // Auswahl: 300 ms Debounce (Ziehen soll keine Report-Flut machen);
-  // nur bei Änderung — kollabierte Auswahl meldet einmal selection: null.
+  // Selection: 300 ms debounce (dragging should not flood with reports);
+  // only on change — a collapsed selection reports selection: null once.
   let lastSelJson = "";
   let selTimer = null;
   document.addEventListener("selectionchange", () => {
@@ -284,14 +284,14 @@
     }, 300);
   });
 
-  // Tab/Fenster wieder aktiviert (Tab-Wechsel, Fenster-Wechsel, Zurück aus
-  // dem bfcache) → sofort eigenen Zustand melden (zuletzt aktiver gewinnt).
+  // Tab/window re-activated (tab switch, window switch, back from
+  // bfcache) → immediately report own state (most recently active wins).
   const reportIfActive = () => { if (isActive()) report(); };
   document.addEventListener("visibilitychange", reportIfActive);
   window.addEventListener("focus", reportIfActive);
   window.addEventListener("pageshow", (e) => { if (e.persisted) reportIfActive(); });
 
-  // Skript: Scrollen wechselt das aktuelle Kapitel → debounced melden.
+  // Script: scrolling changes the current chapter → report debounced.
   if (/^\/courses\/\d+\/script\/?$/.test(location.pathname)) {
     let scrollTimer = null;
     window.addEventListener("scroll", () => {
@@ -301,10 +301,10 @@
     }, { passive: true });
   }
 
-  // ── Slide-Hook (slides_edit.html / slides_present.html) ─────────────
-  // aicMcpWireReveal(reveal, slidesEl): NACH reveal.initialize() aufrufen.
-  // Flachzählung: Stacks zählen ihre Unterfolien (wie Reveal's eigener
-  // Zähler und die Markdown-Quelle '---'/'--').
+  // ── Slide hook (slides_edit.html / slides_present.html) ─────────────
+  // aicMcpWireReveal(reveal, slidesEl): call AFTER reveal.initialize().
+  // Flat count: stacks count their sub-slides (like Reveal's own
+  // counter and the markdown source '---'/'--').
 
   window.aicMcpSetSlide = function (index, count) {
     slideState = count > 0 ? { index, count } : null;
@@ -325,16 +325,16 @@
         }
         flat += idx.v || 0;
         if (count > 0) window.aicMcpSetSlide(flat + 1, count);
-      } catch (e) { /* Instanz im Umbau */ }
+      } catch (e) { /* instance being rebuilt */ }
     };
     reveal.on("slidechanged", update);
-    // Initiale Folie (inkl. Deep-Link): das erste slidechanged feuert
-    // während initialize() — VOR der Listener-Registrierung → einmal direkt.
+    // Initial slide (incl. deep link): the first slidechanged fires
+    // during initialize() — BEFORE the listener is registered → once directly.
     update();
   };
 
-  // Seiten-Load → Initial-Report (Script am Ende von <body> → DOM fertig).
-  // Nur Sichtbarkeit prüfen: frisch geladene Seite kann (Adressleiste)
-  // noch ohne Fokus sein; Hintergrund-Tabs (Mittelklick) melden nicht.
+  // Page load → initial report (script at end of <body> → DOM ready).
+  // Only check visibility: a freshly loaded page may (address bar)
+  // still be without focus; background tabs (middle click) do not report.
   if (document.visibilityState === "visible") report();
 })();

@@ -1,16 +1,16 @@
 """
-Image-Spec-Service: Storage & Auflösung der Image-"Rezepte".
+Image spec service: storage & resolution of the image "recipes".
 
-Format seit 2026-09-18: Die Spec ist ein REINES DOCKERFILE (DB-Spalte
-`dockerfile`), der Name (Slug) liegt als eigene DB-Spalte daneben.
-Kein YAML-Wrapper, keine variants, kein gpu_mode (GPU-Regeln gehören
-zur Compute-Engine).
+Format since 2026-09-18: the spec is a PURE DOCKERFILE (DB column
+`dockerfile`), the name (slug) sits next to it as its own DB column.
+No YAML wrapper, no variants, no gpu_mode (GPU rules belong
+to the compute engine).
 
-- Scope: "global" (Admin) oder Kurs (Prof); (scope, name) ist eindeutig.
-- Validierung/Hashing liegen im geteilten Modul compute_agent.image_spec
-  (dieselbe Logik wie im Agent — eine Quelle für beide Seiten).
-- resolve_task_image: Task → konkrete Image-Referenz, die in die
-  Workspace-Spec injiziert wird (No-op-Spec → Basis-Image direkt).
+- Scope: "global" (admin) or course (prof); (scope, name) is unique.
+- Validation/hashing live in the shared module compute_agent.image_spec
+  (same logic as in the agent — one source for both sides).
+- resolve_task_image: task → concrete image reference injected into the
+  workspace spec (no-op spec → base image directly).
 """
 
 import json
@@ -31,12 +31,12 @@ from services.i18n import tr
 
 
 class ImageSpecError(Exception):
-    """Ungültige/fehlende Image-Spec (Meldung ist UI-tauglich)."""
+    """Invalid/missing image spec (message is suitable for the UI)."""
 
 
-# Kuratierte globale Seed-Specs: Beispiele für typische Kurs-Umgebungen,
-# alle von öffentlichen Base-Images abgeleitet (die komplette Umgebung
-# steht transparent im Dockerfile).
+# Curated global seed specs: examples for typical course environments,
+# all derived from public base images (the complete environment
+# is visible transparently in the Dockerfile).
 SEED_GLOBAL_SPECS: list[tuple[str, str]] = [
     ("python-ml",
      "FROM python:3.11-slim\n"
@@ -154,7 +154,7 @@ def seed_global_specs(session: Session) -> int:
 
 
 def spec_info(row: ImageSpec) -> dict:
-    """UI-taugliches Info-Dict (Base/Tags aus dem Dockerfile abgeleitet)."""
+    """UI-suitable info dict (base/tags derived from the Dockerfile)."""
     try:
         _df_validate(row.dockerfile)
         base = _df_base_image(row.dockerfile)
@@ -187,7 +187,7 @@ def list_specs(session: Session, course_id: Optional[int] = None) -> list[dict]:
 
 def resolve_spec(session: Session, course_id: Optional[int],
                  name: str) -> Optional[ImageSpec]:
-    """Kurs-Scope schlägt global (gleicher Name → Kurs-Spec gewinnt)."""
+    """Course scope beats global (same name → course spec wins)."""
     if course_id is not None:
         row = session.exec(
             select(ImageSpec).where(
@@ -212,7 +212,7 @@ def get_by_id(session: Session, spec_id: int) -> Optional[ImageSpec]:
 
 def save_spec(session: Session, scope: str, name: str, dockerfile: str,
               created_by: Optional[int] = None) -> ImageSpec:
-    """Spec upserten (validiert; Name und Dockerfile werden geprüft)."""
+    """Upsert spec (validated; name and Dockerfile are checked)."""
     name = str(name or "").strip()
     dockerfile = str(dockerfile or "").strip()
     if not _name_ok(name):
@@ -252,12 +252,12 @@ def delete_spec(session: Session, spec_id: int) -> None:
     session.commit()
 
 
-# ── Task-Auflösung (Routing/Image-Ref) ───────────────────────────
+# ── Task resolution (routing/image ref) ──────────────────────────
 
 
 def task_engine_names(task: Task) -> Optional[list[str]]:
-    """Geordneter Engine-Pool aus task.workspace_engines (JSON).
-    None = kein Pool → alle registrierten Agents."""
+    """Ordered engine pool from task.workspace_engines (JSON).
+    None = no pool → all registered agents."""
     if not task.workspace_engines:
         return None
     try:
@@ -271,10 +271,10 @@ def task_engine_names(task: Task) -> Optional[list[str]]:
 
 
 def resolve_task_image(session: Session, task: Task) -> Optional[dict]:
-    """Task → konkrete Image-Referenz der Image-Spec.
+    """Task → concrete image reference of the image spec.
 
-    Liefert {"image", "spec_name"} oder None (Legacy-Task ohne
-    workspace_image → Workspace-Spec/Preset entscheidet).
+    Returns {"image", "spec_name"} or None (legacy task without
+    workspace_image → workspace spec/preset decides).
     """
     if not task.workspace_image:
         return None

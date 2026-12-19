@@ -1,27 +1,27 @@
 // ─────────────────────────────────────────────────────────────────────
-// Live-Update: Kurs-Inhalte ändern sich (via MCP) → die offene Seite
-// lädt NUR den betroffenen Inhalt nach, ohne Page-Reload.
+// Live update: course content changes (via MCP) → the open page
+// reloads ONLY the affected content, without a page reload.
 //
-// Nutzt den bestehenden User-Event-Stream der Glocke
-// (/api/notifications/stream, s. base.html): Das Event dient nur als
-// TRIGGER (course_id + entity_type + entity_id, OHNE Inhalt) — der
-// Client holt sich den Inhalt über die normale API, d. h. Rechte
-// bleiben enforced. Pro Page ein geteilter EventSource (aicampusStream, base.html).
+// Uses the existing user event stream of the bell
+// (/api/notifications/stream, see base.html): the event serves only as a
+// TRIGGER (course_id + entity_type + entity_id, WITHOUT content) — the
+// client fetches the content via the normal API, i.e. permissions
+// stay enforced. One shared EventSource per page (aicampusStream, base.html).
 //
-// Usage (pro Content-Page):
+// Usage (per content page):
 //   aicampusWatchContent(courseId, (data) => {
 //     // data = { course_id, entity_type, entity_id }
 //   });
 //
-// Verpasste Events (Tab eingefroren, Verbindung weg) liefert der Server beim
-// Reconnect nach. Ist die Lücke unbekannt (Server-Neustart, zu lange weg),
-// kommt EIN Sammel-Event { entity_type: "*", resync: true } → der Handler
-// lädt seinen Inhalt komplett (still) neu.
+// Missed events (tab frozen, connection lost) are delivered by the server on
+// reconnect. If the gap is unknown (server restart, away too long),
+// ONE collective event { entity_type: "*", resync: true } arrives → the handler
+// reloads its content completely (silently).
 // ─────────────────────────────────────────────────────────────────────
 (function () {
-  const DEBOUNCE_MS = 700; // MCP-Edit-Serien → ein Refetch
-  // Timer/Pending PRO Handler (mehrere Watcher pro Seite, z. B. Skript +
-  // content-qa.js) — geteilt würde der zweite den Timer des ersten löschen.
+  const DEBOUNCE_MS = 700; // MCP edit series → one refetch
+  // Timer/pending PER handler (several watchers per page, e.g. script +
+  // content-qa.js) — if shared, the second would clear the first one's timer.
   const handlers = [];  // { courseId, onEvent, timers, pending }
 
   function run(h, data) {
@@ -37,12 +37,12 @@
     clearTimeout(h.timers.get(key));
     h.timers.set(key, setTimeout(() => {
       h.timers.delete(key);
-      if (document.hidden) h.pending.set(key, data); // erst, wenn der Tab wieder sichtbar ist
+      if (document.hidden) h.pending.set(key, data); // only once the tab is visible again
       else run(h, data);
     }, DEBOUNCE_MS));
   }
 
-  // Tab wieder sichtbar → währenddessen eingegangene Events nachholen
+  // Tab visible again → catch up on events received in the meantime
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
     for (const h of handlers) {
@@ -56,7 +56,7 @@
     const h = { courseId, onEvent, timers: new Map(), pending: new Map() };
     handlers.push(h);
     try {
-      const es = window.aicampusStream();   // geteilter EventSource (base.html); in Iframes null
+      const es = window.aicampusStream();   // shared EventSource (base.html); null in iframes
       if (!es) return;
       es.addEventListener("resync", () => {
         if (typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();
@@ -69,25 +69,25 @@
         try {
           data = JSON.parse(e.data);
         } catch {
-          return; // fremdes/ungültiges Event (z. B. Glocke)
+          return; // foreign/invalid event (e.g. bell)
         }
         if (data.event !== "content_updated" || data.course_id !== courseId) return;
-        // Aufgabe/Quelle geändert → Refmap-Cache veraltet (lazy, kein Re-Render;
-        // neue @task:/@cite-Verweise lösen beim nächsten Render korrekt auf)
+        // Task/source changed → refmap cache outdated (lazy, no re-render;
+        // new @task:/@cite references resolve correctly on the next render)
         if ((data.entity_type === "task" || data.entity_type === "reference") &&
             typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();
         if (data.entity_type === "task" && window.aicampusTaskMc) window.aicampusTaskMc.invalidate(data.entity_id);
         if (data.entity_type === "task" && window.aicampusTaskApplet) window.aicampusTaskApplet.invalidate(data.entity_id);
-        // Eingebettetes Applet geändert → Bust-Eintrag für den Renderer:
-        // beim Re-Render bekommt die Medien-URL einen ?v=-Suffix. Ohne das
-        // liefert Chromes Bild-Memory-Cache (keyed pro URL) beim in-place
-        // Re-Render stummen Stale-Content — Cache-Header (no-cache/no-store)
-        // werden für die bereits geladene URL nicht beachtet.
+        // Embedded applet changed → bust entry for the renderer:
+        // on re-render the media URL gets a ?v= suffix. Without it
+        // Chrome's image memory cache (keyed per URL) serves silent stale content on in-place
+        // re-render — cache headers (no-cache/no-store)
+        // are ignored for the already loaded URL.
         if (data.origin_media) {
           (window.aicampusMediaBusts = window.aicampusMediaBusts || {})[data.origin_media] = Date.now();
         }
         schedule(h, data);
       });
-    } catch { /* EventSource unsupported → kein Live-Update */ }
+    } catch { /* EventSource unsupported → no live update */ }
   };
 })();

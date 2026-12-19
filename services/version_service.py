@@ -1,25 +1,25 @@
 """
-Content Versions: generische Versions-History für bearbeitbare Elemente.
+Content versions: generic version history for editable elements.
 
-Ein `ContentVersion` ist ein Snapshot ({title, content, summary, …}) eines
-Elements. Über (entity_type, entity_id) ist die History elementtyp-agnostisch —
-so können Skript-Kapitel, Slide-Decks, Applets und Aufgaben dieselbe
-Logik + dieselben API-Endpoints wiederverwenden (Quellen: nur MCP-Edits).
+A `ContentVersion` is a snapshot ({title, content, summary, …}) of an
+element. Via (entity_type, entity_id) the history is element-type agnostic —
+so script chapters, slide decks, applets and tasks can reuse the same
+logic + the same API endpoints (sources: MCP edits only).
 
-Wiederverwendung über "Adapter": Jeder Elementtyp registriert drei Funktionen
-(load / course_id_of / apply). `apply` setzt den Snapshot auf das Element
-(Speichern inkl. Validierung + Seiteneffekten wie sync_media_usages). Damit
-sind die Versions-Endpoints zugleich der Autosave-Pfad: ein einziger Request
-speichert das Element UND legt/aktualisiert die aktuelle Version.
+Reuse via "adapters": each element type registers three functions
+(load / course_id_of / apply). `apply` puts the snapshot onto the element
+(saving incl. validation + side effects like sync_media_usages). This makes
+the version endpoints the autosave path at the same time: a single request
+saves the element AND creates/updates the current version.
 
-Semantik:
-- create_version  → Element wird mit dem Snapshot gespeichert + neue Version
-- update_version  → Element wird mit dem Snapshot gespeichert + Version geupdatet
-- snapshot_current → Version des AKTUELLEN Zustands ohne Element-Änderung:
-  „Erstellt“ bei Element-Anlage (mark_created), „MCP Edit“ nach MCP-Edits
-- restore_version → Snapshot eines alten Eintrags wird auf das Element
-  angewendet (gespeichert) und als neue (aktuelle) Version hinterlegt,
-  sodass immer die neueste Version = aktueller Zustand ist.
+Semantics:
+- create_version  → element is saved with the snapshot + new version
+- update_version  → element is saved with the snapshot + version updated
+- snapshot_current → version of the CURRENT state without changing the element:
+  "Created" on element creation (mark_created), "MCP Edit" after MCP edits
+- restore_version → snapshot of an old entry is applied to the element
+  (saved) and stored as a new (current) version,
+  so the newest version is always the current state.
 """
 
 import base64
@@ -78,9 +78,9 @@ from services.workspace_service import (
 )
 
 
-# ─── Berechtigung ─────────────────────────────────────────────────
+# ─── Permission ─────────────────────────────────────────────────
 def _require_course_tutor(user: User, session: Session, course_id: int) -> None:
-    """PROF/TUTOR-Check (Admin darf immer) für das Element-Kurs."""
+    """PROF/TUTOR check (admin always allowed) for the element's course."""
     if user.role == GlobalUserRole.ADMIN:
         return
     m = session.exec(
@@ -93,7 +93,7 @@ def _require_course_tutor(user: User, session: Session, course_id: int) -> None:
 
 
 def _require_course_prof(user: User, session: Session, course_id: int) -> None:
-    """PROF-Check (Admin darf immer) — Kurs-Einstellungen."""
+    """PROF check (admin always allowed) — course settings."""
     if user.role == GlobalUserRole.ADMIN:
         return
     m = session.exec(
@@ -105,15 +105,15 @@ def _require_course_prof(user: User, session: Session, course_id: int) -> None:
         raise HTTPException(403, tr("Only lecturers may edit the course settings."))
 
 
-# ─── Entity-Adapter ───────────────────────────────────────────────
+# ─── Entity adapters ───────────────────────────────────────────────
 @dataclass
 class _Adapter:
     type: str
-    load: Callable[[Session, int], Optional[object]]       # Element oder None
-    course_id_of: Callable[[object], int]                   # Kurs des Elements
-    apply: Callable[[Session, object, dict], None]          # Snapshot → Element
-    prof_only: bool = False                                 # nur PROF/Admin (statt Tutor)
-    baseline: str = ""                                       # Name der Ausgangs-Version vor der ersten Änderung (leer = keine)
+    load: Callable[[Session, int], Optional[object]]       # element or None
+    course_id_of: Callable[[object], int]                   # course of the element
+    apply: Callable[[Session, object, dict], None]          # snapshot → element
+    prof_only: bool = False                                 # PROF/admin only (instead of tutor)
+    baseline: str = ""                                       # name of the baseline version before the first change (empty = none)
 
 
 def _course_load(session: Session, entity_id: int):
@@ -180,8 +180,8 @@ def _applet_apply(session: Session, entity: CourseMedia, snapshot: dict) -> None
     title = (snapshot.get("title") or "").strip()
     if not title:
         raise HTTPException(400, tr("Title must not be empty."))
-    # Feld „media“ (früher „html“ — alte Dev-Snapshots ohne Migration); das
-    # Format leitet replace_applet aus der Datei-Extension ab.
+    # Field "media" (formerly "html" — old dev snapshots without migration); the
+    # format is derived by replace_applet from the file extension.
     content = snapshot.get("media") or snapshot.get("html") or ""
     if not content.strip():
         raise HTTPException(400, tr("The applet code must not be empty."))
@@ -189,12 +189,12 @@ def _applet_apply(session: Session, entity: CourseMedia, snapshot: dict) -> None
     try:
         media_service.validate_applet_content(content, fmt)
     except HTTPException:
-        # Rollback über einen Formatwechsel: der Content gehört ins andere
-        # Format → Datei erst umbenennen (Referenzen reparieren), dann schreiben.
+        # Rollback across a format change: the content belongs to the other
+        # format → rename the file first (repair references), then write.
         other = "svg" if fmt == "html" else "html"
-        media_service.validate_applet_content(content, other)  # wirft bei echtem Fehler
+        media_service.validate_applet_content(content, other)  # raises on a real error
         media_service.switch_applet_format(session, entity.course_id, entity, other)
-    # Gleicher Dateipfad → Markdown-Referenzen bleiben gültig.
+    # Same file path → Markdown references stay valid.
     rel_path, mime, size = media_service.replace_applet(entity.file_path, content)
     entity.title = title
     entity.file_path = rel_path
@@ -207,11 +207,11 @@ def _applet_apply(session: Session, entity: CourseMedia, snapshot: dict) -> None
     sync_media_usages(session, entity.course_id)
 
 
-# Bild-Medien (Raster, media_type="image"): der Snapshot trägt das Bild als
-# Data-URL (Feld „image“). Wie bei Applets gilt: gleicher Dateipfad →
-# Markdown-Referenzen bleiben gültig. Hinweis: der Data-URL landet in der DB
-# (ContentVersion.snapshot) — pro Version ≈ Bildgröße (KISS; bei Bedarf später
-# auf Datei-Snapshots umstellen).
+# Image media (raster, media_type="image"): the snapshot carries the image as
+# data URL (field "image"). As with applets: same file path →
+# Markdown references stay valid. Note: the data URL ends up in the DB
+# (ContentVersion.snapshot) — per version ≈ image size (KISS; switch to
+# file snapshots later if needed).
 _IMAGE_DATA_URL_RE = re.compile(r"^data:(image/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$")
 _IMAGE_MIME_TO_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 
@@ -227,10 +227,10 @@ def _image_apply(session: Session, entity: CourseMedia, snapshot: dict) -> None:
     title = (snapshot.get("title") or "").strip()
     if not title:
         raise HTTPException(400, tr("Title must not be empty."))
-    # 1) Bilddatei: jede Version trägt eine eigene Datei-Kopie (image_file, s.
-    #    _capture_image_file) → deren Bytes auf den aktuellen Pfad zurückschreiben
-    #    (gleicher Pfad → Markdown-Referenzen bleiben gültig). Ohne image_file
-    #    (reine Titel-Änderung / Auto-Save) bleibt die aktuelle Datei stehen.
+    # 1) Image file: each version carries its own file copy (image_file, see
+    #    _capture_image_file) → write its bytes back to the current path
+    #    (same path → Markdown references stay valid). Without image_file
+    #    (title-only change / auto-save) the current file stays in place.
     image_file = (snapshot.get("image_file") or "").strip()
     if image_file:
         src = (media_service.MEDIA_DIR / image_file).resolve()
@@ -240,8 +240,8 @@ def _image_apply(session: Session, entity: CourseMedia, snapshot: dict) -> None:
             entity.mime_type = mime
             entity.file_size = size
         else:
-            logger.warning("Bild-Restore: Version-Kopie fehlt (%s) — aktuelle Datei bleibt.", image_file)
-    # 2) Sonderfall: Data-URL im Snapshot (z. B. künftige Bild-Editierung).
+            logger.warning("Image restore: version copy missing (%s) — current file stays.", image_file)
+    # 2) Special case: data URL in the snapshot (e.g. future image editing).
     data_url = (snapshot.get("image") or "").strip()
     if data_url:
         m = _IMAGE_DATA_URL_RE.fullmatch(data_url)
@@ -262,16 +262,16 @@ def _image_apply(session: Session, entity: CourseMedia, snapshot: dict) -> None:
 
 
 def _capture_image_file(session: Session, v: ContentVersion, entity) -> None:
-    """Sichert die aktuelle Bilddatei pro Version (Kopie auf Disk) → Restore
-    kann das Bild des jeweiligen Zeitpunkts wiederherstellen. Bytes bleiben auf
-    Disk (nicht im JSONB) → Snapshot bleibt klein. Dedup per SHA-256: nur bei
-    geänderter Datei eine neue Kopie, sonst wird die Kopie der Vorversion
-    referenziert (reine Titel-Auto-Saves duplizieren nichts). Best-effort:
-    Fehler dürfen den Auto-Save nicht blockieren."""
+    """Saves the current image file per version (copy on disk) → restore
+    can recover the image of the respective point in time. Bytes stay on
+    disk (not in the JSONB) → snapshot stays small. Dedup via SHA-256: a new
+    copy only if the file changed, otherwise the previous version's copy is
+    referenced (pure title auto-saves duplicate nothing). Best effort:
+    errors must not block the auto-save."""
     try:
         path = media_service.MEDIA_DIR / entity.file_path
         if not path.is_file():
-            logger.warning("Bild-Version %s: Datei fehlt (%s).", v.id, entity.file_path)
+            logger.warning("Image version %s: file missing (%s).", v.id, entity.file_path)
             return
         raw = path.read_bytes()
         h = hashlib.sha256(raw).hexdigest()
@@ -284,7 +284,7 @@ def _capture_image_file(session: Session, v: ContentVersion, entity) -> None:
         ).first()
         prev_snap = (prev.snapshot or {}) if prev is not None else {}
         if prev_snap.get("image_hash") == h and prev_snap.get("image_file"):
-            image_file = prev_snap["image_file"]  # Datei unverändert → Kopie übernehmen
+            image_file = prev_snap["image_file"]  # file unchanged → reuse the copy
         else:
             ext = Path(entity.file_path).suffix or ".png"
             rel = f"versions/{entity.id}-v{v.id}{ext}"
@@ -301,7 +301,7 @@ def _capture_image_file(session: Session, v: ContentVersion, entity) -> None:
         session.refresh(v)
     except Exception as e:  # noqa: BLE001
         session.rollback()
-        logger.warning("Bild-Version %s: Datei-Sicherung fehlgeschlagen: %s", v.id, e)
+        logger.warning("Image version %s: file backup failed: %s", v.id, e)
 
 
 def _task_load(session: Session, entity_id: int):
@@ -309,10 +309,10 @@ def _task_load(session: Session, entity_id: int):
 
 
 def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
-    """Versions-Snapshot auf die Aufgabe anwenden (gleiche Validierung wie
-    create/update_task). Der Agent-Sync wird dabei automatisch mit
-    angestoßen — aber nur, wenn die Aufgabe lauffähig ist
-    (Image-Spec + Engine-Pool gesetzt)."""
+    """Apply a version snapshot to the task (same validation as
+    create/update_task). The agent sync is triggered automatically
+    — but only if the task is runnable
+    (image spec + engine pool set)."""
     title = (snapshot.get("title") or "").strip()
     if not title:
         raise HTTPException(400, tr("Title must not be empty."))
@@ -342,10 +342,10 @@ def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
     entity.hints_enabled = bool(snapshot.get("hints_enabled", True))
     entity.auto_grading_enabled = bool(snapshot.get("auto_grading_enabled", True))
     entity.solution_release = snapshot.get("solution_release") or "never"
-    # Multiple-Choice: mc_data validieren (gleiche Regeln wie
-    # create/update_task). Bei Fragen überschreibt die Punkte-Summe der
-    # Fragen die eingegebenen Max.-Punkte; bei anderen Typen wird
-    # mc_data entsorgt.
+    # Multiple choice: validate mc_data (same rules as
+    # create/update_task). For questions the points sum of the
+    # questions overrides the entered max points; for other types
+    # mc_data is discarded.
     raw_mc = snapshot.get("mc_data")
     if task_type == TaskType.MC:
         if raw_mc is None or (isinstance(raw_mc, str) and not raw_mc.strip()):
@@ -366,10 +366,10 @@ def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
         entity.workspace_engines = parse_engine_list(snapshot.get("workspace_engines"))
         entity.workspace_image = check_image_spec(
             session, entity.course_id, snapshot.get("workspace_image"))
-    # Upload: Dateinamen anwenden — NUR wenn explizit im Snapshot
-    # (Versions-Restore; die UI-Payloads verwalten die Dateien über eigene
-    # Endpoints und liefern die Keys nicht). Stale-Dateien (nicht mehr
-    # referenziert) werden von der Platte entfernt.
+    # Upload: apply file names — ONLY if explicitly in the snapshot
+    # (version restore; the UI payloads manage the files via their own
+    # endpoints and do not deliver the keys). Stale files (no longer
+    # referenced) are removed from disk.
     if task_type == TaskType.UPLOAD:
         if "upload_template" in snapshot or "upload_solution_file" in snapshot:
             new_t = (snapshot.get("upload_template") or "").strip() or None
@@ -380,12 +380,12 @@ def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
             entity.upload_template = new_t
             entity.upload_solution_file = new_s
     elif entity.task_type == TaskType.UPLOAD:
-        # Typ-Wechsel weg von Upload: Dateien + Felder entsorgen
+        # type change away from upload: discard files + fields
         upload_service.remove_task_file(entity.id, entity.upload_template)
         upload_service.remove_task_file(entity.id, entity.upload_solution_file)
         entity.upload_template = None
         entity.upload_solution_file = None
-    # Applet: Medium (+ #Parameter) prüfen; andere Typen haben keins
+    # Applet: check medium (+ #parameter); other types have none
     if task_type == TaskType.APPLET:
         if "applet_src" in snapshot:
             try:
@@ -402,14 +402,14 @@ def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
     session.refresh(entity)
     sync_media_usages(session, entity.course_id)
     if task_type == TaskType.WORKSPACE:
-        # Selbstheilung: Stub-Skripte direkt anlegen, wenn der Datei-Baum
-        # leer ist (z. B. per Typ-Wechsel gerade erst Workspace geworden) —
-        # unabhängig vom lauffähigen Zustand (Image/Engine), damit der Tutor
-        # die Skripte sofort sieht.
+        # Self-healing: create stub scripts directly if the file tree
+        # is empty (e.g. just became a workspace via a type change) —
+        # independent of the runnable state (image/engine), so the tutor
+        # sees the scripts immediately.
         try:
             workspace_service.ensure_system_stubs(session, entity)
-        except Exception as e:  # noqa: BLE001 — Stubs dürfen den Save nicht blockieren
-            logger.warning("System-Stubs (task %s): %s", entity.id, e)
+        except Exception as e:  # noqa: BLE001 — stubs must not block the save
+            logger.warning("System stubs (task %s): %s", entity.id, e)
         if workspace_service.validate_task_ready(session, entity) is None:
             schedule_task_sync(entity.id)
 
@@ -487,7 +487,7 @@ ADAPTERS: dict[str, _Adapter] = {
 }
 
 
-# ─── Hilfsfunktionen ──────────────────────────────────────────────
+# ─── Helper functions ──────────────────────────────────────────────
 def _get_adapter(entity_type: str) -> _Adapter:
     a = ADAPTERS.get(entity_type)
     if not a:
@@ -508,7 +508,7 @@ def _version_to_dict(v: ContentVersion, include_snapshot: bool = False) -> dict:
 
 
 def _load_entity_checked(session: Session, user: User, entity_type: str, entity_id: int):
-    """Element laden + Tutor-Berechtigung prüfen. → (adapter, entity)."""
+    """Load the element + check tutor permission. → (adapter, entity)."""
     adapter = _get_adapter(entity_type)
     entity = adapter.load(session, entity_id)
     if entity is None:
@@ -521,7 +521,7 @@ def _load_entity_checked(session: Session, user: User, entity_type: str, entity_
 
 
 def _get_version_checked(session: Session, user: User, version_id: int):
-    """Version laden + über das Element die Tutor-Berechtigung prüfen.
+    """Load the version + check tutor permission via the element.
     → (version, adapter, entity)."""
     v = session.get(ContentVersion, version_id)
     if not v:
@@ -531,8 +531,8 @@ def _get_version_checked(session: Session, user: User, version_id: int):
 
 
 def _current_snapshot(entity_type: str, entity) -> dict:
-    """Snapshot des aktuellen Element-Zustands (gleiche Felder wie die
-    jeweiligen apply-Adapter)."""
+    """Snapshot of the element's current state (same fields as the
+    respective apply adapters)."""
     if entity_type == "course":
         return {
             "name": entity.name,
@@ -557,9 +557,9 @@ def _current_snapshot(entity_type: str, entity) -> dict:
             "llm_description": entity.llm_description or "",
         }
     if entity_type == "image":
-        # Bild-Bytes bewusst NICHT im Snapshot (→ klein/schnell, kein 5-MB
-        # JSONB pro Version): Versions-History für Bilder = Titel/Beschreibung;
-        # die Datei liegt separat auf Disk (s. _image_apply).
+        # Image bytes deliberately NOT in the snapshot (→ small/fast, no 5 MB
+        # JSONB per version): version history for images = title/description;
+        # the file lives separately on disk (see _image_apply).
         return {
             "title": entity.title,
             "llm_description": entity.llm_description or "",
@@ -594,8 +594,8 @@ def _current_snapshot(entity_type: str, entity) -> dict:
             "auto_grading_enabled": entity.auto_grading_enabled,
             "solution_release": entity.solution_release,
             "mc_data": entity.mc_data or "",
-            # Workspace-Konfig mitsichern: _task_apply setzt engines/image
-            # beim Restore bedingungslos aus dem Snapshot.
+            # Also save the workspace config: _task_apply sets engines/image
+            # unconditionally from the snapshot on restore.
             "workspace_timeout": entity.workspace_timeout,
             "workspace_cpu": entity.workspace_cpu,
             "workspace_memory": entity.workspace_memory,
@@ -604,8 +604,8 @@ def _current_snapshot(entity_type: str, entity) -> dict:
             "workspace_main_file": entity.workspace_main_file or "",
             "workspace_engines": entity.workspace_engines,
             "workspace_image": entity.workspace_image,
-            # Upload: Dateinamen (die Dateien selbst landen im
-            # File-Snapshot via _capture_task_files).
+            # Upload: file names (the files themselves land in the
+            # file snapshot via _capture_task_files).
             "upload_template": entity.upload_template or "",
             "upload_solution_file": entity.upload_solution_file or "",
             "applet_src": entity.applet_src or "",
@@ -614,15 +614,15 @@ def _current_snapshot(entity_type: str, entity) -> dict:
 
 
 def _push_live_update(session: Session, entity_type: str, entity) -> None:
-    """SSE-Live-Update: Version aus dem aktuellen Zustand angelegt/gespeichert
-    → alle offenen Kurs-Seiten (MCP, Browser-Editor, LLM — gleicher Pfad)
-    refetchen. Defensiv: push_content_updated ist selbst try/except umhüllt."""
-    # Kurs-Einstellungen: der Kurs selbst ist das Element (kein course_id-Feld)
+    """SSE live update: version created/saved from the current state
+    → all open course pages (MCP, browser editor, LLM — same path)
+    refetch. Defensive: push_content_updated wraps itself in try/except."""
+    # course settings: the course itself is the element (no course_id field)
     course_id = entity.id if entity_type == "course" else getattr(entity, "course_id", None)
     if course_id is None:
         return
-    # Seiten, die das Element einbetten (Applet/Bild/@task:/@cite), updaten
-    # zentral in push_content_updated mit.
+    # Pages that embed the element (applet/image/@task:/@cite) are updated
+    # centrally in push_content_updated too.
     notifications.push_content_updated(session, int(course_id), entity_type, int(entity.id))
 
 
@@ -634,13 +634,13 @@ def snapshot_current(
     name: str = "",
     skip_if_same_as_latest: bool = False,
 ) -> Optional[dict]:
-    """Version aus dem AKTUELLEN Element-Zustand anlegen (Element bleibt
-    unverändert) — z. B. „MCP Edit“ nach einem MCP-Edit oder „Erstellt“
-    bei der Element-Anlage. Rollback: restore_version().
+    """Create a version from the CURRENT element state (the element stays
+    unchanged) — e.g. "MCP Edit" after an MCP edit or "Created"
+    on element creation. Rollback: restore_version().
 
-    `skip_if_same_as_latest`: Wenn der Zustand exakt der letzten Version
-    entspricht (z. B. MCP-Edit ohne tatsächliche Änderung), wird keine
-    Version angelegt → None."""
+    `skip_if_same_as_latest`: if the state exactly matches the latest version
+    (e.g. MCP edit without an actual change), no
+    version is created → None."""
     _adapter, entity = _load_entity_checked(session, user, entity_type, entity_id)
     snapshot = _current_snapshot(entity_type, entity)
     if skip_if_same_as_latest:
@@ -652,7 +652,7 @@ def snapshot_current(
         ).first()
         if latest is not None and latest.snapshot == snapshot:
             logger.info(
-                "snapshot_current: %s %s — keine neue Version (identisch mit v%s).",
+                "snapshot_current: %s %s — no new version (identical to v%s).",
                 entity_type, entity_id, latest.id,
             )
             return None
@@ -674,8 +674,8 @@ def snapshot_current(
 
 
 def ensure_baseline(session: Session, user: User, entity_type: str, entity_id: int) -> None:
-    """Elemente ohne „Erstellt“-Version (z. B. Kurse): vor der ersten Änderung
-    den Ausgangszustand sichern, damit er wiederherstellbar bleibt."""
+    """Elements without a "Created" version (e.g. courses): secure the initial
+    state before the first change so it stays restorable."""
     name = _get_adapter(entity_type).baseline
     if not name:
         return
@@ -690,30 +690,30 @@ def ensure_baseline(session: Session, user: User, entity_type: str, entity_id: i
 
 def mark_created(session: Session, user: User, entity_type: str, entity_id: int,
                  name: Optional[str] = None) -> Optional[dict]:
-    """Initial-Version (Default „Erstellt“) für neu angelegte Elemente
-    (Web-UI, LLM, MCP, Duplikate). Fehler dürfen die Element-Anlage nicht
-    blockieren."""
+    """Initial version (default "Created") for newly created elements
+    (web UI, LLM, MCP, duplicates). Errors must not block the
+    element creation."""
     label = (name or "").strip()[:200] or tr("Created")
     try:
         return snapshot_current(session, user, entity_type, entity_id, name=label)
     except Exception as e:  # noqa: BLE001
-        session.rollback()  # sonst bliebe die Session abgebrochen → nächster
-                            # Commit im Aufrufer würde 500en (Initial-Version
-                            # bleibt bewusst best-effort)
-        logger.warning("Initial-Version '%s' fehlgeschlagen (%s %s): %s",
+        session.rollback()  # otherwise the session would stay aborted → the next
+                            # commit in the caller would 500 (initial version
+                            # deliberately stays best-effort)
+        logger.warning("Initial version '%s' failed (%s %s): %s",
                        label, entity_type, entity_id, e)
         return None
 
 
 def _capture_task_files(session: Session, v: ContentVersion) -> None:
-    """Workspace-Dateibau in Task-Versionen aufnehmen (Version B):
-    bei Workspace-Aufgaben tar + Meta-JSON sichern, bei anderen
-    Aufgabentypen die Referenz veralten (None). Auto-Save feuert bei
-    jeder Tipp-Pause — der Digest-Check in capture_version_snapshot
-    überspringt das Rewrite, wenn sich nichts geändert hat.
+    """Include the workspace file build in task versions (version B):
+    for workspace tasks save tar + meta JSON, for other
+    task types invalidate the reference (None). Auto-save fires on
+    every typing pause — the digest check in capture_version_snapshot
+    skips the rewrite if nothing changed.
 
-    Fehler dürfen den Auto-Save nicht blockieren (Feld-Snapshot bleibt
-    unabhängig davon zuverlässig erhalten).
+    Errors must not block the auto-save (the field snapshot is still
+    preserved reliably regardless).
     """
     if v.entity_type != "task":
         return
@@ -729,16 +729,16 @@ def _capture_task_files(session: Session, v: ContentVersion) -> None:
         else:
             new_rel = None
     except Exception as e:  # noqa: BLE001
-        logger.warning("Version-Dateibau (task %s, version %s): %s",
+        logger.warning("Version file build (task %s, version %s): %s",
                        task.id, v.id, e)
         return
     if v.file_snapshot and not new_rel:
-        # Aufgabentyp ohne Dateibau: verwaister Snapshot-Ordner aufräumen
+        # task type without file build: clean up orphaned snapshot folder
         shutil.rmtree(VERSION_SNAPSHOT_DIR / str(v.id), ignore_errors=True)
     v.file_snapshot = new_rel
-    # Upload: Dateinamen in die Versions-Snapshot-Daten nachpflegen — die
-    # UI-Payloads enthalten sie nicht (eigene Endpoints), der Restore
-    # (_task_apply + UI-Hook) braucht sie aber.
+    # Upload: add file names to the version snapshot data — the
+    # UI payloads do not contain them (own endpoints), but the restore
+    # (_task_apply + UI hook) needs them.
     if task.task_type == TaskType.UPLOAD:
         snap = dict(v.snapshot or {})
         if (snap.get("upload_template") or "") != (task.upload_template or "") \
@@ -751,22 +751,22 @@ def _capture_task_files(session: Session, v: ContentVersion) -> None:
     session.refresh(v)
 
 
-# ─── Operationen ──────────────────────────────────────────────────
+# ─── Operations ──────────────────────────────────────────────────
 def current_snapshot(session: Session, user: User, entity_type: str, entity_id: int) -> dict:
-    """Aktueller Element-Zustand als Snapshot (Live-Update im Editor)."""
+    """Current element state as a snapshot (live update in the editor)."""
     _, entity = _load_entity_checked(session, user, entity_type, entity_id)
     return _current_snapshot(entity_type, entity)
 
 
 def list_versions(session: Session, user: User, entity_type: str, entity_id: int) -> list[dict]:
-    _load_entity_checked(session, user, entity_type, entity_id)  # nur Berechtigungs-Check
+    _load_entity_checked(session, user, entity_type, entity_id)  # permission check only
     rows = session.exec(
         select(ContentVersion)
         .where(ContentVersion.entity_type == entity_type)
         .where(ContentVersion.entity_id == entity_id)
         .order_by(ContentVersion.updated_at.desc(), ContentVersion.id.desc())  # type: ignore[attr-defined]
     ).all()
-    # Autor je Version (created_by) — einmalige Batch-Lookup der Namen.
+    # Author per version (created_by) — a single batch lookup of the names.
     user_ids = {v.created_by for v in rows if v.created_by}
     authors = ({
         u.id: (u.name or u.username)
@@ -781,7 +781,7 @@ def list_versions(session: Session, user: User, entity_type: str, entity_id: int
 
 
 def create_version(session: Session, user: User, entity_type: str, entity_id: int, snapshot: dict) -> dict:
-    """Element mit Snapshot speichern + neue Version anlegen (Autosave-Start)."""
+    """Save the element with the snapshot + create a new version (autosave start)."""
     adapter, entity = _load_entity_checked(session, user, entity_type, entity_id)
     ensure_baseline(session, user, entity_type, entity_id)
     adapter.apply(session, entity, snapshot)
@@ -802,7 +802,7 @@ def create_version(session: Session, user: User, entity_type: str, entity_id: in
 
 
 def update_version(session: Session, user: User, version_id: int, snapshot: dict) -> dict:
-    """Element mit Snapshot speichern + aktuelle Version aktualisieren (Autosave)."""
+    """Save the element with the snapshot + update the current version (autosave)."""
     v, adapter, entity = _get_version_checked(session, user, version_id)
     adapter.apply(session, entity, snapshot)
     v.snapshot = dict(snapshot or {})
@@ -836,20 +836,20 @@ def delete_version(session: Session, user: User, version_id: int) -> dict:
 
 
 def restore_version(session: Session, user: User, version_id: int) -> dict:
-    """Alten Snapshot wiederherstellen: auf das Element anwenden (speichern)
-    und als neue (aktuelle) Version hinterlegen. Liefert die neue Version
-    inkl. Snapshot, damit der Editor clientseitig aktualisiert werden kann."""
+    """Restore an old snapshot: apply it to the element (save)
+    and store it as a new (current) version. Returns the new version
+    incl. snapshot so the editor can update client-side."""
     v, adapter, entity = _get_version_checked(session, user, version_id)
     snapshot = dict(v.snapshot or {})
-    # Workspace-Dateibau ZUERST wiederherstellen (vor den Feldern, damit
-    # ein fehlgeschlagener Restore keinen Mixed-State hinterlässt — die
-    # DB-Rows rollen ohne Commit automatisch zurück, der Disk-Bau über
-    # das Backup).
+    # Restore the workspace file build FIRST (before the fields, so that
+    # a failed restore leaves no mixed state — the
+    # DB rows roll back automatically without a commit, the disk build via
+    # the backup).
     restored_files = False
     backup = None
-    # Upload- vs. Workspace-Snapshot per Pfad erkennen (version_snapshots/
-    # {id}/upload_files vs. …/workspace.tar.gz) — die aktuelle Task-Typ
-    # stimmt mit dem des Snapshot-Zeitpunkts nicht immer überein.
+    # Detect upload vs. workspace snapshot by path (version_snapshots/
+    # {id}/upload_files vs. …/workspace.tar.gz) — the current task type
+    # does not always match that of the snapshot time.
     is_upload_snap = v.file_snapshot is not None \
         and v.file_snapshot.endswith("upload_files")
     if v.file_snapshot and v.entity_type == "task":
@@ -883,8 +883,8 @@ def restore_version(session: Session, user: User, version_id: int) -> dict:
     session.add(nv)
     session.commit()
     session.refresh(nv)
-    # Die neue (aktuelle) Version trägt denselben Datei-Stand — als
-    # eigene Kopie (einfache Delete-Semantik).
+    # The new (current) version carries the same file state — as its
+    # own copy (simple delete semantics).
     if restored_files:
         try:
             if is_upload_snap:
@@ -895,7 +895,7 @@ def restore_version(session: Session, user: User, version_id: int) -> dict:
             session.commit()
             session.refresh(nv)
         except Exception as e:  # noqa: BLE001
-            logger.warning("Version-Snapshot-Kopie (version %s→%s): %s",
+            logger.warning("Version snapshot copy (version %s→%s): %s",
                            v.id, nv.id, e)
     _push_live_update(session, v.entity_type, entity)
     return _version_to_dict(nv, include_snapshot=True)

@@ -34,7 +34,7 @@
           </button>
           {% endif %}
 
-          <!-- ─── Grading Progress (MC: synchrone Server-Bewertung, bricht schnell ab) ─── -->
+          <!-- ─── Grading Progress (MC: synchronous server grading, aborts quickly) ─── -->
           <div id="grading-progress" class="hidden mt-4">
             <div class="flex items-center gap-2 text-sm text-green-700">
               <span class="animate-spin">⏳</span>
@@ -49,10 +49,10 @@
 {% endblock %}
 
 {% block solve_scripts %}
-  // ─── Multiple-Choice: Fragen clientseitig rendern ─────────────
-  // task.mc_data ist die SANITISIERTE Student-Ansicht: nur Options-Texte,
-  // KEIN Correct-Flag, KEIN Feedback (Anti-Cheating — das kommt erst
-  // serverseitig mit dem Ergebnis nach dem Einreichen).
+  // ─── Multiple choice: render questions client-side ─────────────
+  // task.mc_data is the SANITIZED student view: only option texts,
+  // NO correct flag, NO feedback (anti-cheating — that only comes
+  // from the server with the result after submitting).
   const MC_QUESTIONS = {{ (task.mc_data or {"questions": []}) | tojson }};
 
   (function renderMcQuestions() {
@@ -73,9 +73,9 @@
         '</span>' +
       '</div>';
       html += '<div class="space-y-2">';
-      // Optionen in der (ggf. geshuffelten) Anzeigereihenfolge; der
-      // Input-Value ist der ORIGINAL-Index (q.order), den der Server
-      // zum Grading erwartet.
+      // Options in the (possibly shuffled) display order; the
+      // input value is the ORIGINAL index (q.order) that the server
+      // expects for grading.
       (q.options || []).forEach((text, oi) => {
         const origIdx = (q.order && q.order[oi] != null) ? q.order[oi] : oi;
         html += '<label class="mc-option flex items-start gap-2.5 border border-gray-200 rounded-lg px-3 py-2.5 cursor-pointer hover:bg-gray-50 transition select-none">' +
@@ -88,7 +88,7 @@
       card.innerHTML = html;
       wrap.appendChild(card);
 
-      // Fragetext + Options-Texte als Markdown/LaTeX rendern
+      // Render question text + option texts as Markdown/LaTeX
       renderMarkdown(q.question || "", card.querySelector(".mc-q-text"));
       const optEls = card.querySelectorAll(".mc-opt-text");
       (q.options || []).forEach((text, oi) => {
@@ -96,8 +96,8 @@
       });
     });
 
-    // Auswahl visuell hervorheben (pro Frage nur die eigene Frage).
-    // Checkbox: alle geprüften Optionen bleiben blau; Radio: die gewählte.
+    // Highlight selection visually (per question only its own question).
+    // Checkbox: all checked options stay blue; radio: the selected one.
     wrap.addEventListener("change", (e) => {
       const input = e.target;
       if (!input.matches || !input.matches("input[name^='mc-q']")) return;

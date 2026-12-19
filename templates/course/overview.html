@@ -3,8 +3,8 @@
 {% block course_content %}
 
   <style>
-    /* Punkte-Zellen: eine kurze Klasse statt vieler Tailwind-Klassen pro Zelle
-       (große Kurse haben zehntausende Zellen) */
+    /* Points cells: one short class instead of many Tailwind classes per cell
+       (large courses have tens of thousands of cells) */
     .ov-cell { padding: .5rem .75rem; text-align: center; border-bottom: 1px solid #e5e7eb;
                font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; }
     .ov-cell a { display: block; color: inherit; text-decoration: none; outline: none; }
@@ -13,10 +13,10 @@
 
   <!-- Summary Stats -->
   <div id="summary-stats" class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-2 grid grid-cols-2 md:grid-cols-4 gap-4">
-    <!-- Wird dynamisch per JS gefüllt -->
+    <!-- Filled dynamically via JS -->
   </div>
 
-  <!-- Link zum anonymisierten Live-Dashboard -->
+  <!-- Link to the anonymized live dashboard -->
   <div class="mb-6">
     <a id="live-dashboard-link" href="/courses/{{ course.id }}/live" target="_blank" rel="noopener"
        title="{{ _('Anonymized live dashboard: course stats in real time (only key figures & distribution, no names — ideal for showing in the lecture). Opens with the current filters.') }}"
@@ -26,8 +26,8 @@
     </a>
   </div>
 
-  <!-- Challenges (benannte Aufgaben-Filter; Klick = Filter in Suche/Typ übernehmen) —
-       nur sichtbar, wenn der Kurs Challenges hat -->
+  <!-- Challenges (named task filters; click = apply filter to search/type) —
+       only visible if the course has challenges -->
   <div id="challenges-card" class="card mb-6 hidden">
     <div class="border border-gray-200 bg-gray-50/60 rounded-xl p-3">
       <div class="flex items-center justify-between mb-3 px-1">
@@ -87,15 +87,15 @@
   <div id="table-container" class="table-container overflow-x-auto rounded-lg border border-gray-200">
     <table class="min-w-[100%] border-collapse" id="overview-table">
       <thead id="table-header" class="relative z-20 bg-gray-100" style="will-change: transform">
-        <!-- Wird dynamisch per JS gefüllt -->
+        <!-- Filled dynamically via JS -->
       </thead>
       <tbody id="table-body">
-        <!-- Wird dynamisch per JS gefüllt -->
+        <!-- Filled dynamically via JS -->
       </tbody>
     </table>
   </div>
 
-  <!-- Keine Treffer (nur bei aktivem Filter, per JS eingeblendet) -->
+  <!-- No hits (only with an active filter, shown via JS) -->
   <div id="filter-no-tasks" class="hidden text-center py-4">
     <p class="text-gray-500 text-sm">🔍 {{ _("No tasks found — adjust the search term or type.") }}</p>
   </div>
@@ -111,7 +111,7 @@
     <span>{{ _("Green") }} ≥ 80% · {{ _("Yellow") }} ≥ 50% · {{ _("Red") }} < 50%</span>
   </div>
 
-  <!-- Action Buttons (unter der Tabelle) -->
+  <!-- Action buttons (below the table) -->
   <div class="flex items-center gap-3 mt-6">
     <button id="generate-report-btn"
             class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition flex items-center gap-2 text-sm">
@@ -152,7 +152,7 @@
 
       <!-- Report Content -->
       <div id="report-content" class="hidden">
-        <!-- Wird dynamisch per JS gefüllt -->
+        <!-- Filled dynamically via JS -->
       </div>
     </div>
   </div>
@@ -163,13 +163,13 @@
 {% block extra_scripts %}
 <script src="{{ asset('js/task-filter.js') }}"></script>
 <script>
-  // Volldaten für die clientseitige Filterung (wird in loadOverview gesetzt)
+  // Full data for client-side filtering (set in loadOverview)
   let overviewData = null;
-  // Sichtbare Aufgabenspalten der aktuell gerenderten Tabelle (Indizes, "1,5,7")
+  // Visible task columns of the currently rendered table (indices, "1,5,7")
   let renderedTasksKey = null;
 
-  // Ø-Zeilen: 'mean' (Mittelwert) oder 'median' — Klick auf die Label-Zelle
-  // (linke Spalte) schaltet um. Der Median zählt nur Einreichungen.
+  // Ø rows: 'mean' (average) or 'median' — a click on the label cell
+  // (left column) toggles. The median counts only submissions.
   let avgMode = 'mean';
 
   function median(arr) {
@@ -183,11 +183,11 @@
     return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
   }
 
-  // ─── Sticky Kopfzeile ───────────────────────────────────────
-  // CSS-sticky geht hier nicht: overflow-x:auto am Container macht ihn zur
-  // Scrollfläche, dann klebt der Kopf nicht am Viewport. Stattdessen wird
-  // der Kopf per translateY unter die Tab-Leiste verschoben, solange die
-  // Tabelle hochgescrollt ist (begrenzt auf die Tabellenhöhe).
+  // ─── Sticky header row ───────────────────────────────────────
+  // CSS sticky does not work here: overflow-x:auto on the container makes it
+  // the scroll area, then the header does not stick to the viewport. Instead
+  // the header is shifted via translateY below the tab bar as long as the
+  // table is scrolled up (limited to the table height).
   const tableHead = document.getElementById('table-header');
   function stickyHeader() {
     const table = document.getElementById('overview-table');
@@ -203,11 +203,11 @@
   window.addEventListener('resize', stickyHeader);
   new ResizeObserver(stickyHeader).observe(document.getElementById('overview-table'));
 
-  // ─── Load Overview Data ─────────────────────────────────────
-  // Immer Volldaten (alle Studenten x alle Aufgaben); die Filter laufen
-  // clientseitig (applyOverviewFilter) — kein neuer Request pro Eingabe.
-  // `before`: Promise, auf das vor dem (teuren) Tabellen-Rendering gewartet
-  // wird — so erscheinen die Challenges zuerst.
+  // ─── Load overview data ─────────────────────────────────────
+  // Always full data (all students x all tasks); the filters run
+  // client-side (applyOverviewFilter) — no new request per input.
+  // `before`: promise awaited before the (expensive) table rendering
+  // — so the challenges appear first.
   async function loadOverview(before) {
     const loading = document.getElementById('loading-state');
     const tableContainer = document.getElementById('table-container');
@@ -227,13 +227,13 @@
         return;
       }
 
-      // Erst Challenges zeichnen lassen (ein Frame), dann die Tabelle bauen
+      // First let the challenges draw (one frame), then build the table
       await before;
       await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
 
       overviewData = data;
       renderedTasksKey = null;
-      applyOverviewFilter(); // rendert die Tabelle (nur sichtbare Spalten)
+      applyOverviewFilter(); // renders the table (only visible columns)
 
     } catch (err) {
       showToast(_('Error: {msg}', { msg: err.message }), 'error');
@@ -243,11 +243,11 @@
     }
   }
 
-  // ─── Render Table ───────────────────────────────────────────
-  // Rendert nur die sichtbaren Aufgabenspalten (`visible`: Indizes in
-  // data.tasks) — bei großen Kursen (100+ Aufgaben x 100+ Studenten) wäre
-  // eine volle Tabelle mit ausgeblendeten Spalten extrem träge.
-  // Summe/Anteil der Zeilen füllt applyOverviewFilter.
+  // ─── Render table ───────────────────────────────────────────
+  // Renders only the visible task columns (`visible`: indices in
+  // data.tasks) — for large courses (100+ tasks x 100+ students) a
+  // full table with hidden columns would be extremely sluggish.
+  // Sum/share of the rows is filled by applyOverviewFilter.
   function renderTable(data, visible) {
     const thead = document.getElementById('table-header');
     const tbody = document.getElementById('table-body');
@@ -274,7 +274,7 @@
     headerHtml += '</tr>';
     thead.innerHTML = headerHtml;
 
-    // Body: Ø-Zeilen ganz oben (Werte werden in updateAvgRows gefüllt)
+    // Body: Ø rows at the very top (values are filled in updateAvgRows)
     let bodyHtml = buildAvgRows(data, visible);
     data.students.forEach(student => {
       bodyHtml += '<tr class="hover:bg-gray-50" data-student-id="' + student.id + '" data-annotation="' + escapeHtml(student.annotation || '') + '">';
@@ -290,19 +290,19 @@
         const graded = data.has_feedback?.[student.id]?.[task.id] || false;
         const pct = task.max_points > 0 ? points / task.max_points : 0;
         let bgClass;
-        if (!submitted) bgClass = 'bg-gray-50';                       // keine Einreichung
-        else if (!graded) bgClass = 'bg-gray-100 text-gray-500';      // wird noch korrigiert
-        else if (task.max_points <= 0) bgClass = 'bg-gray-50';        // 0-Punkte-Aufgabe: neutral
+        if (!submitted) bgClass = 'bg-gray-50';                       // no submission
+        else if (!graded) bgClass = 'bg-gray-100 text-gray-500';      // still being graded
+        else if (task.max_points <= 0) bgClass = 'bg-gray-50';        // 0-point task: neutral
         else if (pct >= 0.8) bgClass = 'bg-green-50';
         else if (pct >= 0.5) bgClass = 'bg-yellow-50';
-        else bgClass = 'bg-red-50';                                   // tatsächlich mit 0 Punkten bewertet
+        else bgClass = 'bg-red-50';                                   // actually graded with 0 points
 
         const displayVal = (submitted ? (graded ? points : '?') : '-') + (overridden ? ' 🖊️' : '');
         const reviewUrl = '/courses/' + courseId + '/tasks/' + task.id + '/students/' + student.id + '/review';
 
-        // Echter Link (nicht onclick): Strg/Cmd+Klick öffnet im neuen Tab.
-        // Filter-/Sortier-State wird beim Klick per Delegierung ergänzt,
-        // der Tooltip erst beim Hover (s. setCellTitle) — hält den DOM klein.
+        // Real link (not onclick): Ctrl/Cmd+click opens in a new tab.
+        // Filter/sort state is added on click via delegation,
+        // the tooltip only on hover (see setCellTitle) — keeps the DOM small.
         bodyHtml += '<td data-task-idx="' + i + '" class="ov-cell ' + bgClass + '">' +
           '<a href="' + reviewUrl + '" data-review-link>' + displayVal + '</a></td>';
       });
@@ -313,7 +313,7 @@
     tbody.innerHTML = bodyHtml;
   }
 
-  // Tooltip einer Punkte-Zelle erst beim Hover erzeugen
+  // Create the tooltip of a points cell only on hover
   function setCellTitle(td) {
     if (td.title || !overviewData) return;
     const sid = td.parentElement.dataset.studentId;
@@ -332,14 +332,14 @@
     if (td) setCellTitle(td);
   });
 
-  // ─── Kennzahl-Zeilen (Ø/Md Punkte, Anteil, Zeit + Teilnahme) ──
-  // Vier Zeilen am Anfang der Tabelle: pro Aufgabe Ø/Md erzielte Punkte,
-  // Ø/Md erreichter Anteil, Ø/Md Bearbeitungszeit sowie die Teilnahmequote.
-  // Ø/Md-Zeilen zählen nur Einreichungen; Klick auf die Label-Zelle schaltet
-  // Mittelwert/Median um. Die Werte werden in updateAvgRows berechnet und bei
-  // Filter-/Spaltenänderung aktualisiert. Die Zeilen haben kein
-  // data-student-id (bleiben beim Sortieren fix oben); ihre Task-Zellen
-  // tragen data-task-idx (Zuordnung in updateAvgRows).
+  // ─── Metric rows (Ø/Md points, share, time + participation) ──
+  // Four rows at the top of the table: per task Ø/Md achieved points,
+  // Ø/Md achieved share, Ø/Md processing time and the participation rate.
+  // Ø/Md rows count only submissions; a click on the label cell toggles
+  // mean/median. The values are computed in updateAvgRows and updated on
+  // filter/column change. The rows have no
+  // data-student-id (stay fixed at the top when sorting); their task cells
+  // carry data-task-idx (mapping in updateAvgRows).
   function buildAvgRows(data, visible) {
     const prefix = avgMode === 'mean' ? 'Ø ' : 'Md ';
     const rowClass = 'bg-amber-50 font-semibold';
@@ -359,36 +359,36 @@
     };
 
     let html = '';
-    // Zeile 1: Ø Punkte (Summe-Spalte = Ø Gesamtpunkte, nur Einreichungen)
+    // Row 1: Ø points (sum column = Ø total points, submissions only)
     html += '<tr class="' + rowClass + '" data-avg-row="points">';
     html += '<td data-avg-label="points" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + _('Points') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td data-avg-sum class="' + sumCellCls + '"></td>';
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td></tr>';
-    // Zeile 2: Ø Anteil (Anteil-Spalte = Ø Gesamtanteil, nur Einreichungen)
+    // Row 2: Ø share (share column = Ø total share, submissions only)
     html += '<tr class="' + rowClass + '" data-avg-row="pct">';
     html += '<td data-avg-label="pct" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + _('Percentage') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td>';
     html += '<td data-avg-pct class="' + sumCellCls + '"></td></tr>';
-    // Zeile 3: Ø Bearbeitungszeit (Summe-Spalte = Ø Gesamtzeit, nur Einreichungen)
+    // Row 3: Ø processing time (sum column = Ø total time, submissions only)
     html += '<tr class="' + rowClass + '" data-avg-row="time">';
     html += '<td data-avg-label="time" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + _('Time') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td data-avg-time-sum class="' + sumCellCls + '"></td>';
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td></tr>';
-    // Zeile 4: Anzahl Socratic-Hints (Summe über alle Studenten, kein Ø/Md)
+    // Row 4: number of Socratic hints (sum over all students, no Ø/Md)
     html += '<tr class="' + rowClass + '" data-avg-row="hints">';
     html += '<td class="' + labelBase + '" title="' + _('Number of Socratic hint requests (sum over all visible students)') + '">' + _('Number of hints') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td data-avg-hints-sum class="' + sumCellCls + '"></td>';
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td></tr>';
-    // Zeile 5: Teilnahmequote (% der sichtbaren Studenten mit Einreichung).
-    // Gesamtquote steht in der Anteil-Spalte (rechtste), da es ein %-Wert ist.
+    // Row 5: participation rate (% of visible students with a submission).
+    // The total rate is in the share column (rightmost), as it is a % value.
     html += '<tr class="' + rowClass + '" data-avg-row="part">';
     html += '<td class="' + labelBase + '" title="' + _('Share of visible students with at least one submission') + '">' + _('Participation') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
@@ -398,7 +398,7 @@
     return html;
   }
 
-  // Kompakte Zeit-Anzeige: 45s · 12m 34s · 1h 24m
+  // Compact time display: 45s · 12m 34s · 1h 24m
   function formatDuration(sec) {
     sec = Math.max(0, Math.round(sec));
     if (sec < 60) return sec + 's';
@@ -406,10 +406,10 @@
     return Math.floor(sec / 3600) + 'h ' + Math.floor((sec % 3600) / 60) + 'm';
   }
 
-  // Ø/Md-Werte über die aktuell sichtbaren Studierenden (Filter-Status wird
-  // geerbt: ausblendende Filter betreffen die Zeilen mit). avgMode = 'mean'
-  // oder 'median'; beide Modi zählen in den Ø/Md-Zeilen nur Einreichungen.
-  // Die Teilnahme-Zeile ist davon unabhängig (immer % mit Einreichung).
+  // Ø/Md values over the currently visible students (filter state is
+  // inherited: filters that hide also affect the rows). avgMode = 'mean'
+  // or 'median'; both modes count only submissions in the Ø/Md rows.
+  // The participation row is independent of this (always % with a submission).
   function updateAvgRows() {
     if (!overviewData) return;
     const visibleTasks = currentVisibleTasks();
@@ -439,8 +439,8 @@
       if (c) c.textContent = text;
     };
 
-    // Pro Aufgabe: Punkte, Anteil, Zeit (Ø/Md nur über Einreichungen),
-    // Hinweise (Summe über alle Studenten) und Teilnahme (%)
+    // Per task: points, share, time (Ø/Md only over submissions),
+    // hints (sum over all students) and participation (%)
     visibleTasks.forEach(i => {
       const task = overviewData.tasks[i];
       const submitted = sids.filter(sid => getSub(sid, task.id));
@@ -454,7 +454,7 @@
       taskCell(partRow, i, count > 0 ? fmtPct(submitted.length / count * 100) : '—');
     });
 
-    // Gesamt pro Student über die sichtbaren Aufgaben (für Summen-/Anteil)
+    // Total per student over the visible tasks (for sum/share)
     const totals = sids.map(sid => {
       let t = 0, any = false;
       visibleTasks.forEach(i => {
@@ -467,14 +467,14 @@
     const withSub = totals.filter(x => x.any);
     const maxTotal = [...visibleTasks].reduce((sum, i) => sum + overviewData.tasks[i].max_points, 0);
 
-    // Summe-Spalte (Gesamtpunkte) + Anteil-Spalte (Gesamtanteil), nur Einreichungen
+    // Sum column (total points) + share column (total share), submissions only
     const sumCell = pointsRow.querySelector('[data-avg-sum]');
     if (sumCell) sumCell.textContent = fmtPts(agg(withSub.map(x => x.total)));
     const pctCell = pctRow.querySelector('[data-avg-pct]');
     if (pctCell) pctCell.textContent = maxTotal > 0
       ? fmtPct(agg(withSub.map(x => (x.total / maxTotal) * 100))) : '—';
 
-    // Summe-Spalte (Zeit): Gesamtzeit pro Student, nur Studenten mit mind. 1 Einreichung
+    // Sum column (time): total time per student, only students with at least 1 submission
     const timeTotals = [];
     sids.forEach(sid => {
       let t = 0, any = false;
@@ -487,11 +487,11 @@
     const timeSumCell = timeRow.querySelector('[data-avg-time-sum]');
     if (timeSumCell) timeSumCell.textContent = fmtTime(agg(timeTotals));
 
-    // Teilnahme-Spalte Summe: % Studenten mit mind. 1 Einreichung (sichtbare Aufgaben)
+    // Participation column sum: % of students with at least 1 submission (visible tasks)
     const partSumCell = partRow.querySelector('[data-avg-part-sum]');
     if (partSumCell) partSumCell.textContent = count > 0 ? fmtPct(withSub.length / count * 100) : '—';
 
-    // Summe-Spalte (Hinweise): Gesamtzahl der Hints über die sichtbaren Aufgaben
+    // Sum column (hints): total number of hints over the visible tasks
     let hintSum = 0;
     sids.forEach(sid => {
       visibleTasks.forEach(i => { hintSum += getHint(sid, overviewData.tasks[i].id); });
@@ -500,7 +500,7 @@
     if (hintsSumCell) hintsSumCell.textContent = count > 0 ? fmtCnt(hintSum) : '—';
   }
 
-  // Ø/Md umschalten (Klick auf die linke Label-Zelle) + Werte + Label neu
+  // Toggle Ø/Md (click on the left label cell) + values + label anew
   function toggleAvgMode() {
     avgMode = avgMode === 'mean' ? 'median' : 'mean';
     const names = { points: _('Points'), pct: _('Percentage'), time: _('Time') };
@@ -511,9 +511,9 @@
     updateAvgRows();
   }
 
-  // ─── Render Summary Stats ───────────────────────────────────
-  // Werte werden clientseitig in applyOverviewFilter über die sichtbaren
-  // Zeilen x Spalten berechnet (selbe Semantik wie zuvor serverseitig).
+  // ─── Render summary stats ───────────────────────────────────
+  // Values are computed client-side in applyOverviewFilter over the visible
+  // rows x columns (same semantics as server-side before).
   function renderStats(count, sumTotals, maxPts, minPts, passed, filterActive) {
     const statsDiv = document.getElementById('summary-stats');
 
@@ -544,17 +544,17 @@
       '</div>';
   }
 
-  // ─── Filter (client-seitig: nur Zeilen/Spalten ausblenden, kein Request) ───
-  // (Match-Logik: task-filter.js, dieselbe Semantik wie serverseitig)
+  // ─── Filter (client-side: only hide rows/columns, no request) ───
+  // (Match logic: task-filter.js, same semantics as server-side)
 
-  // Initiale Filter + Sortierung aus der URL (z. B. Rückweg vom Submission-Review)
+  // Initial filters + sorting from the URL (e.g. way back from the submission review)
   const _initParams = new URLSearchParams(location.search);
   document.getElementById('filter-input').value = _initParams.get('filter_text') || '';
   document.getElementById('annotation-filter').value = _initParams.get('annotation_filter') || '';
   const _initTypes = (_initParams.get('type_filter') || '').split(',').filter(Boolean);
   if (_initTypes.length) document.getElementById('filter-panel').classList.remove('hidden');
 
-  // Facetten-Chips: Typ (Multi-Select, innerhalb OR).
+  // Facet chips: type (multi-select, OR within).
   const chipApi = initFilterChips(document.getElementById('filter-chips'), [
     { id: 'type', label: _('Type'), multi: true, values: [
       { value: 'text', label: 'Text' },
@@ -566,13 +566,13 @@
     ]},
   ], applyOverviewFilter, { type: _initTypes });
 
-  // ─── Challenges (benannte Aufgaben-Filter; Klick = Filter übernehmen) ────
+  // ─── Challenges (named task filters; click = apply filter) ────
   const CHALLENGE_TYPE_LABELS = { text: 'Text', mc: 'MC', upload: 'Upload', workspace: 'Workspace', extern: _('External'), applet: 'Applet' };
   const challengesListEl = document.getElementById('challenges-list');
   const challengesDoneListEl = document.getElementById('challenges-done-list');
   const challengesDoneBtn = document.getElementById('challenges-done-btn');
   let challengesData = [];
-  // Erledigte Challenges (alle Deadlines vorbei): Default eingeklappt
+  // Completed challenges (all deadlines passed): collapsed by default
   let doneOpen = false, doneTouched = false;
   function setDoneOpen(open) {
     doneOpen = open;
@@ -599,9 +599,9 @@
     try {
       const res = await fetch('/api/courses/' + courseId + '/challenges', { credentials: 'same-origin' });
       const data = await res.json();
-      if (!res.ok) return; // nicht kritisch für diese Seite → still
+      if (!res.ok) return; // not critical for this page → silent
       challengesData = data.challenges;
-      // Ohne Challenges bleibt die Box komplett unsichtbar.
+      // Without challenges the box stays completely invisible.
       document.getElementById('challenges-card').classList.toggle('hidden', challengesData.length === 0);
       challengesListEl.innerHTML = '';
       challengesDoneListEl.innerHTML = '';
@@ -612,7 +612,7 @@
       document.getElementById('challenges-done-count').textContent = doneCount;
       document.getElementById('challenges-done').classList.toggle('hidden', doneCount === 0);
       markActiveChallenge();
-    } catch { /* nicht kritisch für diese Seite → still */ }
+    } catch { /* not critical for this page → silent */ }
   }
 
   function challengeRow(ch) {
@@ -649,7 +649,7 @@
   }
 
   function markActiveChallenge() {
-    // Filter einer erledigten Challenge aktiv → Sektion einmalig aufklappen
+    // Filter of a completed challenge active → expand the section once
     if (!doneTouched && !doneOpen && challengesData.some(ch => ch.completed && isChallengeActive(ch))) setDoneOpen(true);
     for (const ch of challengesData) {
       const el = document.querySelector('[data-ch-id="' + ch.id + '"]');
@@ -660,8 +660,8 @@
     }
   }
 
-  // Sichtbare Aufgabenspalten (Titelsuche + Typ) — Filter und Sortierung
-  // nutzen dieselbe Definition (Summen-Sortierung = Summe der sichtbaren Spalten).
+  // Visible task columns (title search + type) — filter and sorting
+  // use the same definition (sum sorting = sum of the visible columns).
   function visibleTaskIdx(filterText, typeValues) {
     const s = new Set();
     overviewData.tasks.forEach((task, i) => {
@@ -679,8 +679,8 @@
     const annotationFilter = document.getElementById('annotation-filter').value.trim();
     const filterActive = multiKeywordTerms(filterText).length > 0 || typeValues.length > 0 || annotationFilter !== '';
 
-    // 1. Aufgabenspalten (Titelsuche + Typ): Tabelle nur neu bauen, wenn sich
-    //    die sichtbaren Spalten geändert haben (Gruppenfilter = nur Zeilen).
+    // 1. Task columns (title search + type): rebuild the table only if
+    //    the visible columns have changed (group filter = rows only).
     const visibleTasks = visibleTaskIdx(filterText, typeValues);
     const tasksKey = [...visibleTasks].join(',');
     if (tasksKey !== renderedTasksKey) {
@@ -691,7 +691,7 @@
 
     const maxTotal = [...visibleTasks].reduce((sum, i) => sum + overviewData.tasks[i].max_points, 0);
 
-    // 2. Studentenzeilen (Annotation) + Summen-/Anteilsspalten + Statistik
+    // 2. Student rows (annotation) + sum/share columns + statistics
     let count = 0, sumTotals = 0, maxPts = 0, minPts = Infinity, passed = 0;
     document.querySelectorAll('#table-body tr[data-student-id]').forEach(row => {
       const show = annotationFilter === '' || multiKeywordMatches(row.dataset.annotation || '', annotationFilter);
@@ -725,15 +725,15 @@
     document.getElementById('filter-no-results').classList.toggle('hidden', !(filterActive && count === 0));
     updateAvgRows();
 
-    // 3. Bei aktiver Sortierung nach Filteränderung neu sortieren
-    //    (Summen haben sich ggf. geändert) — nur Zeilen umsortieren.
+    // 3. With active sorting, re-sort after a filter change
+    //    (sums may have changed) — only re-sort rows.
     if (sortState) applySort();
 
     markActiveChallenge();
     syncUrl();
   }
 
-  // ─── Filter Events ──────────────────────────────────────────
+  // ─── Filter events ──────────────────────────────────────────
   let filterTimeout;
   let annotationTimeout;
 
@@ -764,20 +764,20 @@
   document.getElementById('clear-filter-btn').addEventListener('click', () => {
     document.getElementById('filter-input').value = '';
     document.getElementById('annotation-filter').value = '';
-    chipApi.clear(); // löst applyOverviewFilter aus
+    chipApi.clear(); // triggers applyOverviewFilter
   });
   initFilterToggle(document.getElementById('filter-toggle-btn'), document.getElementById('filter-panel'));
 
-  // ─── Sortierung (Klick auf Spaltenüberschrift) ───────────────
-  // sortState: null = noch nie sortiert, sonst { key, dir }.
-  // Klick: Default-Richtung; erneuter Klick = auf-/absteigend umschalten.
-  // Textspalten (name/username/annotation) aufsteigend, Zahlen absteigend.
+  // ─── Sorting (click on column header) ───────────────────────
+  // sortState: null = never sorted, otherwise { key, dir }.
+  // Click: default direction; another click = toggle ascending/descending.
+  // Text columns (name/username/annotation) ascending, numbers descending.
   let sortState = _initParams.get('sort')
     ? { key: _initParams.get('sort'), dir: _initParams.get('sort_dir') === 'desc' ? 'desc' : 'asc' }
     : null;
 
-  // Aktuelle Filter (+ optional Sortierung) als Query-String — für die URL
-  // (Zurück-Button) und die Review-Links.
+  // Current filters (+ optional sorting) as query string — for the URL
+  // (back button) and the review links.
   function overviewQs(withSort) {
     const p = new URLSearchParams();
     const ft = document.getElementById('filter-input').value.trim();
@@ -816,7 +816,7 @@
     return (overviewData.scores[student.id] || {})[taskId] || 0;
   }
 
-  // Nur vorhandene Zeilen neu anordnen (keine Neu-Render, Filter-Status bleibt).
+  // Only rearrange existing rows (no re-render, filter state stays).
   function applySort() {
     if (!sortState || !overviewData) return;
     const tbody = document.getElementById('table-body');
@@ -859,23 +859,23 @@
     if (th) toggleSort(th.dataset.sort);
   });
 
-  // Ø/Md umschalten: Klick auf die linke Label-Zelle der Ø-Zeilen
+  // Toggle Ø/Md: click on the left label cell of the Ø rows
   document.getElementById('table-body').addEventListener('click', (e) => {
     const td = e.target.closest('td[data-avg-label]');
     if (td) toggleAvgMode();
   });
 
-  // Review-Links: aktuelle Filter + Sortierung als Query-Parameter
-  // mitschicken — die Review-Seite übernimmt sie für Studenten-Liste
-  // (Filter/Sortierung) und Aufgaben-Navigation (Aufgabenfilter).
+  // Review links: pass the current filters + sorting as query parameters
+  // — the review page adopts them for the student list
+  // (filter/sorting) and task navigation (task filter).
   document.getElementById('table-body').addEventListener('click', (e) => {
     const a = e.target.closest('a[data-review-link]');
     if (!a) return;
     a.href = a.pathname + overviewQs(true);
   });
 
-  // Live-Dashboard-Link: aktuelle Filter als Query-Parameter mitschicken,
-  // damit der Link (z. B. für die Slides) die Auswahl enthält.
+  // Live dashboard link: pass the current filters as query parameters,
+  // so that the link (e.g. for the slides) contains the selection.
   document.getElementById('live-dashboard-link').addEventListener('click', (e) => {
     e.currentTarget.href = '/courses/' + courseId + '/live' + overviewQs(false);
   });
@@ -1054,7 +1054,7 @@
   });
 
   // ─── Initial Load ───────────────────────────────────────────
-  // Challenges (klein, schnell) zuerst zeichnen, die große Tabelle danach
+  // Challenges (small, fast) first, the large table afterwards
   loadOverview(loadChallenges());
 </script>
 {% endblock %}

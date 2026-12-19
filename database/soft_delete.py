@@ -1,21 +1,21 @@
 """
-Soft Delete: globaler Read-Filter für soft-deletable Entitäten.
+Soft delete: global read filter for soft-deletable entities.
 
-„Löschen" setzt nur `deleted_at` (Soft Delete). Damit gelöschte Zeilen
-überall unsichtbar bleiben, ohne an ~112 ORM-Query-Stellen manuell
-`WHERE deleted_at IS NULL` pflegen zu müssen, ergänzt ein
-`do_orm_execute`-Listener jeden ORM-SELECT automatisch um die Bedingung,
-soweit die betroffene Entität vorkommt (als ausgewählte Entität, in
-SELECT-FROM oder in JOINs).
+"Delete" only sets `deleted_at` (soft delete). So that deleted rows
+stay invisible everywhere without having to maintain
+`WHERE deleted_at IS NULL` manually in ~112 ORM query places, a
+`do_orm_execute` listener automatically adds the condition to every ORM SELECT,
+as far as the affected entity occurs (as selected entity, in
+SELECT-FROM or in JOINs).
 
-Bypass (Restore, Admin-Papierkorb, Purge-Script):
+Bypass (restore, admin trash, purge script):
     session.get(Model, id, execution_options=SOFT_DELETE_BYPASS)
     session.exec(select(Model).where(...).execution_options(**SOFT_DELETE_BYPASS))
 
-Nur SELECTs werden betroffen — UPDATE/DELETE/INSERT bleiben unverändert.
-Bewusste Einschränkung: Filter in Subqueries (IN (SELECT ...)) werden NICHT
-gesetzt; in der Praxis greifen die Eltern-404s (z. B. require_course_access)
-vor, bevor so eine Stelle relevant wird.
+Only SELECTs are affected — UPDATE/DELETE/INSERT stay unchanged.
+Deliberate limitation: filters in subqueries (IN (SELECT ...)) are NOT
+applied; in practice the parent 404s (e.g. require_course_access)
+kick in first before such a place becomes relevant.
 """
 
 from sqlalchemy import Select, Table, event
@@ -32,21 +32,21 @@ from database.models import (
     User,
 )
 
-# Entitäten mit `deleted_at`-Spalte (Kern der Paperkorb-Funktionalität)
+# entities with a `deleted_at` column (core of the trash functionality)
 SOFT_DELETE_MODELS = (User, Course, Task, CourseMaterial, ScriptSection, CourseMedia, CourseFile)
 
 _MODEL_BY_TABLE = {m.__table__: m for m in SOFT_DELETE_MODELS}
 
-# Bypass-Flag für Restore / Admin-Papierkorb / CLI-Purge
+# bypass flag for restore / admin trash / CLI purge
 SOFT_DELETE_BYPASS = {"skip_soft_delete_filter": True}
 
 
 def _iter_tables(f):
-    """Yieldt die Tabellen eines From-Objects (rekursiv über JOINs/Aliase)."""
+    """Yields the tables of a FROM object (recursively over JOINs/aliases)."""
     if isinstance(f, Table):
         yield f
         return
-    # Join-Objecte: rekursiv über beide Seiten; Aliased: das Element dahinter
+    # join objects: recursively over both sides; aliased: the element behind it
     for attr in ("left", "right", "element"):
         sub = getattr(f, attr, None)
         if sub is not None:
@@ -54,21 +54,21 @@ def _iter_tables(f):
 
 
 def _from_objects_of(stmt: Select) -> list:
-    """Alle From-Objects eines (SQLModel-)Selects, unabhängig davon, wie
-    SQLAlchemy sie intern speichert (2.0.x: `_from_obj`, `_setup_joins`,
-    `_raw_columns`; hier sind `_from_objects` oft leer, weil der FROM-Teil
-    erst beim Compilieren aus den Spalten abgeleitet wird)."""
+    """All FROM objects of a (SQLModel) select, regardless of how
+    SQLAlchemy stores them internally (2.0.x: `_from_obj`, `_setup_joins`,
+    `_raw_columns`; here `_from_objects` is often empty because the FROM part
+    is only derived from the columns at compile time)."""
     objs = list(getattr(stmt, "_from_objects", ()) or ())
     objs += list(getattr(stmt, "_from_obj", ()) or ())
     for spec in getattr(stmt, "_setup_joins", ()) or ():
-        # Spec ist ein Tupel (Ziel, ON-Clause, …) — alle Elemente absuchen
+        # spec is a tuple (target, ON clause, …) — search all elements
         objs.extend(spec if isinstance(spec, (tuple, list)) else (spec,))
     objs += list(getattr(stmt, "_raw_columns", ()) or ())
     return objs
 
 
 def _models_in_statement(stmt: Select) -> set:
-    """Soft-Delete-Entitäten, die in einem SELECT vorkommen."""
+    """Soft-delete entities occurring in a SELECT."""
     models = set()
     for desc in stmt.column_descriptions:
         entity = desc.get("entity")

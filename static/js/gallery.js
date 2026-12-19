@@ -1,11 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────
-// Content Gallery (kursübergreifend geteilte Medien), s.
-// docs/LLM-plans/content-gallery.md und api/gallery.py.
+// Content Gallery (media shared across courses), see
+// docs/LLM-plans/content-gallery.md and api/gallery.py.
 //
-//   GalleryUI.mount(el, { courseId })     Gallery in ein Element (Startseiten-Tab);
-//                                         courseId = fester Zielkurs fürs Übernehmen
-//   GalleryUI.openModal({ courseId, onImported })   Gallery als Modal (Medienbibliothek)
-//   GalleryUI.share({ courseId, mediaId, onDone })  Teilen-Dialog (Medienbibliothek/Studio)
+//   GalleryUI.mount(el, { courseId })     Gallery in an element (home page tab);
+//                                         courseId = fixed target course for importing
+//   GalleryUI.openModal({ courseId, onImported })   Gallery as a modal (media library)
+//   GalleryUI.share({ courseId, mediaId, onDone })  Share dialog (media library/studio)
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   const PAGE_SIZE = 30;
@@ -25,7 +25,7 @@
     return data;
   }
 
-  // Runde Pfeil-Buttons (Viewer) mit den AICampus-Chevrons (base.html: AICAMPUS_ICONS)
+  // Round arrow buttons (viewer) with the AICampus chevrons (base.html: AICAMPUS_ICONS)
   const NAV_BTN = "absolute top-1/2 -translate-y-1/2 z-10 sm:static sm:translate-y-0 sm:self-center sm:mx-2 "
     + "shrink-0 h-11 w-11 rounded-full bg-white/90 sm:bg-white border border-gray-200 shadow-md "
     + "flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-50 hover:shadow-lg "
@@ -33,7 +33,7 @@
   const chevron = (dir) => (window.AICAMPUS_ICONS?.["chevron" + dir] || (dir === "Left" ? "‹" : "›"))
     .replace("h-4 w-4", "h-6 w-6");
 
-  // Dezente Scrollbar (wie in den Editor-Panels, s. workspace.css)
+  // Subtle scrollbar (as in the editor panels, see workspace.css)
   if (!document.getElementById("gal-scroll-style")) {
     const st = document.createElement("style");
     st.id = "gal-scroll-style";
@@ -50,13 +50,13 @@
     document.head.appendChild(st);
   }
 
-  // ─── Modal-Helfer ───────────────────────────────────────────────
+  // ─── Modal helpers ──────────────────────────────────────────────
   const openModals = [];
   function modal(html, { wide = false, onClose } = {}) {
     const el = document.createElement("div");
     el.className = `fixed inset-0 bg-black/50 flex items-center justify-center z-50 ${wide ? "sm:p-4" : "p-4"}`;
-    // Außen: runde Ecken + overflow-hidden; innen: der Scroll-Bereich (dezente Scrollbar,
-    // die durch den Track-Abstand innerhalb der Rundungen bleibt)
+    // Outside: rounded corners + overflow-hidden; inside: the scroll area (subtle scrollbar,
+    // which stays within the rounding thanks to the track spacing)
     el.innerHTML = `<div class="bg-white shadow-2xl w-full ${wide ? "h-full sm:h-[90vh] max-w-6xl sm:rounded-2xl" : "max-w-lg max-h-[90vh] rounded-2xl"} overflow-hidden flex flex-col">
       <div class="gal-scroll flex-1 min-h-0 overflow-y-auto flex flex-col">${html}</div></div>`;
     const close = () => {
@@ -65,7 +65,7 @@
       openModals.splice(openModals.indexOf(el), 1);
       if (onClose) onClose();
     };
-    // Esc schließt nur das oberste Modal (Viewer über Gallery-Modal)
+    // Esc closes only the topmost modal (viewer above gallery modal)
     const onKey = (e) => { if (e.key === "Escape" && openModals[openModals.length - 1] === el) close(); };
     openModals.push(el);
     el.addEventListener("click", (e) => { if (e.target === el) close(); });
@@ -74,8 +74,8 @@
     return { el, box: el.firstElementChild.firstElementChild, close };
   }
 
-  // Vorschau wie in der Medienbibliothek: Bild/SVG → <img>, HTML-Applet → Iframe,
-  // Video → <video>. live=false: Karten-Vorschau (nicht bedienbar, lazy).
+  // Preview as in the media library: image/SVG → <img>, HTML applet → iframe,
+  // video → <video>. live=false: card preview (not operable, lazy).
   function preview(m, live) {
     const isSvg = m.mime_type === "image/svg+xml";
     if (m.media_type === "video") {
@@ -97,7 +97,7 @@
     return names.length > max ? `${shown} +${names.length - max}` : shown;
   }
 
-  // ─── Übernehmen ─────────────────────────────────────────────────
+  // ─── Import ─────────────────────────────────────────────────────
   let targetsCache = null;
   async function targets() {
     if (!targetsCache) targetsCache = (await api("/api/gallery/targets")).courses || [];
@@ -134,7 +134,7 @@
     m.box.querySelector("[data-close]").onclick = m.close;
   }
 
-  // Ohne festen Zielkurs: Kurs wählen (zuletzt gewählter vorausgewählt).
+  // Without a fixed target course: choose course (last chosen one preselected).
   async function chooseAndImport(item, onDone) {
     let courses;
     try { courses = await targets(); } catch (e) { toast(e.message, "error"); return; }
@@ -172,7 +172,7 @@
     };
   }
 
-  // ─── Bearbeiten (Owner/Admin) ───────────────────────────────────
+  // ─── Edit (owner/admin) ─────────────────────────────────────────
   function editItem(item, onSaved) {
     const m = modal(`
       <div class="p-6 space-y-4">
@@ -210,7 +210,7 @@
     };
   }
 
-  // ─── Gallery (Liste + Viewer) ───────────────────────────────────
+  // ─── Gallery (list + viewer) ────────────────────────────────────
   function mount(root, opts = {}) {
     const fixedCourse = opts.courseId || null;
     root.innerHTML = `
@@ -306,7 +306,7 @@
         <button type="button" data-import class="whitespace-nowrap shrink-0 text-xs bg-blue-600 text-white rounded-lg px-3 py-1.5 hover:bg-blue-700 font-semibold gal-import">${_("Import")}</button>`;
     }
 
-    // Eintrag lokal aktualisieren (Karte + ggf. offener Viewer)
+    // Update entry locally (card + open viewer if any)
     function replaceItem(updated) {
       const i = items.findIndex((x) => x.id === updated.id);
       if (i >= 0) items[i] = updated;
@@ -357,13 +357,13 @@
       act(a, items.find((x) => x.id === parseInt(el.dataset.itemId, 10)));
     });
 
-    // ─── Viewer: groß + live bedienbar, ←/→ blättern ──────────────
+    // ─── Viewer: large + live operable, ←/→ to page ───────────────
     let viewer = null;
     function openViewer(idx) {
       if (idx < 0) return;
       const m = modal(`<div data-v class="flex flex-col flex-1 min-h-0"></div>`, { wide: true, onClose: () => { viewer = null; document.removeEventListener("keydown", onKey); } });
       const v = m.box.querySelector("[data-v]");
-      // render(it): nur Texte/Buttons aktualisieren — das live bediente Applet bleibt stehen
+      // render(it): only update texts/buttons — the live-operated applet stays in place
       viewer = { idx, item: items[idx], close: m.close, render: (it) => { items[viewer.idx] = it; update(); } };
 
       function update() {
@@ -438,7 +438,7 @@
   }
 
   function openModal(opts = {}) {
-    try { navigator.sendBeacon("/api/analytics/home-tab?tab=gallery"); } catch (e) { /* unkritisch */ }
+    try { navigator.sendBeacon("/api/analytics/home-tab?tab=gallery"); } catch (e) { /* not critical */ }
     const m = modal(`
       <div class="flex items-center px-5 py-3 border-b border-gray-200 sticky top-0 bg-white z-10">
         <h2 class="font-bold text-gray-800 flex-1">🖼️ ${_("Browse gallery")}</h2>
@@ -449,7 +449,7 @@
     mount(m.box.querySelector("[data-body]"), { ...opts, scrollRoot: m.box });
   }
 
-  // ─── Teilen-Dialog ──────────────────────────────────────────────
+  // ─── Share dialog ───────────────────────────────────────────────
   async function share({ courseId, mediaId, onDone }) {
     let st;
     try { st = await api(`/api/courses/${courseId}/media/${mediaId}/gallery`); }
@@ -505,7 +505,7 @@
       b.disabled = false;
       b.textContent = "🤖 " + _("Generate title & description");
     };
-    // Teilen erst nach CC0-Zustimmung (und nur, wenn nichts blockiert)
+    // Share only after CC0 consent (and only if nothing blocks it)
     const syncOk = () => { $("[data-ok]").disabled = !!blocked || !$("[data-cc0]").checked; };
     $("[data-cc0]").addEventListener("change", syncOk);
     $("[data-ok]").onclick = async () => {

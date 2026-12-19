@@ -1,34 +1,34 @@
-# AICampus Compute-Agent — STANDALONE auf externem Compute-Server
+# AICampus compute agent — STANDALONE on an external compute server
 #
-# Nur der Agent, kein AICampus. Für Compute-Server, die per SSH-Tunnel
-# mit dem AICampus-Server verbunden werden (docs/installation.md, Modus B).
+# Only the agent, no AICampus. For compute servers that are connected
+# to the AICampus server via SSH tunnel (docs/installation.md, mode B).
 #
-# Installation auf der Compute-Maschine:
-#   1. Docker installieren (bei GPU: + nvidia-container-toolkit +
-#      nvidia-ctk runtime configure; GPU-Checkboxen in der Engine-UI:
-#      zusätzlich GPU-Overlay compose.compute-only.gpu.yml)
-#   2. Repo per Git holen (sparse, nur compute_agent/ + deploy/):
+# Installation on the compute machine:
+#   1. Install Docker (with GPU: + nvidia-container-toolkit +
+#      nvidia-ctk runtime configure; GPU checkboxes in the engine UI:
+#      additionally GPU overlay compose.compute-only.gpu.yml)
+#   2. Fetch the repo via Git (sparse, only compute_agent/ + deploy/):
 #      git clone --filter=blob:none --no-checkout <repo>
 #      cd AICampus && git sparse-checkout set compute_agent deploy && git checkout main
-#      (Details: docs/installation.md §4.1)
-#   3. deploy/.env anlegen:     AGENT_KEY=<Key, == COMPUTE_AGENT_KEY in
-#                               AICampus bzw. Key aus der Engine-Registry>
+#      (details: docs/installation.md §4.1)
+#   3. Create deploy/.env:     AGENT_KEY=<key, == COMPUTE_AGENT_KEY in
+#                               AICampus or key from the engine registry>
 #      (chmod 600 deploy/.env)
-#   4. Starten (vom Repo-Root): docker compose -f deploy/compose.compute-only.yml up -d --build
-#      Update: bash deploy/compute-agent-update.sh (baut nur neu, wenn
-#      sich compute_agent/ geändert hat)
+#   4. Start (from the repo root): docker compose -f deploy/compose.compute-only.yml up -d --build
+#      Update: bash deploy/compute-agent-update.sh (rebuilds only if
+#      compute_agent/ changed)
 #
-#   (Workspace-Images: NICHT vorher bauen — sie werden per Image-Spec-
-#    Installation in der AICampus-UI auf der Engine angelegt,
-#    „＋ Image installieren“.)
+#   (Workspace images: do NOT build them beforehand — they are created via image spec
+#    installation in the AICampus UI on the engine,
+#    "＋ Install image".)
 #
-# Danach auf dem AICampus-Server: SSH-Tunnel (deploy/aicampus-compute-tunnel.service)
-# + Engine in der Admin-Konsole registrieren (Systemeinstellungen →
-# Compute/Workspace) mit URL http://127.0.0.1:<Tunnelport> und dem
-# gleichen Key.
+# Afterwards on the AICampus server: SSH tunnel (deploy/aicampus-compute-tunnel.service)
+# + register the engine in the admin console (system settings →
+# compute/workspace) with URL http://127.0.0.1:<tunnel port> and the
+# same key.
 #
-# Der Agent bindet nur auf 127.0.0.1 der Compute-Maschine — ohne Tunnel
-# und ohne gültiges HMAC-Token ist nichts erreichbar.
+# The agent binds only to 127.0.0.1 of the compute machine — without a tunnel
+# and without a valid HMAC token nothing is reachable.
 
 services:
   compute-agent:
@@ -38,39 +38,39 @@ services:
     image: aicampus-compute-agent:local
     container_name: aicampus-compute-agent
     environment:
-      AGENT_HOST: "0.0.0.0"     # nur im Compose-Netz / via host-Port erreichbar
-      # Pflicht: ohne Key startet der Agent nicht (bewusste Schutzsperre)
+      AGENT_HOST: "0.0.0.0"     # only reachable in the compose network / via host port
+      # Required: without a key the agent doesn't start (deliberate safety lock)
       AGENT_KEY: ${AGENT_KEY:?AGENT_KEY fehlt — deploy/.env anlegen oder exportieren}
       AGENT_PORT: "8700"
       ASSET_ROOT: /opt/aicampus/assets
-      # Host-Pfad zum selben Verzeichnis (der Docker-Daemon auf dem Host
-      # braucht Host-Pfade für die Asset-Bind-Mounts in den Workspaces).
-      # Voraussetzung: Compose vom REPO-ROOT starten (s. Header).
+      # Host path to the same directory (the Docker daemon on the host
+      # needs host paths for the asset bind mounts in the workspaces).
+      # Prerequisite: start compose from the REPO ROOT (see header).
       ASSET_ROOT_HOST: ${PWD}/data/compute-assets
       GPU_ENABLED: auto         # auto | true | false
       GPU_MAX_JOBS: "8"
       IDLE_TIMEOUT: "1200"
-      # AGENT_INIT_TIMEOUT: "1800"   # init.sh-Build-Timeout (30 min Default)
-      # Sleep-Backup (optional): beim Idle-Kill wandert das Volume als
-      # tar.gz hierher und wird von dieser Engine gelöscht (Arbeitsstand
-      # bleibt auf dem Server, Restore bei Rückkehr). Z. B.
-      # AICAMPUS_URL: http://<aicampus-server>:8000. Leer = inaktiv
-      # (Volume bleibt auf der Engine, altes Verhalten).
+      # AGENT_INIT_TIMEOUT: "1800"   # init.sh build timeout (30 min default)
+      # Sleep backup (optional): on idle kill the volume goes here as
+      # tar.gz and is deleted from this engine (work state
+      # stays on the server, restore on return). E.g.
+      # AICAMPUS_URL: http://<aicampus-server>:8000. Empty = inactive
+      # (volume stays on the engine, old behavior).
       AICAMPUS_URL: ${AICAMPUS_URL:-}
     volumes:
-      # Der Agent verwaltet den Docker-Daemon des HOSTS (Workspace-Container,
-      # Images, Volumes leben dort — auch für GPU-Passthrough nötig)
+      # The agent manages the Docker daemon of the HOST (workspace containers,
+      # images, volumes live there — also required for GPU passthrough)
       - /var/run/docker.sock:/var/run/docker.sock
-      # Volumes des Host-Daemons hostseitig (rw) — für die Disk-Quota-
-      # Messung/Aufräum-Function und Sleep-Backups (hostseitiges Tar des
-      # Volumes beim Idle-Kill). Bei anderem Docker-Data-Root automatisch
-      # inaktiv (Fallback: Messung via docker exec).
+      # Volumes of the host daemon host-side (rw) — for the disk quota
+      # measurement/cleanup function and sleep backups (host-side tar of the
+      # volume on idle kill). With a different Docker data root automatically
+      # inactive (fallback: measurement via docker exec).
       - /var/lib/docker/volumes:/var/lib/docker/volumes
-      # Bind-Mount statt Named Volume: Der Agent übergibt Asset-Pfade an
-      # den Docker-Daemon, der sie als HOST-Pfad auflöst. Ein Named Volume
-      # wäre dem Daemon nicht als Pfad zugänglich → leere Asset-Mounts.
+      # Bind mount instead of named volume: the agent passes asset paths to
+      # the Docker daemon, which resolves them as HOST paths. A named volume
+      # would not be accessible to the daemon as a path → empty asset mounts.
       - ../data/compute-assets:/opt/aicampus/assets
     ports:
-      # Nur auf dem Loopback der Compute-Maschine (Ziel des SSH-Tunnels)
+      # Only on the loopback of the compute machine (target of the SSH tunnel)
       - "127.0.0.1:8700:8700"
     restart: unless-stopped

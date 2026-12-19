@@ -1,11 +1,11 @@
 """
-MCP-Token: Erzeugung, Speicherung (nur SHA-256-Hash), Verifikation.
+MCP token: generation, storage (SHA-256 hash only), verification.
 
-Ein Token pro User, mit Kurs-Allowlist (McpTokenCourse). Das Klartext-Token
-(Format `aic_<64 hex>`) wird einmalig beim Anzeigen zurückgegeben und nie
-persistiert — in der DB liegt nur der SHA-256-Hash (Lookup-Index), analog
-GitHub-PATs. Hohe Entropie macht Brute-Force irrelevant, ein zusätzlicher
-Salt wäre für den Hash-Lookup kontraproduktiv.
+One token per user, with course allowlist (McpTokenCourse). The plaintext token
+(format `aic_<64 hex>`) is returned once on display and never
+persisted — the DB only holds the SHA-256 hash (lookup index), analogous to
+GitHub PATs. High entropy makes brute force irrelevant; an additional
+salt would be counterproductive for the hash lookup.
 """
 
 import hashlib
@@ -31,7 +31,7 @@ ACCESS_LEVELS = ("none", "read", "write")
 
 
 def generate_token() -> Tuple[str, str]:
-    """Erzeugt (klartext_token, sha256_hex). Klartext nur einmal zurückgeben!"""
+    """Generates (plaintext_token, sha256_hex). Return plaintext only once!"""
     raw = "aic_" + secrets.token_hex(32)
     return raw, hashlib.sha256(raw.encode()).hexdigest()
 
@@ -52,9 +52,9 @@ def parse_bearer(authorization: Optional[str]) -> Optional[str]:
 
 
 def verify_token(session: Session, raw: str) -> Optional[McpToken]:
-    """Token-Hash → gültiges McpToken (existiert, nicht abgelaufen), sonst None.
+    """Token hash → valid McpToken (exists, not expired), else None.
 
-    Nebeneffekt: last_used_at aktualisieren (max. 1×/Min, KISS-Guard).
+    Side effect: update last_used_at (max. 1×/min, KISS guard).
     """
     token = session.exec(
         select(McpToken).where(McpToken.token_hash == hash_token(raw))
@@ -73,7 +73,7 @@ def verify_token(session: Session, raw: str) -> Optional[McpToken]:
 # ─── Zugriff pro Kurs (PAT + OAuth gemeinsam) ─────────────────────
 
 def writable_courses(session: Session, user: User) -> dict[int, bool]:
-    """Eigene Kurse → darf der User dort Schreibzugriff vergeben (Tutor/Prof/Admin)?"""
+    """Own courses → may the user grant write access there (tutor/prof/admin)?"""
     admin = user.role == GlobalUserRole.ADMIN
     return {
         m.course_id: admin or m.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
@@ -82,9 +82,9 @@ def writable_courses(session: Session, user: User) -> dict[int, bool]:
 
 
 def validate_access(session: Session, user: User, access: dict[int, str]) -> dict[int, str]:
-    """{course_id: 'none'|'read'|'write'} prüfen → {course_id: 'read'|'write'}.
+    """Check {course_id: 'none'|'read'|'write'} → {course_id: 'read'|'write'}.
 
-    ValueError bei fremdem Kurs, unbekannter Stufe oder 'write' ohne Tutor/Prof-Rolle.
+    ValueError for a foreign course, unknown level or 'write' without tutor/prof role.
     """
     mine = writable_courses(session, user)
     out: dict[int, str] = {}
@@ -102,9 +102,9 @@ def validate_access(session: Session, user: User, access: dict[int, str]) -> dic
 
 
 def sync_user_access(session: Session, user_id: int) -> None:
-    """MCP-Zugriffe an die aktuellen Rollen anpassen (nach Rollen-/Mitgliedschafts-
-    Änderungen aufrufen): 'write' ohne Tutor/Prof → 'read'; kein Mitglied mehr →
-    Eintrag löschen. Committet.
+    """Adjust MCP access to the current roles (call after role/membership
+    changes): 'write' without tutor/prof → 'read'; no longer a member →
+    delete entry. Commits.
     """
     user = session.get(User, user_id)
     if not user:

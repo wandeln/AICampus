@@ -2,14 +2,14 @@
 {% from "partials/icons.html" import trash_icon, copy_icon %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Kurs-Tab "Medien": Medienbibliothek (nur PROF/Admin).
+   Course tab "Media": media library (PROF/admin only).
 
    Upload → POST /api/courses/{id}/media (multipart)
-   Liste  → GET  /api/courses/{id}/media  (inkl. Verwendungs-Orten;
-            paginiert über ?limit/&offset → {items, total, has_more},
-            die Übersicht lädt beim Scrollen nach = Infinite Scroll)
-   Versand der Dateien läuft über GET /media/{course_id}/{filename}
-   (authentifiziert, keine statische Map).
+   List   → GET  /api/courses/{id}/media  (incl. usage locations;
+            paginated via ?limit/&offset → {items, total, has_more},
+            the overview loads more on scrolling = infinite scroll)
+   Files are served via GET /media/{course_id}/{filename}
+   (authenticated, no static map).
    ───────────────────────────────────────────────────────────────────── #}
 
 {% block course_content %}
@@ -72,7 +72,7 @@
         </div>
       </div>
 
-      <!-- Hinweis: Einbinden -->
+      <!-- Note: embedding -->
       <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mt-4 text-xs text-blue-900 leading-relaxed">
         <strong>{{ _("Embedding:") }}</strong> {{ _("Copy the Markdown snippet of a medium into tasks, lecture notes or slides.") }}
       </div>
@@ -80,7 +80,7 @@
 
   </div>
 
-  <!-- Medien-Grid -->
+  <!-- Media grid -->
   <div class="lg:col-span-2">
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <input type="search" id="media-search" placeholder="{{ _('Search (title/description)…') }}"
@@ -109,8 +109,8 @@
     <div id="media-grid" class="grid gap-4 sm:grid-cols-2">
       <p class="text-gray-400 text-sm col-span-2">{{ _("Loading…") }}</p>
     </div>
-    <!-- Infinite-Scroll-Sentinel: der Observer lädt die nächste Seite, wenn
-         dieser Bereich (mit Puffer) in den Viewport scrollt. -->
+    <!-- Infinite scroll sentinel: the observer loads the next page when
+         this area (with buffer) scrolls into the viewport. -->
     <div id="media-sentinel" class="flex items-center justify-center py-3 min-h-8">
       <span id="media-sentinel-text" class="text-xs text-gray-400"></span>
     </div>
@@ -118,7 +118,7 @@
 
 </div>
 
-<!-- Edit-Modal -->
+<!-- Edit modal -->
 <div id="media-edit-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 mx-4">
     <h2 class="text-xl font-bold text-gray-800 mb-4">{{ _("Edit medium") }}</h2>
@@ -127,8 +127,8 @@
       <div class="relative">
         <img id="edit-preview-img" alt="{{ _('Preview') }}" title="{{ _('Click to replace the file') }}"
              class="w-full max-h-48 object-contain bg-gray-100 rounded-lg border border-gray-200 cursor-pointer hover:opacity-90">
-        <!-- Video-Vorschau: Klick auf den Player würde mit „Datei ersetzen“ kollidieren
-             → für Videos gibt es stattdessen den Button unter der Vorschau. -->
+        <!-- Video preview: a click on the player would collide with "Replace file"
+             → for videos there is a button below the preview instead. -->
         <video id="edit-preview-video" controls preload="metadata" class="hidden w-full max-h-48 bg-black rounded-lg border border-gray-200"></video>
       </div>
 
@@ -175,7 +175,7 @@
   </div>
 </div>
 
-<!-- Applet-Duplizieren-Modal -->
+<!-- Duplicate applet modal -->
 <div id="media-duplicate-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 mx-4">
     <h2 class="text-xl font-bold text-gray-800 mb-2">{{ _("Duplicate medium") }}</h2>
@@ -205,23 +205,23 @@
 {% if can_use_gallery %}<script src="{{ asset('js/gallery.js') }}"></script>{% endif %}
 <script>
 (function() {
-  const CAN_GALLERY = {{ 'true' if can_use_gallery else 'false' }};  // Gallery nur für STAFF/ADMIN
-  const CAN_SHARE = {{ 'true' if can_share_gallery else 'false' }};  // Teilen zusätzlich nur als PROF/Admin
-  let mediaList = [];   // Alle bisher geladenen Medien (Seiten kumuliert)
+  const CAN_GALLERY = {{ 'true' if can_use_gallery else 'false' }};  // gallery only for STAFF/ADMIN
+  const CAN_SHARE = {{ 'true' if can_share_gallery else 'false' }};  // sharing additionally only as PROF/admin
+  let mediaList = [];   // all media loaded so far (pages accumulated)
   let editingId = null;
-  // Per Delete lokal entfernte IDs → die dazugehörigen SSE-Pushes (eigener
-  // Delete vom Server) werden im Content-Watch ignoriert, sonst würde
-  // loadMedia() die Seite gleich nach dem Löschen komplett neu laden.
+  // IDs removed locally via delete → the corresponding SSE pushes (own
+  // delete from the server) are ignored in the content watch, otherwise
+  // loadMedia() would reload the whole page right after deleting.
   const locallyRemoved = new Set();
 
-  // ─── Laden (server-seitig paginiert, Infinite Scroll) ──────────
-  // Bei 100–1000 Medien würde die komplette Liste pro Aufruf Server und
-  // Browser (DOM + Applet-Iframe-Vorschauen) überlasten → nur die aktuelle
-  // Seite laden, die weiteren beim Runterscrollen nachreichen.
+  // ─── Loading (server-side paginated, infinite scroll) ──────────
+  // With 100–1000 media the complete list per call would overload server and
+  // browser (DOM + applet iframe previews) → load only the current
+  // page, deliver the others while scrolling down.
   const PAGE_SIZE = 50;
-  let hasMore = true;   // weitere Seiten vorhanden?
-  let reqSeq = 0;       // jede Anfrage/Reset erhöht → veraltete Antworten verworfen
-  let inflight = 0;     // reqSeq der laufenden Anfrage (0 = keine)
+  let hasMore = true;   // more pages available?
+  let reqSeq = 0;       // every request/reset increments → stale responses discarded
+  let inflight = 0;     // reqSeq of the running request (0 = none)
 
   const grid = document.getElementById("media-grid");
   const sentinel = document.getElementById("media-sentinel");
@@ -241,7 +241,7 @@
   }
 
   async function loadMedia() {
-    // Volle Neu-Ladung (Reset): laufende Anfrage verwerfen, ab Seite 1 neu.
+    // Full reload (reset): discard the running request, start over from page 1.
     mediaList = [];
     hasMore = true;
     reqSeq++;
@@ -251,14 +251,14 @@
     await fetchPage(0, false);
   }
 
-  // Stilles Neu-Laden (Live-Update): bereits geladene Medien neu holen und
-  // nur geänderte/neue Kacheln neu bauen — unveränderte Kacheln (inkl.
-  // laufender Applet-Iframes) bleiben stehen, kein „Wird geladen…“, Scroll bleibt.
-  // changedId: dieses Medium wurde geändert → Kachel immer neu (Cache-Bust).
+  // Quiet reload (live update): re-fetch already loaded media and
+  // rebuild only changed/new tiles — unchanged tiles (incl.
+  // running applet iframes) stay, no "Loading…", scroll stays.
+  // changedId: this medium was changed → always rebuild the tile (cache bust).
   async function syncMedia(changedId) {
     if (inflight) { loadMedia(); return; }
     const seq = ++reqSeq;
-    inflight = seq; // Infinite Scroll pausiert solange
+    inflight = seq; // infinite scroll pauses meanwhile
     const f = currentFilters();
     const params = new URLSearchParams({ offset: "0", limit: String(Math.min(200, Math.max(PAGE_SIZE, mediaList.length))) });
     if (f.q) params.set("q", f.q);
@@ -273,7 +273,7 @@
       const old = new Map(mediaList.map(m => [m.id, JSON.stringify(m)]));
       const cards = new Map([...grid.querySelectorAll(":scope > [data-media-id]")].map(c => [Number(c.dataset.mediaId), c]));
       const ts = Date.now();
-      grid.querySelectorAll(":scope > p").forEach(p => p.remove()); // Empty-State
+      grid.querySelectorAll(":scope > p").forEach(p => p.remove()); // empty state
       items.forEach(m => {
         let card = cards.get(m.id);
         cards.delete(m.id);
@@ -282,7 +282,7 @@
           if (card) card.replaceWith(fresh);
           card = fresh;
         }
-        grid.appendChild(card); // Reihenfolge wie vom Server
+        grid.appendChild(card); // order as from the server
       });
       cards.forEach(c => c.remove());
       mediaList = items;
@@ -293,7 +293,7 @@
           : '<p class="text-gray-400 text-sm col-span-2">' + _("No media yet. Upload an image or video on the left or generate an applet with the LLM.") + '</p>';
       }
       sentinelText.textContent = hasMore ? "" : (items.length ? _("All {n} media loaded.", { n: data.total }) : "");
-    } catch { /* still: nächstes Event / manueller Reload */ }
+    } catch { /* silent: next event / manual reload */ }
     finally { if (inflight === seq) inflight = 0; }
   }
 
@@ -317,7 +317,7 @@
       if (f.sort !== "newest") params.set("sort", f.sort);
       const res = await fetch(`/api/courses/${courseId}/media?${params.toString()}`, { credentials: "same-origin" });
       const data = await res.json().catch(() => ({}));
-      if (seq !== reqSeq) return; // veraltet (Filterwechsel/Reset in der Zwischenzeit)
+      if (seq !== reqSeq) return; // stale (filter change/reset in the meantime)
       if (!res.ok) {
         if (!append) {
           grid.innerHTML = `<p class="text-red-500 text-sm col-span-2">${escapeHtml(data.detail || _("Error while loading."))}</p>`;
@@ -327,12 +327,12 @@
       }
       const items = Array.isArray(data.items) ? data.items : [];
       if (!append) grid.innerHTML = "";
-      // Applet-Iframes brauchen einen Cache-Buster (HTML-Response ohne ETag);
-      // Bilder erhalten eine stabile URL (Browser-Cache + ETag-Revalidierung,
-      // ersetzte Dateien kommen trotzdem ohne Re-Download pro Seite an).
+      // Applet iframes need a cache buster (HTML response without ETag);
+      // images get a stable URL (browser cache + ETag revalidation,
+      // replaced files still arrive without re-download per page).
       const ts = Date.now();
-      // Dedup: nach lokalem Entfernen (Delete) ist die Paginierungs-Offset
-      // um eins versetzt → die letzte Kachel würde sonst doppelt erscheinen.
+      // Dedup: after local removal (delete) the pagination offset
+      // is shifted by one → the last tile would otherwise appear twice.
       const fresh = items.filter(m => !mediaList.some(x => x.id === m.id));
       fresh.forEach(m => grid.appendChild(mediaCard(m, ts)));
       mediaList.push(...fresh);
@@ -355,10 +355,10 @@
     }
   }
 
-  // Infinite Scroll: Der Sentinel unterhalb des Grids wird per
-  // IntersectionObserver beobachtet; rootMargin lädt die nächste Seite schon,
-  // bevor der Nutzer unten anstößt (bei kurzen Seiten füllt das auch den
-  // Viewport automatisch auf).
+  // Infinite scroll: the sentinel below the grid is observed via
+  // IntersectionObserver; rootMargin loads the next page already
+  // before the user hits the bottom (on short pages this also fills the
+  // viewport automatically).
   new IntersectionObserver(
     entries => { if (entries.some(e => e.isIntersecting)) loadMore(); },
     { rootMargin: "600px 0px" },
@@ -369,10 +369,10 @@
     card.className = "bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col";
     card.dataset.mediaId = m.id;
 
-    // Preview: Bild → <img>; SVG-Applet → <img> (SMIL/CSS-Animationen laufen
-    // auch im <img>); HTML-Applet → lebendes Mini-Iframe (sandboxed,
-    // pointer-events: none, damit die Karten-Buttons bedienbar bleiben);
-    // Video → <video> mit nativen Controls (Play direkt in der Karte).
+    // Preview: image → <img>; SVG applet → <img> (SMIL/CSS animations also run
+    // in <img>); HTML applet → live mini iframe (sandboxed,
+    // pointer-events: none so that the card buttons stay usable);
+    // video → <video> with native controls (play directly in the card).
     let preview;
     const isSvg = m.mime_type === "image/svg+xml";
     if (m.media_type === "video") {
@@ -388,19 +388,19 @@
       preview.onclick = () => openAppletOverlay(m.url, m.title, m.id);
       const frame = document.createElement("iframe");
       frame.src = m.url + "?t=" + ts;
-      frame.loading = "lazy"; // Vorschau nur kurz vor dem Sichtbarwerden laden
+      frame.loading = "lazy"; // load the preview only shortly before it becomes visible
       frame.sandbox = "allow-scripts";
       frame.className = "w-full h-full border-0 pointer-events-none";
       frame.title = m.title;
       preview.appendChild(frame);
     } else {
       preview = document.createElement("img");
-      preview.src = bust ? m.url + "?t=" + ts : m.url; // geändertes Bild: Browser-Cache umgehen
+      preview.src = bust ? m.url + "?t=" + ts : m.url; // changed image: bypass the browser cache
       preview.loading = "lazy";
       preview.decoding = "async";
       preview.alt = m.title;
       preview.title = _("Click to enlarge");
-      // Hier landen Raster-Bilder + SVG-Applets (SVG rendert im <img> inkl. Animation)
+      // Raster images + SVG applets end up here (SVG renders in <img> incl. animation)
       preview.onclick = () => openImageOverlay(m.url, m.title, m.id);
       preview.className = isSvg
         ? "w-full h-36 object-contain bg-white"
@@ -410,12 +410,12 @@
     const body = document.createElement("div");
     body.className = "p-4 flex-1 flex flex-col gap-2";
 
-    // Pins sind Deep Links zu den Vorkommnissen (Aufgabe / Skript-Kapitel / Slides).
+    // Pins are deep links to the occurrences (task / script chapter / slides).
     const usageHref = u => {
       if (u.task_id) return `/courses/${courseId}/tasks/${u.task_id}`;
-      if (u.section_id) return `/courses/${courseId}/script#chapter-${u.section_id}`; // direkt zum Kapitel im Skript
+      if (u.section_id) return `/courses/${courseId}/script#chapter-${u.section_id}`; // directly to the chapter in the script
       if (u.material_id) return `/courses/${courseId}/slides`;
-      if (u.course_settings) return `/courses/${courseId}/settings`; // Beschreibung / Teaser
+      if (u.course_settings) return `/courses/${courseId}/settings`; // description / teaser
       return null;
     };
     const dupLocs = m.duplicate_in || [];
@@ -470,9 +470,9 @@
     return card;
   }
 
-  // Vorschau im Vollbild (gleiches Pattern wie bei den Plots in task_solve.html)
-  // Offene Vollbild-Vorschau { id, el, url } → Live-Update lädt sie still neu,
-  // wenn genau dieses Medium geändert wurde (s. aicampusWatchContent unten).
+  // Preview in fullscreen (same pattern as for the plots in task_solve.html)
+  // Open fullscreen preview { id, el, url } → live update reloads it quietly
+  // if exactly this medium was changed (see aicampusWatchContent below).
   let openPreview = null;
   function showOverlay(overlay, id, el, url) {
     overlay.onclick = () => { overlay.remove(); openPreview = null; };
@@ -491,22 +491,22 @@
     showOverlay(overlay, id, bigImg, url);
   }
 
-  // Applet-Vorschau im Vollbild: interaktives (aber sandboxed) Iframe.
+  // Applet preview in fullscreen: interactive (but sandboxed) iframe.
   function openAppletOverlay(url, title, id) {
     const overlay = document.createElement("div");
     overlay.className = "fixed inset-0 z-50 bg-black bg-opacity-75 flex items-center justify-center p-4";
     const frame = document.createElement("iframe");
     frame.sandbox = "allow-scripts";
     frame.title = title;
-    // Auto-Size: Das Applet meldet seine Höhe (Boilerplate aus serve_media),
-    // der globale Listener in markdown-renderer.js passt das Iframe an (150–600 px).
+    // Auto-size: the applet reports its height (boilerplate from serve_media),
+    // the global listener in markdown-renderer.js adapts the iframe (150–600 px).
     frame.className = "aicampus-applet max-w-4xl shadow-xl";
     frame.onclick = (e) => e.stopPropagation();
     overlay.appendChild(frame);
     showOverlay(overlay, id, frame, url);
   }
 
-  // ─── Aktionen (Event-Delegation) ──────────────────────────────
+  // ─── Actions (event delegation) ──────────────────────────────
 
   document.getElementById("media-grid").addEventListener("click", (e) => {
     const target = e.target.closest("button[data-copy], button[data-edit], button[data-del], button[data-dup], button[data-share]");
@@ -526,7 +526,7 @@
     if (target.dataset.edit) {
       const m = mediaList.find(x => x.id === parseInt(target.dataset.edit));
       if (m && m.media_type === "applet") {
-        window.location.href = `/courses/${courseId}/applets/${m.id}`; // Media-Studio
+        window.location.href = `/courses/${courseId}/applets/${m.id}`; // media studio
         return;
       }
       openMediaModal(parseInt(target.dataset.edit));
@@ -541,12 +541,12 @@
     }
   });
 
-  // ─── Edit-Modal ───────────────────────────────────────────────
+  // ─── Edit modal ───────────────────────────────────────────────
 
   function openMediaModal(id) {
     const m = mediaList.find(x => x.id === id);
     if (!m) return;
-    // Applets UND Bilder im Media-Studio bearbeiten (nicht mehr im Popup).
+    // Edit applets AND images in the media studio (no longer in the popup).
     if (m.media_type === "applet" || m.media_type === "image") {
       window.location.href = `/courses/${courseId}/applets/${m.id}`;
       return;
@@ -554,8 +554,8 @@
     editingId = id;
     document.getElementById("edit-media-title").value = m.title;
     document.getElementById("edit-media-description").value = m.llm_description || "";
-    // Vorschau: Bild → <img> (Klick = Datei ersetzen); Video → <video>
-    // (Klick = Play, daher separater „Datei ersetzen“-Button).
+    // Preview: image → <img> (click = replace file); video → <video>
+    // (click = play, hence a separate "Replace file" button).
     const isVideo = m.media_type === "video";
     const editImg = document.getElementById("edit-preview-img");
     const editVid = document.getElementById("edit-preview-video");
@@ -572,7 +572,7 @@
       editImg.src = m.url + "?t=" + Date.now();
     }
     document.getElementById("edit-replace-file-btn").classList.toggle("hidden", !isVideo);
-    // Ersatz-Dateityp muss zum Mediumstyp passen (accept hint only; gehärtet via Change-Handler)
+    // Replacement file type must match the medium type (accept hint only; hardened via change handler)
     editFileInput.accept = isVideo ? ".mp4,.webm" : ".png,.jpg,.jpeg,.webp,.gif";
     document.getElementById("media-edit-modal").classList.remove("hidden");
   }
@@ -608,7 +608,7 @@
     }
   }
 
-  // ─── LLM-Generierung (Edit-Modal) ─────────────────────────────
+  // ─── LLM generation (edit modal) ─────────────────────────────
 
   async function generateEditMetadata(btn) {
     if (editingId === null) return;
@@ -637,7 +637,7 @@
     }
   }
 
-  // ─── Applet duplizieren ───────────────────────────────────────
+  // ─── Duplicate applet ───────────────────────────────────────
 
   let duplicatingId = null;
 
@@ -680,8 +680,8 @@
     }
   }
 
-  // Modal-Buttons per addEventListener verdrahten (inline onclick ginge nicht —
-  // die Funktionen liegen im IIFE-Scope und sind nicht global sichtbar)
+  // Wire modal buttons via addEventListener (inline onclick would not work —
+  // the functions live in the IIFE scope and are not globally visible)
   document.getElementById("edit-modal-cancel").addEventListener("click", closeMediaModal);
   document.getElementById("duplicate-modal-cancel").addEventListener("click", closeDuplicateAppletModal);
   document.getElementById("duplicate-modal-confirm").addEventListener("click", duplicateApplet);
@@ -692,15 +692,15 @@
   });
   document.querySelectorAll(".media-llm-generate").forEach((btn) => {
     btn.addEventListener("click", () => {
-      window.location.href = `/courses/${courseId}/applets/new?format=${btn.dataset.llmFormat}`; // Media-Studio mit Format vorgewählt
+      window.location.href = `/courses/${courseId}/applets/new?format=${btn.dataset.llmFormat}`; // media studio with preselected format
     });
   });
 
-  // ─── Upload + LLM-Generierung (gemeinsam) ─────────────────────
+  // ─── Upload + LLM generation (shared) ─────────────────────
 
   const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
-  const MAX_SIZE_IMAGE = 20 * 1024 * 1024;   // Raster (PNG/JPG/WebP/GIF)
-  const MAX_SIZE_SVG = 5 * 1024 * 1024;      // SVG wird als Applet gespeichert
+  const MAX_SIZE_IMAGE = 20 * 1024 * 1024;   // raster (PNG/JPG/WebP/GIF)
+  const MAX_SIZE_SVG = 5 * 1024 * 1024;      // SVG is saved as an applet
   const MAX_SIZE_VIDEO = 500 * 1024 * 1024;
   let objectUrl = null;
 
@@ -726,7 +726,7 @@
         || file.type === "video/webm" || file.name.toLowerCase().endsWith(".webm");
   }
 
-  // Vorschau-Element passend zum Dateityp anzeigen (<img> bzw. <video>).
+  // Show the preview element matching the file type (<img> or <video>).
   function setPreviewElement(ui, url, video) {
     const img = ui.previewImg, vid = ui.previewVideo;
     if (video) {
@@ -759,8 +759,8 @@
     clearStageTimer();
     setBar(ui, ratio);
     if (animate) {
-      // LLM-Dauer unbekannt: Bar läuft sanft auf ~95 % zu und wird beim
-      // Fertigstellen auf 100 % gesetzt (finishStage).
+      // LLM duration unknown: the bar slowly approaches ~95 % and is set to
+      // 100 % on completion (finishStage).
       stageTimer = setInterval(() => {
         const cur = parseFloat(ui.bar.style.width) / 100 || ratio;
         setBar(ui, cur + (0.95 - cur) * 0.05);
@@ -781,7 +781,7 @@
 
   function validateFile(file) {
     const video = isVideoFile(file);
-    // Extension-Fallback: manche Systeme melden für .svg/.mp4/.webm keinen MIME-Type
+    // Extension fallback: some systems report no MIME type for .svg/.mp4/.webm
     const typeOk = video || ALLOWED_TYPES.includes(file.type) || file.name.toLowerCase().endsWith(".svg");
     if (!typeOk) {
       return _("File type not allowed. Allowed: PNG, JPG, WebP, GIF, SVG, MP4, WebM.");
@@ -804,7 +804,7 @@
       };
       xhr.onload = () => {
         let body = {};
-        try { body = JSON.parse(xhr.responseText || "{}"); } catch { /* leer */ }
+        try { body = JSON.parse(xhr.responseText || "{}"); } catch { /* empty */ }
         resolve({ status: xhr.status, body });
       };
       xhr.onerror = () => reject(new Error(_("Network error during upload.")));
@@ -812,15 +812,15 @@
     });
   }
 
-  // Datei hochladen (mediaId=null) bzw. ersetzen (mediaId).
-  // Bei regenerate=true wird danach zusätzlich Titel & Beschreibung per LLM
-  // generiert (nur bei neuem Upload). Beim Ersatz bleiben Titel & Beschreibung
-  // erhalten — optional per „🤖 Titel & Beschreibung generieren" im Modal aktualisierbar.
-  // label: Präfix für die Statuszeile (Mehrfach-Upload: "[2/5] ").
-  // report: Stage-Callback ("upload" | "llm" | "done" | "error") für die Batch-Statusliste.
+  // Upload file (mediaId=null) or replace (mediaId).
+  // With regenerate=true, title & description are additionally generated
+  // via LLM afterwards (only for a new upload). On replacement title & description
+  // are kept — optionally updatable via "🤖 Generate title & description" in the modal.
+  // label: prefix for the status line (multi-upload: "[2/5] ").
+  // report: stage callback ("upload" | "llm" | "done" | "error") for the batch status list.
   async function uploadAndGenerate(file, mediaId, ui, regenerate, label = "", report = null) {
-    // Upload-Phase: 0–60 % der Bar (wenn danach noch die LLM-Phase folgt)
-    // bzw. 0–100 % (bei Ersatz ohne LLM-Phase).
+    // Upload phase: 0–60 % of the bar (if the LLM phase follows)
+    // or 0–100 % (on replacement without LLM phase).
     const uploadMax = regenerate ? 0.6 : 1.0;
 
     if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -877,7 +877,7 @@
       }
     }
 
-    // Beim Ersatz: Vorschau im Modal aktualisieren (Cache-Buster, da URL gleich bleibt)
+    // On replacement: update the preview in the modal (cache buster, as the URL stays the same)
     if (mediaId !== null) {
       setPreviewElement(ui, res.body.media.url + "?t=" + Date.now(), isVideoFile(file));
     }
@@ -890,8 +890,8 @@
     setTimeout(() => hideStage(ui), 400);
   }
 
-  // Datei-Ersatz im Edit-Modal: Der (unsichtbare) File-Input wird per JS erzeugt,
-  // damit das Template schlank bleibt. Klick auf die Vorschau ruft .click() auf.
+  // File replacement in the edit modal: the (invisible) file input is created via JS
+  // to keep the template lean. A click on the preview calls .click().
   const editFileInput = document.createElement("input");
   editFileInput.type = "file";
   editFileInput.accept = ".png,.jpg,.jpeg,.webp,.gif";
@@ -901,7 +901,7 @@
     const file = editFileInput.files[0];
     editFileInput.value = "";
     if (!file || editingId === null) return;
-    // Der Dateityp muss zum Mediumstyp passen (Video ← mp4/webm, Bild ← Raster/SVG).
+    // The file type must match the medium type (video ← mp4/webm, image ← raster/SVG).
     const m = mediaList.find(x => x.id === editingId);
     const mediaIsVideo = m && m.media_type === "video";
     if (mediaIsVideo !== isVideoFile(file)) {
@@ -914,8 +914,8 @@
     await uploadAndGenerate(file, editingId, editUI, false);
   });
 
-  // Klick auf die Modal-Vorschau öffnet den Datei-Dialog (Bilder;
-  // Videos über den Button, da Klick auf den Player = Play).
+  // Click on the modal preview opens the file dialog (images;
+  // videos via the button, as a click on the player = play).
   document.getElementById("edit-preview-img").addEventListener("click", () => {
     if (editingId !== null) editFileInput.click();
   });
@@ -923,7 +923,7 @@
     if (editingId !== null) editFileInput.click();
   });
 
-  // ─── Löschen ──────────────────────────────────────────────────
+  // ─── Delete ──────────────────────────────────────────────────
 
   function deleteMedia(id) {
     const m = mediaList.find(x => x.id === id);
@@ -947,7 +947,7 @@
       .catch(err => showToast(err.message, "error"));
   }
 
-  // Kachel ohne Reload entfernen (Fade-Out wie bei den Aufgaben-Listen).
+  // Remove the tile without reload (fade-out as in the task lists).
   function removeMediaTile(id) {
     locallyRemoved.add(id);
     const i = mediaList.findIndex((x) => x.id === id);
@@ -965,7 +965,7 @@
     }, 300);
   }
 
-  // ─── Upload (automatisch nach Dateiauswahl) ───────────────────
+  // ─── Upload (automatic after file selection) ───────────────────
 
   const fileInput = document.getElementById("media-file");
   const queueList = document.getElementById("upload-queue");
@@ -981,7 +981,7 @@
     const files = Array.from(fileInput.files);
     fileInput.value = "";
     if (!files.length || batchRunning) return;
-    // Ungültige Dateien vorab melden und überspringen (Batch läuft weiter).
+    // Report invalid files up front and skip them (batch continues).
     const queue = [];
     for (const f of files) {
       const err = validateFile(f);
@@ -991,7 +991,7 @@
     if (!queue.length) return;
     batchRunning = true;
 
-    // Pro-Datei-Statusliste (nur ab 2 Dateien: bei 1 reicht die Fortschritts-Bar).
+    // Per-file status list (only from 2 files: for 1 the progress bar suffices).
     const rows = [];
     if (queue.length > 1) {
       queueList.innerHTML = "";
@@ -1011,8 +1011,8 @@
       queueList.classList.remove("hidden");
     }
 
-    // Sequenziell (kein paralleles Uploaden: große Videos + LLM-Phasen
-    // würden sonst Server und LLM-Endpoint überlasten).
+    // Sequential (no parallel uploading: large videos + LLM phases
+    // would otherwise overload server and LLM endpoint).
     try {
       for (let i = 0; i < queue.length; i++) {
         const report = (stage) => {
@@ -1030,9 +1030,9 @@
     }
   });
 
-  // ─── Filter & Sortierung (server-seitig) ────────────────────────
-  // Suche per Debounce: sonst würde jeder Tastendruck eine Seiten-Anfrage
-  // auslösen.
+  // ─── Filter & sorting (server-side) ────────────────────────
+  // Search via debounce: otherwise every keystroke would trigger a
+  // page request.
   let searchTimer = null;
   document.getElementById("media-search").addEventListener("input", () => {
     clearTimeout(searchTimer);
@@ -1043,17 +1043,17 @@
 
   loadMedia();
 
-  // ─── Live-Update (MCP): Medium/Applet extern angelegt/bearbeitet → neu laden ──
-  // (Filter/Sortierung bleiben erhalten; übersprungen, solange der
-  //  Edit-Dialog offen ist)
+  // ─── Live update (MCP): medium/applet created/edited externally → reload ──
+  // (filter/sorting are kept; skipped while the
+  //  edit dialog is open)
   aicampusWatchContent(courseId, (data) => {
     if (!data.resync && !["media", "applet", "image"].includes(data.entity_type)) return;
-    // Offene Vorschau: nur bei Änderung GENAU dieses Mediums still neu laden
+    // Open preview: quietly reload only when EXACTLY this medium changed
     if (openPreview && (data.resync || data.entity_id === openPreview.id)) {
       openPreview.el.src = openPreview.url + "?t=" + Date.now();
     }
     if (editingId != null) return;
-    if (locallyRemoved.has(data.entity_id)) return; // eigener Delete-Push
+    if (locallyRemoved.has(data.entity_id)) return; // own delete push
     syncMedia(data.entity_id);
   });
 })();

@@ -1,151 +1,151 @@
 /**
- * Markdown + LaTeX + Mermaid Renderer für AICampus.
+ * Markdown + LaTeX + Mermaid renderer for AICampus.
  *
- * Verwendet:
- * - marked.js (MIT) für Markdown-Parser
- * - KaTeX (MIT) für LaTeX-Rendering
- * - Mermaid.js (MIT) für Diagramme (flowchart, sequence, class, state, etc.)
- * - highlight.js (BSD-3) für Python-Syntax-Highlighting
+ * Uses:
+ * - marked.js (MIT) for the Markdown parser
+ * - KaTeX (MIT) for LaTeX rendering
+ * - Mermaid.js (MIT) for diagrams (flowchart, sequence, class, state, etc.)
+ * - highlight.js (BSD-3) for Python syntax highlighting
  *
  * Inline-Latex:  $...$                            → Inline
  * Display-Latex: $$...$$                          → Block
- * Mermaid:       ```mermaid                       → SVG-Diagramm;
- *                                                            öffnende Zeile wie bei Code-Blöcken:
- *                                                            {#code:label}[Caption] (in beliebiger
- *                                                            Reihenfolge) → nummerierte Figur
- *                                                            ("Code N: Caption", Anker code:label);
- *                                                            $$…$$ in Knoten-/Kanten-Texten → KaTeX
- *                                                            (nativ von Mermaid gerendert als MathML,
- *                                                            Display-Mode; Text darin via \text{…};
- *                                                            max. 1 Block pro Text)
+ * Mermaid:       ```mermaid                       → SVG diagram;
+ *                                                             opening line as for code blocks:
+ *                                                             {#code:label}[Caption] (in any
+ *                                                             order) → numbered figure
+ *                                                             ("Code N: Caption", anchor code:label);
+ *                                                             $$…$$ in node/edge texts → KaTeX
+ *                                                             (rendered natively by Mermaid as MathML,
+ *                                                             display mode; text inside via \text{…};
+ *                                                             max. 1 block per text)
  * Escaped dollar: \$                              → literal $ (no LaTeX)
- * Nummerierte Figur:  ![caption](src){#fig:label} → "Abb. N: caption" (Anker fig:label)
- * Nummerierte Formel: $$...$$ {#eq:label}         → "(N)" neben der Formel (Anker eq:label)
- *                     $$...$$ {#eq:label tag=Ex}  → "(Ex)" statt Nummer (zählt nicht mit)
- * Nummerierte Tabelle: Pipe-Tabelle + Zeile {#tab:label}[Caption]{zoom=X} darunter
- *                                                            → "Tab. N: Caption" unter der Tabelle
- *                                                              (Anker tab:label); {zoom=X} (führender Punkt
- *                                                            optional) = Schriftgröße ×X (Slides UND Skript)
- * Kurztitel (Slides): # Langer Titel {short: Kurz}  → Übertitel auf Folgefolien zeigen „Kurz“;
- *                    der Zusatz wird in der Überschrift nicht angezeigt (steht vor einem evtl. {#sec:label})
- * Nummerierte Section: ## Titel {#sec:label}      → "K.N[.M]" vor der Überschrift (h2–h6,
- *                                                            kapitellokal; Kapitelnummer aus dem refmap);
- *                                                            Anker sec:label bzw. sec:{sectionId}-{num}
-  * Querverweise:       @fig:label / @eq:label / @tab:label / @sec:label
-  *                                                            → klickbares "Abb. N" / "Abb. N a)" (Subfigure-Inner) /
-  *                                                            "Gl. N" / "Tab. N" / "Abs. N.M"
-   *                                                            (In-Page- oder Kapitel-übergreifender Link; Label aus
-   *                                                            nicht freigeschaltetem Kapitel → „Kap./Abb./… + 👁“ ohne
-   *                                                            Link, Hover „Inhalt noch nicht freigegeben“; ❓ wenn unbekannt);
-  *                                                            auch in Figuren-Captions (Alt-Text) erlaubt (renderCaptionRef)
- *                    @kap:label = Legacy-Alias für @sec:label. Kapitel-Label = {#sec:label}
- *                    als EIGENE ZEILE (erste nicht-leere Zeile) am Kapitelanfang → "Kap. N"
- *                    (verlinkt auf #chapter-{id}); die Label-Zeile wird selbst nicht gerendert
- * Zitationen:        @cite:{key} / @citet:{key} / @citep:{key}
- *                                                            → "[N]" (Superscript) / "Autor (Jahr)" / "(Autor, Jahr)"
- *                                                            N = kursweite stabile Nummer (script-refmap.references);
- *                                                            bei options.bibliography: „Quellen“-Liste (nur zitierte
- *                                                            Einträge) ans Dokument-Ende + In-Page-Anker auf den
- *                                                            Eintrag; Slide-Mode: Link auf die auto-Quellen-Folie des
- *                                                            Decks (parseSlides hängt sie an, Navigation/Highlight per
- *                                                            slides.js-Click-Handler); sonst: Link auf den Quellen-Tab;
- *                                                            ❓ wenn der Key unbekannt ist
- *                                                            Auch in Figuren-Captions (Alt-Text) erlaubt — wird dort
- *                                                            ebenso aufgelöst (renderCaptionRef) und im TOC gerendert
- * Quellen-Eintrag:    @bibentry:{key}             → komplette Quellenangabe (Nummer [N] OHNE
- *                                                            Link, Titel kursiv, DOI/Link) im Design des Skript-
- *                                                            Quellenverzeichnisses — Einträge der auto-Quellen-Folie
- *                                                            der Slide-Decks (trägt id + data-refkey als
- *                                                            Zitations-Ziel); ❓ wenn der Key unbekannt ist
-  * Aufgaben-Box:       @task:{id}                  → Aufgaben-Box (Student: Punkte/Medaille analog
-  *                                                            Aufgabenübersicht, PROF/TUTOR: kompakt; nicht freigeschaltet →
-  *                                                            gleiche Karte mit 👁 + ausgegraut, Hover „Inhalt noch nicht
-  *                                                            freigegeben“; ❓ wenn unbekannt)
-  * User-Verweise:      @{name}                     → Name + 💬 inline (Klick öffnet DM-Panel;
-  *                                                            unbekannt → bleibt Text „@name“)
-  *                     @profile:{name}             → Profil-Kachel (Avatar, Name, Klick → Profil, 💬)
-  *                                                            Daten: static/js/user-mentions.js (Lookup per Username)
- * Hinweis-Boxen:      @startbox:{typ}[Caption] {#box:label} … @endbox
- *                                                            → farbig markierte Box (keypoint/hint/remark/
- *                                                            warning/example, Mathe: definition/theorem/satz/
- *                                                            lemma/proposition/corollary/proof/question;
- *                                                            unbekannte Typen = neutrale Box). Deutsche
- *                                                            Keywords (merksatz/hinweis/bemerkung/warnung/
- *                                                            beispiel/korollar/beweis/frage) = dauerhafte
- *                                                            Aliase (BOX_TYPE_ALIASES); Titel + Präfixe
- *                                                            (Abb./Fig., …) in der Kurssprache (_c)
- *                                                            [Caption] = Box-Überschrift („Definition N: Caption“,
- *                                                            $…$-Math erlaubt); Caption/Label in beliebiger
- *                                                            Reihenfolge (je max. einmal)
- *                                                            NESTBAR (beliebige Tiefe): @startbox innerhalb einer Box,
- *                                                            jeweils mit eigenem @endbox (s. Schritt 1d)
- *                                                            highlight: Box OHNE Kopf (transparent + Blur,
- *                                                            Primärfarbe), z.B. für Titel auf Deckslides;
- *                                                            @boxcolor:<farbe> als ERSTE Zeile übersteuert
- *                                                            die Boxfarbe (#hex/rgb()/CSS-Farbname)
- *                                                            code: dunkle Code-Box mit 💻-Kopf
- *                                                            (Inhalt = fenced Code-Block)
- * Spalten:             @startcolumn[:gewicht] … @nextcolumn[:gewicht] … @endcolumn
- *                                                            → Spaltenzeile (CSS Grid; Gewicht = positive Zahl,
- *                                                            Default 1 → fr-Breitenanteil; Marker je eigene Zeile
- *                                                            am Zeilenanfang; Inhalt VOR @startcolumn (z. B.
- *                                                            Überschrift) bleibt vollbreit über der Zeile);
- *                                                            NESTBAR (beliebige Tiefe) — Slides UND Skript
- * Code-Blöcke:        ```<sprache> … ```           → Syntax-Highlighting (hljs, alle Sprachen;
- *                                                            ohne Sprache = Auto-Detection)
- *                                                            Öffnende Zeile: Sprache + optionale Tokens in
- *                                                            BELIEBIGER Reihenfolge (parseFenceHead):
- *                                                            {#lines:1,3-5} → (Slides) Zeilennummern +
- *                                                            Zeilen-Highlight, "|" = weiterer Schritt
- *                                                            (Per-Line-Reveal, Reveal-Highlight-Plugin)
- *                                                            {#aaid:label} → (Slides) Auto-Animate-ID auf dem
- *                                                            <pre> (data-id): derselbe Label auf der nächsten
- *                                                            Folie → native Zeilen-Animation
- *                                                            {.zoom=X} → Schriftgröße ×X, {.height=Y} →
- *                                                            Max-Höhe Y px + internes Scrollen (beides:
- *                                                            Slides UND Skript; führender Punkt optional,
- *                                                            wie bei Applets; Inline-Styles am <pre>)
- *                                                            (unbekanntes Token → 1. Zeile bleibt Code-Text)
- *                                                            $…$ im Code (z. B. Pseudo-Code) → Inline-Formel
- *                                                            (nur Paare, die nach Math aussehen; s. applyCodeMath)
- * AutoAnimate-IDs:    {#aaid:label}                → (nur Slides) explizites Auto-Animate-Element-
- *                                                            Matching: Elemente mit demselben Label auf
- *                                                            zwei Folien animieren per ID ineinander
- *                                                            (Reveal 4.6: data-id; in Reveal 5 heißt es
- *                                                            data-auto-animate-id). Am Zeilenende (nach
- *                                                            Bullet/Absatz/Formel/Figur) oder als Token
- *                                                            nach $$…$$ {#eq:…} bzw. Bild-Snippets.
- * LaTeX-Fragmente:    \fragment{…}                 → (Slides) der eingewickelte Teil der Formel
- *                                                            (Kurzform von \htmlClass{fragment}{…})
- *                                                            erscheint mit einem extra Klick;
- *                                                            \fragment{id}{…} = ID-Gruppe
- *                                                            (gleichzeitig, = \htmlClass{fragment:id}{…}).
- *                                                            Andere Trust-Kommandos
- *                                                            (\href, \includegraphics, …) bleiben
- *                                                            abgelehnt (Security).
- * Applet-Abbildung:   ![caption](src.html)         → interaktives (sandboxed) Iframe;
- *                    ![caption](https://…)          → dito für externe Websites
- *                                                            (http(s)-URL ohne Bild-Endung);
- *                                                            mit {#fig:label} nummeriert wie Bilder
- * Subfiguren:         ![Gesamt](![…](u1){height=…}{#fig:a} ![…](u2){#fig:b}){#fig:label}
- *                                                            → EINE Abbildung mit mehreren Medien in einer
- *                                                            Flex-Zeile (jedes mit eigener Caption; innere
- *                                                            {height=X} und optionales {#fig:label}, je max. einmal,
- *                                                            s. 1e0/6a4)
- *                                                            Sobald mindestens ein Inner ein {#fig:label} trägt,
- *                                                            wird der KOMPLEXX als "Abb. N" nummeriert (auch
- *                                                            OHNE eigenes Komplex-{#fig:label}!) und ALLE Inners
- *                                                            automatisch mit a), b), c), … versehen (Letter =
- *                                                            Position im Komplex; Prefix in der Caption). Gelabelte
- *                                                            Inners sind per @fig:label referenzierbar → "Abb. N a)".
- *                                                            Ohne jegliches Label bleibt die Zeile unnummeriert.
- * Labels dürfen (Unicode-)Buchstaben enthalten, z.B. Umlaute: {#fig:verteilung_überblick}
+ * Numbered figure:  ![caption](src){#fig:label} → "Fig. N: caption" (anchor fig:label)
+ * Numbered equation: $$...$$ {#eq:label}         → "(N)" next to the equation (anchor eq:label)
+ *                     $$...$$ {#eq:label tag=Ex}  → "(Ex)" instead of number (not counted)
+ * Numbered table: pipe table + line {#tab:label}[Caption]{zoom=X} below it
+ *                                                             → "Tab. N: Caption" below the table
+ *                                                             (anchor tab:label); {zoom=X} (leading dot
+ *                                                             optional) = font size ×X (slides AND script)
+ * Short title (slides): # Long title {short: Short}  → overtitle on following slides shows "Short";
+ *                    the suffix is not shown in the heading (comes before an optional {#sec:label})
+ * Numbered section: ## Title {#sec:label}      → "K.N[.M]" before the heading (h2–h6,
+ *                                                             chapter-local; chapter number from the refmap);
+ *                                                             anchor sec:label or sec:{sectionId}-{num}
+  * Cross-references:       @fig:label / @eq:label / @tab:label / @sec:label
+ *                                                             → clickable "Fig. N" / "Fig. N a)" (subfigure inner) /
+ *                                                             "Eq. N" / "Tab. N" / "Sec. N.M"
+ *                                                             (in-page or cross-chapter link; label from a
+ *                                                             chapter that is not unlocked → "Ch./Fig./… + 👁" without
+ *                                                             link, hover "content not yet released"; ❓ if unknown);
+ *                                                             also allowed in figure captions (alt text) (renderCaptionRef)
+ *                    @kap:label = legacy alias for @sec:label. Chapter label = {#sec:label}
+ *                    on its OWN LINE (first non-empty line) at the chapter start → "Ch. N"
+ *                    (links to #chapter-{id}); the label line itself is not rendered
+ * Citations:        @cite:{key} / @citet:{key} / @citep:{key}
+ *                                                             → "[N]" (superscript) / "Author (Year)" / "(Author, Year)"
+ *                                                             N = course-wide stable number (script-refmap.references);
+ *                                                             with options.bibliography: "Sources" list (only cited
+ *                                                             entries) at the document end + in-page anchor to the
+ *                                                             entry; slide mode: link to the auto sources slide of the
+ *                                                             deck (parseSlides appends it, navigation/highlight via
+ *                                                             slides.js click handler); otherwise: link to the sources tab;
+ *                                                             ❓ if the key is unknown
+ *                                                             Also allowed in figure captions (alt text) — resolved there
+ *                                                             the same way (renderCaptionRef) and rendered in the TOC
+ * Source entry:    @bibentry:{key}             → complete reference (number [N] WITHOUT
+ *                                                             link, title in italics, DOI/link) in the design of the script
+ *                                                             bibliography — entries of the auto sources slide
+ *                                                             of the slide decks (carries id + data-refkey as
+ *                                                             citation target); ❓ if the key is unknown
+  * Task box:       @task:{id}                  → task box (student: points/medal like the
+ *                                                             task overview, PROF/TUTOR: compact; not unlocked →
+ *                                                             same card with 👁 + grayed out, hover "content not yet
+ *                                                             released"; ❓ if unknown)
+  * User references:      @{name}                     → name + 💬 inline (click opens DM panel;
+ *                                                             unknown → stays text "@name")
+  *                     @profile:{name}             → profile tile (avatar, name, click → profile, 💬)
+ *                                                             data: static/js/user-mentions.js (lookup by username)
+ * Hint boxes:      @startbox:{type}[Caption] {#box:label} … @endbox
+ *                                                             → colored box (keypoint/hint/remark/
+ *                                                             warning/example, math: definition/theorem/satz/
+ *                                                             lemma/proposition/corollary/proof/question;
+ *                                                             unknown types = neutral box). German
+ *                                                             keywords (merksatz/hinweis/bemerkung/warnung/
+ *                                                             beispiel/korollar/beweis/frage) = permanent
+ *                                                             aliases (BOX_TYPE_ALIASES); titles + prefixes
+ *                                                             (Abb./Fig., …) in the course language (_c)
+ *                                                             [Caption] = box heading ("Definition N: Caption",
+ *                                                             $…$ math allowed); caption/label in any
+ *                                                             order (each at most once)
+ *                                                             NESTABLE (any depth): @startbox inside a box,
+ *                                                             each with its own @endbox (see step 1d)
+ *                                                             highlight: box WITHOUT header (transparent + blur,
+ *                                                             primary color), e.g. for titles on deck slides;
+ *                                                             @boxcolor:<color> as FIRST line overrides
+ *                                                             the box color (#hex/rgb()/CSS color name)
+ *                                                             code: dark code box with 💻 header
+ *                                                             (content = fenced code block)
+ * Columns:             @startcolumn[:weight] … @nextcolumn[:weight] … @endcolumn
+ *                                                             → column row (CSS grid; weight = positive number,
+ *                                                             default 1 → fr width share; each marker on its own line
+ *                                                             at line start; content BEFORE @startcolumn (e.g.
+ *                                                             heading) stays full width above the row);
+ *                                                             NESTABLE (any depth) — slides AND script
+ * Code blocks:        ```<language> … ```           → syntax highlighting (hljs, all languages;
+ *                                                             without language = auto-detection)
+ *                                                             Opening line: language + optional tokens in
+ *                                                             ANY order (parseFenceHead):
+ *                                                             {#lines:1,3-5} → (slides) line numbers +
+ *                                                             line highlight, "|" = further step
+ *                                                             (per-line reveal, Reveal highlight plugin)
+ *                                                             {#aaid:label} → (slides) auto-animate ID on the
+ *                                                             <pre> (data-id): the same label on the next
+ *                                                             slide → native line animation
+ *                                                             {.zoom=X} → font size ×X, {.height=Y} →
+ *                                                             max height Y px + internal scrolling (both:
+ *                                                             slides AND script; leading dot optional,
+ *                                                             as with applets; inline styles on the <pre>)
+ *                                                             (unknown token → 1st line stays code text)
+ *                                                             $…$ in code (e.g. pseudo-code) → inline formula
+ *                                                             (only pairs that look like math; see applyCodeMath)
+ * AutoAnimate IDs:    {#aaid:label}                → (slides only) explicit auto-animate element
+ *                                                             matching: elements with the same label on
+ *                                                             two slides animate into each other by ID
+ *                                                             (Reveal 4.6: data-id; in Reveal 5 it is called
+ *                                                             data-auto-animate-id). At the line end (after
+ *                                                             bullet/paragraph/formula/figure) or as a token
+ *                                                             after $$…$$ {#eq:…} or image snippets.
+ * LaTeX fragments:    \fragment{…}                 → (slides) the wrapped part of the formula
+ *                                                             (short form of \htmlClass{fragment}{…})
+ *                                                             appears with an extra click;
+ *                                                             \fragment{id}{…} = ID group
+ *                                                             (simultaneously, = \htmlClass{fragment:id}{…}).
+ *                                                             Other trust commands
+ *                                                             (\href, \includegraphics, …) remain
+ *                                                             rejected (security).
+ * Applet figure:   ![caption](src.html)         → interactive (sandboxed) iframe;
+ *                    ![caption](https://…)          → same for external websites
+ *                                                             (http(s) URL without image extension);
+ *                                                             numbered with {#fig:label} like images
+ * Subfigures:         ![Total](![…](u1){height=…}{#fig:a} ![…](u2){#fig:b}){#fig:label}
+ *                                                             → ONE figure with several media in one
+ *                                                             flex row (each with its own caption; inner
+ *                                                             {height=X} and optional {#fig:label}, each at most once,
+ *                                                             see 1e0/6a4)
+ *                                                             As soon as at least one inner carries a {#fig:label},
+ *                                                             the COMPLEX is numbered as "Fig. N" (even
+ *                                                             WITHOUT its own complex {#fig:label}!) and ALL inners
+ *                                                             are automatically given a), b), c), … (letter =
+ *                                                             position in the complex; prefix in the caption). Labeled
+ *                                                             inners can be referenced via @fig:label → "Fig. N a)".
+ *                                                             Without any label the row stays unnumbered.
+ * Labels may contain (Unicode) letters, e.g. umlauts: {#fig:verteilung_überblick}
  *
  * Code blocks (```...``` and `...`) are protected from LaTeX extraction.
  *
  * usage:
  *   await renderMarkdown(text, element)
- *   await renderMarkdown(text, element, { preview: true })  // Editor-Preview
+ *   await renderMarkdown(text, element, { preview: true })  // editor preview
  */
 
 // Initialize Mermaid on first load
@@ -154,34 +154,34 @@ if (typeof mermaid !== 'undefined') {
     startOnLoad: false,
     theme: 'default',
     securityLevel: 'loose',
-    // Fehler-SVGs nicht in den DOM rendern (Mermaid wuerde sie sonst in
-    // document.body hängen, s. renderMermaid unten).
+    // Do not render error SVGs into the DOM (Mermaid would otherwise attach them to
+    // document.body, see renderMermaid below).
     suppressErrorRendering: true,
   });
 }
 
-// ─── Kapitel-übergreifende Referenz-Map ─────────────────────────────────────
-// GET /api/courses/{courseId}/script-refmap: live-berechnete globale
-// Nummerierung aller fig:/eq:-Labels des Skripts (ohne DB). Wird einmal
-// pro Seite geholt und gecacht. Das globale `courseId` wird auf Kurs-Seiten
-// definiert (course/base.html bzw. direkt in task_detail/task_solve);
-// fehlt es → null.
+// ─── Cross-chapter reference map ─────────────────────────────────────
+// GET /api/courses/{courseId}/script-refmap: live-computed global
+// numbering of all fig:/eq: labels of the script (without DB). Fetched once
+// per page and cached. The global `courseId` is defined on course pages
+// (course/base.html or directly in task_detail/task_solve);
+// if missing → null.
 let _refMapPromise = null;
-let _refMapStale = false;   // Aufgabe/Quelle geändert → beim nächsten Render neu holen
-let _refMapBefore = null;   // Stand vor der Invalidierung (Basis für refreshCourseRefMapChanged)
+let _refMapStale = false;   // task/source changed → refetch on next render
+let _refMapBefore = null;   // state before the invalidation (basis for refreshCourseRefMapChanged)
 function _getCourseId() {
   try {
     const cid = (typeof courseId !== 'undefined') ? courseId : null;
     return (cid === null || cid === undefined) ? null : cid;
   } catch (e) {
-    return null; // TDZ: courseId wird auf der Seite deklariert, aber noch nicht initialisiert
+    return null; // TDZ: courseId is declared on the page but not yet initialized
   }
 }
 
 function getCourseRefMap() {
   const cid = _getCourseId();
   if (cid === null) {
-    return Promise.resolve(null); // bewusst ohne Caching → nächster Render versucht es erneut
+    return Promise.resolve(null); // deliberately without caching → next render tries again
   }
   if (_refMapStale) {
     _refMapStale = false;
@@ -195,10 +195,10 @@ function getCourseRefMap() {
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
       .then((data) => {
-        // Fehler (5xx, Timeout, Server-Neustart, …): das Fehlschlag-Ergebnis
-        // NICHT dauerhaft cachen — sonst rendern alle folgenden Renders der
-        // Seite mit Fallback-Nummern (Zähler „springt auf 1“), bis zu einem
-        // Reload. Nächstes getCourseRefMap() versucht es erneut.
+        // Error (5xx, timeout, server restart, …): do NOT cache the failure
+        // result permanently — otherwise all following renders of the
+        // page use fallback numbers (counter "jumps to 1") until a
+        // reload. The next getCourseRefMap() tries again.
         if (data === null) _refMapPromise = null;
         return data;
       });
@@ -206,25 +206,25 @@ function getCourseRefMap() {
   return _refMapPromise;
 }
 
-// GeCachten Refmap verwerfen (nach Kapitel-Änderungen: speichern/löschen/
-// verschieben) und neu laden — Nummern/TOC ändern sich sonst erst beim Reload.
+// Discard cached refmap (after chapter changes: save/delete/
+// move) and reload — otherwise numbers/TOC only change on reload.
 function refreshCourseRefMap() {
   _refMapPromise = null;
   return getCourseRefMap();
 }
 
-// Live-Update: Aufgabe/Quelle irgendwo im Kurs geändert (content-live.js) →
-// Refmap nur als veraltet markieren, KEIN Fetch/Re-Render. Der nächste
-// Render (z. B. neu getipptes @task:, gespeichertes Deck) holt sie frisch.
+// Live update: task/source changed somewhere in the course (content-live.js) →
+// only mark the refmap as stale, NO fetch/re-render. The next
+// render (e.g. newly typed @task:, saved deck) fetches it fresh.
 function invalidateCourseRefMap() {
   if (!_refMapBefore) _refMapBefore = _refMapPromise;
   _refMapStale = true;
 }
 
-// Live-Update (eingebettete Aufgabe/Quelle): Refmap neu laden; true, wenn
-// sich Aufgaben-/Quellen-Daten geändert haben (Auto-Saves ohne sichtbare
-// Änderung → kein Re-Render). Eine Änderung erzeugt ein Event pro
-// betroffenem Kapitel/Deck (fast gleichzeitig) → die teilen sich ein Ergebnis.
+// Live update (embedded task/source): reload refmap; true if
+// task/source data changed (auto-saves without visible
+// change → no re-render). One change produces one event per
+// affected chapter/deck (almost simultaneously) → they share one result.
 let _refMapChange = null;
 function refreshCourseRefMapChanged() {
   if (_refMapChange && Date.now() - _refMapChange.t < 1000) return _refMapChange.promise;
@@ -239,19 +239,19 @@ function refreshCourseRefMapChanged() {
   return promise;
 }
 
-// ─── Live-Refmap beim Bearbeiten (ungespeicherter Inhalt) ──────────────────
-// Die gecachte Refmap spiegelt den DB-Stand; neue/geänderte Labels des
-// gerade bearbeiteten Kapitels fehlen darin noch → Querverweise rendern ❓
-// bis Speichern + Neuöffen (besonders sichtbar in der internen
-// Zusammenfassung, die selbst keine Labels enthält). syncRefMapChapter()
-// lässt den Server die Nummerierung für den Draft-Inhalt berechnen
-// (POST script-refmap-chapter, Dry-Run) und merge das Ergebnis IN die
-// gecachte Refmap: die Kapitel-Entries werden ersetzt, die Nummern der
-// folgenden Kapitel um den Zähler-Delta verschoben. Nach dem Speichern
-// ersetzt refreshCourseRefMap() den ganzen Stand durch den Server-Stand.
-// Aufrufe laufen serialized (Promise-Kette) — bei schnellem Tippen gewinnt
-// immer der jüngste Inhalt; ein Refresh dazwischen ist unkritisch (der
-// Merge trifft dann nur noch das verwaiste Objekt).
+// ─── Live refmap while editing (unsaved content) ──────────────────
+// The cached refmap mirrors the DB state; new/changed labels of the
+// chapter being edited are still missing → cross-references render ❓
+// until save + reopen (especially visible in the internal
+// summary, which contains no labels itself). syncRefMapChapter()
+// has the server compute the numbering for the draft content
+// (POST script-refmap-chapter, dry run) and merges the result INTO the
+// cached refmap: the chapter entries are replaced, the numbers of the
+// following chapters shifted by the counter delta. After saving,
+// refreshCourseRefMap() replaces the whole state with the server state.
+// Calls are serialized (promise chain) — with fast typing the
+// newest content always wins; a refresh in between is harmless (the
+// merge then only hits the orphaned object).
 let _refMapSyncChain = Promise.resolve();
 function syncRefMapChapter(sectionId, content, title) {
   const cid = _getCourseId();
@@ -283,13 +283,13 @@ async function _syncRefMapChapterImpl(cid, sectionId, content, title) {
 
 function _mergeRefMapChapter(refMap, sectionId, d) {
   const key = String(sectionId);
-  // 1) Label-Entries dieses Kapitels ersetzen
+  // 1) Replace label entries of this chapter
   for (const k of Object.keys(refMap.labels)) {
     const e = refMap.labels[k];
     if (e && String(e.sectionId) === key) delete refMap.labels[k];
   }
   for (const [k, v] of Object.entries(d.labels || {})) refMap.labels[k] = v;
-  // 2) Folgende Kapitel: Nummern je Kind um den Zähler-Delta verschieben
+  // 2) Following chapters: shift numbers per kind by the counter delta
   const order = Array.isArray(refMap.chapterOrder) ? refMap.chapterOrder : [];
   const idx = order.indexOf(key);
   const later = new Set(idx >= 0 ? order.slice(idx + 1) : []);
@@ -310,9 +310,9 @@ function _mergeRefMapChapter(refMap, sectionId, d) {
       }
     }
   }
-  // 3) Kapitel-Entry: Max-Werte, Kapitel-Label, Sections (TOC)
-  // (Nur gespeicherte Kapitel — ein neues Kapitel hat noch keine ID und
-  // keinen Refmap-Entry; die Content-Preview braucht ihn nicht.)
+  // 3) Chapter entry: max values, chapter label, sections (TOC)
+  // (Saved chapters only — a new chapter has no ID yet and
+  // no refmap entry; the content preview does not need it.)
   if (sectionId !== null && sectionId !== undefined && refMap.chapters) {
     const ch = refMap.chapters[key] || (refMap.chapters[key] = {});
     ch.maxFig = d.maxFig || 0;
@@ -323,7 +323,7 @@ function _mergeRefMapChapter(refMap, sectionId, d) {
     if (d.label !== undefined) ch.label = d.label;
     if (d.sections) ch.sections = d.sections;
   }
-  // 4) TOC-Listen (figures/codes/tables): Einträge dieses Kapitels ersetzen
+  // 4) TOC lists (figures/codes/tables): replace entries of this chapter
   for (const listName of Object.values(tocLists)) {
     const fresh = d[listName];
     if (!Array.isArray(fresh) || !Array.isArray(refMap[listName])) continue;
@@ -340,17 +340,17 @@ function _mergeRefMapChapter(refMap, sectionId, d) {
   }
 }
 
-// ─── Slide-Ref-Map (S-Nummern) ─────────────────────────────────────────────
-// GET /api/courses/{courseId}/slides-refmap: slide-eigene Labels (die im
-// Skript NICHT vorkommen) mit fortlaufenden S-Nummern über ALLE Slide-Decks
-// (je Typ fig/eq/code eigener Zähler, kanonische Deck-Reihenfolge aus der DB)
-// + Reveal-Koordinaten (deckId, h, v) fürs Verlinken. Eigenes gecachtes
-// Promise, unabhängig von der Skript-Ref-Map.
+// ─── Slide refmap (S numbers) ─────────────────────────────────────────────
+// GET /api/courses/{courseId}/slides-refmap: slide-specific labels (those not
+// present in the script) with consecutive S numbers across ALL slide decks
+// (own counter per type fig/eq/code, canonical deck order from the DB)
+// + Reveal coordinates (deckId, h, v) for linking. Own cached
+// promise, independent of the script refmap.
 let _slidesRefMapPromise = null;
 function getCourseSlidesRefMap() {
   const cid = _getCourseId();
   if (cid === null) {
-    return Promise.resolve(null); // bewusst ohne Caching → nächster Render versucht es erneut
+    return Promise.resolve(null); // deliberately without caching → next render tries again
   }
   if (!_slidesRefMapPromise) {
     _slidesRefMapPromise = fetch(`/api/courses/${cid}/slides-refmap`, {
@@ -360,7 +360,7 @@ function getCourseSlidesRefMap() {
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
       .then((data) => {
-        // Wie script-refmap: Fehlschläge nicht dauerhaft cachen (s. dort).
+        // Like script-refmap: do not cache failures permanently (see there).
         if (data === null) _slidesRefMapPromise = null;
         return data;
       });
@@ -378,23 +378,23 @@ function _chapterRef(refMap, sectionId) {
   return refMap.chapters[String(sectionId)] || null;
 }
 
-// ─── Quellzeilen-Tracking (Preview→Editor-Scroll-Sync) ────────────────
-// renderMarkdown(sourceLines) pflegt während der Extraktionsstufen
-// lines[i] = Originalzeile (0-basiert) der i-ten Pipeline-Zeile und
-// markiert die Top-Level-Blocks der Preview mit data-src-line (s.
-// _insertSrcLineMarkers/_applySrcLineMarkers am Ende). Verwendung:
-// Skript-Edit-Modus — Preview-Scroll scrollt den Editor auf die
-// zugehörige Quellzeile.
+// ─── Source line tracking (preview→editor scroll sync) ────────────────
+// renderMarkdown(sourceLines) maintains during the extraction stages
+// lines[i] = original line (0-based) of the i-th pipeline line and
+// marks the top-level blocks of the preview with data-src-line (see
+// _insertSrcLineMarkers/_applySrcLineMarkers at the end). Use:
+// script edit mode — preview scroll scrolls the editor to the
+// corresponding source line.
 function _nlPrefix(text) {
-  // prefix[i] = Anzahl \n in text[0..i) → Zeilenindex für jeden Offset
+  // prefix[i] = number of \n in text[0..i) → line index for each offset
   const p = new Array(text.length + 1);
   p[0] = 0;
   for (let i = 0; i < text.length; i++) p[i + 1] = p[i] + (text[i] === '\n' ? 1 : 0);
   return p;
 }
 
-// [start, end) → repl im Zeilen-Tracking: alle Zeilen von repl (und der
-// sie tragenden Zeile) bekommen die Zeilennummer der Regions-Startzeile.
+// [start, end) → repl in line tracking: all lines of repl (and the
+// line carrying them) get the line number of the region's start line.
 function _replLines(lines, prefix, start, end, repl) {
   const sl = prefix[start];
   const el = prefix[end - 1];
@@ -402,8 +402,8 @@ function _replLines(lines, prefix, start, end, repl) {
   lines.splice(sl, el - sl + 1, ...repl.split('\n').map(() => line0));
 }
 
-// lines-Abschnitt für den Text-Slice [a, b) (b = Ende wenn weggelassen);
-// a darf mid-line sein (die Partial-Zeile übernimmt die Nummer ihrer Zeile).
+// lines section for the text slice [a, b) (b = end if omitted);
+// a may be mid-line (the partial line takes the number of its line).
 function _sliceLines(text, lines, a, b) {
   const end = b === undefined ? text.length : b;
   if (end <= a) return [];
@@ -411,17 +411,17 @@ function _sliceLines(text, lines, a, b) {
   return lines.slice(p[a], p[end - 1] + 1);
 }
 
-// Anzahl Zeilen, die ein leading trim() entfernt (reine Whitespace-Zeilen).
+// Number of lines removed by a leading trim() (pure whitespace lines).
 function _leadTrimLines(s) {
   let m = 0;
   while (m < s.length && /\s/.test(s[m])) m++;
   return (s.slice(0, m).match(/\n/g) || []).length;
 }
 
-// Zeilen-Zuweisungen für aus Segmente-Texten zusammengesetzten
-// Wrapper-Text (Boxen/Spalten): eine Zeile bekommt die Zuweisung des
-// Segments, das sie zuerst mit (Nicht-Whitespace-)Inhalt füllt;
-// leere Zeilen → line0.
+// Line assignments for wrapper text (boxes/columns) assembled from
+// segment texts: a line gets the assignment of the segment that
+// first fills it with (non-whitespace) content;
+// empty lines → line0.
 function _segLineAssign(line0, segs) {
   const out = [];
   let cur = null;
@@ -442,9 +442,9 @@ function _segLineAssign(line0, segs) {
   return out;
 }
 
-// .replace + Zeilen-Tracking in einem Rutsch: pro Match wird der
-// Ersatz (Offsets im Vorersatz-Text) gesammelt und nach dem Replace
-// rückwärts angewendet. fn-Signatur wie gewohnt (match, groups, …).
+// .replace + line tracking in one go: per match the
+// replacement (offsets in the pre-replacement text) is collected and applied
+// backwards after the replace. fn signature as usual (match, groups, …).
 function _trackedReplace(text, lines, re, fn) {
   const prefix = _nlPrefix(text);
   const pend = [];
@@ -459,20 +459,20 @@ function _trackedReplace(text, lines, re, fn) {
   return out;
 }
 
-// ─── Hinweis-/Merksatz-/Mathe-Boxen: @startbox:{typ} … @endbox ─────────
-// Bekannte Typen mit Icon & Überschrift. Unbekannte Typen werden als neutrale
-// Box mit dem rohen Typen als Titel gerendert (Inhalt geht nicht verloren).
-// [Caption] auf der @startbox:-Zeile (beliebige Reihenfolge mit {#box:label})
-// ergänzt den Kopf: „Definition N: Caption“ (Math: s. renderCaptionMath).
-// Mathe-Typen (definition, satz, …): Referenzen auf beschriftete Boxen
-// ({#box:label}) zeigen den Typ-Titel („Satz N“), s. Xref-Auflösung unten.
-// NESTBAR (beliebige Tiefe, s. Schritt 1d / _convertBoxBlocks): ein gültiges
-// @startbox:{typ} öffnet, ein @endbox am Zeilenanfang schließt — die
-// zugehörigen Marker paart die Tiefenzählung (BOX_EVENT_RE).
-// Typ-Keywords sind englisch; die deutschen Keywords bleiben dauerhaft
-// Aliase (BOX_TYPE_ALIASES → boxType()). `satz` ist ein EIGENER Typ neben
-// `theorem` (de „Satz“/„Theorem“, en beide „Theorem“, Icon unterscheidet).
-// Titel in der KURSSPRACHE (_c); CSS-Klasse = kanonischer Typ
+// ─── Hint/key-point/math boxes: @startbox:{type} … @endbox ─────────
+// Known types with icon & heading. Unknown types are rendered as a neutral
+// box with the raw type as title (content is not lost).
+// [Caption] on the @startbox: line (any order with {#box:label})
+// extends the header: "Definition N: Caption" (math: see renderCaptionMath).
+// Math types (definition, satz, …): references to labeled boxes
+// ({#box:label}) show the type title ("Theorem N"), see xref resolution below.
+// NESTABLE (any depth, see step 1d / _convertBoxBlocks): a valid
+// @startbox:{type} opens, an @endbox at line start closes — the
+// matching markers are paired by depth counting (BOX_EVENT_RE).
+// Type keywords are English; the German keywords remain permanent
+// aliases (BOX_TYPE_ALIASES → boxType()). `satz` is its OWN type next to
+// `theorem` (de "Satz"/"Theorem", en both "Theorem", icon differs).
+// Titles in the COURSE LANGUAGE (_c); CSS class = canonical type
 // (.aicampus-callbox-hint, …, main.css).
 const BOX_TYPE_ALIASES = {
   merksatz: 'keypoint', hinweis: 'hint', bemerkung: 'remark', warnung: 'warning',
@@ -495,22 +495,22 @@ const CALLOUT_TYPES = {
   proof: { icon: '🧮', title: _c('Proof') },
   question: { icon: '❔', title: _c('Question') },
 };
-// Box-Titel für Querverweise (Typ aus Refmap/Markdown, ggf. deutscher Alias)
+// Box title for cross-references (type from refmap/markdown, possibly German alias)
 const boxTitle = (t) => (t && CALLOUT_TYPES[boxType(t)] ? CALLOUT_TYPES[boxType(t)].title : 'Box');
-// Präfix für Querverweise/Captions (Kurssprache): Abb./Gl./Code/Tab./Abs.
+// Prefix for cross-references/captions (course language): Fig./Eq./Code/Tab./Sec.
 const kindPrefix = (kind) =>
   kind === 'fig' ? _c('Fig.') : kind === 'eq' ? _c('Eq.') : kind === 'code' ? _c('Code')
     : kind === 'tab' ? _c('Tab.') : _c('Sec.');
 
-// Geschlossenes Auge (wie sqEyeIcon in script.html): Lock-Marker für
-// Querverweise auf Labels, die existieren aber in einem Kapitel liegen, das
-// für die aktuelle Rolle noch nicht freigeschaltet ist (script-refmap
-// hiddenLabels) — „Kap. 👁“/„Abb. 👁“, ohne Link, title beim Hovern.
+// Closed eye (like sqEyeIcon in script.html): lock marker for
+// cross-references to labels that exist but lie in a chapter that is
+// not yet unlocked for the current role (script-refmap
+// hiddenLabels) — "Ch. 👁"/"Fig. 👁", without link, title on hover.
 const XREF_LOCKED_EYE = '<svg xmlns="http://www.w3.org/2000/svg" class="aicampus-xref-locked-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-  + ((window.AICAMPUS_ICONS || {}).eyeOff || '') + '</svg>';  // Pfade: partials/icons.html (eye_paths)
+  + ((window.AICAMPUS_ICONS || {}).eyeOff || '') + '</svg>';  // paths: partials/icons.html (eye_paths)
 
-// Lock-Text für hiddenLabels (s. XREF_LOCKED_EYE): Box-Typ-Titel (CALLOUT_
-// TYPES), Kapitel-Label → „Kap.“, sonst der Kind-Präfix-Text.
+// Lock text for hiddenLabels (see XREF_LOCKED_EYE): box type title (CALLOUT_
+// TYPES), chapter label → "Ch.", otherwise the kind prefix text.
 function xrefLockedText(kind, h) {
   if (kind === 'box') {
     return boxTitle(h && h.type);
@@ -521,17 +521,17 @@ function xrefLockedText(kind, h) {
   return kindPrefix(kind);
 }
 
-// Tutor/Prof: Aufgabe für Studierende noch versteckt → geschlossenes Auge
-// als Button (Klick schaltet frei, Handler s. _bindTaskUnhide).
+// Tutor/Prof: task still hidden for students → closed eye
+// as button (click unlocks, handler see _bindTaskUnhide).
 function taskUnhideBtn(taskId) {
   return `<button type="button" class="aicampus-task-unhide" data-task-id="${taskId}"` +
     ` title="${_('Not yet visible to students — click to release')}">${XREF_LOCKED_EYE}</button>`;
 }
 
-// @task:{id}-Karte (Student): Layout analog zur Aufgabenübersicht (Punkte,
-// Medaille, Versuche, Deadline). locked = Aufgabe existiert, ist aber für
-// diese Rolle NICHT freigeschaltet (script-refmap hiddenTasks): geschlossenes
-// Auge + ausgegrauter Titel, kein Link, Hover „Inhalt noch nicht freigegeben“.
+// @task:{id} card (student): layout like the task overview (points,
+// medal, attempts, deadline). locked = task exists but is NOT unlocked
+// for this role (script-refmap hiddenTasks): closed
+// eye + grayed-out title, no link, hover "content not yet released".
 function _taskCardHtml(t, taskCid, locked) {
   const pct = t.maxPoints > 0 ? t.myPoints / t.maxPoints : 0;
   let pointColor = 'text-gray-400';
@@ -566,28 +566,28 @@ function _taskCardHtml(t, taskCid, locked) {
     `</div></div>`;
 }
 
-// Box-Events für das Paaren/Nesten (Schritt 1d): gültiges @startbox:{typ}
-// (Typ direkt nach dem Doppelpunkt) ÖFFNET, @endbox SCHLIESST (nur am
-// Zeilenanfang wirksam — den Check macht _findBoxClose; Parität zum alten
-// 1d-Regex \r?\n@endbox).
+// Box events for pairing/nesting (step 1d): valid @startbox:{type}
+// (type directly after the colon) OPENS, @endbox CLOSES (only effective at
+// line start — the check is done by _findBoxClose; parity with the old
+// 1d regex \r?\n@endbox).
 const BOX_EVENT_RE = /@startbox:([\p{L}0-9_-]+)|@endbox/gu;
 
-// ─── Spalten: @startcolumn … @nextcolumn … @endcolumn ──────────────────
-// Spaltenzeile als CSS Grid (Styling: main.css .aicampus-cols/.aicampus-col).
-// @startcolumn öffnet die Zeile (1. Spalte), jedes @nextcolumn startet die
-// nächste Spalte, @endcolumn (nur am Zeilenanfang) schließt die Zeile.
-// Gewicht = positive Zahl nach ":" (Default 1) → fr-Breitenanteil (z. B.
-// @startcolumn:2 … @nextcolumn:1 = 2:1). NESTBAR (beliebige Tiefe).
-// Die Marker wirken NUR am Zeilenanfang; hinter dem Marker ist nur
-// optionales :gewicht + Leerraum erlaubt (sonst bleibt die Zeile literal).
-// Code-Blöcke sind zu diesem Zeitpunkt bereits extrahiert (1a–1c) →
-// in Code bleiben die Marker literal. Ungepaarte/ungeschlossene Marker
-// bleiben sichtbar (Tippfehler fallen auf).
+// ─── Columns: @startcolumn … @nextcolumn … @endcolumn ──────────────────
+// Column row as CSS grid (styling: main.css .aicampus-cols/.aicampus-col).
+// @startcolumn opens the row (1st column), each @nextcolumn starts the
+// next column, @endcolumn (only at line start) closes the row.
+// Weight = positive number after ":" (default 1) → fr width share (e.g.
+// @startcolumn:2 … @nextcolumn:1 = 2:1). NESTABLE (any depth).
+// The markers work ONLY at line start; after the marker only an
+// optional :weight + whitespace is allowed (otherwise the line stays literal).
+// Code blocks are already extracted at this point (1a–1c) →
+// markers stay literal in code. Unpaired/unclosed markers
+// stay visible (typos stand out).
 const COLUMN_EVENT_RE = /@startcolumn(?::([0-9]+(?:\.[0-9]+)?))?|@nextcolumn(?::([0-9]+(?:\.[0-9]+)?))?|@endcolumn/gu;
 
-// Head nach einem Column-Marker (Index direkt nach dem gematchten Marker +
-// optionalem :gewicht): nur Leerraum erlaubt, Gewicht (falls vorhanden)
-// muss > 0 sein → Gewicht oder null (Marker bleibt literal).
+// Head after a column marker (index right after the matched marker +
+// optional :weight): only whitespace allowed, weight (if present)
+// must be > 0 → weight or null (marker stays literal).
 function _columnHeadWeight(text, markerEnd, weightRaw) {
   const nl = text.indexOf('\n', markerEnd);
   const head = nl === -1 ? '' : text.slice(markerEnd, nl);
@@ -596,14 +596,14 @@ function _columnHeadWeight(text, markerEnd, weightRaw) {
   return Number.isFinite(weight) && weight > 0 ? weight : null;
 }
 
-// Nächste gültige @startcolumn (Zeilenanfang, gültige Head-Zeile) ab pos
-// → { start, end (Index nach der Head-Zeile), weight } oder null.
+// Next valid @startcolumn (line start, valid head line) from pos
+// → { start, end (index after the head line), weight } or null.
 function _nextColumnOpen(text, pos) {
   const re = /@startcolumn(?::([0-9]+(?:\.[0-9]+)?))?/gu;
   re.lastIndex = pos;
   let m;
   while ((m = re.exec(text)) !== null) {
-    if (m.index > 0 && text[m.index - 1] !== '\n') continue; // nur Zeilenanfang
+    if (m.index > 0 && text[m.index - 1] !== '\n') continue; // line start only
     const weight = _columnHeadWeight(text, m.index + m[0].length, m[1]);
     if (weight === null) continue;
     const nl = text.indexOf('\n', m.index + m[0].length);
@@ -612,20 +612,20 @@ function _nextColumnOpen(text, pos) {
   return null;
 }
 
-// Zeile ab from (Index NACH der @startcolumn-Head-Zeile) mit Depth-Zählung
-// scannen (1 = äußere Zeile offen): gültiges @startcolumn (Zeilenanfang)
-// öffnet eine verschachtelte Zeile (Depth+1), @endcolumn (Zeilenanfang)
-// schließt (Depth−1; bei 0 = Ende der äußeren Zeile). @nextcolumn zählt
-// NUR auf Depth 1 (Split der äußeren Zeile) — tiefere @nextcolumn gehören
-// zu verschachtelten Zeilen. → { close, closeEnd, splits } oder null
-// (ungeschlossen).
+// Scan line from `from` (index AFTER the @startcolumn head line) with depth
+// counting (1 = outer row open): valid @startcolumn (line start)
+// opens a nested row (depth+1), @endcolumn (line start)
+// closes (depth−1; at 0 = end of the outer row). @nextcolumn counts
+// ONLY at depth 1 (split of the outer row) — deeper @nextcolumn belong
+// to nested rows. → { close, closeEnd, splits } or null
+// (unclosed).
 function _scanColumnBlock(text, from) {
   COLUMN_EVENT_RE.lastIndex = from;
   let depth = 1;
-  const splits = []; // @nextcolumn auf Depth 1: { start, weight, headEnd }
+  const splits = []; // @nextcolumn at depth 1: { start, weight, headEnd }
   let m;
   while ((m = COLUMN_EVENT_RE.exec(text)) !== null) {
-    if (m.index > 0 && text[m.index - 1] !== '\n') continue; // nur Zeilenanfang
+    if (m.index > 0 && text[m.index - 1] !== '\n') continue; // line start only
     const isNext = m[0].startsWith('@nextcolumn');
     const weight = _columnHeadWeight(text, m.index + m[0].length, isNext ? m[2] : m[1]);
     if (isNext) {
@@ -639,9 +639,9 @@ function _scanColumnBlock(text, from) {
       if (weight !== null) depth += 1;
       continue;
     }
-    // @endcolumn — wie @endbox: ohne Head-Check (Parität); ein
-    // FALSCH geschriebener Marker matcht den Regex nicht und hält die
-    // Zeile geöffnet → bleibt literal sichtbar (Tippfehler fällt auf).
+    // @endcolumn — like @endbox: without head check (parity); a
+    // MISSPELLED marker does not match the regex and keeps the
+    // row open → stays visibly literal (typo stands out).
     depth -= 1;
     if (depth === 0) return { close: m.index, closeEnd: m.index + '@endcolumn'.length, splits };
   }
@@ -653,15 +653,15 @@ function _convertColumnBlocks(text, lines) {
   if (open === null) return [text, lines];
   const scan = _scanColumnBlock(text, open.end);
   if (scan === null) {
-    // ungeschlossene Zeile → bleibt literal, ab nach der Head-Zeile weiter
+    // unclosed row → stays literal, continue after the head line
     const p = _nlPrefix(text);
     const res = _convertColumnBlocks(text.slice(open.end), _sliceLines(text, lines, open.end));
     return [text.slice(0, open.end) + res[0], lines.slice(0, p[open.end]).concat(res[1])];
   }
   const weights = [open.weight];
-  // Zellen-Grenzen paarweise: [offen, @nextcolumn-Start), [@nextcolumn-Ende,
-  // @nextcolumn-Start), … — die @nextcolumn-Zeilen gehören zu KEINER Zelle
-  // (Marker-Text wird verworfen, nur das Gewicht zählt).
+  // Cell boundaries pairwise: [open, @nextcolumn start), [@nextcolumn end,
+  // @nextcolumn start), … — the @nextcolumn lines belong to NO cell
+  // (marker text is discarded, only the weight counts).
   const bounds = [open.end];
   for (const s of scan.splits) { bounds.push(s.start, s.headEnd); weights.push(s.weight); }
   bounds.push(scan.close);
@@ -698,14 +698,14 @@ function _convertColumnBlocks(text, lines) {
   ];
 }
 
-// ─── Highlight-Box: @boxcolor:<farbe> ───────────────────────────────────
-// @startbox:highlight ist die headless Variante der Hinweis-Boxen (kein
-// Icon/Überschrift-Kopf, Styling in slides.css). Als ERSTE Zeile des
-// Boxinhalts darf @boxcolor:<farbe> die Boxfarbe übersteuern
-// (#rgb/#rrggbb, rgb()/rgba(), klassische CSS-Farbnamen). Der Renderer
-// emittiert eine normalisierte rgba()-Zeile als Inline-Style (überlebt
-// DOMPurify, s. Applet-Styling); ungültige Werte → CSS-Default
-// (Primärfarbe mit HIGHLIGHT_BOX_ALPHA).
+// ─── Highlight box: @boxcolor:<color> ───────────────────────────────────
+// @startbox:highlight is the headless variant of the hint boxes (no
+// icon/heading header, styling in slides.css). As the FIRST line of the
+// box content @boxcolor:<color> may override the box color
+// (#rgb/#rrggbb, rgb()/rgba(), classic CSS color names). The renderer
+// emits a normalized rgba() line as inline style (survives
+// DOMPurify, see applet styling); invalid values → CSS default
+// (primary color with HIGHLIGHT_BOX_ALPHA).
 const HIGHLIGHT_BOX_ALPHA = 0.3;
 const BOX_COLOR_NAMES = {
   white: [255, 255, 255], black: [0, 0, 0], red: [220, 38, 38], green: [22, 163, 74],
@@ -716,9 +716,9 @@ const BOX_COLOR_NAMES = {
 };
 
 function _boxColorToRgba(value) {
-  // → normalisierte "rgba(r, g, b, a)"-Zeile oder null (→ CSS-Default).
-  // Nur regulargültige Werte werden akzeptiert → kein Weg, beliebigen
-  // CSS-Text in den Inline-Style zu schmuggeln.
+  // → normalized "rgba(r, g, b, a)" line or null (→ CSS default).
+  // Only valid values are accepted → no way to smuggle arbitrary
+  // CSS text into the inline style.
   value = String(value).trim().replace(/^["']+|["']+$/g, '');
   if (!value) return null;
 
@@ -745,34 +745,34 @@ function _boxColorToRgba(value) {
   return null;
 }
 
-// ─── Applet-/Website-Erkennung ──────────────────────────────────────────
-// Ein „Applet“ ist ein .html-Medium (eigene /media-Applets) ODER eine
-// externe Website (http(s)-URL ohne Bild-Endung) — beide werden als
-// Iframe gerendert. Die Sandbox unterscheidet sich:
-// - eigene Applets: allow-scripts OHNE allow-same-origin — sie laufen
-//   unter eigener (App-)Origin, mit same-origin könnten kompromittierte
-//   Applets via window.parent auf das Parent-DOM zugreifen;
-// - externe Websites: + allow-same-origin — ohne Storage/Subresource-
-//   Zugriffe läuft kaum eine reale Site; sie haben eine fremde Origin
-//   und erreichen das Parent-DOM daher nicht.
+// ─── Applet/website detection ──────────────────────────────────────────
+// An "applet" is an .html medium (own /media applets) OR an
+// external website (http(s) URL without image extension) — both are rendered
+// as iframe. The sandbox differs:
+// - own applets: allow-scripts WITHOUT allow-same-origin — they run
+//   under their own (app) origin; with same-origin compromised
+//   applets could access the parent DOM via window.parent;
+// - external websites: + allow-same-origin — without storage/subresource
+//   access hardly any real site works; they have a foreign origin
+//   and thus cannot reach the parent DOM.
 const APPLET_IMAGE_EXT = /\.(?:png|jpe?g|gif|webp|svg|bmp|avif|ico)(?:[?#].*)?$/i;
 function isAppletSrc(src) {
-  // ?v=-Suffix (Live-Update-Cache-Buster, s. _mediaBustPass) durchlässig
+  // pass through ?v= suffix (live-update cache buster, see _mediaBustPass)
   const path = src.split(/[?#]/)[0];
   return /\.html?$/i.test(path) ||
     (/^https?:\/\//i.test(src) && !APPLET_IMAGE_EXT.test(path));
 }
-// Internes mp4-Video (eigene /media-URL) → natives <video>-Element mit
-// Controls (Play/Seek). Externe http(s)-Videos laufen über die Applet-Logik
-// (Iframe, s. isAppletSrc — mp4 ist keine Bild-Endung).
+// Internal mp4 video (own /media URL) → native <video> element with
+// controls (play/seek). External http(s) videos use the applet logic
+// (iframe, see isAppletSrc — mp4 is not an image extension).
 function isVideoSrc(src) {
   const path = src.split(/[?#]/)[0];
   return !/^https?:\/\//i.test(src) && /\.(mp4|webm)$/i.test(path);
 }
-// <video>-Playback-Attribute aus den Attribut-Tokens (s. 1e). Defaults:
-// controls=true, autoplay/loop/muted=false; explizites {controls=false}
-// ohne explizites {autoplay=…} ⇒ autoplay=true (sonst lässt sich das Video
-// nicht starten).
+// <video> playback attributes from the attribute tokens (see 1e). Defaults:
+// controls=true, autoplay/loop/muted=false; explicit {controls=false}
+// without explicit {autoplay=…} ⇒ autoplay=true (otherwise the video
+// cannot be started).
 function videoAttrs(f) {
   let s = f.controls !== false ? ' controls' : '';
   if (f.autoplay !== null ? f.autoplay : f.controls === false) s += ' autoplay';
@@ -780,32 +780,32 @@ function videoAttrs(f) {
   if (f.muted === true) s += ' muted';
   return s;
 }
-// Live-Update-Cache-Bust: Applet-Medien, die in dieser Seite per Live-Event
-// (origin_media) geändert wurden, haben in window.aicampusMediaBusts einen
-// Zeitstempel. Beim Render wird der Dateiname durch <name>?v=<ts> ersetzt.
-// Notwendig, weil der Browser-Memory-Cache für Bilder pro URL keyt und die
-// bereits geladene Datei bei in-place Re-Render ohne Request wiederverwendet
-// (auch no-cache/no-store-Header ändern das nicht) → stummer Stale-Content.
-// Die rohe Markdown-Quelle bleibt unberührt (nur das gerenderte HTML wird
-// gebusted) → keine ?v=-Lecks in gespeicherten Inhalten.
+// Live-update cache bust: applet media changed in this page via live event
+// (origin_media) have a timestamp in window.aicampusMediaBusts. On render
+// the file name is replaced by <name>?v=<ts>.
+// Necessary because the browser memory cache for images keys per URL and reuses
+// the already loaded file on in-place re-render without a request
+// (even no-cache/no-store headers do not change that) → silent stale content.
+// The raw markdown source remains untouched (only the rendered HTML is
+// busted) → no ?v= leaks in saved content.
 function _mediaBustPass(html) {
   const busts = window.aicampusMediaBusts || {};
   for (const [fname, ts] of Object.entries(busts)) {
     if (!html.includes(fname)) continue;
-    html = html.split(fname + "?v=").join(fname); // Alt-Bust → idempotent
+    html = html.split(fname + "?v=").join(fname); // old bust → idempotent
     html = html.split(fname).join(fname + "?v=" + ts);
   }
   return html;
 }
-// Kamera/Mikrofon für Applets (Host-Seite). Chrome blockiert getUserMedia im
-// sandboxed Applet-Iframe ("Invalid security origin") → das injizierte
-// static/js/applet-media-frame.js ersetzt getUserMedia und fragt hier an.
-// Freigabe nur für interne Applets mit <meta name="aicampus-permissions"
-// content="camera microphone">; die Seite öffnet das Gerät selbst und
-// schickt Video-Frames (ImageBitmap, mit Ack) bzw. Audio-Samples ins Iframe.
+// Camera/microphone for applets (host page). Chrome blocks getUserMedia in the
+// sandboxed applet iframe ("Invalid security origin") → the injected
+// static/js/applet-media-frame.js replaces getUserMedia and asks here.
+// Granted only for internal applets with <meta name="aicampus-permissions"
+// content="camera microphone">; the page opens the device itself and
+// sends video frames (ImageBitmap, with ack) or audio samples into the iframe.
 function appletDeclaredPermissions(html) {
-  // alle passenden Tags auswerten (das injizierte Plattform-Skript könnte den
-  // Tag-Namen z. B. in Kommentaren erwähnen)
+  // evaluate all matching tags (the injected platform script might mention the
+  // tag name, e.g. in comments)
   const words = [];
   for (const tag of String(html || '').match(/<meta\b[^>]*\baicampus-permissions\b[^>]*>/gi) || []) {
     const m = tag.match(/content\s*=\s*["']([^"']*)["']/i);
@@ -815,7 +815,7 @@ function appletDeclaredPermissions(html) {
 }
 
 async function _appletMediaPerms(f) {
-  if (f.hasAttribute('srcdoc')) return appletDeclaredPermissions(f.srcdoc);   // Studio-Vorschau
+  if (f.hasAttribute('srcdoc')) return appletDeclaredPermissions(f.srcdoc);   // Studio preview
   const url = new URL(f.src, location.href);
   if (url.origin !== location.origin || !/^\/(?:gallery\/)?media\//.test(url.pathname)) return [];
   const res = await fetch(url.pathname, { credentials: 'same-origin', cache: 'no-store' });
@@ -844,7 +844,7 @@ window.addEventListener('message', async (event) => {
   const f = [...document.querySelectorAll('iframe')].find((x) => x.contentWindow === event.source);
   if (!f) return;
   const win = event.source;
-  const post = (m, transfer) => { try { win.postMessage(m, '*', transfer || []); } catch (e) { /* weg */ } };
+  const post = (m, transfer) => { try { win.postMessage(m, '*', transfer || []); } catch (e) { /* gone */ } };
   const id = d.id;
   const media = f.__media || (f.__media = {});
   if (d.source === 'aicampus-media-ack') { if (media[id]) media[id].pending--; return; }
@@ -902,7 +902,7 @@ window.addEventListener('message', async (event) => {
       post({ source: 'aicampus-media-audio', id, data }, [data.buffer]);
     };
     src.connect(node);
-    node.connect(ac.destination); // Ausgang bleibt still (nur damit der Node läuft)
+    node.connect(ac.destination); // output stays silent (only so that the node runs)
     ac.resume().catch(() => {});
     ready.rate = ac.sampleRate;
   }
@@ -911,42 +911,42 @@ window.addEventListener('message', async (event) => {
 
 function appletSandboxAttr(src) {
   if (!/^https?:\/\//i.test(src)) return "allow-scripts";
-  // YouTube-Player: der „Zu YouTube“-Link braucht allow-popups. Vollbild ist
-  // per Embed-Param fs=0 deaktiviert (Button versteckt), weil fullscreen aus
-  // dem cross-origin-Frame trotz Permissions-Policy-Delegation in Chrome
-  // blockiert wird → kein allow-fullscreen mehr nötig.
+  // YouTube player: the "To YouTube" link needs allow-popups. Fullscreen is
+  // disabled via embed param fs=0 (button hidden), because fullscreen from
+  // the cross-origin frame is blocked in Chrome despite permissions-policy delegation
+  // → allow-fullscreen no longer needed.
   if (/youtube(?:-nocookie)?\.com/i.test(src)) {
     return "allow-scripts allow-same-origin allow-popups";
   }
   return "allow-scripts allow-same-origin";
 }
 
-// YouTube-URL (watch?v=…, youtu.be/…, shorts/…, embed/…; youtube.com und
-// youtube-nocookie.com) → Embed-URL des Players. Damit werden YouTube-
-// Links wie jedes andere Medium eingebunden (Iframe-Player statt der
-// ganzen Watch-Seite). Nicht-YouTube-URLs → null.
+// YouTube URL (watch?v=…, youtu.be/…, shorts/…, embed/…; youtube.com and
+// youtube-nocookie.com) → embed URL of the player. This way YouTube
+// links are embedded like any other medium (iframe player instead of the
+// whole watch page). Non-YouTube URLs → null.
 function youtubeEmbedSrc(src) {
   let m;
   if ((m = /^https?:\/\/(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/)([A-Za-z0-9_-]+)(?:[?&#]|$)/i.exec(src)) ||
       (m = /^https?:\/\/(?:www\.)?youtu\.be\/([A-Za-z0-9_-]+)(?:[?&#]|$)/i.exec(src))) {
-    // fs=0: Vollbild-Button im Player verstecken — fullscreen aus dem
-    // cross-origin-Frame ist ohnehin nicht nutzbar (s. appletSandboxAttr).
+    // fs=0: hide the fullscreen button in the player — fullscreen from the
+    // cross-origin frame is unusable anyway (see appletSandboxAttr).
     return `https://www.youtube.com/embed/${m[1]}?fs=0`;
   }
   return null;
 }
 
-// ─── Applet-Auto-Sizing ───────────────────────────────────────────────
-// Eigene Applets (.html-Medien) melden ihre Inhaltshöhe per postMessage — das
-// Boilerplate wird serverseitig in jeden Applet-Versand injiziert (siehe
-// serve_media in main.py). Das Iframe passt sich an (150–600 px);
-// darüber hinaus scrollt das Applet im Iframe intern.
-// Wunschhöhe (wishH): Applets mit <meta name="aicampus-height" content="450">
-// füllen das Iframe flexibel — die Höhe wird dann NICHT gemessen, sondern
-// = min(Wunsch, {.height}/Default-Max) gesetzt (kein Feedback-Loop). Alte
-// vh-/innerHeight-Applets erkennt das injizierte Script am Mitwachsen und
-// meldet die aktuelle Höhe als (eingefrorene) Wunschhöhe.
-// Externe Websites senden keine solche Nachricht → Default-Höhe bleibt.
+// ─── Applet auto-sizing ───────────────────────────────────────────────
+// Own applets (.html media) report their content height via postMessage — the
+// boilerplate is injected server-side into every applet delivery (see
+// serve_media in main.py). The iframe adapts (150–600 px);
+// beyond that the applet scrolls internally within the iframe.
+// Desired height (wishH): applets with <meta name="aicampus-height" content="450">
+// fill the iframe flexibly — the height is then NOT measured but
+// set to min(wish, {.height}/default max) (no feedback loop). Old
+// vh/innerHeight applets are detected by the injected script by growing along
+// and it reports the current height as a (frozen) desired height.
+// External websites send no such message → default height stays.
 const APPLET_MIN_H = 150;
 const APPLET_MAX_H = 600;
 window.addEventListener('message', (event) => {
@@ -954,21 +954,21 @@ window.addEventListener('message', (event) => {
   if (!d || d.source !== 'aicampus-applet' || typeof d.height !== 'number' || !isFinite(d.height)) return;
   document.querySelectorAll('iframe.aicampus-applet').forEach((f) => {
     if (f.contentWindow === event.source) {
-      if (f.__appletExpanded) return; // maximiert: Höhe gilt erst danach wieder
-      // Webfont-Phase einfrieren: Das Applet meldet HÖHEN erst, wenn seine
-      // eigenen Webfonts geladen UND die Höhe 500 ms stabil sind
-      // (serverseitig injiziertes Script) — frühere Fallback-/Reflow-Höhen
-      // kommen gar nicht an. Hier nur noch 1 s Bestätigung: dieselbe Höhe
-      // 4× in Folge (250-ms-Heartbeat); jeder neue Wert setzt zurück,
-      // so wandert eine späte Konvergenz unsichtbar durch. Cap: 6 s nach
-      // der ersten Message (höhe-animierende Applets frieren nicht ein);
-      // danach sind Änderungen sofort durch (Interaktivität). Auf der
-      // SICHTBAREN Folie blockiert das die Refits, bis SETTLEd — jede
-      // Höhenänderung wäre sonst eine sichtbare Body-Skala-Stufe.
-      // Hintergrundfolien und Skript sind unbeeinflusst (da läuft das
-      // Auto-Scale ohnehin unsichtbar).
+      if (f.__appletExpanded) return; // maximized: height applies again only afterwards
+      // Freeze the webfont phase: the applet only reports HEIGHTS once its
+      // own webfonts are loaded AND the height has been stable for 500 ms
+      // (server-side injected script) — earlier fallback/reflow heights
+      // never arrive. Here only 1 s of confirmation remains: the same height
+      // 4× in a row (250 ms heartbeat); every new value resets,
+      // so a late convergence passes through invisibly. Cap: 6 s after
+      // the first message (height-animating applets do not freeze);
+      // afterwards changes go through immediately (interactivity). On the
+      // VISIBLE slide this blocks the refits until SETTLED — every
+      // height change would otherwise be a visible body-scale step.
+      // Background slides and script are unaffected (auto-scale runs
+      // invisibly there anyway).
       const wish = typeof d.wishH === 'number' && d.wishH > 0 ? d.wishH : 0;
-      if (wish) f.__appletSettled = true; // statisch → keine Webfont-Phase nötig
+      if (wish) f.__appletSettled = true; // static → no webfont phase needed
       if (d.fontsReady && !f.__appletSettled) {
         const st = f.__appletStab || (f.__appletStab = { lastH: null, count: 0, t0: Date.now() });
         if (d.height === st.lastH) st.count++; else { st.lastH = d.height; st.count = 1; }
@@ -977,40 +977,40 @@ window.addEventListener('message', (event) => {
       if (!f.__appletSettled && f.closest("section.present")) return;
       const prevAppletH = f.style.height;
       const inSlides = !!(f.closest(".reveal") || f.closest(".slides-canvas"));
-      // In Slides ist die Höhe nach dem ersten Setzen (ab SETTLED, d. h.
-      // nach der Webfont-Phase) GESPERRT: Interaktiver Inhalt im Applet
-      // (z. B. ein Parameterschalter) ändert die Inhaltshöhe, aber das
-      // Iframe darf sich nicht neu skalieren — jede Höhenänderung würde
-      // eine erneute Auto-Skalierung (Refit) der ganzen Folie triggern.
-      // Das Applet scrollt stattdessen intern (s. injiziertes Script).
-      // Neues Iframe (Remount, andere URL) → neue Instanz → neue Höhe.
+      // In slides the height is LOCKED after the first setting (from SETTLED, i.e.
+      // after the webfont phase): interactive content in the applet
+      // (e.g. a parameter switch) changes the content height, but the
+      // iframe must not rescale — every height change would trigger
+      // a renewed auto-scale (refit) of the whole slide.
+      // The applet scrolls internally instead (see injected script).
+      // New iframe (remount, different URL) → new instance → new height.
       if (inSlides && f.__appletHLocked) return;
-      // Gezoomte Applets ({.zoom=X}): Clamp zoom-korrigiert, damit die
-      // VISIBLE Höhe (gemeldete Höhe × zoom) im selben Bereich bleibt.
+      // Zoomed applets ({.zoom=X}): clamp zoom-corrected so that the
+      // VISIBLE height (reported height × zoom) stays in the same range.
       const zoom = parseFloat(f.getAttribute('data-zoom')) || 1;
-      // Explizite Max-Höhe ({.height=X} → data-max-h, sichtbare px):
-      // darüber hinaus scrollt das Applet im Iframe intern. Sie ersetzt
-      // dann auch den generellen Max-Clamp (der Autor will höher).
+      // Explicit max height ({.height=X} → data-max-h, visible px):
+      // beyond that the applet scrolls internally within the iframe. It then also
+      // replaces the general max clamp (the author wants it taller).
       const maxH = parseFloat(f.getAttribute('data-max-h')) || 0;
-      // Das Applet meldet seine natürliche INHALTShöhe (viewport-unabhängig,
-      // s. injiziertes Script in main.py). In Slides ist das die stabile
-      // Zielgröße (Box-Echo würde einen Feedback-Loop machen). Außerhalb
-      // (Media-Vorschau, Skript, Tasks) hat die Box ihren Kontext-Default
-      // (420 px) und height:100%-Applets füllen ihn ohnehin — dort NIEMALS
-      // auf die (kleinere) Inhaltshöhe zusammenstauchen, nur WACHSEN, wenn
-      // der Inhalt höher ist. (Gezoomte Script-Applets: alte Regel.)
-      // Flexibles Applet in Slides OHNE {.height}: keine px-Höhe, sondern
-      // die verbleibende Body-/Spaltenhöhe füllen — die Figure trägt die
-      // Klasse .aicampus-applet-fill und slides.css streckt sie per
-      // flex:1 (:has()-gegatest). Kein Refit: die Fill-Änderung berührt
-      // nicht die (neutralisierte) Fit-Messung.
-      // Flex-Basis = gemeldete Inhaltshöhe (mit der Body-Skala): der Auto-Fit
-      // reserviert dem Applet so mind. seine natürliche Höhe (statt nur der
-      // 150-px-Mindesthöhe), freier Platz kommt per flex-grow obendrauf.
-      // Basis geändert → Refit (der Fit misst die Basis mit).
+      // The applet reports its natural CONTENT height (viewport-independent,
+      // see injected script in main.py). In slides this is the stable
+      // target size (box echo would cause a feedback loop). Outside
+      // (media preview, script, tasks) the box has its context default
+      // (420 px) and height:100% applets fill it anyway — there NEVER
+      // squash down to the (smaller) content height, only GROW if
+      // the content is taller. (Zoomed script applets: old rule.)
+      // Flexible applet in slides WITHOUT {.height}: no px height, but
+      // fill the remaining body/column height — the figure carries the
+      // class .aicampus-applet-fill and slides.css stretches it via
+      // flex:1 (:has()-gated). No refit: the fill change does not touch
+      // the (neutralized) fit measurement.
+      // Flex basis = reported content height (with the body scale): the auto-fit
+      // thus reserves at least its natural height for the applet (instead of only the
+      // 150 px minimum height), free space is added on top via flex-grow.
+      // Basis changed → refit (the fit measures the basis too).
       const fig = f.closest("figure");
       if (inSlides && (d.fillsBox || wish) && !maxH && fig) {
-        f.__appletHApplied = true; // Print: doPrint wartet darauf
+        f.__appletHApplied = true; // print: doPrint waits for this
         fig.classList.add("aicampus-applet-fill");
         f.style.height = "";
         const zwrap = f.parentElement && f.parentElement.classList.contains("aicampus-applet-zoom")
@@ -1026,55 +1026,55 @@ window.addEventListener('message', (event) => {
       }
       let srcH = wish || d.height;
       if (!wish && !inSlides && !f.getAttribute('data-zoom')) srcH = Math.max(d.height, f.clientHeight || 0);
-      // Flexibles (height:100%) Applet IN SLIDES mit explizitem {.height}:
-      // die Box bis zur vorgegebenen (Max-)HÖHE FÜLLEN — {.height} bleibt
-      // eine Max-Höhe (content-getriebene Applets darüber scrollen intern),
-      // aber flexible Applets sollen die bereitgestellte Höhe voll
-      // ausschöpfen statt auf ihrem Inhalts-Minimum zu stehen. "Flexibel"
-      // meldet das Applet selbst (fillsBox: scrollHeight > contentH, s.
-      // injiziertes Script in main.py) — eine Box-Breiten-Vergleichs-
-      // Heuristik würde content-getriebene Applets nach dem ersten Refit
-      // fälschlich füttern.
+      // Flexible (height:100%) applet IN SLIDES with explicit {.height}:
+      // FILL the box up to the given (max) HEIGHT — {.height} stays
+      // a max height (content-driven applets scroll internally beyond it),
+      // but flexible applets should fully use the provided height
+      // instead of sitting at their content minimum. "Flexible"
+      // is reported by the applet itself (fillsBox: scrollHeight > contentH, see
+      // injected script in main.py) — a box-width comparison
+      // heuristic would, after the first refit,
+      // wrongly feed content-driven applets.
       if (!wish && inSlides && maxH > 0 && d.fillsBox) srcH = maxH;
       let h = Math.round(
         Math.min(Math.max(srcH + (inSlides && !wish ? 8 : 0), APPLET_MIN_H / zoom), (maxH > 0 ? maxH : APPLET_MAX_H) / zoom)
       );
-      // In Slides mit dem Auto-Fit mit skalieren (--slides-body-scale,
-      // inline pro Folie am <section> gesetzt, s. fitPxExpr): absolute px
-      // würden bei jeder Body-Skala über die Folie ragen und der Fit könnte
-      // sie nicht mehr einkalibrieren. Außerhalb Skript-Fallback 1 → px
-      // unverändert (hier bleibt es ohnehin bei festen px).
+      // In slides scale along with the auto-fit (--slides-body-scale,
+      // set inline per slide on the <section>, see fitPxExpr): absolute px
+      // would stick out of the slide at every body scale and the fit could
+      // no longer calibrate them. Outside, script fallback 1 → px
+      // unchanged (stays fixed px here anyway).
       f.style.height = inSlides
         ? `calc(${h}px * var(--slides-body-scale, 1))`
         : `${h}px`;
-      f.__appletHApplied = true; // Print: doPrint wartet darauf
-      // Gezoomte Applets stehen in einem .aicampus-applet-zoom-Wrapper, dessen
-      // Höhe der sichtbaren (geskalten) Höhe folgen muss (transform ändert
-      // nicht die Iframe-Layout-Box). Ebenfalls variablebasiert: würde hier
-      // eine absolute px-Höhe gesetzt, bliebe der Wrapper bei jeder
-      // Body-Skalen-Änderung (Refit) auf der alten Größe.
+      f.__appletHApplied = true; // print: doPrint waits for this
+      // Zoomed applets sit in an .aicampus-applet-zoom wrapper whose
+      // height must follow the visible (scaled) height (transform does
+      // not change the iframe layout box). Also variable-based: if an
+      // absolute px height were set here, the wrapper would stay at the old size
+      // on every body-scale change (refit).
       const wrap = f.parentElement && f.parentElement.classList.contains('aicampus-applet-zoom')
         ? f.parentElement
         : null;
       if (wrap) wrap.style.height = `calc(${Math.round(h * zoom)}px * var(--slides-body-scale, 1))`;
       if (inSlides && f.__appletSettled) f.__appletHLocked = true;
-      // Auto-Fit (slides.js, nur auf Folien-Seiten): die Applet-Höhe ändert
-      // die Folien-Inhaltshöhe → die Folie neu fiten. Nur wenn sich die
-      // Iframe-Höhe tatsächlich geändert hat — eine identische Message
-      // würde sonst Refit → (minimale) Relayout → Message → … → Flackern.
+      // Auto-fit (slides.js, only on slide pages): the applet height changes
+      // the slide content height → fit the slide again. Only if the
+      // iframe height actually changed — an identical message
+      // would otherwise cause refit → (minimal) relayout → message → … → flicker.
       if (prevAppletH !== f.style.height && window.aicampusRefitSlideOf) window.aicampusRefitSlideOf(f);
     }
   });
 });
 
-// ─── Applet maximieren ────────────────────────────────────────────────
-// Applets bitten per AICampus.setExpanded(true|false) (injizierte API, s.
-// main.py) darum, das ganze Browserfenster zu füllen. Das Iframe wird dazu
-// NICHT umgehängt (das würde es neu laden), sondern per Popover in den
-// Top-Layer gehoben: dort gelten weder Reveal-Transforms noch Clipping der
-// Vorfahren. Ein Platzhalter hält seinen Platz im Layout frei, damit nichts
-// verrutscht. Inline-Styles (Zoom-Transform, Höhen) werden gesichert und
-// danach wiederhergestellt.
+// ─── Maximize applet ────────────────────────────────────────────────
+// Applets ask via AICampus.setExpanded(true|false) (injected API, see
+// main.py) to fill the whole browser window. For this the iframe is
+// NOT re-parented (that would reload it), but lifted into the top layer
+// via popover: there neither Reveal transforms nor clipping of the
+// ancestors apply. A placeholder keeps its place free in the layout so that nothing
+// shifts. Inline styles (zoom transform, heights) are saved and
+// restored afterwards.
 const APPLET_EXPANDED_STYLE = [
   'position:fixed', 'inset:0', 'width:100vw', 'height:100dvh', 'max-width:none',
   'max-height:none', 'min-width:0', 'min-height:0', 'margin:0', 'padding:0',
@@ -1095,7 +1095,7 @@ function setAppletExpanded(f, on) {
       f.setAttribute('popover', 'manual');
       f.showPopover();
     } else {
-      try { f.hidePopover(); } catch (e) { /* schon geschlossen */ }
+      try { f.hidePopover(); } catch (e) { /* already closed */ }
       f.removeAttribute('popover');
       if (f.__appletSavedStyle != null) f.setAttribute('style', f.__appletSavedStyle);
       else f.removeAttribute('style');
@@ -1104,7 +1104,7 @@ function setAppletExpanded(f, on) {
     }
     f.__appletExpanded = on;
   }
-  try { f.contentWindow.postMessage({ source: 'aicampus-expanded', expanded: on }, '*'); } catch (e) { /* weg */ }
+  try { f.contentWindow.postMessage({ source: 'aicampus-expanded', expanded: on }, '*'); } catch (e) { /* gone */ }
 }
 
 window.addEventListener('message', (event) => {
@@ -1115,8 +1115,8 @@ window.addEventListener('message', (event) => {
   });
 });
 
-// Esc mit Fokus AUSSERHALB des Applets (im Applet fängt es die API ab).
-// Capture-Phase: vor Reveal (Esc = Übersicht).
+// Esc with focus OUTSIDE the applet (inside the applet the API catches it).
+// Capture phase: before Reveal (Esc = overview).
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   const f = [...document.querySelectorAll('iframe.aicampus-applet')].find((x) => x.__appletExpanded);
@@ -1126,36 +1126,36 @@ window.addEventListener('keydown', (e) => {
   setAppletExpanded(f, false);
 }, true);
 
-// Explizite Medien-/Code-Höhen ({.height=X}, px): im Slide-Kontext mit dem
-// Auto-Fit mit skalieren (--slides-body-scale, wird von slides.js inline
-// pro Folie am <section> gesetzt) — sonst würde eine fixe px-Höhe bei jeder
-// Body-Skala über die Folie ragen. Im Skript (und überall ohne die Variable)
-// greift der Fallback 1 → px-Wert unverändert.
+// Explicit media/code heights ({.height=X}, px): in slide context scale along with the
+// auto-fit (--slides-body-scale, set inline by slides.js
+// per slide on the <section>) — otherwise a fixed px height would stick out of the slide at every
+// body scale. In the script (and everywhere without the variable)
+// the fallback 1 applies → px value unchanged.
 function fitPxExpr(px) {
   return `calc(${px}px * var(--slides-body-scale, 1))`;
 }
 
-// ─── Fenced-Code-Block-Head ──────────────────────────────────────────
-// Öffnende Zeile eines ```-Blocks: optionale Sprache (bares Wort an
-// erster Position) + optionale Tokens in beliebiger Reihenfolge —
-// durch Leerraum getrennt ODER nahtlos direkt aneinander:
-//   {#lines:1,3-5}   Zeilennummern + Highlight-Schritte (Slides)
-//   {#aaid:label}    Auto-Animate-ID (Slides)
-//   {#code:label}    Code-Label (nummeriert "Code N", Codes-Tabelle im
-//                    Inhaltsverzeichnis, Verweis ins Skript)
-//   [caption]        Code-Caption (NUR in Kombination mit {#code:label};
-//                    ohne Label bleibt die Zeile Code-Text, damit z. B.
-//                    ```python [1,2,3] weiter ein Code-Array ist)
-//   {.zoom=X}        Schriftgröße ×X (fest: zu breiter Code scrollt in x)
-//   {.zoom=auto}     Default: ×1, zu breiter Code wird automatisch
-//                    verkleinert, bis er in die Breite passt
-//   {.height=Y}      Max-Höhe Y px (Suffix ∅ oder "px", wie Applets)
-//   {.height=auto}   volle Höhe (Default; Slides: der Auto-Fit
-//                    verkleinert die Folie)
-// (Zoom/Height: führender Punkt optional, wie bei Applets; wirken in
-// Slides UND Skript — Inline-Styles am <pre>, kein Kontext-CSS nötig.)
-// Unbekanntes Token oder Duplikat → null (Fallback: 1. Zeile = Code-Text,
-// Tippfehler fallen sichtbar auf — wie beim Applet-Attribut-Parser).
+// ─── Fenced code block head ──────────────────────────────────────────
+// Opening line of a ```-block: optional language (bare word at
+// first position) + optional tokens in any order —
+// separated by whitespace OR directly adjacent:
+//   {#lines:1,3-5}   line numbers + highlight steps (slides)
+//   {#aaid:label}    auto-animate ID (slides)
+//   {#code:label}    code label (numbered "Code N", codes table in the
+//                    table of contents, reference into the script)
+//   [caption]        code caption (ONLY in combination with {#code:label};
+//                    without label the line stays code text, so that e.g.
+//                    ```python [1,2,3] remains a code array)
+//   {.zoom=X}        font size ×X (fixed: code that is too wide scrolls in x)
+//   {.zoom=auto}     default: ×1, code that is too wide is automatically
+//                    shrunk until it fits the width
+//   {.height=Y}      max height Y px (suffix ∅ or "px", like applets)
+//   {.height=auto}   full height (default; slides: the auto-fit
+//                    shrinks the slide)
+// (Zoom/height: leading dot optional, like applets; effective in
+// slides AND script — inline styles on the <pre>, no context CSS needed.)
+// Unknown token or duplicate → null (fallback: 1st line = code text,
+// typos stand out visibly — like the applet attribute parser).
 function parseFenceHead(head) {
   const out = { language: '', lines: null, aaid: null, zoom: null, height: null, codeLabel: null, caption: null };
   let matchedAny = false;
@@ -1164,9 +1164,9 @@ function parseFenceHead(head) {
   const isWS = (ch) => ch === ' ' || ch === '\t';
   while (i < n) {
     if (isWS(head[i])) { i += 1; continue; }
-    // Token = {…} (bis zum nächsten }), […] (bis zum nächsten ]) oder
-    // bares Wort (bis zum nächsten Leerraum/{/[) → nahtlose Tokens sind
-    // damit automatisch möglich.
+    // Token = {…} (up to the next }), […] (up to the next ]) or
+    // bare word (up to the next whitespace/{/[) → seamless tokens are
+    // thus automatically possible.
     let tok, isBare = false;
     if (head[i] === '{') {
       const end = head.indexOf('}', i);
@@ -1187,7 +1187,7 @@ function parseFenceHead(head) {
     }
     let m;
     if (isBare) {
-      // Sprache: bares Wort nur an erster Position (vor jedem Token)
+      // Language: bare word only at first position (before any token)
       if (matchedAny) return null;
       if (!/^[a-zA-Z][a-zA-Z0-9+-]*$/.test(tok)) return null;
       out.language = tok;
@@ -1195,50 +1195,50 @@ function parseFenceHead(head) {
       continue;
     }
     if ((m = tok.match(/^\{#lines:([\d,| -]+)\}$/u))) {
-      if (out.lines !== null) return null; // Duplikat
+      if (out.lines !== null) return null; // duplicate
       out.lines = m[1];
       matchedAny = true;
     } else if ((m = tok.match(/^\{#aaid:([\p{L}0-9_-]+)\}$/u))) {
-      if (out.aaid !== null) return null; // Duplikat
+      if (out.aaid !== null) return null; // duplicate
       out.aaid = m[1];
       matchedAny = true;
     } else if ((m = tok.match(/^\{#code:([\p{L}0-9_-]+)\}$/u))) {
-      if (out.codeLabel !== null) return null; // Duplikat
+      if (out.codeLabel !== null) return null; // duplicate
       out.codeLabel = m[1];
       matchedAny = true;
     } else if (tok[0] === '[') {
-      // Caption nur nach {#code:label} (und nur einmal); leer → ungültig.
+      // Caption only after {#code:label} (and only once); empty → invalid.
       if (out.codeLabel === null) return null;
-      if (out.caption !== null) return null; // Duplikat
+      if (out.caption !== null) return null; // duplicate
       const cap = tok.slice(1, -1).trim();
       if (!cap) return null;
       out.caption = cap;
       matchedAny = true;
     } else if ((m = tok.match(/^\{\.?zoom=([\d.]+|auto)\}$/))) {
-      if (out.zoom !== null) return null; // Duplikat
+      if (out.zoom !== null) return null; // duplicate
       out.zoom = m[1] === 'auto' ? 'auto' : parseFloat(m[1]);
       matchedAny = true;
     } else if ((m = tok.match(/^\{\.?height=auto\}$/))) {
-      if (out.height !== null) return null; // Duplikat
+      if (out.height !== null) return null; // duplicate
       out.height = 'auto';
       matchedAny = true;
     } else if ((m = tok.match(/^\{\.?height=([\d.]+)([a-z]*)\}$/))) {
-      if (m[2] !== '' && m[2] !== 'px') return null; // Suffix: ∅ oder "px"
-      if (out.height !== null) return null; // Duplikat
+      if (m[2] !== '' && m[2] !== 'px') return null; // suffix: ∅ or "px"
+      if (out.height !== null) return null; // duplicate
       out.height = parseFloat(m[1]); // px
       matchedAny = true;
     } else {
-      return null; // unbekanntes Token → Fallback
+      return null; // unknown token → fallback
     }
   }
   return matchedAny ? out : null;
 }
 
-// Bibliographie-Eintrag: "[N] Autoren (Jahr). <em>Titel</em>. Venue, Detail. DOI Link" —
-// gemeinsame Basis für das Quellenverzeichnis am Dokument-Ende (6b) und die
-// @bibentry:-Einträge der auto-Quellen-Folie (Slide-Decks). Die Nummer [N] ist
-// bewusst KEIN Link: der Quellen-Tab in der Kurs-Navigation ist für Studenten
-// nicht erreichbar; DOI/URL bleiben klickbar.
+// Bibliography entry: "[N] Authors (Year). <em>Title</em>. Venue, detail. DOI link" —
+// shared basis for the bibliography at the document end (6b) and the
+// @bibentry: entries of the auto sources slide (slide decks). The number [N] is
+// deliberately NOT a link: the sources tab in the course navigation is not
+// reachable for students; DOI/URL stay clickable.
 function _bibEntryHtml(r) {
   let entry = '';
   const authors = (r.authors || []).join(' & ');
@@ -1248,7 +1248,7 @@ function _bibEntryHtml(r) {
   if (r.title) entry += ' <em>' + escapeHtml(r.title) + '</em>.';
   const tail = [r.venue, r.detail].filter(Boolean).join(', ');
   if (tail) entry += ' ' + escapeHtml(tail) + '.';
-  // DOI und/oder Link immer klickbar anzeigen, wenn vorhanden
+  // always show DOI and/or link as clickable, if present
   const links = [];
   if (r.doi) links.push(
     `<a href="https://doi.org/${escapeHtml(r.doi)}" target="_blank" rel="noopener" class="text-blue-600 hover:underline">DOI</a>`);
@@ -1258,10 +1258,10 @@ function _bibEntryHtml(r) {
   return `<span class="aicampus-bibnum text-gray-400 font-mono">[${r.num}]</span> ` + entry;
 }
 
-// Tabellen: inhaltslose Kopfzeile (alle <th> leer) → <thead> entfernen.
-// GFM-Tabellen haben IMMER eine erste Zeile als <thead> (grau
-// gehighlightet); ist sie ohne Inhalt, wäre das ein leerer grauer Balken
-// über der Tabelle → wird dann nicht gerendert.
+// Tables: contentless header row (all <th> empty) → remove <thead>.
+// GFM tables ALWAYS have a first row as <thead> (gray
+// highlighted); if it has no content, it would be an empty gray bar
+// above the table → then it is not rendered.
 function _stripEmptyTableHead(html) {
   return html.replace(/<table[^>]*>([\s\S]*?)<\/table>/g, (m, inner) => {
     const tm = inner.match(/<thead>\s*<tr[^>]*>([\s\S]*?)<\/tr>\s*<\/thead>/);
@@ -1281,16 +1281,16 @@ async function renderMarkdown(text, targetElement, options = {}) {
 
   const { preview = false, sectionId = null, slideMode = false, slidePos = null, sourceLines = false, breaks = false } = options;
 
-  // Globale Label-Map für Querverweise (gecacht; null auf Nicht-Kurs-Seiten).
-  // Keys sind kind-prefixed ("eq:test" ≠ "box:test"), s. script-refmap.
-  // Beide Ref-Maps parallel laden (statt nacheinander → ein Roundtrip weniger).
+  // Global label map for cross-references (cached; null on non-course pages).
+  // Keys are kind-prefixed ("eq:test" ≠ "box:test"), see script-refmap.
+  // Load both refmaps in parallel (instead of sequentially → one round trip less).
   const [refMap, slidesRefMap] = await Promise.all([getCourseRefMap(), getCourseSlidesRefMap()]);
   const globalLabels = (refMap && refMap.labels) || {};
   const chapterRef = _chapterRef(refMap, sectionId);
-  // Slide-Ref-Map: slide-eigene Labels → S-Nummern (fortlaufend über alle
-  // Decks) + Link-Ziele (deckId/h/v). Immer holen (gecacht) — auch
-  // Skript-/Aufgaben-Seiten dürfen per @fig:/@eq:/@code: auf Slide-Objekte
-  // referenzieren.
+  // Slide refmap: slide-specific labels → S numbers (consecutive across all
+  // decks) + link targets (deckId/h/v). Always fetch (cached) — script/task
+  // pages may also reference slide objects via @fig:/@eq:/@code:.
+  //
   const slidesLabels = (slidesRefMap && slidesRefMap.labels) || {};
   const slidesMaxSFig = (slidesRefMap && slidesRefMap.maxSFig) || 0;
   const slidesMaxSEq = (slidesRefMap && slidesRefMap.maxSEq) || 0;
@@ -1298,18 +1298,18 @@ async function renderMarkdown(text, targetElement, options = {}) {
   const slidesMaxSBox = (slidesRefMap && slidesRefMap.maxSBox) || 0;
   const slidesMaxSTab = (slidesRefMap && slidesRefMap.maxSTab) || 0;
 
-  // Für das Quellenverzeichnis (Nur zitierte Einträge) — auch Caption-
-  // Zitationen (renderCaptionRef) füllen sie, damit Zitate in Figuren-
-  // Captions im Quellenverzeichnis erscheinen.
+  // For the bibliography (only cited entries) — caption
+  // citations (renderCaptionRef) fill it too, so that citations in figure
+  // captions appear in the bibliography.
   const citedRefs = [];
-  // In-Deck-Anker auf die auto-Quellen-Folie (parseSlides hängt sie an): deck-
-  // scoped (ref-{deckId}-…), damit mehrere Decks auf einer Seite (Folien-
-  // Übersicht mit Kacheln) keine doppelten IDs bekommen; Skript: ref-{key}
-  // (Kapitel-Seite, dort eindeutig).
+  // In-deck anchors to the auto sources slide (parseSlides appends it): deck-
+  // scoped (ref-{deckId}-…) so that several decks on one page (slide
+  // overview with tiles) do not get duplicate IDs; script: ref-{key}
+  // (chapter page, unique there).
   const refAnchorId = (key) =>
     slideMode && slidePos && slidePos.deckId != null ? `ref-${slidePos.deckId}-${key}` : `ref-${key}`;
-  // Caption-Kontext für renderCaptionRef (Figuren-Captions + TOC): dieselbe
-  // Link-Ziel-Regel wie die Fließtext-Zitationen (Schritt 6b).
+  // Caption context for renderCaptionRef (figure captions + TOC): same
+  // link target rule as the running-text citations (step 6b).
   const captionCtx = {
     refMap,
     citedRefs,
@@ -1319,8 +1319,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
         : `/courses/${(refMap && refMap.courseId) || ''}/references#ref-${label}`,
   };
 
-  // 0. Kapitel-Label ({#sec:label} als erste nicht-leere Zeile) → kein Content, entfernen
-  let lineOffset = 0; // (sourceLines) Zeilen, die Schritt 0 entfernt
+  // 0. Chapter label ({#sec:label} as first non-empty line) → no content, remove
+  let lineOffset = 0; // (sourceLines) lines removed by step 0
   {
     const m0 = /^(?:[ \t]*\n)*[ \t]*\{#sec:[\p{L}0-9_-]+\}[ \t]*(?:\r?\n|$)/u.exec(text);
     if (m0) {
@@ -1328,8 +1328,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
       text = text.slice(m0[0].length);
     }
   }
-  // (sourceLines) lines[i] = Originalzeile (0-basiert) der i-ten
-  // Pipeline-Zeile; jede Extraktionsstufe unten pflegt sie.
+  // (sourceLines) lines[i] = original line (0-based) of the i-th
+  // pipeline line; every extraction stage below maintains it.
   let lines = text.split('\n').map((_, i) => i);
 
   // ── Pre-extraction phase ──────────────────────────────────────────
@@ -1337,10 +1337,10 @@ async function renderMarkdown(text, targetElement, options = {}) {
   // sees $ signs inside them.
 
   // 1a. Extract ```mermaid ... ``` blocks.
-  //     Öffnende Fence-Zeile: optionales {#code:label} und/oder [Caption]
-  //     (beliebige Reihenfolge, je max. einmal) → das Diagramm bekommt wie
-  //     Code-Blöcke eine nummerierte Caption ("Code N: Caption", s. Schritt 11).
-  //     Jedes andere Token → Block fällt durch zum normalen Code (1b).
+  //     Opening fence line: optional {#code:label} and/or [Caption]
+  //     (any order, each at most once) → the diagram gets, like
+  //     code blocks, a numbered caption ("Code N: Caption", see step 11).
+  //     Any other token → block falls through to normal code (1b).
   const mermaidBlocks = [];
   let processed = _trackedReplace(text, lines, /```mermaid([^\n]*)\n([\s\S]*?)```/g, (match, head, diagram) => {
     head = head.trim();
@@ -1373,7 +1373,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
         last = tm.index + tm[0].length;
       }
       if (valid && head.slice(last).trim()) valid = false;
-      if (!valid) return match; // unbekanntes Token → 1b rendert als Code-Block
+      if (!valid) return match; // unknown token → 1b renders as code block
     }
     mermaidBlocks.push({ diagram: diagram.trim(), label: mLabel, caption: mCaption, zoom: mZoom, height: mHeight });
     return `%%MERmaid_BLOCK_${mermaidBlocks.length - 1}%%`;
@@ -1393,49 +1393,49 @@ async function renderMarkdown(text, targetElement, options = {}) {
     return `%%IC${inlineCodeSpans.length - 1}%%`;
   });
 
-  // 1d. Convert callout boxes: @startbox:{typ} … @endbox — NESTBAR
-  //     (beliebige Tiefe, z. B. Beweis-Box in Satz-Box; s. _convertBoxBlocks).
-  //     → statischer HTML-Wrapper (marked lässt HTML-Blöcke unverändert
-  //     durch, DOMPurify behält die divs). Der INHALT bleibt im Fließtext →
-  //     $...$/{#fig:…}/@fig:/@box:/@task:… darin werden wie gewohnt extrahiert.
-  //     Code-Blöcke sind zu diesem Zeitpunkt bereits extrahiert →
-  //     in Code bleibt @startbox:… literal.
-  //     Paaren (Nesten): gültiges @startbox:{typ} (Typ direkt nach dem
-  //     Doppelpunkt) ÖFFNET, @endbox am Zeilenanfang SCHLIESST — die
-  //     Tiefenzählung (BOX_EVENT_RE / _findBoxClose) findet den zugehörigen
-  //     Schließmarker. Ein Startbox ohne passendes @endbox (oder mit
-  //     ungültiger Head-Zeile) bleibt literal, die darin enthaltenen Boxen
-  //     werden trotzdem konvertiert (Tippfehler fallen so auf).
-  //     Tokens auf der @startbox:-Zeile (beliebige Reihenfolge, je max. einmal,
-  //     nur Leerraum dazwischen, sonst bleibt die Box literal — Tippfehler
-  //     fallen auf):
-  //     {#box:label}: nummerierte Box ("Satz N", "Definition N", …) mit Anker
-  //     — Nummer wie bei Abbildungen/Gleichungen/Code (im Skript gespeichertes
-  //     Label → Skript-Nummer, in Slides: eigene Labels → S1, S2, …). In
-  //     Slides ist die Nummer eines Skript-Labels klickbar (→ Skript).
-  //     [Caption]: Box-Überschrift → Kopf "Typ N: Caption" ($…$ wird
-  //     gerendert, s. renderCaptionMath); ] innerhalb (z. B. $[0,1]$) ok —
-  //     Caption = erstes [ bis letztes ] der Zeile.
+  // 1d. Convert callout boxes: @startbox:{type} … @endbox — NESTABLE
+  //     (any depth, e.g. proof box in theorem box; see _convertBoxBlocks).
+  //     → static HTML wrapper (marked passes HTML blocks through unchanged,
+  //     DOMPurify keeps the divs). The CONTENT stays in the running text →
+  //     $...$/{#fig:…}/@fig:/@box:/@task:… inside are extracted as usual.
+  //     Code blocks are already extracted at this point →
+  //     inside code @startbox:… stays literal.
+  //     Pairing (nesting): valid @startbox:{type} (type directly after the
+  //     colon) OPENS, @endbox at line start CLOSES — the
+  //     depth counting (BOX_EVENT_RE / _findBoxClose) finds the matching
+  //     closing marker. A startbox without matching @endbox (or with
+  //     invalid head line) stays literal, the boxes contained in it
+  //     are still converted (typos stand out that way).
+  //     Tokens on the @startbox: line (any order, each at most once,
+  //     only whitespace in between, otherwise the box stays literal — typos
+  //     stand out):
+  //     {#box:label}: numbered box ("Theorem N", "Definition N", …) with anchor
+  //     — number like for figures/equations/code (label saved in the script →
+  //     script number, in slides: own labels → S1, S2, …). In
+  //     slides the number of a script label is clickable (→ script).
+  //     [Caption]: box heading → header "Type N: Caption" ($…$ is
+  //     rendered, see renderCaptionMath); ] inside (e.g. $[0,1]$) ok —
+  //     caption = first [ to last ] of the line.
   const boxLabelNumbers = {};
   const boxLabelTypes = {};
   const boxFallbackBase = chapterRef ? (chapterRef.maxBox || 0) : 0;
   let boxFallbackCount = 0;
-  // Slide-Decks: slide-eigene Box-Labels → S1, S2, … (wie eq/fig/code).
+  // Slide decks: slide-specific box labels → S1, S2, … (like eq/fig/code).
   let slideBoxCount = 0;
   const boxRes = _convertBoxBlocks(processed, lines);
   processed = boxRes[0];
   lines = boxRes[1];
   // 1d2. Convert columns: @startcolumn … @nextcolumn … @endcolumn →
-  //      Spalten-Grid (s. _convertColumnBlocks). Läuft NACH den Boxen:
-  //      Boxen in Spalten sind dann bereits konvertiert, Spalten in Boxen
-  //      (die Marker überleben die Box-Konversion als literal) werden
-  //      hier im Box-Body umgewandelt.
+  //      column grid (see _convertColumnBlocks). Runs AFTER the boxes:
+  //      boxes in columns are then already converted, columns in boxes
+  //      (the markers survive the box conversion as literal) are
+  //      converted here in the box body.
   const colRes = _convertColumnBlocks(processed, lines);
   processed = colRes[0];
   lines = colRes[1];
 
-  // Erste Box-Öffnung ab pos: gültiges @startbox:{typ} (Typ direkt nach dem
-  // Doppelpunkt, s. BOX_EVENT_RE) → { start, type, typeEnd } oder null.
+  // First box opening from pos: valid @startbox:{type} (type directly after the
+  // colon, see BOX_EVENT_RE) → { start, type, typeEnd } or null.
   function _nextBoxOpen(text, pos) {
     const re = /@startbox:([\p{L}0-9_-]+)/gu;
     re.lastIndex = pos;
@@ -1444,33 +1444,33 @@ async function renderMarkdown(text, targetElement, options = {}) {
     return { start: m.index, type: m[1], typeEnd: m.index + m[0].length };
   }
 
-  // Zur bereits geöffneten Box (Depth 1; from = Index direkt nach deren
-  // Head-Zeile) passende @endbox → { start, end } oder null (ungeschlossen).
-  // @endbox zählt nur am Zeilenanfang (Semantik des alten 1d-Regex \r?\n@endbox).
+  // Matching @endbox for the already opened box (depth 1; from = index directly after its
+  // head line) → { start, end } or null (unclosed).
+  // @endbox counts only at line start (semantics of the old 1d regex \r?\n@endbox).
   function _findBoxClose(text, from) {
     BOX_EVENT_RE.lastIndex = from;
     let depth = 1;
     let m;
     while ((m = BOX_EVENT_RE.exec(text)) !== null) {
       if (m[1] !== undefined) {
-        depth += 1; // verschachtelte Öffnung
+        depth += 1; // nested opening
         continue;
       }
-      if (m.index > 0 && text[m.index - 1] !== '\n') continue; // nicht Zeilenanfang → literal
+      if (m.index > 0 && text[m.index - 1] !== '\n') continue; // not line start → literal
       depth -= 1;
       if (depth === 0) return { start: m.index, end: m.index + '@endbox'.length };
     }
     return null;
   }
 
-  // Head-Zeile tokenisieren: [Caption] und {#box:label}, je max. einmal, nur
-  // Leerraum zwischen/nach den Tokens (CRLF: trailing \r vorher entfernen) →
-  // { valid, caption, label } (null = nicht vorhanden). Abweichung (z. B.
-  // weiterer Text) → valid = false (Box bleibt literal).
-  // Label zuerst extrahieren (striktes Format, max. einmal); der Rest muss
-  // leer oder EINE Caption sein, die vom ERSTEN [ bis zum LETZTEN ] reicht —
-  // nicht bis zum ersten ]! Formeln wie $[0,1]$ im Titel enthalten
-  // Klammerpaare (Semantik identisch zum Python-_BOX_LABEL_HEAD).
+  // Tokenize head line: [Caption] and {#box:label}, each at most once, only
+  // whitespace between/after the tokens (CRLF: strip trailing \r first) →
+  // { valid, caption, label } (null = not present). Deviation (e.g.
+  // further text) → valid = false (box stays literal).
+  // Extract label first (strict format, at most once); the rest must be
+  // empty or ONE caption spanning from the FIRST [ to the LAST ] —
+  // not to the first ]! Formulas like $[0,1]$ in the title contain
+  // bracket pairs (semantics identical to Python _BOX_LABEL_HEAD).
   function _parseBoxHead(headLine) {
     let caption = null;
     let label = null;
@@ -1480,7 +1480,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     let labelStart = -1;
     let labelEnd = -1;
     while ((m = labelRe.exec(line)) !== null) {
-      if (label !== null) return { valid: false, caption: null, label: null }; // Duplikat
+      if (label !== null) return { valid: false, caption: null, label: null }; // duplicate
       label = m[1];
       labelStart = m.index;
       labelEnd = m.index + m[0].length;
@@ -1500,14 +1500,14 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const open = _nextBoxOpen(text, 0);
     if (open === null) return [text, lines];
     const nl = text.indexOf('\n', open.typeEnd);
-    if (nl === -1) return [text, lines]; // kein Ende der Head-Zeile → bleibt literal
+    if (nl === -1) return [text, lines]; // no end of the head line → stays literal
     const close = _findBoxClose(text, nl + 1);
     const head = _parseBoxHead(text.slice(open.typeEnd, nl));
     const p = _nlPrefix(text);
     if (close === null || !head.valid) {
-      // Öffnung bleibt literal (ungeschlossen/ungültige Head-Zeile); ab nach
-      // der Head-Zeile weiter verarbeiten, damit verschachtelte Boxen
-      // weiterhin konvertiert werden.
+      // Opening stays literal (unclosed/invalid head line); continue processing
+      // after the head line so that nested boxes
+      // are still converted.
       const res = _convertBoxBlocks(text.slice(nl + 1), _sliceLines(text, lines, nl + 1));
       return [text.slice(0, nl + 1) + res[0], lines.slice(0, p[nl + 1]).concat(res[1])];
     }
@@ -1517,22 +1517,22 @@ async function renderMarkdown(text, targetElement, options = {}) {
     let boxNum = null;
     if (label) {
       if (label in boxLabelNumbers) {
-        boxNum = boxLabelNumbers[label]; // Duplikat → erstes Vorkommen gewinnt
+        boxNum = boxLabelNumbers[label]; // duplicate → first occurrence wins
       } else {
         const g = globalLabels['box:' + label];
         if (g && g.kind === 'box') {
-          boxNum = g.num; // gespeichertes Label → exakte globale Nummer
+          boxNum = g.num; // saved label → exact global number
         } else if (slideMode) {
-          const sl = slidesLabels['box:' + label]; // typ-qualifiziert (s. slides-refmap)
+          const sl = slidesLabels['box:' + label]; // type-qualified (see slides-refmap)
           if (sl && sl.kind === 'box') {
-            boxNum = 'S' + sl.num; // slide-eigenes Label → S-Nummer
+            boxNum = 'S' + sl.num; // slide-specific label → S number
           } else {
             slideBoxCount += 1;
-            boxNum = 'S' + (slidesMaxSBox + slideBoxCount); // ungespeichert
+            boxNum = 'S' + (slidesMaxSBox + slideBoxCount); // unsaved
           }
         } else {
           boxFallbackCount += 1;
-          boxNum = boxFallbackBase + boxFallbackCount; // neues (ungespeichertes) Label
+          boxNum = boxFallbackBase + boxFallbackCount; // new (unsaved) label
         }
         boxLabelNumbers[label] = boxNum;
         boxLabelTypes[label] = type;
@@ -1541,7 +1541,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const rawContent = text.slice(nl + 1, close.start);
     const line0 = lines[p[open.start]];
     const tailRes = _convertBoxBlocks(text.slice(close.end), _sliceLines(text, lines, close.end));
-    // (sourceLines) Partial-Zeile vor @startbox (wenn mid-line)
+    // (sourceLines) partial line before @startbox (if mid-line)
     const headPartial = (() => {
       let lo = 0;
       for (let L = 0; L < p[open.start]; L++) lo = text.indexOf('\n', lo) + 1;
@@ -1550,10 +1550,10 @@ async function renderMarkdown(text, targetElement, options = {}) {
     let bodyStart = nl + 1;
     let wo, wc;
     if (type === 'highlight') {
-      // Headless-Box (kein Kopf). Optional: ERSTE Zeile @boxcolor:<farbe>
-      // → normalisierter Inline-Style (ungültig → CSS-Default, Primärfarbe);
-      // die @boxcolor-Zeile wird im Match-Fall immer entfernt. Ein Label
-      // ist erlaubt (Anker + Nummerierung, aber ohne sichtbaren Kopf).
+      // Headless box (no header). Optional: FIRST line @boxcolor:<color>
+      // → normalized inline style (invalid → CSS default, primary color);
+      // the @boxcolor line is always removed on a match. A label
+      // is allowed (anchor + numbering, but without visible header).
       const idAttr = label ? ` id="box:${label}"` : '';
       const m = /^@boxcolor:\s*(.+?)\s*\r?\n([\s\S]*)$/u.exec(rawContent);
       let rgba = null;
@@ -1567,8 +1567,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
     } else {
       const info = CALLOUT_TYPES[type] || { icon: '📄', title: type.charAt(0).toUpperCase() + type.slice(1) };
       const idAttr = label ? ` id="box:${label}"` : '';
-      // Nummer im Kopf: in Slides trägt ein im Skript vorhandenes Label die
-      // Skript-Nummer als Link zur Box im Skript (wie bei eq/fig/code).
+      // Number in the header: in slides a label present in the script carries the
+      // script number as a link to the box in the script (like eq/fig/code).
       let headTitle;
       if (boxNum !== null) {
         const g = globalLabels['box:' + label];
@@ -1587,9 +1587,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
       if (caption !== null && caption.trim() !== '') {
         headTitle += ': ' + renderCaptionRef(caption.trim());
       }
-      // Titel (Text + Nummer + ggf. inline-Mathe/Links) als EIN Span: der
-      // Kopf ist display:flex — ohne Wrapper wären Text und Formel separate
-      // Flex-Items (Gap + Zentrierung → Formel wirkt wie eigener Block).
+      // Title (text + number + possibly inline math/links) as ONE span: the
+      // header is display:flex — without a wrapper, text and formula would be separate
+      // flex items (gap + centering → formula looks like its own block).
       wo = '\n\n<div class="aicampus-callbox aicampus-callbox-' + type + '"' + idAttr + '>\n' +
         '<div class="aicampus-callbox-head">' +
         '<span class="aicampus-callbox-icon" aria-hidden="true">' + info.icon + '</span>' +
@@ -1616,48 +1616,48 @@ async function renderMarkdown(text, targetElement, options = {}) {
     ];
   }
 
-  // 1e. Extract figures (labeled + unlabeled) mit Attribut-Tokens.
-  //     → labeliert {#fig:label} = nummerierte Abbildung ("Abb. N") mit Anker,
-  //       latex-artig verlinkbar; unlabelt .html = Applet (Iframe); unlabeltes
-  //       Bild + {.height=X} = Bild mit Max-Höhe.
-  //     Nummerierung: global (kursweit) via refmap; neue (noch ungespeicherte)
-  //     Labels bekommen in Slides S-Nummern (S1, S2, …) bzw. im Skript
-  //     Fallback-Nummern nach der letzten bekannten des Kapitels.
-  //     Attribut-Tokens nach dem Bild (in BELIEBIGER Reihenfolge, gleiche Zeile
-  //     oder Zeilenumbbruch ohne Leerzeile):
+  // 1e. Extract figures (labeled + unlabeled) with attribute tokens.
+  //     → labeled {#fig:label} = numbered figure ("Fig. N") with anchor,
+  //       linkable LaTeX-style; unlabeled .html = applet (iframe); unlabeled
+  //       image + {.height=X} = image with max height.
+  //     Numbering: global (course-wide) via refmap; new (not yet saved)
+  //     labels get S numbers in slides (S1, S2, …) or fallback numbers in the script
+  //     after the last known one of the chapter.
+  //     Attribute tokens after the image (in ANY order, same line
+  //     or line break without blank line):
   //       {#fig:label}, {#fragment}, {#fragment:id}, {#Fragment},
-  //       {.height=X} (Max-Höhe in px, optionaler Suffix "px"),
-  //       {.zoom=X} (Iframes: Zoom-Faktor des Applet-Inhalts),
-  //       {autoplay=…}/{controls=…}/{loop=…}/{muted=…} (true/false, führender
-  //       Punkt optional — NUR bei internen Videos, s. isVideoSrc).
-  //     height/zoom wirken in Slides UND Skript. Unlabelte Medien nehmen
-  //     optional ihre Attribute an (Applet: {.zoom=X} und/oder {.height=X},
-  //     Bild: nur {.height=X}, Video: {.height=X} + Playback-Attribute);
-  //     ohne Attribut bleibt ein Applet ein normales Iframe. Medien mit
-  //     Alt-Text bekommen diesen als Caption unter sich angezeigt
-  //     (unlabelt: ohne Nummer; labelt: „Abb. N: Caption").
-  //     Alles andere (auch unbekannte Tokens) → Match wird abgebrochen, der
-  //     Text bleibt literal (Tippfehler fallen so auf).
+  //       {.height=X} (max height in px, optional suffix "px"),
+  //       {.zoom=X} (iframes: zoom factor of the applet content),
+  //       {autoplay=…}/{controls=…}/{loop=…}/{muted=…} (true/false, leading
+  //       dot optional — ONLY for internal videos, see isVideoSrc).
+  //     height/zoom work in slides AND script. Unlabeled media optionally
+  //     accept their attributes (applet: {.zoom=X} and/or {.height=X},
+  //     image: only {.height=X}, video: {.height=X} + playback attributes);
+  //     without attribute an applet stays a normal iframe. Media with
+  //     alt text get it displayed as caption below them
+  //     (unlabeled: without number; labeled: "Fig. N: Caption").
+  //     Everything else (including unknown tokens) → match is aborted, the
+  //     text stays literal (typos stand out that way).
   const figures = [];
   const appletFigures = [];
   const plainFigures = [];
   const subfigures = [];
   const figLabelNumbers = {};
-  // Gelabelte Subfigure-Inners des DOKUMENTS: Label → { num, letter }
-  // (num = Nummer des zugehörigen Komplexes, letter = Position des Inners im
-  // Komplex; "erstes Vorkommen gewinnt").
+  // Labeled subfigure inners of the DOCUMENT: label → { num, letter }
+  // (num = number of the associated complex, letter = position of the inner in the
+  // complex; "first occurrence wins").
   const figInnerLocal = {};
   const figFallbackBase = chapterRef ? (chapterRef.maxFig || 0) : 0;
   let figFallbackCount = 0;
-  // Unlabeled-but-numbered Subfigure-Komplexe (gelabelte Inners, kein
-  // äußeres Label): Nummer NICHT aus maxFig+Count (das wäre die Kapitel-Max
-  // statt der Dokument-Position) → aus der Server-Liste per Positions-Zip in
-  // Vorkommensreihenfolge. Skript: refMap.figures, gefiltert auf dieses
-  // Kapitel + label==null. Slides: slidesRefMap.figures (nur unlabeled
-  // Komplexe), gefiltert auf die exakte Folien-Position (deckId/h/v/p —
-  // p = Teil-Index, s. renderSlideInto; der Renderer kennt nur EINEN Teil).
-  // Fallback (maxFig+Count bzw. maxSFig+Count) nur für neue, noch
-  // ungespeicherte Komplexe.
+  // Unlabeled-but-numbered subfigure complexes (labeled inners, no
+  // outer label): number NOT from maxFig+Count (that would be the chapter max
+  // instead of the document position) → from the server list via position zip in
+  // order of occurrence. Script: refMap.figures, filtered to this
+  // chapter + label==null. Slides: slidesRefMap.figures (only unlabeled
+  // complexes), filtered to the exact slide position (deckId/h/v/p —
+  // p = part index, see renderSlideInto; the renderer knows only ONE part).
+  // Fallback (maxFig+Count or maxSFig+Count) only for new, not yet
+  // saved complexes.
   const figUnlabeledNums = [];
   if (!slideMode && refMap && Array.isArray(refMap.figures) && sectionId != null) {
     for (const f of refMap.figures) {
@@ -1676,72 +1676,72 @@ async function renderMarkdown(text, targetElement, options = {}) {
     }
   }
   let figUnlabeledIdx = 0;
-  // Slide-Decks: eigene Labels (nicht im Skript enthalten) bekommen eigene
-  // Nummerierung (S1), (S2), … — abgesetzt von der Skript-Nummerierung
-  // (wie bei den Formeln, s. 1g).
+  // Slide decks: own labels (not contained in the script) get their own
+  // numbering (S1), (S2), … — set apart from the script numbering
+  // (like for the formulas, see 1g).
   let slideFigCount = 0;
-  // Ein Attribut-Block: {…} direkt hinter der Referenz, nur Leerraum oder
-  // ein Zeilenumbruch (ohne Leerzeile) dazwischen.
+  // One attribute block: {…} directly after the reference, only whitespace or
+  // a line break (without blank line) in between.
   const ATTR_BLOCK = /^[ \t]*(?:\r?\n[ \t]*)?\{([^{}]*)\}/;
-  // Figuren-Nummer eines Labels (einfache Figuren s. 1e UND Subfigure-
-  // Komplexe s. 1e0): gespeichertes Label → exakte globale Nummer;
-  // slide-eigenes Label → S-Nummer; ungespeichert → Fallback nach der
-  // letzten bekannten des Kapitels. Duplikat → erstes Vorkommen gewinnt.
+  // Figure number of a label (simple figures see 1e AND subfigure
+  // complexes see 1e0): saved label → exact global number;
+  // slide-specific label → S number; unsaved → fallback after the
+  // last known one of the chapter. Duplicate → first occurrence wins.
   const figNumberForLabel = (label) => {
     if (label in figLabelNumbers) return figLabelNumbers[label];
     const g = globalLabels['fig:' + label];
     let num;
     if (g && g.kind === 'fig') {
-      num = g.num; // gespeichertes Label → exakte globale Nummer
+      num = g.num; // saved label → exact global number
     } else if (slideMode) {
-      const sl = slidesLabels['fig:' + label]; // typ-qualifiziert (s. slides-refmap)
+      const sl = slidesLabels['fig:' + label]; // type-qualified (see slides-refmap)
       if (sl && sl.kind === 'fig') {
-        num = 'S' + sl.num; // slide-eigenes Label → S-Nummer aus der Slide-Ref-Map
+        num = 'S' + sl.num; // slide-specific label → S number from the slide refmap
       } else {
         slideFigCount += 1;
-        num = 'S' + (slidesMaxSFig + slideFigCount); // ungespeichert → weiterzählen
+        num = 'S' + (slidesMaxSFig + slideFigCount); // unsaved → keep counting
       }
     } else {
       figFallbackCount += 1;
-      num = figFallbackBase + figFallbackCount; // neues (ungespeichertes) Label
+      num = figFallbackBase + figFallbackCount; // new (unsaved) label
     }
     figLabelNumbers[label] = num;
     return num;
   };
-  // Zwei einfache Regexes statt einem verschachtelten Monster:
-  // Alt-Text: [^\[\]] oder bis zu ZWEI Ebenen geklammerte Gruppen
-  // (z. B. $\log[\mathbb{E}[y]]$) — Parität mit _IMG_RE in services/fig_labels.py.
-  // Ohne die Klammern würde ![…$(\phi = [\phi_0, \phi_1])$…] beim ersten ]
-  // abbrechen → Figur nicht erkannt (unnummeriert, Caption fehlt,
-  // {#fig:label} bleibt literal).
+  // Two simple regexes instead of one nested monster:
+  // Alt text: [^\[\]] or up to TWO levels of bracketed groups
+  // (e.g. $\log[\mathbb{E}[y]]$) — parity with _IMG_RE in services/fig_labels.py.
+  // Without the brackets ![…$(\phi = [\phi_0, \phi_1])$…] would abort at the first ]
+  // → figure not recognized (unnumbered, caption missing,
+  // {#fig:label} stays literal).
   const IMG_REF = /!\[((?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*)\]\(([^)\s]+)\)/g;
-  // Literale Tails (unbekannte/ungültige Tokens, schlichte <img>): werden
-  // vor den Folgeschritten (1f–1k) aus dem Text genommen, damit z. B.
-  // {#fragment} im Tail nicht als echtes Fragment-Sentinel interpretiert
-  // wird, und direkt vor marked.parse (Step 2) wiederhergestellt.
+  // Literal tails (unknown/invalid tokens, plain <img>): are taken out of the text
+  // before the following steps (1f–1k), so that e.g.
+  // {#fragment} in the tail is not interpreted as a real fragment sentinel,
+  // and are restored directly before marked.parse (step 2).
   const imgLiteralTails = [];
-  // 1e0. Subfigure-Komplexe:
+  // 1e0. Subfigure complexes:
   //       ![Gesamt](![Caption 1](u1){height=300}{#fig:teil1} ![Caption 2](u2){#fig:teil2}){#fig:label}
-  //      → EINE (gelabelt =) nummerierte Abbildung ("Abb. N: Gesamt") mit
-  //      mehreren Medien in einer Flex-Zeile (jedes mit eigener Caption),
-  //      s. Restore-Step 6a4. Sobald mindestens ein Inner ein {#fig:label}
-  //      trägt, wird der KOMPLEXX nummeriert — auch ohne eigenes
-  //      {#fig:label} — und ALLE Inners bekommen a), b), c), … (s. 6a4);
-  //      ohne jegliches Label bleibt er unnummeriert.
-  //      VOR dem IMG_REF-Loop maskieren (Platzhalter), damit die inneren
-  //      ![…](…) nicht als Einzelabbildungen gezählt/gerendert werden.
-  //      Inneren sind NUR {height=X} und/oder ein {#fig:label} erlaubt
-  //      (je max. einmal, beliebige Reihenfolge; keine Fragments). Die
-  //      Server-Regex (api/script.py) ist exakt so streng, damit beide
-  //      Seiten dieselben Komplexe erkennen (Ref-Map ↔ Nummerierung).
-  //      Ungültig (andere Tokens, <2 Innere, …) → bleibt literal
-  //      (Tippfehler fallen auf); die Innere werden dann ggf. als normale
-  //      Bilder geparst (s. Guard im IMG_REF-Loop).
+  //      → ONE (labeled =) numbered figure ("Fig. N: Total") with
+  //      several media in one flex row (each with its own caption),
+  //      see restore step 6a4. As soon as at least one inner carries a {#fig:label},
+  //      the COMPLEX is numbered — even without its own
+  //      {#fig:label} — and ALL inners get a), b), c), … (see 6a4);
+  //      without any label it stays unnumbered.
+  //      Mask BEFORE the IMG_REF loop (placeholder), so that the inner
+  //      ![…](…) are not counted/rendered as single figures.
+  //      Inners allow ONLY {height=X} and/or a {#fig:label}
+  //      (each at most once, any order; no fragments). The
+  //      server regex (api/script.py) is exactly this strict so that both
+  //      sides recognize the same complexes (refmap ↔ numbering).
+  //      Invalid (other tokens, <2 inners, …) → stays literal
+  //      (typos stand out); the inners are then possibly parsed as normal
+  //      images (see guard in the IMG_REF loop).
   {
-    // ACHTUNG: `!` in src ausschließen ([^)\s!]+) — sonst matcht der äußere
-    // Komplex-Kopf ![Gesamt]( auf das erste INNER als src (s. _SF_INNER).
-    // Inner-Alt: Klammern wie IMG_REF (s. dort), nicht
-    // capturend (Gruppen-Nummern von SUBFIG_RE bleiben stabil).
+    // CAUTION: exclude `!` in src ([^)\s!]+) — otherwise the outer
+    // complex head ![Total]( matches the first INNER as src (see _SF_INNER).
+    // Inner alt: brackets like IMG_REF (see there), non-
+    // capturing (group numbers of SUBFIG_RE stay stable).
     const SUBFIG_INNER_SRC =
       /!\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*\]\([^)\s!]+\)(?:[ \t]*(?:\r?\n[ \t]*)?\{[^{}]*\}){0,6}/.source;
     const SUBFIG_RE = new RegExp(
@@ -1756,10 +1756,10 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const pend = [];
     while ((m = SUBFIG_RE.exec(processed)) !== null) {
       const inners = _parseSubfigInners(m[2]);
-      if (inners === null) continue; // ungültig → literal (Regex rückt selbst weiter)
-      // Attribut-Tokens des Komplexes hinter dem schließenden ) — wie bei
-      // Einzelabbildungen (s. 1e): {#fig:label}, {#fragment…}, {#aaid:…},
-      // {height=X}; je Token max. einmal, sonst bleibt der Komplex literal.
+      if (inners === null) continue; // invalid → literal (regex advances by itself)
+      // Attribute tokens of the complex after the closing ) — as with
+      // single figures (see 1e): {#fig:label}, {#fragment…}, {#aaid:…},
+      // {height=X}; each token at most once, otherwise the complex stays literal.
       const tokens = [];
       let pos = m.index + m[0].length;
       for (;;) {
@@ -1790,16 +1790,16 @@ async function renderMarkdown(text, targetElement, options = {}) {
         }
       }
       if (!valid) continue;
-      // Nummer: eigenes {#fig:label} → wie andere Figuren (s. figNumberForLabel);
-      // sonst: gelabelte Inners → Komplex-Nummer (Fallback-/S-Zählung),
-      // sonst gar keine Nummer.
+      // Number: own {#fig:label} → like other figures (see figNumberForLabel);
+      // otherwise: labeled inners → complex number (fallback/S counting),
+      // otherwise no number at all.
       const hasInnerLabel = inners.some((x) => x.label !== null);
       const num = a.label !== null
         ? figNumberForLabel(a.label)
         : hasInnerLabel
-          ? // Gespeicherte unlabeled Komplexe: exakte Server-Nummer per
-            // Positions-Zip (s. figUnlabeledNums); ungespeichert: Fallback
-            // (Skript: nach Kapitel-Max, Slides: nach maxSFig weiterzählen).
+          ? // Saved unlabeled complexes: exact server number via
+            // position zip (see figUnlabeledNums); unsaved: fallback
+            // (script: continue counting after chapter max, slides: after maxSFig).
             (slideMode
               ? 'S' + (figUnlabeledNums[figUnlabeledIdx++] ?? (slidesMaxSFig + ++slideFigCount))
               : figUnlabeledNums[figUnlabeledIdx++] ?? (figFallbackBase + ++figFallbackCount))
@@ -1838,19 +1838,19 @@ async function renderMarkdown(text, targetElement, options = {}) {
     while ((m = IMG_REF.exec(processed)) !== null) {
       const alt = m[1];
       const src = m[2];
-      // Subfigure-Komplex, der in 1e0 NICHT maskiert wurde (ungültig →
-      // literal): als "Quelle" wäre nur der Fragment "![a" gültig →
-      // abfangen: der äußere Kopf "![Alt](" bleibt literal, ab hier (dem
-      // inneren "![…](…)"-Snippet) wird normal weitergeparst (die Innere
-      // werden dann ggf. normale Bilder — der Komplex degradiert sichtbar).
+      // Subfigure complex that was NOT masked in 1e0 (invalid →
+      // literal): as "source" only the fragment "![a" would be valid →
+      // catch: the outer head "![Alt](" stays literal, from here (the
+      // inner "![…](…)" snippet) parsing continues normally (the inners
+      // then become normal images if applicable — the complex degrades visibly).
       if (src.startsWith('!')) {
-        const innerStart = m.index + alt.length + 4; // "![<alt>(" = 2 + Alt + 2
+        const innerStart = m.index + alt.length + 4; // "![<alt>(" = 2 + alt + 2
         out += processed.slice(last, innerStart);
         last = innerStart;
         IMG_REF.lastIndex = innerStart;
         continue;
       }
-      // Aufeinanderfolgende Attribut-Blöcke hinter der Referenz konsumieren.
+      // Consume consecutive attribute blocks after the reference.
       const tokens = [];
       let pos = m.index + m[0].length;
       for (;;) {
@@ -1859,27 +1859,27 @@ async function renderMarkdown(text, targetElement, options = {}) {
         tokens.push(bm[1].trim());
         pos += bm[0].length;
       }
-      // Tokens validieren: nur bekannte Typen, je Attribut höchstens einmal.
+      // Validate tokens: only known types, each attribute at most once.
       const a = { label: null, frag: null, height: null, zoom: null, aaid: null,
                   autoplay: null, controls: null, loop: null, muted: null };
       let valid = true;
       for (const inner of tokens) {
         let t;
         if ((t = inner.match(/^#fig:([\p{L}0-9_-]+)$/u))) {
-          if (a.label !== null) { valid = false; break; } // Duplikat-Label
+          if (a.label !== null) { valid = false; break; } // duplicate label
           a.label = t[1];
         } else if ((t = inner.match(/^#([Ff])ragment(?::([\p{L}0-9_-]+))?$/u))) {
           if (a.frag) { valid = false; break; } // Duplikat-Fragment
           a.frag = { type: _fragType(t[1], t[2]), id: t[2] || null };
         } else if ((t = inner.match(/^#aaid:([\p{L}0-9_-]+)$/u))) {
-          // Auto-Animate-Element-ID (nur Slides; Reveal 4.6: data-id)
+          // Auto-animate element ID (slides only; Reveal 4.6: data-id)
           if (a.aaid !== null) { valid = false; break; } // Duplikat
           a.aaid = t[1];
         } else if ((t = inner.match(/^\.?height=([\d.]+)([a-z]*)$/))) {
-          // Führender Punkt optional (beide Formen valid): {height=X} /
-          // {.height=X}. Suffix-Check separat (einfacher als `px?` im Regex
-          // selbst — robust gegenüber V8/Chrome-Regel-3-Veränderungen):
-          // erlaubt: kein Suffix oder genau "px".
+          // Leading dot optional (both forms valid): {height=X} /
+          // {.height=X}. Suffix check separate (simpler than `px?` in the regex
+          // itself — robust against V8/Chrome rule-3 changes):
+          // allowed: no suffix or exactly "px".
           if (t[2] !== '' && t[2] !== 'px') { valid = false; break; }
           if (a.height !== null) { valid = false; break; } // Duplikat
           a.height = parseFloat(t[1]); // px
@@ -1888,18 +1888,18 @@ async function renderMarkdown(text, targetElement, options = {}) {
           a.zoom = parseFloat(t[1]);
         } else if (isVideoSrc(src) &&
                    (t = inner.match(/^\.?(autoplay|controls|loop|muted)=(true|false)$/i))) {
-          // Playback-Attribute nur für interne Videos (sonst = unbekanntes
-          // Token → literal, Tippfehler fallen auf).
+          // Playback attributes only for internal videos (otherwise = unknown
+          // token → literal, typos stand out).
           if (a[t[1]] !== null) { valid = false; break; } // Duplikat
           a[t[1]] = t[2].toLowerCase() === 'true';
         } else {
-          valid = false; break; // unbekanntes Attribut → literal
+          valid = false; break; // unknown attribute → literal
         }
       }
-      // Unlabelt: Applet nimmt (k)ein {.zoom=X} und/oder (k)ein {.height=X},
-      // Bild (k)ein {.height=X} (Zoom nur für Applets). Medien mit Alt-Text
-      // bekommen ihre Caption unter sich (unlabelt ohne Nummer).
-      // Ungültige Kombinationen bleiben literal (Tippfehler fallen auf).
+      // Unlabeled: applet takes (no) {.zoom=X} and/or (no) {.height=X},
+      // image (no) {.height=X} (zoom only for applets). Media with alt text
+      // get their caption below them (unlabeled without number).
+      // Invalid combinations stay literal (typos stand out).
       let repl = null;
       if (valid) {
         if (a.label !== null) {
@@ -1912,18 +1912,18 @@ async function renderMarkdown(text, targetElement, options = {}) {
           repl = `%%APPLETFIG_${appletFigures.length - 1}%%`;
         } else if (!isAppletSrc(src) && a.zoom === null &&
                    (a.height !== null || alt.trim() !== '' || isVideoSrc(src) || a.frag || a.aaid)) {
-          // Bild mit Max-Höhe und/oder Caption (= Alt-Text, ohne Nummer).
-          // Ohne Attribut UND ohne Alt-Text bleibt das Bild literal
-          // (normales marked-<img>), wie bisher — Videos brauchen immer
-          // einen Render-Pfad (<video>, kein <img>).
+          // Image with max height and/or caption (= alt text, without number).
+          // Without attribute AND without alt text the image stays literal
+          // (normal marked <img>), as before — videos always need
+          // a render path (<video>, no <img>).
           plainFigures.push({ alt, src, height: a.height, frag: a.frag, aaid: a.aaid,
                               autoplay: a.autoplay, controls: a.controls, loop: a.loop, muted: a.muted });
           repl = `%%PLAINFIG_${plainFigures.length - 1}%%`;
         }
       }
-      // repl = null (inkl. Bild ohne Attribute) → Referenz + Tail bleiben
-      // literal (per Platzhalter, s. imgLiteralTails); assign = Zeilen der
-      // Tail-Zeilen (für das 1l-Restore).
+      // repl = null (incl. image without attributes) → reference + tail stay
+      // literal (via placeholder, see imgLiteralTails); assign = lines of the
+      // tail lines (for the 1l restore).
       const litIdx = repl === null
         ? imgLiteralTails.push({
             text: processed.slice(m.index, pos),
@@ -1948,7 +1948,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
   processed = _trackedReplace(processed, lines, /\\\$/g, () => escapedDollar);
 
   // 1g. Extract $$...$$ display blocks (optional trailing {#eq:label}
-  //     → nummerierte Gleichung "(N)" mit Anker, latex-artig verlinkbar)
+  //     → numbered equation "(N)" with anchor, linkable LaTeX-style)
   const latexBlocks = [];
   const latexLabels = [];
   const latexAaids = [];
@@ -1956,39 +1956,39 @@ async function renderMarkdown(text, targetElement, options = {}) {
   const eqLabelNumbers = {};
   const eqFallbackBase = chapterRef ? (chapterRef.maxEq || 0) : 0;
   let eqFallbackCount = 0;
-  // Slide-Decks: eigene Labels (nicht im Skript enthalten) bekommen eigene
-  // Nummerierung (S1), (S2), … — abgesetzt von der Skript-Nummerierung.
+  // Slide decks: own labels (not contained in the script) get their own
+  // numbering (S1), (S2), … — set apart from the script numbering.
   let slideEqCount = 0;
   const latexFragments = [];
   processed = _trackedReplace(processed, lines,
     /\$\$([\s\S]*?)\$\$(?:\s*\{#eq:([\p{L}0-9_-]+)(?:\s+tag=(?:"([\p{L}0-9_ '*+.-]+)"|([\p{L}0-9_'*+.-]+)))?\})?(?:\s*\{#([Ff])ragment(?::([\p{L}0-9_-]+))?\})?(?:\s*\{#aaid:([\p{L}0-9_-]+)\})?(?:\s*\{\.?zoom=([\d.]+|auto)\})?/gu,
     (match, latex, label, tagQ, tagU, fchar, id, aaid, zoom) => {
       latexBlocks.push(latex.trim());
-      // {zoom=X} (am Ende): feste Formel-Größe ×X (zu breit → x-Scroll);
-      // auto/ohne = Default: zu breite Formel wird verkleinert (wie Code).
+      // {zoom=X} (at the end): fixed formula size ×X (too wide → x scroll);
+      // auto/none = default: too wide formula is shrunk (like code).
       latexZooms.push(zoom && zoom !== 'auto' ? parseFloat(zoom) : null);
-      // Custom-Tag ({#eq:x tag=Ex}): ersetzt die Nummer, zählt nicht mit
-      // (wie LaTeX \tag). Gleiches Label erneut = wiederholte Gleichung →
-      // erstes Vorkommen bestimmt die Nummer.
+      // Custom tag ({#eq:x tag=Ex}): replaces the number, not counted
+      // (like LaTeX \tag). Same label again = repeated equation →
+      // first occurrence determines the number.
       const tag = ((tagQ || tagU) || '').trim();
       if (label && !(label in eqLabelNumbers)) {
         const g = globalLabels['eq:' + label];
         if (tag) {
           eqLabelNumbers[label] = tag;
         } else if (g && g.kind === 'eq') {
-          eqLabelNumbers[label] = g.num; // gespeichertes Label → exakte globale Nummer
+          eqLabelNumbers[label] = g.num; // saved label → exact global number
         } else if (slideMode) {
           const sl = slidesLabels['eq:' + label]; // typ-qualifiziert (s. slides-refmap)
           if (sl && sl.kind === 'eq') {
-            // slide-eigenes Label → S-Nummer (Tag-String: ohne „S“)
+            // slide-specific label → S number (tag string: without "S")
             eqLabelNumbers[label] = (typeof sl.num === 'number' ? 'S' : '') + sl.num;
           } else {
             slideEqCount += 1;
-            eqLabelNumbers[label] = 'S' + (slidesMaxSEq + slideEqCount); // ungespeichert
+            eqLabelNumbers[label] = 'S' + (slidesMaxSEq + slideEqCount); // unsaved
           }
         } else {
           eqFallbackCount += 1;
-          eqLabelNumbers[label] = eqFallbackBase + eqFallbackCount; // neues (ungespeichertes) Label
+          eqLabelNumbers[label] = eqFallbackBase + eqFallbackCount; // new (unsaved) label
         }
       }
       latexLabels.push(label || null);
@@ -2006,14 +2006,14 @@ async function renderMarkdown(text, targetElement, options = {}) {
   });
 
   // 1i. Extract cross-references: @fig:label / @eq:label / @code:label / @box:label / @tab:label / @sec:label / @kap:label
-  //     + Zitationen @cite:{key} / @citet:{key} / @citep:{key} (BibTeX-Keys; längere
-  //     Alternativen zuerst, damit @citet:/@citep: nicht zu @cite: verkürzt werden)
-  //     + @bibentry:{key} = komplette Quellenangabe (auto-Quellen-Folie der Slide-Decks)
-  // Altes Quellen-Folie-Format aus bereits generierten Decks "[@cite:key] Autoren …":
-  // der manuell ausformulierte Rest der Zeile ist redundant (die Angaben rendert
-  // jetzt der Renderer im Design des Skript-Quellenverzeichnisses) → in
-  // @bibentry:{key} umschreiben; damit verschwinden auch die Links auf den für
-  // Studenten nicht erreichbaren Quellen-Tab.
+  //     + citations @cite:{key} / @citet:{key} / @citep:{key} (BibTeX keys; longer
+  //     alternatives first, so that @citet:/@citep: are not shortened to @cite:)
+  //     + @bibentry:{key} = complete reference (auto sources slide of the slide decks)
+  // Old sources slide format from already generated decks "[@cite:key] Authors …":
+  // the manually written rest of the line is redundant (the details are now rendered
+  // by the renderer in the design of the script bibliography) → rewrite to
+  // @bibentry:{key}; this also removes the links to the sources tab,
+  // which is unreachable for students.
   processed = _trackedReplace(processed, lines, /\[@cite:([\p{L}0-9_-]+)\][^\n]*/gu, (m, key) => '@bibentry:' + key);
   const xrefs = [];
   processed = _trackedReplace(processed, lines, /@(fig|eq|sec|kap|code|box|tab|bibentry|citep|citet|cite):([\p{L}0-9_-]+)/gu, (match, kind, label) => {
@@ -2022,34 +2022,34 @@ async function renderMarkdown(text, targetElement, options = {}) {
   });
 
   // 1j. Extract task references: @task:{id}
-  //     → Aufgaben-Box (Daten via refmap.tasks; Code-Blöcke sind zu
-  //     diesem Zeitpunkt bereits extrahiert → in Code bleibt es literal).
+  //     → task box (data via refmap.tasks; code blocks are at
+  //     this point already extracted → in code it stays literal).
   const taskRefs = [];
   processed = _trackedReplace(processed, lines, /@task:(\d+)/g, (match, id) => {
     taskRefs.push(id);
     return `%%TASKREF_${taskRefs.length - 1}%%`;
   });
-  // @task_mc:{id} → interaktives MC-Widget (static/js/task-mc.js hydratisiert
-  // es nach dem Render; ohne JS/Druck/Export bleibt die normale Aufgaben-Box).
+  // @task_mc:{id} → interactive MC widget (static/js/task-mc.js hydrates
+  // it after the render; without JS/print/export the normal task box stays).
   const taskMcRefs = [];
   processed = _trackedReplace(processed, lines, /@task_mc:(\d+)/g, (match, id) => {
     taskMcRefs.push(id);
     return `%%TASKMC_${taskMcRefs.length - 1}%%`;
   });
-  // @task_applet:{id} → Applet-Aufgabe direkt im Text (static/js/task-applet.js)
+  // @task_applet:{id} → applet task directly in the text (static/js/task-applet.js)
   const taskAppletRefs = [];
   processed = _trackedReplace(processed, lines, /@task_applet:(\d+)/g, (match, id) => {
     taskAppletRefs.push(id);
     return `%%TASKAPPLET_${taskAppletRefs.length - 1}%%`;
   });
 
-  // User-Verweise: @profile:name → Profil-Kachel, @name → Name inline
-  //     (static/js/user-mentions.js füllt Name/Avatar/DM-Icon nach; ohne JS
-  //     bzw. bei unbekanntem User bleibt „@name“ als normaler Text).
-  //     Läuft NACH allen @kind:-Extraktionen (Xrefs/Tasks/Boxen/Spalten sind
-  //     schon Platzhalter). '.'/'-' am Ende gehört nicht zum Namen (Satzende);
-  //     kein Match in E-Mails, URLs (…/@name), @kind:label (`:` + Zeichen;
-  //     „@max: …“ im Chat bleibt ein Verweis) und doppelpunktlosen Befehlen.
+  // User references: @profile:name → profile tile, @name → name inline
+  //     (static/js/user-mentions.js fills in name/avatar/DM icon afterwards; without JS
+  //     or for an unknown user "@name" stays as normal text).
+  //     Runs AFTER all @kind: extractions (xrefs/tasks/boxes/columns are
+  //     already placeholders). '.'/'-' at the end does not belong to the name (sentence end);
+  //     no match in e-mails, URLs (…/@name), @kind:label (`:` + character;
+  //     "@max: …" in chat stays a mention) and colon-less commands.
   const userRefs = [];
   const userRef = (block) => (m, name) => {
     if (!block && /^(?:startbox|endbox|startcolumn|nextcolumn|endcolumn)/i.test(name)) return m;
@@ -2059,80 +2059,80 @@ async function renderMarkdown(text, targetElement, options = {}) {
   processed = _trackedReplace(processed, lines, /(?<![\w@./])@profile:([A-Za-z0-9_.-]*[A-Za-z0-9_])/g, userRef(true));
   processed = _trackedReplace(processed, lines, /(?<![\w@./])@([A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?)(?![\w@-]|\.\w|:\S)/g, userRef(false));
 
-  // 1j2. Extract labeled tables: Pipe-Tabellen-Block + Label-Zeile
-  //      {#tab:label} (optional mit [caption], optional mit {zoom=X})
-  //      direkt darunter → nummerierte Tabelle ("Tab. N: caption") mit
-  //      Anker — Nummer wie bei Abbildungen/Gleichungen/Code/Boxen (im
-  //      Skript gespeichertes Label → Skript-Nummer, in Slides: eigene
-  //      Labels → S1, S2, …). {zoom=X} (führender Punkt optional) skaliert
-  //      die Tabellenschrift (×X, Slides UND Skript) per --tab-zoom an der
-  //      Figure (s. 4b + CSS: main.css/slides.css).
-  //      Der Tabellen-Markdown-Text wird beim Restore per marked.parse
-  //      gerendert; darin enthaltene Platzhalter (%%IC%%/%%LATEX_*%%/
-  //      %%XREF%%/%%TASKREF%% — Extraktion erfolgte vor diesem Schritt)
-  //      füllen die nachfolgenden Restore-Schritte in der Tabelle.
-  //      Unlabelte Tabellen bleiben im Fließtext (natives GFM-Table).
-  //      Ungültige Schreibweise (Text nach der Caption, Label ohne
-  //      Tabelle) → bleibt literal (Tippfehler fallen so auf).
+  // 1j2. Extract labeled tables: pipe table block + label line
+  //      {#tab:label} (optionally with [caption], optionally with {zoom=X})
+  //      directly below → numbered table ("Tab. N: caption") with
+  //      anchor — number like for figures/equations/code/boxes (label saved in the
+  //      script → script number, in slides: own labels → S1, S2, …). {zoom=X} (leading dot optional)
+  //      scales the table font (×X, slides AND script) via --tab-zoom on the
+  //      figure (see 4b + CSS: main.css/slides.css).
+  //      The table markdown text is rendered via marked.parse at restore;
+  //      placeholders contained in it (%%IC%%/%%LATEX_*%%/
+  //      %%XREF%%/%%TASKREF%% — extraction happened before this step)
+  //      are filled by the subsequent restore steps in the table.
+  //      Unlabeled tables stay in the running text (native GFM table).
+  //      Invalid notation (text after the caption, label without
+  //      table) → stays literal
+  //      (typos stand out that way).
   const tables = [];
   const tabLabelNumbers = {};
   const tabFallbackBase = chapterRef ? (chapterRef.maxTab || 0) : 0;
   let tabFallbackCount = 0;
-  // Slide-Decks: slide-eigene Tabellen-Labels → S1, S2, … (wie eq/fig/code).
+  // Slide decks: slide-specific table labels → S1, S2, … (like eq/fig/code).
   let slideTabCount = 0;
-  // Regex-Ende als Lookahead (kein \n-Konsum!): würde der Match das \n der
-  // Label-Zeile fressen, merged die nächste Zeile mit der Placeholder-Zeile
-  // und lines[] behält eine tote Entry → alle folgenden Zeilen um 1 falsch.
+  // Regex end as lookahead (no \n consumption!): if the match ate the \n of the
+  // label line, the next line would merge with the placeholder line
+  // and lines[] would keep a dead entry → all following lines off by 1.
   processed = _trackedReplace(processed, lines,
     /((?:^[ \t]*\|[^\n]*\r?\n)+)[ \t]*(?:\r?\n[ \t]*)*\{#tab:([\p{L}0-9_-]+)\}(?:[ \t]*\[([^\]]*)\])?(?:[ \t]*\{\.?zoom=([\d.]+)\})?[ \t]*(?=\r?\n|$)/gmu,
     (match, tableMd, label, caption, zoom, off, src) => {
       let num;
       if (label in tabLabelNumbers) {
-        num = tabLabelNumbers[label]; // Duplikat → erstes Vorkommen gewinnt
+        num = tabLabelNumbers[label]; // duplicate → first occurrence wins
       } else {
         const g = globalLabels['tab:' + label];
         if (g && g.kind === 'tab') {
-          num = g.num; // gespeichertes Label → exakte globale Nummer
+          num = g.num; // saved label → exact global number
         } else if (slideMode) {
           const sl = slidesLabels['tab:' + label]; // typ-qualifiziert (s. slides-refmap)
           if (sl && sl.kind === 'tab') {
-            num = 'S' + sl.num; // slide-eigenes Label → S-Nummer
+            num = 'S' + sl.num; // slide-specific label → S number
           } else {
             slideTabCount += 1;
-            num = 'S' + (slidesMaxSTab + slideTabCount); // ungespeichert
+            num = 'S' + (slidesMaxSTab + slideTabCount); // unsaved
           }
         } else {
           tabFallbackCount += 1;
-          num = tabFallbackBase + tabFallbackCount; // neues (ungespeichertes) Label
+          num = tabFallbackBase + tabFallbackCount; // new (unsaved) label
         }
         tabLabelNumbers[label] = num;
       }
-      // (sourceLines) Original-Zeilen der Tabellen-Zeilen JETZT erfassen:
-      // der _trackedReplace-Splice ersetzt die ganze Match-Region durch
-      // EINE Pipeline-Zeile — das per-Zeile-Mapping wäre danach weg.
-      // l0 = Pipeline-Zeile der Kopfzeile (Match startet an Zeilenanfang).
+      // (sourceLines) capture the original lines of the table rows NOW:
+      // the _trackedReplace splice replaces the whole match region with
+      // ONE pipeline line — the per-line mapping would be gone afterwards.
+      // l0 = pipeline line of the header row (match starts at line start).
       const l0 = src.slice(0, off).split('\n').length - 1;
-      const nRows = tableMd.split('\n').length - 1; // md endet mit \n
+      const nRows = tableMd.split('\n').length - 1; // md ends with \n
       tables.push({
         md: tableMd,
         label,
         caption: caption || '',
         num,
-        zoom: zoom !== undefined ? parseFloat(zoom) : null, // Schrift ×X (s. 4b)
+        zoom: zoom !== undefined ? parseFloat(zoom) : null, // font ×X (see 4b)
         rows: lines.slice(l0, l0 + nRows),
       });
       return `%%TAB_${tables.length - 1}%%`;
     }
   );
 
-  // 1k. Slide-Fragments → unsichtbarer Sentinel (Typ/ID als data-Attribute,
-  //     überleben die DOMPurify-Sanitize). Formen (Details:
-  //     _applyFragmentMarkers am Ende von renderMarkdown):
-  //       {#fragment}      → normales Fragment (eigener Einblend-Schritt)
-  //       {#fragment:id}   → ID-Gruppe (gleiche ID → gleicher Schritt)
-  //       {#Fragment}      → Gate (Groß, ohne ID): Element + alle FOLGENDEN
-  //                           Inhalte der Folie erscheinen in einem Schritt
-  //     eq/fig haben ihren Marker oben bereits selbst extrahiert.
+  // 1k. Slide fragments → invisible sentinel (type/ID as data attributes,
+  //     survive the DOMPurify sanitize). Forms (details:
+  //     _applyFragmentMarkers at the end of renderMarkdown):
+  //       {#fragment}      → normal fragment (own reveal step)
+  //       {#fragment:id}   → ID group (same ID → same step)
+  //       {#Fragment}      → gate (capitalized, without ID): element + all FOLLOWING
+  //                           content of the slide appear in one step
+  //     eq/fig have already extracted their marker themselves above.
   if (slideMode) {
     processed = _trackedReplace(processed, lines,
       /\{#([Ff])ragment(?::([\p{L}0-9_-]+))?\}/gu,
@@ -2141,18 +2141,18 @@ async function renderMarkdown(text, targetElement, options = {}) {
         return `<span class="aicampus-frag-marker" data-frag="${_fragType(fchar, id)}"${idAttr}></span>`;
       }
     );
-    // {#aaid:label} → Sentinel: _applyFragmentMarkers setzt data-id auf das
-    // umgebende Block-Element (Reveal 4.6: explizites Auto-Animate-Element-
-    // Matching per data-id; in Reveal 5 heißt das Attribut
-    // data-auto-animate-id). eq/fig nehmen {#aaid:…} oben bereits direkt.
+    // {#aaid:label} → sentinel: _applyFragmentMarkers sets data-id on the
+    // surrounding block element (Reveal 4.6: explicit auto-animate element
+    // matching via data-id; in Reveal 5 the attribute is called
+    // data-auto-animate-id). eq/fig already take {#aaid:…} directly above.
     processed = _trackedReplace(processed, lines,
       /\{#aaid:([\p{L}0-9_-]+)\}/gu,
       (m, label) => `<span class="aicampus-aaid-marker" data-aaid="${label}"></span>`
     );
   }
 
-  // 1l. Literal-Image-Tails wiederherstellen (nach 1k, damit enthaltene
-  //     {#fragment}-Token als sichtbarer Text bleiben und KEIN Sentinel werden)
+  // 1l. Restore literal image tails (after 1k, so that contained
+  //     {#fragment} tokens stay visible text and do NOT become a sentinel)
   imgLiteralTails.forEach((item, idx) => {
     const ph = `%%IMGLIT_${idx}%%`;
     const off = processed.indexOf(ph);
@@ -2162,8 +2162,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
     processed = processed.slice(0, off) + item.text + processed.slice(off + ph.length);
   });
 
-  // 2. Render Markdown (marked) — bei sourceLines erst Zeilen-Marker
-  //    einfügen (1m), damit am Ende data-src-line gesetzt werden kann.
+  // 2. Render markdown (marked) — with sourceLines first insert line markers
+  //    (1m), so that data-src-line can be set at the end.
   let html = marked.parse(sourceLines ? _insertSrcLineMarkers(processed, lines, lineOffset, tables) : processed, {
     breaks,
     gfm: true,
@@ -2172,28 +2172,28 @@ async function renderMarkdown(text, targetElement, options = {}) {
   });
 
   // 3. Restore fenced code blocks
-  //    Öffnende Zeile (parseFenceHead): optionale Sprache + optionale
-  //    Tokens in beliebiger Reihenfolge, nahtlos oder mit Leerzeichen:
-  //    {#lines:…} (Slides: Zeilennummern + Per-Line-Reveal, Reveal-
-  //    Highlight-Plugin; "|" = weiterer Schritt),
-  //    {#aaid:label} (Slides: Auto-Animate-ID → <pre data-id=…>; Blöcke
-  //    mit demselben Label auf aufeinanderfolgenden Folien animiert Reveal
-  //    nativ per Zeile ineinander, s. Reveal-Code-Beispiel),
-  //    {#code:label} (+ optionales [caption] direkt danach, ohne
-  //    Leerzeichen): nummerierter Code-Block ("Code N") mit Anker —
-  //    Nummer wie bei Abbildungen/Formeln (im Skript gespeichertes Label →
-  //    Skript-Nummer, in Slides: eigene Labels → S1, S2, …); in Slides ist
-  //    die Nummer klickbar (→ Skript). Beschriftete Blöcke stehen in einer
-  //    „Codes-Tabelle“ im Inhaltsverzeichnis (via refmap).
-  //    {.zoom=X} / {.height=Y} (Schriftgröße / Max-Höhe + internes
-  //    Scrollen; Slides UND Skript — Inline-Styles am <pre>, die auch von
-  //    den hljs-Clones geerbt werden).
-  //    Unbekanntes Token/Duplikat → Fallback: die erste Zeile ist Sprache
-  //    NUR wenn rein (sonst Code-Teil).
+  //    Opening line (parseFenceHead): optional language + optional
+  //    tokens in any order, seamless or with spaces:
+  //    {#lines:…} (slides: line numbers + per-line reveal, Reveal
+  //    highlight plugin; "|" = further step),
+  //    {#aaid:label} (slides: auto-animate ID → <pre data-id=…>; blocks
+  //    with the same label on consecutive slides are animated by Reveal
+  //    natively line by line, see Reveal code example),
+  //    {#code:label} (+ optional [caption] directly after, without
+  //    space): numbered code block ("Code N") with anchor —
+  //    number like for figures/formulas (label saved in the script →
+  //    script number, in slides: own labels → S1, S2, …); in slides
+  //    the number is clickable (→ script). Captioned blocks appear in a
+  //    "codes table" in the table of contents (via refmap).
+  //    {.zoom=X} / {.height=Y} (font size / max height + internal
+  //    scrolling; slides AND script — inline styles on the <pre>, which are also
+  //    inherited by the hljs clones).
+  //    Unknown token/duplicate → fallback: the first line is the language
+  //    ONLY if pure (otherwise code part).
   const codeLabelNumbers = {};
   const codeFallbackBase = chapterRef ? (chapterRef.maxCode || 0) : 0;
   let codeFallbackCount = 0;
-  // Slide-Decks: slide-eigene Code-Labels → S1, S2, … (wie eq/fig).
+  // Slide decks: slide-specific code labels → S1, S2, … (like eq/fig).
   let slideCodeCount = 0;
   fencedCodeBlocks.forEach((content, idx) => {
     const safe = content.replace(escapedDollar, '$');
@@ -2223,53 +2223,53 @@ async function renderMarkdown(text, targetElement, options = {}) {
     if (codeBody === undefined) codeBody = safe;
     const escaped = codeBody.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\$\$/g, '$$$$$$$$');
     const langAttr = language ? ` class="language-${language}"` : '';
-    // Slides ohne {#lines}: bares data-line-numbers → das Reveal-Highlight-
-    // Plugin baut die hljs-ln-Tabelle (Zeilennummern) OHNE Highlight-
-    // Schritte (auch nötig für {#aaid}: die .hljs-ln-code-Zellen braucht
-    // das native AutoAnimate zum Zeilen-Matching).
+    // Slides without {#lines}: bare data-line-numbers → the Reveal highlight
+    // plugin builds the hljs-ln table (line numbers) WITHOUT highlight
+    // steps (also needed for {#aaid}: native AutoAnimate needs the
+    // .hljs-ln-code cells for line matching).
     const linesAttr = lineNumbers
       ? ` data-line-numbers="${escapeHtml(lineNumbers.trim())}"`
       : (slideMode || blockAaid ? ' data-line-numbers' : '');
     const aaidAttr = blockAaid ? ` data-id="${blockAaid}"` : '';
-    // {.zoom=X} → font-size in em (Text bleibt scharf; das Theme-Padding
-    // 1em am code skaliert proportional mit), {.height=Y} → max-height +
-    // internes Scrollen (die hljs-Clones sind absolute Kinder → sie
-    // scrollen MIT dem Container, das Zeilen-Alignement bleibt erhalten).
-    // !important: muss auch die !important-Regeln von main.css (Skript-
-    // Ansicht/Thumbnails: pre font-size 0.825rem) schlagen — Inline-
-    // !important gewinnt gegen Stylesheet-!important.
+    // {.zoom=X} → font-size in em (text stays sharp; the theme padding
+    // 1em on code scales proportionally), {.height=Y} → max-height +
+    // internal scrolling (the hljs clones are absolute children → they
+    // scroll WITH the container, the line alignment is preserved).
+    // !important: must also beat the !important rules of main.css (script
+    // view/thumbnails: pre font-size 0.825rem) — inline
+    // !important wins against stylesheet !important.
     let preStyle = '';
-    // {.zoom=auto} = Default (kein Inline-Font → Breiten-Auto-Fit greift:
-    // slides.js _shrinkWideCodeIn bzw. Skript _fitWidths).
+    // {.zoom=auto} = default (no inline font → width auto-fit applies:
+    // slides.js _shrinkWideCodeIn or script _fitWidths).
     if (codeZoom !== null && codeZoom !== 'auto') {
       preStyle += `font-size:${codeZoom}em !important;`;
     }
-    // {.height}: mit dem Auto-Fit skalierbar (fitPxExpr, s. o.) — im
-    // Skript Fallback 1 → px unverändert.
-    // {.height=auto} (in Slides auch Default): Klasse statt Inline-Style —
-    // slides.css: volle Höhe, slides.js verkleinert im Notfall (Folie passt
-    // selbst auf Minimal-Skala nicht) die Code-Schrift (s. fitSlideSection).
+    // {.height}: scalable with the auto-fit (fitPxExpr, see above) — in the
+    // script fallback 1 → px unchanged.
+    // {.height=auto} (also default in slides): class instead of inline style —
+    // slides.css: full height, slides.js shrinks the code font in an emergency (slide does not fit
+    // even at minimal scale) (see fitSlideSection).
     if (codeHeight !== null && codeHeight !== 'auto') preStyle += `max-height:${fitPxExpr(codeHeight)} !important;overflow:auto !important;`;
     const preStyleAttr = preStyle ? ` style="${preStyle}"` : '';
     const preClassAttr = (codeHeight === 'auto' || (codeHeight === null && slideMode)) ? ' class="aicampus-code-hauto"' : '';
     let blockHtml = `<pre${aaidAttr}${preClassAttr}${preStyleAttr}><code${langAttr}${linesAttr}>${escaped}</code></pre>`;
-    // {#code:label} und/oder [caption] → Code-Figur mit Caption
-    // ("Code N: caption"), wie bei Abbildungen.
+    // {#code:label} and/or [caption] → code figure with caption
+    // ("Code N: caption"), like for figures.
     if (codeLabel !== null || codeCaption !== null) {
       if (codeLabel !== null) {
         if (codeLabel in codeLabelNumbers) {
-          codeNum = codeLabelNumbers[codeLabel]; // Duplikat → erstes Vorkommen
+          codeNum = codeLabelNumbers[codeLabel]; // duplicate → first occurrence
         } else {
           const g = globalLabels['code:' + codeLabel];
           if (g && g.kind === 'code') {
-            codeNum = g.num; // gespeichertes Label → exakte globale Nummer
+            codeNum = g.num; // saved label → exact global number
           } else if (slideMode) {
             const sl = slidesLabels['code:' + codeLabel]; // typ-qualifiziert (s. slides-refmap)
             if (sl && sl.kind === 'code') {
-              codeNum = 'S' + sl.num; // slide-eigenes Label → S-Nummer
+              codeNum = 'S' + sl.num; // slide-specific label → S number
             } else {
               slideCodeCount += 1;
-              codeNum = 'S' + (slidesMaxSCode + slideCodeCount); // ungespeichert
+              codeNum = 'S' + (slidesMaxSCode + slideCodeCount); // unsaved
             }
           } else {
             codeFallbackCount += 1;
@@ -2307,17 +2307,17 @@ async function renderMarkdown(text, targetElement, options = {}) {
     html = html.replace(`%%IC${idx}%%`, `<code>${escaped}</code>`);
   });
 
-  // 4b. Restore labeled tables: Tabellen-Markdown per marked.parse → <table>,
-  //     in <figure class="aicampus-table-figure"> mit Caption "Tab. N: caption"
-  //     + Anker tab:label (wie Abbildungen/Code). MUST vor Schritt 6
-  //     (Inline-Math) stehen: die Zell-Platzhalter (%%LATEX_INLINE%%/
-  //     %%XREF%%/%%TASKREF%%) füllen die nachfolgenden html.replace direkt
-  //     in der Tabelle. Nummer: im Skript gespeichertes Label → in Slides
-  //     klickbar (→ Skript), wie bei eq/fig/code.
+  // 4b. Restore labeled tables: table markdown via marked.parse → <table>,
+  //     in <figure class="aicampus-table-figure"> with caption "Tab. N: caption"
+  //     + anchor tab:label (like figures/code). MUST come before step 6
+  //     (inline math): the cell placeholders (%%LATEX_INLINE%%/
+  //     %%XREF%%/%%TASKREF%%) are filled by the subsequent html.replace directly
+  //     in the table. Number: label saved in the script → in slides
+  //     clickable (→ script), like for eq/fig/code.
   tables.forEach((t, idx) => {
-    // Bild-Literal-Tails, die IN der Tabelle liegen, hier mit-restaurieren
-    // (1l hat nur den Haupttext behandelt — die Tabelle ist zu dem Zeitpunkt
-    // bereits extrahiert).
+    // Also restore image literal tails that lie IN the table here
+    // (1l handled only the main text — the table is at that point
+    // already extracted).
     let tableMd = t.md;
     imgLiteralTails.forEach((item, i) => {
       tableMd = tableMd.split(`%%IMGLIT_${i}%%`).join(item.text);
@@ -2330,9 +2330,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
         return `<a class="aicampus-tab-num-link" href="/courses/${cid}/script#tab:${t.label}" title="${_('Go to the table in the lecture notes')}">${_c('Tab.')} ${t.num}</a>`;
       })()
       : `${_c('Tab.')} ${t.num}`;
-    // {zoom=X}: --tab-zoom an der Figure (vererbt die Tabelle) → Schrift ×X
-    // (CSS: calc(… * var(--tab-zoom, 1)) in main.css/slides.css); die
-    // Caption (figcaption) bleibt in Normalgröße, wie beim Code-Zoom.
+    // {zoom=X}: --tab-zoom on the figure (inherited by the table) → font ×X
+    // (CSS: calc(… * var(--tab-zoom, 1)) in main.css/slides.css); the
+    // caption (figcaption) stays at normal size, as with code zoom.
     const zoomAttr = t.zoom != null ? ` style="--tab-zoom: ${t.zoom}"` : '';
     const figHtml =
       `<figure id="tab:${t.label}" class="aicampus-table-figure"${zoomAttr}>${tableHtml}` +
@@ -2340,20 +2340,20 @@ async function renderMarkdown(text, targetElement, options = {}) {
     html = html.replace(`%%TAB_${idx}%%`, figHtml.replace(/\$/g, '$$$$'));
   });
 
-  // 6a0. Heading-Nummerierung (h2–h6) + {#sec:label}-Anker — VOR den
-  //      Figuren (6a), damit Figuren-Captions (renderCaptionRef) lokale
-  //      @sec:-Nummern (secLabelNumbers) auflösen können; der Rest der
-  //      Xref-Auflösung (6b) funktioniert unverändert weiter.
-  //      Kapitelnummer aus dem refmap (rollenabhängig: Student = veröffentlichte
-  //      Nummerierung). Ohne Kapitel-Kontext (Aufgaben-Seiten, Antwort-Previews)
-  //      → keine Nummer; labelte Sections bekommen trotzdem ihren Anker.
+  // 6a0. Heading numbering (h2–h6) + {#sec:label} anchors — BEFORE the
+  //      figures (6a), so that figure captions (renderCaptionRef) can resolve local
+  //      @sec: numbers (secLabelNumbers); the rest of the
+  //      xref resolution (6b) keeps working unchanged.
+  //      Chapter number from the refmap (role-dependent: student = published
+  //      numbering). Without chapter context (task pages, answer previews)
+  //      → no number; labeled sections still get their anchor.
   const chapterNum = chapterRef && chapterRef.num != null ? chapterRef.num : null;
   const secLabelNumbers = {};
   {
     const frag = document.createElement('div');
     frag.innerHTML = html;
-    // {short: Kurztitel} (Slides: Kurzform für die Übertitel, s. slides.js) wird
-    // nicht angezeigt; steht am Zeilenende, ggf. vor {#sec:label}.
+    // {short: Short title} (slides: short form for the overtitles, see slides.js) is
+    // not displayed; stands at the line end, possibly before {#sec:label}.
     frag.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((h) => {
       const sm = /\s*\{short:[\s\S]*?\}(?=\s*(?:\{#sec:[\p{L}0-9_-]+\})?\s*$)/u.exec(h.innerHTML);
       if (sm) h.innerHTML = h.innerHTML.slice(0, sm.index) + h.innerHTML.slice(sm.index + sm[0].length);
@@ -2404,27 +2404,27 @@ async function renderMarkdown(text, targetElement, options = {}) {
     html = frag.innerHTML;
   }
 
-  // Xref-Auflösung für Fließtext (6b) UND Figuren-Captions (renderCaptionRef,
+  // Xref resolution for running text (6b) AND figure captions (renderCaptionRef,
   // via captionCtx.xrefFor):
-  // 1) in diesem Dokument (nur außerhalb der Slides; dort würde Reveal den
-  //    In-Page-Hash als Folien-Übergang lesen) → In-Page-Anker,
-  // 2) Skript-Ref-Map → direkter Link zum Objekt im Skript (Kapitel-Labels
-  //    (chapter: true) verlinken auf #chapter-{id}, Anzeige „Kap. N"),
-  // 3) Slide-Ref-Map → Link auf die Folie im Slide-Deck („… S{n}"),
-  // 4) aktuelle Folie (nur Slides): im Slide definiert, aber noch NICHT in
-  //    der Refmap (z. B. ungespeichert im Editor) → lokale S-Fallback-Nummer,
-  //    Link auf die aktuelle Folie,
-  // 5) unbekannt → ❓.
-  // @box: zeigt den Box-Typ-Titel an (CALLOUT_TYPES; Typ-Quelle:
-  // Skript-Ref-Map → Slide-Ref-Map → lokal).
-  // tipDollarEsc = $-Escape des data-xref-tip-JSONs (wird per Callback
-  // LITERAL eingesetzt): Fließtext (6b) gibt '$$', weil dort
-  // html.replace(ph, refHtml) ein Escape-Level isst ($$ → $); Captions geben
-  // '$', weil die figHtml-Ebene (6a: figHtml.replace(/\$/g, '$$$$')) dasselbe
-  // Niveau übernimmt.
-  // resolveXref liefert die Daten {kind, href, text, tipPreview, html?}
-  // (auch für Links IN Formeln, s. _mathXrefsToLatex); html = fertiger
-  // Lock-/❓-Marker, wenn es keinen Link gibt.
+  // 1) in this document (only outside slides; there Reveal would read the
+  //    in-page hash as a slide transition) → in-page anchor,
+  // 2) script refmap → direct link to the object in the script (chapter labels
+  //    (chapter: true) link to #chapter-{id}, display "Ch. N"),
+  // 3) slide refmap → link to the slide in the slide deck ("… S{n}"),
+  // 4) current slide (slides only): defined in the slide but NOT yet in
+  //    the refmap (e.g. unsaved in the editor) → local S fallback number,
+  //    link to the current slide,
+  // 5) unknown → ❓.
+  // @box: shows the box type title (CALLOUT_TYPES; type source:
+  // script refmap → slide refmap → local).
+  // tipDollarEsc = $ escape of the data-xref-tip JSON (inserted LITERALLY
+  // via callback): running text (6b) gives '$$', because there
+  // html.replace(ph, refHtml) eats one escape level ($$ → $); captions give
+  // '$', because the figHtml level (6a: figHtml.replace(/\$/g, '$$$$')) takes over the same
+  // level.
+  // resolveXref returns the data {kind, href, text, tipPreview, html?}
+  // (also for links IN formulas, see _mathXrefsToLatex); html = finished
+  // lock/❓ marker if there is no link.
   const resolveXref = (kindRaw, label) => {
     const kind = kindRaw === 'kap' ? 'sec' : kindRaw;
     const local =
@@ -2436,7 +2436,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
       : secLabelNumbers[label];
     const g = globalLabels[kind + ':' + label]; // kind-prefixed (s. script-refmap)
     const sl = slidesLabels[kind + ':' + label]; // typ-qualifiziert (s. slides-refmap)
-    // Hover-Vorschau (refmap-"preview"): zeigt das Zielobjekt beim Hovern an.
+    // Hover preview (refmap "preview"): shows the target object on hover.
     const tipPreview =
       (g && g.kind === kind && g.preview) ||
       (sl && sl.kind === kind && sl.preview) ||
@@ -2455,7 +2455,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const useLocalAnchor = kind === 'sec' || !slideMode;
     const figInner = kind === 'fig' && useLocalAnchor ? figInnerLocal[label] : null;
     if (useLocalAnchor && figInner && figInner.num != null) {
-      // Subfigure-Inner: „Abb. N a)“ = Komplex-Nummer + Letter, In-Page-Anker.
+      // Subfigure inner: "Fig. N a)" = complex number + letter, in-page anchor.
       res.href = `#fig:${label}`;
       res.text = `${_c('Fig.')} ${figInner.num} ${figInner.letter})`;
     } else if (useLocalAnchor && local) {
@@ -2469,18 +2469,18 @@ async function renderMarkdown(text, targetElement, options = {}) {
       res.href = `/courses/${cid}/script#${anchor}`;
       res.text = `${text} ${g.num}${subSuffix}`;
     } else if (sl && sl.kind === kind) {
-      // Slide-eigenes Objekt (kein Skript-Label): Link auf die Folie.
+      // Slide-specific object (no script label): link to the slide.
       const cid = (slidesRefMap && slidesRefMap.courseId) || (refMap && refMap.courseId) || '';
       const subSuffix = kind === 'fig' && sl.sub ? ` ${sl.sub})` : '';
       res.href = `/courses/${cid}/slides/${sl.deckId}/present#/${sl.h}/${sl.v}`;
-      const sPrefix = typeof sl.num === 'number' ? 'S' : ''; // Tag (String) ohne „S“
+      const sPrefix = typeof sl.num === 'number' ? 'S' : ''; // tag (string) without "S"
       res.text = `${kindText} ${sPrefix}${sl.num}${subSuffix}`;
     } else if (slideMode && (local || (kind === 'fig' && figInnerLocal[label]))) {
-      // Im aktuellen Slide definiert, aber noch nicht in der Refmap
-      // (z. B. im Editor gerade erst angelegt und ungespeichert): Nummer
-      // aus der lokalen Extraktion (S-Fallback, dieselbe Zählung wie
-      // Refmap), Link auf die aktuelle Folie — In-Page-Anker sind in
-      // Slides nicht nutzbar (Reveal liest sie als Folien-Übergang).
+      // Defined in the current slide but not yet in the refmap
+      // (e.g. just created in the editor and unsaved): number
+      // from the local extraction (S fallback, same counting as the
+      // refmap), link to the current slide — in-page anchors are not usable in
+      // slides (Reveal reads them as slide transition).
       const inner = kind === 'fig' ? figInnerLocal[label] : null;
       const num = inner && inner.num != null ? inner.num : local;
       const subSuffix = inner && inner.letter ? ` ${inner.letter})` : '';
@@ -2488,10 +2488,10 @@ async function renderMarkdown(text, targetElement, options = {}) {
       res.href = href;
       res.text = `${kindText} ${num}${subSuffix}`;
     } else {
-      // Label existiert, liegt aber in einem für diese Rolle NICHT
-      // freigeschalteten Kapitel (hiddenLabels): kein ❓-Fehler, sondern
-      // Lock-Marker ohne Link („Kap./Abb./… + geschlossenes Auge“,
-      // Hover: „Inhalt noch nicht freigegeben“).
+      // Label exists but lies in a chapter that is NOT unlocked
+      // for this role (hiddenLabels): no ❓ error, but
+      // lock marker without link ("Ch./Fig./… + closed eye",
+      // hover: "content not yet released").
       const hl = (refMap && refMap.hiddenLabels) || {};
       const h = hl[kind + ':' + label];
       if (h !== undefined) {
@@ -2516,23 +2516,23 @@ async function renderMarkdown(text, targetElement, options = {}) {
       ? `<a href="${x.href}" class="aicampus-xref"${tipAttr}>${x.text}</a>`
       : `<span class="aicampus-xref"${tipAttr}>${x.text}</span>`;
   };
-  // Caption-Pfad (Figuren-Captions + TOC): $-Escape übernimmt die
-  // figHtml-Ebene (s. oben) → hier nur ein $-Niveau.
+  // Caption path (figure captions + TOC): the $ escape is handled by the
+  // figHtml level (see above) → here only one $ level.
   captionCtx.xrefFor = (kind, label) => resolveXrefHtml(kind, label, '$');
 
-  // Xref-/Zitations-Tokens IN Formeln (alle Fließtext-Arten außer
-  // @task:/@bibentry:) → KaTeX-\href-Links (aufrecht, klickbar) — erst hier,
-  // im Restore (nach 6a0 + resolveXref), denn Label-Nummern/Ref-Maps sind zu
-  // Extraktionszeit (1g/1h) noch unvollständig (Vorwärtsreferenzen!).
-  // Auflösung = resolveXref (identisch zum Fließtext 6b); Zitationen =
-  // kursweite Nummer + dieselbe href-Regel wie 6b. Zitierte Einträge landen zusätzlich
-  // in citedRefs (→ Quellenliste / auto-Quellen-Folie). IM MATH-MODUS wird
-  // das Link in \text{…} verpackt (gültiges aufrechtes Atom, auch in
-  // aligned/\frac); in KaTeX-Textmodi (\text/\mbox/\textrm/…) erbt das nackte
-  // \href die umgebende Schrift. Unbekannte Labels → Literal
-  // "? kind:label" (kein KaTeX-Error). refs = [{url, key?, tip?}] für
-  // _injectMathRefKeys (key = Zitations-Schlüssel → data-refkey,
-  // tip = Hover-Vorschau {k, p} wie im Fließtext → data-xref-tip).
+  // Xref/citation tokens IN formulas (all running-text kinds except
+  // @task:/@bibentry:) → KaTeX \href links (upright, clickable) — only here,
+  // in the restore (after 6a0 + resolveXref), because label numbers/refmaps are
+  // still incomplete at extraction time (1g/1h) (forward references!).
+  // Resolution = resolveXref (identical to running text 6b); citations =
+  // course-wide number + same href rule as 6b. Cited entries additionally end up
+  // in citedRefs (→ bibliography / auto sources slide). IN MATH MODE
+  // the link is wrapped in \text{…} (valid upright atom, also in
+  // aligned/\frac); in KaTeX text modes (\text/\mbox/\textrm/…) the bare
+  // \href inherits the surrounding font. Unknown labels → literal
+  // "? kind:label" (no KaTeX error). refs = [{url, key?, tip?}] for
+  // _injectMathRefKeys (key = citation key → data-refkey,
+  // tip = hover preview {k, p} as in running text → data-xref-tip).
   const _mathXrefsToLatex = (latex) => {
     const refs = [];
     const out = latex.replace(
@@ -2560,7 +2560,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
           refs.push({ url, key: label, tip: p ? { k: kind, p } : null });
           return wrap(`\\href{${url}}{${_texSafeText(text)}}`);
         }
-        // fig/eq/sec/kap/code/box/tab: dieselbe Auflösung wie im Fließtext.
+        // fig/eq/sec/kap/code/box/tab: same resolution as in running text.
         const x = resolveXref(kind, label);
         if (x.href) {
           refs.push({ url: x.href, tip: x.tipPreview ? { k: x.kind, p: x.tipPreview } : null });
@@ -2573,11 +2573,11 @@ async function renderMarkdown(text, targetElement, options = {}) {
   };
 
   // 5. Restore LaTeX blocks (labeled ones as numbered equation "(N)")
-  //    Slide-Mode: Nummer eines im Skript vorhandenen Labels ist klickbar und
-  //    verlinkt zur Gleichung im Skript; slide-eigene Labels zeigen (S1), …
-  //    Performance: erst alle Ersetzungen sammeln, dann EIN Regex-Durchlauf
-  //    (ein html.replace pro Formel wäre quadratisch — Kapitel mit ~1000
-  //    Formeln → mehrere MB HTML × 1000 Kopien). Callback → $ bleibt literal.
+  //    Slide mode: number of a label present in the script is clickable and
+  //    links to the equation in the script; slide-specific labels show (S1), …
+  //    Performance: first collect all replacements, then ONE regex pass
+  //    (one html.replace per formula would be quadratic — chapter with ~1000
+  //    formulas → several MB HTML × 1000 copies). Callback → $ stays literal.
   const latexBlockHtml = [];
   latexBlocks.forEach((latex, idx) => {
     const mx = _mathXrefsToLatex(latex);
@@ -2592,7 +2592,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const fragAttrs = frag
       ? ` data-frag="${frag.type}"${frag.id ? ` data-frag-id="${frag.id}"` : ''}`
       : '';
-    // Auto-Animate-Element-ID (Reveal 4.6: data-id, s. {#aaid:…})
+    // Auto-animate element ID (Reveal 4.6: data-id, see {#aaid:…})
     const aaidAttr = aaid ? ` data-id="${aaid}"` : '';
     if (label) {
       const num = eqLabelNumbers[label];
@@ -2610,52 +2610,52 @@ async function renderMarkdown(text, targetElement, options = {}) {
         `<div id="eq:${label}" class="aicampus-equation"${fragAttrs}${aaidAttr}>${rendered}${numHtml}</div>`;
       latexBlockHtml[idx] = wrapped;
     } else if (frag || aaid) {
-      // Unlabeled + Fragment: Katex' <span class="katex-display"> in ein
-      // fragmentierbares Block-Element verpacken (wird beim innerHTML-Parse
-      // aus dem umgebenden <p> gehoistet, wie beim labeled Fall). Die
-      // Reveal-Klasse + Index vergibt _applyFragmentMarkers (slideMode).
+      // Unlabeled + fragment: wrap KaTeX's <span class="katex-display"> in a
+      // fragmentable block element (is hoisted out of the surrounding <p> during the innerHTML parse,
+      // like in the labeled case). The
+      // Reveal class + index is assigned by _applyFragmentMarkers (slideMode).
       latexBlockHtml[idx] = `<div${fragAttrs}${aaidAttr}>${rendered}</div>`;
     } else {
       latexBlockHtml[idx] = rendered;
     }
   });
-  // Einsetzen erst NACH DOMPurify (Schritt 10b) — s. dort.
+  // Insert only AFTER DOMPurify (step 10b) — see there.
 
-  // 6. Restore inline LaTeX (inkl. in-Formel-Xrefs, s. _mathXrefsToLatex)
-  //    Ein Regex-Durchlauf statt html.replace pro Formel (s. Schritt 5).
+  // 6. Restore inline LaTeX (incl. in-formula xrefs, see _mathXrefsToLatex)
+  //    One regex pass instead of html.replace per formula (see step 5).
   const latexInlineHtml = latexInlines.map((latex) => {
     const mx = _mathXrefsToLatex(latex);
     return _injectMathRefKeys(renderLatexInline(mx.latex), mx.refs);
   });
-  // Einsetzen erst NACH DOMPurify (Schritt 10b) — s. dort.
+  // Insert only AFTER DOMPurify (step 10b) — see there.
 
 
-  // 6a. Restore numbered figures (.html-Medien als interaktives Iframe)
-  //     {.height=X} (px, Max-Höhe) / {.zoom=X} wirken in Slides UND Skript.
-  //     !important: schlägt die generischen img-/applet-Regeln aus
-  //     slides.css/main.css (height:auto, max-height, width:100% — alle mit
-  //     !important; Inline-!important gewinnt).
-  //     Höhe = max-height (nicht exakt): Medien nutzen die verfügbare Breite
-  //     ratio-erhaltend aus, bis die Max-Höhe erreicht ist ("contain"-Effekt
-  //     über die Basis-CSS max-width:100% + height:auto). Applets: volle
-  //     Breite, interne Scrollbar, wenn die Max-Höhe überschritten wird.
+  // 6a. Restore numbered figures (.html media as interactive iframe)
+  //     {.height=X} (px, max height) / {.zoom=X} work in slides AND script.
+  //     !important: beats the generic img/applet rules from
+  //     slides.css/main.css (height:auto, max-height, width:100% — all with
+  //     !important; inline !important wins).
+  //     Height = max-height (not exact): media use the available width
+  //     while preserving the ratio until the max height is reached ("contain" effect
+  //     via the base CSS max-width:100% + height:auto). Applets: full
+  //     width, internal scrollbar when the max height is exceeded.
   figures.forEach((f, idx) => {
     const safeAlt = escapeHtml(f.alt);
     const isApplet = isAppletSrc(f.src);
-    // Externe Website/YouTube (http(s)): keine Auto-Sizing-Nachrichten →
-    // {.height=Y} setzt die ECHTE Höhe (height, nicht max-height) —
-    // sonst bliebe das Iframe bei der Browser-Default-Höhe (150 px) und
-    // die Angabe wirkte nicht. YouTube-Watch-Links → Embed-Player.
+    // External website/YouTube (http(s)): no auto-sizing messages →
+    // {.height=Y} sets the REAL height (height, not max-height) —
+    // otherwise the iframe would stay at the browser default height (150 px) and
+    // the setting would have no effect. YouTube watch links → embed player.
     const isExternalApplet = isApplet && /^https?:\/\//i.test(f.src);
     const isVideo = youtubeEmbedSrc(f.src) !== null;
     const effSrc = youtubeEmbedSrc(f.src) || f.src;
     const parts = [];
     let dataZoom = '';
     if (isVideo && f.height != null) {
-      // YouTube: fixe Höhe + proportionale Breite (16:9), zentriert in
-      // der Figure (text-align:center). Inline-!important schlägt die
-      // width:100%-Regel (slides.css) und die 9em-Default-Max-Höhe.
-      // Höhen mit dem Auto-Fit skalierbar (fitPxExpr, s. o.).
+      // YouTube: fixed height + proportional width (16:9), centered in
+      // the figure (text-align:center). Inline !important beats the
+      // width:100% rule (slides.css) and the 9em default max height.
+      // Heights scalable with the auto-fit (fitPxExpr, see above).
       const hExpr = f.zoom != null ? `calc(${fitPxExpr(f.height)} / ${f.zoom})` : fitPxExpr(f.height);
       const wExpr = f.zoom != null
         ? `calc(${fitPxExpr(f.height)} * 16 / 9 / ${f.zoom})`
@@ -2664,14 +2664,14 @@ async function renderMarkdown(text, targetElement, options = {}) {
       parts.push(`max-height: ${hExpr} !important`);
       parts.push(`width: ${wExpr} !important`);
     } else if (f.height != null) {
-      // Höhe in sichtbaren px. Gezoomtes Applet: geteilt durch den
-      // Zoom-Faktor, da die transform die Iframe-Layout-Box skaliert.
+      // Height in visible px. Zoomed applet: divided by the
+      // zoom factor, since the transform scales the iframe layout box.
       parts.push(f.zoom != null
         ? `${isExternalApplet ? 'height' : 'max-height'}: calc(${fitPxExpr(f.height)} / ${f.zoom}) !important`
         : `${isExternalApplet ? 'height' : 'max-height'}: ${fitPxExpr(f.height)} !important`);
-      // Externe Website: die 9em-Default-Max-Höhe (slides.css, Stylesheet-
-      // !important) dürfte die explizite height nicht deckeln → gleiche
-      // Max-Höhe inline (Inline-!important gewinnt).
+      // External website: the 9em default max height (slides.css, stylesheet
+      // !important) must not cap the explicit height → same
+      // max height inline (inline !important wins).
       if (isExternalApplet) {
         parts.push(f.zoom != null
           ? `max-height: calc(${fitPxExpr(f.height)} / ${f.zoom}) !important`
@@ -2679,22 +2679,22 @@ async function renderMarkdown(text, targetElement, options = {}) {
       }
     }
     if (f.zoom != null) {
-      // Zoom via transform (universell unterstützt, im Gegensatz zur
-      // zoom-Property): Width-Kompensation + Skalierung füllen exakt die
-      // Spaltenbreite; der Wrapper übernimmt die sichtbare (geskalte) Höhe.
-      // (Video mit expliziter {.height} trägt oben bereits die 16:9-Breite.)
+      // Zoom via transform (universally supported, unlike the
+      // zoom property): width compensation + scaling fill exactly the
+      // column width; the wrapper takes over the visible (scaled) height.
+      // (Video with explicit {.height} already carries the 16:9 width above.)
       if (!(isVideo && f.height != null)) parts.push(`width: calc(100% / ${f.zoom}) !important`);
       parts.push(`transform: scale(${f.zoom})`);
       parts.push('transform-origin: 0 0');
-      // Ohne explizite {.height} gilt die Default-Max-Höhe (9em in Slides)
-      // auch für gezoomte Applets — die slides.css-Regel teilt sie durch
-      // --tz (transform vergrößert die Layout-Box), damit die sichtbare
-      // Höhe der zoomlosen Default-Höhe entspricht. --tz setzen, damit sie
-      // ohne data-max-h greift. (Bilder mit Zoom behalten none: Zoom ist
-      // Applet-Semantik, die 7em-Bild-Cap soll dort nicht zuschlagen.)
+      // Without explicit {.height} the default max height (9em in slides) applies
+      // also to zoomed applets — the slides.css rule divides it by
+      // --tz (transform enlarges the layout box), so that the visible
+      // height matches the zoomless default height. Set --tz so that it applies
+      // without data-max-h. (Images with zoom keep none: zoom is
+      // applet semantics, the 7em image cap should not apply there.)
       if (isApplet) parts.push(`--tz: ${f.zoom}`);
       else if (f.height == null) parts.push('max-height: none !important');
-      dataZoom = ` data-zoom="${f.zoom}"`; // Auto-Sizing: Clamp zoom-korrigiert
+      dataZoom = ` data-zoom="${f.zoom}"`; // auto-sizing: clamp zoom-corrected
     }
     const mediaStyle = parts.length ? ` style="${parts.join('; ')}"` : '';
     const dataMaxH = isApplet && !isExternalApplet && f.height != null ? ` data-max-h="${f.height}"` : '';
@@ -2703,18 +2703,18 @@ async function renderMarkdown(text, targetElement, options = {}) {
       : isVideoSrc(f.src)
       ? `<video src="${escapeHtml(f.src)}" preload="metadata"${videoAttrs(f)}${mediaStyle}></video>`
       : `<img src="${escapeHtml(f.src)}" alt="${safeAlt}"${mediaStyle}>`;
-    // Gezoomte Applets in einen overflow:hidden-Wrapper (sichtbare =
-    // geskalte Höhe; transform ändert die Iframe-Layout-Box nicht). Initiale
-    // Höhe: Applets = Auto-Sizing-Default (150 px × zoom), ggf. auf die
-    // Max-Höhe begrenzt (der Auto-Sizing-Listener clamped danach ebenfalls);
-    // externe Websites = exakt die vorgegebene Höhe (Iframe-Höhe ist fix);
-    // Videos ohne {.height} = Spaltenbreite × 9/16 (16:9, CSS aspect-ratio).
-    // WICHTIG: <span>, kein <div> — ein div würde das umgebende <p>
-    // (HTML-Parsing, unabhängig vom CSS display) schließen und das Iframe
-    // in einen anderen font-size-Kontext rücken (p = 0.95em); die
-    // em-basierte Default-Max-Höhe müsste dann nicht mehr der zoomlosen
-    // Default-Höhe am selben Ort entsprechen. Ein span mit
-    // display:inline-block + width:100% bleibt im <p> (s. CSS).
+    // Zoomed applets into an overflow:hidden wrapper (visible =
+    // scaled height; transform does not change the iframe layout box). Initial
+    // height: applets = auto-sizing default (150 px × zoom), possibly limited to the
+    // max height (the auto-sizing listener clamps afterwards as well);
+    // external websites = exactly the given height (iframe height is fixed);
+    // videos without {.height} = column width × 9/16 (16:9, CSS aspect-ratio).
+    // IMPORTANT: <span>, not <div> — a div would close the surrounding <p>
+    // (HTML parsing, independent of CSS display) and move the iframe
+    // into a different font-size context (p = 0.95em); the
+    // em-based default max height would then no longer have to match the zoomless
+    // default height at the same place. A span with
+    // display:inline-block + width:100% stays in the <p> (see CSS).
     const zoomInitH = f.height != null
       ? (isExternalApplet
         ? fitPxExpr(f.height)
@@ -2729,8 +2729,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
       ? ` data-frag="${f.frag.type}"${f.frag.id ? ` data-frag-id="${f.frag.id}"` : ''}`
       : '';
     const figAaidAttr = f.aaid ? ` data-id="${f.aaid}"` : '';
-    // Nummer: im Skript gespeichertes Label → in Slides klickbar (→ Skript),
-    // wie bei den Formeln; sonst (auch slide-eigene S-Nummern) plain.
+    // Number: label saved in the script → clickable in slides (→ script),
+    // like for the formulas; otherwise (also slide-specific S numbers) plain.
     const g = globalLabels['fig:' + f.label];
     const numHtml = (slideMode && g && g.kind === 'fig')
       ? (() => {
@@ -2745,9 +2745,9 @@ async function renderMarkdown(text, targetElement, options = {}) {
     html = html.replace(`%%FIG_${idx}%%`, figHtml.replace(/\$/g, '$$$$'));
   });
 
-  // 6a2. Restore unlabeled HTML figures (interaktives Applet/YouTube, ohne
-  //      Nummer) — Medien mit Alt-Text bekommen die Caption unter sich.
-  //      {.height=X} / {.zoom=X}: Semantik wie bei labeled Figures (s. 6a).
+  // 6a2. Restore unlabeled HTML figures (interactive applet/YouTube, without
+  //      number) — media with alt text get the caption below them.
+  //      {.height=X} / {.zoom=X}: semantics like for labeled figures (see 6a).
   appletFigures.forEach((f, idx) => {
     const isExternal = /^https?:\/\//i.test(f.src);
     const isVideo = youtubeEmbedSrc(f.src) !== null;
@@ -2755,8 +2755,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const parts = [];
     let dataZoom = '';
     if (isVideo && f.height != null) {
-      // YouTube: fixe Höhe + proportionale Breite (16:9) — s. labeled-
-      // Figures oben (Höhen mit dem Auto-Fit skalierbar, s. fitPxExpr).
+      // YouTube: fixed height + proportional width (16:9) — see labeled
+      // figures above (heights scalable with the auto-fit, see fitPxExpr).
       const hExpr = f.zoom != null ? `calc(${fitPxExpr(f.height)} / ${f.zoom})` : fitPxExpr(f.height);
       const wExpr = f.zoom != null
         ? `calc(${fitPxExpr(f.height)} * 16 / 9 / ${f.zoom})`
@@ -2768,7 +2768,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
       parts.push(f.zoom != null
         ? `${isExternal ? 'height' : 'max-height'}: calc(${fitPxExpr(f.height)} / ${f.zoom}) !important`
         : `${isExternal ? 'height' : 'max-height'}: ${fitPxExpr(f.height)} !important`);
-      // Externe Website: 9em-Default-Max-Höhe nicht zulassen (s. 6a).
+      // Do not allow external website 9em default max height (see 6a).
       if (isExternal) {
         parts.push(f.zoom != null
           ? `max-height: calc(${fitPxExpr(f.height)} / ${f.zoom}) !important`
@@ -2776,12 +2776,12 @@ async function renderMarkdown(text, targetElement, options = {}) {
       }
     }
     if (f.zoom != null) {
-      // (Video mit expliziter {.height} trägt bereits die 16:9-Breite.)
+      // (Video with explicit {.height} already carries the 16:9 width.)
       if (!(isVideo && f.height != null)) parts.push(`width: calc(100% / ${f.zoom}) !important`);
       parts.push(`transform: scale(${f.zoom})`);
       parts.push('transform-origin: 0 0');
-      // Ohne {.height} gilt die Default-Max-Höhe (9em in Slides) — teilt die
-      // slides.css-Regel durch --tz (s. labeled-Figures oben).
+      // Without {.height} the default max height (9em in slides) applies — the
+      // slides.css rule divides it by --tz (see labeled figures above).
       parts.push(`--tz: ${f.zoom}`);
       dataZoom = ` data-zoom="${f.zoom}"`;
     }
@@ -2792,29 +2792,29 @@ async function renderMarkdown(text, targetElement, options = {}) {
     const zoomInitH = f.height != null
       ? (isExternal ? fitPxExpr(f.height) : `min(calc(150px * ${f.zoom} * var(--slides-body-scale, 1)), ${fitPxExpr(f.height)})`)
       : (isVideo ? 'calc(100% * 0.5625)' : `calc(150px * ${f.zoom})`);
-    // <span>-Wrapper (kein <div>): muss im umgebenden <p> bleiben, damit
-    // das Iframe dieselbe font-size erbt wie im zoomlosen Fall (s. 6a).
+    // <span> wrapper (no <div>): must stay in the surrounding <p> so that
+    // the iframe inherits the same font-size as in the zoomless case (see 6a).
     const iframeHtml = (f.zoom != null)
       ? `<span class="aicampus-applet-zoom" style="height: ${zoomInitH}">${iframeTag}</span>`
       : iframeTag;
-    // Caption unter dem Medium: Alt-Text (unlabelt → ohne Nummer).
+    // Caption below the medium: alt text (unlabeled → without number).
     const figHtml = f.alt.trim()
       ? `<figure class="aicampus-figure">${iframeHtml}<figcaption>${renderCaptionRef(f.alt.trim(), captionCtx)}</figcaption></figure>`
       : iframeHtml;
     html = html.replace(`%%APPLETFIG_${idx}%%`, _withFragAttrs(figHtml, f).replace(/\$/g, '$$$$'));
   });
 
-  // 6a3. Restore unlabeled plain images — mit Max-Höhe ({.height=X}, s. 6a)
-  //      und/oder Caption (= Alt-Text, ohne Nummer) → <figure>;
-  //      sonst simples <img> (wie ein normales marked-Bild).
+  // 6a3. Restore unlabeled plain images — with max height ({.height=X}, see 6a)
+  //      and/or caption (= alt text, without number) → <figure>;
+  //      otherwise simple <img> (like a normal marked image).
   plainFigures.forEach((f, idx) => {
     const isVid = isVideoSrc(f.src);
     const imgStyle = f.height != null ? ` style="max-height: ${fitPxExpr(f.height)} !important"` : '';
     const imgTag = isVid
       ? `<video src="${escapeHtml(f.src)}" preload="metadata"${videoAttrs(f)}${imgStyle}></video>`
       : `<img src="${escapeHtml(f.src)}" alt="${escapeHtml(f.alt)}"${imgStyle}>`;
-    // Videos immer im <figure>-Wrapper (zentrierung/Margen), auch ohne
-    // Caption/Height.
+    // Videos always in the <figure> wrapper (centering/margins), even without
+    // caption/height.
     const imgHtml = (isVid || f.height != null || f.alt.trim())
       ? `<figure class="aicampus-figure">${imgTag}` +
         (f.alt.trim() ? `<figcaption>${renderCaptionRef(f.alt.trim(), captionCtx)}</figcaption>` : '') +
@@ -2823,25 +2823,25 @@ async function renderMarkdown(text, targetElement, options = {}) {
     html = html.replace(`%%PLAINFIG_${idx}%%`, _withFragAttrs(imgHtml, f).replace(/\$/g, '$$$$'));
   });
 
-  // 6a4. Restore Subfigure-Komplexe (s. 1e0): EINE (gelabelt =) nummerierte
-  //      Figure mit Flex-Zeile (wrap, space-between) an Medien — jedes mit
-  //      eigener Caption (Math ok), darunter die Gesamt-Caption. Nummer/Link
-  //      wie bei einfachen Figuren (s. 6a); {height=X} = Max-Höhe der Zeile,
-  //      innere {height=X} = Max-Höhe des einzelnen Mediums. Sobald
-  //      mindestens ein Inner ein {#fig:label} trägt, bekommen ALLE Inners
-  //      den Letter-Prefix („a) “, „b) “, … nach Position im Komplex) in der
-  //      Caption; gelabelte Inners zusätzlich den Anker id="fig:label"
-  //      (Ziel von @fig:-Referenzen → „Abb. N a)").
+  // 6a4. Restore subfigure complexes (see 1e0): ONE (labeled =) numbered
+  //      figure with flex row (wrap, space-between) of media — each with its
+  //      own caption (math ok), below it the overall caption. Number/link
+  //      like for simple figures (see 6a); {height=X} = max height of the row,
+  //      inner {height=X} = max height of the single medium. As soon as
+  //      at least one inner carries a {#fig:label}, ALL inners get
+  //      the letter prefix ("a) ", "b) ", … by position in the complex) in the
+  //      caption; labeled inners additionally get the anchor id="fig:label"
+  //      (target of @fig: references → "Fig. N a)").
   subfigures.forEach((f, idx) => {
     const hasInnerLabel = f.inners.some((x) => x.label !== null);
     const items = f.inners.map((inner, i) => {
       const safeAlt = escapeHtml(inner.alt);
-      // SVGs ohne width/height-Attribut (nur viewBox) haben keine Eigenbreite
-      // → das Flex-Item kollabiert auf 0 px (nur die Caption bleibt, Wort für
-      // Wort untereinander). Feste Höhe gibt ihnen über das Seitenverhältnis
-      // eine Breite (object-fit in main.css). !important gegen
-      // `.markdown-preview img { height: auto !important }`. Nicht in Slides:
-      // dort haben die Items eine feste Breite (slides.css), SVGs füllen sie.
+      // SVGs without width/height attribute (only viewBox) have no intrinsic width
+      // → the flex item collapses to 0 px (only the caption remains, word by
+      // word stacked). A fixed height gives them a width via the aspect ratio
+      // (object-fit in main.css). !important against
+      // `.markdown-preview img { height: auto !important }`. Not in slides:
+      // there the items have a fixed width (slides.css), SVGs fill it.
       const svgH = !slideMode && /\.svg$/i.test(inner.src.split(/[?#]/)[0]) ? (inner.height ?? f.height ?? 300) : null;
       const styleParts = [];
       if (inner.height != null) styleParts.push(`max-height: ${fitPxExpr(inner.height)} !important`);
@@ -2887,34 +2887,34 @@ async function renderMarkdown(text, targetElement, options = {}) {
   });
 
   // 6b. Restore cross-references (@fig:label / @eq:label / @code:label /
-  //     @box:label / @tab:label / @sec:label; @kap:label = Legacy-Alias für @sec:label)
-  //     Auflösung: 1) in diesem Dokument (nur außerhalb der Slides: dort
-  //                  würde Reveal den In-Page-Hash als Folien-Übergang lesen)
-  //                  → In-Page-Anker,
-  //               2) Skript-Ref-Map → direkter Link zum Objekt
-  //                  (#fig:label / #eq:label / #code:label / #box:label / #sec:label) auf
-  //                  der Skript-Seite (alle Rollen; das Kapitel wird dort
-  //                  aufgeklappt); Kapitel-Labels (chapter: true) verlinken auf
-  //                  #chapter-{id} und werden als „Kap. N“ angezeigt,
-  //               3) Slide-Ref-Map → Link auf die Folie im Slide-Deck
-  //                  (/slides/{deckId}/present#/{h}/{v}, Anzeige „… S{n}“),
-  //               4) aktuelle Folie (nur Slides): im Slide definiert, aber noch
-  //                  NICHT in der Refmap (z. B. ungespeichert im Editor) →
-  //                  lokale S-Fallback-Nummer, Link auf die aktuelle Folie
-  //                  (In-Page-Anker ginge nicht: Reveal liest sie als
-   //                  Folien-Übergang — daher auch 1. deaktiviert),
-   //               5) nicht freigeschaltet (hiddenLabels) → Lock-Marker ohne
-   //                  Link („Kap./Abb./… + 👁“, Hover „Inhalt noch nicht
-   //                  freigegeben“), sonst unbekannt → ❓
-   //     @box:-Referenzen zeigen den Box-Typ-Titel an (z. B. „Satz N“ —
-   //     CALLOUT_TYPES; Typ-Quelle: Skript-Ref-Map → Slide-Ref-Map → lokal).
+  //     @box:label / @tab:label / @sec:label; @kap:label = legacy alias for @sec:label)
+  //     Resolution: 1) in this document (only outside slides: there
+  //                  Reveal would read the in-page hash as a slide transition)
+  //                  → in-page anchor,
+  //               2) script refmap → direct link to the object
+  //                  (#fig:label / #eq:label / #code:label / #box:label / #sec:label) on
+  //                  the script page (all roles; the chapter is
+  //                  expanded there); chapter labels (chapter: true) link to
+  //                  #chapter-{id} and are displayed as "Ch. N",
+  //               3) slide refmap → link to the slide in the slide deck
+  //                  (/slides/{deckId}/present#/{h}/{v}, display "… S{n}"),
+  //               4) current slide (slides only): defined in the slide but
+  //                  NOT yet in the refmap (e.g. unsaved in the editor) →
+  //                  local S fallback number, link to the current slide
+  //                  (in-page anchor would not work: Reveal reads them as a
+   //                  slide transition — hence also 1. disabled),
+   //               5) not unlocked (hiddenLabels) → lock marker without
+   //                  link ("Ch./Fig./… + 👁", hover "content not yet
+   //                  released"), otherwise unknown → ❓
+   //     @box: references show the box type title (e.g. "Theorem N" —
+   //     CALLOUT_TYPES; type source: script refmap → slide refmap → local).
   xrefs.forEach((x, idx) => {
     const kind = x.kind === 'kap' ? 'sec' : x.kind;
     if (kind === 'bibentry') {
-      // Komplette Quellenangabe (auto-Quellen-Folie der Slide-Decks): Design wie das
-      // Quellenverzeichnis am Kapitelende im Skript — Nummer [N] OHNE Link (der
-      // Quellen-Tab ist für Studenten nicht erreichbar), DOI/Link bleiben klickbar.
-      // id + data-refkey = Ziel der Zitations-Links (slides.js navigiert + flashen).
+      // Complete reference (auto sources slide of the slide decks): design like the
+      // bibliography at the chapter end in the script — number [N] WITHOUT link (the
+      // sources tab is unreachable for students), DOI/link stay clickable.
+      // id + data-refkey = target of the citation links (slides.js navigates + flashes).
       const r = ((refMap && refMap.references) || {})[x.label];
       const refHtml = r
         ? `<span id="${refAnchorId(x.label)}" data-refkey="${x.label}" class="aicampus-bibentry">${_bibEntryHtml(r)}</span>`
@@ -2923,12 +2923,12 @@ async function renderMarkdown(text, targetElement, options = {}) {
       return;
     }
     if (kind === 'cite' || kind === 'citet' || kind === 'citep') {
-      // Zitationen: @cite → "[N]", @citet → "Autor (Jahr)", @citep → "(Autor, Jahr)".
-      // N = kursweite stabile Nummer (script-refmap.references, display_order) —
-      // dieselbe Quelle trägt über das gesamte Kurs (Skript/Aufgaben/Slides) dieselbe Nummer.
+      // Citations: @cite → "[N]", @citet → "Author (Year)", @citep → "(Author, Year)".
+      // N = course-wide stable number (script-refmap.references, display_order) —
+      // the same source carries the same number across the whole course (script/tasks/slides).
       const r = ((refMap && refMap.references) || {})[x.label];
       if (r) citedRefs.push(r);
-      // Vorschau: komplette Bibliographie-Zeile (Autoren, Jahr, Titel, …)
+      // Preview: complete bibliography line (authors, year, title, …)
       const tipPreview = r ? (r.entry || r.title) : null;
       const tipAttr = tipPreview
         ? ` data-xref-tip="${JSON.stringify({ k: kind, p: tipPreview })
@@ -2936,32 +2936,32 @@ async function renderMarkdown(text, targetElement, options = {}) {
             .replace(/"/g, '&quot;')
             .replace(/\$/g, '$$$$')}"`
         : '';
-      // Mit bibliography (Skript): In-Page-Anker auf den Listeneintrag;
-      // Slide-Mode: Anker auf den Eintrag der auto-Quellen-Folie im Deck
-      // (Navigation/Highlight übernimmt der slides.js-Click-Handler, data-refkey);
-      // sonst: Link auf den Quellen-Tab.
+      // With bibliography (script): in-page anchor to the list entry;
+      // slide mode: anchor to the entry of the auto sources slide in the deck
+      // (navigation/highlight handled by the slides.js click handler, data-refkey);
+      // otherwise: link to the sources tab.
       const cid = (refMap && refMap.courseId) || '';
       const href = options.bibliography || slideMode ? `#${refAnchorId(x.label)}` : `/courses/${cid}/references#ref-${x.label}`;
       const refHtml = _citeHtml(kind, x.label, r, href, tipAttr);
       html = html.replace(`%%XREF_${idx}%%`, refHtml);
       return;
     }
-    // Auflösung + Hover-Vorschau: resolveXrefHtml (gleiche Logik wie
-    // Figuren-Captions, s. dort). '$$' = ein $-Escape-Level, das dieser
-    // html.replace isst (data-xref-tip-Konvention: $$ pro Formel-$).
+    // Resolution + hover preview: resolveXrefHtml (same logic as
+    // figure captions, see there). '$$' = one $ escape level that this
+    // html.replace eats (data-xref-tip convention: $$ per formula $).
     html = html.replace(`%%XREF_${idx}%%`, resolveXrefHtml(x.kind, x.label, '$$'));
   });
 
-  // 6b. Quellenverzeichnis: „Quellen“-Liste ans Dokument-Ende (nur bei options.bibliography
-  //     und ohne slideMode — das pro-Folie-Rendern würde Nummerierung/Liste zersplittern;
-  //     in Slides übernimmt die auto-Quellen-Folie dieselbe Rolle: parseSlides hängt
-  //     sie ans Deck-Ende, die Einträge rendert @bibentry:). Gelistet werden nur die
-  //     tatsächlich zitierten Einträge, mit ihrer kursweiten stabilen Nummer.
+  // 6b. Bibliography: "Sources" list at the document end (only with options.bibliography
+  //     and without slideMode — per-slide rendering would fragment numbering/list;
+  //     in slides the auto sources slide takes over the same role: parseSlides appends
+  //     it to the deck end, the entries are rendered by @bibentry:). Only the
+  //     actually cited entries are listed, with their course-wide stable number.
   if (options.bibliography && !slideMode && citedRefs.length) {
     const seen = new Map();
     citedRefs.forEach((r) => { if (!seen.has(r.key)) seen.set(r.key, r); });
     const items = Array.from(seen.values())
-      .sort((a, b) => (a.num || 0) - (b.num || 0))  // nach Quellen-Nummer, nicht Textvorkommnis
+      .sort((a, b) => (a.num || 0) - (b.num || 0))  // by source number, not text occurrence
       .map((r) =>
         `<li id="ref-${escapeHtml(r.key)}" class="text-sm text-gray-700 leading-relaxed">${_bibEntryHtml(r)}</li>`
       ).join('');
@@ -2971,19 +2971,19 @@ async function renderMarkdown(text, targetElement, options = {}) {
   }
 
   // 6c. Restore task references (@task:{id})
-  //     Daten via refmap.tasks: Student (mode "reading") → nur freigeschaltete
-  //     Aufgaben inkl. eigener Punkte/Medaille (analog Aufgabenübersicht);
-  //     PROF/TUTOR/Admin (mode "edit") → alle Aufgaben, kompakte Box mit Link.
-  //     Nicht freigeschaltete Aufgaben (refmap.hiddenTasks, nur Student):
-  //     dieselbe Karte, aber geschlossen (Auge + ausgegrauter Titel, kein
-  //     Link, Hover „Inhalt noch nicht freigegeben“) — statt ❓.
+  //     Data via refmap.tasks: student (mode "reading") → only unlocked
+  //     tasks incl. own points/medal (like the task overview);
+  //     PROF/TUTOR/admin (mode "edit") → all tasks, compact box with link.
+  //     Locked tasks (refmap.hiddenTasks, student only):
+  //     same card, but closed (eye + grayed-out title, no
+  //     link, hover "content not yet released") — instead of ❓.
   const refTasks = (refMap && refMap.tasks) || {};
   const hiddenRefTasks = (refMap && refMap.hiddenTasks) || {};
   const taskCid = (refMap && refMap.courseId) || '';
   const taskBoxHtml = (id, typeHint) => {
     const t = refTasks[id];
     if (t && refMap && refMap.mode === 'edit') {
-      // PROF/TUTOR/Admin: kompakte Box mit Link zur Aufgabenseite
+      // PROF/TUTOR/admin: compact box with link to the task page
       const hidden = t.visible === false;
       return `<div class="aicampus-taskbox${hidden ? ' aicampus-taskbox-hidden' : ''}">` +
         `<span class="aicampus-taskbox-icon" aria-hidden="true">📝</span>` +
@@ -2994,18 +2994,18 @@ async function renderMarkdown(text, targetElement, options = {}) {
         (typeHint ? `<div class="text-xs text-amber-700 mt-0.5">⚠️ ${typeHint}</div>` : '') +
         `</div></div>`;
     }
-    // Student: freigeschaltete Aufgabe (Karte s. _taskCardHtml)
+    // Student: unlocked task (card see _taskCardHtml)
     if (t) return _taskCardHtml(t, taskCid, false);
-    // Student: Aufgabe existiert, ist aber noch nicht freigeschaltet
+    // Student: task exists but is not yet unlocked
     if (hiddenRefTasks[id] !== undefined) return _taskCardHtml(hiddenRefTasks[id], taskCid, true);
     return `<span class="aicampus-xref-broken" title="${_('Unknown task — does not exist (anymore) or is not released')}">❓ ${_c('Task {n}', { n: escapeHtml(id) })}</span>`;
   };
-  // $ in der Ersatz-String escapen (String.replace-Backrefs), wie bei Figuren/Latex
+  // Escape $ in the replacement string (String.replace backrefs), like for figures/LaTeX
   taskRefs.forEach((id, idx) => {
     html = html.replace(`%%TASKREF_${idx}%%`, taskBoxHtml(id).replace(/\$/g, '$$$$$$$$'));
   });
-  // @task_mc:{id}: MC-Aufgabe → Widget-Hülle um die normale Box (Fallback);
-  // andere Typen → normale Box (Tutor/Prof mit Hinweis).
+  // @task_mc:{id}: MC task → widget wrapper around the normal box (fallback);
+  // other types → normal box (tutor/prof with hint).
   taskMcRefs.forEach((id, idx) => {
     const t = refTasks[id];
     let boxHtml = taskBoxHtml(id, t && t.taskType !== 'mc' && _('@task_mc: only works with multiple-choice tasks'));
@@ -3014,7 +3014,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     }
     html = html.replace(`%%TASKMC_${idx}%%`, boxHtml.replace(/\$/g, '$$$$$$$$'));
   });
-  // @task_applet:{id}: analog für Applet-Aufgaben
+  // @task_applet:{id}: analogous for applet tasks
   taskAppletRefs.forEach((id, idx) => {
     const t = refTasks[id];
     let boxHtml = taskBoxHtml(id, t && t.taskType !== 'applet' && _('@task_applet: only works with applet tasks'));
@@ -3024,7 +3024,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     html = html.replace(`%%TASKAPPLET_${idx}%%`, boxHtml.replace(/\$/g, '$$$$$$$$'));
   });
 
-  // @name / @profile:name → statischer Fallback (user-mentions.js hydratisiert)
+  // @name / @profile:name → static fallback (user-mentions.js hydrates)
   userRefs.forEach((r, idx) => {
     const n = escapeHtml(r.name);
     html = html.replace(`%%USERREF_${idx}%%`, r.block
@@ -3038,34 +3038,34 @@ async function renderMarkdown(text, targetElement, options = {}) {
   // 8. Apply syntax highlighting
   html = highlightCodeBlocks(html);
 
-  // 9a. Tabellen: leere (grau gehighlightete) Kopfzeilen nicht rendern
+  // 9a. Tables: do not render empty (gray-highlighted) header rows
   html = _stripEmptyTableHead(html);
 
   // 9. Decode HTML entities in non-code text
   html = decodeTextEntities(html);
 
   // 10. Sanitize with DOMPurify
-  //     (ADD_TAGS/ADD_ATTR: Applet-Iframes werden sonst komplett entfernt —
-  //     iframe steht nicht in der Default-Allow-List von DOMPurify)
+  //     (ADD_TAGS/ADD_ATTR: applet iframes would otherwise be removed completely —
+  //     iframe is not in the default DOMPurify allow list)
   if (typeof DOMPurify !== 'undefined') {
     html = DOMPurify.sanitize(html, { ADD_TAGS: ['iframe'], ADD_ATTR: ['sandbox'] });
-    // Sicherheitsnetz: Applet-Iframes dürfen IMMER nur sandboxed laufen
-    // (allow-scripts, ohne allow-same-origin). Falls DOMPurify das sandbox-
-    // Attribut entfernt, wird es neu eingefügt.
+    // Safety net: applet iframes may ALWAYS run only sandboxed
+    // (allow-scripts, without allow-same-origin). If DOMPurify removes the sandbox
+    // attribute, it is re-inserted.
     html = html.replace(/<iframe(?![^>]*\bsandbox=)([^>]*)>/g, (_m, attrs) => {
       return '<iframe sandbox="allow-scripts"' + attrs.replace(/\/\s*$/, '') + '>';
     });
   }
 
-  // 10b. KaTeX-HTML (Schritte 5/6) erst JETZT einsetzen: DOMPurify über das
-  //      KaTeX-DOM (zehntausende Knoten) war der teuerste Schritt langer
-  //      Kapitel. Sicher, weil KaTeX selbst escaped und _katexTrust nur
-  //      unsere Fragment-Klassen/internen Xref-hrefs erlaubt (Wrapper-
-  //      Attribute: Label/Frag/aaid per Regex, Zoom numerisch).
-  //      Text-Platzhalter → KaTeX-HTML; Platzhalter IN Tags (z. B. $…$ im
-  //      Alt-Text eines Bildes) → LaTeX-Quelltext (escaped), kein HTML im
-  //      Attribut (DOMPurify-Output: Attribute immer in "…", Text-< als &lt;).
-  //      Callback → $ bleibt literal; \$-Platzhalter wie Schritt 7 dekodieren.
+  // 10b. Insert KaTeX HTML (steps 5/6) only NOW: DOMPurify over the
+  //      KaTeX DOM (tens of thousands of nodes) was the most expensive step of long
+  //      chapters. Safe, because KaTeX escapes itself and _katexTrust only
+  //      allows our fragment classes/internal xref hrefs (wrapper
+  //      attributes: label/frag/aaid via regex, zoom numeric).
+  //      Text placeholders → KaTeX HTML; placeholders IN tags (e.g. $…$ in the
+  //      alt text of an image) → LaTeX source (escaped), no HTML in the
+  //      attribute (DOMPurify output: attributes always in "…", text < as &lt;).
+  //      Callback → $ stays literal; decode \$ placeholders like step 7.
   const latexPh = /%%LATEX_(BLOCK|INLINE)_(\d+)%%/g;
   html = html.replace(/<(?:[^>"]|"[^"]*")*>|%%LATEX_(BLOCK|INLINE)_(\d+)%%/g, (m, kind, i) => {
     if (!kind) {
@@ -3080,10 +3080,10 @@ async function renderMarkdown(text, targetElement, options = {}) {
   });
 
   // 11. Render Mermaid diagrams.
-  //     Gelabelte/beschriftete Blöcke (```mermaid {#code:label}[Caption], s. 1a):
-  //     wie Code-Blöcke nummeriert ("Code N: Caption") — die Code-Label-
-  //     Nummerierung (globalLabels/fallback-Zähler aus Schritt 3) wird weiterverwendet —
-  //     in einer Figure mit Anker code:label.
+  //     Labeled/captioned blocks (```mermaid {#code:label}[Caption], see 1a):
+  //     numbered like code blocks ("Code N: Caption") — the code label
+  //     numbering (globalLabels/fallback counter from step 3) is reused —
+  //     in a figure with anchor code:label.
   if (mermaidBlocks.length > 0) {
     const renderedDiagrams = await Promise.all(mermaidBlocks.map((b) => {
       return renderMermaid(b.diagram, b.zoom, b.height);
@@ -3095,18 +3095,18 @@ async function renderMarkdown(text, targetElement, options = {}) {
         let merNum = null;
         if (b.label !== null) {
           if (b.label in codeLabelNumbers) {
-            merNum = codeLabelNumbers[b.label]; // Duplikat → erstes Vorkommen
+            merNum = codeLabelNumbers[b.label]; // duplicate → first occurrence
           } else {
             const g = globalLabels['code:' + b.label];
             if (g && g.kind === 'code') {
-              merNum = g.num; // gespeichertes Label → exakte globale Nummer
+              merNum = g.num; // saved label → exact global number
             } else if (slideMode) {
               const sl = slidesLabels['code:' + b.label]; // typ-qualifiziert (s. slides-refmap)
               if (sl && sl.kind === 'code') {
-                merNum = 'S' + sl.num; // slide-eigenes Label → S-Nummer
+                merNum = 'S' + sl.num; // slide-specific label → S number
               } else {
                 slideCodeCount += 1;
-                merNum = 'S' + (slidesMaxSCode + slideCodeCount); // ungespeichert
+                merNum = 'S' + (slidesMaxSCode + slideCodeCount); // unsaved
               }
             } else {
               codeFallbackCount += 1;
@@ -3138,14 +3138,14 @@ async function renderMarkdown(text, targetElement, options = {}) {
     });
   }
 
-  // Live-Update-Cache-Bust (s. _mediaBustPass): geändertes Applet → ?v=<ts>
+  // Live-update cache bust (see _mediaBustPass): changed applet → ?v=<ts>
   html = _mediaBustPass(html);
   targetElement.innerHTML = `<div class="markdown-preview">${html}</div>`;
-  // Überbreite Tabellen (viele Spalten): Horizontal-Scrollfläche mit
-  // dezentem, schmalen Scrollbar (CSS .aicampus-table-scroll, main.css) —
-  // die Tabelle scrollt in x (Trackpad/Mausrad/Touch), statt über den
-  // Container/über den Slide-Rand zu ragen. hljs-ln (Code-Zeilennummern-)
-  // Tabelle ausgenommen: sie gehört zum <pre>-Layout.
+  // Over-wide tables (many columns): horizontal scroll area with a
+  // subtle, narrow scrollbar (CSS .aicampus-table-scroll, main.css) —
+  // the table scrolls in x (trackpad/mouse wheel/touch), instead of sticking out of the
+  // container/slide edge. hljs-ln (code line numbers)
+  // table excluded: it belongs to the <pre> layout.
   targetElement.querySelectorAll('.markdown-preview table:not(.hljs-ln)').forEach((tbl) => {
     const wrap = document.createElement('div');
     wrap.className = 'aicampus-table-scroll';
@@ -3154,11 +3154,11 @@ async function renderMarkdown(text, targetElement, options = {}) {
   });
   _cleanupBlockArtifacts(targetElement);
   if (slideMode) _applyFragmentMarkers(targetElement);
-  // Code-LaTeX (z. B. Pseudo-Code): im Skript direkt auf der finalen DOM
-  // anwenden; in Slides erst NACH Reveal's Highlight-Pass (s. aicampusWireCodeMath).
-  // Skript: Zeilennummern + Breiten-Auto-Fit wie in den Slides (dort
-  // übernimmt das Reveal-Highlight-Plugin bzw. slides.js). Vor
-  // applyCodeMath: lineNumbersBlock baut innerHTML neu.
+  // Code LaTeX (e.g. pseudo-code): in the script apply directly to the final DOM;
+  // in slides only AFTER Reveal's highlight pass (see aicampusWireCodeMath).
+  // Script: line numbers + width auto-fit like in slides (there
+  // the Reveal highlight plugin or slides.js takes over). Before
+  // applyCodeMath: lineNumbersBlock rebuilds innerHTML.
   if (!slideMode) {
     targetElement.querySelectorAll('.markdown-preview pre > code.hljs').forEach((code) => {
       if (typeof hljs !== 'undefined' && typeof hljs.lineNumbersBlock === 'function' && code.textContent.trim()) {
@@ -3166,8 +3166,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
       }
     });
     applyCodeMath(targetElement);
-    // Breiten-Auto-Fit (zoom=auto): Code-Blöcke + Display-Formeln ohne
-    // festen Zoom (= ohne Inline-Font vom Renderer)
+    // Width auto-fit (zoom=auto): code blocks + display formulas without
+    // fixed zoom (= without inline font from the renderer)
     if (_widthFitObserver) {
       targetElement.querySelectorAll('.markdown-preview :is(pre, .katex-display)').forEach((el) => {
         if (!el.style.getPropertyValue('font-size')) _widthFitObserver.observe(el);
@@ -3180,18 +3180,18 @@ async function renderMarkdown(text, targetElement, options = {}) {
   if (userRefs.length && window.aicampusUserMentions) window.aicampusUserMentions.hydrate(targetElement);
 }
 
-// {zoom=auto} im Skript: zu breiten Code (das <pre> scrollt, das <code>
-// ist max-content breit) bzw. zu breite Display-Formeln (.katex-display,
-// overflow-x) per Fontgröße verkleinern, bis sie passen. Der
-// ResizeObserver feuert auch, wenn ein eingeklapptes Kapitel sichtbar wird
-// (0 → Breite) und bei Fenster-Resize; nur Breitenänderungen zählen
-// (die eigene Font-Änderung ändert nur die Höhe → keine Schleife).
-// Batch über alle Elemente: erst alle Reads, dann alle Writes pro Runde →
-// ein Layout pro Runde statt eines pro Element (Kapitel mit hunderten
-// Display-Formeln: sonst Layout-Thrashing).
+// {zoom=auto} in the script: shrink too-wide code (the <pre> scrolls, the <code>
+// is max-content wide) or too-wide display formulas (.katex-display,
+// overflow-x) via font size until they fit. The
+// ResizeObserver also fires when a collapsed chapter becomes visible
+// (0 → width) and on window resize; only width changes count
+// (the own font change only changes the height → no loop).
+// Batch over all elements: first all reads, then all writes per round →
+// one layout per round instead of one per element (chapter with hundreds of
+// display formulas: otherwise layout thrashing).
 function _fitWidths(els) {
   els.forEach((el) => el.style.removeProperty('font-size'));
-  // Schritt mind. 1 % (Glyphenbreiten runden → Mini-Schritte wirkungslos)
+  // Step at least 1 % (glyph widths round → mini steps ineffective)
   let todo = els;
   for (let i = 0; i < 6 && todo.length; i++) {
     const m = todo
@@ -3207,9 +3207,9 @@ function _fitWidths(els) {
     else el.style.removeProperty('overflow-x');
   });
 }
-// Formel mit zoom=auto passt (bis auf ≤1px Rest): x-Scroll abschalten. KaTeX-
-// Boxen ragen oft subpixel über (scrollWidth rundet das weg) → sonst bleibt
-// eine Scrollbar für einen Bruchteil eines Pixels stehen. Auch von slides.js.
+// Formula with zoom=auto fits (up to ≤1px remainder): turn off x scroll. KaTeX
+// boxes often overhang subpixel (scrollWidth rounds that away) → otherwise a
+// scrollbar for a fraction of a pixel stays. Also from slides.js.
 function aicampusClipResidual(el) {
   if (el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1) el.style.setProperty('overflow-x', 'hidden', 'important');
   else el.style.removeProperty('overflow-x');
@@ -3224,9 +3224,9 @@ const _widthFitObserver = typeof ResizeObserver !== 'undefined'
       })
       .map((e) => e.target)))
   : null;
-// KaTeX-/Code-Webfonts laden oft erst NACH dem ersten Fit (vom Rendering
-// angefordert) → andere Glyphenbreiten, aber gleiche Box-Breite → der
-// ResizeObserver feuert nicht. Daher nach jedem Font-Load alle neu fitten.
+// KaTeX/code webfonts often load only AFTER the first fit (requested by the
+// rendering) → different glyph widths, but same box width → the
+// ResizeObserver does not fire. Therefore refit everything after every font load.
 if (_widthFitObserver && document.fonts && document.fonts.addEventListener) {
   document.fonts.addEventListener('loadingdone', () => {
     _fitWidths([...document.querySelectorAll('.markdown-preview :is(pre, .katex-display)')]
@@ -3234,18 +3234,18 @@ if (_widthFitObserver && document.fonts && document.fonts.addEventListener) {
   });
 }
 
-// (sourceLines) Zeilen-Marker vor jedes Top-Level-Block einfügen:
-// marked-Tokens haben keine Zeilen-Info (kein token.map in v14), sind aber
-// lückenlose Source-Substrings (token.raw; Lexer: src = src.substring(raw.length))
-// → Positions-Walk über den Token-Stream. norm = text mit derselben
-// Normalisierung wie marked (_Lexer.lex: \r\n|\r→\n; blockTokens: Leading-Tabs
-// → 4 Spaces); Norm-Zeile k = Originalzeile k (die Normalisierung ändert
-// keine Zeilenzahl). Marker = <div> auf eigener Zeile (1. Zeile endet mit
-// "\u003e" + Zeilenumbruch → marked-HTML-Block), vom Folgeblock durch Leerzeile
-// getrennt. Fortsetzungszeilen mehrzeiliger Absätze (Listen-Items,
-// normale Absätze) erhalten zusätzlich ein leeres Inline-Span (sq-subline):
-// der Block-Marker deckt nur die erste Blockzeile ab. →
-// _applySrcLineMarkers am Ende.
+// (sourceLines) Insert line markers before every top-level block:
+// marked tokens have no line info (no token.map in v14), but are
+// gapless source substrings (token.raw; lexer: src = src.substring(raw.length))
+// → position walk over the token stream. norm = text with the same
+// normalization as marked (_Lexer.lex: \r\n|\r→\n; blockTokens: leading tabs
+// → 4 spaces); norm line k = original line k (the normalization changes
+// no line count). Marker = <div> on its own line (1st line ends with
+// ">" + line break → marked HTML block), separated from the following block by a blank line.
+// Continuation lines of multi-line paragraphs (list items,
+// normal paragraphs) additionally get an empty inline span (sq-subline):
+// the block marker covers only the first block line.
+// → _applySrcLineMarkers at the end.
 function _insertSrcLineMarkers(text, lines, lineOffset, tables) {
   const tokens = marked.lexer(text, { breaks: false, gfm: true });
   const norm = text.replace(/\r\n|\r/g, '\n')
@@ -3258,61 +3258,61 @@ function _insertSrcLineMarkers(text, lines, lineOffset, tables) {
     while (lineOff[l + 1] !== undefined && lineOff[l + 1] <= pos) l++;
     return l;
   };
-  // Pass 1: Marker-Positionen sammeln — Block-Marker (erste Zeile je
-  // Block) + Zeilen-Marker (Fortsetzungszeilen mehrzeiliger Absätze,
-  // z. B. Listen-Item über zwei Source-Zeilen): ohne sie erreichte
-  // Doppelklick/Scroll-Sync nur die erste Zeile des Blocks.
+  // Pass 1: collect marker positions — block markers (first line of each
+  // block) + line markers (continuation lines of multi-line paragraphs,
+  // e.g. list item across two source lines): without them
+  // double-click/scroll sync would only reach the first line of the block.
   const marks = []; // { pos, html }
   const addLineMarks = (start, end, firstLine) => {
     for (let j = firstLine + 1; j <= lineAt(end - 1); j++) {
       let p = lineOff[j];
       const e2 = lineOff[j + 1] !== undefined && lineOff[j + 1] <= end
         ? lineOff[j + 1] - 1 : end;
-      while (p < e2 && norm[p] === ' ') p++; // Einzug bleibt vor dem Marker
+      while (p < e2 && norm[p] === ' ') p++; // indentation stays before the marker
       if (p < e2) marks.push({
         pos: p,
-        // Leeres, zero-width Span (Content NICHT einpacken: marked parst
-        // Markdown nicht innerhalb von Inline-HTML → **fett** bräche
-        // kaputt). Top = Position der Zeile; für die Scroll-Sync reicht
-        // das. _applySrcLineMarkers setzt data-src-line auf der DOM.
+        // Empty, zero-width span (do NOT wrap content: marked does not parse
+        // markdown inside inline HTML → **bold** would break
+        // apart). Top = position of the line; that is enough for the scroll sync.
+        // _applySrcLineMarkers sets data-src-line on the DOM.
         html: `\u003cspan class="sq-subline" data-line="${subLine(j)}"\u003e\u003c/span\u003e`,
       });
     }
   };
   let cursor = 0;
   let line = 0;
-  // -1 (nicht 0): ein Block an Position 0 (erste Zeile) muss ebenfalls
-  // einen Marker bekommen — mit 0 scheitert die Guard "off > lastPos".
+  // -1 (not 0): a block at position 0 (first line) must also
+  // get a marker — with 0 the guard "off > lastPos" fails.
   let lastPos = -1;
   for (const tok of tokens) {
     const raw = tok.raw;
-    // Contiguity-Check: fällt er durch, weicht unsere Norm von der
-    // marked-internen ab → sicherheitshalber ganz ohne Marker.
+    // Contiguity check: if it fails, our norm deviates from
+    // marked's internal one → to be safe, no markers at all.
     if (typeof raw !== 'string' || !norm.startsWith(raw, cursor)) return text;
     if (tok.type !== 'space') {
       while (lineOff[line + 1] !== undefined && lineOff[line + 1] <= cursor) line++;
       const off = lineOff[line];
       if (off > lastPos) {
         const n = subLine(line);
-        // Feinere Zeilen innerhalb eines Blocks (data-sub): marked lext
-        // eine ganze Liste/Tabelle als EINEN Token — ohne Sub-Zeilen
-        // träfen Doppelklick/Scroll-Sync immer nur die Block-Anfangs-
-        // zeile. Format "l1,l2,..." (gleiche Nummerierung wie data-line);
-        // _applySrcLineMarkers verteilt sie auf \u003cli\u003e bzw. \u003ctr\u003e.
+        // Finer lines within a block (data-sub): marked lexes
+        // a whole list/table as ONE token — without sub-lines
+        // double-click/scroll sync would always hit only the block's first
+        // line. Format "l1,l2,..." (same numbering as data-line);
+        // _applySrcLineMarkers distributes them to <li> or <tr>.
         let sub = '';
         if (tok.type === 'list' && tok.items && tok.items.length) {
-          // Item-Raws kacheln list.raw lückenlos (nur das letzte Item
-          // ist trimEnd'ed — seine Startposition bleibt exakt) →
-          // Präfixsumme über die Item-Raws = Startzeile je Item.
+          // Item raws tile list.raw gaplessly (only the last item
+          // is trimEnd'ed — its start position stays exact) →
+          // prefix sum over the item raws = start line per item.
           const parts = [];
           let o = cursor;
           for (const it of tok.items) {
             const l = lineAt(o);
             parts.push(subLine(l));
-            // Mehrzeiliges Item (reiner Ein-Absatz) → Fortsetzungszeilen
-            // adressierbar. Items mit eingebetteten Blöcken (verschachtelte
-            // Listen, Code …) bleiben unmarkiert — erste Zeile gilt.
-            // (marked: Item-Content ist Token-Typ "text", kein "paragraph".)
+            // Multi-line item (pure single paragraph) → continuation lines
+            // addressable. Items with embedded blocks (nested
+            // lists, code …) stay unmarked — first line counts.
+            // (marked: item content is token type "text", not "paragraph".)
             if (it.tokens && it.tokens.length === 1 &&
                 (it.tokens[0].type === 'text' || it.tokens[0].type === 'paragraph')) {
               addLineMarks(o, o + it.raw.length, l);
@@ -3321,28 +3321,28 @@ function _insertSrcLineMarkers(text, lines, lineOffset, tables) {
           }
           sub = parts.join(',');
         } else if (tok.type === 'table') {
-          // GFM: Kopfzeile, Trennzeile, dann je Zeile genau eine
-          // Source-Zeile → Kopf = line, Zeile i = line+2+i.
+          // GFM: header row, separator row, then exactly one
+          // source line per row → header = line, row i = line+2+i.
           const parts = [subLine(line)];
           for (let i = 0; i < tok.rows.length; i++) parts.push(subLine(line + 2 + i));
           sub = parts.join(',');
         } else if (tok.type === 'paragraph' && tables && tables.length) {
-          // Beschriftete Tabelle: die Pipeline hat „Tabellen-Blöcke +
-          // Label-Zeile“ bereits zu %%TAB_N%% extrahiert (eine Zeile)
-          // → marked sieht KEIN table-Token. Per-Zeile-Mapping wurde in 1j2
-          // als tbl.rows erfasst (Original-Zeilen: Kopf, Trennzeile, Daten).
+          // Captioned table: the pipeline has already extracted "table blocks +
+          // label line" into %%TAB_N%% (one line)
+          // → marked sees NO table token. Per-line mapping was captured in 1j2
+          // as tbl.rows (original lines: header, separator, data).
           const t = /^%%TAB_(\d+)%%$/.exec(tok.text.trim());
           const tbl = t && tables[t[1]];
           if (tbl && tbl.rows && tbl.rows.length) {
-            // sub-Format wie beim nativen table-Token: [Kopf, Daten…] —
-            // die Trennzeile (Index 1) hat kein \u003ctr\u003e → weglassen.
+            // sub format like the native table token: [header, data…] —
+            // the separator row (index 1) has no <tr> → omit.
             const parts = [tbl.rows[0]];
             for (let i = 2; i < tbl.rows.length; i++) parts.push(tbl.rows[i]);
             sub = parts.map((r) => r + lineOffset).join(',');
           }
         } else if (tok.type === 'paragraph') {
-          // Mehrzeiliger Absatz → Fortsetzungszeilen adressierbar
-          // (wie bei Listen-Items).
+          // Multi-line paragraph → continuation lines addressable
+          // (like for list items).
           addLineMarks(cursor, cursor + raw.length, line);
         }
         marks.push({
@@ -3355,44 +3355,44 @@ function _insertSrcLineMarkers(text, lines, lineOffset, tables) {
     cursor += raw.length;
   }
   marks.sort((a, b) => a.pos - b.pos);
-  // Pass 2: norm kopieren und Marker an den Positionen einfügen.
+  // Pass 2: copy norm and insert markers at the positions.
   let out = '';
   let i = 0;
   for (const mk of marks) {
-    if (mk.pos < i) return text; // defensiv: Reihenfolge kaputt → ohne Marker
+    if (mk.pos < i) return text; // defensive: order broken → without markers
     out += norm.slice(i, mk.pos) + mk.html;
     i = mk.pos;
   }
   return out + norm.slice(i);
 }
 
-// (sourceLines) Marker → data-src-line: jeder Marker liegt direkt vor dem
-// Block, dessen Anfangszeile er trägt — auch verschachtelt (z. B. in
-// Box-Bodies; der dazwischenliegende Block wird vom HTML-Parser als
-// Geschwister des Markers gelegt). Läuft am SEHR Ende, nach
-// _cleanupBlockArtifacts (leere <p>-Bruchstücke sind dann weg).
+// (sourceLines) Marker → data-src-line: every marker sits directly before the
+// block whose start line it carries — also nested (e.g. in
+// box bodies; the block in between is placed by the HTML parser as
+// sibling of the marker). Runs at the VERY end, after
+// _cleanupBlockArtifacts (empty <p> fragments are gone by then).
 function _applySrcLineMarkers(root) {
   for (const m of root.querySelectorAll('.sq-slm')) {
     const el = m.nextElementSibling;
     if (el) {
       el.dataset.srcLine = m.dataset.line;
-      // Sub-Zeilen (Listen-Items / Tabellen-Zeilen) auf die Kinder
-      // verteilen, damit Doppelklick/Scroll-Sync blockintern fein
-      // auflösen können.
+      // Distribute sub-lines (list items / table rows) onto the children,
+      // so that double-click/scroll sync can
+      // resolve finely within the block.
       const sub = m.dataset.sub;
       if (sub) {
         const subLines = sub.split(',').map(Number);
         if (el.tagName === 'UL' || el.tagName === 'OL') {
-          const lis = el.children; // nur <li>
+          const lis = el.children; // only <li>
           for (let i = 0; i < subLines.length; i++) {
             if (!lis[i]) break;
             lis[i].dataset.srcLine = subLines[i];
           }
         } else {
-          // Tabelle (ggf. in .aicampus-table-scroll verpackt).
-          // subLines[0] = Kopfzeile, subLines[1+i] = Datenzeile i; leere
-          // theads sind entfernt (_stripEmptyTableHead) — die tbody-
-          // Indexierung (i+1) ist in beiden Fällen korrekt.
+          // Table (possibly wrapped in .aicampus-table-scroll).
+          // subLines[0] = header row, subLines[1+i] = data row i; empty
+          // theads are removed (_stripEmptyTableHead) — the tbody
+          // indexing (i+1) is correct in both cases.
           const tbl = el.tagName === 'TABLE' ? el : el.querySelector('table');
           if (tbl) {
             const theadTr = tbl.querySelector('thead > tr');
@@ -3408,9 +3408,9 @@ function _applySrcLineMarkers(root) {
     }
     m.remove();
   }
-  // Zeilen-Marker (Fortsetzungszeilen mehrzeiliger Absätze/Listen-Items):
-  // leeres Span bleibt als Inline-Ziel für die Scroll-Sync (Top =
-  // Position der Zeile).
+  // Line markers (continuation lines of multi-line paragraphs/list items):
+  // empty span stays as inline target for the scroll sync (top =
+  // position of the line).
   for (const s of root.querySelectorAll('.sq-subline')) {
     s.dataset.srcLine = s.dataset.line;
     s.removeAttribute('data-line');
@@ -3418,39 +3418,39 @@ function _applySrcLineMarkers(root) {
   }
 }
 
-// Byproducts aufräumen: Figure-/Applet-/Code-/Taskbox-/Tabellen-Placeholders
-// sind Inline-Tokens. marked rendert mit Standards-Markdown (breaks:false):
-// ein Zeilenumbruch im Quelltext ohne Leerzeile wird nur zu Leerraum, d. h.
-// ein Token mitten zwischen Textzeilen liegt INLINE im selben <p> wie der
-// umgebende Text. Beim Restore ersetzt der Block-HTML des Tokens das Token
-// im <p>; beim innerHTML-Parsen schließen <figure>/<pre>/<div> das umgebende
-// <p> IMPLIZIT (HTML-Parser-Regel), sodass (a) ein <p>-Rest mit Text vor dem
-// Block bleibt und (b) der Folgetext (inkl. Inline-Elemente wie
-// <code>/Katex-Spans) als Direktkinder der .markdown-preview landet.
-// Aufräumen:
-//   (1) Top-Level-<br> entfernen,
-//   (2) laufende Inline-Läufe (Text + inline gerenderte Elemente) in
-//       EINEM <p> hüllen — würde jeder Textknoten sein eigenes <p>
-//       bekommen, bricht der Satz an den Inline-Elementen um (falsche
-//       Zeilenumbrüche um Formeln/`<code>`),
-//   (3) leere Top-Level-<p> entfernen,
-//   (4) trailing <br> am Ende eines <p> entfernen, wenn danach (über
-//       Whitespace hinweg) ein Block-Element folgt (z. B. manueller
-//       Zeilenumbruch via 2 Leerzeichen direkt vor der Token-Zeile).
-// Legitime <br> (z. B. in Listen oder zwischen zwei Zeilen desselben
-// Absatzes) liegen nie als Direktkind der Preview und bleiben erhalten.
+// Clean up byproducts: figure/applet/code/taskbox/table placeholders
+// are inline tokens. marked renders with standard markdown (breaks:false):
+// a line break in the source without a blank line just becomes whitespace, i.e.
+// a token in the middle of text lines sits INLINE in the same <p> as the
+// surrounding text. On restore the block HTML of the token replaces the token
+// in the <p>; when parsing innerHTML, <figure>/<pre>/<div> close the surrounding
+// <p> IMPLICITLY (HTML parser rule), so that (a) a <p> remainder with text before the
+// block remains and (b) the following text (incl. inline elements like
+// <code>/KaTeX spans) ends up as direct children of .markdown-preview.
+// Cleanup:
+//   (1) remove top-level <br>,
+//   (2) wrap running inline runs (text + inline rendered elements) in
+//       ONE <p> — if every text node got its own <p>,
+//       the sentence would break at the inline elements (wrong
+//       line breaks around formulas/`<code>`),
+//   (3) remove empty top-level <p>,
+//   (4) remove trailing <br> at the end of a <p> if a block element follows (across
+//       whitespace) (e.g. manual
+//       line break via 2 spaces directly before the token line).
+// Legitimate <br> (e.g. in lists or between two lines of the same
+// paragraph) never sit as direct child of the preview and are kept.
 function _cleanupBlockArtifacts(root) {
   const clean = (mp) => {
-    // (1) Top-Level-<br> entfernen
+    // (1) Remove top-level <br>
     for (const br of Array.from(mp.querySelectorAll(':scope > br'))) br.remove();
 
-    // (2) Top-Level-Inline-Läufe in <p> gruppieren.
-    // Tag-basiert statt getComputedStyle: beim Render sind die
-    // Reveal-Sections noch detached (bzw. display:none) — für nicht
-    // eingebundene Elemente liefert getComputedStyle keine aufgelösten
-    // Werte (display="" → kein "inline") → Inline-Elemente blieben
-    // ungruppiert und Absätze zerfielen (nur im Skript, wo der Container
-    // im DOM hängt, griff die computed-style-Variante).
+    // (2) Group top-level inline runs into <p>.
+    // Tag-based instead of getComputedStyle: at render time the
+    // Reveal sections are still detached (or display:none) — for non-
+    // attached elements getComputedStyle returns no resolved
+    // values (display="" → no "inline") → inline elements stayed
+    // ungrouped and paragraphs fell apart (only in the script, where the container
+    // is in the DOM, did the computed-style variant work).
     const isBlockTag = /^(?:P|DIV|PRE|FIGURE|TABLE|UL|OL|BLOCKQUOTE|H[1-6]|HR|SECTION|ARTICLE|ASIDE|DETAILS|FORM|FIELDSET|BR|VIDEO|AUDIO|IFRAME)$/;
     const isInlineEl = (node) =>
       node.nodeType === Node.ELEMENT_NODE && !isBlockTag.test(node.tagName);
@@ -3464,7 +3464,7 @@ function _cleanupBlockArtifacts(root) {
     };
     for (const node of Array.from(mp.childNodes)) {
       if (node.nodeType === Node.TEXT_NODE) {
-        // Whitespace-Text ohne aktiven Lauf: unsichtbar → stehen lassen.
+        // Whitespace text without active run: invisible → leave alone.
         if (node.textContent.trim() || run.length) run.push(node);
       } else if (node.nodeType === Node.ELEMENT_NODE) {
         if (isInlineEl(node)) run.push(node);
@@ -3473,14 +3473,14 @@ function _cleanupBlockArtifacts(root) {
     }
     flush();
 
-    // (3) Leere Top-Level-<p> entfernen
+    // (3) Remove empty top-level <p>
     for (const p of Array.from(mp.querySelectorAll(':scope > p'))) {
       if (!p.childElementCount && !p.textContent.trim()) p.remove();
     }
 
-    // (4) Trailing <br> am <p>-Ende entfernen, wenn danach ein Block-Element
-    // folgt (z. B. manueller Zeilenumbruch via 2 Leerzeichen direkt vor
-    // der Token-Zeile — kein absichtlicher Abstand).
+    // (4) Remove trailing <br> at the <p> end if a block element
+    // follows (e.g. manual line break via 2 spaces directly before
+    // the token line — no intentional spacing).
     const isBlockEl = (el) => !!(el && isBlockTag.test(el.tagName));
     for (const p of Array.from(mp.querySelectorAll(':scope > p'))) {
       let sib = p.nextSibling;
@@ -3503,9 +3503,9 @@ function _cleanupBlockArtifacts(root) {
   root.querySelectorAll('.markdown-preview').forEach(clean);
 }
 
-// Unlabelte Medien (6a2/6a3): {#fragment…}/{#aaid:…} als Attribute auf das
-// äußerste Element (<figure> bzw. <img>/<video>/<iframe>/Zoom-<span>) —
-// kein zusätzlicher Wrapper, das Layout bleibt wie ohne Fragment.
+// Unlabeled media (6a2/6a3): {#fragment…}/{#aaid:…} as attributes on the
+// outermost element (<figure> or <img>/<video>/<iframe>/zoom <span>) —
+// no additional wrapper, the layout stays as without fragment.
 function _withFragAttrs(html, f) {
   let at = '';
   if (f.frag) at += ` data-frag="${f.frag.type}"${f.frag.id ? ` data-frag-id="${f.frag.id}"` : ''}`;
@@ -3513,34 +3513,34 @@ function _withFragAttrs(html, f) {
   return at ? html.replace(/^<(\w+)/, (m) => m + at) : html;
 }
 
-// Fragment-Marker (Reveal) auflösen: {#fragment}, {#fragment:id} (ID-Gruppe),
-// {#Fragment} (Gate), {#aaid:label} (Auto-Animate-Element-ID → data-id) und
-// \htmlClass{fragment…} in Formeln (s. _katexFragRewrite). Der Sentinel ist
-// ein Inline-<span>, das marked in das nächste Block-Element einbettet;
-// eq/fig tragen data-frag/data-id bereits aus der Restore-Phase. Phasen:
-//   1: Sentinel → umgebendes Block-Element (p/li/h*/pre/…) als Host
-//      (data-frag/data-frag-id bzw. data-id vom Span auf den Host kopiert;
-//      Sonderfälle: leeres <p> nach Codeblock, Marker direkt im Wrapper).
-//   1b: \htmlClass{fragment…}-Spans in gerenderten Formeln als Fragment-
-//      Hosts markieren (group/normal aus der ID-Klasse) — die inerten
-//      aicampus-katex-frag*-Klassen werden entfernt, „enclosing“ bleibt.
-//   2: Alle [data-frag]-Elemente + Top-Level-Elemente der Folie (direkte
-//      Kinder der .markdown-preview-Wrapper, bei Boxen/Spaltenzeilen der
-//      Wrapper-<div>) in Dokumentreihenfolge sammeln.
-//   3: Reveal data-fragment-index vergeben (gleicher Index = gleichzeitig
-//      eingeblendet): ID-Gruppen teilen sich den Schritt des ersten
-//      Vorkommens; ein Gate ("reveal") bekommt einen neuen Schritt, und
-//      ALLE nachfolgenden Inhalte der Folie (Dokumentreihenfolge) ohne
-//      eigenes Fragment davor bekommen denselben Schritt — explizite
-//      Fragments nach dem Gate werden also vom Gate "verschlungen"
-//      (ein späteres Gate übertrumpft ein früheres).
-//   4: data-frag*-Attribute entfernen ("fragment"-Klasse + Index bleiben;
-//      data-id bleibt — es ist Reveal's Auto-Animate-Matching-Key).
+// Resolve fragment markers (Reveal): {#fragment}, {#fragment:id} (ID group),
+// {#Fragment} (gate), {#aaid:label} (auto-animate element ID → data-id) and
+// \htmlClass{fragment…} in formulas (see _katexFragRewrite). The sentinel is
+// an inline <span> that marked embeds into the next block element;
+// eq/fig already carry data-frag/data-id from the restore phase. Phases:
+//   1: sentinel → surrounding block element (p/li/h*/pre/…) as host
+//      (data-frag/data-frag-id or data-id copied from the span to the host;
+//      special cases: empty <p> after code block, marker directly in the wrapper).
+//   1b: mark \htmlClass{fragment…} spans in rendered formulas as fragment
+//      hosts (group/normal from the ID class) — the inert
+//      aicampus-katex-frag* classes are removed, "enclosing" stays.
+//   2: collect all [data-frag] elements + top-level elements of the slide (direct
+//      children of the .markdown-preview wrappers, for boxes/column rows the
+//      wrapper <div>) in document order.
+//   3: assign Reveal data-fragment-index (same index = shown
+//      simultaneously): ID groups share the step of the first
+//      occurrence; a gate ("reveal") gets a new step, and
+//      ALL subsequent content of the slide (document order) without
+//      its own fragment before it gets the same step — explicit
+//      fragments after the gate are thus "swallowed" by the gate
+//      (a later gate trumps an earlier one).
+//   4: remove data-frag* attributes ("fragment" class + index stay;
+//      data-id stays — it is Reveal's auto-animate matching key).
 function _applyFragmentMarkers(container) {
   const blockRe = /^(P|LI|H[1-6]|PRE|BLOCKQUOTE|FIGURE|TABLE|DIV)$/;
   const isPreviewWrap = (el) => el && el.classList && el.classList.contains('markdown-preview');
 
-  // Phase 1: Sentinel auflösen (Fragmente + Auto-Animate-IDs)
+  // Phase 1: resolve sentinel (fragments + auto-animate IDs)
   container.querySelectorAll('span.aicampus-frag-marker, span.aicampus-aaid-marker').forEach((span) => {
     const isAaid = span.classList.contains('aicampus-aaid-marker');
     const fragType = span.getAttribute('data-frag') || 'normal';
@@ -3557,44 +3557,44 @@ function _applyFragmentMarkers(container) {
       el = el.parentElement;
     }
     let host = el && el !== container && !isPreviewWrap(el) ? el : null;
-    // Leeres <p> direkt nach einem Block (z. B. Codeblock): Marker → Block davor
+    // Empty <p> directly after a block (e.g. code block): marker → block before it
     if (host && host.tagName === 'P' && !host.textContent.trim() && host.previousElementSibling) {
       host = host.previousElementSibling;
     }
-    // Lockere Liste (Leerzeilen zwischen Bullets): marked packt den Text in
-    // <li><p>…</p>. Marker im ersten Absatz → das <li> selbst ist der Host,
-    // sonst bliebe der Bullet-Punkt (::marker) vorzeitig sichtbar.
+    // Loose list (blank lines between bullets): marked wraps the text in
+    // <li><p>…</p>. Marker in the first paragraph → the <li> itself is the host,
+    // otherwise the bullet (::marker) would be visible prematurely.
     if (host && host.tagName === 'P' && host.parentElement &&
         host.parentElement.tagName === 'LI' && host.parentElement.firstElementChild === host) {
       host = host.parentElement;
     }
     if (!host) {
-      // Marker steht direkt im Wrapper (Codeblock ohne Leerzeile): vorheriges
-      // Block-Element nehmen, evtl. dazwischenliegendes <br> überspringen.
+      // Marker sits directly in the wrapper (code block without blank line): take the previous
+      // block element, possibly skipping an intervening <br>.
       let sib = span.previousElementSibling;
       while (sib && sib.tagName === 'BR') sib = sib.previousElementSibling;
       host = sib && blockRe.test(sib.tagName) ? sib : null;
     }
     if (host) {
       if (isAaid) {
-        // Auto-Animate-Element-ID (bleibt dauerhaft, s. Phase-4-Kommentar)
+        // Auto-animate element ID (stays permanently, see phase 4 comment)
         host.setAttribute('data-id', aaid);
       } else {
         host.setAttribute('data-frag', fragType);
         if (fragId) host.setAttribute('data-frag-id', fragId);
       }
     }
-    // Vom Sentinel getrenntes <br> (manueller Zeilenumbruch) wieder entfernen
+    // Remove again a <br> (manual line break) separated from the sentinel
     if (span.previousElementSibling && span.previousElementSibling.tagName === 'BR') {
       span.previousElementSibling.remove();
     }
     span.remove();
   });
 
-  // Phase 1b: \htmlClass{fragment…} in Formeln (via _katexFragRewrite nach
-  // aicampus-katex-frag(-id-<label>) umgeschrieben, s. renderLatex*): die
-  // Spans als Fragment-Hosts markieren (ID → Gruppe), inerte Klassen
-  // entfernen — ab Phase 2 laufen sie wie jedes [data-frag]-Element.
+  // Phase 1b: \htmlClass{fragment…} in formulas (rewritten via _katexFragRewrite to
+  // aicampus-katex-frag(-id-<label>), see renderLatex*): mark the
+  // spans as fragment hosts (ID → group), remove inert classes
+  // — from phase 2 on they behave like any [data-frag] element.
   container.querySelectorAll('span.aicampus-katex-frag').forEach((span) => {
     let fragId = null;
     for (const c of span.classList) {
@@ -3604,41 +3604,41 @@ function _applyFragmentMarkers(container) {
     if (fragId) span.classList.remove('aicampus-katex-fragid-' + fragId);
     span.setAttribute('data-frag', fragId ? 'group' : 'normal');
     if (fragId) span.setAttribute('data-frag-id', fragId);
-    // Marker für Phase 2b (visuelle Lesereihenfolge innerhalb der
-    // Gleichung), in Phase 4 wieder entfernt.
+    // Marker for phase 2b (visual reading order within the
+    // equation), removed again in phase 4.
     span.setAttribute('data-aicampus-katexfrag', '');
   });
 
-  // Phase 2: Fragment-Elemente + Top-Level-Elemente, Dokumentreihenfolge
+  // Phase 2: fragment elements + top-level elements, document order
   const fragEls = Array.from(container.querySelectorAll('[data-frag]'));
   if (fragEls.length === 0) return;
   const allEls = _collectFragmentEls(container, fragEls);
 
-  // Phase 2b: Katex-Fragmente in visueller Lesereihenfolge (s. Hilf).
-  // Beim ersten Render sind die Reveal-Sections noch display:none (Rects=0)
-  // → no-op; aicampusResortFragments() macht es später noch einmal.
+  // Phase 2b: KaTeX fragments in visual reading order (see helper).
+  // On first render the Reveal sections are still display:none (rects=0)
+  // → no-op; aicampusResortFragments() does it once more later.
   _visualKatexRunSort(allEls);
 
-  // Phase 3: Schritt-Indizes
+  // Phase 3: step indices
   _assignFragmentSteps(allEls);
 
-  // Phase 4: Die Marker data-frag/data-frag-id/data-aicampus-katexfrag
-  // bleiben bewusst stehen: aicampusResortFragments() (slides.js ruft sie
-  // auf ready/slidechanged bzw. bei ?print-pdf auf) läuft dieselbe
-  // Ableitung erneut, sobald die Folie gelayoutet ist, und braucht sie.
+  // Phase 4: the markers data-frag/data-frag-id/data-aicampus-katexfrag
+  // deliberately stay: aicampusResortFragments() (slides.js calls it
+  // on ready/slidechanged or with ?print-pdf) runs the same
+  // derivation again once the slide is laid out, and needs them.
 }
 
-// Fragment-Elemente + Top-Level-Elemente der .markdown-preview-Blöcke in
-// Dokumentreihenfolge sammeln (die Gate-Logik in _assignFragmentSteps
-// braucht die Top-Level-Elemente).
+// Collect fragment elements + top-level elements of the .markdown-preview blocks in
+// document order (the gate logic in _assignFragmentSteps
+// needs the top-level elements).
 //
-// Zwei Erweitern des Streams:
-// - .aicampus-slide-body (renderSlideInto hüllt alles nach der Überschrift
-//   darin) wird durch ihre KINDER ersetzt — sonst stünde jedes "nachfolgende
-//   Element" in einem einzigen Wrapper, den ein Gate nie verschlingen kann
-//   (er enthält [data-frag]).
-// - UL/OL steuern ihre LI-Elemente in den Stream bei: Ein Gate auf einem
-//   Bullet ({#Fragment}) verschlingt die Folge-Bullets der Liste.
+// Two extensions of the stream:
+// - .aicampus-slide-body (renderSlideInto wraps everything after the heading
+//   in it) is replaced by its CHILDREN — otherwise every "following
+//   element" would sit in a single wrapper that a gate can never swallow
+//   (it contains [data-frag]).
+// - UL/OL contribute their LI elements to the stream: a gate on a
+//   bullet ({#Fragment}) swallows the following bullets of the list.
 function _collectFragmentEls(container, fragEls) {
   const topLevel = [];
   container.querySelectorAll('.markdown-preview').forEach((mp) => {
@@ -3669,15 +3669,15 @@ function _collectFragmentEls(container, fragEls) {
   return allEls;
 }
 
-// Katex-Fragment-Elemente in visueller Lesereihenfolge sortieren.
-// KaTeX rendert z. B. \underbrace{a+b}_{c} als munder-Vlist, in dem die
-// Subscript-Zelle DOM-mäßig VOR der Haupt-Zelle steht — die Schrittnummern
-// würden sonst c→a→b statt a→b→c vergeben. Deshalb NUR aufeinanderfolgende
-// katex-Frag-Elemente derselben Gleichung (gleiche .katex-Root) per
-// Bounding-Box (top, dann left; Toleranz 2px) neu sortieren. Stabiler Sort
-// hält bei Ties die DOM-Reihenfolge. Nicht global visuell: würde z. B.
-// die Spaltenreihenfolge einer Spaltenzeile brechen. Ungelayoutete Slides
-// (Rects=0) → no-op.
+// Sort KaTeX fragment elements in visual reading order.
+// KaTeX renders e.g. \underbrace{a+b}_{c} as munder vlist in which the
+// subscript cell comes BEFORE the main cell in the DOM — the step numbers
+// would otherwise be assigned c→a→b instead of a→b→c. Therefore ONLY consecutive
+// katex-frag elements of the same equation (same .katex root) are re-sorted by
+// bounding box (top, then left; tolerance 2px). Stable sort
+// keeps DOM order on ties. Not globally visual: would e.g.
+// break the column order of a column row. Unlaid-out slides
+// (rects=0) → no-op.
 function _visualKatexRunSort(allEls) {
   for (let i = 0; i < allEls.length; ) {
     const first = allEls[i];
@@ -3693,9 +3693,9 @@ function _visualKatexRunSort(allEls) {
       const run = allEls.slice(i, j).map((el) => ({ el, r: el.getBoundingClientRect() }));
       run.sort((x, y) => {
         const dTop = x.r.top - y.r.top;
-        if (Math.abs(dTop) > 2) return dTop; // erst Zeile
+        if (Math.abs(dTop) > 2) return dTop; // first by row
         const dLeft = x.r.left - y.r.left;
-        if (Math.abs(dLeft) > 2) return dLeft; // dann Spalte
+        if (Math.abs(dLeft) > 2) return dLeft; // then by column
         return 0; // Tie → DOM-Order (stabil)
       });
       run.forEach((item, k) => { allEls[i + k] = item.el; });
@@ -3705,7 +3705,7 @@ function _visualKatexRunSort(allEls) {
   return allEls;
 }
 
-// Fragment-Schritt-Indizes vergeben (Gate-Logik + ID-Gruppen).
+// Assign fragment step indices (gate logic + ID groups).
 function _assignFragmentSteps(allEls) {
   let nextStep = 0;
   let activeGateStep = null;
@@ -3713,21 +3713,21 @@ function _assignFragmentSteps(allEls) {
   for (const el of allEls) {
     const fragType = el.getAttribute('data-frag');
     const fragId = el.getAttribute('data-frag-id');
-    // Ein Top-Level-Element OHNE Marker wird nur fragmentiert, wenn das
-    // Gate es verschlingt und KEIN Fragment-Element darin einen eigenen
-    // (früheren) Schritt bestimmt.
+    // A top-level element WITHOUT marker is only fragmented if the
+    // gate swallows it and NO fragment element inside it determines its own
+    // (earlier) step.
     const becomesFrag = fragType !== null ||
       (activeGateStep !== null && !el.querySelector('[data-frag]'));
     if (!becomesFrag) continue;
 
     let step;
     if (fragType === 'reveal') {
-      step = nextStep++; // Gate: eigener neuer Schritt
+      step = nextStep++; // gate: own new step
       activeGateStep = step;
     } else if (activeGateStep !== null) {
-      step = activeGateStep; // vom Gate verschlungen (auch mit eigenem Marker)
+      step = activeGateStep; // swallowed by the gate (also with own marker)
     } else if (fragId && fragId in idToStep) {
-      step = idToStep[fragId]; // ID-Gruppe: Schritt des ersten Vorkommens
+      step = idToStep[fragId]; // ID group: step of the first occurrence
     } else {
       step = nextStep++;
     }
@@ -3737,14 +3737,14 @@ function _assignFragmentSteps(allEls) {
   }
 }
 
-// Fragment-Schritte neu ableiten, sobald der Container (Folie) gelayoutet
-// ist. Beim ersten Render sind die Reveal-Sections noch display:none
-// (Reveal-CSS), daher kann die visuelle Run-Sortierung (KaTeX-Underbraces)
-// dort nur ein no-op sein. slides.js (wireKatexFragmentResort) ruft das auf
-// Reveal's ready/slidechanged (Präsentation/Vorschau) und — im ?print-pdf-
-// Modus — synchron auf, sobald html.print-pdf gesetzt ist (noch vor
-// Reveal's setupPDF-Fragment-Paginierung). Setzt dieselben Attribute/Klassen
-// wie der erste Durchlauf (idempotent).
+// Re-derive fragment steps once the container (slide) is laid out.
+// On first render the Reveal sections are still display:none
+// (Reveal CSS), so the visual run sorting (KaTeX underbraces)
+// can only be a no-op there. slides.js (wireKatexFragmentResort) calls this
+// on Reveal's ready/slidechanged (presentation/preview) and — in ?print-pdf
+// mode — synchronously as soon as html.print-pdf is set (even before
+// Reveal's setupPDF fragment pagination). Sets the same attributes/classes
+// as the first pass (idempotent).
 function aicampusResortFragments(container) {
   if (!container || !container.querySelectorAll) return;
   const fragEls = Array.from(container.querySelectorAll('[data-frag]'));
@@ -3752,10 +3752,10 @@ function aicampusResortFragments(container) {
   _assignFragmentSteps(_visualKatexRunSort(_collectFragmentEls(container, fragEls)));
 }
 
-// Fragment-Typ aus der Markersyntax: {#Fragment} / {#Fragment:id} (Groß) =
-// Gate (alle nachfolgenden Inhalte werden mit dem Gate eingeblendet; die
-// ID erlaubt es weiteren Elementen {#fragment:id}, denselben Schritt zu
-// teilen), {#fragment:id} = ID-Gruppe, {#fragment} = normal.
+// Fragment type from the marker syntax: {#Fragment} / {#Fragment:id} (capitalized) =
+// gate (all following content is shown with the gate; the
+// ID allows further elements {#fragment:id} to share the same step),
+// {#fragment:id} = ID group, {#fragment} = normal.
 function _fragType(fchar, id) {
   if (fchar === 'F') return 'reveal';
   return id ? 'group' : 'normal';
@@ -3771,10 +3771,10 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-// ─── Xref/Zitationen IN Formeln (Restore-Schritte 5/6 von renderMarkdown) ──
-// KaTeX-Textmodus-Sonderzeichen → Escape-Kommandos (einmalige Pass; Quellen
-// sind nur Plain-Link-Texte, keine Doppele-Scape). Nur nötig für den
-// Link-TEXT — die URL-Gruppe von \href wird von KaTeX roh geparst.
+// ─── Xref/citations IN formulas (restore steps 5/6 of renderMarkdown) ──
+// KaTeX text-mode special characters → escape commands (single pass; sources
+// are only plain link texts, no double escape). Only needed for the
+// link TEXT — the URL group of \href is parsed raw by KaTeX.
 const _TEX_TEXT_ESCAPES = {
   '\\': '\\textbackslash', '&': '\\&', '%': '\\%', '$': '\\$', '#': '\\#',
   '_': '\\_', '{': '\\{', '}': '\\}', '~': '\\textasciitilde',
@@ -3783,19 +3783,19 @@ const _TEX_TEXT_ESCAPES = {
 const _texSafeText = (s) =>
   String(s).replace(/[\\&%$#_{}~^"']/g, (c) => _TEX_TEXT_ESCAPES[c]);
 
-// KaTeX-Kommandos, deren {}-Argument im TEXT-Modus geparst wird: darin
-// wird das \href-Link nackt emittiert (allowedInText) und erbt damit die
-// umgebende Schrift (fette Caption bleibt fett).
+// KaTeX commands whose {} argument is parsed in TEXT mode: there
+// the \href link is emitted bare (allowedInText) and thus inherits the
+// surrounding font (bold caption stays bold).
 const _MATH_TEXT_CMDS = new Set([
   'text', 'mbox', 'textrm', 'textit', 'textbf', 'textsc', 'texttt',
   'xleftarrow', 'xrightarrow',
 ]);
 
-// Liegt Position pos in der LaTeX-Zeichenfolge im TEXT-Modus? Rückwärts-
-// Scan: innere offene Gruppe = ERSTES nicht-escapedes { bei Klammer-Tiefe
-// 0 (vorher geschlossene Gruppen heben sich via depth auf), der vor dem {
-// stehende Kommandoname entscheidet den Modus (_MATH_TEXT_CMDS); alles
-// andere (keine Gruppe, mathematische Gruppen wie x_{…}) = Math-Modus.
+// Is position pos in the LaTeX string in TEXT mode? Backward
+// scan: inner open group = FIRST non-escaped { at bracket depth
+// 0 (previously closed groups cancel out via depth), the command
+// name before the { decides the mode (_MATH_TEXT_CMDS); everything
+// else (no group, math groups like x_{…}) = math mode.
 function _mathXrefInText(latex, pos) {
   let depth = 0;
   for (let i = pos - 1; i >= 0; i -= 1) {
@@ -3818,11 +3818,11 @@ function _mathXrefInText(latex, pos) {
   return false;
 }
 
-// Xref-Attribute in ALLE \href-Anker des KaTeX-HTMLs injizieren (derselbe
-// URL kann mehrfach in einer Formel vorkommen → alle Vorkommen, je URL nur
-// einmal): class="aicampus-xref" (Stil + Hover-Vorschau wie im Fließtext),
-// data-xref-tip (Vorschau) und bei Zitationen data-refkey (slides.js:
-// Klick → auto-Quellen-Folie + flash).
+// Inject xref attributes into ALL \href anchors of the KaTeX HTML (the same
+// URL may occur multiple times in a formula → all occurrences, each URL only
+// once): class="aicampus-xref" (style + hover preview as in running text),
+// data-xref-tip (preview) and for citations data-refkey (slides.js:
+// click → auto sources slide + flash).
 function _injectMathRefKeys(texHtml, refs) {
   let out = texHtml;
   const done = new Set();
@@ -3834,8 +3834,8 @@ function _injectMathRefKeys(texHtml, refs) {
     if (r.tip) {
       attrs += ` data-xref-tip="${JSON.stringify(r.tip).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`;
     }
-    // KaTeX setzt ggf. schon class (z. B. "mtight" in Sub-/Superskripten)
-    // VOR href → mergen, sonst ignoriert der Browser die zweite class.
+    // KaTeX may already set class (e.g. "mtight" in sub-/superscripts)
+    // BEFORE href → merge, otherwise the browser ignores the second class.
     const esc = r.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     out = out.replace(
       new RegExp(`<a(?: class="([^"]*)")? href="${esc}"`, 'g'),
@@ -3855,10 +3855,10 @@ function sanitizeLatex(latex) {
   latex = latex.replace(/\[HTML\]/gi, '').replace(/\[TeX\]/gi, '');
   latex = latex.replace(/<\/?script[\s>][^>]*>/gi, '');
   latex = latex.replace(/<\s*[a-zA-Z][^>=]*=[^>]*>/gi, '');
-  // @-Xref-/Zitations-Tokens in Formeln auf Render-Pfaden OHNE Ref-Map
-  // (Hover-Tooltips, Code-Formeln): → Literal "? kind:label" als aufrechte
-  // Text statt KaTeX-Error (@ ist undefiniert). Der Hauptpfad (Schritte 5/6)
-  // wandelt die Tokens vorher in \href-Links um → dort kein Effekt.
+  // @ xref/citation tokens in formulas on render paths WITHOUT refmap
+  // (hover tooltips, code formulas): → literal "? kind:label" as upright
+  // text instead of KaTeX error (@ is undefined). The main path (steps 5/6)
+  // converts the tokens into \href links beforehand → no effect there.
   latex = latex.replace(
     /@(eq|fig|code|box|tab|sec|kap|bibentry|citep|citet|cite|task|profile):([\p{L}0-9_-]+)/gu,
     (m, kind, label) => `\\text{? ${_texSafeText(kind + ':' + label)}}`,
@@ -3890,16 +3890,16 @@ function renderLatexInline(latex) {
   }
 }
 
-// ─── Caption-/Code-Math & Subfigure-Helfer ──────────────────────────────
-// $…$-Paare in Captions (Figure/Code/Tabelle/Subfigure/Box) rendern.
-// Captions sind Kurztexte → hier (im Gegensatz zum Fließtext) werden ALLE
-// $-Paare als Formel gerendert; der Rest wird HTML-escaped.
-// Zitations-Link-HTML (Fließtext UND Figuren-Captions, s. renderCaptionRef):
-// @cite → Superscript "[N]", @citet → "Autor (Jahr)", @citep → "(Autor, Jahr)";
-// unbekannter Key → ❓-Marker (wie im Fließtext). tipAttr = optionales
-// data-xref-tip-Attribut: der Fließtext-Pfad (6b) gibt das $$-Escape im
-// tip-JSON selbst mit (seine html.replace isst ein Level); der Caption-Pfad
-// überlässt das Escapen der figHtml-Ebene (6a: figHtml.replace(/\$/g,
+// ─── Caption/code math & subfigure helpers ──────────────────────────────
+// Render $…$ pairs in captions (figure/code/table/subfigure/box).
+// Captions are short texts → here (unlike in running text) ALL
+// $ pairs are rendered as formulas; the rest is HTML-escaped.
+// Citation link HTML (running text AND figure captions, see renderCaptionRef):
+// @cite → superscript "[N]", @citet → "Author (Year)", @citep → "(Author, Year)";
+// unknown key → ❓ marker (as in running text). tipAttr = optional
+// data-xref-tip attribute: the running-text path (6b) includes the $$ escape in the
+// tip JSON itself (its html.replace eats one level); the caption path
+// leaves the escaping to the figHtml level (6a: figHtml.replace(/\$/g,
 // '$$$$')).
 function _citeHtml(kind, label, r, href, tipAttr) {
   if (!r) {
@@ -3930,21 +3930,21 @@ function renderCaptionMath(text) {
   return out + escapeHtml(text.slice(last));
 }
 
-// Caption-Text rendern (ALLE Captions: Figur/Code/Tabelle/Box + TOC):
-// Inline-Markdown (`code`, $…$-Math, [Text](URL), **fett**, *kursiv* /
-// _kursiv_, ~~durchgestrichen~~) + mit ctx zusätzlich Zitationen (@cite /
-// @citet / @citep) und Querverweise (@fig:/@eq:/@code:/@box:/@tab:/@sec:
-// — und das Legacy-Alias @kap:), wie im Fließtext (s. resolveXrefHtml).
-// Code/Math/Links/Refs werden zuerst durch Platzhalter ersetzt, damit die
-// Emphasis-Regexe weder KaTeX-HTML noch URLs anfassen (und *a $x$ b* geht).
-// ctx = captionCtx aus renderMarkdown: { refMap, citedRefs, hrefFor,
-// xrefFor, plainLinks }; ohne ctx keine Refs (Box-/Code-/Tabellen-
-// Captions). Zitierte Quellen landen in ctx.citedRefs → Quellenverzeichnis
-// (bzw. auto-Quellen-Folie in Slides, die den rohen Alt-Text selbst scannt).
-// xrefFor(kind, label) rendert den Xref-HTML; fehlt es, bleibt der Token
-// als escaped Text stehen. Links: nur http(s)/mailto/relativ; mit
-// ctx.plainLinks (TOC-Zeilen sind selbst ein <a>) nur der Text — analog zu
-// den Xrefs (xrefTextHtml).
+// Render caption text (ALL captions: figure/code/table/box + TOC):
+// inline markdown (`code`, $…$ math, [text](URL), **bold**, *italic* /
+// _italic_, ~~strikethrough~~) + with ctx additionally citations (@cite /
+// @citet / @citep) and cross-references (@fig:/@eq:/@code:/@box:/@tab:/@sec:
+// — and the legacy alias @kap:), as in running text (see resolveXrefHtml).
+// Code/math/links/refs are first replaced by placeholders so that the
+// emphasis regexes touch neither KaTeX HTML nor URLs (and *a $x$ b* works).
+// ctx = captionCtx from renderMarkdown: { refMap, citedRefs, hrefFor,
+// xrefFor, plainLinks }; without ctx no refs (box/code/table
+// captions). Cited sources end up in ctx.citedRefs → bibliography
+// (or auto sources slide in slides, which scans the raw alt text itself).
+// xrefFor(kind, label) renders the xref HTML; if missing, the token
+// stays as escaped text. Links: only http(s)/mailto/relative; with
+// ctx.plainLinks (TOC lines are an <a> themselves) only the text — analogous to
+// the xrefs (xrefTextHtml).
 function renderCaptionRef(text, ctx) {
   if (text == null) return '';
   text = String(text);
@@ -3973,8 +3973,8 @@ function renderCaptionRef(text, ctx) {
   return restore(md(text));
 }
 
-// Emphasis auf bereits HTML-escaptem Caption-Text (s. renderCaptionRef).
-// _kursiv_ nur an Wortgrenzen (snake_case bleibt literal).
+// Emphasis on already HTML-escaped caption text (see renderCaptionRef).
+// _italic_ only at word boundaries (snake_case stays literal).
 function _captionInlineMd(s) {
   return s
     .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<strong>$1</strong>')
@@ -3983,13 +3983,13 @@ function _captionInlineMd(s) {
     .replace(/(^|[^\p{L}0-9_])_(?=\S)([^_]+?)(?<=\S)_(?![\p{L}0-9_])/gu, '$1<em>$2</em>');
 }
 
-// Xref als TEXT (ohne Link) gegen die globale Ref-Map auflösen — für
-// TOC-zeilen, wo der Caption-Text selbst in einem <a> steht und ein Xref-
-// Link eine verschachtelte <a> wäre. Zeigt exakt denselben Text wie
-// resolveXrefHtml (Gl. N / Abb. N a) / Kap. N / Box-Typ N / Lock-Marker /
-// ❓), nur ohne Ankertag. labels = script-refmap.labels (kind-prefixiert,
-// s. dort); hiddenLabels = script-refmap.hiddenLabels (s. dort) → Lock-
-// Marker statt ❓ bei nicht freigeschalteten Kapiteln.
+// Resolve xref as TEXT (without link) against the global refmap — for
+// TOC lines, where the caption text itself sits in an <a> and an xref
+// link would be a nested <a>. Shows exactly the same text as
+// resolveXrefHtml (Eq. N / Fig. N a) / Ch. N / box type N / lock marker /
+// ❓), only without anchor tag. labels = script-refmap.labels (kind-prefixed,
+// see there); hiddenLabels = script-refmap.hiddenLabels (see there) → lock
+// marker instead of ❓ for chapters that are not unlocked.
 function xrefTextHtml(kindRaw, label, labels, hiddenLabels) {
   const kind = kindRaw === 'kap' ? 'sec' : kindRaw;
   const g = (labels || {})[kind + ':' + label];
@@ -4011,27 +4011,27 @@ function xrefTextHtml(kindRaw, label, labels, hiddenLabels) {
   return escapeHtml(text);
 }
 
-// Code-LaTeX-Heuristik: sieht ein $…$-Paar im Code nach Math aus?
-// (Backslash oder Math-Symbol) — sonst bleiben Shell-Variablen wie
-// $HOME $USER literal (einzelne Buchstaben wie $i$ sind mehrdeutig →
-// werden NICHT gerendert).
+// Code LaTeX heuristic: does a $…$ pair in code look like math?
+// (backslash or math symbol) — otherwise shell variables like
+// $HOME $USER stay literal (single letters like $i$ are ambiguous →
+// are NOT rendered).
 function _codeMathLooksLikeMath(latex) {
   return /\\|[{}^_()=+\-*\/<>≤≥≠∞∑∫√]/.test(latex);
 }
 
-// Subfigure-Inner-Text (s. 1e0) in [ {alt, src, height, label, …} ]
-// auflösen: pro Medium ![Caption](src) + optional BIS ZU SECHS
-// Attribut-Blöcke, die NUR {height=X} und/oder {#fig:label} und — bei
-// Videos — die Playback-Attribute {autoplay=…}/{controls=…}/{loop=…}/
-// {muted=…} enthalten (je Token max. einmal, beliebige Reihenfolge);
-// Lücken zwischen den Innern reines Leerraum; ≥2 Innere. Sonst null
-// (Komplex bleibt literal — spiegelt die Server-Seite exakt, s.
+// Resolve subfigure inner text (see 1e0) into [ {alt, src, height, label, …} ]:
+// per medium ![Caption](src) + optionally UP TO SIX
+// attribute blocks that contain ONLY {height=X} and/or {#fig:label} and — for
+// videos — the playback attributes {autoplay=…}/{controls=…}/{loop=…}/
+// {muted=…} (each token at most once, any order);
+// gaps between the inners pure whitespace; ≥2 inners. Otherwise null
+// (complex stays literal — mirrors the server side exactly, see
 // _subfig_inners in services/fig_labels.py).
 function _parseSubfigInners(innerText) {
   const inners = [];
   let rest = innerText;
   for (;;) {
-    // Alt: bis zu zwei Ebenen Klammern (Parität: IMG_REF, s. Schritt 1e).
+    // Alt: up to two levels of brackets (parity: IMG_REF, see step 1e).
     const m = /^!\[((?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*)\]\(([^)\s!]+)\)/.exec(rest);
     if (!m) return null;
     rest = rest.slice(m[0].length);
@@ -4047,7 +4047,7 @@ function _parseSubfigInners(innerText) {
       const hm = tok.match(/^\.?height=([\d.]+)([a-z]*)$/);
       const vm = tok.match(/^\.?(autoplay|controls|loop|muted)=(true|false)$/i);
       if (sm) {
-        if (label !== null) return null; // Duplikat-Label
+        if (label !== null) return null; // duplicate label
         label = sm[1];
       } else if (hm) {
         if (hm[2] !== '' && hm[2] !== 'px') return null;
@@ -4063,31 +4063,31 @@ function _parseSubfigInners(innerText) {
     inners.push({ alt: m[1], src: m[2], height, label, ...vid });
     if (rest === '') break;
     const gm = /^[ \t\r\n]+/.exec(rest);
-    if (!gm) return null; // keine reine Leerraum-Lücke → ungültig
+    if (!gm) return null; // not a pure-whitespace gap → invalid
     rest = rest.slice(gm[0].length);
   }
   return inners.length >= 2 ? inners : null;
 }
 
-// Code-LaTeX (z. B. Pseudo-Code): $…$-Paare in <pre><code> als Inline-Formel
-// rendern — auf der finalen DOM (NACH dem Syntax-Highlighting; hljs ändert
-// textContent nicht, nur die Spans → Offsets bleiben gültig).
+// Code LaTeX (e.g. pseudo-code): render $…$ pairs in <pre><code> as inline formula
+// — on the final DOM (AFTER syntax highlighting; hljs does not change
+// textContent, only the spans → offsets stay valid).
 //
-// WICHTIG: hljs zerteilt Paare gern über mehrere Text-Nodes/Spans — z. B.
-// Pseudo-Code voller $-Zeichen wird als Ruby auto-detected ($x, $: … werden
-// zu hljs-Variable-Spans, $ am Zeilenende schluckt das \n). Daher
-// node-basiertes, deterministisches Ersetzen OHNE splitText und OHNE
-// Lösch-Walk zwischen Nodes (beides bricht an solchen Span-Strukturen):
-//   1. Alle Text-Nodes mitsamt globalen Offsets EINMAL (vor jeglicher
-//      Änderung) sammeln.
-//   2. Jeden Node an den Math-Grenzen (Paar-Start/-Ende) seines Bereichs
-//      zerlegen: Nicht-Math-Abschnitte bleiben Text-Nodes im ursprünglichen
-//      (hljs-)Span → Highlighting bleibt erhalten; Math-Abschnitte fallen
-//      weg — und am Paar-START wird genau EIN KaTeX-Span eingesetzt (im
-//      Node, der den Start enthält; das Paar wird damit exakt einmal
-//      gerendert).
-// Paare, die nicht nach Math aussehen (s. _codeMathLooksLikeMath), bleiben
-// literal. Idempotent: gerendertes KaTeX enthält keine $-Paare.
+// IMPORTANT: hljs likes to split pairs across several text nodes/spans — e.g.
+// pseudo-code full of $ characters is auto-detected as Ruby ($x, $: … become
+// hljs variable spans, $ at line end swallows the \n). Therefore
+// node-based, deterministic replacement WITHOUT splitText and WITHOUT
+// delete walk between nodes (both break on such span structures):
+//   1. Collect all text nodes together with global offsets ONCE (before any
+//      change).
+//   2. Split each node at the math boundaries (pair start/end) of its range:
+//      non-math sections stay text nodes in the original
+//      (hljs) span → highlighting is preserved; math sections are
+//      dropped — and at the pair START exactly ONE KaTeX span is inserted (in the
+//      node containing the start; the pair is thus replaced exactly once
+//      rendered).
+// Pairs that do not look like math (see _codeMathLooksLikeMath) stay
+// literal. Idempotent: rendered KaTeX contains no $ pairs.
 function applyCodeMath(root) {
   root.querySelectorAll('pre code').forEach((code) => {
     const full = code.textContent;
@@ -4098,7 +4098,7 @@ function applyCodeMath(root) {
       if (_codeMathLooksLikeMath(m[1])) {
         pairs.push({ a: m.index, b: m.index + m[0].length, latex: m[1].trim() });
       } else {
-        re.lastIndex = m.index + 1; // kein Math-Paar → ab der nächsten $-Position weitersuchen
+        re.lastIndex = m.index + 1; // no math pair → keep searching from the next $ position
       }
     }
     if (pairs.length === 0) return;
@@ -4115,9 +4115,9 @@ function applyCodeMath(root) {
 
     for (const t of nodes) {
       const node = t.node;
-      if (!node.parentNode) continue; // Defensive: nicht mehr im Baum
+      if (!node.parentNode) continue; // defensive: no longer in the tree
       const text = node.nodeValue;
-      // Grenzen = Node-Ränder + alle Paar-Grenzen im Inneren des Nodes
+      // Boundaries = node edges + all pair boundaries inside the node
       const bounds = [t.start, t.end];
       for (const p of pairs) {
         if (p.a > t.start && p.a < t.end) bounds.push(p.a);
@@ -4134,7 +4134,7 @@ function applyCodeMath(root) {
         if (inMath) {
           const starter = pairs.find((p) => p.a === a);
           if (starter) parts.push({ kind: 'math', latex: starter.latex });
-          // Math-Text selbst fällt weg (wird durch den KaTeX-Span ersetzt)
+          // The math text itself is dropped (replaced by the KaTeX span)
         } else {
           parts.push({ kind: 'text', text: text.slice(a - t.start, b - t.start) });
         }
@@ -4158,15 +4158,15 @@ function applyCodeMath(root) {
   });
 }
 
-// Slide-Mode: Reveal's Highlight-Plugin baut alle Code-Blöcke beim
-// Initialisieren neu (hljs.highlightElement = innerHTML-Reset) → Code-LaTeX
-// darf erst NACH dem Highlight-Pass gesetzt werden: "ready" hooken (feuert
-// nach Plugin-Init). Der Quelltext (inkl. $-Paaren) ist zu dem Zeitpunkt
-// unverändert (hljs ändert nur die Spans).
-// Danach Folien mit Code neu fiten: der initiale Auto-Fit (fitSlides) lief
-// VOR reveal.initialize() — ohne die Zeilennummern-Spalte (baut erst das
-// Highlight-Plugin) und ohne Code-LaTeX → der Breiten-Shrink ({.zoom=auto})
-// war zu knapp, es blieb Rest-x-Scroll.
+// Slide mode: Reveal's highlight plugin rebuilds all code blocks on
+// initialization (hljs.highlightElement = innerHTML reset) → code LaTeX
+// may only be set AFTER the highlight pass: hook "ready" (fires
+// after plugin init). The source text (incl. $ pairs) is unchanged at that point
+// (hljs only changes the spans).
+// Afterwards refit slides with code: the initial auto-fit (fitSlides) ran
+// BEFORE reveal.initialize() — without the line-number column (only built by the
+// highlight plugin) and without code LaTeX → the width shrink ({.zoom=auto})
+// was too tight, leaving residual x scroll.
 function aicampusWireCodeMath(reveal) {
   reveal.on('ready', () => {
     const root = reveal.getRevealElement();
@@ -4181,43 +4181,43 @@ function aicampusWireCodeMath(reveal) {
   });
 }
 
-// ─── LaTeX-Fragmente (\fragment{…} bzw. \htmlClass{fragment…}) ───────────
-// Formelteile schrittweise einblenden (Slides): \fragment{…} (Kurzform)
-// bzw. \htmlClass{fragment}{…}, mit ID: \fragment{id}{…} bzw.
-// \htmlClass{fragment:id}{…} (ID-Gruppe = gleichzeitig). KaTeX's
-// htmlClass setzt die Klassen ROH auf den Wrapper-Span — aber „fragment"
-// wäre Reveal's Fragment-Klasse (falsche Semantik), und „fragment:label"
-// ist keine gültige CSS-Klasse → deshalb hier umschreiben auf eigene,
-// inerte Klassen. _applyFragmentMarkers (Phase 1b) übernimmt die Spans
-// dann als normale Fragment-Hosts (group/normal) und entfernt die
-// Klassen; „enclosing“ (KaTeX-Styling) bleibt. Im Skript (ohne slideMode)
-// bleiben die Spans inaktive Elemente — kein visueller Unterschied.
+// ─── LaTeX fragments (\fragment{…} or \htmlClass{fragment…}) ───────────
+// Reveal parts of a formula step by step (slides): \fragment{…} (short form)
+// or \htmlClass{fragment}{…}, with ID: \fragment{id}{…} or
+// \htmlClass{fragment:id}{…} (ID group = simultaneous). KaTeX's
+// htmlClass sets the classes RAW on the wrapper span — but "fragment"
+// would be Reveal's fragment class (wrong semantics), and "fragment:label"
+// is not a valid CSS class → therefore rewritten here to our own,
+// inert classes. _applyFragmentMarkers (phase 1b) then takes the spans
+// as normal fragment hosts (group/normal) and removes the
+// classes; "enclosing" (KaTeX styling) stays. In the script (without slideMode)
+// the spans remain inactive elements — no visual difference.
 const KATEX_FRAG_CLASS = 'aicampus-katex-frag';
 const KATEX_FRAG_ID_PREFIX = 'aicampus-katex-fragid-';
 
 function _katexFragRewrite(latex) {
   return latex
-    // Kurzform \fragment{…}: zuerst die ID-Variante (zwei Argumente:
-    // {id} + {content}, erkennbar am { direkt nach der ID-Gruppe), dann
-    // die plain-Variante als reiner Prefix-Tausch (Content bleibt
-    // unangetastet, auch mit geschachtelten Klammern).
+    // Short form \fragment{…}: first the ID variant (two arguments:
+    // {id} + {content}, recognizable by the { directly after the ID group), then
+    // the plain variant as a pure prefix swap (content stays
+    // untouched, even with nested brackets).
     .replace(/\\fragment\{([\p{L}0-9_-]+)\}(?=\{)/gu, '\\htmlClass{fragment:$1}')
     .replace(/\\fragment\{/g, '\\htmlClass{fragment}{')
     .replace(/\\htmlClass\{fragment:([\p{L}0-9_-]+)\}/gu, '\\htmlClass{' + KATEX_FRAG_CLASS + ' ' + KATEX_FRAG_ID_PREFIX + '$1}')
     .replace(/\\htmlClass\{fragment\}/g, '\\htmlClass{' + KATEX_FRAG_CLASS + '}');
 }
 
-// KaTeX-Trust-Funktion (ersetzt trust:false): erlaubt NUR \htmlClass mit
-// genau unseren Fragment-Klassen und \href mit den internen
-// Xref-/Zitations-URLs aus Formeln (KATEX_HREF_TRUST_RE, Schritte 5/6 von
-// renderMarkdown) — alle anderen Trust-Kommandos (\htmlClass mit fremden
-// Klassen, \href mit externen URLs, \url, \includegraphics,
-// \htmlId/\htmlStyle/\htmlData) bleiben abgelehnt (roter
-// Unsupported-Command-Text, Rest der Formel rendert normal).
+// KaTeX trust function (replaces trust:false): allows ONLY \htmlClass with
+// exactly our fragment classes and \href with the internal
+// xref/citation URLs from formulas (KATEX_HREF_TRUST_RE, steps 5/6 of
+// renderMarkdown) — all other trust commands (\htmlClass with foreign
+// classes, \href with external URLs, \url, \includegraphics,
+// \htmlId/\htmlStyle/\htmlData) remain rejected (red
+// unsupported-command text, rest of the formula renders normally).
 const KATEX_FRAG_TRUST_RE = new RegExp('^' + KATEX_FRAG_CLASS + '( ' + KATEX_FRAG_ID_PREFIX + '[\\p{L}0-9_-]+)?$', 'u');
-// Striktes Allow-List der von _mathXrefsToLatex generierten hrefs:
-// In-Page-Anker (#eq:, #ref-…) und kursinterne Routen. Alles andere
-// (z. B. LLM-generiertes \href) bleibt untrusted.
+// Strict allow list of the hrefs generated by _mathXrefsToLatex:
+// in-page anchors (#eq:, #ref-…) and course-internal routes. Everything else
+// (e.g. LLM-generated \href) stays untrusted.
 const KATEX_HREF_TRUST_RE =
   /^(?:#(?:eq|fig|code|box|tab|sec):[\p{L}0-9_-]+|#ref-[\p{L}0-9_-]+|#\/\d+\/\d+|\/courses\/[\w-]+\/(?:script#(?:(?:eq|fig|code|box|tab|sec):[\p{L}0-9_-]+|chapter-\d+)|references#ref-[\p{L}0-9_-]+|slides\/[\w-]+\/present#\/\d+\/\d+))$/u;
 function _katexTrust(ctx) {
@@ -4227,16 +4227,16 @@ function _katexTrust(ctx) {
   return false;
 }
 
-// Syntax-Highlighting (hljs, global aus base.html): alle Sprachen mit
-// language-<lang>-Klasse; ohne/unknown Sprache = Auto-Detection. Die
-// übrigen Attribute (data-line-numbers für Slides) überleben den Rebuild;
-// das class-Attribut wird neu gesetzt (Sprache + hljs-Markierung).
-// Im Slide-Modus überstreicht das Reveal-Highlight-Plugin das Ergebnis
-// idempotent (gleiche hljs-Version) und baut zusätzlich die
-// data-line-numbers-Tabelle/Fragmente auf.
+// Syntax highlighting (hljs, global from base.html): all languages with
+// language-<lang> class; without/unknown language = auto-detection. The
+// remaining attributes (data-line-numbers for slides) survive the rebuild;
+// the class attribute is set anew (language + hljs marker).
+// In slide mode the Reveal highlight plugin sweeps over the result
+// idempotently (same hljs version) and additionally builds the
+// data-line-numbers table/fragments.
 function highlightCodeBlocks(html) {
-  // <pre> darf Attribute tragen (data-id für {#aaid:…}-Code-Blöcke) — die
-  // überleben den Rebuild unverändert (preAttrs).
+  // <pre> may carry attributes (data-id for {#aaid:…} code blocks) — they
+  // survive the rebuild unchanged (preAttrs).
   return html.replace(/<pre([^>]*)><code([^>]*)>([\s\S]*?)<\/code><\/pre>/g, (match, preAttrs, attrs, code) => {
     const decoded = code
       .replace(/&lt;/g, '<')
@@ -4259,7 +4259,7 @@ function highlightCodeBlocks(html) {
             : hljs.highlightAuto(src).value;
         }
       } catch (e) {
-        highlighted = null; // Fallback unten: escaped, unverändert
+        highlighted = null; // fallback below: escaped, unchanged
       }
       if (highlighted !== null) {
         const cls = (language ? `language-${language} ` : '') + 'hljs';
@@ -4289,11 +4289,11 @@ function decodeTextEntities(html) {
 // ─── Mermaid Diagram Rendering ──────────────────────────────────────────
 
 /**
- * Mermaid-Flowcharts: Knotentext mit Sonderzeichen (z.B. `C[H(X) = log2(n)]`)
- * ist ohne Anführungszeichen nicht parsebar. Für Flowcharts werden
- * unquoted [..]/{..}-Labels automatisch angeführt: C["H(X) = log2(n)"].
- * Bereits angeführte Labels sowie andere Diagrammtypen
- * (Sequence, Class, ER, …) bleiben unverändert.
+ * Mermaid flowcharts: node text with special characters (e.g. `C[H(X) = log2(n)]`)
+ * is not parsable without quotation marks. For flowcharts,
+ * unquoted [..]/{..} labels are automatically quoted: C["H(X) = log2(n)"].
+ * Already quoted labels as well as other diagram types
+ * (sequence, class, ER, …) remain unchanged.
  */
 function sanitizeFlowchartLabels(text) {
   const firstLine = text.split('\n').map(l => l.trim()).find(l => l && !l.startsWith('%%')) || '';
@@ -4307,8 +4307,8 @@ function sanitizeFlowchartLabels(text) {
     });
 }
 
-// zoom: Breite ×X (Slides: auch die Default-Höhenkappe ×X, s. slides.css);
-// height: Max-Höhe in px (mit Slide-Auto-Fit skaliert) oder 'auto' (keine Kappe).
+// zoom: width ×X (slides: also the default height cap ×X, see slides.css);
+// height: max height in px (scaled with slide auto-fit) or 'auto' (no cap).
 async function renderMermaid(diagramText, zoom = null, height = null) {
   if (typeof mermaid === 'undefined') {
     return `<pre class="text-orange-500 bg-orange-50 p-2 rounded">Mermaid not loaded</pre>`;
@@ -4316,23 +4316,23 @@ async function renderMermaid(diagramText, zoom = null, height = null) {
 
   diagramText = sanitizeFlowchartLabels(diagramText);
 
-  // Mermaid rendert in ein Zieldiv, das es selbst in document.body hängt
-  // (er braucht das Element im Dokument zur Textmessung). Bei Erfolg räumt
-  // es es selbst ab; bei Fehlern räumt es es nur mit
-  // suppressErrorRendering ab (siehe initialize) — zusätzlich hier
-  // aufzufangen (Fallback), sonst klebt der Fehler unter dem Footer.
+  // Mermaid renders into a target div that it attaches to document.body itself
+  // (it needs the element in the document for text measurement). On success it
+  // removes it itself; on errors it only removes it with
+  // suppressErrorRendering (see initialize) — additionally
+  // catch it here (fallback), otherwise the error sticks below the footer.
   const id = `mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   try {
     const { svg: rawSvg } = await mermaid.render(id, diagramText);
-    // securityLevel 'loose' rendert HTML in Labels ungefiltert, und die SVG-
-    // Einsetzung in renderMarkdown (Schritt 11) erfolgt NACH dem zentralen
-    // DOMPurify-Pass (Schritt 10) — hier daher das SVG selbst sanitisieren
-    // (entfernt on*-Handler/javascript:-URIs).
-    // DOMPurify-Default würde Flowchart-Labels komplett verlieren:
-    // Mermaid rendert sie in <foreignObject> (nicht in der Default-
-    // Allow-Liste), und den HTML-Kindern darin (Labels, KaTeX-MathML) wird
-    // der SVG→HTML-Namenraumwechsel verweigert, außer der Elterntag steht
-    // in HTML_INTEGRATION_POINTS (Keys müssen lowercase sein).
+    // securityLevel 'loose' renders HTML in labels unfiltered, and the SVG
+    // insertion in renderMarkdown (step 11) happens AFTER the central
+    // DOMPurify pass (step 10) — so sanitize the SVG itself here
+    // (removes on* handlers/javascript: URIs).
+    // The DOMPurify default would lose flowchart labels completely:
+    // Mermaid renders them in <foreignObject> (not in the default
+    // allow list), and the HTML children therein (labels, KaTeX MathML) are denied
+    // the SVG→HTML namespace switch, unless the parent tag is listed
+    // in HTML_INTEGRATION_POINTS (keys must be lowercase).
     const svg = typeof DOMPurify !== 'undefined' ? DOMPurify.sanitize(rawSvg, {
       ADD_TAGS: ['foreignObject'],
       HTML_INTEGRATION_POINTS: { 'annotation-xml': true, foreignobject: true, desc: true, title: true },
@@ -4352,8 +4352,8 @@ async function renderMermaid(diagramText, zoom = null, height = null) {
     svgEl?.setAttribute('style', style);
     return `<div class="mermaid-diagram flex justify-center">${temp.innerHTML}</div>`;
   } catch (e) {
-    // Fallback-Räumaktion: Mermaids Zieldiv ("d" + id) sollte durch
-    // suppressErrorRendering schon weg sein, aber nicht verlassen.
+    // Fallback cleanup: Mermaid's target div ("d" + id) should already be gone due to
+    // suppressErrorRendering, but do not rely on it.
     document.getElementById(`d${id}`)?.remove();
     document.getElementById(id)?.remove();
     return `<pre class="text-red-500 bg-red-50 p-2 rounded">Mermaid Error: ${escapeHtml(e.message)}\n\n${escapeHtml(diagramText)}</pre>`;
@@ -4378,32 +4378,32 @@ function createMarkdownEditor(containerId, options = {}) {
     return null;
   }
 
-  // CodeMirror (falls geladen): Markdown-Editor mit Syntax-Highlighting.
-  // Helliges Design: CM-Default-Theme (weißer Hintergrund) — das
-  // One-Dark-Theme greift nur für explizit damit initialisierte Code-Editoren.
-  // Hinweis: Solange der Editor aktiv ist, enthält das versteckte Textarea
-  // nicht den Dokumentinhalt — Werte immer über getValue()/cm.getValue()
-  // lesen (cm.save() schreibt sauberen Text zurück ins Textarea).
+  // CodeMirror (if loaded): markdown editor with syntax highlighting.
+  // Light design: CM default theme (white background) — the
+  // One Dark theme only applies to code editors explicitly initialized with it.
+  // Note: as long as the editor is active, the hidden textarea does
+  // not contain the document content — always read values via getValue()/cm.getValue()
+  // (cm.save() writes clean text back into the textarea).
   const useCM = (typeof CodeMirror !== 'undefined') &&
     !!(CodeMirror.modes && (CodeMirror.modes.gfm || CodeMirror.modes.markdown)) &&
     (options.codeMirror !== false);
-  // CM5 versteckt das Original-Textarea (display:none) — ein "required"-
-  // Attribut darauf bricht die native Formularvalidierung ("is not
-  // focusable"). Wir entfernen es und geben die Pflichtigkeit via
-  // editor.required an die Seite weiter (dort per JS validieren).
+  // CM5 hides the original textarea (display:none) — a "required"
+  // attribute on it breaks native form validation ("is not
+  // focusable"). We remove it and pass the required flag on to the page via
+  // editor.required (validate there via JS).
   const wasRequired = textarea.hasAttribute('required');
   let cm = null;
   if (useCM) {
     textarea.removeAttribute('required');
-    // GFM/Markdown-Basismode + AICampus-Annotationen-Overlay (Formeln,
-    // Boxen, Labels, Referenzen) — s. codemirror-mode-aicampus.js.
+    // GFM/markdown base mode + AICampus annotations overlay (formulas,
+    // boxes, labels, references) — see codemirror-mode-aicampus.js.
     const baseMode = CodeMirror.modes.gfm ? 'gfm' : 'markdown';
-    // Wichtig: Modus-NAMENSSTRING übergeben, nicht die Factory-Funktion aus
-    // CodeMirror.modes — eine Funktion als Mode-Spec löst CM5 stumm auf
-    // "text/plain" auf (kein Highlighting, kein Fehler).
+    // Important: pass the mode NAME STRING, not the factory function from
+    // CodeMirror.modes — a function as mode spec is silently resolved by CM5 to
+    // "text/plain" (no highlighting, no error).
     const mode = CodeMirror.modes['aicampus-markdown'] ? 'aicampus-markdown' : baseMode;
-    // Feste Höhe = Originalhöhe des Textareas (CM5-Default wäre 300 px);
-    // bei größeren Inhalten scrollt der Editor intern wie das alte Textarea.
+    // Fixed height = original height of the textarea (CM5 default would be 300 px);
+    // with larger content the editor scrolls internally like the old textarea.
     const wrapperHeight = textarea.offsetHeight || 300;
     cm = CodeMirror.fromTextArea(textarea, {
       mode: mode,
@@ -4411,16 +4411,16 @@ function createMarkdownEditor(containerId, options = {}) {
       lineWrapping: true,
       matchBrackets: true,
       indentUnit: 2,
-      // Find & Replace (Search-Addons, s. base.html):
-      // Ctrl-F persistent Suchdialog (sucht beim Tippen mit), F3/Shift-F3
-      // nächste/vorige Übereinstimmung, Ctrl-Shift-F Ersetzen, Ctrl-Shift-R
-      // alle ersetzen (Standard-Keymap), Ctrl-L zur Zeile springen.
+      // Find & Replace (search add-ons, see base.html):
+      // Ctrl-F persistent search dialog (searches while typing), F3/Shift-F3
+      // next/previous match, Ctrl-Shift-F replace, Ctrl-Shift-R
+      // replace all (standard keymap), Ctrl-L jump to line.
       extraKeys: {
         "Ctrl-F": "findPersistent",
         "F3": "findNext",
         "Shift-F3": "findPrev",
       },
-      // Dialog-Texte der Search-Addons (Standard: Englisch) → deutsche UI
+      // Dialog texts of the search add-ons (default: English) → localized UI
       phrases: uiLang !== 'de' ? undefined : {
         "Search:": "Suchen:",
         "(Use /re/ syntax for regexp search)": "(regulärer Ausdruck: /re/)",
@@ -4440,10 +4440,10 @@ function createMarkdownEditor(containerId, options = {}) {
     const wrapper = cm.getWrapperElement();
     wrapper.classList.add('md-codemirror', 'w-full');
     wrapper.style.height = wrapperHeight + 'px';
-    // Optional: Höhe anpassbar (Ziehhgriff unten rechts). Der Griff
-    // verlangt overflow != visible; der Inhalt passt sich der neuen Höhe
-    // automatisch an (CM6-ResizeObserver). resizableKey: Höhe pro Seite
-    // merken (localStorage, überlebt Reloads).
+    // Optional: height adjustable (drag handle bottom right). The handle
+    // requires overflow != visible; the content adapts to the new height
+    // automatically (CM6 ResizeObserver). resizableKey: remember height per page
+    // (localStorage, survives reloads).
     if (options.resizable) {
       wrapper.style.overflow = "auto";
       wrapper.style.resize = "vertical";
@@ -4457,8 +4457,8 @@ function createMarkdownEditor(containerId, options = {}) {
     }
   }
 
-  // resizable ohne CodeMirror: natives Textarea-Resize (overflow ist
-  // bereits auto).
+  // resizable without CodeMirror: native textarea resize (overflow is
+  // already auto).
   if (options.resizable && !cm) {
     textarea.style.resize = "vertical";
     if (options.resizableKey) {
@@ -4478,17 +4478,17 @@ function createMarkdownEditor(containerId, options = {}) {
   toggleBtn.className = 'text-gray-500 hover:text-gray-700 text-sm px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 transition inline-flex items-center gap-1.5';
   toggleBtn.innerHTML = '<span>👁️</span> <span>Preview</span>';
 
-  // Preview unterhalb des (CodeMirror-)Editors einhängen. CM6 (via Shim)
-  // zieht das Textarea in den .ta-cm-Wrapper, daher relativ zum
-  // Editor-Element selbst einhängen (textarea.parentNode wäre der Wrapper).
-  // (Seiten mit externalToggle — z. B. Skript-Edit-Modus — dürfen das
-  // previewDiv danach in ihr eigenes Layout verschieben.)
+  // Attach the preview below the (CodeMirror) editor. CM6 (via shim)
+  // pulls the textarea into the .ta-cm wrapper, so attach relative to the
+  // editor element itself (textarea.parentNode would be the wrapper).
+  // (Pages with externalToggle — e.g. script edit mode — may move the
+  // previewDiv into their own layout afterwards.)
   (cm ? cm.getWrapperElement() : textarea).insertAdjacentElement('afterend', previewDiv);
 
   const anchorId = options.buttonAnchor;
-  // externalToggle: die Seite steuert den Modus selbst (setMode()/eigene
-  // Buttons, z. B. die Edit/Preview-Gruppe im Skript-Edit-Modus) → kein
-  // internes Preview-Button.
+  // externalToggle: the page controls the mode itself (setMode()/own
+  // buttons, e.g. the edit/preview group in script edit mode) → no
+  // internal preview button.
   if (!options.externalToggle) {
     if (anchorId) {
       const anchorEl = document.getElementById(anchorId);
@@ -4506,25 +4506,25 @@ function createMarkdownEditor(containerId, options = {}) {
 
   let isPreview = false;
 
-  // Markdown-Optionen für Preview + Auto-Update (sectionId → globale Nummerierung)
+  // Markdown options for preview + auto-update (sectionId → global numbering)
   const mdRenderOptions = {
     preview: true,
     sectionId: options.sectionId || null,
-    bibliography: !!options.bibliography, // Ganze Dokumente: „Quellen“-Liste in der Preview
-    sourceLines: !!options.livePreview,   // Split-View: data-src-line für den Scroll-Sync
+    bibliography: !!options.bibliography, // whole documents: "Sources" list in the preview
+    sourceLines: !!options.livePreview,   // split view: data-src-line for the scroll sync
   };
 
-  // Preview rendern; options.onPreviewRender wird danach aufgerufen
-  // (z. B. um Skript-Fragen-Markierungen im Edit-Modus neu anzuwenden)
-  // getValue() ist hier eine Closure auf die unten definierte Konstante —
-  // renderPreview wird erst nach deren Initialisierung aufgerufen.
+  // Render preview; options.onPreviewRender is called afterwards
+  // (e.g. to reapply script question markers in edit mode)
+  // getValue() here is a closure over the constant defined below —
+  // renderPreview is only called after its initialization.
   const renderPreview = async () => {
     await renderMarkdown(getValue(), previewDiv, mdRenderOptions).catch(() => {});
     if (options.onPreviewRender) options.onPreviewRender();
   };
 
-  // Edit/Preview-Umschalten — intern (Button) oder per setMode(), wenn die
-  // Seite den Modus selbst steuert (externalToggle).
+  // Edit/preview toggling — internal (button) or via setMode() if the
+  // page controls the mode itself (externalToggle).
   function setMode(mode) {
     const next = mode === 'preview';
     if (next === isPreview) return;
@@ -4542,7 +4542,7 @@ function createMarkdownEditor(containerId, options = {}) {
       previewDiv.classList.add('hidden');
       if (cm) {
         cm.getWrapperElement().classList.remove('hidden');
-        cm.refresh(); // Größen neu berechnen (Wrapper war versteckt)
+        cm.refresh(); // recompute sizes (wrapper was hidden)
       } else {
         textarea.classList.remove('hidden');
       }
@@ -4554,15 +4554,15 @@ function createMarkdownEditor(containerId, options = {}) {
   }
   toggleBtn.addEventListener('click', () => setMode(isPreview ? 'edit' : 'preview'));
 
-  // Sauberer Wert, unabhängig vom Editorzustand
+  // Clean value, independent of the editor state
   const getValue = () => (cm ? cm.getValue() : textarea.value);
 
   let updateTimeout = null;
   const onValueChanged = () => {
-    // livePreview: auch im Edit-Modus aktuell halten (z. B. die
-    // Preview/Editor-Split-Ansicht im Skript-Edit-Modus) — aber nur,
-    // solange die Preview tatsächlich sichtbar ist (versteckte Preview
-    // nicht bei jedem Tippen neu rendern)
+    // livePreview: keep up to date also in edit mode (e.g. the
+    // preview/editor split view in script edit mode) — but only
+    // while the preview is actually visible (do not re-render a hidden preview
+    // on every keystroke)
     if (isPreview || (options.livePreview && previewDiv.offsetParent !== null)) {
       clearTimeout(updateTimeout);
       updateTimeout = setTimeout(renderPreview, 300);
@@ -4577,7 +4577,7 @@ function createMarkdownEditor(containerId, options = {}) {
     textarea.addEventListener('input', onValueChanged);
   }
 
-  // Optional: direkt im Preview-Modus starten (z. B. für LLM-generierte Inhalte)
+  // Optional: start directly in preview mode (e.g. for LLM-generated content)
   if (options.startInPreview) {
     setMode('preview');
   }
@@ -4600,17 +4600,17 @@ function createMarkdownEditor(containerId, options = {}) {
 }
 
 /**
- * Markdown-Editor als Split-View (aufbauend auf createMarkdownEditor):
- * Edit/Preview-Toggle (mindestens ein Modus immer aktiv — der letzte
- * aktive wechselt auf den anderen), Preview oben / Editor unten mit
- * ziehbarem Trenner, Gesamthöhe per Grip anpassbar (optional in
- * localStorage gemerkt), Preview-Scroll → Editor-Scroll-Sync und
- * Doppelklick in der Preview setzt den Editor-Cursor.
+ * Markdown editor as split view (built on createMarkdownEditor):
+ * edit/preview toggle (at least one mode always active — the last
+ * active one switches to the other), preview on top / editor below with
+ * draggable divider, total height adjustable via grip (optionally
+ * remembered in localStorage), preview scroll → editor scroll sync and
+ * double-click in the preview sets the editor cursor.
  *
- * Baut die Pane-Struktur um die Textarea herum (ersetzt sie im DOM)
- * und injiziert die Toggle-Gruppe an options.toggleAnchor.
- * Liefert die createMarkdownEditor-API um die Split-View-Steuerung
- * erweitert (s. unten). CSS: .md-split-* in main.css.
+ * Builds the pane structure around the textarea (replaces it in the DOM)
+ * and injects the toggle group at options.toggleAnchor.
+ * Returns the createMarkdownEditor API extended by the split-view control
+ * (see below). CSS: .md-split-* in main.css.
  */
 function createMdSplitView(containerId, options = {}) {
   const container = document.getElementById(containerId);
@@ -4628,9 +4628,9 @@ function createMdSplitView(containerId, options = {}) {
   const anchor = (typeof options.toggleAnchor === 'string'
     ? document.getElementById(options.toggleAnchor)
     : options.toggleAnchor);
-  const minPanesH = options.minPanesH || 200; // passt zu .md-split-panes min-height
+  const minPanesH = options.minPanesH || 200; // matches .md-split-panes min-height
 
-  // ── Pane-Struktur um die Textarea bauen (ersetzt sie im DOM) ──
+  // ── Build pane structure around the textarea (replaces it in the DOM) ──
   const panes = document.createElement('div');
   panes.className = 'md-split-panes relative flex flex-col border border-gray-200 rounded-lg overflow-hidden bg-white';
   const previewPane = document.createElement('div');
@@ -4641,9 +4641,9 @@ function createMdSplitView(containerId, options = {}) {
   divider.title = _('Drag: enlarge preview/editor · Double-click: default size');
   const editorPane = document.createElement('div');
   editorPane.className = 'md-split-pane overflow-hidden relative';
-  // absolute inset-0: Editor füllt die Pane zuverlässig — height:100%
-  // gegen ein (per flex-grow bestimmtes) Flex-Item ist fragil, absolute
-  // Positionierung immer determiniert.
+  // absolute inset-0: the editor fills the pane reliably — height:100%
+  // against a flex item (sized via flex-grow) is fragile, absolute
+  // positioning is always deterministic.
   const abs = document.createElement('div');
   abs.className = 'absolute inset-0';
   const grip = document.createElement('div');
@@ -4652,21 +4652,21 @@ function createMdSplitView(containerId, options = {}) {
   grip.setAttribute('aria-orientation', 'horizontal');
   grip.title = _('Drag: change height · Double-click: default height');
   grip.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 8.5 L8.5 1.5 M5.5 8.5 L8.5 5.5"/></svg>';
-  // Textarea in die (noch nicht verlinkten) Panes umziehen, dann Panes an
-  // die alte Textarea-Stelle — replaceWith(panes) geht nicht, weil panes
-  // die Textarea enthält und damit deren Parent (HierarchyRequestError).
+  // Move the textarea into the (not yet linked) panes, then the panes to
+  // the old textarea position — replaceWith(panes) does not work because panes
+  // contains the textarea and thus its parent (HierarchyRequestError).
   const taParent = textarea.parentNode;
   const taNext = textarea.nextSibling;
   abs.appendChild(textarea);
   editorPane.appendChild(abs);
   panes.append(previewPane, divider, editorPane, grip);
   taParent.insertBefore(panes, taNext);
-  // Fixe Höhen/Rahmen der Textarea verwerfen — die Pane rahmt ein und
-  // liefert die Höhe (CM5 misst bei der Init die Textarea-Höhe ab, wird
-  // unten per 100% ersetzt; Textarea-Fallback füllt per h-full).
+  // Discard fixed heights/borders of the textarea — the pane frames it and
+  // provides the height (CM5 measures the textarea height at init, is replaced
+  // by 100% below; textarea fallback fills via h-full).
   textarea.className = 'w-full h-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
 
-  // ── Toggle-Gruppe (mindestens ein Modus immer aktiv) ──
+  // ── Toggle group (at least one mode always active) ──
   const group = document.createElement('div');
   group.className = 'flex items-center rounded-lg border border-gray-300 overflow-hidden';
   group.setAttribute('role', 'group');
@@ -4689,26 +4689,26 @@ function createMdSplitView(containerId, options = {}) {
     panes.insertAdjacentElement('beforebegin', group);
   }
 
-  // ── Editor: diese Panes steuern den Modus (externalToggle) und die
-  //    Preview hält sich live (sourceLines → Scroll-Sync/Doppelklick) ──
+  // ── Editor: these panes control the mode (externalToggle) and the
+  //    preview keeps itself live (sourceLines → scroll sync/double-click) ──
   const editor = createMarkdownEditor(containerId, Object.assign({}, options, {
     externalToggle: true,
     livePreview: true,
   }));
   if (!editor) return null;
-  // Preview in die obere Pane (die Pane liefert Rahmen/Scroll); der
-  // Editor füllt die untere.
+  // Preview into the upper pane (the pane provides frame/scroll); the
+  // editor fills the lower one.
   previewPane.appendChild(editor.previewDiv);
   editor.previewDiv.className = 'markdown-preview-area';
   const editorEl = editor.cm ? editor.cm.getWrapperElement() : editor.textarea;
   editorEl.style.height = '100%';
 
-  // ── Modus-Logik: letzter aktiver Modus wechselt auf den anderen ──
+  // ── Mode logic: the last active mode switches to the other ──
   const modes = { edit: true, preview: true };
   let prevShown = false;
   function apply() {
-    // Einzelmodus: Editor-Pane füllt die Fläche wieder komplett —
-    // ggf. von einem Split-Drag gesetzte Fixhöhe entfernen
+    // Single mode: the editor pane fills the area completely again —
+    // remove any fixed height set by a split drag
     if (modes.edit !== modes.preview) {
       editorPane.style.height = '';
       editorPane.style.flex = '';
@@ -4719,8 +4719,8 @@ function createMdSplitView(containerId, options = {}) {
     editBtn.classList.toggle('md-split-active', modes.edit);
     prevBtn.classList.toggle('md-split-active', modes.preview);
     if (modes.edit && editor.cm) editor.cm.refresh();
-    // Beim (Wieder-)Einblenden neu rendern — livePreview überspringt
-    // verdeckte Previews, das ist der einzige Refresh-Pfad
+    // Re-render when (re-)showing — livePreview skips
+    // hidden previews, this is the only refresh path
     if (modes.preview && !prevShown) editor.renderPreview();
     prevShown = modes.preview;
   }
@@ -4737,9 +4737,9 @@ function createMdSplitView(containerId, options = {}) {
   editBtn.addEventListener('click', () => toggle('edit'));
   prevBtn.addEventListener('click', () => toggle('preview'));
 
-  // ── Trenner: Drag = Höhe der unteren (Editor-)Pane, Doppelklick = Reset ──
+  // ── Divider: drag = height of the lower (editor) pane, double-click = reset ──
   const SPLIT_MIN = 120;
-  divider.addEventListener('mousedown', (e) => e.preventDefault()); // kein Text-Caret
+  divider.addEventListener('mousedown', (e) => e.preventDefault()); // no text caret
   divider.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const startY = e.clientY;
@@ -4772,8 +4772,8 @@ function createMdSplitView(containerId, options = {}) {
     editorPane.style.flex = '';
     if (editor.cm) editor.cm.refresh();
   });
-  // Fixe Editor-Höhe (nach Split-Drag) in die verfügbare Pane-Höhe
-  // klemmen (Fensterwechsel / Pane-Resize).
+  // Clamp fixed editor height (after split drag) to the available pane height
+  // (window switch / pane resize).
   const clampEditorPane = () => {
     if (!editorPane.style.height || !panes.isConnected) return;
     const clamped = Math.max(SPLIT_MIN, Math.min(parseFloat(editorPane.style.height) || 0, panes.clientHeight - SPLIT_MIN));
@@ -4781,9 +4781,9 @@ function createMdSplitView(containerId, options = {}) {
   };
   window.addEventListener('resize', clampEditorPane);
 
-  // ── Gesamthöhe per Ziehhgriff unten rechts (Höhe optional pro
-  //    Instanz merken) — eigener Drag (Pointer Events + Capture) statt
-  //    CSS resize:vertical, s. main.css ──
+  // ── Total height via drag grip bottom right (optionally remember height per
+  //    instance) — own drag (pointer events + capture) instead of
+  //    CSS resize:vertical, see main.css ──
   if (options.storageKey) {
     const stored = localStorage.getItem(options.storageKey);
     if (stored) panes.style.height = stored + 'px';
@@ -4815,22 +4815,22 @@ function createMdSplitView(containerId, options = {}) {
     clampEditorPane();
   });
 
-  // ── Preview-Scroll → Editor: das oberste sichtbare Preview-Block
-  //    (data-src-line aus dem sourceLines-Render) bestimmt die
-  //    Editor-Zeile. Nur Preview→Editor (kein Rückkopplungslauf).
-  //    Nur bei NUTZER-Scroll: Live-Previews (Re-Render nach Edit)
-  //    ersetzen die Preview-DOM komplett — schrumpft der Inhalt,
-  //    klemmt der Browser die Scrollposition (Clamping) und feuert
-  //    ein Scroll-Event, das den Editor-Cursor sonst mitreißen
-  //    würde (Cursor-Sprung beim schnellen Löschen). ──
+  // ── Preview scroll → editor: the topmost visible preview block
+  //    (data-src-line from the sourceLines render) determines the
+  //    editor line. Only preview→editor (no feedback loop).
+  //    Only on USER scroll: live previews (re-render after edit)
+  //    replace the preview DOM completely — if the content shrinks,
+  //    the browser clamps the scroll position (clamping) and fires
+  //    a scroll event that would otherwise drag the editor cursor along
+  //    (cursor jump when deleting quickly). ──
   const SCROLL_USER_MS = 300;
   let userScrollUntil = 0;
   const armUserScroll = () => { userScrollUntil = performance.now() + SCROLL_USER_MS; };
   previewPane.addEventListener('wheel', armUserScroll, { passive: true });
   previewPane.addEventListener('touchmove', armUserScroll, { passive: true });
   previewPane.addEventListener('keydown', armUserScroll, { passive: true });
-  // Scrollbar-Ziehen: das Pointer-Down landet auf der Pane selbst
-  // (der Scrollbar-Thumb gehört zur Pane, nicht zu ihren Kindern).
+  // Scrollbar dragging: the pointer-down lands on the pane itself
+  // (the scrollbar thumb belongs to the pane, not to its children).
   previewPane.addEventListener('pointerdown', (e) => {
     if (e.target === previewPane) armUserScroll();
   }, { passive: true });
@@ -4841,54 +4841,54 @@ function createMdSplitView(containerId, options = {}) {
     syncRaf = requestAnimationFrame(() => {
       syncRaf = 0;
       if (!modes.preview || !editor.cm) return;
-      // Programmatischer Scroll (z.B. Clamping nach Re-Render):
-      // kein Nutzer-Input in den letzten SCROLL_USER_MS → kein Sync.
-      // Innerhalb des Fensters: um ein Frame verlängern (Momentum-
-      // Scrollen liefert weiter Scroll-Events ohne neue Wheel-Events).
+      // Programmatic scroll (e.g. clamping after re-render):
+      // no user input in the last SCROLL_USER_MS → no sync.
+      // Within the window: extend by one frame (momentum
+      // scrolling keeps delivering scroll events without new wheel events).
       const now = performance.now();
       if (now > userScrollUntil) return;
       userScrollUntil = now + SCROLL_USER_MS;
       const wrap = previewPane.querySelector('.markdown-preview');
       if (!wrap) return;
-      // Lead: der Editor springt schon ~15 px vorher an die nächste
-      // Zeile — nicht erst, wenn der Block die Pane-Kante erreicht.
+      // Lead: the editor jumps to the next line already ~15 px earlier
+      // — not only when the block reaches the pane edge.
       const top = previewPane.getBoundingClientRect().top + 2 + 15;
       const els = wrap.querySelectorAll('[data-src-line]');
-      // data-src-line-Elemente in Dokumentenreihenfolge (inkl. Box-Bodies):
-      // letztes mit top ≤ Pane-Kante = oberstes sichtbares Block-Element.
+      // data-src-line elements in document order (incl. box bodies):
+      // last one with top ≤ pane edge = topmost visible block element.
       let line = -1, lastIdx = -1;
       for (let i = 0; i < els.length; i++) {
         if (els[i].getBoundingClientRect().top <= top) { line = +els[i].dataset.srcLine; lastIdx = i; }
         else break;
       }
-      // Oberstes sichtbares Block ist das erste → Editor ganz nach oben
-      // (L1): unsichtbare Zeilen am Dokumentanfang (z. B. {#sec:}-Labels)
-      // dürfen den Editor nicht davon abhalten, den Anfang zu erreichen.
+      // Topmost visible block is the first one → editor all the way to the top
+      // (L1): invisible lines at the document start (e.g. {#sec:} labels)
+      // must not keep the editor from reaching the beginning.
       if (lastIdx === 0) line = 0;
       if (line >= 0) editor.cm.scrollToLineTop(Math.min(line, editor.cm.lastLine()));
     });
   });
 
-  // ── Doppelklick in der Preview: Editor-Cursor auf den passenden Block
-  //    (blockgenaue Auflösung wie die Scroll-Sync, via data-src-line) und
-  //    Editor fokussieren. Nur wenn der Editor sichtbar ist; ohne Marker
-  //    bleibt das normale Wort-Selektions-Verhalten erhalten. ──
+  // ── Double-click in the preview: editor cursor to the matching block
+  //    (block-precise resolution like the scroll sync, via data-src-line) and
+  //    focus the editor. Only if the editor is visible; without markers
+  //    the normal word selection behavior is preserved. ──
   previewPane.addEventListener('dblclick', (e) => {
     if (!modes.edit || !editor.cm) return;
     const el = e.target.closest('[data-src-line]');
     if (!el) return;
     e.preventDefault();
-    // Zeilengenaue Auflösung: letzter data-src-line-Anteil an/unter der
-    // Klickposition (mehrzeilige Absätze/Listen-Items tragen inline
-    // Zeilen-Marker; ein Klick links VOR dem Marker auf derselben
-    // visuellen Zeile zählt noch zur vorherigen Line).
+    // Line-precise resolution: last data-src-line portion at/below the
+    // click position (multi-line paragraphs/list items carry inline
+    // line markers; a click left BEFORE the marker on the same
+    // visual line still counts as the previous line).
     let line = +el.dataset.srcLine;
     for (const m of el.querySelectorAll('[data-src-line]')) {
       const r = m.getBoundingClientRect();
       if (e.clientY < r.top || (e.clientY < r.bottom && e.clientX < r.left)) break;
       line = +m.dataset.srcLine;
     }
-    // Gleiche Regel wie die Scroll-Sync: erster Block → Editor ganz oben.
+    // Same rule as the scroll sync: first block → editor all the way to the top.
     const wrap = previewPane.querySelector('.markdown-preview');
     if (wrap && el === wrap.querySelector('[data-src-line]')) line = 0;
     editor.cm.scrollToLineTop(line);
@@ -4901,18 +4901,18 @@ function createMdSplitView(containerId, options = {}) {
     modes,
     applyModes: apply,
     toggleMode: toggle,
-    // Editor sicher sichtbar, ohne die Preview abzuschalten (z. B. vor
-    // dem LaTeX-Einfügen)
+    // Make the editor safely visible without turning off the preview (e.g. before
+    // LaTeX insertion)
     ensureEdit() { if (!modes.edit) { modes.edit = true; apply(); } },
-    // Preview sicher sichtbar + sofort gerendert (AI-Generierung/Restore);
-    // war sie bereits an, renderPreview ohne das livePreview-Debounce
+    // Make the preview safely visible + render immediately (AI generation/restore);
+    // if it was already on, renderPreview without the livePreview debounce
     refreshPreview() {
       if (!modes.preview) { modes.preview = true; apply(); }
       else editor.renderPreview();
     },
-    // Preview + Editor an Quellzeile `line` scrollen; `offset` = wie weit
-    // (px) der Block bereits über die Pane-Oberkante hinausgescrollt ist
-    // (z. B. Leseposition aus der Leseansicht beim Wechsel in den Edit-Modus).
+    // Scroll preview + editor to source line `line`; `offset` = how far
+    // (px) the block has already scrolled beyond the pane top edge
+    // (e.g. reading position from the reading view when switching to edit mode).
     scrollToSrcLine(line, offset = 0) {
       if (modes.preview) {
         let target = null;
@@ -4931,18 +4931,18 @@ function createMdSplitView(containerId, options = {}) {
   });
 }
 
-// ─── Xref-Hover-Previews (data-xref-tip) ────────────────────────────────
-// Beim Hovern auf eine aufgelöste Referenz (@eq:/@fig:/@code:/@box:/@sec:)
-// zeigt ein einzelnes Tooltip-Element eine Vorschau des Zielobjekts an:
-// Gleichungen gerendert per KaTeX, Code in <pre>, Boxen/Abschnitte/Abb.
-// als (serverseitig auf ~320 Zeichen gekürzter) Text. Die Previews selbst
-// liefert die Ref-Map (Feld "preview" pro Label); das Attribut
-// data-xref-tip ist JSON {k: kind, p: preview} ("-escaped fürs HTML).
+// ─── Xref hover previews (data-xref-tip) ────────────────────────────────
+// When hovering over a resolved reference (@eq:/@fig:/@code:/@box:/@sec:)
+// a single tooltip element shows a preview of the target object:
+// equations rendered via KaTeX, code in <pre>, boxes/sections/figs
+// as text (truncated server-side to ~320 characters). The previews themselves
+// are provided by the refmap (field "preview" per label); the attribute
+// data-xref-tip is JSON {k: kind, p: preview} ("-escaped for the HTML).
 let _xrefTipEl = null;
 let _xrefTipBound = false;
 let _xrefTipTimer = null; // ausstehende Show (Delay)
-let _xrefTipPending = null; // Anker, für den gelayt wird
-let _xrefTipShown = null; // Anker, dessen Vorschau gerade sichtbar ist
+let _xrefTipPending = null; // anchor for which layout is in progress
+let _xrefTipShown = null; // anchor whose preview is currently visible
 
 function _ensureXrefTipEl() {
   if (_xrefTipEl) return _xrefTipEl;
@@ -4955,9 +4955,9 @@ function _ensureXrefTipEl() {
   return el;
 }
 
-// Tooltip-Text mit optionalen Formeln: Rest HTML-escaped, $…$-Spans (und
-// $$…$$-Blöcke) per KaTeX gerendert — falls die Lib geladen ist, sonst
-// Rohtext der Formel. (Wichtig für Box-Previews mit Inline-Math.)
+// Tooltip text with optional formulas: rest HTML-escaped, $…$ spans (and
+// $$…$$ blocks) rendered via KaTeX — if the lib is loaded, otherwise
+// raw text of the formula. (Important for box previews with inline math.)
 function _xrefTipRenderText(text) {
   const out = [];
   let last = 0;
@@ -4988,7 +4988,7 @@ function _xrefTipSetContent(anchor) {
   tip.querySelector('.aicampus-xref-tip-title').textContent = anchor.textContent.trim();
   const body = tip.querySelector('.aicampus-xref-tip-body');
   if (data.k === 'eq') {
-    // LaTeX-Vorschau: KaTeX falls geladen, sonst Rohtext.
+    // LaTeX preview: KaTeX if loaded, otherwise raw text.
     if (typeof katex !== 'undefined') {
       body.innerHTML = renderLatexBlock(data.p);
     } else {
@@ -4998,7 +4998,7 @@ function _xrefTipSetContent(anchor) {
     body.innerHTML =
       '<pre class="aicampus-xref-tip-code"><code>' + escapeHtml(data.p) + '</code></pre>';
   } else {
-    // fig / box / sec: Text mit optionalen Formeln (KaTeX, pre-wrap im CSS).
+    // fig / box / sec: text with optional formulas (KaTeX, pre-wrap in the CSS).
     body.innerHTML =
       '<span class="aicampus-xref-tip-text">' + _xrefTipRenderText(data.p) + '</span>';
   }
@@ -5018,7 +5018,7 @@ function _xrefTipHide() {
 function _xrefTipPosition(anchor) {
   const r = anchor.getBoundingClientRect();
   const tip = _xrefTipEl;
-  // Sichtbarkeits-Trick: display:block + hidden → messen → positionieren → zeigen.
+  // Visibility trick: display:block + hidden → measure → position → show.
   tip.style.display = 'block';
   tip.style.visibility = 'hidden';
   const tw = tip.offsetWidth;
@@ -5027,7 +5027,7 @@ function _xrefTipPosition(anchor) {
   left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
   let top = r.bottom + 6;
   if (top + th > window.innerHeight - 8) {
-    top = r.top - th - 6; // Platz unten nicht ausreichend → über den Anker
+    top = r.top - th - 6; // not enough space below → above the anchor
   }
   if (top < 8) top = 8;
   tip.style.left = left + 'px';
@@ -5047,13 +5047,13 @@ function _bindXrefTip() {
   document.addEventListener('mouseover', (e) => {
     const a =
       e.target && e.target.closest ? e.target.closest('a.aicampus-xref[data-xref-tip]') : null;
-    if (a === _xrefTipPending) return; // bereits in Bearbeitung
+    if (a === _xrefTipPending) return; // already in progress
     if (_xrefTipTimer) {
       clearTimeout(_xrefTipTimer);
       _xrefTipTimer = null;
     }
-    // Vorschau eines anderen Ankers ist nicht mehr passend → sofort aus
-    // (vorher setzen, weil _xrefTipHide() auch _xrefTipPending zurücksetzt).
+    // Preview of a different anchor is no longer appropriate → hide immediately
+    // (set beforehand, because _xrefTipHide() also resets _xrefTipPending).
     if (_xrefTipShown && _xrefTipShown !== a) _xrefTipHide();
     _xrefTipPending = a;
     if (!a) return;
@@ -5065,16 +5065,16 @@ function _bindXrefTip() {
       }
     }, 350);
   });
-  // Touch-Long-Press = Preview (über emuliertes mouseover): das native
-  // Link-Kontextmenü (iOS-Callout / Android-Menü) nur unterdrücken, wenn
-  // für diesen Anker gerade eine Vorschau aktiv ist oder ansteht — sonst
-  // bleibt „Link in neuem Tab öffnen“ etc. für normale Links erhalten.
+  // Touch long press = preview (via emulated mouseover): suppress the native
+  // link context menu (iOS callout / Android menu) only if
+  // a preview is active or pending for this anchor — otherwise
+  // "Open link in new tab" etc. stays available for normal links.
   document.addEventListener("contextmenu", (e) => {
     const a =
       e.target && e.target.closest ? e.target.closest('a.aicampus-xref[data-xref-tip]') : null;
     if (a && (a === _xrefTipShown || a === _xrefTipPending)) e.preventDefault();
   });
-  // Beim Scrollen (capture: auch Scroll-Container) / Resizen / Klicken ausblenden.
+  // Hide on scroll (capture: also scroll containers) / resize / click.
   document.addEventListener('scroll', _xrefTipHide, true);
   window.addEventListener('resize', _xrefTipHide);
   document.addEventListener('click', _xrefTipHide);
@@ -5086,9 +5086,9 @@ if (typeof document !== 'undefined' && document.body) {
   document.addEventListener('DOMContentLoaded', _bindXrefTip);
 }
 
-// ─── Versteckte Aufgabe freischalten (Auge an @task:/@task_mc:/@task_applet:-Boxen) ──
-// Tutor/Prof: Klick → PATCH visibility; alle Boxen dieser Aufgabe auf der
-// Seite sofort lokal umstellen (Live-Update rendert die übrigen Tabs neu).
+// ─── Unlock hidden task (eye on @task:/@task_mc:/@task_applet: boxes) ──
+// Tutor/Prof: click → PATCH visibility; immediately switch all boxes of this task on the
+// page locally (live update re-renders the other tabs).
 function _bindTaskUnhide() {
   document.addEventListener('click', async (e) => {
     const btn = e.target && e.target.closest ? e.target.closest('.aicampus-task-unhide') : null;
@@ -5125,10 +5125,10 @@ function _bindTaskUnhide() {
 }
 if (typeof document !== 'undefined') _bindTaskUnhide();
 
-// ─── Quellen-Deep-Links (#ref-{key}) ──────────────────────────────────
-// In-Page-Anker in der Quellenliste scrollen den Eintrag in die
-// Viewport-Mitte (statt Standard-Top-Align, das unter der sticky Nav-Bar
-// verschwindet). Kurzer Ring-Highlight wie beim Deep-Link im Quellen-Tab.
+// ─── Source deep links (#ref-{key}) ──────────────────────────────────
+// In-page anchors in the source list scroll the entry to the
+// viewport center (instead of the default top align, which disappears under the sticky nav bar).
+// Short ring highlight like for the deep link in the sources tab.
 function _bindRefAnchorScroll() {
   document.addEventListener('click', (e) => {
     const a = e.target && e.target.closest ? e.target.closest('a[href^="#ref-"]') : null;

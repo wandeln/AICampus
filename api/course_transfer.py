@@ -1,12 +1,12 @@
 """
-AICampus Transfer: Export/Import von Kurs-Materialien als ZIP (PROF/Admin).
+AICampus Transfer: export/import of course materials as ZIP (PROF/Admin).
 
-  GET  /api/courses/{course_id}/transfer/export-preview  → Checkbox-Liste
-  POST /api/courses/{course_id}/transfer/export          → ZIP-Download
-  POST /api/courses/{course_id}/transfer/import-upload   → Zip-Upload → Preview
-  POST /api/courses/{course_id}/transfer/import          → Import (Token + Auswahl)
+    GET  /api/courses/{course_id}/transfer/export-preview  → checkbox list
+    POST /api/courses/{course_id}/transfer/export          → ZIP download
+    POST /api/courses/{course_id}/transfer/import-upload   → zip upload → preview
+    POST /api/courses/{course_id}/transfer/import          → import (token + selection)
 
-Logik: services/course_transfer_service.py
+Logic: services/course_transfer_service.py
 """
 
 import logging
@@ -72,7 +72,7 @@ async def export_zip(
     except cts.TransferError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
-        logger.exception("AICampus-Export fehlgeschlagen (Kurs %s)", course_id)
+        logger.exception("AICampus export failed (course %s)", course_id)
         raise HTTPException(500, tr("Export failed: {error}", error=e))
     return StreamingResponse(
         buf,
@@ -88,10 +88,10 @@ async def import_upload(
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
     file: UploadFile = File(...),
 ):
-    """Zip-Upload → Staging + Preview (wird per „import" final importiert)."""
+    """Zip upload → staging + preview (finally imported via "import")."""
     user, _ = user_and_course
 
-    # Streamen (1-MB-Blöcke), Größe beim Schreiben überwachen
+    # Stream (1 MB blocks), monitor size while writing
     tmp_dir = TRANSFER_DIR / "incoming"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     tmp_path = tmp_dir / f"upload_{course_id}_{user.id}.zip"

@@ -1,6 +1,6 @@
-// Challenge-Karte (Punkte-Balken, Kurs-Ø, Perzentil) — gemeinsam für die
-// Studenten-Aufgabenliste und das Dashboard. Liefert nur den Inhalt; den
-// klickbaren Rahmen (Filter anwenden bzw. Link zum Kurs) baut die Seite.
+// Challenge card (points bar, course average, percentile) — shared by the
+// student task list and the dashboard. Provides only the content; the
+// clickable frame (apply filter or link to the course) is built by the page.
 function challengeCardBody(c, subtitle = '') {
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const pct = c.percentage || 0;

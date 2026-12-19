@@ -1,14 +1,14 @@
 """
-Kurs-Kalender (Info-Tab + Dashboard-Reiter + ICS-Abo).
+Course calendar (info tab + dashboard tab + ICS subscription).
 
-  GET    /api/courses/{cid}/events?start=&end=        Instanzen im Zeitraum (Mitglieder + Kurs-Vorschau)
-  POST   /api/courses/{cid}/events                    anlegen   (PROF/TUTOR)
-  PUT    /api/courses/{cid}/events/{id}               ändern    (PROF/TUTOR, ganze Serie)
-  DELETE /api/courses/{cid}/events/{id}[?occurrence=&scope=]  löschen (PROF/TUTOR; Serie: all|following|one)
-  GET    /api/calendar/events?start=&end=[&courses=]  alle eigenen Kurse (Dashboard/Overlay)
-  GET    /api/calendar/feed-token                     ICS-Token (wird bei Bedarf angelegt)
-  POST   /api/calendar/feed-token                     ICS-Token neu generieren
-  GET    /calendar/{token}.ics[?courses=1,2]          ICS-Feed (ohne Login)
+  GET    /api/courses/{cid}/events?start=&end=        Instances in the range (members + course preview)
+  POST   /api/courses/{cid}/events                    create    (PROF/TUTOR)
+  PUT    /api/courses/{cid}/events/{id}               change    (PROF/TUTOR, whole series)
+  DELETE /api/courses/{cid}/events/{id}[?occurrence=&scope=]  delete (PROF/TUTOR; series: all|following|one)
+  GET    /api/calendar/events?start=&end=[&courses=]  all own courses (dashboard/overlay)
+  GET    /api/calendar/feed-token                     ICS token (created on demand)
+  POST   /api/calendar/feed-token                     regenerate ICS token
+  GET    /calendar/{token}.ics[?courses=1,2]          ICS feed (no login)
 
 Plan: docs/LLM-plans/course-calendar.md
 """
@@ -68,8 +68,8 @@ async def list_course_events(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Mitglieder/Admins: wie gehabt. Nicht-Mitglieder mit Kurs-Vorschau
-    (Kurs entdecken): alle Termine, damit passende Übungsgruppen erkennbar sind."""
+    """Members/admins: as usual. Non-members with course preview
+    (discover course): all events, so matching exercise groups can be identified."""
     if course_id not in cal.memberships(session, user) and user.role != GlobalUserRole.ADMIN:
         course = session.get(Course, course_id)
         if not course or not enrollment_service.can_preview(session, user, course):
@@ -118,7 +118,7 @@ async def delete_event(
     session: Session = Depends(get_session),
     uc: tuple[User, int] = Depends(_EDIT),
 ):
-    """Serien: scope=all | following | one (bezogen auf ?occurrence=k)."""
+    """Series: scope=all | following | one (relative to ?occurrence=k)."""
     try:
         msg = cal.delete(session, _event(session, course_id, event_id), occurrence, scope)
     except cal.CalendarError as e:
@@ -154,7 +154,7 @@ async def regenerate_feed_token(
     return {"token": cal.feed_token(session, user, regenerate=True)}
 
 
-@router.api_route("/calendar/{token}.ics", methods=["GET", "HEAD"])  # HEAD: manche Kalender-Clients prüfen vorab
+@router.api_route("/calendar/{token}.ics", methods=["GET", "HEAD"])  # HEAD: some calendar clients check beforehand
 async def ics_feed(
     token: str, request: Request, courses: Optional[str] = None,
     session: Session = Depends(get_session),

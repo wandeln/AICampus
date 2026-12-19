@@ -1,24 +1,24 @@
 """
-Serverseitiges Anwenden der LLM-„content_edits“ (stellenweise Edits) auf den
-Inhalt eines Skript-Kapitels (Markdown).
+Server-side application of the LLM "content_edits" (in-place edits) to the
+content of a script chapter (Markdown).
 
-Verwendet vom AI-Flow (api/script.py). Anwendung ist partiell: Jedes Edit
-wird unabhängig aufgelöst; fehlgeschlagene Edits (Anker nicht
-gefunden/mehrdeutig, Überlappung, unbekanntes op) werden übersprungen und als
-Warnung gemeldet, die übrigen Edits werden trotzdem angewendet. Bei
-Überlappung gewinnt das in der Liste zuerst genannte Edit. Wirft
-ContentEditError, wenn gar kein Edit anwendbar ist — dann bleibt der Inhalt
-unverändert.
+Used by the AI flow (api/script.py). Application is partial: each edit
+is resolved independently; failed edits (anchor not
+found/ambiguous, overlap, unknown op) are skipped and reported as a
+warning, the remaining edits are applied anyway. On
+overlap, the edit named first in the list wins. Raises
+ContentEditError if no edit is applicable at all — then the content stays
+unchanged.
 
 Ops:
 - {"op": "replace_section", "heading": "### 3.2 Beispiel", "content": "..."}
-  Abschnittsbody ersetzen (Heading bleibt erhalten)
+  replace section body (heading is kept)
 - {"op": "insert_after", "heading": "## 3.1 Grundlagen", "content": "..."}
-  neuen Inhalt direkt nach dem Abschnitt einfügen
+  insert new content directly after the section
 - {"op": "delete_section", "heading": "### Altes Beispiel"}
-  gesamten Abschnitt (Heading + Inhalt) löschen
+  delete the entire section (heading + content)
 - {"op": "replace_span", "old": "...", "new": "..."}
-  kurzes, eindeutig vorkommendes Snippet ersetzen
+  replace a short, uniquely occurring snippet
 """
 
 import re
@@ -29,10 +29,10 @@ from services.i18n import tr
 
 
 class ContentEditError(ValueError):
-    """Edit ungültig oder unklar (deutsche Meldung)."""
+    """Edit invalid or unclear (user-facing message)."""
 
 
-# Markdown-Heading-Zeile (ATX, ## … ######); Code-Blöcke werden vorher maskiert.
+# Markdown heading line (ATX, ## … ######); code blocks are masked beforehand.
 _HEADING_LINE_RE = re.compile(r"^#{1,6}\s+(\S.*?)\s*$", re.MULTILINE)
 _CODE_FENCED_RE = re.compile(r"```[\s\S]*?```")
 _CODE_INLINE_RE = re.compile(r"`[^`]+`")
@@ -40,7 +40,7 @@ _EQ_LABEL_RE = re.compile(r'''\$\$[\s\S]*?\$\$\s*\{#eq:([\w-]+)(?:\s+tag=(?:"[\w
 
 
 class _Heading(TypedDict):
-    """Eine erkannte Markdown-Heading (Positionen beziehen sich auf den Originaltext)."""
+    """A detected Markdown heading (positions refer to the original text)."""
 
     start: int
     end: int
@@ -49,15 +49,15 @@ class _Heading(TypedDict):
 
 
 def mask_code_blocks(text: str) -> str:
-    """Maskiert den Inhalt gefenceter Code-Blöcke (Länge und Zeilenstruktur bleiben
-    erhalten), damit #-Zeilen in Code nicht als Markdown-Headings erkannt werden."""
+    """Masks the content of fenced code blocks (length and line structure are
+    preserved) so that #-lines in code are not detected as Markdown headings."""
     def _mask(m: re.Match[str]) -> str:
         return "".join(ch if ch == "\n" else " " for ch in m.group(0))
     return _CODE_FENCED_RE.sub(_mask, text or "")
 
 
 def _find_headings(content: str) -> list[_Heading]:
-    """Alle Markdown-Headings (außerhalb von Code-Blöcken) mit Position, Level und Text."""
+    """All Markdown headings (outside code blocks) with position, level and text."""
     masked = mask_code_blocks(content)
     return [
         {
@@ -71,18 +71,18 @@ def _find_headings(content: str) -> list[_Heading]:
 
 
 def _section_span(content_len: int, headings: list[_Heading], idx: int) -> tuple[int, int]:
-    """Span eines Abschnitts: von der Heading-Zeile bis zur nächsten Heading
-    (beliebiger Ebene) bzw. zum Dokumentende. Unterabschnitte gehören NICHT
-    zum Abschnitt — so bleibt ein replace_section auf ein ## -Heading ohne
-    die darunterliegenden ### -Abschnitte (kein Copy-Risiko für den LLM)."""
+    """Span of a section: from the heading line to the next heading
+    (of any level) or to the end of the document. Subsections do NOT belong
+    to the section — so a replace_section on a ## heading leaves the ###
+    sections below it untouched (no copy risk for the LLM)."""
     start = headings[idx]["start"]
     end = headings[idx + 1]["start"] if idx + 1 < len(headings) else content_len
     return start, end
 
 
 def _resolve_single_edit(content: str, headings: list[_Heading], edit: object) -> tuple[int, int, str]:
-    """Löst ein einzelnes Edit zu (start, end, Ersetzung) auf; wirft
-    ContentEditError, wenn es nicht anwendbar ist."""
+    """Resolves a single edit to (start, end, replacement); raises
+    ContentEditError if it is not applicable."""
     if not isinstance(edit, dict):
         raise ContentEditError(tr("LLM edit not applicable: edit is not an object."))
     op = str(edit.get("op") or "").strip()
@@ -94,7 +94,7 @@ def _resolve_single_edit(content: str, headings: list[_Heading], edit: object) -
         if op == "replace_section":
             if not new_body.strip():
                 raise ContentEditError(tr("LLM edit not applicable: „replace_section“ („{heading}“) without content.", heading=heading))
-            # Heading bleibt erhalten, nur der Abschnittsbody wird ersetzt.
+            # Heading is kept, only the section body is replaced.
             return headings[idx]["end"], e, "\n" + new_body.strip("\n") + "\n"
         if op == "delete_section":
             return s, e, ""
@@ -110,8 +110,8 @@ def _resolve_single_edit(content: str, headings: list[_Heading], edit: object) -
 
 
 def _spans_overlap(a: tuple[int, int, str], b: tuple[int, int, str]) -> bool:
-    """True, wenn sich die beiden Spans ausschließen. Einfügepunkte (0 Breite)
-    konfligieren nur, wenn sie STRENG innerhalb eines anderen Spans liegen."""
+    """True if the two spans are mutually exclusive. Insertion points (zero width)
+    conflict only if they lie STRICTLY inside another span."""
     a1, a2, _ = a
     b1, b2, _ = b
     if a1 == a2 or b1 == b2:
@@ -122,10 +122,10 @@ def _spans_overlap(a: tuple[int, int, str], b: tuple[int, int, str]) -> bool:
 
 
 def _resolve_heading(heading: str, headings: list[_Heading]) -> int:
-    """Index der eindeutig passenden Heading. Akzeptiert die Heading-Zeile mit oder
-    ohne #-Präfix (auch mit abweichender #-Anzahl)."""
+    """Index of the uniquely matching heading. Accepts the heading line with or
+    without #-prefix (also with a differing number of #)."""
     want = " ".join((heading or "").split())
-    want_title = " ".join(want.lstrip("#").split())  # Vergleich ohne #-Präfix
+    want_title = " ".join(want.lstrip("#").split())  # comparison without #-prefix
     matches = [
         i
         for i, h in enumerate(headings)
@@ -140,8 +140,8 @@ def _resolve_heading(heading: str, headings: list[_Heading]) -> int:
 
 
 def _normalize_ws(text: str) -> tuple[str, list[int]]:
-    """Komprimiert Whitespace-Runs auf ein einzelnes Leerzeichen.
-    Liefert (normalisierte Zeichenkette, Originalindizes der normalisierten Zeichen)."""
+    """Collapses whitespace runs to a single space.
+    Returns (normalized string, original indices of the normalized characters)."""
     chars: list[str] = []
     pos: list[int] = []
     in_ws = False
@@ -159,9 +159,9 @@ def _normalize_ws(text: str) -> tuple[str, list[int]]:
 
 
 def _resolve_span(content: str, old: str) -> tuple[int, int]:
-    """Span eines kurzen Snippets, das EXAKT EINMAL im Inhalt vorkommt.
-    Zuerst exakte Suche; als Fallback whitespace-insensitive Suche
-    (Zeilenumbrüche/mehrere Leerzeichen normalisiert)."""
+    """Span of a short snippet that occurs EXACTLY ONCE in the content.
+    Exact search first; fallback is whitespace-insensitive search
+    (line breaks/multiple spaces normalized)."""
     if not (old or "").strip():
         raise ContentEditError(tr("LLM edit not applicable: „replace_span“ without „old“."))
     idx = content.find(old)
@@ -184,10 +184,10 @@ def _resolve_span(content: str, old: str) -> tuple[int, int]:
 
 
 def _label_diff_warnings(old: str, new: str) -> list[str]:
-    """Warnungen, wenn Edits fig/eq-Labels entfernen oder fig-Duplikate erzeugen.
+    """Warnings if edits remove fig/eq labels or create fig duplicates.
 
-    fig-Labels über den gemeinsamen Client-Paritätsscan (services/fig_labels.py),
-    damit exakt die Labels erkannt werden, die auch die Nummerierung nutzen.
+    fig labels via the shared client-parity scan (services/fig_labels.py),
+    so that exactly the labels are detected that numbering also uses.
     """
     labels = {
         "fig": (fig_labels.scan_fig_labels(old), fig_labels.scan_fig_labels(new)),
@@ -209,15 +209,15 @@ def _label_diff_warnings(old: str, new: str) -> list[str]:
 
 
 def apply_content_edits(content: str, edits: object) -> tuple[str, int, list[str]]:
-    """Wendet die LLM-Edit-Liste („content_edits“) auf den bestehenden Inhalt an.
+    """Applies the LLM edit list ("content_edits") to the existing content.
 
-    Partielle Anwendung: Jedes Edit wird unabhängig aufgelöst; fehlgeschlagene
-    Edits (Anker nicht gefunden/mehrdeutig, Überlappung, unbekanntes op) werden
-    übersprungen und als Warnung gemeldet, die übrigen werden trotzdem
-    angewendet. Bei Überlappung gewinnt das in der Liste zuerst genannte Edit.
+    Partial application: each edit is resolved independently; failed
+    edits (anchor not found/ambiguous, overlap, unknown op) are
+    skipped and reported as a warning, the remaining ones are applied
+    anyway. On overlap, the edit named first in the list wins.
 
-    Gibt (neuer_content, applied_count, warnings) zurück. Wirft ContentEditError,
-    wenn gar kein Edit anwendbar ist — dann bleibt der Inhalt unverändert."""
+    Returns (new_content, applied_count, warnings). Raises ContentEditError
+    if no edit is applicable at all — then the content stays unchanged."""
     if not isinstance(edits, list) or not edits:
         raise ContentEditError(tr("Invalid LLM response: „content_edits“ is not a (non-empty) list of edit objects."))
     headings = _find_headings(content)
@@ -244,7 +244,7 @@ def apply_content_edits(content: str, edits: object) -> tuple[str, int, list[str
         pos = e
     parts.append(content[pos:])
     new_content = "".join(parts)
-    # Mehrere Leerzeilen, die durch Edits entstehen können, zusammenziehen.
+    # Collapse multiple blank lines that edits may produce.
     new_content = re.sub(r"\n{3,}", "\n\n", new_content)
     warnings = _label_diff_warnings(content, new_content)
     if len(accepted) < len(edits):

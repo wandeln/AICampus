@@ -1,7 +1,7 @@
 {% extends "student/task_solve_base.html" %}
 
 {% block solution_area %}
-        <!-- ─── APPLET-AUFGABE (das Applet bewertet + reicht selbst ein) ─── -->
+        <!-- ─── APPLET TASK (the applet grades + submits itself) ─── -->
         <div class="card">
           <div class="flex items-center justify-between mb-3">
             <h2 class="font-semibold text-gray-800">🎮 Applet</h2>
@@ -21,7 +21,7 @@
 {% endblock %}
 
 {% block solve_scripts %}
-  // ─── Applet-Aufgabe: Applet als Aufgaben-Host einbetten ─────────
+  // ─── Applet task: embed applet as task host ─────────
   (function () {
     const box = document.getElementById("applet-task-frame");
     if (!box || !window.AppletTask) return;
@@ -34,7 +34,7 @@
     }
     AppletTask.mount(box, APPLET_SRC, {
       title: {{ task.title | tojson }},
-      stateCtx: "task:{{ task.id }}",  // Arbeitsstand (geteilt mit @task_applet)
+      stateCtx: "task:{{ task.id }}",  // working state (shared with @task_applet)
       info,
       onSubmit: async (r) => {
         const res = await fetch("/api/student/tasks/{{ task.id }}/submit", {
@@ -58,7 +58,7 @@
       },
     });
 
-    // Neue Versuchs-Karte (gleicher Aufbau wie die server-gerenderte Historie)
+    // New attempt card (same structure as the server-rendered history)
     function addAppletAttemptCard(data, state) {
       const area = document.getElementById("feedback-area");
       const card = document.createElement("div");

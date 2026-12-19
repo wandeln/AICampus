@@ -4,7 +4,7 @@
 {% block content %}
 <div class="max-w-7xl mx-auto">
 
-  <!-- Kurs-Header + Kurs-Tabs (wie auf den anderen Kurs-Tab-Seiten) -->
+  <!-- Course header + course tabs (as on the other course tab pages) -->
   {% include "course/_course_header.html" %}
   {% set tabs_max_w = "max-w-7xl" %}
   {% include "course/_tabs.html" %}
@@ -74,13 +74,13 @@
     <!-- ─── LEFT: Task Description + Model Solution ─────────── -->
     <div class="w-full lg:w-96 lg:shrink-0 lg:sticky lg:top-[var(--tab-sticky-top)] lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:align-start space-y-4" id="left-col">
 
-      <!-- Aufgabenstellung -->
+      <!-- Task description -->
       <div class="card">
         <h2 class="text-lg font-semibold text-gray-800 mb-3">{{ _("Task description") }}</h2>
         <div id="task-description" class="markdown-preview-area"></div>
       </div>
 
-      <!-- Musterlösung -->
+      <!-- Model solution -->
       <div id="model-solution-card" class="card hidden">
         <details id="model-solution-details" open>
           <summary class="flex items-center gap-3 cursor-pointer select-none list-none text-sm font-semibold text-purple-700 hover:text-purple-900 [&::-webkit-details-marker]:hidden">
@@ -93,8 +93,8 @@
 
     </div>
 
-    <!-- Ziehbarer Trenner (Aufgabenstellung ↔ Einreichungen; nur lg+;
-         Doppelklick = Standardbreite) -->
+    <!-- Draggable divider (task description ↔ submissions; lg+ only;
+         double-click = default width) -->
     <div id="solve-split-handle" role="separator"
          title="{{ _('Drag: adjust column widths · double-click: default width') }}"></div>
 
@@ -132,7 +132,7 @@
       <div class="card">
         <div class="space-y-4 text-sm">
 
-          <!-- Punkte -->
+          <!-- Points -->
           <div id="points-progress">
             <div class="flex justify-between mb-1">
               <span class="text-gray-600">{{ _("Points") }}</span>
@@ -146,7 +146,7 @@
             </div>
           </div>
 
-          <!-- Versuche -->
+          <!-- Attempts -->
           <div id="attempts-progress">
             <div class="flex justify-between mb-1">
               <span class="text-gray-600">{{ _("Attempts") }}</span>
@@ -157,7 +157,7 @@
         </div>
       </div>
 
-      <!-- Hinweise (LLM-Hinweise, die sich der Student geholt hat) -->
+      <!-- Hints (LLM hints the student requested) -->
       {% if hints_enabled %}
       <div class="card mb-6 bg-red-50 border-blue-200 p-5 rounded-2xl">
         <div class="flex items-center justify-between cursor-pointer pt-2 pb-2" onclick="toggleHintSection()">
@@ -166,7 +166,7 @@
         </div>
         <div id="hint-body" class="hidden">
           <div id="hint-history" class="space-y-3 pt-2">
-            <!-- Hints werden per JS geladen -->
+            <!-- Hints are loaded via JS -->
           </div>
           {% if not hints %}
           <p class="text-sm text-gray-500 pt-2">{{ _("No hints requested.") }}</p>
@@ -251,9 +251,9 @@
       z-index:1;
   }
 
-  /* ─── Split-Handle: Aufgabenstellung ↔ Einreichungen (nur lg+) ─
-     Gleiche Optik wie .ws-split-handle im Workspace (selbständiger
-     Ausschnitt — identisch zu task_solve_base.html). */
+  /* ─── Split handle: task description ↔ submissions (lg+ only) ─
+     Same look as .ws-split-handle in the workspace (standalone
+     excerpt — identical to task_solve_base.html). */
   #solve-split-handle { display:none; }
   @media (min-width: 1024px) {
     #solve-split-handle {
@@ -266,14 +266,14 @@
       /*background-color:#f3f4f6;*/
       border-radius: 3px;
       transition:background-color 0.15s;
-      touch-action:none; /* Touch-Drag statt Scroll */
+      touch-action:none; /* Touch drag instead of scroll */
       user-select:none; -webkit-user-select:none;
       position:sticky;
       top:var(--tab-sticky-top);
       align-self:flex-start;
       height:calc(100vh - 6rem);
     }
-    /* Drei Punkte — wie die Workspace-Drag-Handles */
+    /* Three dots — like the workspace drag handles */
     #solve-split-handle::before {
       content:"";
       width:3px;
@@ -289,7 +289,7 @@
     #solve-split-handle:hover,
     #solve-split-handle.solve-split-dragging { background-color:#d1d5db; }
   }
-  /* Während des Drags: globaler Cursor + keine Textauswahl */
+  /* While dragging: global cursor + no text selection */
   body.solve-split-drag { user-select:none; -webkit-user-select:none; cursor:col-resize; }
 </style>
 {% endblock %}
@@ -303,9 +303,9 @@
   var studentsList = [];
   var currentStudentIndex = -1;
 
-  // ─── Aus der Punktetabelle übernommener State (URL-Query-Parameter) ──
-  // annotation_filter + sort/sort_dir wirken auf die Studenten-Liste,
-  // filter_text + type_filter auf die Aufgaben-Navigation (serverseitig).
+  // ─── State carried over from the points table (URL query parameters) ──
+  // annotation_filter + sort/sort_dir affect the student list,
+  // filter_text + type_filter the task navigation (server-side).
   var reviewParams = new URLSearchParams(window.location.search);
   var reviewState = {
     filterText: reviewParams.get('filter_text') || '',
@@ -315,10 +315,10 @@
     sortDir: reviewParams.get('sort_dir') || '',
   };
 
-  // Studenten-Liste filtern (Gruppe) + sortieren. Match-Logik:
-  // task-filter.js (dieselbe Semantik wie serverseitig). Sortier-Schlüssel, die
-  // hier nicht auswertbar sind (Summe, Anteil, andere Aufgabe), fallen
-  // auf den API-Default (Name) zurück.
+  // Filter (group) + sort the student list. Match logic:
+  // task-filter.js (same semantics as server-side). Sort keys that
+  // cannot be evaluated here (sum, share, other task) fall back
+  // to the API default (name).
   function applyReviewStudentFilter(list) {
     var filtered = list;
     if (reviewState.annotationFilter) {
@@ -340,8 +340,8 @@
     return filtered;
   }
 
-  // Query-String für die Navigations-Links (Studenten + Aufgaben),
-  // damit der State beim Durchklicken erhalten bleibt.
+  // Query string for the navigation links (students + tasks),
+  // so the state is kept while clicking through.
   function currentReviewQs() {
     var p = new URLSearchParams();
     if (reviewState.filterText) p.set('filter_text', reviewState.filterText);
@@ -355,7 +355,7 @@
     return s ? '?' + s : '';
   }
 
-  // „Übersicht"-Tab: übernommene Filter/Sortierung zurück an die Punktetabelle
+  // "Overview" tab: pass the carried-over filter/sort back to the points table
   var overviewTab = document.querySelector('#course-tab-bar a[href="/courses/' + courseId + '/overview"]');
   if (overviewTab) overviewTab.href += currentReviewQs();
 
@@ -388,18 +388,18 @@
     note.classList.remove('hidden');
   }
 
-  // MC: Persistiertes Grading-Ergebnis der Einreichung (sub.mc_result,
-  // JSON-String) als Karte rendern — identisch zur Student-View
-  // (renderMcResultCard in task_solve_base.html). Das Ergebnis wird beim
-  // Einreichen serverseitig berechnet und gespeichert, daher bleibt die
-  // Anzeige stabil, auch wenn die Aufgabe später bearbeitet wird.
+  // MC: render the persisted grading result of the submission (sub.mc_result,
+  // JSON string) as a card — identical to the student view
+  // (renderMcResultCard in task_solve_base.html). The result is computed and
+  // stored server-side on submit, so the display stays stable even if
+  // the task is edited later.
   function renderMcSubmission(sub, container) {
     var res = null;
     try {
       if (sub.mc_result) res = JSON.parse(sub.mc_result);
     } catch (e) { res = null; }
 
-    // Kein persistiertes Ergebnis (z. B. alte Einreichung) → Fallback
+    // No persisted result (e.g. old submission) → fallback
     if (!res || !Array.isArray(res.questions)) {
       renderMarkdown(sub.solution || '(' + _('no result available') + ')', container);
       return;
@@ -435,11 +435,11 @@
         + '</div><div class="space-y-1.5">';
       (q.options || []).forEach(function (o) {
         var oMd = encodeURIComponent(JSON.stringify(o.text || ''));
-        // Feedback kommt serverseitig aufgelöst (Multi: korrekt/falsch
-        // behandelt; Single: nur ausgewählte Option liefert Text).
-        // Leeres Feld → System-Default „Richtig“/„Falsch“ — außer bei
-        // tn (falsche Option korrekt nicht gewählt): dort nur explizites
-        // Feedback, sonst gar keine Feedback-Zeile.
+        // Feedback is resolved server-side (multi: correct/wrong
+        // handled; single: only the selected option yields text).
+        // Empty field → system default "Correct"/"Wrong" — except for
+        // tn (wrong option correctly not selected): only explicit
+        // feedback there, otherwise no feedback line at all.
         var fbText = o.feedback
           || (o.status === 'tn' ? '' : (o.correct ? _('Correct') : _('Wrong')));
         var showFb = q.multi_select ? !!fbText : !!o.selected;
@@ -454,7 +454,7 @@
       html += '</div></div>';
     });
     container.innerHTML = html;
-    // Options-Texte + Feedback als Markdown/LaTeX rendern
+    // Render option texts + feedback as Markdown/LaTeX
     container.querySelectorAll('.mc-opt-md, .mc-opt-fb').forEach(function (span) {
       try {
         var txt = JSON.parse(decodeURIComponent(span.getAttribute('data-raw') || "''"));
@@ -503,8 +503,8 @@
       // Enable/disable nav buttons
       updateNavButtons();
 
-      // Select current student in dropdown (fehlt er aus der gefilterten
-      // Liste, bleibt der aktuelle Student trotzdem auf der Seite)
+      // Select current student in dropdown (if missing from the filtered
+      // list, the current student stays on the page anyway)
       select.value = studentId;
 
       renderReviewFilterNote();
@@ -535,8 +535,8 @@
       studentId = newStudentId;
       updateNavButtons();
       document.getElementById('student-select').value = newStudentId;
-      // Navigate to the new student's review page (Filter-/Sortier-State
-      // aus der Übersicht mitgeben)
+      // Navigate to the new student's review page (pass the filter/sort state
+      // from the overview)
       window.location.href = '/courses/' + courseId + '/tasks/' + taskId + '/students/' + newStudentId + '/review' + currentReviewQs();
     }
   }
@@ -560,15 +560,15 @@
 
   // ─── Render ───────────────────────────────────────────────────
   function render(data) {
-    // Aufgabenstellung
+    // Task description
     renderMarkdown(data.task.description, document.getElementById('task-description'));
 
-    // Musterlösung
+    // Model solution
     if (data.task.model_solution) {
       renderMarkdown(data.task.model_solution, document.getElementById('model-solution'));
       document.getElementById('model-solution-card').classList.remove('hidden');
     }
-    // Upload: Musterlösungs-Datei (Markdown oben = Bewertungskriterien)
+    // Upload: model solution file (Markdown on top = grading criteria)
     if (data.task.task_type === 'upload' && data.task.has_upload_solution_file) {
       var modelCard = document.getElementById('model-solution-card');
       modelCard.classList.remove('hidden');
@@ -582,7 +582,7 @@
       modelCard.appendChild(modelFileDiv);
     }
 
-    // Punktestand aktualisieren
+    // Update score
     updateScoreDisplay(data);
 
     var isWorkspace = data.task.task_type === 'workspace';
@@ -593,8 +593,8 @@
 
     var container = document.getElementById('submissions-container');
     if (data.submissions.length === 0) {
-      // Keine Einreichung → manuelle Bewertung trotzdem möglich
-      // (alle Aufgabentypen; z. B. Gruppenlösung, externe Noten)
+      // No submission → manual grading still possible
+      // (all task types; e.g. group solution, external grades)
       renderManualGradeForm(container, data.task.max_points, isExtern);
       return;
     }
@@ -642,8 +642,8 @@
       var isEmptySub = !sub.solution && !sub.upload_file && !sub.workspace_snapshot && !sub.mc_result;
 
       if (isWorkspace) {
-        // Eingebettete Review-IDE (server-rendered Fragment, Cold-State;
-        // ▶ Starten legt den Container aus dem Snapshot an)
+        // Embedded review IDE (server-rendered fragment, cold state;
+        // ▶ Start creates the container from the snapshot)
         if (sub.workspace_snapshot) {
           var fragWrap = document.createElement('div');
           fragWrap.className = 'p-4 text-sm text-gray-400 italic';
@@ -658,14 +658,14 @@
           solSection.appendChild(noSnap);
         }
       } else if (isMc) {
-        // MC: Persistiertes Grading-Ergebnis rendern (gleiche Karte wie
-        // in der Student-View)
+        // MC: render persisted grading result (same card as
+        // in the student view)
         var mcContainer = document.createElement('div');
         mcContainer.className = 'solution-container';
         renderMcSubmission(sub, mcContainer);
         solSection.appendChild(mcContainer);
       } else if (isUpload) {
-        // Upload: eingereichte Datei (read-only Ansicht; Zip → Baum)
+        // Upload: submitted file (read-only view; zip → tree)
         var upBox = document.createElement('div');
         upBox.className = 'text-sm bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg p-3 mb-3';
         upBox.innerHTML = '📤 ' + _('Submitted file: {name}', { name: escapeHtml(sub.upload_file || _('unknown')) }) +
@@ -712,7 +712,7 @@
           solSection.appendChild(noFile);
         }
       } else if (isApplet && sub.applet_result) {
-        // Applet: vom Applet gemeldete Punkte + Abgabe direkt im Review-Modus
+        // Applet: points reported by the applet + submission directly in review mode
         var res = sub.applet_result;
         var apBox = document.createElement('div');
         apBox.className = 'text-sm bg-cyan-50 border border-cyan-200 text-cyan-800 rounded-lg p-3 mb-2';
@@ -725,20 +725,20 @@
         }
         solSection.appendChild(apFrame);
       } else if (isExtern) {
-        // Externe Bewertung: keine Einreichung (z. B. Vortrag, Notenübertragung)
+        // External grading: no submission (e.g. presentation, grade transfer)
         var extBox = document.createElement('div');
         extBox.className = 'text-sm bg-rose-50 border border-rose-200 text-rose-800 rounded-lg p-3 mb-3';
         extBox.innerHTML = '🔗 ' + _('External task — no submission') +
           '<span class="block text-xs text-rose-600 mt-0.5">' + _('Grading is done externally (e.g. talk, grade transfer) — points & feedback from the tutor/lecturer') + '</span>';
         solSection.appendChild(extBox);
       } else if (isEmptySub) {
-        // Manuell bewertete leere Submission (keine Einreichung vorhanden)
+        // Manually graded empty submission (no submission present)
         var emptyBox = document.createElement('div');
         emptyBox.className = 'text-sm bg-gray-50 border border-gray-200 text-gray-600 rounded-lg p-3 mb-3';
         emptyBox.innerHTML = '📝 ' + _('No submission available — this grade was assigned manually by the tutor/lecturer.');
         solSection.appendChild(emptyBox);
       } else {
-        // Preview (Default) ↔ Raw-Text (zum Herauskopieren, z. B. LaTeX)
+        // Preview (default) ↔ raw text (for copying out, e.g. LaTeX)
         var solWrap = document.createElement('div');
         solWrap.className = 'relative';
         var solContainer = document.createElement('div');
@@ -747,7 +747,7 @@
         var solRaw = document.createElement('pre');
         solRaw.className = 'hidden whitespace-pre-wrap break-words text-sm font-mono bg-gray-50 border border-gray-200 rounded-lg p-3 pr-16';
         solRaw.textContent = sub.solution || '';
-        // Mindesthöhe, damit der Button bei kurzer/leerer Lösung in der Box bleibt
+        // Minimum height so the button stays inside the box for a short/empty solution
         solContainer.style.minHeight = solRaw.style.minHeight = '2.75rem';
         var rawBtn = document.createElement('button');
         rawBtn.type = 'button';
@@ -766,11 +766,11 @@
       }
       card.appendChild(solSection);
 
-      // ── Workspace: Test-Ergebnisse (Grading-Läufe) ─────────────
-      // Direkt unter der Workspace-Ansicht: dieselben stdout/stderr-
-      // Läufe, die auch beim Grading ans LLM gegangen sind.
-      // Jeder Lauf ist eine eigene Aufklappbox; das Label
-      // „🧪 Test-Ergebnisse:" steht als Präfix im Summary.
+      // ── Workspace: test results (grading runs) ─────────────
+      // Directly below the workspace view: the same stdout/stderr
+      // runs that were sent to the LLM during grading.
+      // Each run is its own collapsible box; the label
+      // "🧪 Test results:" is the prefix in the summary.
       if (isWorkspace && data.task.id && sub.id) {
         var runsSection = document.createElement('div');
         runsSection.id = 'ws-runs-' + sub.id;
@@ -778,7 +778,7 @@
         card.appendChild(runsSection);
       }
 
-      // ── Workspace: Download-Buttons ────────────────────────────
+      // ── Workspace: download buttons ────────────────────────────
       if (isWorkspace && data.task.id && sub.id) {
         var dlSection = document.createElement('div');
         dlSection.className = 'mb-4';
@@ -798,7 +798,7 @@
         card.appendChild(dlSection);
       }
 
-      // ── Upload: Download-Button (Originaldatei) ─────────────────
+      // ── Upload: download button (original file) ─────────────────
       if (isUpload && data.task.id && sub.id && sub.upload_file) {
         var upDl = document.createElement('div');
         upDl.className = 'mb-4';
@@ -936,9 +936,9 @@
       card.appendChild(editPanel);
 
       container.appendChild(card);
-      // Run-Historie erst nach dem Einfügen in das DOM laden —
-      // wsLoadRuns findet die Box per getElementById, das liefert für
-      // noch getrennte Karten null (und bricht stumm ab).
+      // Load run history only after insertion into the DOM —
+      // wsLoadRuns finds the box via getElementById, which returns null for
+      // still-detached cards (and silently aborts).
       if (isWorkspace && data.task.id && sub.id) {
         wsLoadRuns(data.task.id, sub.id);
       }
@@ -1079,7 +1079,7 @@
     }
   }
 
-  // ─── Manuelle Bewertung ohne Einreichung (alle Aufgabentypen) ──
+  // ─── Manual grading without submission (all task types) ──
   function renderManualGradeForm(container, maxPoints, isExtern) {
     var info = isExtern
       ? '<div class="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg p-3 mb-4">' +
@@ -1188,9 +1188,9 @@
       hour: '2-digit', minute: '2-digit',
     });
   }
-  // Review-IDE-Fragment (server-rendered) laden und einbauen
-  // (Markup + IIFE-Skript; insertAdjacentHTML führt <script> nicht
-  // aus → Skript per Element-Insert ausführen).
+  // Load and insert the review IDE fragment (server-rendered)
+  // (markup + IIFE script; insertAdjacentHTML does not execute <script> →
+  // run the script via element insert).
   async function loadWsFrag(el) {
     if (!el || el.dataset.wsFragDone) return;
     el.dataset.wsFragDone = '1';
@@ -1202,7 +1202,7 @@
       ]);
       if (!res[0] || !res[1]) throw new Error('Fragment nicht verfügbar');
       el.textContent = '';
-      el.className = '';  // p-4-Platzhalter-Stil weg → IDE ist vollbreit
+      el.className = '';  // p-4 placeholder style removed → IDE is full width
       el.insertAdjacentHTML('beforeend', res[0]);
       var sc = document.createElement('script');
       sc.textContent = res[1];
@@ -1220,11 +1220,11 @@
   }
 
   function escapeForAttr(str) {
-    // Zwei Ebenen, in dieser Reihenfolge:
-    // 1) JS: gültiger String in einfachen Anführungszeichen (\, ', CR, LF)
-    // 2) HTML: gültig im doppel-quote-umgebenen onclick-Attribut.
-    //    Ein " würde das Attribut sonst beenden und den Inline-Handler
-    //    kappen (SyntaxError); & sonst als Entity dekodiert werden.
+    // Two levels, in this order:
+    // 1) JS: valid string in single quotes (\, ', CR, LF)
+    // 2) HTML: valid inside the double-quoted onclick attribute.
+    //    A " would otherwise end the attribute and cut off the inline handler
+    //    (SyntaxError); & would otherwise be decoded as an entity.
     return String(str)
       .replace(/\\/g, '\\\\')
       .replace(/'/g, "\\'")
@@ -1295,7 +1295,7 @@
     });
   }
 
-  // ─── Workspace: Test-Ergebnisse (Grading-Läufe) ───────────────
+  // ─── Workspace: test results (grading runs) ───────────────
 
   function wsRunBadge(status) {
     var styles = {
@@ -1304,8 +1304,8 @@
       killed: 'bg-gray-200 text-gray-700',
     };
     var labels = { running: _('running …'), timeout: 'Timeout', killed: _('Error') };
-    // Kein Badge für "done": es bedeutet nur "der Lauf ist abgeschlossen",
-    // nicht "alle Tests bestanden" — dafür steht der Exit-Code.
+    // No badge for "done": it only means "the run has finished",
+    // not "all tests passed" — the exit code covers that.
     if (!styles[status]) return '';
     return '<span class="badge ' + styles[status] + '">' + labels[status] + '</span>';
   }
@@ -1347,18 +1347,18 @@
     });
   }
 
-  // ─── Split-Handle: Spaltenbreiten Aufgabenstellung/Einreichungen ─
-  // Linke Spalte per Inline-Breite verstellen (überschreibt lg:w-96);
-  // Doppelklick = zurück. Bei loslassen wird „ws-layout-changed"
-  // gefeuert (gleiche Konvention wie Workspace-Split-Handle) →
-  // Editoren passen sich an, ohne dass das Fenster resized.
-  // (Analog zu task_solve_base.html.)
+  // ─── Split handle: column widths of task description/submissions ─
+  // Adjust the left column via inline width (overrides lg:w-96);
+  // double-click = reset. On release, "ws-layout-changed" is
+  // fired (same convention as the workspace split handle) →
+  // editors adapt without the window being resized.
+  // (Analogous to task_solve_base.html.)
   (function() {
     const handle = document.getElementById('solve-split-handle');
     const leftCol = document.getElementById('left-col');
     if (!handle || !leftCol) return;
     const MIN = 280; // px
-    handle.addEventListener('mousedown', (e) => e.preventDefault()); // kein Text-Caret
+    handle.addEventListener('mousedown', (e) => e.preventDefault()); // no text caret
     handle.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       const row = handle.parentElement;
@@ -1385,8 +1385,8 @@
       handle.addEventListener('pointercancel', onUp);
     });
     handle.addEventListener('dblclick', () => { leftCol.style.width = ''; });
-    // Inline-Breite beim Breakpoint-Übergang verwerfen (sonst würde sie
-    // im Mobile-Layout (Spalten-Stack) hängen bleiben).
+    // Discard inline width on breakpoint transition (otherwise it would
+    // stick in the mobile layout (column stack)).
     let wasWide = window.innerWidth >= 1024;
     window.addEventListener('resize', () => {
       const wide = window.innerWidth >= 1024;
@@ -1395,8 +1395,8 @@
     });
   })();
 
-  // Layout-Change ohne Fenster-Resize → CodeMirror-Editoren (read-only
-  // Abgabe-Viewer) neu bemessen, damit lineWrapping korrekt bleibt.
+  // Layout change without window resize → re-measure CodeMirror editors (read-only
+  // submission viewer) so lineWrapping stays correct.
   document.addEventListener('ws-layout-changed', () => {
     requestAnimationFrame(() => {
       document.querySelectorAll('.CodeMirror').forEach((el) => {

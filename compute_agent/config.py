@@ -1,9 +1,9 @@
 """
-Konfiguration des Compute-Agenten (per Umgebungsvariablen, s. .env / systemd-Unit).
+Configuration of the compute agent (via environment variables, see .env / systemd unit).
 
-Der Agent spricht die docker-CLI, verwaltet die Workspace-Container
-und liegt zwischen AICampus (über SSH-Tunnel oder 127.0.0.1) und dem
-Docker-Daemon dieses Hosts.
+The agent talks to the docker CLI, manages the workspace containers
+and sits between AICampus (via SSH tunnel or 127.0.0.1) and the
+Docker daemon of this host.
 """
 
 import os
@@ -17,86 +17,86 @@ def _bool(val: str, default: bool = False) -> bool:
 
 
 # ── Auth ──────────────────────────────────────────────────────────
-# Gemeinsamer HMAC-Secret mit AICampus (COMPUTE_AGENT_KEY). Leer = Auth
-# deaktiviert (nur für lokale Entwicklung!).
+# Shared HMAC secret with AICampus (COMPUTE_AGENT_KEY). Empty = auth
+# disabled (local development only!).
 AGENT_KEY: str = os.getenv("AGENT_KEY", "")
 
-# ── Netzwerk ────────────────────────────────────────────────
-# Nativ (systemd): bindet nur auf 127.0.0.1 — der SSH-Tunnel ist der
-# einzige Zugangsweg. Containerisiert (Compose) läuft der Agent auf
-# 0.0.0.0 IM CONTAINER; die Sicherheit bleibt über den Docker-Netz-
-# Access (kein Port aufs Host-Netz, außer bewusst publishen).
+# ── Network ────────────────────────────────────────────────
+# Native (systemd): binds only to 127.0.0.1 — the SSH tunnel is the
+# only access path. Containerized (Compose) the agent runs on
+# 0.0.0.0 INSIDE THE CONTAINER; security is kept via the Docker network
+# access (no port to the host network unless deliberately published).
 HOST: str = os.getenv("AGENT_HOST", "127.0.0.1")
-# AICampus-Callback-URL für Sleep-Backups (s. backup.py): beim Idle-Kill
-# wird das Workspace-Volume hierher hochgeladen und danach gelöscht.
-# Leer = Sleep-Backup inaktiv (altes Verhalten: Volume bleibt auf der
-# Engine). Der Agent nutzt dafür seinen eigenen AGENT_KEY als HMAC.
+# AICampus callback URL for sleep backups (see backup.py): on idle kill
+# the workspace volume is uploaded here and then deleted.
+# Empty = sleep backup inactive (old behavior: volume stays on the
+# engine). The agent uses its own AGENT_KEY as HMAC for this.
 AICAMPUS_URL: str = os.getenv("AICAMPUS_URL", "").strip()
 PORT: int = int(os.getenv("AGENT_PORT", "8700"))
-# Preview-Tunnel (raw asyncio, s. preview.py): nur über das Compose-Netz
-# erreichbar (KEIN Host-Publish); einziger Client ist der AICampus-
-# Backend-Preview-Proxy (ASGI-Routes auf dem Backend-Haupt-Port,
-# s. services/preview_proxy.py).
+# Preview tunnel (raw asyncio, see preview.py): reachable only via the
+# Compose network (NO host publish); the only client is the AICampus
+# backend preview proxy (ASGI routes on the backend main port,
+# see services/preview_proxy.py).
 PREVIEW_PORT: int = int(os.getenv("PREVIEW_PORT", "8701"))
 
-# ── Verzeichnisse auf diesem Host ─────────────────────────────────
-# /assets: geteilte public-Dateien/Datasets je Aufgabe (read-only-Mount)
+# ── Directories on this host ──────────────────────────────────────
+# /assets: shared public files/datasets per task (read-only mount)
 ASSET_ROOT: str = os.getenv("ASSET_ROOT", "/opt/aicampus/assets")
-# Wenn der Agent im Container läuft (Compose-Setup), ist ASSET_ROOT ein
-# Container-Pfad, der auf dem HOST nicht existiert — der Docker-Daemon
-# läuft aber auf dem Host und braucht Host-Pfade für Bind-Mounts.
-# ASSET_ROOT_HOST benennt denselben Speicherort als Host-Pfad.
-# Leer (Default) = nativ: ASSET_ROOT ist bereits der Host-Pfad.
+# If the agent runs in a container (Compose setup), ASSET_ROOT is a
+# container path that does not exist on the HOST — but the Docker daemon
+# runs on the host and needs host paths for bind mounts.
+# ASSET_ROOT_HOST names the same storage location as a host path.
+# Empty (default) = native: ASSET_ROOT is already the host path.
 ASSET_ROOT_HOST: str = os.getenv("ASSET_ROOT_HOST", "").strip()
 
-# ── Preview-Relay ──────────────────────────────────────────────
-# Statisch kompiliertes Go-Binary (im Image per Multi-Stage gebaut; nativ:
-# scripts/build_relay.sh). Wird beim ersten Preview-Request per docker cp
-# in den Workspace-Container (/tmp/relay) kopiert und per docker exec
-# gestartet; dailt dort 127.0.0.1:<port>.
+# ── Preview relay ──────────────────────────────────────────────
+# Statically compiled Go binary (built in the image via multi-stage; native:
+# scripts/build_relay.sh). On the first preview request it is copied via docker cp
+# into the workspace container (/tmp/relay) and started via docker exec;
+# it dials 127.0.0.1:<port> there.
 RELAY_PATH: str = os.getenv(
     "RELAY_PATH",
     str(pathlib.Path(__file__).resolve().parent / "relay" / "relay"),
 )
 
-# ── Container-Defaults ────────────────────────────────────────────
-# Idle-Timeout: Container nach Inaktivität entfernen (Volume bleibt).
+# ── Container defaults ────────────────────────────────────────────
+# Idle timeout: remove container after inactivity (volume stays).
 IDLE_TIMEOUT: int = int(os.getenv("IDLE_TIMEOUT", "1200"))  # 20 min
-# Reaper-Sweep-Intervall in s (Disk-Quota + RAM-Cache + Idle-Stop).
+# Reaper sweep interval in s (disk quota + RAM cache + idle stop).
 REAPER_INTERVAL: float = float(os.getenv("REAPER_INTERVAL", "10"))
-# Max. parallele GPU-Jobs auf diesem Node (FIFO-Queue via Semaphore).
+# Max. parallel GPU jobs on this node (FIFO queue via semaphore).
 GPU_MAX_JOBS: int = int(os.getenv("GPU_MAX_JOBS", "8"))
-# Timeout für den Init-Build (.init.sh im Build-Container) — Downloads
-# großer Datasets können dauern; bei Überschreitung wird der Build
-# abgebrochen und init-generierte Daten aufgeräumt.
+# Timeout for the init build (.init.sh in the build container) — downloads
+# of large datasets can take a while; on overrun the build is
+# aborted and init-generated data is cleaned up.
 INIT_TIMEOUT: int = int(os.getenv("AGENT_INIT_TIMEOUT", "1800"))  # 30 min
-# GPU nur verwenden, wenn nvidia-smi Erfolg hat (auto) oder erzwungen (true).
+# Use GPU only if nvidia-smi succeeds (auto) or forced (true).
 GPU_ENABLED: str = os.getenv("GPU_ENABLED", "auto").strip().lower()
-# Fehlende öffentliche Images beim Start nachziehen (kuratierte
-# aicampus/*-Images werden NICHT gepullt — die werden gebaut, s. README).
+# Pull missing public images at startup (curated
+# aicampus/* images are NOT pulled — they are built, see README).
 AUTOPULL: bool = _bool(os.getenv("AGENT_AUTOPULL", "false"))
 
-# ── Image-Liste ───────────────────────────────────────────────────
-# Repos, die in der Image-Liste der Engine ausgeblendet und per API
-# nicht löschbar sind (Core-Images des AICampus-Sets: das laufende
-# App-/Agent-Image soll nicht versehentlich entfernt werden).
+# ── Image list ────────────────────────────────────────────────────
+# Repos that are hidden in the engine's image list and cannot be
+# deleted via API (core images of the AICampus set: the running
+# app/agent image should not be removed by accident).
 HIDDEN_IMAGE_REPOS: frozenset[str] = frozenset(
     r.strip() for r in os.getenv(
         "HIDDEN_IMAGE_REPOS", "aicampus-app,aicampus-compute-agent"
     ).split(",") if r.strip()
 )
 
-# ── Limits (Sicherheit) ──────────────────────────────────────────
-MAX_FILE_SIZE: int = 50 * 1024 * 1024          # 50 MB pro Datei
-# Fallback-Disk-Quota pro Workspace (wenn die Aufgabe keine eigene
-# Quota gesetzt hat) + Cap für Snapshots (tar.gz) — mit der Task-Quota
-# zusammengelegt: Snapshot-Cap = Quota (bei Überschreitung erst aufräumen).
+# ── Limits (security) ──────────────────────────────────────────
+MAX_FILE_SIZE: int = 50 * 1024 * 1024          # 50 MB per file
+# Fallback disk quota per workspace (if the task has not set its own
+# quota) + cap for snapshots (tar.gz) — merged with the task quota:
+# snapshot cap = quota (clean up first when exceeded).
 MAX_WORKSPACE_SIZE: int = 1024 * 1024 * 1024   # 1 GB
-# Disk-Quota-Watchdog (reaper): ab Faktor × Quota wird der Container
-# hart gestoppt (Volume bleibt) und der Auto-Start gesperrt, bis der
-# Usage wieder unter der Schwelle fällt (s. reaper._check_disk_quota).
+# Disk quota watchdog (reaper): from factor × quota the container is
+# hard-stopped (volume stays) and auto-start is blocked until the
+# usage falls below the threshold again (see reaper._check_disk_quota).
 QUOTA_KILL_FACTOR: float = float(os.getenv("QUOTA_KILL_FACTOR", "1.5"))
-MAX_ASSET_FILE: int = 5 * 1024 * 1024 * 1024   # 5 GB pro Asset-Datei (Datasets)
-MAX_TIMEOUT: int = 7200                         # 2 h harte Obergrenze
+MAX_ASSET_FILE: int = 5 * 1024 * 1024 * 1024   # 5 GB per asset file (datasets)
+MAX_TIMEOUT: int = 7200                         # 2 h hard upper limit
 DEFAULT_TIMEOUT: int = 900                      # 15 min
-LOG_TAIL_LINES: int = 50                        # Log-Tail je Run
+LOG_TAIL_LINES: int = 50                        # Log tail per run

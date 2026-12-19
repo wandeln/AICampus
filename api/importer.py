@@ -1,36 +1,36 @@
 """
-Kurs-Material-Import (Zip) für PROFs und Admins.
+Course material import (zip) for PROFs and admins.
 
-Mehrstufiger LLM-Wizard: (1) Dateianalyse/Staging (mehrfache Zips mergbar),
-(2) Medien-Import, (3) Quellen-Import, (3b) LLM-Quellen-Extraktion, (4) Skript-
-Kapitel-Planner, (4b) Folien-Planner, (5) Skript-Generierung, (6) Slide-Decks.
-Die eigentliche Job-Ausführung liegt in services/import_service.py (stateless
-Runner mit Pause/Resume/Cancel).
+Multi-stage LLM wizard: (1) file analysis/staging (multiple zips mergeable),
+(2) media import, (3) reference import, (3b) LLM reference extraction, (4) script
+chapter planner, (4b) slide planner, (5) script generation, (6) slide decks.
+The actual job execution lives in services/import_service.py (stateless
+runner with pause/resume/cancel).
 
-Diese Module stellt nur die REST-Endpunkte bereit:
-  POST   /api/courses/{course_id}/import                     (Zip-Upload, 202; erneut = Merge)
-  POST   /api/courses/{course_id}/import/files                (Einzeldatei-Upload, 202; erneut = Merge)
-  GET    /api/courses/{course_id}/import                      (State/Polling)
-  POST   /api/courses/{course_id}/import/media                (auswählen/skip)
-  POST   /api/courses/{course_id}/import/media/triage         (M3b: Titel/Beschreibung/Empfehlung editieren)
-  POST   /api/courses/{course_id}/import/media/triage/reset   (M3b: Triage zurücksetzen + neu ausführen)
-  POST   /api/courses/{course_id}/import/references           (auswählen/skip)
-  POST   /api/courses/{course_id}/import/ref_extract          (LLM-Quellen-Extraktion)
-  POST   /api/courses/{course_id}/import/plan                 (Skript-Planner starten)
-  POST   /api/courses/{course_id}/import/slides_plan          (Folien-Planner starten)
-  PUT    /api/courses/{course_id}/import/plan                 (Pläne manuell speichern)
-  POST   /api/courses/{course_id}/import/script               (generieren/skip)
-  POST   /api/courses/{course_id}/import/slides               (generieren/skip)
+This module only provides the REST endpoints:
+  POST   /api/courses/{course_id}/import                     (zip upload, 202; again = merge)
+  POST   /api/courses/{course_id}/import/files                (single-file upload, 202; again = merge)
+  GET    /api/courses/{course_id}/import                      (state/polling)
+  POST   /api/courses/{course_id}/import/media                (select/skip)
+  POST   /api/courses/{course_id}/import/media/triage         (M3b: edit title/description/recommendation)
+  POST   /api/courses/{course_id}/import/media/triage/reset   (M3b: reset triage + re-run)
+  POST   /api/courses/{course_id}/import/references           (select/skip)
+  POST   /api/courses/{course_id}/import/ref_extract          (LLM reference extraction)
+  POST   /api/courses/{course_id}/import/plan                 (start script planner)
+  POST   /api/courses/{course_id}/import/slides_plan          (start slide planner)
+  PUT    /api/courses/{course_id}/import/plan                 (save plans manually)
+  POST   /api/courses/{course_id}/import/script               (generate/skip)
+  POST   /api/courses/{course_id}/import/slides               (generate/skip)
   POST   /api/courses/{course_id}/import/pause|resume|cancel  ({stage})
-  GET    /api/courses/{course_id}/import/preview?path=        (Bild/PDF-Vorschau)
-  DELETE /api/courses/{course_id}/import/files                (gestagte Dateien entfernen)
-  DELETE /api/courses/{course_id}/import                      (Import + Staging löschen)
+  GET    /api/courses/{course_id}/import/preview?path=        (image/PDF preview)
+  DELETE /api/courses/{course_id}/import/files                (remove staged files)
+  DELETE /api/courses/{course_id}/import                      (delete import + staging)
 
-Upload-Formate:
-  Zip-Upload:  RAW Body (rohe Zip-Bytes, kein FormData/multipart!),
-               Dateiname via Header X-File-Name.
-  Datei-Upload: Multipart-Formular mit mehreren Teilen „files“ (PDF, TeX,
-               Markdown, Office, Bilder, BibTeX — see IMPORT_LOOSE_FILE_EXTS).
+Upload formats:
+  Zip upload:  RAW body (raw zip bytes, no FormData/multipart!),
+               file name via header X-File-Name.
+  File upload: multipart form with multiple "files" parts (PDF, TeX,
+               Markdown, Office, images, BibTeX — see IMPORT_LOOSE_FILE_EXTS).
 """
 
 import asyncio
@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["Kurs-Import (PROF/Admin)"])
 
 
-# ─── Request-Modelle ──────────────────────────────────────────────
+# ─── Request models ──────────────────────────────────────────────
 
 class MediaStartBody(BaseModel):
     paths: Optional[list[str]] = None
@@ -67,10 +67,10 @@ class MediaStartBody(BaseModel):
 
 
 class MediaTriageBody(BaseModel):
-    """M3b: Triage-Felder eines Mediums (alle Pfade mit gleichem Content-Hash).
+    """M3b: Triage fields of a medium (all paths with the same content hash).
 
-    Runde 3: kein separates Content-Feld mehr — bei „ignore“ mit
-    übernehmbarem Inhalt steckt der komplette Bildinhalt in der Beschreibung.
+    Round 3: no separate content field anymore — for "ignore" with
+    adoptable content the complete image content is in the description.
     """
     path: str
     title: Optional[str] = None
@@ -84,9 +84,9 @@ class ReferencesStartBody(BaseModel):
 
 
 class PlanSaveBody(BaseModel):
-    chapters: Optional[list[Any]] = None  # Skript-Plan
-    decks: Optional[list[Any]] = None  # Folien-Plan
-    tasks: Optional[list[Any]] = None  # Aufgaben-Plan
+    chapters: Optional[list[Any]] = None  # Script plan
+    decks: Optional[list[Any]] = None  # Slide plan
+    tasks: Optional[list[Any]] = None  # Task plan
 
 
 class ScriptStartBody(BaseModel):
@@ -106,7 +106,7 @@ class FilesDeleteBody(BaseModel):
     paths: list[str]
 
 
-# ─── Helfer ───────────────────────────────────────────────────────
+# ─── Helpers ───────────────────────────────────────────────────────
 
 def _get_import(session: Session, course_id: int) -> Optional[CourseImport]:
     return session.exec(
@@ -126,7 +126,7 @@ def _status(imp: CourseImport, stage: str) -> str:
     return getattr(imp, f"{stage}_status")
 
 
-# Job-Functionen pro Stufe (für Resume: stateless Neustart mit (course_id, import_id))
+# Job functions per stage (for resume: stateless restart with (course_id, import_id))
 _STAGE_JOBS = {
     "filemap": import_service.run_filemap_job,
     "media": import_service.run_media_job,
@@ -149,16 +149,16 @@ async def start_import(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Zip-Upload (RAW-Body) → Staging; startet die Datei-Analyse (filemap).
+    """Zip upload (RAW body) → staging; starts the file analysis (filemap).
 
-    Bei bestehendem Import wird die neue Zip in dieselbe Staging gemerged
-    (mehrere Zips pro Import); die filemap läuft dann idempotent neu.
+    With an existing import the new zip is merged into the same staging
+    (multiple zips per import); the filemap then re-runs idempotently.
     """
     user, course_id, _ = auth
     zip_name = Path(request.headers.get("x-file-name") or "upload.zip").name[:300]
     existing = _get_import(session, course_id)
 
-    # Größen-/Platz-Checks vor dem Streamen (wenn Content-Length bekannt)
+    # Size/space checks before streaming (if Content-Length is known)
     total = int(request.headers.get("content-length") or 0)
     if total > IMPORT_MAX_ZIP_BYTES:
         raise HTTPException(
@@ -183,12 +183,12 @@ async def start_import(
         zip_path = staging / f"upload_{n}.zip"
         job_id = existing.job_id
     else:
-        job_id = uuid.uuid4().hex  # 32 Hex-Zeichen
+        job_id = uuid.uuid4().hex  # 32 hex characters
         staging = import_service.staging_dir(course_id, job_id)
         staging.mkdir(parents=True, exist_ok=True)
         zip_path = staging / "upload_1.zip"
 
-    # Streamen (1-MB-Blöcke liefert Starlette), Größe beim Schreiben überwachen
+    # Stream (Starlette delivers 1 MB blocks), monitor size while writing
     written = 0
     try:
         with zip_path.open("wb") as f:
@@ -200,7 +200,7 @@ async def start_import(
         if not zipfile.is_zipfile(zip_path):
             raise HTTPException(400, tr("The uploaded file is not a valid zip archive."))
     except HTTPException:
-        # Bei Merge nur die neue Zip löschen — die bestehende Staging bleibt erhalten!
+        # On merge delete only the new zip — the existing staging is retained!
         zip_path.unlink(missing_ok=True)
         if not is_merge:
             shutil.rmtree(staging, ignore_errors=True)
@@ -217,7 +217,7 @@ async def start_import(
         uploads = list(report.get("uploads") or [imp.zip_name])
         if zip_name not in uploads:
             uploads.append(zip_name)
-        # Alte Extraktions-Fehler aus misslungenen Läufen bereinigen
+        # Clean up old extraction errors from failed runs
         report = {
             **report,
             "uploads": uploads,
@@ -260,19 +260,19 @@ async def start_import_files(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Einzeldatei-Upload (Multipart, mehrere Teile „files“) → dieselbe
-    Staging wie der Zip-Upload; startet die Datei-Analyse (filemap).
+    """Single-file upload (multipart, multiple "files" parts) → the same
+    staging as the zip upload; starts the file analysis (filemap).
 
-    Nur Dateitypen, die das Import-System verarbeitet (PDF, TeX, Markdown,
-    Office, Bilder, BibTeX) — Zips laufen über den RAW-Body-Endpunkt.
-    Bei bestehendem Import wird gemerged; die filemap läuft idempotent neu.
+    Only file types the import system processes (PDF, TeX, Markdown,
+    Office, images, BibTeX) — zips go through the RAW body endpoint.
+    With an existing import it is merged; the filemap re-runs idempotently.
     """
     user, course_id, _ = auth
     if not files or not any((f.filename or "").strip() for f in files):
         raise HTTPException(400, tr("No file selected."))
     existing = _get_import(session, course_id)
 
-    # Größen-/Platz-Checks vor dem Speichern (Content-Length = ganzer Multipart-Body)
+    # Size/space checks before saving (Content-Length = entire multipart body)
     total = int(request.headers.get("content-length") or 0)
     if total > IMPORT_MAX_ZIP_BYTES:
         raise HTTPException(
@@ -294,7 +294,7 @@ async def start_import_files(
         job_id = existing.job_id
         is_merge = True
     else:
-        job_id = uuid.uuid4().hex  # 32 Hex-Zeichen
+        job_id = uuid.uuid4().hex  # 32 hex characters
         staging = import_service.staging_dir(course_id, job_id)
         is_merge = False
 
@@ -305,13 +305,13 @@ async def start_import_files(
             [(f.filename or "", f.file) for f in files],
         )
     except ValueError as exc:
-        # Bei neuem Import die (leere bzw. teilweise) Staging aufräumen;
-        # bei Merge bleibt das Staging erhalten (wie beim Zip-Upload).
+        # On a new import clean up the (empty or partial) staging;
+        # on merge the staging is retained (as with the zip upload).
         if not is_merge:
             shutil.rmtree(staging, ignore_errors=True)
         raise HTTPException(400, str(exc))
     except OSError as exc:
-        logger.error("Import-Datei-Upload fehlgeschlagen: %s", exc)
+        logger.error("Import file upload failed: %s", exc)
         if not is_merge:
             shutil.rmtree(staging, ignore_errors=True)
         raise HTTPException(500, tr("Upload could not be saved."))
@@ -326,7 +326,7 @@ async def start_import_files(
         for n in names:
             if n not in uploads:
                 uploads.append(n)
-        # Alte Extraktions-Fehler aus misslungenen Läufen bereinigen
+        # Clean up old extraction errors from failed runs
         report = {
             **report,
             "uploads": uploads,
@@ -371,12 +371,12 @@ async def get_import(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Aktueller Import-State für die UI (Polling)."""
+    """Current import state for the UI (polling)."""
     _, course_id, _ = auth
     imp = _get_import(session, course_id)
     if imp and imp.filemap_status == "done" and not (imp.report or {}).get("references_detected"):
-        # Lazy Quellen-Detektion (einmalig nach Filemap-Ende; greift auch für
-        # ältere Imports, deren Manifest noch keine .bib-Typen kannte).
+        # Lazy reference detection (once after the filemap ends; also applies to
+        # older imports whose manifest did not yet know .bib types).
         refs = await asyncio.to_thread(import_service.detect_references, course_id, imp.id)
         if refs is not None:
             imp.reference_map = refs
@@ -389,7 +389,7 @@ async def get_import(
     return {"import": import_service.serialize_import(imp) if imp else None}
 
 
-# ─── Stufe 2: Medien ──────────────────────────────────────────────
+# ─── Stage 2: media ──────────────────────────────────────────────
 
 @router.post("/courses/{course_id}/import/media")
 async def start_media(
@@ -397,7 +397,7 @@ async def start_media(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Ausgewählte Medien in den Kurs importieren (oder Stufe überspringen)."""
+    """Import selected media into the course (or skip the stage)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -416,14 +416,14 @@ async def start_media(
     by_path = {m["path"]: m for m in (imp.manifest or [])}
     for p in body.paths:
         m = by_path.get(p)
-        # Extension-Fallback: altes Manifest kennt svg/eps noch nicht als Typ
+        # Extension fallback: old manifest does not yet know svg/eps as a type
         if not m or (m.get("type") not in ("image", "figure_pdf", "svg", "eps", "scan_figure")
                      and not p.lower().endswith((".svg", ".eps"))):
             raise HTTPException(400, tr("Invalid media path: {path}", path=p))
 
-    paths = list(dict.fromkeys(body.paths))  # dedup, Reihenfolge erhalten
-    # Auswahl persistieren → Resume ohne Parameter liest sie aus report.
-    # Alte Fehler-Warnings aus vorherigen (misslungenen) Läufe bereinigen.
+    paths = list(dict.fromkeys(body.paths))  # dedupe, keep order
+    # Persist selection → resume without parameters reads it from the report.
+    # Clean up old error warnings from previous (failed) runs.
     report = dict(imp.report or {})
     report["warnings"] = [w for w in (report.get("warnings") or [])
                           if not import_service.report_entry_is(w, import_service.MEDIA_NOT_IMPORTED)]
@@ -443,11 +443,11 @@ async def edit_media_triage(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """M3b: Titel/Beschreibung/Empfehlung eines Mediums editieren.
+    """M3b: Edit title/description/recommendation of a medium.
 
-    Alle Manifest-Einträge mit dem gleichen Content-Hash (Hash-Gruppe) werden
-    aktualisiert; die Triage-States liegen in file_map[doc]["images"] (die
-    überleben damit filemap-Neuläufe)."""
+    All manifest entries with the same content hash (hash group) are
+    updated; the triage states live in file_map[doc]["images"] (which
+    thus survive filemap re-runs)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
     if imp.filemap_status not in ("done", "error"):
@@ -462,7 +462,7 @@ async def edit_media_triage(
     if not me or me.get("type") not in ("image", "figure_pdf", "svg", "eps", "scan_figure"):
         raise HTTPException(404, tr("Media path not in the manifest: {path}", path=body.path))
 
-    # Hash-Gruppe: alle Einträge mit gleichem Content-Hash (sonst nur der Pfad)
+    # Hash group: all entries with the same content hash (otherwise only the path)
     h = str(me.get("hash") or "")
     group = [m["path"] for m in (imp.manifest or [])
              if m.get("path") == body.path or (h and m.get("hash") == h)]
@@ -471,8 +471,8 @@ async def edit_media_triage(
     if body.title is not None:
         patch["title"] = body.title.strip()[:200]
     if body.description is not None:
-        # Runde 3: bei „ignore“ mit Inhalt enthält die Beschreibung den
-        # kompletten Bildinhalt → großzügiger Cap.
+        # Round 3: for "ignore" with content the description contains the
+        # complete image content → generous cap.
         patch["description"] = body.description.strip()[:4000]
     if body.recommendation is not None:
         patch["recommendation"] = body.recommendation
@@ -489,9 +489,9 @@ async def reset_media_triage(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """M3b: LLM-Triage für alle noch nicht importierten Medien zurücksetzen
-    und die idempotente filemap-Stage neu ausführen (Neu-Triage mit dem
-    aktuellen Prompt)."""
+    """M3b: Reset LLM triage for all media not yet imported
+    and re-run the idempotent filemap stage (re-triage with the
+    current prompt)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
     if imp.filemap_status not in ("done", "error", "interrupted"):
@@ -504,8 +504,8 @@ async def reset_media_triage(
         if stage != "filemap" and _status(imp, stage) in ("running", "paused"):
             raise HTTPException(409, tr("Stage „{stage}“ is still running — please wait or pause it.", stage=stage))
 
-    # NICHT imp hier committen: reset_media_triage läuft in eigener Session —
-    # ein Commit der in-session (stale) Instanz würde den Reset überschreiben.
+    # Do NOT commit imp here: reset_media_triage runs in its own session —
+    # a commit of the in-session (stale) instance would overwrite the reset.
     n = import_service.reset_media_triage(imp.id)
     import_service.set_stage_status(imp.id, "filemap", "running")
     import_service.spawn_job(import_service.run_filemap_job(course_id, imp.id))
@@ -513,7 +513,7 @@ async def reset_media_triage(
             "message": tr("Triage reset ({n} media items) — the LLM triage runs again.", n=n)}
 
 
-# ─── Stufe 3: Quellen ──────────────────────────────────────────────
+# ─── Stage 3: references ──────────────────────────────────────────────
 
 @router.post("/courses/{course_id}/import/references")
 async def start_references(
@@ -521,7 +521,7 @@ async def start_references(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Ausgewählte Quellen in die Kurs-Quellenbibliothek importieren (oder Stufe überspringen)."""
+    """Import selected references into the course reference library (or skip the stage)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -551,9 +551,9 @@ async def start_references(
         if k not in refmap:
             raise HTTPException(400, tr("Unknown reference: {key}", key=k))
 
-    keys = list(dict.fromkeys(body.keys))  # dedup, Reihenfolge erhalten
-    # Auswahl persistieren → Resume ohne Parameter liest sie aus report.
-    # Alte Fehler-Warnings aus vorherigen (misslungenen) Läufen bereinigen.
+    keys = list(dict.fromkeys(body.keys))  # dedupe, keep order
+    # Persist selection → resume without parameters reads it from the report.
+    # Clean up old error warnings from previous (failed) runs.
     report = dict(imp.report or {})
     report["warnings"] = [w for w in (report.get("warnings") or [])
                           if not import_service.report_entry_is(w, import_service.REFERENCE_NOT_IMPORTED)]
@@ -567,14 +567,14 @@ async def start_references(
     return {"message": tr("Importing {n} references.", n=len(keys))}
 
 
-# ─── Stufe 3b: LLM-Quellen-Extraktion ───────────────────────────
+# ─── Stage 3b: LLM reference extraction ───────────────────────────
 
 @router.post("/courses/{course_id}/import/ref_extract")
 async def start_ref_extract(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """LLM-Quellen-Extraktion aus Text- und Bib-Dateien starten (mit Dedup)."""
+    """Start LLM reference extraction from text and bib files (with dedupe)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -588,14 +588,14 @@ async def start_ref_extract(
     return {"message": tr("LLM reference extraction started.")}
 
 
-# ─── Stufe 4: Kapitel-Plan ────────────────────────────────────────
+# ─── Stage 4: chapter plan ────────────────────────────────────────
 
 @router.post("/courses/{course_id}/import/plan")
 async def start_planner(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Agentic Planner starten → Vorschlag für Kapitel-Überschriften."""
+    """Start agentic planner → proposal for chapter headings."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -618,7 +618,7 @@ async def start_slides_planner(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Agentic Folien-Planner starten → Vorschlag für die Slide-Deck-Struktur."""
+    """Start agentic slide planner → proposal for the slide deck structure."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -642,10 +642,10 @@ async def save_plan(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Skript- und/oder Folien-Plan manuell speichern (Umbenennen/Reihenfolge/aktivieren).
+    """Save script and/or slide plan manually (rename/order/activate).
 
-    Bestehende Verknüpfungen (section_id/material_id) und Statuse werden
-    pro Index aus dem client-seitigen Plan übernommen (eigene UI → 1:1-Mapping).
+    Existing links (section_id/material_id) and statuses are taken
+    per index from the client-side plan (own UI → 1:1 mapping).
     """
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
@@ -673,7 +673,7 @@ async def save_plan(
                         ch[key] = raw[key][:500]
         imp.chapter_plan = normalized
         if normalized and _status(imp, "plan") in ("pending", "error"):
-            imp.plan_status = "done"  # manuell erstellter Plan zählt als fertig
+            imp.plan_status = "done"  # manually created plan counts as done
         messages.append(tr("Plan saved ({n} chapters).", n=len(normalized)))
     if body.decks is not None:
         decks = import_service.normalize_slides_plan(body.decks)
@@ -701,7 +701,7 @@ async def save_plan(
                     t["tasks_error"] = raw["tasks_error"][:500]
         imp.tasks_plan = tasks
         if tasks and _status(imp, "tasks_plan") in ("pending", "error"):
-            imp.tasks_plan_status = "done"  # manuell erstellter Plan zählt als fertig
+            imp.tasks_plan_status = "done"  # manually created plan counts as done
         messages.append(tr("Task plan: {n} tasks.", n=len(tasks)))
     imp.updated_at = datetime.now()
     session.add(imp)
@@ -709,7 +709,7 @@ async def save_plan(
     return {"message": " ".join(messages)}
 
 
-# ─── Stufe 4: Skript ──────────────────────────────────────────────
+# ─── Stage 4: script ──────────────────────────────────────────────
 
 @router.post("/courses/{course_id}/import/script")
 async def start_script(
@@ -717,7 +717,7 @@ async def start_script(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Aktive Kapitel wortgetreu in Skript-Sektionen konvertieren (oder überspringen)."""
+    """Convert active chapters verbatim into script sections (or skip)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -738,7 +738,7 @@ async def start_script(
     return {"message": tr("Lecture notes generation started.")}
 
 
-# ─── Stufe 5: Folien ──────────────────────────────────────────────
+# ─── Stage 5: slides ──────────────────────────────────────────────
 
 @router.post("/courses/{course_id}/import/slides")
 async def start_slides(
@@ -746,7 +746,7 @@ async def start_slides(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Slide-Decks für aktive Kapitel generieren (oder Stufe überspringen)."""
+    """Generate slide decks for active chapters (or skip the stage)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -772,14 +772,14 @@ async def start_slides(
     return {"message": tr("Slides generation started.")}
 
 
-# ─── Stufe 6: Übungsaufgaben ────────────────────────────────────────
+# ─── Stage 6: exercise tasks ────────────────────────────────────────
 
 @router.post("/courses/{course_id}/import/tasks_plan")
 async def start_tasks_planner(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Agentic Aufgaben-Planner starten → Vorschläge für Übungsaufgaben."""
+    """Start agentic task planner → proposals for exercise tasks."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -803,7 +803,7 @@ async def start_tasks(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Aktive Übungsaufgaben wortgetreu importieren (1 LLM-Call je Aufgabe — zunächst unsichtbar)."""
+    """Import active exercise tasks verbatim (1 LLM call per task — initially invisible)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -827,7 +827,7 @@ async def start_tasks(
 # ─── Pause / Resume / Cancel ────────────────────────────────────────
 
 def _control_stage(imp: CourseImport, stage: str) -> str:
-    """Stufe validieren und als Key zurückgeben (Status wird vom Caller abgefragt)."""
+    """Validate stage and return it as key (status is queried by the caller)."""
     if stage not in import_service.IMPORT_STAGES:
         raise HTTPException(400, tr("Unknown stage: {stage}", stage=stage))
     return stage
@@ -839,7 +839,7 @@ async def pause_stage(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Aktive Stufe pausieren (Job stoppt am nächsten Gate)."""
+    """Pause active stage (job stops at the next gate)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
     stage = _control_stage(imp, body.stage)
@@ -856,7 +856,7 @@ async def resume_stage(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Gepauste/interruptete Stufe fortsetzen (Job wird stateless neu gestartet)."""
+    """Resume paused/interrupted stage (job is restarted statelessly)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
     stage = _control_stage(imp, body.stage)
@@ -874,7 +874,7 @@ async def cancel_stage(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Aktive/gedrosselte Stufe abbrechen (bereits fertige Units bleiben erhalten)."""
+    """Cancel active/throttled stage (already finished units are retained)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
     stage = _control_stage(imp, body.stage)
@@ -885,7 +885,7 @@ async def cancel_stage(
     return {"message": tr("Stage {stage} cancelled.", stage=stage)}
 
 
-# ─── Preview + Löschen ────────────────────────────────────────────
+# ─── Preview + delete ────────────────────────────────────────────
 
 @router.get("/courses/{course_id}/import/preview")
 async def preview_file(
@@ -893,7 +893,7 @@ async def preview_file(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Vorschau einer Medien-Datei aus dem Staging (Bilder + PDF, strikt validiert)."""
+    """Preview of a media file from staging (images + PDF, strictly validated)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -905,20 +905,20 @@ async def preview_file(
     if ext == ".pdf":
         return FileResponse(p, media_type="application/pdf")
     if ext == ".svg":
-        # sanitized ausliefern — rohes SVG im Tab könnte Skripte ausführen
+        # deliver sanitized — raw SVG in a tab could execute scripts
         sanitized = import_service.sanitize_svg(p.read_bytes())
         if "error" in sanitized:
             raise HTTPException(415, tr("SVG preview not possible: {error}", error=sanitized["error"]))
         return Response(content=sanitized["data"], media_type="image/svg+xml")
     if ext == ".md":
-        # M3: transkribiertes PDF-Sidecar als lesbarer Text (Qualitätsprüfung)
+        # M3: transcribed PDF sidecar as readable text (quality check)
         return Response(content=p.read_text(encoding="utf-8", errors="replace"),
                         media_type="text/plain; charset=utf-8")
     media_type = import_service.IMAGE_MIME.get(ext, "application/octet-stream")
     return FileResponse(p, media_type=media_type)
 
 
-# ─── Staging-Dateien ────────────────────────────────────────────
+# ─── Staging files ────────────────────────────────────────────
 
 @router.delete("/courses/{course_id}/import/files")
 async def delete_staged_files(
@@ -926,7 +926,7 @@ async def delete_staged_files(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Gestagte Dateien entfernen (Staging + Manifest + Digests + Maps)."""
+    """Remove staged files (staging + manifest + digests + maps)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 
@@ -953,7 +953,7 @@ async def delete_import(
     session: Session = Depends(get_session),
     auth: tuple = Depends(require_prof_or_admin()),
 ):
-    """Import-Zeile + Staging-Verzeichnis löschen (nur wenn keine Stufe aktiv)."""
+    """Delete import row + staging directory (only if no stage is active)."""
     _, course_id, _ = auth
     imp = _require_import(session, course_id)
 

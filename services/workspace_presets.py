@@ -1,24 +1,24 @@
 """
-Workspace LLM-Output-Validierung.
+Workspace LLM output validation.
 
-Seit dem Skript-Modell (2026-09-19): es gibt KEINE YAML-Spec und KEINEN
-Dataset-Spec mehr — die Aufgabe besteht aus Dateien (Starter,
-run.sh, test.sh, .solution/, .tests/) und flachen Umgebungsfeldern
+Since the script model (2026-09-19): there is NO YAML spec and NO
+dataset spec anymore — a task consists of files (starter,
+run.sh, test.sh, .solution/, .tests/) and flat environment fields
 (workspace_timeout/cpu/memory/internet/main_file).
 
-Hier bleibt: `validate_workspace_generation()` — Validierung des
-LLM-Outputs (unvertrauenswürdige Eingabe).
+What remains: `validate_workspace_generation()` — validation of the
+LLM output (untrusted input).
 """
 
 import re
 from services.i18n import tr
 
-# z. B. "4g", "512m" — Einheit PFLICHT; passt zu _WS_MEM_RE (api/tutor.py)
+# z. B. "4g", "512m" — unit REQUIRED; matches _WS_MEM_RE (api/tutor.py)
 _MEM_RE = re.compile(r"^\d+(\.\d+)?[bkmg]$")
 
-# Keys der Engine/Image-Auswahl — im LLM-Output PFLICHT, sobald
-# Umgebung/Dateien generiert werden (require_image_selection). Prompt-Aufruf
-# (services/llm_service.py) und Validierung (api/tutor.py) teilen die Liste.
+# Keys of the engine/image selection — REQUIRED in the LLM output as soon as
+# environment/files are generated (require_image_selection). The prompt call
+# (services/llm_service.py) and validation (api/tutor.py) share the list.
 IMAGE_SELECTION_FIELDS = (
     "workspace_image", "workspace_engines", "proposed_image_spec")
 
@@ -26,26 +26,26 @@ IMAGE_SELECTION_FIELDS = (
 def validate_workspace_generation(
     data: dict, allowed: set[str] | None = None,
 ) -> dict:
-    """Validiert & bereinigt LLM-Output (unvertrauenswürdige Eingabe).
+    """Validates & sanitizes LLM output (untrusted input).
 
-    Wirft ValueError mit UI-tauglicher Meldung. Gibt ein bereinigtes
-    Dict NUR mit den tatsächlich übergebenen Schlüsseln zurück.
-    allowed: Menge der zulässigen Top-Level-Schlüssel (= „ZULÄSSIGE FELDER"
-    im Prompt). Übergebene Schlüssel außerhalb davon werden IGNORIERT
-    (nicht validiert, nicht in `out`); None = alles zulassen.
+    Raises ValueError with a UI-suitable message. Returns a sanitized
+    dict ONLY with the keys actually passed.
+    allowed: set of permitted top-level keys (= "ALLOWED FIELDS"
+    in the prompt). Passed keys outside of it are IGNORED
+    (not validated, not in `out`); None = allow everything.
     """
     import json as _json
 
-    # Defensive: LLMs verschachteln die angeforderten Schlüssel teils in ein
-    # gemeinsames Objekt („data“) oder liefern „env“ als JSON-STRING.
-    # Beides vor der Validierung auf Top-Level glätten.
+    # Defensive: LLMs sometimes nest the requested keys in a
+    # shared object ("data") or deliver "env" as a JSON STRING.
+    # Flatten both to top level before validation.
     inner = data.get("data")
     if isinstance(inner, dict):
         for k, v in inner.items():
             data.setdefault(k, v)
     if allowed is not None:
-        # LLM darf nur die gelisteten Felder bearbeiten — alles andere wird
-        # still ignoriert (auch nicht validiert, nicht zurückgegeben).
+        # The LLM may only edit the listed fields — everything else is
+        # silently ignored (also not validated, not returned).
         data = {k: v for k, v in data.items() if k in allowed}
     if isinstance(data.get("env"), str):
         try:
@@ -88,7 +88,7 @@ def validate_workspace_generation(
             if m is not None:
                 m = str(m).strip().lower().replace(" ", "")
                 if re.match(r"^\d+(\.\d+)?$", m):
-                    m += "g"  # GB-Zahl (LLM liefert 4 → "4g")
+                    m += "g"  # GB number (LLM delivers 4 → "4g")
                 if not _MEM_RE.match(m):
                     raise ValueError(tr("workspace_memory has an invalid format (number in GB, e.g. 4)"))
                 clean["workspace_memory"] = m
@@ -129,7 +129,7 @@ def validate_workspace_generation(
                 raise ValueError(
                     tr("\"{path}\": \"content\" and \"edits\" are mutually exclusive (exactly one per file)", path=path))
             if "edits" in f:
-                # Stellenseitige Bearbeitung einer BESTEHENDEN Datei
+                # In-place edit of an EXISTING file
                 edits = f.get("edits")
                 if not isinstance(edits, list) or not edits:
                     raise ValueError(
@@ -207,8 +207,8 @@ def validate_workspace_generation(
                 clean_folders[p] = a
             out["folders"] = clean_folders or None
 
-    # Compute-Engine + Image-Spec (Phase 6):
-    # Typ-Checks hier, Existenz-Checks in api/tutor.py (braucht DB-Session).
+    # Compute engine + image spec (phase 6):
+    # Type checks here, existence checks in api/tutor.py (needs a DB session).
     if "workspace_image" in data:
         v = data.get("workspace_image")
         out["workspace_image"] = str(v).strip() if v else None
@@ -236,7 +236,7 @@ def validate_workspace_generation(
                 raise ValueError(tr("proposed_image_spec needs a name (slug)"))
             if not dockerfile:
                 raise ValueError(tr("proposed_image_spec needs a dockerfile"))
-            # Validierung über das geteilte Agent-Modul (eine Quelle)
+            # validation via the shared agent module (single source)
             from compute_agent.image_spec import (ImageSpecError, name_ok,
                                                   validate as _validate_img)
             if not name_ok(name):

@@ -1,16 +1,16 @@
 {% extends "course/base.html" %}
 
 {% block course_content %}
-  {# Layout: member_view "full" (PROF/Admin) = zwei Spalten (Liste +
-     Hinzufügen-Panel), "tutor"/"student" = nur die reduzierte Liste. #}
+  {# Layout: member_view "full" (PROF/admin) = two columns (list +
+     add panel), "tutor"/"student" = only the reduced list. #}
   <div class="grid grid-cols-1 {% if member_view == 'full' %}lg:grid-cols-3{% endif %} gap-6">
 
     <!-- ═══════════════════════════════════════════════════════════ -->
-    <!-- Mitglieder-Liste (Spalten je nach Rolle)                     -->
+    <!-- Members list (columns depending on role)                   -->
     <!-- ═══════════════════════════════════════════════════════════ -->
     <div{% if member_view == 'full' %} class="lg:col-span-2"{% endif %}>
 
-      <!-- Filter-Suche -->
+      <!-- Filter search -->
       <div class="mb-4">
         <input
           type="text"
@@ -21,7 +21,7 @@
         />
       </div>
 
-      <!-- Mitglieder-Tabelle -->
+      <!-- Members table -->
       <div class="card overflow-hidden">
         <div class="overflow-x-auto">
         <table class="w-full text-sm {% if member_view == 'full' %}min-w-[760px]{% elif member_view == 'tutor' %}min-w-[520px]{% endif %}">
@@ -52,8 +52,8 @@
                   {% else %}
                   <span class="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center text-sm shrink-0">👤</span>
                   {% endif %}
-                  {# Klick auf den Name → öffentlicher Steckbrief (neu, da die
-                     Mitglieder-Seite nicht verloren gehen soll) #}
+                  {# Click on the name → public profile (new tab, so the
+                     members page is not lost) #}
                   {% if member.username != 'unknown' %}
                   <a href="/u/{{ member.username }}" target="_blank"
                      class="hover:underline transition"
@@ -85,14 +85,14 @@
                   title="{{ _('Group (e.g. tutorial group) – saved automatically while typing') }}"
                   oninput="onAnnotationInput(this)">
                 {% else %}
-                {# Read-only (Tutor): Wert per data-Attribut für die Sortierung #}
+                {# Read-only (tutor): value via data attribute for sorting #}
                 <span class="text-gray-600 group-cell" data-annotation="{{ member.annotation or '' }}">{{ member.annotation or '' }}</span>
                 {% endif %}
               </td>
               {% endif %}
               <td class="px-4 py-3 text-center">
-                {# Editierbar nur für PROF/Admin; alle anderen (inkl. eigene
-                   Zeile) sehen das read-only-Badge #}
+                {# Editable only for PROF/admin; all others (incl. own
+                   row) see the read-only badge #}
                 {% if member_view == 'full' and member.user_id != current_user.id %}
                 <select
                   class="role-select border rounded px-2 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500
@@ -148,7 +148,7 @@
       </div>
 
       {% if member_view == 'full' and departures %}
-      {# Ausgetretene Studis (course_departures): dürfen jederzeit wieder beitreten, Daten bleiben erhalten #}
+      {# Departed students (course_departures): may rejoin at any time, data is retained #}
       <details class="mt-4 text-sm">
         <summary class="cursor-pointer text-gray-500 hover:text-gray-700">{{ _("Left") }} ({{ departures|length }})</summary>
         <ul class="mt-2 space-y-1 text-gray-600">
@@ -163,14 +163,14 @@
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════ -->
-    <!-- Rechte Spalte (1/3): Hinzufügen-Panel (nur PROF/Admin)      -->
+    <!-- Right column (1/3): add panel (PROF/admin only)             -->
     <!-- ═══════════════════════════════════════════════════════════ -->
     {% if member_view == 'full' %}
     <div>
       <div class="card bg-white border border-gray-200 rounded-xl shadow-sm p-5">
         <h2 class="text-lg font-bold text-gray-800 mb-4">➕ {{ _("Add members") }}</h2>
 
-        <!-- Suche -->
+        <!-- Search -->
         <div class="mb-4">
           <input
             type="text"
@@ -181,20 +181,20 @@
           />
         </div>
 
-        <!-- Suchergebnisse -->
+        <!-- Search results -->
         <div id="search-results" class="max-h-60 overflow-y-auto space-y-1 mb-4">
           <div class="text-gray-400 text-sm text-center py-4" id="search-placeholder">
             {{ _("Type to find users...") }}
           </div>
         </div>
 
-        <!-- Ausgewählte User -->
+        <!-- Selected users -->
         <div id="selected-users" class="mb-4 hidden">
           <label class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Selected:") }}</label>
           <div id="selected-list" class="flex flex-wrap gap-2"></div>
         </div>
 
-        <!-- Rolle wählen -->
+        <!-- Choose role -->
         <div class="mb-4">
           <label class="text-xs font-semibold text-gray-500 block mb-1">{{ _("Role in course") }}</label>
           <select id="add-role" class="w-full border rounded-lg px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 border-green-200 bg-green-50 text-green-700" onchange="colorRoleSelect(this)">
@@ -204,7 +204,7 @@
           </select>
         </div>
 
-        <!-- Hinzufügen-Button -->
+        <!-- Add button -->
         <button
           id="add-button"
           onclick="addSelectedMembers({{ course.id }})"
@@ -214,11 +214,11 @@
           {{ _("Add") }}
         </button>
 
-        <!-- Hinweis -->
+        <!-- Note -->
         <p class="mt-3 text-xs text-gray-400">💡 {{ _("Only registered users can be added. New users must first be created in the admin console.") }}</p>
       </div>
 
-      <!-- Selbst-Beitritt (Kurs freigeben) -->
+      <!-- Self-enrollment (open course) -->
       <div class="card bg-white border border-gray-200 rounded-xl shadow-sm p-5 mt-6">
         <h2 class="text-lg font-bold text-gray-800 mb-1">🚪 {{ _("Self-enrollment") }}</h2>
         <p class="text-xs text-gray-400 mb-4">{{ _("Open courses appear on the start page under \"Discover\"; all logged-in users can join as students.") }}</p>
@@ -241,7 +241,7 @@
       </div>
 
       <!-- ═══════════════════════════════════════════════════════ -->
-      <!-- Einladungslinks                                         -->
+      <!-- Invite links                                            -->
       <!-- ═══════════════════════════════════════════════════════ -->
       <div class="card bg-white border border-gray-200 rounded-xl shadow-sm p-5 mt-6">
         <div class="flex items-center justify-between mb-4">
@@ -254,7 +254,7 @@
           </button>
         </div>
 
-        <!-- Erstellen-Formular (initial versteckt) -->
+        <!-- Create form (initially hidden) -->
         <div id="invite-form" class="hidden mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
           <h3 class="text-sm font-bold text-gray-700 mb-3">{{ _("New invite link") }}</h3>
 
@@ -306,7 +306,7 @@
           </div>
         </div>
 
-        <!-- Erstellt: neuer Link -->
+        <!-- Created: new link -->
         <div id="new-invite-result" class="hidden mb-4 p-3 bg-green-50 rounded-lg border border-green-200">
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs font-semibold text-green-700">✅ {{ _("Link created") }}</span>
@@ -328,14 +328,14 @@
           </div>
         </div>
 
-        <!-- Einladungslinks-Liste -->
+        <!-- Invite links list -->
         <div id="invite-list" class="space-y-2">
           <div class="text-gray-400 text-sm text-center py-4" id="invite-placeholder">
             {{ _("Loading...") }}
           </div>
         </div>
 
-        <!-- Hinweis -->
+        <!-- Note -->
         <div class="mt-4 text-xs text-gray-400">
           <p>🔗 {{ _("Via this link, users join the course directly with the selected role (existing members are upgraded if necessary, never downgraded). The link must be shared first.") }}</p>
         </div>
@@ -353,7 +353,7 @@
   let selectedIds = new Set();
   const currentUserId = {{ current_user.id }};
 
-  // ─── Member-Filter ────────────────────────────────────────────
+  // ─── Member filter ────────────────────────────────────────────
   function filterMembers() {
     const query = document.getElementById('member-search').value.toLowerCase();
     const rows = document.querySelectorAll('.member-row');
@@ -363,10 +363,10 @@
     });
   }
 
-  // ─── Sortierung (Klick auf Spaltenüberschrift) ────────────────
-  // Analog zur Punktetabelle (overview.html): Default aufsteigend,
-  // erneuter Klick = auf-/absteigend umschalten. Die Rolle sortiert
-  // nach Hierarchie (PROF → TUTOR → STUDENT), nicht alphabetisch.
+  // ─── Sorting (click on column header) ────────────────
+  // Analogous to the points table (overview.html): default ascending,
+  // another click = toggle ascending/descending. The role sorts
+  // by hierarchy (PROF → TUTOR → STUDENT), not alphabetically.
   const ROLE_ORDER = { PROF: 0, TUTOR: 1, STUDENT: 2 };
   let memberSortState = null;
 
@@ -383,7 +383,7 @@
     return '';
   }
 
-  // Nur vorhandene Zeilen neu anordnen (keine Neu-Render, Filter bleibt).
+  // Only rearrange existing rows (no re-render, filter stays).
   function applyMemberSort() {
     if (!memberSortState) return;
     const tbody = document.getElementById('member-table-body');
@@ -421,8 +421,8 @@
     if (th) toggleMemberSort(th.dataset.sort);
   });
 
-  // ─── Rolle ändern ─────────────────────────────────────────────
-  // Rollen-Dropdowns: Farbcodierung wie die Rollen-Badges (Prof rot, Tutor blau, Student grün)
+  // ─── Change role ─────────────────────────────────────────────
+  // Role dropdowns: color coding like the role badges (prof red, tutor blue, student green)
   const ROLE_COLORS = {
     PROF: ['border-red-200', 'bg-red-50', 'text-red-700'],
     TUTOR: ['border-blue-200', 'bg-blue-50', 'text-blue-700'],
@@ -451,11 +451,11 @@
         return;
       }
 
-      // Dropdown bleibt am Platz — Farbcodierung aktualisieren
+      // Dropdown stays in place — update the color coding
       selectEl.value = newRole;
       colorRoleSelect(selectEl);
 
-      // data-search Attribut aktualisieren (Annotation ist ebenfalls suchbar)
+      // update the data-search attribute (annotation is also searchable)
       const row = selectEl.closest('tr');
       if (row) {
         const name = row.querySelector('td:first-child')?.textContent || '';
@@ -472,7 +472,7 @@
     }
   }
 
-  // ─── Mitglied entfernen ───────────────────────────────────────
+  // ─── Remove member ───────────────────────────────────────────
   async function removeMember(courseId, userId, username, btnEl) {
     if (!confirm(_('Do you really want to remove "{name}" from the course?', { name: username }))) return;
 
@@ -488,7 +488,7 @@
         return;
       }
 
-      // Zeile ausblenden mit Fade-Out
+      // Hide the row with fade-out
       const row = btnEl.closest('tr');
       row.style.opacity = '0';
       row.style.transition = 'opacity 0.3s';
@@ -521,7 +521,7 @@
         showToast(data.detail || _('Group could not be saved.'), 'error');
         return;
       }
-      // data-search des Rows aktualisieren (Annotation ist suchbar)
+      // update the data-search of the row (annotation is searchable)
       const row = el.closest('tr');
       if (row) {
         const name = row.querySelector('td:first-child')?.textContent || '';
@@ -530,7 +530,7 @@
         const role = roleEl ? roleEl.value : (row.querySelector('td:nth-child(4)')?.textContent || '').trim();
         row.dataset.search = [name, username, role, value].join(' ');
       }
-      // kurzes visuelles Feedback
+      // brief visual feedback
       el.classList.add('bg-green-100');
       setTimeout(() => el.classList.remove('bg-green-100'), 800);
     } catch (err) {
@@ -538,10 +538,10 @@
     }
   }
 
-  {# Hinzufügen/Einladungslinks: nur PROF/Admin (Panel + APIs sind nur
-     für sie verfügbar — loadInvites() würde sonst bei Start 403 werfen) #}
+  {# Add/invite links: PROF/admin only (panel + APIs are only
+     available to them — loadInvites() would otherwise throw 403 on start) #}
   {% if member_view == 'full' %}
-  // ─── User suchen ──────────────────────────────────────────────
+  // ─── Search users ──────────────────────────────────────────────
   let searchTimeout = null;
   async function searchUsers() {
     const query = document.getElementById('add-search').value.trim();
@@ -597,7 +597,7 @@
     return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
-  // ─── Auswahl verwalten ────────────────────────────────────────
+  // ─── Manage selection ────────────────────────────────────────
   function toggleSelect(userId) {
     if (selectedIds.has(userId)) {
       selectedIds.delete(userId);
@@ -636,7 +636,7 @@
     document.getElementById('add-button').disabled = selectedIds.size === 0;
   }
 
-  // ─── Ausgewählte hinzufügen ──────────────────────────────────
+  // ─── Add selected ──────────────────────────────────────────
   async function addSelectedMembers(courseId) {
     const role = document.getElementById('add-role').value;
     const userIds = Array.from(selectedIds);
@@ -657,14 +657,14 @@
 
       showToast(data.message || _('Members added.'), 'success');
 
-      // Seite neu laden, um die neuen Mitglieder anzuzeigen
+      // Reload the page to show the new members
       location.reload();
     } catch (err) {
       showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
-  // ─── Einladungslinks ────────────────────────────────────────
+  // ─── Invite links ────────────────────────────────────────
   async function saveEnrollment(courseId) {
     const res = await fetch('/api/courses/' + courseId + '/enrollment', {
       method: 'PUT',
@@ -684,7 +684,7 @@
 
   let invites = [];
 
-  // Formular anzeigen/verstecken
+  // Show/hide the form
   function showInviteForm() {
     document.getElementById('invite-form').classList.remove('hidden');
     document.getElementById('new-invite-result').classList.add('hidden');
@@ -694,7 +694,7 @@
     document.getElementById('invite-form').classList.add('hidden');
   }
 
-  // Link erstellen
+  // Create link
   async function createInvite(courseId) {
     const expiresDays = parseInt(document.getElementById('invite-expires-days').value) || 7;
     const maxUsesEl = document.getElementById('invite-max-uses');
@@ -715,7 +715,7 @@
         return;
       }
 
-      // Erfolgs-Panel anzeigen
+      // Show success panel
       const baseUrl = window.location.origin;
       const url = baseUrl + '/join/' + data.invite.token;
       document.getElementById('new-invite-url').value = url;
@@ -724,27 +724,27 @@
 
       showToast(data.message || _('Invite link created.'), 'success');
 
-      // Liste aktualisieren
+      // Update the list
       loadInvites(courseId);
     } catch (err) {
       showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
-  // URL in Zwischenablage kopieren
+  // Copy URL to the clipboard
   function copyInviteUrl() {
     const input = document.getElementById('new-invite-url');
     input.select();
     navigator.clipboard.writeText(input.value).then(() => {
       showToast(_('Link copied to clipboard!'), 'success');
     }).catch(() => {
-      // Fallback für ältere Browser
+      // Fallback for older browsers
       document.execCommand('copy');
       showToast(_('Link copied!'), 'success');
     });
   }
 
-  // Link kopieren (aus der Liste)
+  // Copy link (from the list)
   function copyInviteLink(token) {
     const baseUrl = window.location.origin;
     const url = baseUrl + '/join/' + token;
@@ -756,7 +756,7 @@
     });
   }
 
-  // Link löschen
+  // Delete link
   async function deleteInvite(courseId, inviteId, element) {
     if (!confirm(_('Do you really want to delete this invite link?'))) return;
 
@@ -772,7 +772,7 @@
         return;
       }
 
-      // Element ausblenden mit Animation
+      // Hide the element with animation
       element.style.opacity = '0';
       element.style.transition = 'opacity 0.3s, transform 0.3s';
       element.style.transform = 'translateX(20px)';
@@ -784,7 +784,7 @@
     }
   }
 
-  // Einladungslinks laden
+  // Load invite links
   async function loadInvites(courseId) {
     try {
       const res = await fetch('/api/courses/' + courseId + '/invites', {
@@ -804,7 +804,7 @@
     }
   }
 
-  // Liste rendern
+  // Render the list
   function renderInviteList(invites) {
     const container = document.getElementById('invite-list');
     const placeholder = document.getElementById('invite-placeholder');
@@ -860,7 +860,7 @@
     }).join('');
   }
 
-  // Einladungslinks beim Seitenstart laden
+  // Load invite links on page start
   loadInvites(courseId);
   {% endif %}
 </script>

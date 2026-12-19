@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
 """
-One-Shot-Migration: ``task_workspace_folders.access`` nullable machen
-(NULL = explizit „edit“) + Dedup doppelter (task_id, path)-Zeilen.
+One-shot migration: make ``task_workspace_folders.access`` nullable
+(NULL = explicitly "edit") + dedup duplicate (task_id, path) rows.
 
-Hintergrund: Seit dem Ordner-Persistenz-Feature (folderApi) bedeutet eine
-Zeile „expliziter Ordner“ — auch mit ``access=NULL`` (edit). Die Spalte war
-historisch NOT NULL (Zeilen gab es nur für readonly/hidden) → INSERT/UPDATE
-mit NULL würde sonst crashen (z. B. ``create_task_folder``,
+Background: since the folder persistence feature (folderApi) a row means
+"explicit folder" — also with ``access=NULL`` (edit). The column was
+historically NOT NULL (rows only existed for readonly/hidden) → INSERT/UPDATE
+with NULL would otherwise crash (e.g. ``create_task_folder``,
 ``set_folder_access(None)``).
 
-Teil 1 — Dedup (defensiv, idempotent): Doppelte Zeilen pro (task_id, path)
-auf die höchste id reduzieren. Der Unique-Constraint
-``uq_ws_folder_task_path`` verhindert neue Duplikate; ältere Relikte
-(Race vor Anlage des Constraints) wären damit bereinigt.
+Part 1 — dedup (defensive, idempotent): reduce duplicate rows per (task_id, path)
+to the highest id. The unique constraint
+``uq_ws_folder_task_path`` prevents new duplicates; older leftovers
+(race before the constraint existed) are cleaned up this way.
 
-Teil 2 — nullable access (idempotent, nur wenn nötig):
-- SQLite: Tabellen-Rebuild (CREATE neu / COPY / DROP / RENAME) mit
-  ``access VARCHAR(16)`` (nullable) + Indexe/Constraint nachlegen
-  (DDL ist in SQLite transaktional — alles-or-nichts).
+Part 2 — nullable access (idempotent, only if needed):
+- SQLite: table rebuild (CREATE new / COPY / DROP / RENAME) with
+  ``access VARCHAR(16)`` (nullable) + re-create indexes/constraint
+  (DDL is transactional in SQLite — all or nothing).
 - PostgreSQL: ``ALTER COLUMN access DROP NOT NULL``.
 
-Aufruf (im AICampus-Container, damit Code + DB zusammenpassen):
+Usage (in the AICampus container so code + DB match):
     sudo docker compose -f deploy/compose.local.yml -f deploy/compose.dev.yml \\
         exec aicampus timeout 120 python -m scripts.migrate_folder_nullable_access --dry-run
     sudo docker compose -f deploy/compose.local.yml -f deploy/compose.dev.yml \\
@@ -43,7 +43,7 @@ from sqlmodel import Session, select  # noqa: E402
 
 
 def _access_is_not_null(conn) -> bool:
-    """True, wenn die access-Spalte aktuell NOT NULL ist."""
+    """True if the access column is currently NOT NULL."""
     if engine.dialect.name == "postgresql":
         row = conn.exec_driver_sql("""
             SELECT a.attnotnull FROM pg_attribute a
@@ -61,15 +61,15 @@ def _access_is_not_null(conn) -> bool:
 
 
 def _dedup(session, dry_run: bool) -> int:
-    """Teil 1: doppelte (task_id, path)-Zeilen bereinigen (höchste id bleibt)."""
+    """Part 1: clean up duplicate (task_id, path) rows (highest id stays)."""
     by_key: dict = {}
     for r in session.exec(select(TaskWorkspaceFolder)).all():
         by_key.setdefault((r.task_id, r.path), []).append(r)
     victims = [r for rows in by_key.values() if len(rows) > 1
                for r in sorted(rows, key=lambda x: x.id)[:-1]]
     for r in victims:
-        print(f"Task {r.task_id} {r.path!r}: Duplikat id={r.id} "
-              f"(access={r.access!r}) → löschen")
+        print(f"Task {r.task_id} {r.path!r}: duplicate id={r.id} "
+              f"(access={r.access!r}) → delete")
     if victims and not dry_run:
         for r in victims:
             session.delete(r)
@@ -78,11 +78,11 @@ def _dedup(session, dry_run: bool) -> int:
 
 
 def _make_nullable(conn, dry_run: bool) -> bool:
-    """Teil 2: access-Spalte nullable machen. True, wenn etwas geändert
-    (bzw. im dry-run geändert WÜRDE) wurde."""
+    """Part 2: make the access column nullable. True if something was changed
+    (or WOULD be changed in dry-run)."""
     if not _access_is_not_null(conn):
         return False
-    print("access-Spalte ist NOT NULL → nullable machen")
+    print("access column is NOT NULL → making it nullable")
     if dry_run:
         print("  [dry-run] nichts geschrieben")
         return True
@@ -91,7 +91,7 @@ def _make_nullable(conn, dry_run: bool) -> bool:
             "ALTER TABLE task_workspace_folders "
             "ALTER COLUMN access DROP NOT NULL")
     else:
-        # SQLite: Tabellen-Rebuild (keine direkte Nullability-Änderung).
+        # SQLite: table rebuild (no direct nullability change).
         conn.exec_driver_sql("""
             CREATE TABLE task_workspace_folders_new (
                 id INTEGER NOT NULL PRIMARY KEY,
@@ -109,7 +109,7 @@ def _make_nullable(conn, dry_run: bool) -> bool:
         conn.exec_driver_sql(
             "ALTER TABLE task_workspace_folders_new "
             "RENAME TO task_workspace_folders")
-        # DROP TABLE hat Index/Constraint mitgelöscht → neu anlegen:
+        # DROP TABLE also dropped the index/constraint → re-create:
         conn.exec_driver_sql(
             "CREATE INDEX ix_task_workspace_folders_task_id "
             "ON task_workspace_folders (task_id)")
@@ -134,10 +134,10 @@ def main() -> int:
         rebuilt = _make_nullable(conn, args.dry_run)
 
     if args.dry_run:
-        print("\n[dry-run] keine Änderungen vorgenommen.")
+        print("\n[dry-run] no changes made.")
     else:
-        print(f"\nFertig: {removed} Duplikat-Zeile(n) entfernt, "
-              f"nullable-Rebuild: {'ja' if rebuilt else 'nicht nötig'}.")
+        print(f"\nDone: {removed} duplicate row(s) removed, "
+              f"nullable rebuild: {'yes' if rebuilt else 'not needed'}.")
     return 0
 
 

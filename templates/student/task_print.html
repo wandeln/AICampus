@@ -1,11 +1,11 @@
 {% extends "course/script_print.html" %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Aufgaben-PDF (Studierende): nutzt die Print-Seite des Skript-Exports
-   (Toolbar, A4-Layout, Laufkopf, Applet-Einfrieren) und ersetzt nur den
-   Render-Block. Kontext von main.task_print_page: wie script_print.html
-   + print_data (Aufgabenstellung, eigene letzte Einreichung, Feedback,
-   Musterlösung nur wenn freigegeben).
+   Task PDF (students): uses the print page of the script export
+   (toolbar, A4 layout, running header, applet freezing) and only replaces the
+   render block. Context from main.task_print_page: like script_print.html
+   + print_data (task description, own last submission, feedback,
+   sample solution only if released).
    ───────────────────────────────────────────────────────────────────── #}
 
 {% block extra_head %}
@@ -31,8 +31,8 @@
         if (text != null) n.textContent = text;
         return n;
       };
-      // Container ZUERST einhängen, dann rendern (KaTeX/Xrefs brauchen ein
-      // angehängtes Element — wie auf der Aufgabenseite).
+      // Attach the container FIRST, then render (KaTeX/xrefs need an
+      // attached element — as on the task page).
       const mdBlock = async (md, parent, opts, cls) => {
         const d = el('div', cls);
         parent.appendChild(d);
@@ -42,7 +42,7 @@
 
       document.getElementById('spr-title').innerHTML = renderCaptionMath(SECTION_TITLE);
 
-      // Meta-Zeile: Typ · Punkte · Versuche · Deadline
+      // Meta line: type · points · attempts · deadline
       const TYPES = { text: _c('Text'), mc: _c('Multiple choice'), upload: _c('Upload'), workspace: _c('Workspace'), extern: _c('External') };
       const meta = [TYPES[TP.type] || TP.type];
       meta.push(TP.points != null ? _c('{n} / {m} points', { n: TP.points, m: TP.max_points }) : _c('{n} points', { n: TP.max_points }));
@@ -50,11 +50,11 @@
       if (TP.deadline) meta.push(_c('Deadline') + ': ' + new Date(TP.deadline).toLocaleString(courseLang));
       sprContent.appendChild(el('div', 'tp-meta', meta.join(' · ')));
 
-      // Aufgabenstellung
+      // Task description
       sprContent.appendChild(el('h2', 'tp-h', _c('Task description')));
       await mdBlock(TP.description, sprContent, { bibliography: true });
 
-      // Eigene letzte Einreichung
+      // Own last submission
       const sub = TP.submission;
       if (sub) {
         const when = sub.submitted_at ? ' · ' + new Date(sub.submitted_at).toLocaleString(courseLang) : '';
@@ -72,7 +72,7 @@
               const txt = await mdBlock(o.text, row);
               if (o.selected) txt.style.fontWeight = '600';
               row.appendChild(el('span', null, o.status === 'tp' ? '✓' : o.status === 'fp' ? '✗' : o.status === 'fn' ? _c('(correct)') : ''));
-              // Feedback-Logik wie in renderMcResultCard (Aufgabenseite)
+              // feedback logic as in renderMcResultCard (task page)
               const fbText = o.feedback || (o.status === 'tn' ? '' : (o.correct ? _c('Correct') : _c('Wrong')));
               if (fbText && (q.multi_select ? true : o.selected)) await mdBlock(fbText, box, {}, 'tp-opt-fb');
             }
@@ -86,7 +86,7 @@
         }
       }
 
-      // Feedback (Kommentare; leere z. B. bei MC werden übersprungen)
+      // Feedback (comments; empty ones, e.g. for MC, are skipped)
       const fbs = TP.feedback.filter((f) => f.comment && f.comment.trim());
       if (fbs.length) {
         sprContent.appendChild(el('h2', 'tp-h', _c('Feedback')));
@@ -96,7 +96,7 @@
         }
       }
 
-      // Musterlösung (nur wenn freigegeben)
+      // Sample solution (only if released)
       if (TP.model_solution) {
         sprContent.appendChild(el('h2', 'tp-h', '🔑 ' + _c('Sample solution')));
         await mdBlock(TP.model_solution, sprContent, { bibliography: true });

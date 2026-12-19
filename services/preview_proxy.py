@@ -1,36 +1,36 @@
 """
-Backend-Preview-Proxy (ASGI-Routes auf dem Haupt-Port).
+Backend preview proxy (ASGI routes on the main port).
 
-Browser (iframe/WS) ⇄ hier (ASGI, Haupt-Port) ⇄ Agent-Preview-Server
-(TCP :8701, HMAC-Op-Token) ⇄ docker-exec-Relay ⇄ Ziel-Server im
-Student-Container.
+Browser (iframe/WS) ⇄ here (ASGI, main port) ⇄ agent preview server
+(TCP :8701, HMAC op token) ⇄ docker-exec relay ⇄ target server in the
+student container.
 
-Warum ASGI-Routes auf dem Haupt-Port statt raw-TCP-Server auf einem
-zweiten Port (früher :8100): Hinter einem HTTPS-Reverse-Proxy ist ein
-zweiter published Port nur als plain HTTP erreichbar → Mixed Content →
-Browser blockiert iframe/WS. Same-Origin (Haupt-Port) funktioniert
-immer und spart einen zu publizierenden Port.
+Why ASGI routes on the main port instead of a raw TCP server on a
+second port (formerly :8100): behind an HTTPS reverse proxy a
+second published port is only reachable as plain HTTP → mixed content →
+the browser blocks iframe/WS. Same-origin (main port) always
+works and saves a port to publish.
 
-Browser-Seite:
-- HTTP-Requests (Seiten, Assets, SSE, Uploads): Streaming-Route.
-- WebSocket: Uvicorn erledigt das Browser-Handshake + Frame-Decoding
-  selbst (ASGI-WebSocket-Scope); wir brücken zur Agent-Leiste, die
-  nach dem 101 rohe, UNMASKED Frames liefert (Ziel → Agent → uns).
-  RFC-6455-Frame-Coding daher nur für die Agent-Leiste:
-  inbound dekodieren (unmasked), outbound encodieren (masked —
-  hier sind wir der Client).
+Browser side:
+- HTTP requests (pages, assets, SSE, uploads): streaming route.
+- WebSocket: Uvicorn does the browser handshake + frame decoding
+  itself (ASGI WebSocket scope); we bridge to the agent link, which
+  delivers raw, UNMASKED frames after the 101 (target → agent → us).
+  RFC 6455 frame coding is therefore only needed for the agent link:
+  decode inbound (unmasked), encode outbound (masked —
+  we are the client here).
 
-Auth: access_token-Cookie (JWT, stateless) + Task/Course-Check wie
-Student-API. Key = ws-{course}-{task}-{user} aus der SESSION (User-ID
-kommt aus dem Token, nicht aus dem Pfad → kein Cross-Student-Zugriff).
+Auth: access_token cookie (JWT, stateless) + task/course check like the
+student API. Key = ws-{course}-{task}-{user} from the SESSION (the user ID
+comes from the token, not from the path → no cross-student access).
 
-Antwort-Sanitizing: X-Frame-Options + Content-Security-Policy werden
-entfernt (sonst blockieren Jupyter & Co. das iframe; lokale
-Single-User-Installation).
+Response sanitizing: X-Frame-Options + Content-Security-Policy are
+removed (otherwise Jupyter & co. block the iframe; local
+single-user installation).
 
-Bekannte Einschränkung: Absolute Asset-Pfade in der previewten App
-(z. B. `/static/…`) lösen sich gegen den AICampus-Origin auf → nur
-relative Pfade laden zuverlässig (wie beim früheren Zweit-Port-Design).
+Known limitation: absolute asset paths in the previewed app
+(e.g. `/static/…`) resolve against the AICampus origin → only
+relative paths load reliably (as in the earlier second-port design).
 """
 
 import asyncio
@@ -60,21 +60,21 @@ from services.i18n import tr
 
 logger = logging.getLogger("aicampus.preview")
 
-_HEAD_TIMEOUT = 90.0   # Agent-Head (Relay-Spawn + Ziel-Connect inkl.)
-_BODY_IDLE_TIMEOUT = 120.0  # Agent liefert Body nicht weiter → abbrechen
-_BODY_CAP = 100 * 1024 * 1024   # Request-Body-Cap (Uploads)
-_WS_MSG_CAP = 32 * 1024 * 1024  # WS-Message-Cap pro Richtung
+_HEAD_TIMEOUT = 90.0   # agent head (incl. relay spawn + target connect)
+_BODY_IDLE_TIMEOUT = 120.0  # agent stops delivering the body → abort
+_BODY_CAP = 100 * 1024 * 1024   # request body cap (uploads)
+_WS_MSG_CAP = 32 * 1024 * 1024  # WS message cap per direction
 
 router = APIRouter()
 
 
 def _json(status: int, detail: str) -> JSONResponse:
-    """JSON-Fehlerantwort (Status + Detail; JSONResponse-Args in richtiger Reihenfolge)."""
+    """JSON error response (status + detail; JSONResponse args in the right order)."""
     return JSONResponse({"detail": detail}, status_code=status)
 
 
 class _AuthError(Exception):
-    """4xx-Antwort (Status + Nachricht) — kein Tunnel-Setup nötig."""
+    """4xx response (status + message) — no tunnel setup needed."""
 
     def __init__(self, status: int, message: str = "") -> None:
         super().__init__(message)
@@ -83,19 +83,19 @@ class _AuthError(Exception):
 
 
 class _WsEof(Exception):
-    """EOF auf der Agent-Leiste (während Frame-Lesens)."""
+    """EOF on the agent link (while reading a frame)."""
 
 
-# ── Header-Hilfen ─────────────────────────────────────────────────
+# ── Header helpers ─────────────────────────────────────────────────
 
 def _sanitize_cookie(raw: str) -> str | None:
-    """Cookie-Header ohne das AICampus-access_token weitergeben.
+    """Pass on the cookie header without the AICampus access_token.
 
-    Cookies sind pro HOST (nicht pro Port) → die Ziel-App (Jupyter & Co.)
-    setzt auf demselben Origin eigene Cookies, die der Browser in
-    derselben Cookie-Header wie access_token schickt. Ohne Weiterreichen
-    verliert die Ziel-App ihre Sessions (Login-Loop); das access_token
-    selbst darf den Container nicht erreichen.
+    Cookies are per HOST (not per port) → the target app (Jupyter & co.)
+    sets its own cookies on the same origin, which the browser sends in
+    the same cookie header as access_token. Without passing them on,
+    the target app loses its sessions (login loop); the access_token
+    itself must not reach the container.
     """
     parts = [p.strip() for p in raw.split(";") if p.strip()]
     keep = [p for p in parts if p.split("=", 1)[0].strip() != "access_token"]
@@ -111,13 +111,13 @@ def _cookie_value(raw: str, name: str) -> str:
 
 
 def _up_headers(headers, *, upgrade: bool) -> list[tuple[str, str]]:
-    """Browser-Header für die Agent-Leiste (Namen klein).
+    """Browser headers for the agent link (names lowercase).
 
-    Weg: host/cookie (→ _sanitize_cookie, separat wieder an),
-    Connection/Keep-Alive/TE (von build_request_head neu gesetzt),
-    Proxy-Header, sec-websocket-extensions (s. u.). Bei `upgrade=True`:
-    sec-websocket-* mitnehmen + `Connection: Upgrade`/`Upgrade: websocket`
-    setzen (build_request_head erkennt das Upgrade am Connection-Header).
+    Dropped: host/cookie (→ _sanitize_cookie, added back separately),
+    Connection/Keep-Alive/TE (reset by build_request_head),
+    proxy headers, sec-websocket-extensions (see below). With `upgrade=True`:
+    keep sec-websocket-* + set `Connection: Upgrade`/`Upgrade: websocket`
+    (build_request_head recognizes the upgrade from the Connection header).
     """
     out: list[tuple[str, str]] = []
     ws: dict[str, str] = {}
@@ -132,14 +132,14 @@ def _up_headers(headers, *, upgrade: bool) -> list[tuple[str, str]]:
             ws[n] = value
             continue
         if n == "sec-websocket-extensions":
-            # NIE an den Ziel-Server weitergeben: permessage-deflate wird
-            # hier nicht durchproxiert (Browser-Seite intern bei Uvicorn,
-            # Agent-Leiste hier roh). Würde ein deflate-fähiges Ziel (z. B.
-            # marimo/websockets) es verhandeln, komprimierte es seine
-            # Frames — die gingen hier als Plaintext durch → binärer Müll
-            # im Browser (JSON.parse-Fehler). Ziele ohne Deflate
-            # (Jupyter/Tornado) ignorieren es, deshalb trat es nur bei
-            # Marimo auf.
+            # NEVER pass on to the target server: permessage-deflate is
+            # not proxied through here (browser side internal to Uvicorn,
+            # agent link raw here). If a deflate-capable target (e.g.
+            # marimo/websockets) negotiated it, it would compress its
+            # frames — they would pass through here as plaintext → binary garbage
+            # in the browser (JSON.parse error). Targets without deflate
+            # (Jupyter/Tornado) ignore it, which is why it only occurred with
+            # Marimo.
             continue
         out.append((n, value))
     if upgrade:
@@ -156,14 +156,14 @@ def _up_headers(headers, *, upgrade: bool) -> list[tuple[str, str]]:
 def _build_up_head(method: str, target: str,
                    headers: list[tuple[str, str]], token: str,
                    port: int, host: str | None = None) -> bytes:
-    """Head für die Agent-Leiste.
+    """Head for the agent link.
 
-    `host`: Original-Host (z. B. die Preview-Subdomain) — MUSS
-    weitergereicht werden: Ziel-Apps (v. a. JupyterServer) vergleichen
-    Origin/Referer mit dem Host-Header (XSRF/XSSI-Schutz); würde
-    127.0.0.1:<port> ankommen, blöckt das alle Browser-Requests mit
-    Origin/Referer (Datei-Öffnen, Datei-Anlegen, WebSockets).
-    Fallback nur, wenn der Request ohne Host ankommt.
+    `host`: original host (e.g. the preview subdomain) — MUST be
+    passed on: target apps (esp. JupyterServer) compare
+    Origin/Referer with the Host header (XSRF/XSSI protection); if
+    127.0.0.1:<port> arrived, it would block all browser requests with
+    Origin/Referer (opening files, creating files, WebSockets).
+    Fallback only if the request arrives without a Host.
     """
     hdrs = [(n.encode("latin-1"), v.encode("latin-1")) for n, v in headers]
     host_hdr = host or f"127.0.0.1:{port}"
@@ -174,10 +174,10 @@ def _build_up_head(method: str, target: str,
 
 
 def _parse_preview_path(rest: str, query: str) -> tuple[int | None, str]:
-    """rest = '<port>' oder '<port>/<subpath…>' → (port, Upstream-Pfad).
+    """rest = '<port>' or '<port>/<subpath…>' → (port, upstream path).
 
-    Der Upstream-Pfad wird neu percent-encoded (ASGI liefert dekodiert);
-    die Query bleibt raw. Ungültiger Port → (None, "").
+    The upstream path is percent-encoded anew (ASGI delivers it decoded);
+    the query stays raw. Invalid port → (None, "").
     """
     port_str, _, sub = rest.partition("/")
     if not port_str.isdigit() or not (0 < int(port_str) <= 65535):
@@ -188,29 +188,29 @@ def _parse_preview_path(rest: str, query: str) -> tuple[int | None, str]:
     return int(port_str), up
 
 
-# ── Subdomain-Preview ─────────────────────────────────────────────
-# Jede Workspace-Web-App bekommt eine eigene Subdomain:
+# ── Subdomain preview ─────────────────────────────────────────────
+# Every workspace web app gets its own subdomain:
 #   https://<task>-<port>-<user>-<h6>.<PREVIEW_BASE_DOMAIN>/<app-path>
-# Die Apps laufen auf / (kein Base-Pfad). Die Subdomain ist nur
-# Routungs-Hinweis — Auth bleibt der access_token-Cookie (User muss
-# zum Label-User passen) + der übliche Task/Course-Check. Der Cookie
-# fehlt auf der fremden Domain initially → Handoff-Ticket (One-Shot,
-# s. preview_handoff) setzt ihn beim ersten Besuch.
+# The apps run on / (no base path). The subdomain is only a
+# routing hint — auth remains the access_token cookie (user must
+# match the label user) + the usual task/course check. The cookie
+# is initially missing on the foreign domain → handoff ticket (one-shot,
+# see preview_handoff) sets it on the first visit.
 
-# Review-Labels: …-r<submission>-<h6> — das Review-Ziel ist Teil der
-# Subdomain selbst, damit ALLE Requests darauf (auch App-interne
-# XHR/WebSocket ohne Query) auf den Review-Workspace routen.
+# Review labels: …-r<submission>-<h6> — the review target is part of the
+# subdomain itself so that ALL requests to it (including app-internal
+# XHR/WebSocket without a query) route to the review workspace.
 _LABEL_RE = re.compile(
     r"^(\d{1,9})-(\d{1,5})-(\d{1,9})(?:-r(\d{1,9}))?-([0-9a-f]{6})$")
-_TICKET_TTL = 60  # Sekunden (Handoff-Ticket)
-_used_tickets: dict[str, float] = {}  # jti → Ablauf (One-Shot)
+_TICKET_TTL = 60  # seconds (handoff ticket)
+_used_tickets: dict[str, float] = {}  # jti → expiry (one-shot)
 
 
 def _label_h6(task_id: int, port: int, user_id: int,
               review: int | None = None) -> str:
-    """24-Bit-Tag aus dem SECRET (Label praktisch unerraten; Auth
-    bleibt der Cookie — das Tag verhindert nur, dass beliebige
-    Subdomains auf Workspaces routen)."""
+    """24-bit tag from the SECRET (label practically unguessable; auth
+    remains the cookie — the tag only prevents arbitrary
+    subdomains from routing to workspaces)."""
     rv = f":r{review}" if review is not None else ""
     return hashlib.sha256(
         f"{SECRET_KEY}|preview-subdomain|{task_id}:{port}:{user_id}{rv}"
@@ -219,15 +219,15 @@ def _label_h6(task_id: int, port: int, user_id: int,
 
 def preview_label(task_id: int, port: int, user_id: int,
                   review: int | None = None) -> str:
-    """Stabiles Subdomain-Label für (Task, Port, User[, Review])."""
+    """Stable subdomain label for (task, port, user[, review])."""
     return (f"{task_id}-{port}-{user_id}"
             + (f"-r{review}" if review is not None else "")
             + f"-{_label_h6(task_id, port, user_id, review)}")
 
 
 def _parse_label_host(host: str):
-    """Host (ohne Port) → (task, port, user, h6, review) bei
-    Preview-Subdomain, sonst None (review=None = Live-Workspace)."""
+    """Host (without port) → (task, port, user, h6, review) for a
+    preview subdomain, otherwise None (review=None = live workspace)."""
     if not PREVIEW_BASE_DOMAIN:
         return None
     suffix = "." + PREVIEW_BASE_DOMAIN
@@ -248,9 +248,9 @@ def _query_param(query_b: bytes, name: str) -> str:
 
 
 def _ticket_create(task_id: int, port: int, user_id: int, next_path: str) -> str:
-    """One-Shot-Handoff-Ticket (JWT, 60 s): erlaubt das Setzen des
-    access_token-Cookies auf der Subdomain für genau diesen User/
-    Task/Port."""
+    """One-shot handoff ticket (JWT, 60 s): allows setting the
+    access_token cookie on the subdomain for exactly this user/
+    task/port."""
     from services import auth_service
     return auth_service.create_access_token(
         {"sub": user_id, "pv": 1, "task": task_id, "port": port,
@@ -259,8 +259,8 @@ def _ticket_create(task_id: int, port: int, user_id: int, next_path: str) -> str
 
 
 def _ticket_check(ticket: str, task_id: int, port: int, user_id: int):
-    """Ticket validieren (Signatur, Expiry, Bindung, One-Shot).
-    Liefert das gebundene Ziel-Pfad oder None."""
+    """Validate a ticket (signature, expiry, binding, one-shot).
+    Returns the bound target path or None."""
     from services import auth_service
     now = time.time()
     if len(_used_tickets) > 4096:
@@ -298,16 +298,16 @@ def _error_page(status: int, title: str, hint: str = "") -> Response:
 
 
 class PreviewSubdomainMiddleware:
-    """Routet Preview-Subdomains direkt auf den Preview-Proxy.
+    """Routes preview subdomains directly to the preview proxy.
 
-    Nur aktiv, wenn PREVIEW_BASE_DOMAIN gesetzt ist und der Host ein
-    Label '<task>-<port>-<user>-<h6>' der Basis-Domain ist; alle
-    anderen Requests gehen unverändert weiter (Inner-App).
+    Only active if PREVIEW_BASE_DOMAIN is set and the host is a
+    label '<task>-<port>-<user>-<h6>' of the base domain; all
+    other requests pass through unchanged (inner app).
 
-    Bewusst rohes ASGI (nicht BaseHTTPMiddleware): WebSocket-Scopes
-    müssen ebenfalls behandelt werden. HTTP+WS delegieren auf die
-    gewöhnlichen Routen-Funktionen (preview_http/preview_ws) — dieselbe
-    Auth/Task-Logik wie im Pfad-Modus.
+    Deliberately raw ASGI (not BaseHTTPMiddleware): WebSocket scopes
+    must be handled as well. HTTP+WS delegate to the
+    usual route functions (preview_http/preview_ws) — same
+    auth/task logic as in path mode.
     """
 
     def __init__(self, app) -> None:
@@ -329,12 +329,12 @@ class PreviewSubdomainMiddleware:
             await self.app(scope, receive, send)
             return
         task_id, port, user_id, h6, review_id = parsed
-        # Äußerste Schicht (vor der Sprach-Middleware): Fehlerseiten in
-        # der UI-Sprache des Label-Users
+        # Outermost layer (before the language middleware): error pages in
+        # the UI language of the label user
         i18n.set_lang(i18n.lang_of_user(user_id))
         if not hmac.compare_digest(
                 _label_h6(task_id, port, user_id, review_id), h6):
-            # Unbekannte Subdomain: keine Details leaksen
+            # Unknown subdomain: do not leak details
             if scope["type"] == "http":
                 await _error_page(404, tr("Unknown preview."))(scope, receive, send)
             else:
@@ -358,14 +358,14 @@ class PreviewSubdomainMiddleware:
             _cookie_value(cookie, "access_token"))
         unauth = not payload or payload.get("sub") != user_id
         if unauth:
-            # Browser (v. a. Chrome) laden das PWA-Manifest OHNE
-            # Cookies (Manifest-Fetch mit credentials: omit, s.
-            # w3c/manifest#776 / Chromium 40734972). Ohne Ausnahme
-            # spült jede App mit Manifest (z. B. Marimo) die Konsole
-            # mit 403s. Das Manifest ist öffentliche App-Metadaten
-            # (Name/Icons, keine Workspace-Daten) → der Label-User
-            # (HMAC-verifiziert) dient als Identität; die
-            # Task/Course-Checks in _resolve bleiben erhalten.
+            # Browsers (esp. Chrome) load the PWA manifest WITHOUT
+            # cookies (manifest fetch with credentials: omit, see
+            # w3c/manifest#776 / Chromium 40734972). Without an exception
+            # every app with a manifest (e.g. Marimo) floods the console
+            # with 403s. The manifest is public app metadata
+            # (name/icons, no workspace data) → the label user
+            # (HMAC-verified) serves as identity; the
+            # task/course checks in _resolve remain in place.
             manifest_fetch = (
                 scope["type"] == "http" and path == "/manifest.json"
                 and scope.get("method") in ("GET", "HEAD"))
@@ -381,11 +381,11 @@ class PreviewSubdomainMiddleware:
 
         rest = f"{port}/{path.lstrip('/')}"
         if review_id is not None:
-            # Review-Label → review-Param in die Query injizieren; die
-            # Routen (_split_review) picken ihn auf und filtern ihn vor
-            # dem Weiterleiten heraus. Das Label ist Authorität
-            # (HMAC-verifiziert) — bereits vorhandene review-Params
-            # werden ersetzt.
+            # Inject the review label as a review param into the query; the
+            # routes (_split_review) pick it up and filter it out before
+            # forwarding. The label is authoritative
+            # (HMAC-verified) — existing review params
+            # are replaced.
             qs = parse_qsl(scope.get("query_string") or b"",
                            keep_blank_values=True)
             qs = [(k, v) for k, v in qs if k != "review"]
@@ -403,7 +403,7 @@ class PreviewSubdomainMiddleware:
     @staticmethod
     async def _auth(scope, receive, send, task_id: int, port: int,
                     user_id: int, ticket: str) -> None:
-        """Handoff: Ticket → access_token-Cookie auf der Subdomain → 302."""
+        """Handoff: ticket → access_token cookie on the subdomain → 302."""
         if scope["type"] != "http":
             await StarletteWebSocket(scope, receive, send).close(code=1008)
             return
@@ -424,7 +424,7 @@ class PreviewSubdomainMiddleware:
         await resp(scope, receive, send)
 
 
-# ── Agent-Leiste: TCP + WS-Frames + Chunked ──────────────────────
+# ── Agent link: TCP + WS frames + chunked ──────────────────────
 
 async def _connect_agent(agent_url: str):
     split = urlsplit(agent_url)
@@ -442,7 +442,7 @@ async def _aclose(writer) -> None:
 
 
 def _encode_frame(opcode: int, payload: bytes) -> bytes:
-    """WS-Frame für die Agent-Leiste (wir sind Client → masked)."""
+    """WS frame for the agent link (we are the client → masked)."""
     head = bytearray([0x80 | (opcode & 0x0F)])
     n = len(payload)
     if n < 126:
@@ -460,9 +460,9 @@ def _encode_frame(opcode: int, payload: bytes) -> bytes:
 
 
 class _FrameReader:
-    """Liest UNMASKED WS-Frames von der Agent-Leiste (der Ziel-Server
-    ist auf deren Verbindung der Server). Optionaler Leftover-Puffer
-    für Frame-Bytes aus dem 101-Head-Read."""
+    """Reads UNMASKED WS frames from the agent link (the target server
+    is the server on its connection). Optional leftover buffer
+    for frame bytes from the 101 head read."""
 
     def __init__(self, reader: asyncio.StreamReader,
                  pending: bytes = b"") -> None:
@@ -502,13 +502,13 @@ class _FrameReader:
 
 
 class _ChunkedDecoder:
-    """Dekodiert das chunked Framing der Agent-Leiste (der Agent leitet
-    die Chunked-Encoding des Ziels als rohe Bytes weiter; ASGI/Starlette
-    chunkt den Body selbst neu)."""
+    """Decodes the chunked framing of the agent link (the agent forwards
+    the target's chunked encoding as raw bytes; ASGI/Starlette
+    re-chunks the body itself)."""
 
     def __init__(self) -> None:
         self._buf = b""
-        self._chunk = -1  # -1 = Size-Zeile ausstehend
+        self._chunk = -1  # -1 = size line pending
         self._done = False
 
     def feed(self, data: bytes) -> bytes:
@@ -530,7 +530,7 @@ class _ChunkedDecoder:
                     raise ValueError("Chunk-Size defekt") from None
                 self._buf = self._buf[idx + 2:]
                 if self._chunk == 0:
-                    self._done = True  # Trailer ignorieren
+                    self._done = True  # ignore trailers
                     break
             n = min(self._chunk, len(self._buf))
             out += self._buf[:n]
@@ -539,20 +539,20 @@ class _ChunkedDecoder:
             if self._chunk == 0:
                 if len(self._buf) < 2:
                     break
-                self._buf = self._buf[2:]  # Chunk-CRLF
+                self._buf = self._buf[2:]  # chunk CRLF
         return bytes(out)
 
 
-# ── Auth + Routing (sync, läuft im Executor) ──────────────────────
+# ── Auth + routing (sync, runs in the executor) ──────────────────────
 
 def _split_review(query: str) -> tuple[int | None, str]:
-    """Preview-Query splitten in (review_submission_id, Forwarded-Query).
+    """Split the preview query into (review_submission_id, forwarded query).
 
-    review=<id>: Vorschau aus dem REVIEW-Workspace dieser Einreichung
-    (Path-Modus: vom Browser; Subdomain-Modus: vom Middleware aus dem
-    Review-Label injiziert). Der Parameter wird vor dem Weiterleiten
-    aus dem Query herausgefiltert — die gepreviewte App soll ihn nicht
-    sehen.
+    review=<id>: preview from the REVIEW workspace of this submission
+    (path mode: from the browser; subdomain mode: injected by the middleware from the
+    review label). The parameter is filtered out of the query before
+    forwarding — the previewed app should not
+    see it.
     """
     review = None
     kept = []
@@ -575,19 +575,19 @@ def _split_review(query: str) -> tuple[int | None, str]:
 def _resolve_sync(task_id: int, token: str,
                   trusted_user_id: int | None = None,
                   review_submission_id: int | None = None):
-    """Cookie-Auth + Task/Course-Check + Agent-Pick.
+    """Cookie auth + task/course check + agent pick.
 
-    trusted_user_id ersetzt die Cookie-Auth durch den Label-User
-    (HMAC-verifizierte Subdomain) — nur für Cookie-freie Browser-
-    Fetches ohne Datencharakter (PWA-Manifest, s. Middleware). Die
-    Task/Course-Mitgliedschaft wird auch dann geprüft.
+    trusted_user_id replaces the cookie auth with the label user
+    (HMAC-verified subdomain) — only for cookie-free browser
+    fetches without data character (PWA manifest, see middleware). The
+    task/course membership is checked in that case too.
 
-    review_submission_id: Preview aus dem Review-Workspace (separater
-    Workspace je Einreichung). Zugriff wie im Review-Workspace: Student
-    nur eigene Einreichung, sonst PROF/Tutor/Global-Admin.
+    review_submission_id: preview from the review workspace (separate
+    workspace per submission). Access as in the review workspace: student
+    only their own submission, otherwise PROF/tutor/global admin.
 
-    Liefert (agent_url, agent_key, workspace_key, user_id);
-    None = degraded (503); wirft _AuthError bei 4xx.
+    Returns (agent_url, agent_key, workspace_key, user_id);
+    None = degraded (503); raises _AuthError on 4xx.
     """
     from database.base import Session, engine
     from database.models import (GlobalUserRole, Submission, Task, User,
@@ -647,9 +647,9 @@ def _resolve_sync(task_id: int, token: str,
 async def _resolve(task_id: int, token: str,
                    trusted_user_id: int | None = None,
                    review_submission_id: int | None = None):
-    """_resolve_sync im Executor (DB) mit Timeout."""
-    # to_thread (statt run_in_executor): übernimmt die ContextVars → tr()
-    # liefert die UI-Sprache des Requests
+    """_resolve_sync in the executor (DB) with a timeout."""
+    # to_thread (instead of run_in_executor): carries over the ContextVars → tr()
+    # returns the request's UI language
     return await asyncio.wait_for(
         asyncio.to_thread(
             _resolve_sync, task_id, token, trusted_user_id,
@@ -665,10 +665,10 @@ async def _resolve(task_id: int, token: str,
 )
 async def preview_http(task_id: int, rest: str, request: Request,
                        trusted_user_id: int | None = None):
-    """HTTP-Preview: streamt Request/Response zum Agent-Preview-Server.
+    """HTTP preview: streams request/response to the agent preview server.
 
-    trusted_user_id: nur vom Subdomain-Middleware gesetzt (Cookie-freie
-    PWA-Manifest-Fetches, s. dort).
+    trusted_user_id: set only by the subdomain middleware (cookie-free
+    PWA manifest fetches, see there).
     """
     try:
         review_id, fwd_query = _split_review(request.url.query)
@@ -686,7 +686,7 @@ async def preview_http(task_id: int, rest: str, request: Request,
     except _AuthError as e:
         return _json(e.status, e.message)
     except Exception:
-        logger.warning("Preview-Proxy: Auth/Task-Check fehlgeschlagen",
+        logger.warning("Preview proxy: auth/task check failed",
                        exc_info=True)
         return _json(500, tr("Internal error."))
     if ctx is None:
@@ -730,7 +730,7 @@ async def preview_http(task_id: int, rest: str, request: Request,
             await _aclose(a_writer)
             return _json(502, tr("Request body could not be forwarded."))
 
-        # Antwort-Head vom Agenten
+        # Response head from the agent
         try:
             resp_head_b, resp_leftover = await asyncio.wait_for(
                 read_head(a_reader), timeout=_HEAD_TIMEOUT)
@@ -743,12 +743,12 @@ async def preview_http(task_id: int, rest: str, request: Request,
             await _aclose(a_writer)
             return _json(502, tr("Invalid target response."))
         if status == 101:
-            # WS-Upgrade kommt nie hier an (Uvicorn → websocket-Scope)
+            # WS upgrade never arrives here (Uvicorn → websocket scope)
             await _aclose(a_writer)
             return _json(502, tr("Unexpected upgrade — use WebSocket."))
     except Exception:
         await _aclose(a_writer)
-        logger.warning("Preview-Proxy (HTTP): Tunnel-Setup fehlgeschlagen",
+        logger.warning("Preview proxy (HTTP): tunnel setup failed",
                        exc_info=True)
         return _json(502, tr("Target server in the workspace unreachable."))
 
@@ -761,12 +761,12 @@ async def preview_http(task_id: int, rest: str, request: Request,
                  b"content-security-policy-report-only"):
             continue
         hdrs[n.decode("latin-1")] = v.decode("latin-1")
-    # Preview-Subdomains zeigen Workspace-Apps (User-Content) → nie indexieren
+    # Preview subdomains show workspace apps (user content) → never index
     hdrs["x-robots-tag"] = "noindex, nofollow"
-    # Pfad-Modus: relative Location-Header des Workspace-Servers (z.B.
-    # Jupyter: 302 → /tree) würden ohne Präfix gegen die AICampus-App
-    # selbst laufen (404). Subdomain-Modus: App läuft auf / → Location
-    # bleibt. (Absolute/foreign Locations bleiben ebenfalls unverändert.)
+    # Path mode: relative Location headers of the workspace server (e.g.
+    # Jupyter: 302 → /tree) would run against the AICampus app
+    # itself without a prefix (404). Subdomain mode: the app runs on / → Location
+    # stays. (Absolute/foreign locations also stay unchanged.)
     if status in (301, 302, 303, 307, 308) and "location" in hdrs:
         loc = hdrs["location"]
         host = request.headers.get("host", "").lower().rsplit(":", 1)[0]
@@ -779,8 +779,8 @@ async def preview_http(task_id: int, rest: str, request: Request,
     decoder = _ChunkedDecoder() if is_chunked else None
 
     async def _body():
-        # a_writer gehört ab jetzt hier (Schließung am Stream-Ende —
-        # der Agent schließt nach Body-EOD zuverlässig).
+        # a_writer belongs here from now on (closed at stream end —
+        # the agent reliably closes after the body EOD).
         try:
             if resp_leftover:
                 out = decoder.feed(resp_leftover) if decoder else resp_leftover
@@ -791,7 +791,7 @@ async def preview_http(task_id: int, rest: str, request: Request,
                     chunk = await asyncio.wait_for(
                         a_reader.read(65536), timeout=_BODY_IDLE_TIMEOUT)
                 except asyncio.TimeoutError:
-                    break  # Agent totstill → Stream beenden (Leak-Schutz)
+                    break  # agent dead silent → end stream (leak protection)
                 if not chunk:
                     break
                 if decoder:
@@ -801,7 +801,7 @@ async def preview_http(task_id: int, rest: str, request: Request,
                 else:
                     yield chunk
         except ValueError:
-            logger.warning("Preview-Proxy (HTTP): Chunked-Body defekt",
+            logger.warning("Preview proxy (HTTP): chunked body broken",
                            exc_info=True)
         finally:
             await _aclose(a_writer)
@@ -811,8 +811,8 @@ async def preview_http(task_id: int, rest: str, request: Request,
 
 @router.websocket("/preview/{task_id}/{rest:path}")
 async def preview_ws(task_id: int, rest: str, websocket: WebSocket):
-    """WS-Preview: brückt Browser-Frames (uvicorn-dekodiert) auf die
-    Agent-Leiste (rohe Frames nach dem 101)."""
+    """WS preview: bridges browser frames (uvicorn-decoded) to the
+    agent link (raw frames after the 101)."""
     try:
         review_id, fwd_query = _split_review(websocket.url.query)
     except _AuthError:
@@ -831,7 +831,7 @@ async def preview_ws(task_id: int, rest: str, websocket: WebSocket):
         await websocket.close(code=1008)
         return
     except Exception:
-        logger.warning("Preview-Proxy (WS): Auth/Task-Check fehlgeschlagen",
+        logger.warning("Preview proxy (WS): auth/task check failed",
                        exc_info=True)
         await websocket.close(code=1011)
         return
@@ -870,8 +870,8 @@ async def preview_ws(task_id: int, rest: str, websocket: WebSocket):
         await websocket.close(code=1011)
         return
 
-    # Vom Ziel verhandelte Subprotocol (falls vorhanden) an das
-    # Browser-Handshake weitergeben.
+    # Pass the subprotocol negotiated by the target (if any) on to the
+    # browser handshake.
     sub = next((v for n, v in resp_headers if n == b"sec-websocket-protocol"),
                None)
     try:
@@ -927,7 +927,7 @@ async def preview_ws(task_id: int, rest: str, websocket: WebSocket):
                 if fr is None:
                     break
                 fin, op, payload = fr
-                if op == 0x8:  # close: echo + Browser-Seite schließen
+                if op == 0x8:  # close: echo + close the browser side
                     code = int.from_bytes(payload[:2], "big") if len(payload) >= 2 else 1000
                     try:
                         a_writer.write(_encode_frame(0x8, payload[:2] or b""))
@@ -938,13 +938,13 @@ async def preview_ws(task_id: int, rest: str, websocket: WebSocket):
                         code = 1000
                     await websocket.close(code=code)
                     return
-                if op == 0x9:  # ping → pong (Browser-Seite macht uvicorn)
+                if op == 0x9:  # ping → pong (browser side is handled by uvicorn)
                     a_writer.write(_encode_frame(0xA, payload))
                     await a_writer.drain()
                     continue
-                if op == 0xA:  # pong: ignorieren
+                if op == 0xA:  # pong: ignore
                     continue
-                if op != 0x0:  # Daten-Frame (Continuation = 0)
+                if op != 0x0:  # data frame (continuation = 0)
                     cur = op
                 buf.extend(payload)
                 if len(buf) > _WS_MSG_CAP:
@@ -955,7 +955,7 @@ async def preview_ws(task_id: int, rest: str, websocket: WebSocket):
                         pass
                     await websocket.close(code=1009)
                     return
-                if fin:  # (umgesetzte) Message vollständig
+                if fin:  # (reassembled) message complete
                     if cur == 0x1:
                         await websocket.send({"type": "websocket.send",
                                               "text": buf.decode("utf-8", "replace")})
@@ -965,9 +965,9 @@ async def preview_ws(task_id: int, rest: str, websocket: WebSocket):
                     buf = bytearray()
                     cur = None
         except Exception:
-            logger.warning("Preview-WS: Agent-Pump beendet (Fehler)",
+            logger.warning("Preview WS: agent pump ended (error)",
                            exc_info=True)
-        # EOF ohne Close-Frame
+        # EOF without close frame
         try:
             await websocket.close(code=1001)
         except Exception:
@@ -986,11 +986,11 @@ async def preview_ws(task_id: int, rest: str, websocket: WebSocket):
             except (asyncio.CancelledError, Exception):
                 pass
     finally:
-        # Auch bei Cancellation des Handlers (Client-RST, Shutdown) den
-        # Agent-Writer schließen — sonst wartet der Agent-Pump ewig auf
-        # EOF und das Relay frisst das pids-Limit des Containers.
+        # Also close the agent writer when the handler is cancelled (client RST, shutdown)
+        # — otherwise the agent pump waits forever for
+        # EOF and the relay eats the container's pids limit.
         await _aclose(a_writer)
-    # Browser-Seite ggf. noch offen (Agent-EOF ohne Close)
+    # Browser side possibly still open (agent EOF without close)
     try:
         await websocket.close(code=1001)
     except Exception:
@@ -1003,16 +1003,16 @@ async def preview_handoff(request: Request,
                           port: int = Query(0),
                           path: str = Query("/"),
                           review: int | None = Query(None)):
-    """302 zur Preview-Subdomain (nur mit PREVIEW_BASE_DOMAIN).
+    """302 to the preview subdomain (only with PREVIEW_BASE_DOMAIN).
 
-    Erstbesuch: legt über ein One-Shot-Handoff-Ticket den access_token-
-    Cookie auf der Subdomain an (/__preview_auth) und zeigt dann die
-    App unter `path`. Browser folgt der Kette in iframe ODER neuem Tab
-    — die UI nutzt nur diese URL, das Label kennt sie nicht.
+    First visit: creates the access_token cookie on the subdomain via a
+    one-shot handoff ticket (/__preview_auth) and then shows the
+    app at `path`. The browser follows the chain in an iframe OR a new tab
+    — the UI uses only this URL, it does not know the label.
 
-    review=<submission_id>: Review-Workspace — die Subdomain selbst
-    trägt das Review-Ziel (Label …-r<id>-…), alle Requests darauf
-    routen auf die Einreichung, Auth-Check wie im Review-Workspace.
+    review=<submission_id>: review workspace — the subdomain itself
+    carries the review target (label …-r<id>-…), all requests to it
+    route to the submission, auth check as in the review workspace.
     """
     if not PREVIEW_BASE_DOMAIN:
         return _json(400, tr("Preview subdomains are not configured."))
@@ -1030,7 +1030,7 @@ async def preview_handoff(request: Request,
     except _AuthError as e:
         return _json(e.status, e.message)
     except Exception:
-        logger.warning("Preview-Handoff: Auth/Task-Check fehlgeschlagen",
+        logger.warning("Preview handoff: auth/task check failed",
                        exc_info=True)
         return _json(500, tr("Internal error."))
     if ctx is None:

@@ -1,15 +1,15 @@
 """
-Benachrichtigungen (in-App-Glocke in der Top-Bar):
+Notifications (in-app bell in the top bar):
 
-- GET  /api/notifications           → ungelesene Benachrichtigungen + Ungelesen-Zähler
-- GET  /api/notifications/stream    → SSE-Livestream (M2): je neue
-                                       Benachrichtigung ein Event; das
-                                       Frontend lädt daraus Liste/Badge neu
-- POST /api/notifications/read-all  → alle als gelesen markieren
-- POST /api/notifications/{id}/read → einzelne als gelesen markieren
+- GET  /api/notifications           → unread notifications + unread counter
+- GET  /api/notifications/stream    → SSE live stream (M2): one event per new
+                                       notification; the
+                                       frontend reloads list/badge from it
+- POST /api/notifications/read-all  → mark all as read
+- POST /api/notifications/{id}/read → mark a single one as read
 
-„Gelesen“ ist soft: read_at wird gesetzt und die Einträge bleiben in der
-DB (Historie/Statistik), aber die API-Liste zeigt nur noch Ungelesenes.
+"Read" is soft: read_at is set and the entries stay in the
+DB (history/statistics), but the API list only shows unread ones.
 """
 
 import asyncio
@@ -46,7 +46,7 @@ def _item_dict(n: Notification) -> dict:
 
 
 def _get_owned(session: Session, user: User, notification_id: int) -> Notification:
-    """Benachrichtigung laden und sicherstellen, dass sie zum User gehört."""
+    """Load notification and make sure it belongs to the user."""
     n = session.get(Notification, notification_id)
     if not n or n.user_id != user.id:
         raise HTTPException(404, tr("Notification not found."))
@@ -59,10 +59,10 @@ async def list_notifications(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Ungelesene Benachrichtigungen des Users (neueste zuerst) + Zähler.
+    """Unread notifications of the user (newest first) + counter.
 
-    Gelesene Einträge (read_at gesetzt) bleiben in der DB, werden aber
-    nicht mehr aufgelistet.
+    Read entries (read_at set) stay in the DB but are
+    no longer listed.
     """
     items = session.exec(
         select(Notification)
@@ -86,17 +86,17 @@ async def notification_stream(
     last_event_id: str = "",
     user: User = Depends(get_current_user),
 ):
-    """SSE-Livestream der Glocke (M2): ein Event pro neuer Benachrichtigung.
+    """SSE live stream of the bell (M2): one event per new notification.
 
-    Das Event dient dem Client nur als Trigger — Liste/Badge werden danach
-    frisch per GET /api/notifications geladen (Gelesen-Status immer aktuell).
-    Alle 30 s ohne Event ein Keep-Alive-Kommentar, damit Proxys/Connections
-    nicht aufgegeben werden. Bei Disconnect bricht FastAPI den Generator ab
-    (GeneratorExit) → finally registriert die Queue wieder ab.
+    The event only serves as a trigger for the client — list/badge are then
+    freshly loaded via GET /api/notifications (read status always current).
+    Every 30 s without an event a keep-alive comment, so that proxies/connections
+    are not dropped. On disconnect FastAPI aborts the generator
+    (GeneratorExit) → finally unregisters the queue again.
 
-    Reconnect (Header Last-Event-ID bzw. ?last_event_id=): verpasste Events
-    aus dem Replay-Puffer nachliefern; Lücke unbekannt → Event "resync"
-    (Seiten laden ihren Inhalt komplett still neu).
+    Reconnect (header Last-Event-ID or ?last_event_id=): redeliver missed events
+    from the replay buffer; gap unknown → event "resync"
+    (pages silently reload their content completely).
     """
     q = notifications.subscribe(user.id)
     last = request.headers.get("last-event-id") or last_event_id
@@ -111,13 +111,13 @@ async def notification_stream(
                 for seq, payload in replay:
                     sent = seq
                     yield f"id: {notifications.event_id(seq)}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
-                if not last:  # Start-ID, damit ein späterer Reconnect nachliefern kann
+                if not last:  # Start ID so that a later reconnect can redeliver
                     yield f"id: {notifications.current_event_id()}\nevent: hello\ndata: {{}}\n\n"
             while True:
                 try:
                     seq, payload = await asyncio.wait_for(q.get(), timeout=30)
                     if seq <= sent:
-                        continue  # schon per Replay geschickt
+                        continue  # already sent via replay
                     yield f"id: {notifications.event_id(seq)}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
                 except asyncio.TimeoutError:
                     yield ": ping\n\n"
@@ -130,8 +130,8 @@ async def notification_stream(
         headers={
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
-            # nginx & Co. dürfen den Stream nicht puffern, sonst kämen
-            # Events erst in Chargen an (direkt ohne Proxy irrelevant)
+            # nginx & co. must not buffer the stream, otherwise
+            # events would arrive only in batches (irrelevant directly without a proxy)
             "X-Accel-Buffering": "no",
         },
     )
@@ -142,11 +142,11 @@ async def mark_all_notifications_read(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Alle ungelesenen Benachrichtigungen des Users als gelesen markieren.
+    """Mark all unread notifications of the user as read.
 
-    Nebenwirkung (Forum): forum_message-Benachrichtigungen eines Kanals
-    markieren den Kanal bis zur letzten Nachricht als gelesen — die roten
-    Punkte an Forum-Tab und Kanälen verschwinden mit der Glocke.
+    Side effect (forum): forum_message notifications of a channel
+    mark the channel as read up to the last message — the red
+    dots on the forum tab and channels disappear with the bell.
     """
     forum_channels = {
         (n.course_id, n.channel_id)
@@ -169,7 +169,7 @@ async def mark_all_notifications_read(
             session, user.id, channel_id, latest_message_id(session, course_id, channel_id)
         )
     session.commit()
-    if result.rowcount:  # andere offene Tabs sofort updaten (statt Poll abzuwarten)
+    if result.rowcount:  # update other open tabs immediately (instead of waiting for the poll)
         notifications.notify_read(user.id)  # type: ignore[arg-type]
     return {"ok": True}
 
@@ -185,11 +185,11 @@ async def mark_notifications_read_by_type(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Benachrichtigungen eines Typs (optional pro Kurs) als gelesen markieren.
+    """Mark notifications of one type (optionally per course) as read.
 
-    Auto-Read-Hook für Frontend-Flows, deren „Inhalte angesehen“ keinen
-    eigenen Endpoint hat (z. B. der Skript-Fragen-Dialog): Wer den Dialog
-    öffnet, sieht die Antworten → die Glocke darf leer sein.
+    Auto-read hook for frontend flows whose "viewed contents" have no
+    own endpoint (e.g. the script questions dialog): whoever opens the
+    dialog sees the answers → the bell may be empty.
     """
     stmt = (
         update(Notification)
@@ -201,7 +201,7 @@ async def mark_notifications_read_by_type(
         stmt = stmt.where(Notification.course_id == data.course_id)
     result = session.exec(stmt.values(read_at=datetime.now()))
     session.commit()
-    if result.rowcount:  # andere offene Tabs sofort updaten
+    if result.rowcount:  # update other open tabs immediately
         notifications.notify_read(user.id)  # type: ignore[arg-type]
     return {"ok": True}
 
@@ -212,11 +212,11 @@ async def mark_notification_read(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Eine Benachrichtigung als gelesen markieren."""
+    """Mark a single notification as read."""
     n = _get_owned(session, user, notification_id)
     if n.read_at is None:
         n.read_at = datetime.now()
         session.add(n)
         session.commit()
-        notifications.notify_read(user.id)  # type: ignore[arg-type]  # andere Tabs sofort updaten
+        notifications.notify_read(user.id)  # type: ignore[arg-type]  # update other tabs immediately
     return {"ok": True}

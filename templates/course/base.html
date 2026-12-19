@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Parent-Template für alle Kurs-Tab-Seiten (Aufgaben, Übersicht,
-   Mitglieder, später Skript/Slides/Medien).
+   Parent template for all course tab pages (tasks, overview,
+   members, later script/slides/media).
 
-   Erwartete Kontext-Variablen (werden von _course_tab_context() in
-   main.py geliefert):
+   Expected context variables (provided by _course_tab_context() in
+   main.py):
      course, current_user, courses, selected_course_id, is_admin,
      is_tutor, is_prof, tabs, active_tab, page_title
 
-   Children erweitern dieses Template und füllen course_content:
+   Children extend this template and fill course_content:
      {% extends "course/base.html" %}
      {% block course_content %} ... {% endblock %}
    ───────────────────────────────────────────────────────────────────── #}
@@ -18,20 +18,20 @@
 <div class="max-w-6xl mx-auto">
 
   <script>
-    // Kurs-ID für alle Kurs-Seiten (auch von Child-Scripts genutzt).
-    // Muss VOR dem course_content-Block stehen: Child-Template-Skripte im
-    // Block referenzieren courseId teilweise schon bei Parse-Zeit.
+    // Course ID for all course pages (also used by child scripts).
+    // Must come BEFORE the course_content block: child template scripts in the
+    // block partly reference courseId already at parse time.
     const courseId = {{ course.id }};
   </script>
 
-  <!-- Course Header (Partial: wie auf den Task-Seiten) -->
+  <!-- Course header (partial: as on the task pages) -->
   {% include "course/_course_header.html" %}
 
-  <!-- Tab-Leiste (sticky, full-width unter der Main-Nav; Sticky-Script
-       lebt im Partial _tabs.html) -->
+  <!-- Tab bar (sticky, full-width below the main nav; sticky script
+       lives in the partial _tabs.html) -->
   {% include "course/_tabs.html" %}
 
-  <!-- Tab-Inhalt -->
+  <!-- Tab content -->
   {% block course_content %}{% endblock %}
 
 </div>

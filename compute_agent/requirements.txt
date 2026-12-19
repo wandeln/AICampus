@@ -1,6 +1,6 @@
-# Compute-Agent (eigener, schlanker Service)
-# Dependencies bewusst klein: docker-CLI wird per subprocess verwendet,
-# Asset-Downloads per urllib (Bibliotheken).
+# Compute agent (own, slim service)
+# Dependencies deliberately small: docker CLI is used via subprocess,
+# asset downloads via urllib (libraries).
 
 fastapi==0.115.6
 uvicorn[standard]==0.34.0

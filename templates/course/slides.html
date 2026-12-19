@@ -2,33 +2,33 @@
 {% from "partials/icons.html" import download_icon, trash_icon, plus_icon %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Kurs-Tab "Folien": Slide-Decks als Kacheln.
+   Course tab "Slides": slide decks as tiles.
 
-   Kontext (von _course_tab_context + main.slides_page):
+   Context (from _course_tab_context + main.slides_page):
      decks: [{id, title, is_visible, slide_count, updated_at}]
      slides_theme / slides_theme_css / slides_theme_templates /
-     slides_footer_text / slides_has_logo  (aus _slides_theme_ctx)
+     slides_footer_text / slides_has_logo  (from _slides_theme_ctx)
 
-   Kachel-Vorschau: echte eingebettete Reveal-Präsentation pro Deck
-   (durchklickbar); leere Decks zeigen einen Empty-State.
-    Performance: Das Mini-Deck startet nur mit den ersten
-    MINI_PREVIEW_SLIDES Folien — das volles Deck wird erst nachgerendert,
-    solange der Nutzer blättert (Kurs-Übersicht mit vielen Decks soll
-    schnell laden; KaTeX/Markdown-Rendern aller Folien ist der Kostenblock).
-    Während des Nachladens deckt ein semitransparenter "Lade Slides…"-
-    Overlay die Vorschau ab: kein Blättern während des Upgrades (der
-    synchrone Swap-Block kann den Nutzer nicht beim Blättern erwischen)
-    und der Swap-Flash bleibt hinter dem Overlay versteckt.
+   Tile preview: real embedded Reveal presentation per deck
+   (clickable); empty decks show an empty state.
+    Performance: the mini deck starts with only the first
+    MINI_PREVIEW_SLIDES slides — the full deck is rendered afterwards,
+    once the user starts paging (course overview with many decks should
+    load fast; KaTeX/Markdown rendering of all slides is the cost block).
+    While reloading, a semi-transparent "Loading slides…"
+    overlay covers the preview: no paging during the upgrade (the
+    synchronous swap block cannot catch the user mid-paging)
+    and the swap flash stays hidden behind the overlay.
    ───────────────────────────────────────────────────────────────────── #}
 
 {% block extra_head %}
-{# reveal.css vor slides.css: reveal.css ist auf .reveal beschränkt; als Reset
-   reicht Tailwinds Preflight (kein eigenes reset.css nötig). #}
+{# reveal.css before slides.css: reveal.css is scoped to .reveal; Tailwind's
+   preflight is enough as a reset (no separate reset.css needed). #}
 <link rel="stylesheet" href="{{ asset('vendor/reveal/reveal.css') }}">
 <link rel="stylesheet" href="{{ asset('css/slides.css') }}">
-{# Pro-Kurs-Theme-Werte MÜSSEN nach slides.css geladen werden, da slides.css
-   eigene :root-Defaults definiert und bei gleicher Spezifität die
-   Source-Order gewinnt. #}
+{# Per-course theme values MUST be loaded after slides.css, since slides.css
+   defines its own :root defaults and at equal specificity the
+   source order wins. #}
 <style>:root { {{ slides_theme_css | safe }} }</style>
 <script src="{{ asset('vendor/reveal/reveal.js') }}"></script>
 <script src="{{ asset('js/slides.js') }}"></script>
@@ -36,15 +36,15 @@
 <script src="{{ asset('js/download-menu.js') }}"></script>
 <script src="{{ asset('js/deck-access-menu.js') }}"></script>
 {% if is_tutor or is_admin %}
-<!-- SortableJS (MIT) — Drag-and-Drop Deck-Reihenfolge (nur Tutor/PROF) -->
+<!-- SortableJS (MIT) — drag-and-drop deck order (tutor/PROF only) -->
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
 {% endif %}
-{# Highlight-Plugin (RevealHighlight): global in base.html geladen #}
+{# Highlight plugin (RevealHighlight): loaded globally in base.html #}
 {% endblock %}
 
 {% block course_content %}
 
-<!-- Kopfzeile -->
+<!-- Header -->
 <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
   <div class="flex items-baseline gap-2">
     <h2 class="text-lg font-bold text-gray-800">{{ _("Slides") }}</h2>
@@ -60,9 +60,9 @@
   {% endif %}
 </div>
 
-<!-- Kachel-Raster (mobil wie Skript-Kapitel: Kacheln full-bleed ohne
-     Vertikalabstand — kein Grid, -mx-4 hebt das px-4 des Main-Containers
-     auf; ab sm: gewöhnliches Raster mit gap) -->
+<!-- Tile grid (on mobile like script chapters: tiles full-bleed without
+     vertical gap — no grid, -mx-4 cancels the px-4 of the main container;
+     from sm: ordinary grid with gap) -->
 <div class="sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-4" id="deck-grid">
   {% for d in decks %}
   <div class="group bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden hover:shadow-md transition -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl"
@@ -72,7 +72,7 @@
         <div class="slides" id="deck-preview-slides-{{ d.id }}"></div>
       </div>
       <div class="deck-preview-empty">{{ _("Loading deck…") }}</div>
-      <!-- Lade-Overlay: Mini→Voll-Upgrade (wireFullDeckUpgrade in JS) -->
+      <!-- Loading overlay: mini→full upgrade (wireFullDeckUpgrade in JS) -->
       <div class="deck-preview-loading hidden">{{ _("Loading slides…") }}</div>
     </div>
     <div class="p-4">
@@ -96,7 +96,7 @@
         </div>
         {% endif %}
         {% if is_tutor or is_admin %}
-        {# Split-Button (analog Editor): ▶ = präsentieren, ▾ = Menü mit Speaker-Modus (?speaker=1) #}
+        {# Split button (like the editor): ▶ = present, ▾ = menu with speaker mode (?speaker=1) #}
         <span class="inline-flex">
           <a href="/courses/{{ course.id }}/slides/{{ d.id }}/present" title="{{ _('Present') }}"
              class="text-xs bg-blue-600 text-white rounded-l-lg px-2.5 py-1.5 hover:bg-blue-700 transition font-semibold">▶</a>
@@ -121,7 +121,7 @@
            class="text-xs border border-gray-300 rounded-lg px-2.5 py-1.5 text-gray-400 hover:text-blue-600 hover:bg-gray-50 transition inline-flex items-center justify-center"
            title="{{ _('Download (PDF / HTML)') }}">{{ download_icon() }}</button>
         {% if is_tutor or is_admin %}
-        {# Zugriffsstufe (versteckt / sichtbar / sichtbar mit Notizen): static/js/deck-access-menu.js #}
+        {# Access level (hidden / visible / visible with notes): static/js/deck-access-menu.js #}
         <button type="button" data-deck-access data-course="{{ course.id }}" data-deck="{{ d.id }}" data-level="{{ d.access }}"
                 class="text-xs border border-gray-300 rounded-lg px-2.5 py-1.5 transition inline-flex items-center justify-center hover:bg-gray-50"></button>
         {% endif %}
@@ -136,11 +136,11 @@
   {% endfor %}
 
   {% if is_tutor or is_admin %}
-  <!-- Anlegen-Kachel: mobil bewusst NICHT full-bleed (die abgerundeten
-       Ecken sollen Randabstand behalten) — volle Inhaltsbreite wie
-       vorher (w-full, da ein <button> sich als Block-Child sonst nach
-       dem Inhalt misst); mt-4 ersetzt den Raster-gap. Ab sm: Raster-Item,
-       w-full = exakt Track-Breite, gap-4 übernimmt. -->
+  <!-- Create tile: deliberately NOT full-bleed on mobile (the rounded
+       corners should keep their margin) — full content width as
+       before (w-full, since a <button> as a block child would otherwise size
+       to its content); mt-4 replaces the grid gap. From sm: grid item,
+       w-full = exact track width, gap-4 takes over. -->
   <button onclick="createDeck()"
           class="deck-create-btn w-full mt-4 sm:mt-0 min-h-[260px] flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-blue-400 hover:text-blue-500 transition">
     {{ plus_icon("h-5 w-5") }}
@@ -154,8 +154,8 @@
 {% block extra_scripts %}
 <script src="{{ asset('js/content-live.js') }}"></script>
 <script>
-// ▾ neben ▶ (Tutoren): kleines Menü „Von Beginn" / „Mit Speaker-Modus".
-// position:fixed, da die Kachel overflow:hidden hat.
+// ▾ next to ▶ (tutors): small menu "From start" / "With speaker mode".
+// position:fixed, since the tile has overflow:hidden.
 (function () {
   let menu = null;
   const close = () => { if (menu) { menu.remove(); menu = null; } };
@@ -186,7 +186,7 @@
   const templateDefaults = {{ slides_theme_templates | tojson }};
   const ASPECTS = {{ slides_aspect_ratios | tojson }};
 
-  // ─── Kachel-Vorschauen (echte Reveal-Mini-Präsentation je Deck) ──
+  // ─── Tile previews (real Reveal mini presentation per deck) ──
 
   const FOOTER_TEXT = {{ slides_footer_text | tojson }};
   const FOOTER_ENABLED = {{ "true" if slides_theme.footer else "false" }};
@@ -195,18 +195,18 @@
   const TILE_W = 960;
   const TILE_H = Math.round(TILE_W / RATIO);
 
-  // Kachel-Vorschau startet als Mini-Deck (erste MINI_PREVIEW_SLIDES
-  // Folien); das volles Deck wird erst nachgerendert, sobald der Nutzer
-  // blättert. So bleibt die Kurs-Übersicht schnell: gerendert werden
-  // pro Deck initial 3 Folien statt ~20 (KaTeX-lastig). Während der
-  // Rest lädt, deckt ein semitransparenter "Lade Slides…"-Overlay die
-  // Vorschau (inkl. Controls) ab → kein Blättern während des Upgrades,
-  // der sync Swap-Block kann den Nutzer nicht beim Blättern erwischen,
-  // und der Swap-Flash bleibt hinter dem Overlay versteckt.
+  // Tile preview starts as a mini deck (first MINI_PREVIEW_SLIDES
+  // slides); the full deck is only rendered afterwards, once the user
+  // pages. This keeps the course overview fast: initially only 3 slides
+  // are rendered per deck instead of ~20 (KaTeX-heavy). While the
+  // rest loads, a semi-transparent "Loading slides…" overlay covers the
+  // preview (incl. controls) → no paging during the upgrade,
+  // the sync swap block cannot catch the user mid-paging,
+  // and the swap flash stays hidden behind the overlay.
   const MINI_PREVIEW_SLIDES = 3;
 
-  // Echte (eingebettete) Reveal-Instanz auf der Kachel: durchklickbar,
-  // keine globalen Tastatur-Bindings (mehrere Instanzen pro Seite).
+  // Real (embedded) Reveal instance on the tile: clickable,
+  // no global keyboard bindings (multiple instances per page).
   async function initPreviewReveal(shell) {
     let reveal = null;
     reveal = new Reveal(shell.querySelector(".reveal"), {
@@ -217,30 +217,30 @@
       progress: false,
       center: false,
       transition: "none",
-      // Nur die aktuelle Folienzahl (konsistent mit Present/Editor-Preview,
-      // die per slideNumber: true ebenfalls nur "X" zeigen).
-      // MÜSSE ein ARRAY zurückgeben: Reveal 4 liest value[0]/value[1]/value[2]
-      // (formatSlideNumber) — ein String wie "10" würde value[0] = "1"
-      // liefern (nur die erste Ziffer sichtbar). Guard für den Fall, dass
-      // Reveal die Funktion während des Konstruktors aufruft.
+      // Only the current slide number (consistent with present/editor preview,
+      // which also show only "X" via slideNumber: true).
+      // MUST return an ARRAY: Reveal 4 reads value[0]/value[1]/value[2]
+      // (formatSlideNumber) — a string like "10" would yield value[0] = "1"
+      // (only the first digit visible). Guard for the case that
+      // Reveal calls the function during the constructor.
       slideNumber: () => [((reveal && reveal.getSlidePastCount()) || 0) + 1],
       hash: false,
       history: false,
       width: TILE_W,
       height: TILE_H,
       autoAnimateMatcher: aicampusAutoAnimateMatcher,
-      // Code-Blöcke: s. slides_present.html (escapeHTML: false — der
-      // Renderer liefert bereits HTML-escapten Code).
+      // Code blocks: see slides_present.html (escapeHTML: false — the
+      // renderer already delivers HTML-escaped code).
       highlight: { escapeHTML: false },
       plugins: [RevealHighlight],
     });
-    // Code-LaTeX nach Reveal's Highlight-Pass
+    // Code LaTeX after Reveal's highlight pass
     aicampusWireCodeMath(reveal);
     await reveal.initialize();
-    // Zitations-Links → auto-Quellen-Folie (Click-Handler in slides.js);
-    // deckt auch die nach dem Mini→Voll-Upgrade neu inicialisierte Instanz ab.
+    // Citation links → auto sources slide (click handler in slides.js);
+    // also covers the instance re-initialized after the mini→full upgrade.
     aicampusRegisterSlideReveal(shell.querySelector(".reveal"), reveal);
-    // Folien-Hintergrund-Zoom ({zoom=X} bei Applet-/Website-Backgrounds)
+    // Slide background zoom ({zoom=X} for applet/website backgrounds)
     wireBgZoom(reveal);
     return reveal;
   }
@@ -250,16 +250,16 @@
     slidesEl.innerHTML = "";
     if (FOOTER) slidesEl.setAttribute("data-footer", FOOTER);
     for (let h = 0; h < slidesToShow.length; h++) {
-      // Folien-Position (S-Nummern unlabeled Subfigure-Komplexe):
+      // Slide position (S numbers of unlabeled subfigure complexes):
       slidesEl.appendChild(await buildSlideSection(slidesToShow[h], FOOTER, { deckId, h }));
     }
-    // Auto-Fit: Folienkörper auf die Folie skalieren (s. fitSlides in
-    // slides.js) — .reveal muss dabei LAYOUT haben: ohne has-slides ist
-    // sie display:none (slides.css) → clientHeight/scrollHeight = 0 →
-    // avail < 0 → jede Folie auf MIN-Skala (0.45) gefitet ("erste Folie
-    // sehr klein", erst nach Navigation/Refit korrigiert). visibility
-    // hidden behält das Layout (messbar) und blendet aus, bis die neue
-    // Instanz läuft (kein Flash der unlayouteten Sections).
+    // Auto-fit: scale the slide body to the slide (see fitSlides in
+    // slides.js) — .reveal must have LAYOUT: without has-slides it
+    // is display:none (slides.css) → clientHeight/scrollHeight = 0 →
+    // avail < 0 → every slide fitted to MIN scale (0.45) ("first slide
+    // very small", only corrected after navigation/refit). visibility
+    // hidden keeps the layout (measurable) and hides it until the new
+    // instance is running (no flash of the unlaid-out sections).
     const revealEl = shell.querySelector(".reveal");
     revealEl.style.visibility = "hidden";
     shell.classList.add("has-slides");
@@ -271,84 +271,84 @@
     }
   }
 
-  // Lade-Overlay der Kachel-Vorschau (.deck-preview-loading, z. B.
-  // während des Mini→Voll-Upgrades).
+  // Loading overlay of the tile preview (.deck-preview-loading, e.g.
+  // during the mini→full upgrade).
   function setDeckLoading(shell, on) {
     const el = shell && shell.querySelector(".deck-preview-loading");
     if (el) el.classList.toggle("hidden", !on);
   }
 
-  // Volles Deck nachladen: Restfolien asynchron rendern (währenddessen
-  // deckt das Lade-Overlay die Vorschau ab → kein Blättern, der sync
-  // Swap kann den Nutzer nicht beim Blättern erwischen), dann
-  // Synchron-Swap: Mini-Instanz destroyen (Reveal 4.6 räumt
-  // DOM-Änderungen auf, Section-Elemente bleiben erhalten), Sections
-  // zusammenlegen, volles Deck in derselben .reveal neu initialisieren
-  // und zur Folie des Nutzers zurückkehren.
+  // Reload the full deck: render the remaining slides asynchronously (meanwhile
+  // the loading overlay covers the preview → no paging, the sync
+  // swap cannot catch the user mid-paging), then
+  // synchronous swap: destroy the mini instance (Reveal 4.6 cleans up
+  // DOM changes, section elements are preserved), merge the sections,
+  // re-initialize the full deck in the same .reveal
+  // and return to the user's slide.
   function wireFullDeckUpgrade(shell, deckId, slides, state) {
     let upgrading = false;
     let done = false;
-    // Vom Nutzer angeklicktes Ziel (H-Index): "Weiter"-Klicks werden in der
-    // Capture-Phase gemerkt — an der PRE-Move-Position, VOR Reveal's
-    // Button-Handler. Der Swap nutzt das Ziel, damit der Nutzer auf seiner
-    // Folie landet, selbst wenn die Mini-Navigation oder die Position der
-    // neuen Instanz verloren gehen würde. Klicks am Ende des Mini-Decks
-    // (dort klebt Reveal) akkumulieren es.
+    // Target clicked by the user (H index): "next" clicks are remembered in the
+    // capture phase — at the PRE-move position, BEFORE Reveal's
+    // button handler. The swap uses the target so that the user lands on their
+    // slide even if the mini navigation or the position of the
+    // new instance would be lost. Clicks at the end of the mini deck
+    // (where Reveal sticks) accumulate it.
     let requestedH = null;
 
     const startUpgrade = async () => {
       if (upgrading || done) return;
       upgrading = true;
-      setDeckLoading(shell, true); // kein Blättern bis der Swap steht
+      setDeckLoading(shell, true); // no paging until the swap is done
       let destroyed = false;
       try {
         const r = state.reveal;
-        // 1) Fehlende Folien bauen — abgetrennt (kein Layout nötig für
-        //    Markdown/KaTeX); das Lade-Overlay blockiert das Blättern.
-        //    yieldToMain() (Macrotask) VOR der ersten Folie (der geklickte
-        //    1→2-Wechsel muss erst malen) und ZWISCHEN jeder Folie: die
-        //    Ref-Map-Awaits in renderMarkdown sind nach dem Mini-Mount
-        //    gecacht → nur Microtasks, und Microtask-Ketten laufen
-        //    blockierend durch (kein Paint dazwischen) — ohne die
-        //    Macrotask-Yields wäre der ganze Rest-Build eine Sync-Strecke,
-        //    die auch den Rest der Seite (Scrolling, andere Kacheln)
-        //    einfriert, während der Overlay wartet.
+        // 1) Build missing slides — detached (no layout needed for
+        //    Markdown/KaTeX); the loading overlay blocks paging.
+        //    yieldToMain() (macrotask) BEFORE the first slide (the clicked
+        //    1→2 transition must paint first) and BETWEEN each slide: the
+        //    ref-map awaits in renderMarkdown are cached after the mini mount
+        //    → only microtasks, and microtask chains run
+        //    blocking (no paint in between) — without the macrotask yields
+        //    the whole remaining build would be one sync stretch that
+        //    also freezes the rest of the page (scrolling, other tiles)
+        //    while the overlay waits.
         await yieldToMain();
         const rest = [];
         for (let h = MINI_PREVIEW_SLIDES; h < slides.length; h++) {
           rest.push(await buildSlideSection(slides[h], FOOTER, { deckId, h }));
           await yieldToMain();
         }
-        // 2) Synchroner Swap (ab hier keine weitere await bis ready).
-        // Ziel = weiter von beiden: aktuelle Mini-Position und das
-        // angeklickte Ziel — der Nutzer wird nie zurück auf eine Folie
-        // geschickt, die er schon verlassen hat.
+        // 2) Synchronous swap (from here on no further await until ready).
+        // Target = the further of both: current mini position and the
+        // clicked target — the user is never sent back to a slide
+        // they have already left.
         const idx = r.getIndices();
         const posH = Math.min(slides.length - 1, Math.max(idx.h || 0, requestedH || 0));
         const posV = idx.v || 0;
         console.info(`[slides-preview] Deck ${deckId}: volles Deck geladen, Ziel Folie ${posH + 1}/${slides.length} (angeklickt: ${requestedH == null ? "-" : requestedH + 1}, Mini bei Folie ${idx.h + 1})`);
         const revealEl = shell.querySelector(".reveal");
-        revealEl.style.visibility = "hidden"; // Kein Frame ohne Reveal-Scaling
+        revealEl.style.visibility = "hidden"; // No frame without Reveal scaling
         try { r.destroy(); destroyed = true; } catch (e) { destroyed = true; }
         const slidesEl = shell.querySelector(".slides");
-        // Mini-Sections wiederverwenden (KaTeX o. ä. nicht erneut rendern).
+        // Reuse mini sections (do not re-render KaTeX etc.).
         const miniSections = Array.from(slidesEl.querySelectorAll(":scope > section"));
         slidesEl.innerHTML = "";
         miniSections.forEach((el) => slidesEl.appendChild(el));
         rest.forEach((el) => slidesEl.appendChild(el));
-        // Auto-Fit: die neu gebauten Restfolien (Mini-Folien sind bereits
-        // gefitet, gleicher W/H) — vor dem ersten Render der neuen Instanz.
+        // Auto-fit: the newly built remaining slides (mini slides are already
+        // fitted, same W/H) — before the first render of the new instance.
         fitSlides(slidesEl, TILE_W, TILE_H);
         const fullReveal = await initPreviewReveal(shell);
         state.reveal = fullReveal;
-        // slide() clampt; v ist unverändert (gleiche erste Slides).
+        // slide() clamps; v is unchanged (same first slides).
         fullReveal.slide(posH, posV);
         revealEl.style.visibility = "";
-        // Absicherung: Reveal 4.6 liest beim Start einer Instanz intern die
-        // URL (leerer Hash → Folie 1) — falls das die Ziel-Position im
-        // selben Frame noch überschreibt, sie im nächsten Frame wiederherstellen.
+        // Safeguard: Reveal 4.6 internally reads the URL when starting an instance
+        // (empty hash → slide 1) — if that still overwrites the target position in the
+        // same frame, restore it in the next frame.
         requestAnimationFrame(() => {
-          if (state.reveal !== fullReveal) return; // Fallback-Remount gelaufen
+          if (state.reveal !== fullReveal) return; // Fallback remount has run
           const cur = fullReveal.getIndices();
           if (cur.h !== posH || (cur.v || 0) !== posV) {
             console.info(`[slides-preview] Deck ${deckId}: Position auf Folie ${cur.h + 1} zurückgesetzt, stelle Folie ${posH + 1} wieder her`);
@@ -356,32 +356,32 @@
           }
         });
         done = true;
-        setDeckLoading(shell, false); // volles Deck steht
+        setDeckLoading(shell, false); // full deck is ready
       } catch (e) {
-        setDeckLoading(shell, false); // Upgrade fehlgeschlagen → Mini bleibt
-        upgrading = false; // Beim nächsten Blättern erneut versuchen
-        requestedH = null; // Altes Ziel verwerfen (Mini-Vorschau wird neu gemountet)
+        setDeckLoading(shell, false); // upgrade failed → mini stays
+        upgrading = false; // try again on next paging
+        requestedH = null; // discard old target (mini preview will be remounted)
         try {
-          // Alte Instanz loswerden (falls destroy noch nicht gelaufen ist),
-          // sonst leben zwei Instanzen auf demselben Element.
+          // Get rid of the old instance (if destroy has not run yet),
+          // otherwise two instances live on the same element.
           if (!destroyed) { try { state.reveal.destroy(); } catch (e2) {} }
           shell.querySelector(".reveal").style.visibility = "";
           state.reveal = await mountPreviewDeck(shell, deckId, slides.slice(0, MINI_PREVIEW_SLIDES));
-        } catch (e2) { /* Vorschau bleibt leer */ }
+        } catch (e2) { /* preview stays empty */ }
       }
     };
 
-    // Fangnetz: Reveal's Pointer-Zonen (Klick auf die Folie selbst) feuern
-    // kein Control-Event → slidechanged als zweiter Upgrade-Trigger.
+    // Safety net: Reveal's pointer zones (click on the slide itself) fire
+    // no control event → slidechanged as a second upgrade trigger.
     state.reveal.on("slidechanged", (e) => {
       if (!upgrading && !done && e.indexh >= 1) startUpgrade();
     });
 
-    // Capture-Phase: läuft VOR Reveal's Button-Handler → die gelesene
-    // Position ist die PRE-Move-Position (sonst ließe sich "Klick am Ende
-    // des Mini-Decks" nicht von "erfolgreich eine weiter" unterscheiden).
-    // Listener lebt auf dem beständigen .reveal-DOM → überlebt den
-    // Mini→Voll-Instance-Swap.
+    // Capture phase: runs BEFORE Reveal's button handler → the read
+    // position is the PRE-move position (otherwise "click at the end
+    // of the mini deck" could not be told apart from "successfully moved one on").
+    // Listener lives on the persistent .reveal DOM → survives the
+    // mini→full instance swap.
     shell.querySelector(".reveal").addEventListener("click", (ev) => {
       if (done || !state.reveal) return;
       const t = ev.target instanceof Element ? ev.target : null;
@@ -390,30 +390,30 @@
       if (!btn) return;
       const r = state.reveal;
       if (btn.classList.contains("navigate-left")) {
-        requestedH = null; // Richtung gewechselt → "Weiter"-Ziel verwerfen
+        requestedH = null; // direction changed → discard "next" target
         return;
       }
       const idx = r.getIndices();
       const hCount = r.getHorizontalSlides().length;
       if (idx.h >= hCount - 1) {
-        // "Weiter" am Ende des Mini-Decks: Reveal kann nicht weiter →
-        // Ziel akkumulieren, wird nach dem Swap nachgeholt.
+        // "Next" at the end of the mini deck: Reveal cannot advance →
+        // accumulate target, caught up after the swap.
         requestedH = Math.min(slides.length - 1, (requestedH ?? idx.h) + 1);
       } else {
         requestedH = idx.h + 1;
       }
-      // Erstes Blättern ab Slide 2 (oder Klick am Mini-Ende) → volles Deck
-      // nachladen (das slidechanged-Fangnetz deckt Pointer-Zonen-Klicks ab).
+      // First paging from slide 2 (or click at the mini end) → load the full deck
+      // (the slidechanged safety net covers pointer-zone clicks).
       if (!upgrading) startUpgrade();
     }, true);
   }
 
-  // deckId → { reveal }: State der Kachel-Instanzen (für Live-Remounts).
+  // deckId → { reveal }: state of the tile instances (for live remounts).
   const deckStates = new Map();
 
-  // Kachel-Vorschau (neu) laden + mounten. full = volles Deck statt Mini
-  // (Live-Remount, wenn der Nutzer tiefer als das Mini-Deck stand).
-  // state.mounting = Schutz gegen parallele Mounts (Initial-Load vs. Live).
+  // Load + mount tile preview (again). full = full deck instead of mini
+  // (live remount, when the user was deeper than the mini deck).
+  // state.mounting = guard against parallel mounts (initial load vs. live).
   async function slMountDeck(d, state, { full = false } = {}) {
     if (state.mounting) return;
     state.mounting = true;
@@ -423,7 +423,7 @@
       const emptyEl = shell.querySelector(".deck-preview-empty");
       const res = await fetch(`/api/courses/${courseId}/materials/${d.id}`, { credentials: "same-origin" });
       if (res.status === 404) {
-        // Deck gelöscht oder für Studierende versteckt (z. B. per MCP) → Kachel entfernen
+        // Deck deleted or hidden from students (e.g. via MCP) → remove tile
         shell.closest("[data-deck-id]")?.remove();
         deckStates.delete(d.id);
         return;
@@ -432,12 +432,12 @@
       if (data && data.access && window.aicampusDeckAccess) aicampusDeckAccess.update(d.id, data.access);
       if (!data) {
         emptyEl.textContent = _("Error loading");
-        setDeckLoading(shell, false); // Remount während Upgrade: Overlay weg
+        setDeckLoading(shell, false); // remount during upgrade: overlay gone
         return;
       }
       const slides = await parseSlides(data.content || "");
       if (slides.length === 0) {
-        // Empty-State bleibt sichtbar (Platzhalter war "Deck wird geladen…").
+        // Empty state stays visible (placeholder was "Loading deck…").
         emptyEl.textContent = _("Empty deck");
         setDeckLoading(shell, false);
         return;
@@ -447,7 +447,7 @@
         shell, d.id,
         isMini ? slides.slice(0, MINI_PREVIEW_SLIDES) : slides
       );
-      setDeckLoading(shell, false); // frische Vorschau ist bedienbar
+      setDeckLoading(shell, false); // fresh preview is usable
       if (isMini) wireFullDeckUpgrade(shell, d.id, slides, state);
     } finally {
       state.mounting = false;
@@ -463,9 +463,9 @@
     });
   }
 
-  // ─── Live-Update (MCP): Deck/Quellen außerhalb bearbeitet ─────────
-  // Kachel neu mounten (aktuelle Folie bleibt erhalten);
-  // flash = blauer Rahmen als Hinblinzler (nur bei Deck-Änderungen).
+  // ─── Live update (MCP): deck/sources edited elsewhere ─────────
+  // Remount tile (current slide is preserved);
+  // flash = blue frame as a blink hint (only for deck changes).
   function slRemountDeck(deckId, flash) {
     const shell = document.querySelector(`[data-deck-preview="${deckId}"]`);
     if (!shell) { if (flash) location.reload(); return; }
@@ -476,7 +476,7 @@
     try { state.reveal.destroy(); } catch (e) {}
     state.reveal = null;
     slMountDeck({ id: deckId }, state, { full: posH >= MINI_PREVIEW_SLIDES }).then(() => {
-      if (state.reveal) state.reveal.slide(posH, posV); // slide() clampt
+      if (state.reveal) state.reveal.slide(posH, posV); // slide() clamps
       if (!flash) return;
       const tile = shell.closest("[data-deck-id]");
       if (tile) {
@@ -486,10 +486,10 @@
       }
     }).catch(() => location.reload());
   }
-  // Deck-Änderung: neu angelegt → Reload (Kachel serverseitig gerendert),
-  // sonst gezieltes Remount der Kachel.
-  // Ohne Kachel (neues Deck): nur neu laden, wenn es für mich sichtbar ist
-  // (Studierende: Edits an versteckten Decks → 404 → ignorieren).
+  // Deck change: newly created → reload (tile rendered server-side),
+  // otherwise targeted remount of the tile.
+  // Without tile (new deck): only reload if it is visible to me
+  // (students: edits to hidden decks → 404 → ignore).
   async function slLiveDeckUpdate(deckId) {
     if (document.querySelector(`[data-deck-preview="${deckId}"]`)) { slRemountDeck(deckId, true); return; }
     const res = await fetch(`/api/courses/${courseId}/materials/${deckId}`, { credentials: "same-origin" });
@@ -500,18 +500,18 @@
     if (data.entity_type !== "slide_deck") return;
     if (data.origin_type === "reorder") { slLiveReorderDecks(); return; }
     if (data.embedded) {
-      // Eingebettete Aufgabe/Quelle/Medium geändert (Server schickt das nur
-      // an Decks, die es verwenden) → Kachel stumm neu mounten; Aufgabe/
-      // Quelle nur, wenn sich ihre Refmap-Daten geändert haben.
-      // widget: @task_mc:/@task_applet:-Widget betroffen → immer neu mounten
+      // Embedded task/source/medium changed (server sends this only
+      // to decks that use it) → silently remount tile; task/
+      // source only if their refmap data changed.
+      // widget: @task_mc:/@task_applet: widget affected → always remount
       if (data.widget || (data.origin_type !== "task" && data.origin_type !== "reference")) { slRemountDeck(data.entity_id, false); return; }
       refreshCourseRefMapChanged().then((changed) => { if (changed) slRemountDeck(data.entity_id, false); });
       return;
     }
     slLiveDeckUpdate(data.entity_id);
   });
-  // Resync (verpasste Events unbekannt): neue/entfernte Decks → Reload,
-  // sonst Reihenfolge abgleichen + alle Kacheln still neu mounten.
+  // Resync (missed events unknown): new/removed decks → reload,
+  // otherwise reconcile order + silently remount all tiles.
   async function slLiveResync() {
     const res = await fetch(`/api/courses/${courseId}/materials`, { credentials: "same-origin" });
     if (!res.ok) return;
@@ -521,8 +521,8 @@
     await slLiveReorderDecks();
     for (const deckId of deckStates.keys()) slRemountDeck(deckId, false);
   }
-  // Decks per MCP umsortiert → Kacheln still umhängen (Reihenfolge vom Server),
-  // Refmap neu laden und Kacheln neu mounten (S-Nummern hängen an der Reihenfolge).
+  // Decks reordered via MCP → silently re-attach tiles (order from server),
+  // reload refmap and remount tiles (S numbers depend on the order).
   async function slLiveReorderDecks() {
     const grid = document.getElementById("deck-grid");
     const res = await fetch(`/api/courses/${courseId}/materials`, { credentials: "same-origin" });
@@ -532,13 +532,13 @@
       .map((d) => grid.querySelector(`:scope > [data-deck-id="${d.id}"]`))
       .filter(Boolean);
     const cur = [...grid.querySelectorAll(":scope > [data-deck-id]")];
-    if (cur.every((t, i) => t === tiles[i])) return; // Reihenfolge unverändert
+    if (cur.every((t, i) => t === tiles[i])) return; // order unchanged
     tiles.forEach((t) => grid.insertBefore(t, anchor));
     await refreshCourseRefMap();
     for (const deckId of deckStates.keys()) slRemountDeck(deckId, false);
   }
 
-  // ─── Deck-Verwaltung ────────────────────────────────────────────
+  // ─── Deck management ────────────────────────────────────────────
 
   window.createDeck = async function () {
     try {
@@ -558,8 +558,8 @@
         showToast(data.detail || _("Error creating."), "error");
         return;
       }
-      // ?new=1: „Fertig“ ohne Änderung verwirft das Deck wieder
-      // (slides_edit.html) — es bleibt kein leeres Deck in der Liste.
+      // ?new=1: "Done" without changes discards the deck again
+      // (slides_edit.html) — no empty deck remains in the list.
       window.location.href = `/courses/${courseId}/slides/${data.material.id}?new=1`;
     } catch (err) {
       showToast(_("Error: {msg}", { msg: err.message }), "error");
@@ -567,8 +567,8 @@
   };
 
   window.deleteDeck = function (deckId) {
-    // Titel aus dem vorhandenen decks-Array auflösen (nicht per tojson im
-    // onclick-Attribute übergeben – Anführungszeichen würden das HTML-Attribut
+    // Resolve title from the existing decks array (not passed via tojson in the
+    // onclick attribute – quotes would break the HTML attribute).
     // abbrechen).
     const d = decks.find((x) => x.id === deckId);
     if (!confirm(d && d.title ? _("Really move slide deck „{title}“ to the trash?", { title: d.title }) : _("Really move this slide deck to the trash?"))) return;
@@ -585,11 +585,11 @@
       .catch((err) => showToast(err.message, "error"));
   };
 
-  // Kachel ohne Reload entfernen (Fade-Out wie bei den Aufgaben-Listen).
+  // Remove tile without reload (fade-out like in the task lists).
   function removeDeckTile(deckId) {
     const di = decks.findIndex((x) => x.id === deckId);
     if (di >= 0) decks.splice(di, 1);
-    // Kachel-Reveal-Instanz ordnungsgemäß aufräumen (gleicher Weg wie slRemountDeck)
+    // Properly clean up the tile Reveal instance (same way as slRemountDeck)
     const state = deckStates.get(deckId);
     if (state) {
       try { state.reveal.destroy(); } catch (e) {}
@@ -606,9 +606,9 @@
     if (countEl) countEl.textContent = n === 1 ? _("1 deck") : _("{n} decks", { n });
   }
 
-  // ─── Drag-and-Drop: Deck-Reihenfolge (nur Tutor/PROF) ───────────
-  // Handle unten links in der Kachel. Die „Anlegen“-Kachel ist per
-  // filter ausgeschlossen und wird per onEnd-Fixup zuletzt gelassen.
+  // ─── Drag and drop: deck order (tutor/PROF only) ───────────
+  // Handle at the bottom left of the tile. The "Create" tile is excluded via
+  // filter and is kept last via an onEnd fixup.
   const grid = document.getElementById("deck-grid");
   const createBtn = grid ? grid.querySelector(".deck-create-btn") : null;
   if (grid && window.Sortable) {
@@ -635,13 +635,13 @@
           const data = await res.json();
           if (!res.ok) {
             showToast(data.detail || _("Error moving."), "error");
-            window.location.reload(); // Reihenfolge zurücksetzen bei Fehler
+            window.location.reload(); // reset order on error
             return;
           }
           showToast(_("Order updated."), "success");
-          // S-Nummern der slide-eigenen Labels hängen von der Deck-Reihenfolge
-          // ab → Kachel-Vorschauen (mit eingebrannten S-Nummern) nur per Reload
-          // korrekt. Ref-Map kommt serverseitig ohnehin aus display_order.
+          // S numbers of the slides' own labels depend on the deck order
+          // → tile previews (with baked-in S numbers) are only correct via
+          // reload. The ref map comes from display_order server-side anyway.
           window.location.reload();
         } catch (err) {
           showToast(_("Error: {msg}", { msg: err.message }), "error");
@@ -651,7 +651,7 @@
     });
   }
 
-  // ─── Design-Modal (Theme pro Kurs) ──────────────────────────────
+  // ─── Design modal (theme per course) ──────────────────────────────
 
   const themeState = {
     template: theme.template,
@@ -669,8 +669,8 @@
   };
   let previewReveal = null;
   let previewAspect = null;
-  // Media-ID → URL (vom Medien-Fetch befüllt, PROF/Admin): für die
-  // Live-Logo-Vorschau im Design-Modal (applyPreview).
+  // Media ID → URL (filled by the media fetch, PROF/admin): for the
+  // live logo preview in the design modal (applyPreview).
   const logoUrls = {};
 
   function syncThemeInputs() {
@@ -723,8 +723,8 @@
     const el = document.getElementById("theme-preview");
     if (!el) return;
     const root = el.querySelector(".reveal");
-    // Theme-Variables auf dem Vorschau-Container (überschreiben die
-    // :root-Werte aus dem <style>-Block der Seite).
+    // Theme variables on the preview container (override the
+    // :root values from the page's <style> block).
     el.style.setProperty("--slides-primary", themeState.colors.primary);
     el.style.setProperty("--slides-accent", themeState.colors.accent);
     el.style.setProperty("--slides-bg", themeState.colors.background);
@@ -734,10 +734,10 @@
     el.style.setProperty("--slides-footer-scale", String(themeState.footer_scale));
     el.style.setProperty("--slides-aspect", String(themeState.aspect_value));
     el.style.setProperty("--slides-logo-scale", String(themeState.logo_scale));
-    // Live-Logo-Vorschau: die Auswahl wird auf der Vorschau selbst
-    // überschrieben (URL aus logoUrls, "none" entfernt das Logo). Ohne
-    // geladene logoUrls (Fetch noch offen) bleibt der :root-Wert wirksam —
-    // die gespeicherte Logo-Auswahl wird dann angezeigt.
+    // Live logo preview: the selection is overridden on the preview
+    // itself (URL from logoUrls, "none" removes the logo). Without
+    // loaded logoUrls (fetch still pending) the :root value stays in effect —
+    // the saved logo selection is then displayed.
     if (themeState.logo_media_id) {
       const url = logoUrls[themeState.logo_media_id];
       if (url) el.style.setProperty("--slides-logo", 'url("' + url + '")');
@@ -751,14 +751,14 @@
       (themeState.logo_media_id
         ? " slides-has-logo slides-logo-" + themeState.logo_position
         : "");
-    // Gleiche Vorschau wie Kacheln/Editor: echte eingebettete Reveal-Instanz
-    // (Beispiel-Folie). Neu gebaut wird nur bei Seitenverhältnis-Wechsel
-    // (Reveal braucht dafür neue width/height); Farben/Schrift/Logo/Footer
-    // wirken live über CSS-Variables, Klassen und data-footer.
+    // Same preview as tiles/editor: real embedded Reveal instance
+    // (sample slide). Rebuilt only on aspect-ratio change
+    // (Reveal needs new width/height for that); colors/font/logo/footer
+    // take effect live via CSS variables, classes and data-footer.
     if (previewAspect !== themeState.aspect_value) {
       previewAspect = themeState.aspect_value;
       if (previewReveal) {
-        try { previewReveal.destroy(); } catch (e) { /* ältere Instanz */ }
+        try { previewReveal.destroy(); } catch (e) { /* older instance */ }
         previewReveal = null;
       }
       const slidesEl = el.querySelector(".slides");
@@ -769,7 +769,7 @@
         _("# Sample slide\n\nA paragraph with **bold** and $E = mc^2$.\n\n- Point one\n- Point two")
       ))[0];
       slidesEl.appendChild(await buildSlideSection(slide, null));
-      // Auto-Fit: Folienkörper auf die Folie skalieren (s. fitSlides in slides.js)
+      // Auto-fit: scale the slide body to the slide (see fitSlides in slides.js)
       fitSlides(slidesEl, W, H);
       previewReveal = new Reveal(root, {
         embedded: true,
@@ -785,26 +785,26 @@
         width: W,
         height: H,
         autoAnimateMatcher: aicampusAutoAnimateMatcher,
-        // Code-Blöcke: s. slides_present.html (escapeHTML: false — der
-        // Renderer liefert bereits HTML-escapten Code).
+        // Code blocks: see slides_present.html (escapeHTML: false — the
+        // renderer already delivers HTML-escaped code).
         highlight: { escapeHTML: false },
         plugins: [RevealHighlight],
       });
-      // Code-LaTeX nach Reveal's Highlight-Pass
+      // Code LaTeX after Reveal's highlight pass
       aicampusWireCodeMath(previewReveal);
       await previewReveal.initialize();
-      // Folien-Hintergrund-Zoom ({zoom=X} bei Applet-/Website-Backgrounds)
+      // Slide background zoom ({zoom=X} for applet/website backgrounds)
       wireBgZoom(previewReveal);
     }
-    // Footer am Canvas (data-footer) — ohne Rebuild umschaltbar.
+    // Footer on the canvas (data-footer) — switchable without rebuild.
     const slidesEl = el.querySelector(".slides");
     if (themeState.footer && FOOTER_TEXT) {
       slidesEl.setAttribute("data-footer", FOOTER_TEXT);
     } else {
       slidesEl.removeAttribute("data-footer");
     }
-    // Auto-Fit: Schrift-/Abstand-Änderung (Slider) wirken live per
-    // CSS-Variable ohne Rebuild → die Beispiel-Folie neu fiten.
+    // Auto-fit: font/spacing changes (slider) take effect live via
+    // CSS variable without rebuild → re-fit the sample slide.
     fitSlides(slidesEl, 960, Math.round(960 / themeState.aspect_value));
   }
 
@@ -814,8 +814,8 @@
     await applyPreview();
   };
 
-  // Auto-Save: jede Änderung im Dialog wird (entprellt) gespeichert; die Seite
-  // (Kacheln etc.) lädt beim Schließen neu, wenn etwas gespeichert wurde.
+  // Auto-save: every change in the dialog is saved (debounced); the page
+  // (tiles etc.) reloads on close if something was saved.
   let saveTimer = 0, saved = false;
   window.closeThemeModal = async function () {
     if (saveTimer) await saveTheme();
@@ -931,16 +931,16 @@
     }
   }
 
-  // Änderungen im Dialog (Handler laufen vorher und setzen themeState) → speichern
-  // (Dialog-HTML steht erst nach diesem Script → Delegation am document)
+  // Changes in the dialog (handlers run beforehand and set themeState) → save
+  // (dialog HTML only appears after this script → delegation on document)
   const queueSave = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveTheme, 500); };
   const inModal = (e) => e.target.closest?.("#theme-modal");
   document.addEventListener("input", (e) => { if (inModal(e)) queueSave(); });
   document.addEventListener("change", (e) => { if (inModal(e)) queueSave(); });
   document.addEventListener("click", (e) => { if (e.target.closest?.("#theme-modal [data-tmpl]")) queueSave(); });
 
-  // Logo-Auswahl (nur PROF/Admin: Medien-API ist PROF-only —
-  // ungebremst wäre es für Tutor/Student ein 403)
+  // Logo selection (PROF/admin only: media API is PROF-only —
+  // unthrottled it would be a 403 for tutor/student)
   {% if is_prof or is_admin %}
   fetch(`/api/courses/${courseId}/media`, { credentials: "same-origin" })
     .then((r) => (r.ok ? r.json() : []))
@@ -963,7 +963,7 @@
 
 {% if is_tutor or is_admin %}
 
-<!-- ═══ Design-Modal (Folien-Theme pro Kurs) ═══ -->
+<!-- ═══ Design modal (slide theme per course) ═══ -->
 <div id="theme-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50"
      onclick="if (event.target === this) closeThemeModal()">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4 overflow-hidden py-4">
@@ -974,7 +974,7 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <!-- Steuerungen -->
+      <!-- Controls -->
       <div class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-2">{{ _("Template") }}</label>
@@ -1078,7 +1078,7 @@
         {% endif %}
       </div>
 
-      <!-- Live-Vorschau (breite Ansicht: oben angeheftet) -->
+      <!-- Live preview (wide view: pinned at top) -->
       <div class="md:sticky md:top-0 md:self-start">
         <label class="block text-sm font-medium text-gray-700 mb-2">{{ _("Preview (sample slide)") }}</label>
         <div id="theme-preview" class="slides-preview-shell border border-gray-200">

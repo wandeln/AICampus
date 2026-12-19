@@ -1,12 +1,12 @@
 """
-Einladungslink (QR) für Externe ohne Account — Taste I in der Präsentation.
+Invite link (QR) for external guests without an account — key I in the presentation.
 
-Gäste bekommen beim Öffnen von /i/{token} das Cookie ``aicampus_invite``; bei jedem
-Request wird das Token gegen ``slide_invites`` geprüft (Löschen/Regenerieren wirken
-sofort). Gäste dürfen nur das eine Deck lesen (read-only) und haben dieselben Rechte
-wie Studierende: Deck versteckt → kein Zugriff; Notizen nur, wenn für Studis freigegeben.
+Guests receive the cookie ``aicampus_invite`` when opening /i/{token}; on every
+request the token is checked against ``slide_invites`` (deleting/regenerating take
+effect immediately). Guests may only read the one deck (read-only) and have the same rights
+as students: deck hidden → no access; notes only if released for students.
 
-Siehe docs/LLM-plans/slide-invite-link-plan.md.
+See docs/LLM-plans/slide-invite-link-plan.md.
 """
 
 import secrets
@@ -35,7 +35,7 @@ def get(session: Session, deck_id: int) -> Optional[SlideInvite]:
 
 
 def create_or_regenerate(session: Session, deck_id: int, user_id: int) -> SlideInvite:
-    """Link anlegen bzw. neues Token (alter Link sofort ungültig)."""
+    """Create the link or a new token (old link immediately invalid)."""
     inv = session.get(SlideInvite, deck_id)
     if inv is None:
         inv = SlideInvite(deck_id=deck_id, token=_new_token(), updated_by=user_id)
@@ -48,7 +48,7 @@ def create_or_regenerate(session: Session, deck_id: int, user_id: int) -> SlideI
 
 
 def delete(session: Session, deck_id: int) -> None:
-    """Link löschen (ungültig)."""
+    """Delete the link (invalidate)."""
     inv = session.get(SlideInvite, deck_id)
     if inv is not None:
         session.delete(inv)
@@ -56,7 +56,7 @@ def delete(session: Session, deck_id: int) -> None:
 
 
 def by_token(session: Session, token: str) -> Optional[SlideInvite]:
-    """Gültige Einladung zum Token (Deck vorhanden und für Studis sichtbar), sonst None."""
+    """Valid invite for the token (deck exists and is visible to students), else None."""
     if not token or len(token) > 64:
         return None
     inv = session.exec(select(SlideInvite).where(SlideInvite.token == token)).first()
@@ -64,7 +64,7 @@ def by_token(session: Session, token: str) -> Optional[SlideInvite]:
         return None
     deck = session.get(CourseMaterial, inv.deck_id)
     if (deck is None or deck.deleted_at is not None or deck.material_type != MaterialType.SLIDES
-            or not deck.is_visible):   # Gäste dürfen nie mehr als Studierende
+            or not deck.is_visible):   # guests must never get more than students
         return None
     return inv
 
@@ -79,7 +79,7 @@ def is_member(session: Session, user: Optional[User], course_id: int) -> bool:
 
 
 def invite_from_cookie(session: Session, cookies, course_id: int, deck_id: Optional[int] = None) -> Optional[SlideInvite]:
-    """Gültige Einladung aus dem Cookie — nur für diesen Kurs (und dieses Deck, falls angegeben)."""
+    """Valid invite from the cookie — only for this course (and this deck, if given)."""
     inv = by_token(session, cookies.get(COOKIE, ""))
     if inv is None:
         return None
@@ -91,10 +91,10 @@ def invite_from_cookie(session: Session, cookies, course_id: int, deck_id: Optio
 
 def guest_for(request: Request, session: Session, user: Optional[User],
               course_id: int, deck_id: Optional[int] = None) -> Optional[SlideInvite]:
-    """None → normaler Zugriff (eingeloggtes Kursmitglied/Admin hat Vorrang).
-    Sonst die Einladung des Gasts; ohne beides 401/403."""
+    """None → normal access (logged-in course member/admin takes precedence).
+    Otherwise the guest's invite; with neither, 401/403."""
     if is_member(session, user, course_id) or enrollment_service.is_preview(session, user, course_id):
-        return None   # Kurs-Vorschau (Kurs entdecken): Rechte prüft enrollment_service.read_access
+        return None   # course preview (discover courses): permissions checked by enrollment_service.read_access
     inv = invite_from_cookie(session, request.cookies, course_id, deck_id)
     if inv is None:
         if user is None:
@@ -104,6 +104,6 @@ def guest_for(request: Request, session: Session, user: Optional[User],
 
 
 def deck_uses_media(session: Session, inv: SlideInvite, filename: str) -> bool:
-    """Gäste dürfen nur Medien laden, die im Deck-Inhalt vorkommen."""
+    """Guests may only load media that appear in the deck content."""
     deck = session.get(CourseMaterial, inv.deck_id)
     return bool(deck and filename in (deck.content or ""))

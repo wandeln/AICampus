@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  {# Browser-Chrom (insb. mobile Addressleiste) passend zur Nav (bg-blue-700) #}
+  {# Browser chrome (esp. mobile address bar) matching the nav (bg-blue-700) #}
   <meta name="theme-color" content="#1d4ed8">
-  <!-- Favicon (eigene Plattform-Icon) -->
+  <!-- Favicon (own platform icon) -->
   <link rel="icon" type="image/png" href="{{ asset('aicampus_icon.png') }}">
-  {# Gemeinsame Icons für static/js (Quelle: partials/icons.html) #}
+  {# Shared icons for static/js (source: partials/icons.html) #}
   <script>window.AICAMPUS_ICONS = { eye: {{ eye_paths() | tojson }}, eyeOff: {{ eye_paths(true) | tojson }}, trash: {{ trash_icon() | tojson }}, plus: {{ plus_icon() | tojson }}, share: {{ share_icon() | tojson }}, chevronLeft: {{ chevron('left', 'h-4 w-4') | tojson }}, chevronRight: {{ chevron('right', 'h-4 w-4') | tojson }} };</script>
   <title>AICampus{% block title %} - {{ page_title or _("Exercises") }}{% endblock %}</title>
 
   {# ─── SEO ────────────────────────────────────────────────────────
-     Pro Seite über den Template-Kontext (Routes in main.py):
-       page_title       → og:title (Default: "AICampus")
-       page_description → meta description (Default: Projektpitch)
-     canonical/og:url: öffentliche Basis-URL (X-Forwarded-Proto,
-     s. _public_base_url in main.py) + aktueller Pfad. #}
+     Per page via the template context (routes in main.py):
+       page_title       → og:title (default: "AICampus")
+       page_description → meta description (default: project pitch)
+     canonical/og:url: public base URL (X-Forwarded-Proto,
+     see _public_base_url in main.py) + current path. #}
   {% set seo_desc = page_description or _("AICampus – AI platform for STEM teaching: AI-generated exercises, automatic feedback and course material — locally with your own LLMs, no cloud.") %}
   <meta name="description" content="{{ seo_desc }}">
   <link rel="canonical" href="{{ public_base_url(request) ~ request.url.path.lstrip('/') }}">
@@ -35,26 +35,26 @@
   {% if course_lang() != ui_lang() %}<script src="/i18n/{{ course_lang() }}.js?v={{ i18n_version(course_lang()) }}&course=1"></script>{% endif %}
   <script src="{{ asset('js/i18n.js') }}"></script>
 
-  <!-- HTMX (BSD-3) — lokal gespiegelt -->
+  <!-- HTMX (BSD-3) — mirrored locally -->
   <script>
-    // Ein einziger EventSource (/api/notifications/stream) pro Seite — geteilt von Glocke,
-    // Forum und content-live.js. Hintergrund: HTTP/1.1 erlaubt nur 6 Verbindungen je Host;
-    // jede offene SSE-Verbindung belegt einen Platz, bei zu vielen hängen alle anderen
-    // Requests (z. B. Speaker-View: die Vorschau-Iframes laden nie). In Iframes gar keiner.
+    // A single EventSource (/api/notifications/stream) per page — shared by bell,
+    // forum and content-live.js. Background: HTTP/1.1 allows only 6 connections per host;
+    // every open SSE connection occupies a slot, with too many all other
+    // requests hang (e.g. speaker view: the preview iframes never load). None at all in iframes.
     window.aicampusStream = function () {
       if (window.self !== window.top) return null;
-      {% if not current_user %}return null;   // Gäste/nicht eingeloggt: Stream ist login-pflichtig
+      {% if not current_user %}return null;   // guests/not logged in: the stream requires login
       {% endif %}if (window._aicampusEs === undefined) {
         try { window._aicampusEs = aicampusOpenStream(); } catch { window._aicampusEs = null; }
       }
       return window._aicampusEs;
     };
-    // Stabiler Wrapper um den EventSource: Listener bleiben erhalten, auch wenn die
-    // Verbindung neu aufgebaut wird. Mobile Browser frieren Hintergrund-Tabs ein → die
-    // Verbindung reißt ab; EventSource verbindet sich selbst neu (Header Last-Event-ID →
-    // Server liefert verpasste Events nach). Ist er endgültig zu (z. B. 502 beim
-    // Container-Neustart), bauen wir ihn bei sichtbarem Tab neu auf (?last_event_id=).
-    // Events: "message" (Payload), "resync" (Lücke unbekannt → Inhalte neu laden).
+    // Stable wrapper around the EventSource: listeners are kept even when the
+    // connection is re-established. Mobile browsers freeze background tabs → the
+    // connection drops; EventSource reconnects by itself (header Last-Event-ID →
+    // server delivers missed events). If it is finally closed (e.g. 502 on
+    // container restart), we rebuild it when the tab is visible (?last_event_id=).
+    // Events: "message" (payload), "resync" (gap unknown → reload content).
     function aicampusOpenStream() {
       const target = new EventTarget();
       let es = null, lastId = "", closed = false;
@@ -78,9 +78,9 @@
       };
     }
     {% if current_user %}
-    // Session abgelaufen: Die API antwortet fetch-Requests mit 401 (statt 302 → Login-HTML).
-    // Zentral für ALLE Poller: einmalig Stream schließen und zum Login — die Seite wird
-    // verlassen, damit enden sämtliche Poll-Timer (sonst pollen tote Tabs endlos weiter).
+    // Session expired: the API answers fetch requests with 401 (instead of 302 → login HTML).
+    // Central for ALL pollers: close the stream once and go to login — the page is
+    // left, so all poll timers end (otherwise dead tabs keep polling forever).
     (function () {
       const origFetch = window.fetch;
       let lost = false;
@@ -103,7 +103,7 @@
   </script>
   <script src="{{ asset('vendor/htmx.min.js') }}"></script>
 
-  <!-- Tailwind CSS (MIT) Play CDN v3.4.17 — lokal gespiegelt (Production-Warnung entfernt) -->
+  <!-- Tailwind CSS (MIT) Play CDN v3.4.17 — mirrored locally (production warning removed) -->
   <script src="{{ asset('vendor/tailwind.js') }}"></script>
 
   <!-- Prevent Tailwind preflight from resetting markdown elements -->
@@ -128,8 +128,8 @@
     .markdown-preview h6 {
       font-weight: 700 !important;
     }
-    /* .aicampus-bibliography: Quellenverzeichnis — die [N]-Nummer steht im
-       Eintrag selbst, daher bewusst ohne List-Marker (sonst doppelte Nummer). */
+    /* .aicampus-bibliography: bibliography — the [N] number is part of the
+       entry itself, hence deliberately without list marker (otherwise duplicate number). */
     .markdown-preview ul:not(.aicampus-bibliography) {
       list-style-type: disc !important;
     }
@@ -147,54 +147,54 @@
     }
   </style>
 
-  <!-- CodeMirror 6 (MIT) — nur laden wenn benötigt (jsDelivr-CDN, pinned).
-       Kein CSS-Link: @codemirror/view injiziert die Basistyle zur Laufzeit.
-       Das Shim (klassisch, synchron) stellt window.CodeMirror sofort für die
-       Inline-Skripts bereit; das ES-Modul lädt den CM6-Kern und upgradet
-       die Platzhalter-Editoren (Undo/Redo, One Dark, Annotationen, NASM). -->
+  <!-- CodeMirror 6 (MIT) — load only if needed (jsDelivr CDN, pinned).
+       No CSS link: @codemirror/view injects the base styles at runtime.
+       The shim (classic, synchronous) provides window.CodeMirror immediately for the
+       inline scripts; the ES module loads the CM6 core and upgrades
+       the placeholder editors (undo/redo, One Dark, annotations, NASM). -->
   {% if code_editor %}
-  <!-- CM6 via CDN: Importmap pinnt alle @codemirror/*- und @lezer/*-
-       Abhängigkeiten auf exakt eine Version pro Paket (wichtig,
-       sonst landen zwei Instanzen von @codemirror/state im Graphen).
-       INLINE statt src=…: Externe Import Maps (src) unterstützt Chrome
-       erst ab v135; inline geht in allen Chrome ≥ 89. Das JSON ist über
-       Jinja-Include ein Teil dieser Seite (HTML ist no-store, daher immer
-       aktuell) — separate Datei: templates/codemirror6-importmap.json. -->
+  <!-- CM6 via CDN: the import map pins all @codemirror/* and @lezer/*
+       dependencies to exactly one version per package (important,
+       otherwise two instances of @codemirror/state end up in the graph).
+       INLINE instead of src=…: external import maps (src) are supported by Chrome
+       only from v135; inline works in all Chrome ≥ 89. The JSON is part of this page
+       via Jinja include (HTML is no-store, hence always
+       current) — separate file: templates/codemirror6-importmap.json. -->
   <script type="importmap">{% include "codemirror6-importmap.json" %}</script>
   <script src="{{ asset('js/codemirror6-shim.js') }}"></script>
   <script type="module" src="{{ asset('js/codemirror6-setup.js') }}"></script>
   {% endif %}
 
-  <!-- KaTeX (MIT) — LaTeX-Rendering (lokal gespiegelt) -->
+  <!-- KaTeX (MIT) — LaTeX rendering (mirrored locally) -->
   <link rel="stylesheet" href="{{ asset('vendor/katex/katex.min.css') }}">
   <script src="{{ asset('vendor/katex/katex.min.js') }}"></script>
   <script src="{{ asset('vendor/katex/contrib/auto-render.min.js') }}"></script>
   <script src="{{ asset('js/tex-title.js') }}"></script>
 
-  <!-- marked (MIT) — Markdown-Parser (lokal gespiegelt, pinnig 14.1.0) -->
+  <!-- marked (MIT) — Markdown parser (mirrored locally, pinned 14.1.0) -->
   <script src="{{ asset('vendor/marked.min.js') }}"></script>
 
-  <!-- DOMPurify (Apache 2.0) — HTML-Sanitizer zur XSS-Prävention (lokal gespiegelt, 3.2.5) -->
+  <!-- DOMPurify (Apache 2.0) — HTML sanitizer for XSS prevention (mirrored locally, 3.2.5) -->
   <script src="{{ asset('vendor/dompurify.min.js') }}"></script>
 
-  <!-- highlight.js (BSD-3) — Syntax-Highlighting (includes Python) (lokal gespiegelt, 11.11.1) -->
+  <!-- highlight.js (BSD-3) — syntax highlighting (includes Python) (mirrored locally, 11.11.1) -->
   <script src="{{ asset('vendor/highlight.min.js') }}"></script>
-  <!-- Zeilennummern (hljs.lineNumbersBlock, Skript) + Reveal-Highlight-Plugin (Slides) -->
+  <!-- Line numbers (hljs.lineNumbersBlock, script) + Reveal highlight plugin (slides) -->
   <script src="{{ asset('vendor/reveal/plugin/highlight/aicampus-highlight.js') }}"></script>
   <link rel="stylesheet" href="{{ asset('vendor/highlight-atom-one-dark.min.css') }}">
 
-  <!-- Mermaid.js (MIT) — Diagram-Rendering (lokal gespiegelt, 12.2.0) -->
+  <!-- Mermaid.js (MIT) — diagram rendering (mirrored locally, 12.2.0) -->
   <script src="{{ asset('vendor/mermaid.min.js') }}"></script>
 
   <!-- Custom JS: Markdown + LaTeX Renderer -->
   <script src="{{ asset('js/markdown-renderer.js') }}"></script>
   <script src="{{ asset('js/applet-task.js') }}"></script>
   <script src="{{ asset('js/motivation.js') }}"></script>
-  <!-- @task_mc:-Widget (interaktive MC-Aufgabe in Skript/Folien) -->
+  <!-- @task_mc: widget (interactive MC task in script/slides) -->
   <script src="{{ asset('js/task-mc.js') }}"></script>
-  <!-- @task_applet:-Widget (interaktive Applet-Aufgabe in Skript/Folien) -->
+  <!-- @task_applet: widget (interactive applet task in script/slides) -->
   <script src="{{ asset('js/task-applet.js') }}"></script>
-  <!-- @username/@profile:-Verweise (Name, Profilbild, DM-Icon) -->
+  <!-- @username/@profile: references (name, profile picture, DM icon) -->
   <script src="{{ asset('js/user-mentions.js') }}"></script>
 
   <!-- Custom CSS -->
@@ -204,17 +204,17 @@
 </head>
 <body class="bg-gray-50 min-h-screen flex flex-col {% block body_class %}{% endblock %}">
 
-  {# main_nav/site_footer: Child-Templates können die Blöcke (konditional)
-     überschreiben, um die Seiten-Chrom wegzulassen (z. B. das
-     Live-Dashboard zur Präsentation/Slide-Einbettung). #}
+  {# main_nav/site_footer: child templates can override the blocks (conditionally)
+     to omit the page chrome (e.g. the
+     live dashboard for presentation/slide embedding). #}
   {% block main_nav %}
   <!-- ─── Navigation ──────────────────────────────────────────── -->
   <nav class="sticky top-0 z-50 bg-blue-700 text-white shadow-lg">
     <div class="container mx-auto px-4 py-1 flex items-center justify-between">
 
       <!-- Logo / Home -->
-      {# Brand-Text: beim Scrollen auf Kursseiten wird "AICampus" nach oben
-         raus- und der Kurstitel von unten reingeschoben (JS unten,
+      {# Brand text: when scrolling on course pages "AICampus" is pushed out
+         to the top and the course title is pushed in from below (JS below,
          CSS .nav-brand-swap in main.css). #}
       <div class="text-xl font-bold flex items-center gap-2 mr-2 py-1 min-w-0">
         <a href="/" class="shrink-0 hover:opacity-90 transition">
@@ -226,21 +226,21 @@
         </span>
       </div>
 
-      {# Desktop Navigation: nur noch das Account-Menü (Avatar-Klick).
-         Kurs-Auswahl, Admin-Konsole und Abmelden sitzen jetzt im
-         Dropdown (#user-menu). Das nav hat bewusst KEIN overflow-x:auto:
-         sonst würde das absolut positionierte Dropdown abgeschnitten. #}
+      {# Desktop navigation: only the account menu remains (avatar click).
+         Course selection, admin console and logout now sit in the
+         dropdown (#user-menu). The nav deliberately has NO overflow-x:auto:
+         otherwise the absolutely positioned dropdown would be clipped. #}
       {% if current_user %}
-      {# Rechts-Gruppe (Glocke + Account + Burger): justify-between verteile
-         sonst jeden Flex-Kind einzeln und die Glocke wäre zentriert. #}
+      {# Right group (bell + account + burger): justify-between would otherwise distribute
+         each flex child individually and the bell would be centered. #}
       <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-      <!-- Benachrichtigungen: Glocke + Ungelesen-Badge (pollt /api/notifications) -->
+      <!-- Notifications: bell + unread badge (polls /api/notifications) -->
       <div class="relative flex items-center h-12" id="notif-wrap">
         <button
           type="button"
           id="notif-btn"
-          {# Wrapper bleibt h-12 (wie der Account-Button), damit beide Menüs
-             (top-full) auf gleicher Höhe öffnen; Hover-Highlight ist rund. #}
+          {# Wrapper stays h-12 (like the account button) so that both menus
+             (top-full) open at the same height; hover highlight is round. #}
           class="relative flex items-center justify-center w-10 h-10 rounded-full hover:bg-blue-600/70 transition"
           aria-haspopup="true"
           aria-expanded="false"
@@ -255,10 +255,10 @@
         </button>
 
         <div id="notif-menu" class="hidden absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl bg-blue-700 border border-blue-500/50 shadow-2xl">
-          {# M3: Browser-Push — ganz oben im Menü, nur wenn VAPID-Keys
-             konfiguriert sind. Initially hidden; JS zeigt es je nach
-             Subscription-Status (bei aktivem Push wird in den
-             User-Settings verwalten). #}
+          {# M3: browser push — at the very top of the menu, only if VAPID keys
+             are configured. Initially hidden; JS shows it depending on the
+             subscription status (when push is active it is managed in the
+             user settings). #}
           {% if push_config.enabled %}
           <div id="notif-push-row" class="hidden p-1.5 border-b border-blue-500/50">
             <button type="button" id="notif-push-btn"
@@ -275,8 +275,8 @@
             </button>
           </div>
           <div id="notif-list" class="notif-scroll max-h-96 overflow-y-auto p-1.5 space-y-1"></div>
-          {# Kein p-1.5: Zeile ist bündig (px-3 py-2), damit der Footer
-             exakt so hoch ist wie der Header oben. #}
+          {# No p-1.5: row is flush (px-3 py-2) so that the footer
+             is exactly as tall as the header above. #}
           <div class="border-t border-blue-500/50 overflow-hidden rounded-b-[11px]">
             <a href="/notifications/archive"
                class="flex items-center gap-2.5 px-3 py-2 text-sm text-blue-200 hover:bg-blue-600 hover:text-white transition">
@@ -291,8 +291,8 @@
         </div>
       </div>
 
-      <!-- Nachrichten: Sprechblase + Ungelesen-Badge (öffnet das DM-Panel,
-           s. #dm-panel unterhalb der Navbar; JS in static/js/dm-panel.js) -->
+      <!-- Messages: speech bubble + unread badge (opens the DM panel,
+           see #dm-panel below the navbar; JS in static/js/dm-panel.js) -->
       <div class="relative flex items-center h-12" id="dm-wrap">
         <button
           type="button"
@@ -335,14 +335,14 @@
           </svg>
         </button>
 
-        <!-- Account-Dropdown (blau, runde Ecken): öffnet sich unter dem
-             Account-Button; schließt über Klick außerhalb oder Escape -->
+        <!-- Account dropdown (blue, rounded corners): opens below the
+             account button; closes via click outside or Escape -->
         <div id="user-menu" class="hidden absolute right-0 top-full mt-2 w-72 rounded-xl bg-blue-700 border border-blue-500/50 shadow-2xl p-1.5">
           {% if courses %}
-          {# "Kurs wählen" als Untermenü (Dropdown-in-Dropdown):
-             Per Hover öffnet sich links ein Flyout mit der Kursliste.
-             Das 12-px-Rücksetz (mr-3) liegt IM Hover-Bereich des äußeren
-             Divs, damit beim Überfahren keine Hover-Lücke auftritt. #}
+          {# "Select course" as submenu (dropdown in dropdown):
+             on hover a flyout with the course list opens to the left.
+             The 12 px offset (mr-3) lies INSIDE the hover area of the outer
+             div so that no hover gap occurs when moving across. #}
           <div class="relative group/course">
             <button type="button"
               class="flex w-full items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition cursor-pointer">
@@ -353,8 +353,8 @@
               </svg>
             </button>
 
-            {# -top-[7px] gleicht die Menükante aus (1px Border + 6px p-1.5),
-               damit das Flyout auf gleicher Höhe wie das Menü sitzt. #}
+            {# -top-[7px] compensates the menu edge (1px border + 6px p-1.5)
+               so that the flyout sits at the same height as the menu. #}
             <div class="absolute right-full -top-[7px] z-50 hidden group-hover/course:block">
               <div class="user-menu-course-scroll mr-3 w-56 max-h-80 overflow-y-auto rounded-xl bg-blue-700 border border-blue-500/50 shadow-2xl p-1.5">
                 {% if selected_course_id %}
@@ -406,8 +406,8 @@
         </div>
       </div>
 
-      <!-- Mobile: Profilbild statt Burger. Dropdown unter dem Bild (wie
-           Notif-/Account-Menü); schließt über Klick außerhalb oder Escape. -->
+      <!-- Mobile: profile picture instead of burger. Dropdown below the picture (like
+           notification/account menu); closes via click outside or Escape. -->
       <div class="relative flex items-center h-12 sm:hidden" id="mobile-menu-wrap">
         <button
           type="button"
@@ -480,13 +480,13 @@
       </div>
       </div>
       {% else %}
-      <!-- Gast (nicht eingeloggt): Login-Link -->
+      <!-- Guest (not logged in): login link -->
       <a href="/login" class="text-sm text-blue-100 hover:text-white transition">{{ _("Log in") }}</a>
       {% endif %}
     </div>
 
-    {# Account-Dropdown (Desktop-Nav): Toggle per Klick, schließen über
-       Klick außerhalb, Escape oder die Abmelden-Aktion. #}
+    {# Account dropdown (desktop nav): toggle via click, close via
+       click outside, Escape or the logout action. #}
     <script>
       function setUserMenuOpen(open) {
         const menu = document.getElementById("user-menu");
@@ -512,7 +512,7 @@
         if (e.key === "Escape") closeUserMenu();
       });
 
-      {# Mobile-Menu (Profilbild-Trigger): selbes Verhalten wie die Desktop-Dropdowns. #}
+      {# Mobile menu (profile picture trigger): same behavior as the desktop dropdowns. #}
       function setMobileMenuOpen(open) {
         const menu = document.getElementById("mobile-menu");
         const btn = document.getElementById("mobile-menu-btn");
@@ -535,7 +535,7 @@
         if (e.key === "Escape") closeMobileMenu();
       });
 
-      // ─── Benachrichtigungen (Glocke): Polling alle 15 s (Badge + Liste) ──
+      // ─── Notifications (bell): polling every 15 s (badge + list) ──
       function notifTimeLabel(iso) {
         const d = new Date(iso);
         const now = new Date();
@@ -581,7 +581,7 @@
               ? data.items.map(notifItemHtml).join("")
               : NOTIF_EMPTY_HTML;
           }
-        } catch { /* keine Verbindung — nächster Poll */ }
+        } catch { /* no connection — next poll */ }
       }
       function setNotifMenuOpen(open) {
         const menu = document.getElementById("notif-menu");
@@ -616,9 +616,9 @@
       document.addEventListener("click", (e) => {
         const wrap = document.getElementById("notif-wrap");
         if (wrap && !wrap.contains(e.target)) closeNotifMenu();
-        // Item-Klick: als gelesen markieren (keepalive, damit der Request
-        // die sofortige Navigation überlebt) und das Item direkt aus dem
-        // Menü nehmen — in der DB bleibt es als gelesen erhalten
+        // Item click: mark as read (keepalive so that the request
+        // survives the immediate navigation) and take the item directly out of the
+        // menu — it stays in the DB as read
         const item = e.target.closest ? e.target.closest("[data-notif-id]") : null;
         if (item && !item.dataset.notifReadSent) {
           item.dataset.notifReadSent = "1";
@@ -641,17 +641,17 @@
           try {
             await fetch("/api/notifications/read-all", { method: "POST", credentials: "same-origin" });
             fetchNotifications();
-          } catch { /* ignorieren */ }
+          } catch { /* ignore */ }
         });
       }
       fetchNotifications();
-      // Live-Update (M2): SSE-Stream schickt je neue Benachrichtigung ein
-      // Event → Liste + Badge sofort neu laden. Polling bleibt als
-      // Fallback (z. B. stirbt der Stream beim Container-Reload): alle
-      // 30 s bei aktiver SSE-Verbindung, sonst alle 15 s. EventSource
-      // verbindet sich bei Fehlern selbst wieder (kein onerror nötig);
-      // readyState steuert nur das Polling-Intervall. Je Seite EINE Verbindung
-      // (aicampusStream, s. oben) — serverseitig eine Queue pro Verbindung (Set).
+      // Live update (M2): the SSE stream sends an event for each new notification
+      // → reload list + badge immediately. Polling stays as
+      // fallback (e.g. the stream dies on container reload): every
+      // 30 s with an active SSE connection, otherwise every 15 s. EventSource
+      // reconnects itself on errors (no onerror needed);
+      // readyState only controls the polling interval. ONE connection per page
+      // (aicampusStream, see above) — server-side one queue per connection (set).
       let notifEs = null;
       if (document.getElementById("notif-btn")) {
         try {
@@ -659,14 +659,14 @@
           if (notifEs) notifEs.addEventListener("message", (e) => {
             if (document.hidden) return;
             let p = null;
-            try { p = JSON.parse(e.data); } catch { /* ungültig → trotzdem laden */ }
-            if (p && p.event === "content_updated") return;  // Inhalts-Live-Update (content-live.js), keine Glocke
+            try { p = JSON.parse(e.data); } catch { /* invalid → load anyway */ }
+            if (p && p.event === "content_updated") return;  // content live update (content-live.js), no bell
             fetchNotifications();
-            // DM-Panel (dm-panel.js) bekommt dieselben Events: dm_message
-            // = neue Direktnachricht (Panel/Badge sofort aktualisieren).
+            // DM panel (dm-panel.js) gets the same events: dm_message
+            // = new direct message (update panel/badge immediately).
             if (p && p.event && window.dmOnSseEvent) window.dmOnSseEvent(p);
           });
-        } catch { /* EventSource unsupported → reines Polling */ }
+        } catch { /* EventSource unsupported → polling only */ }
       }
       (function scheduleNotifPoll() {
         const sseAlive = notifEs !== null && notifEs.readyState === EventSource.OPEN;
@@ -676,15 +676,15 @@
         }, sseAlive ? 30000 : 15000);
       })();
 
-      // ─── Web Push (M3): Browser-Push via FCM ──────────────────
-      // Button oben im Glocken-Menü: Permission holen → SW-Subscription
-      // anlegen → ans Backend melden. Ist Push aktiv, verwaltet die
-      // User-Settings-Karte (über der Dangerzone) das Abschalten.
+      // ─── Web Push (M3): browser push via FCM ──────────────────
+      // Button at the top of the bell menu: get permission → create
+      // SW subscription → report to the backend. If push is active, the
+      // user settings card (above the danger zone) handles switching it off.
       (function initPush() {
         const row = document.getElementById("notif-push-row");
         if (!row) return;
         if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-          return; // Browser ohne Web-Push → Row bleibt hidden
+          return; // browser without web push → row stays hidden
         }
         const btn = document.getElementById("notif-push-btn");
         const label = document.getElementById("notif-push-label");
@@ -701,10 +701,10 @@
           let sub = null;
           const reg = await navigator.serviceWorker.getRegistration("/");
           if (reg) {
-            try { sub = await reg.pushManager.getSubscription(); } catch { /* SW noch aktivierend */ }
+            try { sub = await reg.pushManager.getSubscription(); } catch { /* SW still activating */ }
           }
           if (sub) {
-            row.style.display = "none"; // aktiv → in den User-Settings verwalten
+            row.style.display = "none"; // active → manage in the user settings
             return;
           }
           row.style.display = "block";
@@ -739,24 +739,24 @@
         navigator.serviceWorker
           .register("/sw.js")
           .then(() => render())
-          .catch(() => {}); // SW nicht möglich (z. B. kein HTTPS) → Row bleibt hidden
+          .catch(() => {}); // SW not possible (e.g. no HTTPS) → row stays hidden
       })();
     </script>
   </nav>
 
-  {# DM-Panel (nur eingeloggte): großes Pop-up unter der Navbar.
-     Links Chat-Liste, rechts Verlauf (Analog zum Kurs-Forum).
-     Positionierung: .dm-panel in main.css (Desktop: zentriert unter der
-     Navbar; Mobil: an allen Seitenkanten). Öffnen/Schließen + Polling +
-     SSE in static/js/dm-panel.js (lädt nur bei current_user).
-     IM main_nav-Block: Seiten, die den Nav überschreiben (z. B.
-     Live-Dashboard), haben kein Panel. #}
+  {# DM panel (logged-in only): large pop-up below the navbar.
+     Chat list on the left, history on the right (analogous to the course forum).
+     Positioning: .dm-panel in main.css (desktop: centered below the
+     navbar; mobile: at all page edges). Open/close + polling +
+     SSE in static/js/dm-panel.js (loads only with current_user).
+     INSIDE the main_nav block: pages that override the nav (e.g.
+     live dashboard) have no panel. #}
   {% if current_user %}
   <div id="dm-panel" class="dm-panel hidden" data-user-id="{{ current_user.id }}">
-    {# Resize-Handle (nur im angehefteten Modus sichtbar, CSS .dm-pinned) #}
+    {# Resize handle (only visible in pinned mode, CSS .dm-pinned) #}
     <div id="dm-resize" title="{{ _('Drag to resize') }}"></div>
-    {# Pin/Pin-Button: oben rechts in der Ecke des Panels (alle Ansichten,
-       nur Desktop) — Farbzustand + Icon setzt dm-panel.js #}
+    {# Pin/unpin button: top right in the corner of the panel (all views,
+       desktop only) — color state + icon set by dm-panel.js #}
     <button type="button" id="dm-pin-btn" onclick="dmTogglePin()"
             class="p-1.5 rounded-lg transition"
             title="{{ _('Pin: window stays open at the bottom right, even when changing pages') }}">
@@ -765,10 +765,10 @@
     </button>
     <div class="flex h-full w-full overflow-hidden bg-white text-gray-800">
 
-      <!-- Links: Chat-Liste -->
+      <!-- Left: chat list -->
       <aside id="dm-list-pane" class="w-full sm:w-72 sm:border-r border-gray-200 flex flex-col bg-white shrink-0">
-        {# h-14: exakt so hoch wie der Chat-Verlauf-Header, damit die beiden
-           oberen Leisten bündig aussehen. #}
+        {# h-14: exactly as tall as the chat history header so that the two
+           top bars look flush. #}
         <div class="dm-list-header flex items-center justify-between gap-2 px-3 h-14 border-b border-gray-200">
           <span class="font-semibold text-gray-800 truncate">{{ _("Messages") }}</span>
           <span class="flex items-center gap-1 shrink-0">
@@ -783,11 +783,11 @@
         <div id="dm-chat-list" class="dm-scroll flex-1 overflow-y-auto py-1"></div>
       </aside>
 
-      <!-- Rechts: Chatverlauf -->
+      <!-- Right: chat history -->
       <main id="dm-chat-pane" class="hidden sm:flex flex-1 flex-col min-w-0 bg-gray-50">
-        {# h-14: exakt so hoch wie der Chat-Listen-Header, damit die beiden
-           oberen Leisten bündig aussehen. Platz für den Pin-Button in der
-           Panel-Ecke reserviert main.css (.dm-chat-header). #}
+        {# h-14: exactly as tall as the chat list header so that the two
+           top bars look flush. Space for the pin button in the
+           panel corner is reserved by main.css (.dm-chat-header). #}
         <div class="dm-chat-header relative flex items-center gap-2.5 pl-3 sm:pl-4 h-14 border-b border-gray-200 bg-white">
           <button type="button" id="dm-back-btn" onclick="dmBackToList()" class="sm:hidden w-7 h-7 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition" title="{{ _('Back') }}">
             {{ chevron('left') }}
@@ -819,15 +819,15 @@
         <div id="dm-messages" class="dm-scroll flex-1 overflow-y-auto px-3 sm:px-4 py-3 space-y-3 hidden"></div>
         <form id="dm-composer" class="border-t border-gray-200 bg-white p-2.5 hidden">
           <div class="flex items-end gap-2">
-            {# Emoji-Button öffnet den geteilten Picker (emoji-picker.js);
-               das Emoji wird an die Cursorposition des Textareas eingefügt. #}
+            {# Emoji button opens the shared picker (emoji-picker.js);
+               the emoji is inserted at the cursor position of the textarea. #}
             <button type="button" id="dm-emoji-btn" title="{{ _('Insert emoji') }}"
                     class="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>
             </button>
             <textarea id="dm-input" rows="1" maxlength="5000" placeholder="{{ _('Message') }}"
                       class="flex-1 resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 max-h-[120px]"></textarea>
-            {# ➤ wie im Forum statt "Senden" #}
+            {# ➤ as in the forum instead of "Send" #}
             <button type="submit" title="{{ _('Send') }}"
                     class="shrink-0 w-10 h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-lg flex items-center justify-center transition">➤</button>
           </div>
@@ -835,7 +835,7 @@
       </main>
     </div>
 
-    <!-- Neuer Chat / Mitglieder-Dialog (im Panel) -->
+    <!-- New chat / members dialog (in the panel) -->
     <div id="dm-new-chat" class="hidden absolute inset-0 z-30 bg-black/40 flex items-center justify-center p-4">
       <div class="w-full max-w-md bg-white rounded-xl shadow-2xl flex flex-col overflow-hidden">
         <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200">
@@ -849,9 +849,9 @@
           <input id="dm-search-input" type="text" placeholder="{{ _('Search person (name or @username) …') }}"
                  class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
-        {# Auswahl (Create-Modus): bleibt sichtbar, auch wenn neue Suchergebnisse
-           die Ergebnisliste ersetzen — sonst verliert man den Überblick, wer
-           schon in der Gruppe ist. #}
+        {# Selection (create mode): stays visible even when new search results
+           replace the result list — otherwise you lose track of who is
+           already in the group. #}
         <div id="dm-selected-users" class="hidden dm-scroll overflow-y-auto max-h-40 border-b border-gray-100 bg-blue-50/60 px-2 pt-1.5 pb-2"></div>
         <div id="dm-search-results" class="dm-scroll overflow-y-auto p-2 space-y-0.5 min-h-[60px] max-h-56"></div>
         <div id="dm-member-list" class="dm-scroll overflow-y-auto p-2 max-h-56 border-t border-gray-100"></div>
@@ -872,7 +872,7 @@
   {% endif %}
   {% endblock %}
 
-  <!-- ─── Main Content ────────────────────────────────────────── -->
+  <!-- ─── Main content ────────────────────────────────────────── -->
   <main class="container mx-auto px-4 py-6 pt-10 flex-1">
     {% block content %}{% endblock %}
   </main>
@@ -886,9 +886,9 @@
   </footer>
   {% endblock %}
 
-  <!-- ─── Error Toast (global) ────────────────────────────────── -->
+  <!-- ─── Error toast (global) ────────────────────────────────── -->
   <script>
-    // HTMX: Error-Handling
+    // HTMX: error handling
     document.body.addEventListener("htmx:responseError", (evt) => {
       const detail = evt.detail.xhr.responseText;
       try {
@@ -899,7 +899,7 @@
       }
     });
 
-    // HTMX: Success handler
+    // HTMX: success handler
     document.body.addEventListener("htmx:afterOnLoad", (evt) => {
       const content = evt.detail.xhr.responseText;
       try {
@@ -927,18 +927,18 @@
     }
   </script>
 
-  <!-- Autosave + Versions-History (Skript, Slides, Applets, Aufgaben) -->
+  <!-- Autosave + version history (script, slides, applets, tasks) -->
   <script src="{{ asset('js/autosave-versions.js') }}"></script>
 
-  <!-- MCP-Client-Kontext (get_user_focus): meldet aktuelle Kurs-Seite/
-       Auswahl an das Backend. Wirkt nur auf /courses/…-Seiten (das Script
-       selbst checkt die URL), damit auch die Präsentation (slides_present)
-       mitkommt. s. docs/LLM-plans/mcp-client-context.md -->
+  <!-- MCP client context (get_user_focus): reports the current course page/
+       selection to the backend. Only effective on /courses/… pages (the script
+       itself checks the URL), so that the presentation (slides_present)
+       is included as well. See docs/LLM-plans/mcp-client-context.md -->
   <script src="{{ asset('js/mcp-context.js') }}"></script>
 
-  <!-- Lokale Zeit-Labels: Der Server rendert Zeitstempel als UTC-ISO (…Z),
-       dieses Script füllt [data-ts]-Elemente mit der lokalen Zeit des
-       Browsers. data-ts-format: "datetime" (Default) | "date" (YYYY-MM-DD) -->
+  <!-- Local time labels: the server renders timestamps as UTC ISO (…Z),
+       this script fills [data-ts] elements with the browser's local
+       time. data-ts-format: "datetime" (default) | "date" (YYYY-MM-DD) -->
   <script>
     (function () {
       const p = n => String(n).padStart(2, "0");
@@ -959,17 +959,17 @@
   </script>
 
   {% if current_user %}
-  <!-- Emoji-Picker + Quick-Reaktionen: geteilt von Forum und DM-Panel
-       (s. static/js/emoji-picker.js) -->
+  <!-- Emoji picker + quick reactions: shared by forum and DM panel
+       (see static/js/emoji-picker.js) -->
   <script src="{{ asset('js/emoji-picker.js') }}"></script>
-  <!-- DM-Panel: Navbar-Popup für Direktnachrichten + Gruppenchats
-       (Liste-Poll 15 s, aktiver Chat 4 s, SSE dm_message als Frühwarnung) -->
+  <!-- DM panel: navbar popup for direct messages + group chats
+       (list poll 15 s, active chat 4 s, SSE dm_message as early warning) -->
   <script src="{{ asset('js/dm-panel.js') }}"></script>
   {% endif %}
 
-  <!-- LLM-Boxen: Strg+Enter (Mac: Cmd+Enter) startet die Generierung,
-     solange der Fokus in einer LLM-Box liegt (z. B. im Thema-Textarea).
-     Die Box trägt data-llm-box, der Start-Button data-llm-generate-btn. -->
+  <!-- LLM boxes: Ctrl+Enter (Mac: Cmd+Enter) starts the generation
+     as long as focus is in an LLM box (e.g. in the topic textarea).
+     The box carries data-llm-box, the start button data-llm-generate-btn. -->
   <script>
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
@@ -985,7 +985,7 @@
 
   {% block extra_scripts %}{% endblock %}
   <script>
-    // Kurstitel in der Navbar, sobald #course-name hinter der Navbar verschwindet.
+    // Course title in the navbar as soon as #course-name disappears behind the navbar.
     (function () {
       const h1 = document.getElementById('course-name');
       const nav = document.querySelector('nav.sticky');

@@ -1,17 +1,17 @@
 """
-Image-Spec-Endpoints: globale Specs (Admin) + Kurs-Specs (Prof) +
-Engine-Image-Proxy.
+Image spec endpoints: global specs (admin) + course specs (prof) +
+engine image proxy.
 
-Rollen:
-- Admin: globale Specs verwalten (CRUD + LLM-Generierung), Installation auf
-  globalen UND Kurs-Engines (course_id im Body).
-- Prof: Kurs-Specs verwalten, Installation nur auf KURS-Engines.
-  (Globale Specs sind im Kurs lesbar, editierbar nur über die Admin-Konsole.)
-- Tutor: nur Lesezugriff auf Kurs-Specs + Engine-Status (Task-Editor:
-  Image-Spec-/Engine-Auswahl für Workspace-Aufgaben).
+Roles:
+- Admin: manage global specs (CRUD + LLM generation), install on
+  global AND course engines (course_id in the body).
+- Prof: manage course specs, install only on COURSE engines.
+  (Global specs are readable in the course, editable only via the admin console.)
+- Tutor: read-only access to course specs + engine status (task editor:
+  image spec/engine selection for workspace tasks).
 
-Engine-Auswahl für Installation: `engine` = Name aus der effektiven
-Agent-Registry (Kurs-Override > Global > .env).
+Engine selection for installation: `engine` = name from the effective
+agent registry (course override > global > .env).
 """
 
 import logging
@@ -46,7 +46,7 @@ _llm = LLMService()
 
 def _check_course_prof_admin(user: User, course_id: int,
                              session: Session) -> Course:
-    """PROF im Kurs oder globaler Admin."""
+    """PROF in the course or global admin."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -64,7 +64,7 @@ def _check_course_prof_admin(user: User, course_id: int,
 
 def _check_course_tutor(user: User, course_id: int,
                         session: Session) -> Course:
-    """PROF/TUTOR im Kurs oder globaler Admin (Lesezugriff für den Task-Editor)."""
+    """PROF/TUTOR in the course or global admin (read access for the task editor)."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -89,10 +89,10 @@ def _get_spec_or_404(session: Session, spec_id: int) -> ImageSpec:
 
 def _engine_spec_status(client, session: Session,
                         course_id: Optional[int]) -> dict[str, dict]:
-    """spec_id → {refs, installed, building} auf einer Engine (UI-Filter).
+    """spec_id → {refs, installed, building} on an engine (UI filter).
 
-    Optional: bei Fehlern (z. B. ältere Agent-Version ohne /images/spec-status)
-    leer — die UI zeigt dann alle Specs als installierbar (altes Verhalten).
+    Optional: on errors (e.g. older agent version without /images/spec-status)
+    empty — the UI then shows all specs as installable (old behavior).
     """
     specs = image_spec_service.list_specs(session, course_id)
     if not specs:
@@ -114,7 +114,7 @@ def _json_body(request_body: dict, *fields: str) -> dict:
 
 
 def _engine_images_error(e: ComputeAgentError) -> HTTPException:
-    """Alte Agent-Version ohne /images-Endpoints → freundliche Meldung."""
+    """Old agent version without /images endpoints → friendly message."""
     if e.status in (404, 405):
         return HTTPException(
             400, tr("The compute agent does not support image management yet (agent update required)."))
@@ -149,10 +149,10 @@ def _save_spec(body: dict, session: Session, scope: str,
 
 async def _generate_spec(session: Session, body: dict,
                          course_id: Optional[int] = None) -> dict:
-    """LLM-Dockerfile-Entwurf (validiert, aber NICHT gespeichert — UI bestätigt).
+    """LLM Dockerfile draft (validated, but NOT saved — UI confirms).
 
-    Body: {description, name, current_dockerfile?} — mit current_dockerfile
-    passt das LLM die bestehende Spec an statt einer neuen zu erzeugen.
+    Body: {description, name, current_dockerfile?} — with current_dockerfile
+    the LLM adapts the existing spec instead of creating a new one.
     """
     description = str(body.get("description") or "").strip()
     if not description:
@@ -250,7 +250,7 @@ async def admin_engine_images(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Images einer Engine (Agent-Proxy). course_id: Engine eines Kurses."""
+    """Images of an engine (agent proxy). course_id: engine of a course."""
     agent = _agent_by_name(session, course_id, name)
     try:
         client = workspace_service.client_for(agent)
@@ -269,11 +269,11 @@ async def admin_remove_engine_image(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Image (Tag) von einer globalen Engine löschen (Speicherplatz freigeben).
+    """Delete image (tag) from a global engine (free up disk space).
 
-    Body: {ref, force?} — nur das konkrete Docker-Image wird entfernt,
-    die Engine-Verbindung bleibt bestehen. force beendet/entfernt
-    Container, die das Image nutzen (Workspace-Dateien bleiben im Volume).
+    Body: {ref, force?} — only the concrete Docker image is removed,
+    the engine connection remains. force stops/removes
+    containers that use the image (workspace files stay in the volume).
     """
     body = _json_body(await request.json(), "ref")
     agent = _agent_by_name(session, None, name)
@@ -293,9 +293,9 @@ async def admin_install_spec(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Spec auf einer Engine installieren (idempotent; Build im Hintergrund).
+    """Install spec on an engine (idempotent; build in the background).
 
-    Body: {engine, course_id?} — ohne course_id: globale Engine-Registry.
+    Body: {engine, course_id?} — without course_id: global engine registry.
     """
     _get_spec_or_404(session, spec_id)
     body = _json_body(await request.json(), "engine")
@@ -318,7 +318,7 @@ async def admin_uninstall_spec(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Image-Tag von einer Engine entfernen. Body: {engine, ref, force?, course_id?}."""
+    """Remove image tag from an engine. Body: {engine, ref, force?, course_id?}."""
     body = _json_body(await request.json(), "engine", "ref")
     agent = _agent_by_name(session, body.get("course_id"),
                            str(body["engine"]).strip())
@@ -331,7 +331,7 @@ async def admin_uninstall_spec(
     return result
 
 
-# ── Kurs: Image-Specs (Prof) ──────────────────────────────────────
+# ── Course: image specs (prof) ──────────────────────────────────────
 
 @router.get("/api/courses/{course_id}/image-specs")
 async def course_list_specs(
@@ -339,9 +339,9 @@ async def course_list_specs(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Specs + globale Specs (Kurs zuerst).
+    """Course specs + global specs (course first).
 
-    Read-only: PROF, TUTOR (Task-Editor: Image-Spec-Auswahl) und Admin.
+    Read-only: PROF, TUTOR (task editor: image spec selection) and admin.
     """
     _check_course_tutor(user, course_id, session)
     return {"specs": image_spec_service.list_specs(session, course_id)}
@@ -414,7 +414,7 @@ async def course_delete_spec(
     return {"ok": True}
 
 
-# ── Kurs: Engines + Installation (nur KURS-Engines) ───────────────
+# ── Course: engines + installation (COURSE engines only) ───────────────
 
 @router.get("/api/courses/{course_id}/compute/engines/{name}/images")
 async def course_engine_images(
@@ -443,11 +443,11 @@ async def course_remove_engine_image(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Image (Tag) von einer Engine löschen (Speicherplatz freigeben).
+    """Delete image (tag) from an engine (free up disk space).
 
-    Body: {ref, force?} — nur das konkrete Docker-Image wird entfernt,
-    die Engine-Verbindung bleibt bestehen. force beendet/entfernt
-    Container, die das Image nutzen (Workspace-Dateien bleiben im Volume).
+    Body: {ref, force?} — only the concrete Docker image is removed,
+    the engine connection remains. force stops/removes
+    containers that use the image (workspace files stay in the volume).
     """
     _check_course_prof_admin(user, course_id, session)
     body = _json_body(await request.json(), "ref")
@@ -469,7 +469,7 @@ async def course_install_spec(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Spec (Kurs oder global) auf einer KURS-Engine installieren.
+    """Install spec on a COURSE engine (course or global spec).
 
     Body: {engine}
     """
@@ -494,7 +494,7 @@ async def course_uninstall_spec(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Image-Tag von einer KURS-Engine entfernen. Body: {engine, ref, force?}."""
+    """Remove image tag from a COURSE engine. Body: {engine, ref, force?}."""
     _check_course_prof_admin(user, course_id, session)
     body = _json_body(await request.json(), "engine", "ref")
     agent = _agent_by_name(session, course_id, str(body["engine"]).strip())

@@ -3,22 +3,22 @@
 
 {% block extra_head %}
 {% if is_tutor or is_admin %}
-<!-- SortableJS (MIT) — Drag-and-Drop (nur Tutor/PROF) -->
+<!-- SortableJS (MIT) — drag and drop (tutor/prof only) -->
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
 {% endif %}
 <style>
-  /* Fragen-/Notiz-Markierungen + Dialoge: CSS in partials/content_qa.html.
-     Rand-Icons (📝) sitzen im Padding des Kapitel-Bodys. */
+  /* Question/note markers + dialogs: CSS in partials/content_qa.html.
+     Edge icons (📝) sit in the padding of the chapter body. */
   .script-chapter-body { position: relative; }
-  /* Mobil: kein Vertikalabstand zwischen Tab-Leiste und Kapitelliste
-     (mb-6 der Leiste → 0; entspricht Tailwind-sm-Grenze 640px) */
+  /* Mobile: no vertical gap between tab bar and chapter list
+     (mb-6 of the bar → 0; matches the Tailwind sm breakpoint 640px) */
   @media (max-width: 639px) {
     #course-tab-bar { margin-bottom: 0; }
   }
-  /* Karten-Header (Kapitel + Inhaltsverzeichnis) sticky: bleiben unter der
-     Tab-Leiste sichtbar, bis die Karte durchgescrollt ist.
-     z-10 < Tab-Leiste z-30 < Main-Nav z-50.
-     radius 11px = sm:rounded-xl (12px) − 1px Card-Border. */
+  /* Card headers (chapter + table of contents) are sticky: they stay below the
+     tab bar until the card has been scrolled past.
+     z-10 < tab bar z-30 < main nav z-50.
+     radius 11px = sm:rounded-xl (12px) − 1px card border. */
   .sq-chapter-header, .sq-sticky {
     position: sticky;
     top: calc(var(--navbar-height, 60px) + var(--tab-height, 43px));
@@ -31,9 +31,9 @@
   }
   @media (min-width: 640px) {
     /*.sq-chapter-header { border-top-left-radius: 11px; border-top-right-radius: 11px; }*/
-    /* Chrome clippt den Milchglas-Header (backdrop-filter) nicht immer an den runden
-       Karten-Ecken (overflow: clip) → eckige Header-Ecken stehen über. Daher oben selbst
-       runden, aber nur solange der Header nicht angedockt ist (scroll-state, Chrome 133+). */
+    /* Chrome does not always clip the frosted-glass header (backdrop-filter) at the rounded
+       card corners (overflow: clip) → square header corners stick out. So round the top
+       ourselves, but only while the header is not stuck (scroll-state, Chrome 133+). */
     @supports (container-type: scroll-state) {
       .sq-sticky { container-type: scroll-state; }
       .sq-sticky > .sq-chapter-header { border-top-left-radius: 11px; border-top-right-radius: 11px; }
@@ -41,30 +41,30 @@
         .sq-sticky > .sq-chapter-header { border-top-left-radius: 0; border-top-right-radius: 0; }
       }
     }
-    /* Einklappt: der Header bildet die Kartenunterkante → unten ebenfalls
-       runden (früher hat das overflow-hidden der Card abgeschnitten). */
+    /* Collapsed: the header forms the card's bottom edge → round the bottom as well
+       (previously the card's overflow-hidden clipped it). */
     .script-chapter-card:has(> .script-chapter-body.hidden) .sq-chapter-header,
     .script-toc-card:has(> .script-toc-body.hidden) .sq-chapter-header {
       border-bottom-left-radius: 11px;
       border-bottom-right-radius: 11px;
     }
   }
-  /* Kapitel-Karten: Sticky-Wrapper (.sq-sticky) = Header (Milchglas) +
-     Toolbar (Bearbeiten/PDF bzw. Fertig), die ohne Hintergrund unter dem
-     Header über dem Inhalt schwebt. Klicks gehen zwischen den Buttons
-     durch (Auge/Löschen bleiben in .sq-toolbar-side im Body, nicht sticky).
-     Eingeklappt: Toolbar ausgeblendet. */
+  /* Chapter cards: sticky wrapper (.sq-sticky) = header (frosted glass) +
+     toolbar (Edit/PDF or Done) that floats without a background below the
+     header above the content. Clicks pass through between the buttons
+     (eye/delete stay in .sq-toolbar-side in the body, not sticky).
+     Collapsed: toolbar hidden. */
   .sq-sticky > .sq-chapter-header { position: static; }
-  /* overflow: hidden → Buttons werden beim Hochgleiten an der Header-
-     Unterkante abgeschnitten (wirkt wie „unter der Titelleiste“). */
+  /* overflow: hidden → buttons get clipped at the header
+     bottom edge as they slide up (looks like "under the title bar"). */
   .sq-sticky > .sq-toolbar {
     position: absolute; top: 100%; left: 0; right: 0;
     pointer-events: none;
     overflow: hidden;
   }
   .sq-sticky > .sq-toolbar > * { pointer-events: auto; }
-  /* Beim Runterscrollen (Lesen) ausgeblendet, beim Hochscrollen wieder da
-     (body.sq-tb-hidden, s. Scroll-Listener). Im Edit-Modus immer sichtbar. */
+  /* Hidden when scrolling down (reading), back when scrolling up
+     (body.sq-tb-hidden, see scroll listener). Always visible in edit mode. */
   .sq-sticky > .sq-toolbar > * { transition: transform .3s ease, opacity .3s ease; }
   body.sq-tb-hidden .script-chapter-card:not(:has(.sq-edit-form)) .sq-sticky > .sq-toolbar > * {
     transform: translateY(calc(-100% - 0.5rem));
@@ -72,37 +72,37 @@
     pointer-events: none;
   }
   .script-chapter-card:has(> .script-chapter-body.hidden) .sq-toolbar { display: none; }
-  /* Split-View passt unter Navbar + Tab-Leiste + Sticky-Header (~110px). */
+  /* Split view fits below navbar + tab bar + sticky header (~110px). */
   .script-chapter-card .md-split-panes {
     height: calc(100vh - var(--navbar-height, 60px) - var(--tab-height, 43px) - 130px);
   }
-  /* Edit-Modus (Preview/Editor-Split): Layout + Verhalten liefert die
-     generische Split-View (createMdSplitView in markdown-renderer.js,
+  /* Edit mode (preview/editor split): layout + behavior come from the
+     generic split view (createMdSplitView in markdown-renderer.js,
      CSS .md-split-* in main.css). */
 </style>
 {% endblock %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Kurs-Tab "Skript": Vorlesungsskript aus mehreren Markdown-Kapiteln.
+   Course tab "Script": lecture script made of several Markdown chapters.
 
-   Gemeinsame Ansicht für alle Rollen: Kapitel als Karten, Inhalt klappt
-   per Klick auf die Überschrift auf (lazy geladen). Fragen (Dialog +
-   Markierungen im Lesefluss) sind für alle Rollen verfügbar.
-   Tutor/PROF/Admin zusätzlich: Drag-Handle zur Reihenfolge ändern,
-   Toolbar pro Kapitel (Bearbeiten/Sichtbarkeit/Löschen) und
-   "Neues Kapitel" (Inline-Formular, inkl. LLM-Kapitel-Generierung).
+   Shared view for all roles: chapters as cards, content expands
+   on click on the heading (lazy loaded). Questions (dialog +
+   markers in the reading flow) are available to all roles.
+   Tutor/PROF/Admin additionally: drag handle to reorder,
+   toolbar per chapter (edit/visibility/delete) and
+   "New chapter" (inline form, incl. LLM chapter generation).
    ───────────────────────────────────────────────────────────────────── #}
 
 {% block course_content %}
 
-  <!-- Kapitel (alle Rollen): Überschrift, Inhalt per Klick ausklappbar.
-       space-y nur ab sm: mobil haben die Karten keinen Vertikalabstand -->
+  <!-- Chapters (all roles): heading, content expands on click.
+       space-y only from sm: on mobile the cards have no vertical gap -->
   <div id="script-reading" class="sm:space-y-4">
     <p class="text-gray-400 text-sm">{{ _("Loading…") }}</p>
   </div>
 
   {% if is_tutor or is_admin %}
-  <!-- Tutor/PROF: neues Kapitel — flache Anlegen-Kachel unter der Kapitelliste (Design wie „Neues Deck“ bei den Folien) -->
+  <!-- Tutor/PROF: new chapter — flat create tile below the chapter list (design like "New deck" in the slides) -->
   <button id="new-section-btn" type="button"
           class="w-full mt-4 py-4 flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-blue-400 hover:text-blue-500 transition">
     {{ plus_icon("h-5 w-5") }}
@@ -110,8 +110,8 @@
   </button>
   {% endif %}
 
-  <!-- Fragen + private Notizen: Buttons + Dialoge (Logik: static/js/content-qa.js) -->
-  {% if not preview %}{# Vorschau (Nicht-Mitglied): keine Fragen/Notizen #}
+  <!-- Questions + private notes: buttons + dialogs (logic: static/js/content-qa.js) -->
+  {% if not preview %}{# Preview (non-member): no questions/notes #}
   {% with qa_small=false, qa_fabs_pos='bottom-10 right-6', qa_dialog_pos='bottom-28 right-6', qa_z='z-40', qa_question_title=_('Ask a question about the lecture notes') %}
   {% include "partials/content_qa.html" %}
   {% endwith %}
@@ -124,17 +124,17 @@
 <script src="{{ asset('js/content-qa.js') }}"></script>
 <script src="{{ asset('js/download-menu.js') }}"></script>
 <script>
-  // Gemeinsame Ansicht für alle Rollen; Tutor/PROF/Admin zusätzlich mit
-  // Bearbeitung (Drag-Handle, Toolbar, Inline-Formular, neues Kapitel).
+  // Shared view for all roles; tutor/PROF/admin additionally with
+  // editing (drag handle, toolbar, inline form, new chapter).
   const SQ_IS_TUTOR = {{ 'true' if is_tutor or is_admin else 'false' }};
-  // Deep-Link /script/{section_id}: Kapitel aufklappen + #chapter-Hash nachtragen
+  // Deep-Link /script/{section_id}: expand chapter + add #chapter hash
   const SQ_OPEN_SECTION = {{ open_section_id or 'null' }};
-  // Kapitel (inkl. rollenabhängiger Nummer) + TOC-Sichtbarkeit: serverseitig
-  // eingebettet (der Server hat die Daten für diese Seite ohnehin geladen)
-  // → Karten, „Kap. N“-Chips und TOC-Header erscheinen im ersten Paint,
-  // ohne API-Runde. Die Refmap (Content-Scan, der teure Teil) bleibt lazy:
-  // TOC-Body, Objekt-Deep-Links und Kapitel-Rendering holen sie, das
-  // Nicht-blockierende Warmladen unten holt sie im Hintergrund.
+  // Chapters (incl. role-dependent number) + TOC visibility: embedded
+  // server-side (the server has loaded the data for this page anyway)
+  // → cards, "Ch. N" chips and TOC header appear on first paint,
+  // without an API round trip. The refmap (content scan, the expensive part) stays lazy:
+  // TOC body, object deep links and chapter rendering fetch it, the
+  // non-blocking warm-up below fetches it in the background.
   const SQ_SECTIONS = {{ sections | tojson }};
   const SQ_TOC_VISIBLE = {{ 'true' if toc_visible else 'false' }};
 
@@ -142,18 +142,18 @@
     return text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
   }
 
-  // Auge-Icons für die Sichtbarkeits-Buttons (Toolbar)
+  // Eye icons for the visibility buttons (toolbar)
   const SQ_EYE_OPEN = {{ eye_icon(false, 'h-5 w-5') | tojson }};
   const SQ_EYE_SLASH = {{ eye_icon(true, 'h-5 w-5') | tojson }};
   function sqEyeIcon(visible) { return visible ? SQ_EYE_OPEN : SQ_EYE_SLASH; }
-  // Download-Button (Menü PDF / HTML, download-menu.js) im Stil des Auges
+  // Download button (PDF / HTML menu, download-menu.js) in the style of the eye
   const SQ_DL_ICON = {{ download_icon('h-5 w-5') | tojson }};
   function sqDownloadBtn(base, title) {
     return '<button type="button" data-download-menu data-pdf="' + base + '/print" data-html="' + base + '/html" class="p-1.5 rounded hover:bg-gray-100 transition text-gray-400 hover:text-blue-600" title="' + title + '">' + SQ_DL_ICON + '</button>';
   }
 
-  // ─── Tutor: Drag-and-Drop Reihenfolge (Handle in der Karten-Headline) ───
-  // Wird nach loadScript() aufgerufen, wenn die Karten im DOM stehen.
+  // ─── Tutor: drag-and-drop order (handle in the card headline) ───
+  // Called after loadScript(), once the cards are in the DOM.
   function initSortable() {
     const list = document.getElementById('script-reading');
     if (!list || !window.Sortable) return;
@@ -164,7 +164,7 @@
       chosenClass: 'shadow-lg',
       dragClass: 'shadow-xl',
       onEnd: async function() {
-        // Nur Karten mit echter ID (neue Kapitel sind noch nicht in der DB)
+        // Only cards with a real ID (new chapters are not in the DB yet)
         const ids = [];
         list.querySelectorAll('.script-chapter-card[data-section-id]').forEach((c) => {
           ids.push(parseInt(c.getAttribute('data-section-id')));
@@ -179,11 +179,11 @@
           const data = await res.json();
           if (!res.ok) {
             showToast(data.detail || _('Error while moving.'), 'error');
-            location.reload(); // Reihenfolge zuruecksetzen bei Fehler
+            location.reload(); // reset order on error
             return;
           }
           showToast(_('Order updated.'), 'success');
-          sqRenumberChapters(); // Kapitelnummern haben sich verschoben
+          sqRenumberChapters(); // chapter numbers have shifted
         } catch (err) {
           showToast(_('Error: {error}', { error: err.message }), 'error');
           location.reload();
@@ -192,7 +192,7 @@
     });
   }
 
-  // ─── Tutor: Sichtbarkeit (State pro Karte — kein Title-Hack) ──────
+  // ─── Tutor: visibility (state per card — no title hack) ──────
   async function sqToggleVisibility(card) {
     const sectionId = card.getAttribute('data-section-id');
     const nowVisible = !card._visible;
@@ -210,7 +210,7 @@
       }
       sqSetCardVisibility(card, data.is_visible);
       showToast(data.message || _('Visibility updated.'), 'success');
-      // „versteckt“-Badge im TOC aktualisieren
+      // Update the "hidden" badge in the TOC
       refreshCourseRefMap();
       sqBuildToc();
     } catch (err) {
@@ -218,7 +218,7 @@
     }
   }
 
-  // „versteckt“-Badge + Auge-Icon einer Karte auf den neuen Zustand setzen
+  // Set the "hidden" badge + eye icon of a card to the new state
   function sqSetCardVisibility(card, visible) {
     card._visible = visible;
     const titleWrap = card.querySelector('.sq-title-wrap');
@@ -227,7 +227,7 @@
       badge.remove();
     } else if (!visible && !badge && titleWrap) {
       badge = document.createElement('span');
-      badge.className = 'sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0';
+      badge.className = 'sq-hidden-badge ml-auto px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0';
       badge.textContent = _('hidden');
       titleWrap.appendChild(badge);
     }
@@ -239,7 +239,7 @@
     }
   }
 
-  // ─── Tutor: Kapitel löschen (Fragen des Kapitels → „Allgemein“) ──
+  // ─── Tutor: delete chapter (the chapter's questions → "General") ──
   async function sqDeleteSection(card) {
     const sectionId = card.getAttribute('data-section-id');
     const title = card.getAttribute('data-section-title') || _('this chapter');
@@ -261,11 +261,11 @@
 
       showToast(data.message || _('Chapter deleted.'), 'success');
 
-      // Nummern verschieben sich → Refmap + TOC + Kapitel-Nummern aktualisieren
+      // Numbers shift → update refmap + TOC + chapter numbers
       refreshCourseRefMap();
       sqBuildToc();
 
-      // Autosave-Controller aufräumen (Panel + Listener), dann Fade-Out
+      // Clean up autosave controller (panel + listener), then fade out
       if (card._av) { card._av.destroy(); card._av = null; }
       card.style.opacity = '0';
       card.style.transition = 'opacity 0.3s';
@@ -275,11 +275,11 @@
     }
   }
 
-  // ─── Tutor: Bearbeiten (Inline-Formular) ──────────────────────────
+  // ─── Tutor: edit (inline form) ──────────────────────────
 
-  // Wertzugriff auf die Markdown-Editoren: solange CodeMirror aktiv ist,
-  // enthält das versteckte Textarea NICHT den Inhalt → immer über die
-  // Editor-API (getValue/setValue) lesen/schreiben.
+  // Value access to the Markdown editors: while CodeMirror is active,
+  // the hidden textarea does NOT contain the content → always read/write
+  // via the editor API (getValue/setValue).
   function mdEditorVal(editor, ta) {
     return editor ? editor.getValue() : ta.value;
   }
@@ -288,11 +288,11 @@
     else ta.value = v;
   }
 
-  // Live-Refmap beim Bearbeiten (debounced): die Labels des Kapitels
-  // (ggf. ungespeichert) werden in die in-memory-Refmap gemergt, damit
-  // Querverweise — v. a. in der Preview der internen Zusammenfassung —
-  // ohne Speichern auflösbar sind. Danach die sichtbaren Previews neu
-  // rendern, damit die Links direkt erscheinen.
+  // Live refmap while editing (debounced): the chapter's labels
+  // (possibly unsaved) are merged into the in-memory refmap so that
+  // cross-references — especially in the internal summary preview —
+  // resolve without saving. Then re-render the visible previews
+  // so the links appear right away.
   function sqScheduleRefMapSync(card, content) {
     const edit = card._edit;
     if (!edit) return;
@@ -307,7 +307,7 @@
     }, 500);
   }
 
-  // Formular-HTML; KEY macht alle IDs pro Karte eindeutig
+  // Form HTML; KEY makes all IDs unique per card
   function sqEditFormHtml(key) {
     return `
       <div data-llm-box class="bg-purple-50 border-2 border-purple-300 rounded-xl p-4 mb-4">
@@ -362,13 +362,13 @@
       <div id="sqe-content-${key}" class="mb-4">
         <div class="flex items-center justify-between gap-2 mb-2">
           <h3 class="font-semibold text-gray-800 text-sm">${_("Content")}</h3>
-          <!-- Edit/Preview-Toggle-Gruppe wird hier von createMdSplitView
-               injiziert (mindestens ein Modus ist immer aktiv) -->
+          <!-- Edit/preview toggle group is injected here by createMdSplitView
+               (at least one mode is always active) -->
           <div id="sqe-content-anchor-${key}" class="flex items-center"></div>
         </div>
-        <!-- createMdSplitView() baut daraus die Edit/Preview-Split-View
-             (Toggle, Panes mit Trenner, Höhen-Grip, Scroll-Sync, Dblclick;
-             s. markdown-renderer.js + .md-split-* in main.css) -->
+        <!-- createMdSplitView() builds the edit/preview split view from it
+             (toggle, panes with divider, height grip, scroll sync, dblclick;
+             see markdown-renderer.js + .md-split-* in main.css) -->
         <textarea id="sqe-content-ta-${key}" rows="18"
                   placeholder="${_("Markdown content of the chapter (bold, italic, lists, $Math$, Mermaid)…")}"
                   class="w-full h-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
@@ -376,12 +376,12 @@
       </div>`;
   }
 
-  // Edit-Modus: Autosave läuft automatisch; „Fertig“ beendet den Edit-Modus.
-  // .av-slot wird vom Autosave/Versions-Modul (window.AV) befüllt.
+  // Edit mode: autosave runs automatically; "Done" ends edit mode.
+  // .av-slot is filled by the autosave/versions module (window.AV).
   function sqSetEditToolbar(card) {
     const toolbar = card.querySelector('.sq-toolbar');
     if (!toolbar) return;
-    // Fertig + Versions-History schwebend links; Auge + Bin rechts im Body
+    // Done + version history floating on the left; eye + bin on the right in the body
     toolbar.innerHTML =
       '<button type="button" class="sq-finish-btn bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✅ ' + _('Done') + '</button>' +
       '<span class="av-slot inline-flex items-center gap-2"></span>';
@@ -389,8 +389,8 @@
     sqSetSideButtons(card);
   }
 
-  // Download (nur außerhalb des Edit-Modus) + Auge + Bin (Tutoren) rechts
-  // oben im Kapitel-Body, nicht sticky. Download steht links neben dem Auge.
+  // Download (only outside edit mode) + eye + bin (tutors) on the right
+  // at the top of the chapter body, not sticky. Download sits to the left of the eye.
   function sqSetSideButtons(card, withPdf) {
     const side = card.querySelector('.sq-toolbar-side');
     if (!side) return;
@@ -406,7 +406,7 @@
     side.querySelector('.sq-del-btn').addEventListener('click', () => sqDeleteSection(card));
   }
 
-  // Normalmodus: Bearbeiten schwebend (Tutoren); PDF/Auge/Bin im Body
+  // Normal mode: edit floating (tutors); PDF/eye/bin in the body
   function sqSetNormalToolbar(card) {
     const toolbar = card.querySelector('.sq-toolbar');
     if (!toolbar) return;
@@ -418,7 +418,7 @@
     sqSetSideButtons(card, true);
   }
 
-  // Bearbeiten: Markdown-Vorschau wird durch das Formular ersetzt
+  // Edit: the Markdown preview is replaced by the form
   function sqEnterEditMode(card) {
     if (card._edit) return;
     const sectionId = card.getAttribute('data-section-id');
@@ -427,7 +427,7 @@
     const md = body.querySelector('.markdown-preview');
     const editBtn = card.querySelector('.sq-edit-btn');
     if (editBtn) editBtn.disabled = true;
-    // Leseposition merken → Preview + Editor starten an derselben Stelle
+    // Remember reading position → preview + editor start at the same spot
     let readAnchor = sqReadAnchor(card, md);
 
     const form = document.createElement('div');
@@ -438,8 +438,8 @@
     const contentTa = form.querySelector('#sqe-content-ta-' + key);
     const summaryTa = form.querySelector('#sqe-summary-ta-' + key);
 
-    // Inhalt + interne Zusammenfassung laden (Tutor-API liefert beides),
-    // dann Markdown-Editoren initialisieren und in den Edit-Modus wechseln.
+    // Load content + internal summary (tutor API returns both),
+    // then initialize the Markdown editors and switch to edit mode.
     fetch('/api/script-sections/' + sectionId, { credentials: 'same-origin' })
       .then((r) => { if (!r.ok) throw new Error(_('Not loaded')); return r.json(); })
       .then((data) => {
@@ -448,12 +448,12 @@
         const contentEditor = createMdSplitView('sqe-content-' + key, {
           textareaId: 'sqe-content-ta-' + key,
           toggleAnchor: 'sqe-content-anchor-' + key,
-          storageKey: 'sqe-panes-h-' + key, // Höhe pro Kapitel merken (wie bisher)
+          storageKey: 'sqe-panes-h-' + key, // remember height per chapter (as before)
           sectionId: parseInt(sectionId),
-          bibliography: true, // Ganzes Kapitel → „Quellen“-Liste in der Preview
+          bibliography: true, // whole chapter → "Sources" list in the preview
           onPreviewRender: () => {
-            sqApplyMarks(); // Fragen-Markierungen auch in der Preview
-            // Erster Render: an die gemerkte Leseposition springen
+            sqApplyMarks(); // question markers in the preview too
+            // First render: jump to the remembered reading position
             if (readAnchor && card._edit) {
               const a = readAnchor;
               readAnchor = null;
@@ -489,7 +489,7 @@
         };
         card._edit.titleInput.value = card.getAttribute('data-section-title') || '';
         card._edit.titleInput.addEventListener('input', () => { if (card._av) card._av.onChange(); });
-        // Kapitel-Titel im Karten-Header live mitnehmen (Math per renderCaptionMath)
+        // Carry the chapter title live into the card header (math via renderCaptionMath)
         card._edit.syncTitle = AV.bindTitleSync(card._edit.titleInput, (v) => {
           const t = v.trim();
           const el = card.querySelector('.sq-title');
@@ -501,7 +501,7 @@
         card._edit.aiBtn.addEventListener('click', () => sqAiGenerate(card));
         md.classList.add('hidden');
         sqSetEditToolbar(card);
-        // Autosave + Versions-History: Baseline = gerade geladener Stand
+        // Autosave + version history: baseline = the state just loaded
         card._av = AV.create({
           entityType: 'script_section',
           entityId: parseInt(sectionId),
@@ -517,7 +517,7 @@
             card._edit.syncTitle();
           },
           onRestored: () => {
-            // Titel/Inhalt können sich geändert haben → Refmap, Caption, TOC
+            // Title/content may have changed → refmap, caption, TOC
             refreshCourseRefMap();
             const t = card.querySelector('.sq-title');
             if (t) t.innerHTML = renderCaptionMath(card._edit.titleInput.value);
@@ -533,9 +533,9 @@
       });
   }
 
-  // Oberstes sichtbares Block (data-src-line) der Leseansicht unter dem
-  // Sticky-Header: { line, offset } oder null (Kapitelanfang sichtbar /
-  // Kapitel nicht aufgeklappt).
+  // Topmost visible block (data-src-line) of the reading view below the
+  // sticky header: { line, offset } or null (chapter start visible /
+  // chapter not expanded).
   function sqReadAnchor(card, md) {
     if (!md || md.classList.contains('hidden') || !md.offsetParent) return null;
     const edge = card.querySelector('.sq-sticky').getBoundingClientRect().bottom;
@@ -548,14 +548,14 @@
     return anchor;
   }
 
-  // Edit-Modus an der Leseposition öffnen: Seite so scrollen, dass die
-  // Split-View direkt unter dem Sticky-Header beginnt, dann Preview +
-  // Editor an die Quellzeile.
+  // Open edit mode at the reading position: scroll the page so that the
+  // split view starts right below the sticky header, then preview +
+  // editor to the source line.
   function sqScrollEditToAnchor(card, a) {
     const ed = card._edit && card._edit.contentEditor;
     if (!ed || !ed.scrollToSrcLine) return;
-    // Unterkante des Headers im geklebten Zustand (nach dem Scrollen)
-    // (+ schwebende Toolbar, damit sie die Panes nicht verdeckt)
+    // Bottom edge of the header in its stuck state (after scrolling)
+    // (+ floating toolbar so it doesn't cover the panes)
     const sticky = card.querySelector('.sq-sticky');
     const edge = parseFloat(getComputedStyle(sticky).top) + sticky.offsetHeight
       + card.querySelector('.sq-toolbar').offsetHeight;
@@ -563,8 +563,8 @@
     ed.scrollToSrcLine(a.line, a.offset);
   }
 
-  // Oberstes sichtbares Block der Split-View-Preview: { line, offset }
-  // (offset < 0: Block liegt noch unterhalb der Pane-Oberkante) oder null.
+  // Topmost visible block of the split-view preview: { line, offset }
+  // (offset < 0: block is still below the pane's top edge) or null.
   function sqPreviewAnchor(ed) {
     if (!ed || !ed.previewPane || !ed.modes || !ed.modes.preview) return null;
     const edge = ed.previewPane.getBoundingClientRect().top;
@@ -577,8 +577,8 @@
     return anchor;
   }
 
-  // Leseansicht so scrollen, dass der Block zur Quellzeile wie in der
-  // Preview direkt unter dem (geklebten) Sticky-Header steht.
+  // Scroll the reading view so that the block for the source line sits
+  // right below the (stuck) sticky header, as in the preview.
   function sqScrollReadToAnchor(card, a) {
     const md = card.querySelector('.script-chapter-body .markdown-preview');
     const sticky = card.querySelector('.sq-sticky');
@@ -605,8 +605,8 @@
     sqSetNormalToolbar(card);
   }
 
-  // „Fertig“: letztes Auto-Save-Flush auslösen und den Edit-Modus beenden.
-  // Das Speichern selbst läuft über AV (Element + Versions-History).
+  // "Done": trigger the last autosave flush and end edit mode.
+  // Saving itself goes through AV (element + version history).
   async function sqFinishEdit(card) {
     const edit = card._edit;
     if (!edit || !card._av) return;
@@ -623,8 +623,8 @@
     const isNew = card.hasAttribute('data-new');
     if (isNew) {
       if (res.id == null) {
-        // Kein Titel eingegeben → nichts gespeichert; Karte verwerfen
-        // (mit Hinweis, wenn bereits Inhalt tippt wurde).
+        // No title entered → nothing saved; discard the card
+        // (with a notice if content has already been typed).
         const content = mdEditorVal(edit.contentEditor, edit.contentTa) || '';
         if (!content.trim() || confirm(_('No title entered – the chapter remains unsaved. Discard?'))) {
           if (card._av) { card._av.destroy(); card._av = null; }
@@ -632,7 +632,7 @@
         } else if (finishBtn) finishBtn.disabled = false;
         return;
       }
-      location.reload(); // Reihenfolge/IDs neu laden
+      location.reload(); // reload order/IDs
       return;
     }
     if (!res.ok) {
@@ -640,10 +640,10 @@
       if (finishBtn) finishBtn.disabled = false;
       return;
     }
-    // Nummern/TOC haben sich ggf. geändert → Refmap neu laden (wird vom
-    // Re-Rendering und vom TOC-Aufbau verwendet)
+    // Numbers/TOC may have changed → reload refmap (used by
+    // re-rendering and by the TOC build)
     refreshCourseRefMap();
-    // Frischen Inhalt + Titel laden und neu rendern
+    // Load fresh content + title and re-render
     try {
       const r = await fetch(`/api/script-sections/${edit.sectionId}`, { credentials: 'same-origin' });
       if (r.ok) {
@@ -659,17 +659,17 @@
         if (t) t.innerHTML = renderCaptionMath(fresh.title);
         sqSetCardVisibility(card, fresh.is_visible);
       }
-    } catch (e) { /* nicht kritisch — die Änderungen sind gespeichert */ }
-    // Preview-Position merken → Leseansicht danach an dieselbe Stelle
+    } catch (e) { /* not critical — the changes are saved */ }
+    // Remember preview position → reading view afterwards at the same spot
     const anchor = sqPreviewAnchor(edit.contentEditor);
     sqExitEditMode(card);
     if (anchor) sqScrollReadToAnchor(card, anchor);
     const md = card.querySelector('.script-chapter-body .markdown-preview');
     if (md) sqApplyMarksToSection(md, edit.sectionId);
-    sqBuildToc(); // TOC + Kapitel-Nummern mit der neuen Refmap aktualisieren
+    sqBuildToc(); // update TOC + chapter numbers with the new refmap
   }
 
-  // LLM-Generierung (gleicher Endpoint wie die Edit-Seite)
+  // LLM generation (same endpoint as the edit page)
   async function sqAiGenerate(card) {
     const edit = card._edit;
     if (!edit || !edit.aiBtn) return;
@@ -687,7 +687,7 @@
     edit.aiBtn.textContent = '⏳ ' + _('Generating…');
     edit.progress.classList.remove('hidden');
 
-    // Timer + animierte Progressbar (asymptotisch bis ~95 %, dann 100 % bei Fertig)
+    // Timer + animated progress bar (asymptotic up to ~95 %, then 100 % when done)
     let seconds = 0;
     edit.progressTimer.textContent = '0s';
     edit.aiTimer = setInterval(() => { seconds++; edit.progressTimer.textContent = seconds + 's'; }, 1000);
@@ -718,8 +718,8 @@
         edit.titleInput.value = data.title;
         if (edit.syncTitle) edit.syncTitle();
       }
-      // setValue triggert die (debounced) Live-Preview inkl. Fragen-Markierungen;
-      // ausgeblendete Preview nur mitumschalten
+      // setValue triggers the (debounced) live preview incl. question markers;
+      // only toggle along a hidden preview
       if (generateFields.content && data.content) {
         mdEditorSet(edit.contentEditor, edit.contentTa, data.content);
         if (edit.modes && edit.applyModes && !edit.modes.preview) {
@@ -730,9 +730,9 @@
       if (generateFields.summary && data.summary) {
         mdEditorSet(edit.summaryEditor, edit.summaryTa, data.summary);
         (async () => {
-          // Neue/geänderte Labels des (ungespeicherten) Inhalts ZUERST in die
-          // Refmap, damit die Referenzen in der Zusammenfassung-Preview sofort
-          // aufgelöst werden — kein Speichern + Neuöffnen nötig.
+          // First merge new/changed labels of the (unsaved) content into the
+          // refmap so the references in the summary preview resolve
+          // immediately — no need to save + reopen.
           if (generateFields.content) {
             await syncRefMapChapter(edit.sectionId, mdEditorVal(edit.contentEditor, edit.contentTa), edit.titleInput.value);
           }
@@ -740,10 +740,10 @@
           if (!edit.summaryEditor.isPreview()) edit.summaryEditor.toggleBtn.click();
         })();
       }
-      // LLM-Änderungen sind ebenfalls Änderungen → Auto-Save-Trigger
-      // (Titel-Set ohne input-Event hiermit zusätzlich abdecken)
+      // LLM changes are changes too → autosave trigger
+      // (additionally covers setting the title without an input event)
       if (card._av) card._av.onChange();
-      // Leere Felder im Response = LLM hat das Feld nicht geändert
+      // Empty fields in the response = LLM did not change the field
       const changed = [], unchanged = [];
       if (generateFields.title) (data.title ? changed : unchanged).push(_('Title'));
       if (generateFields.content) (data.content ? changed : unchanged).push(_('Content'));
@@ -770,7 +770,7 @@
     }
   }
 
-  // ─── Tutor: neues Kapitel (Karte direkt im Edit-Modus) ─────────
+  // ─── Tutor: new chapter (card directly in edit mode) ─────────
   function sqAddNewSection() {
     const container = document.getElementById('script-reading');
     const empty = container.querySelector('.sq-empty-state');
@@ -817,8 +817,8 @@
       textareaId: 'sqe-content-ta-' + key,
       toggleAnchor: 'sqe-content-anchor-' + key,
       storageKey: 'sqe-panes-h-' + key,
-      bibliography: true, // Ganzes Kapitel → „Quellen“-Liste in der Preview
-      onPreviewRender: () => sqApplyMarks(), // Fragen-Markierungen auch in der Preview
+      bibliography: true, // whole chapter → "Sources" list in the preview
+      onPreviewRender: () => sqApplyMarks(), // question markers in the preview too
       onValueChange: (v) => { if (card._av) card._av.onChange(); sqScheduleRefMapSync(card, v); },
     });
     const summaryEditor = createMarkdownEditor('sqe-summary-' + key, {
@@ -848,7 +848,7 @@
     };
     card._edit.aiBtn.addEventListener('click', () => sqAiGenerate(card));
     card._edit.titleInput.addEventListener('input', () => { if (card._av) card._av.onChange(); });
-    // Karten-Titel live mitnehmen (grauer Platzhalter → blauer Titel)
+    // Carry the card title live (gray placeholder → blue title)
     card._edit.syncTitle = AV.bindTitleSync(card._edit.titleInput, (v) => {
       const t = v.trim();
       const el = card.querySelector('.sq-title');
@@ -862,21 +862,21 @@
     card._edit.modes = contentEditor && contentEditor.modes;
     card._edit.applyModes = contentEditor && contentEditor.applyModes;
 
-    // Toolbar: „Fertig“ + Versions-History schwebend links, Auge (Sichtbarkeit)
-    // rechts im Body — konsistent zum Edit-Modus bestehender Kapitel
+    // Toolbar: "Done" + version history floating on the left, eye (visibility)
+    // on the right in the body — consistent with edit mode of existing chapters
     toolbar.innerHTML =
       '<button type="button" class="sq-finish-btn bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">✅ ' + _('Done') + '</button>' +
       '<span class="av-slot inline-flex items-center gap-2"></span>';
     side.innerHTML =
       '<button type="button" class="sq-vis-btn p-1.5 rounded hover:bg-gray-100 transition text-gray-300" title="' + _('Make chapter visible to students') + '">' + sqEyeIcon(false) + '</button>';
     side.querySelector('.sq-vis-btn').addEventListener('click', () => {
-      // Neukapitel ist noch nicht in der DB → nur lokalen Zustand umschalten
+      // New chapter is not in the DB yet → only toggle local state
       sqSetCardVisibility(card, !card._visible);
     });
     toolbar.querySelector('.sq-finish-btn').addEventListener('click', () => sqFinishEdit(card));
 
-    // Autosave + Versions-History: Das Kapitel wird beim ersten Speichern
-    // (d. h. sobald ein Titel da ist) per createEntity in der DB angelegt.
+    // Autosave + version history: the chapter is created in the DB via createEntity
+    // on first save (i.e. as soon as a title exists).
     card._av = AV.create({
       entityType: 'script_section',
       entityId: null,
@@ -907,7 +907,7 @@
         mdEditorSet(card._edit.summaryEditor, card._edit.summaryTa, p.summary || '');
         card._edit.syncTitle();
       },
-      shouldSave: (p) => !!p.title.trim(), // erst mit Titel anlegen
+      shouldSave: (p) => !!p.title.trim(), // only create once there is a title
       onSaved: ({ created, id }) => {
         card._edit.sectionId = id;
         card.setAttribute('data-section-id', id);
@@ -923,16 +923,16 @@
     card._edit.titleInput.focus();
   }
 
-  // ─── Tutor: TOC-Sichtbarkeit für Studierende (Backend-Flag, analog Kapitel) ──
+  // ─── Tutor: TOC visibility for students (backend flag, like chapters) ──
   let _tocToggling = false;
   async function sqToggleTocVisibility() {
-    if (_tocToggling) return; // Doppelklick-Schutz (sonst flippt der DB-Stand hin und her)
+    if (_tocToggling) return; // double-click guard (otherwise the DB state flips back and forth)
     _tocToggling = true;
     try {
       const refMap = await getCourseRefMap();
-      // Robust gegen ältere Caches ohne tocVisible-Feld: fehlt → sichtbar annehmen.
-      // WICHTIG: jetzt den ZUSTAND umkehren (vorher wurde derselbe Wert gesetzt →
-      // PATCH war ein No-Op und nichts sichtbar).
+      // Robust against older caches without a tocVisible field: missing → assume visible.
+      // IMPORTANT: now invert the STATE (previously the same value was set →
+      // PATCH was a no-op and nothing became visible).
       const currentlyVisible = refMap ? refMap.tocVisible !== false : true;
       const nowVisible = !currentlyVisible;
       const res = await fetch('/api/courses/' + courseId + '/script-toc-visibility', {
@@ -947,8 +947,8 @@
         return;
       }
       showToast(data.message || _('Table of contents updated.'), 'success');
-      // Wie der Kapitel-Toggle: neuen Zustand (authoritativer PATCH-Response) sofort
-      // in die bestehende Karte schreiben, danach TOC aus frischer Refmap aktualisieren.
+      // Like the chapter toggle: write the new state (authoritative PATCH response) immediately
+      // into the existing card, then update the TOC from a fresh refmap.
       sqApplyTocVisibility(data.is_visible);
       await refreshCourseRefMap();
       sqBuildToc();
@@ -959,7 +959,7 @@
     }
   }
 
-  // Auge-Icon + „versteckt“-Badge der TOC-Karte auf den neuen Zustand setzen (ohne Rebuild)
+  // Set eye icon + "hidden" badge of the TOC card to the new state (without rebuild)
   function sqApplyTocVisibility(visible) {
     if (!SQ_IS_TUTOR) return;
     const card = document.querySelector('#script-reading .script-toc-card');
@@ -975,14 +975,14 @@
       if (badge) badge.remove();
     } else if (!badge) {
       badge = document.createElement('span');
-      badge.className = 'sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0';
+      badge.className = 'sq-hidden-badge ml-auto px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0';
       badge.textContent = _('hidden');
       const titleWrap = card.querySelector('.sq-toc-titlewrap');
       if (titleWrap) titleWrap.appendChild(badge);
     }
   }
 
-  // Debug-Hilfe (Console: await __tocDebug()) — TOC-Sichtbarkeit & DOM-Zustand
+  // Debug helper (console: await __tocDebug()) — TOC visibility & DOM state
   window.__tocDebug = async function() {
     const fresh = await (await fetch('/api/courses/' + courseId + '/script-refmap', {
       credentials: 'same-origin',
@@ -994,46 +994,46 @@
     const body = card ? card.querySelector('.script-toc-body') : null;
     const eye = card ? card.querySelector('.sq-toc-eye') : null;
     return {
-      dbNow: fresh ? fresh.tocVisible : null,       // frischer DB-Stand (ohne Browser-Cache)
-      cached: cached ? cached.tocVisible : null,     // gecachte Refmap im JS
-      tocCards: cards.length,                        // >1 = Doppelkarten-Bug
+      dbNow: fresh ? fresh.tocVisible : null,       // fresh DB state (without browser cache)
+      cached: cached ? cached.tocVisible : null,     // cached refmap in JS
+      tocCards: cards.length,                        // >1 = duplicate-card bug
       badge: card ? !!card.querySelector('.sq-hidden-badge') : null,
       eyeIcon: eye ? (eye.innerHTML.includes('17.94') ? 'versteckt' : 'sichtbar') : null,
       bodyHidden: body ? body.classList.contains('hidden') : null,
     };
   };
 
-  // ─── Inhaltsverzeichnis-Karte (ganz oben) ──────────────
-  // Daten: refmap (rollenabhängige Nummerierung: Student = veröffentlichte).
-  // Kein Drag-Handle und kein data-section-id → Sortable und die
-  // Kapitel-Deep-Links ignorieren die Karte; sie wird immer an der
-  // Spitze wieder eingefügt (auch nach Reorder).
+  // ─── Table-of-contents card (at the very top) ──────────────
+  // Data: refmap (role-dependent numbering: student = published).
+  // No drag handle and no data-section-id → Sortable and the
+  // chapter deep links ignore the card; it is always re-inserted
+  // at the top (also after reorder).
   //
-  // Initial-Load: sqBuildTocSkeleton() rendert sofort nur den Header — seine
-  // Sichtbarkeit (SQ_TOC_VISIBLE) ist ohne den Refmap-Content-Scan bekannt.
-  // Der Body (Sections/Figuren/…) wird beim ersten Aufklappen per
-  // sqBuildToc() geladen. sqBuildToc() ist danach zugleich der Rebuild-Pfad
-  // (Reorder, TOC-Auge, Live-Updates).
+  // Initial load: sqBuildTocSkeleton() immediately renders only the header — its
+  // visibility (SQ_TOC_VISIBLE) is known without the refmap content scan.
+  // The body (sections/figures/…) is loaded on first expand via
+  // sqBuildToc(). After that sqBuildToc() is also the rebuild path
+  // (reorder, TOC eye, live updates).
 
-  // Karten-HTML (Header + eingeklappter Body): shared Skeleton/Rebuild.
-  // Ganz analog zur Kapitel-Karte: Header-Zeile (Klick = ein-/ausklappen) +
-  // darunter (nur Tutor/Prof, im aufgeklappten Zustand) Toolbar rechtsbündig
-  // mit dem Auge — wie bei den Kapiteln (sq-toolbar).
-  // Kein overflow-hidden an der Card (wie bei den Kapiteln): es würde die
-  // Card zum Scroll-Container machen und den Sticky-Kapitel-Header einsperren.
-  // Aufbau exakt wie der Kapitel-Header, damit „Inhaltsverzeichnis" am selben
-  // x-Startpunkt steht wie die Kapitel-Titel: [Tutor: 20-px-Platzhalter für das
-  // Drag-Handle] + titlewrap (Icon w-12 = Chip w-12, gap-2) + Chevron.
+  // Card HTML (header + collapsed body): shared skeleton/rebuild.
+  // Analogous to the chapter card: header row (click = expand/collapse) +
+  // below it (tutor/prof only, when expanded) toolbar right-aligned
+  // with the eye — as with the chapters (sq-toolbar).
+  // No overflow-hidden on the card (as with the chapters): it would make the
+  // card a scroll container and trap the sticky chapter header.
+  // Structure exactly like the chapter header so "Table of contents" starts at the same
+  // x position as the chapter titles: [tutor: 20 px placeholder for the
+  // drag handle] + titlewrap (icon w-12 = chip w-12, gap-2) + chevron.
   function sqTocCardHtml(tocVisible) {
     return '<button type="button" class="sq-toc-toggle sq-chapter-header w-full flex items-center gap-3 px-6 py-4 text-left hover:bg-gray-50 transition">' +
       (SQ_IS_TUTOR ? '<span class="w-5 flex-shrink-0" aria-hidden="true"></span>' : '') +
       '<span class="sq-toc-titlewrap flex items-center gap-2 min-w-0 flex-1"><span class="w-12 text-xl text-center flex-shrink-0" aria-hidden="true">📑</span><span class="text-lg font-semibold text-blue-600 truncate">' + _c('Table of contents') + '</span>' +
-      (SQ_IS_TUTOR && !tocVisible ? '<span class="sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0">' + _('hidden') + '</span>' : '') +
+      (SQ_IS_TUTOR && !tocVisible ? '<span class="sq-hidden-badge ml-auto px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0">' + _('hidden') + '</span>' : '') +
       '</span>' +
       '<svg class="sq-toc-chevron h-5 w-5 text-gray-400 flex-shrink-0 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
       '</button>' +
       '<div class="script-toc-body hidden px-6 pb-5 border-t border-gray-100">' +
-      // Toolbar rechts: Download (ganzes Skript, alle Rollen) + Auge (nur Tutor/Prof)
+      // Toolbar on the right: download (whole script, all roles) + eye (tutor/prof only)
       '<div class="sq-toolbar flex items-center gap-2 pt-4 pb-2">' +
         '<span class="flex-1"></span>' +
         sqDownloadBtn('/courses/' + courseId + '/script', _('Download entire lecture notes (PDF / HTML)')) +
@@ -1044,9 +1044,9 @@
       '</div>';
   }
 
-  // TOC-Karte sofort ohne Refmap einbauen: Header + „Wird geladen…" im
-  // eingeklappten Body. Student sieht die Karte nur, wenn das TOC
-  // freigeschaltet ist (wie beim Rebuild in sqBuildToc).
+  // Build the TOC card immediately without refmap: header + "Loading…" in the
+  // collapsed body. Students only see the card if the TOC
+  // is enabled (as with the rebuild in sqBuildToc).
   function sqBuildTocSkeleton() {
     const container = document.getElementById('script-reading');
     if (container.querySelector('.script-toc-card')) return;
@@ -1064,11 +1064,11 @@
     container.prepend(card);
   }
 
-  // Header-Klick: lokales Ein-/Ausklappen (Chevron). Die Studierende-
-  // Sichtbarkeit steuert nur das Auge (Backend-Flag, analog zu den Kapiteln).
-  // Beim ersten Aufklappen (Body noch ohne data-loaded) füllt sqBuildToc()
-  // den Body — der Expanded-Zustand wird dabei übernommen (der Body ist zu
-  // dem Zeitpunkt bereits sichtbar).
+  // Header click: local expand/collapse (chevron). Student
+  // visibility is controlled only by the eye (backend flag, like the chapters).
+  // On first expand (body still without data-loaded) sqBuildToc()
+  // fills the body — the expanded state is kept (the body is already
+  // visible at that point).
   function sqAttachTocToggle(card) {
     const body = card.querySelector('.script-toc-body');
     const chevron = card.querySelector('.sq-toc-chevron');
@@ -1085,28 +1085,28 @@
   async function sqBuildToc() {
     const container = document.getElementById('script-reading');
     const refMap = await getCourseRefMap();
-    // Refmap nicht da (z. B. Fetch-Fehler) → alte Karte (Skeleton) bleibt stehen
+    // Refmap missing (e.g. fetch error) → old card (skeleton) stays
     if (!refMap || !refMap.chapters) return;
-    // Alte Karte(n) ERST NACH dem await suchen: parallele Rebuilds (z.B. mehrere
-    // Live-Updates kurz hintereinander) würden sonst beide dieselbe alte Karte
-    // entfernen und je eine neue einfügen → doppeltes Inhaltsverzeichnis.
-    // Ab hier läuft alles synchron bis zum prepend.
+    // Look for old card(s) only AFTER the await: parallel rebuilds (e.g. several
+    // live updates in quick succession) would otherwise both remove the same old card
+    // and each insert a new one → duplicate table of contents.
+    // From here on everything runs synchronously up to the prepend.
     const olds = container.querySelectorAll('.script-toc-card');
     const old = olds[0] || null;
-    // Aufgeklappt/Zuklappt-Zustand über Rebuilds erhalten (TOC soll sich bei
-    // Updates nicht neu aufklappen, z.B. nach TOC-Auge oder Reorder)
+    // Preserve expanded/collapsed state across rebuilds (the TOC should not re-expand on
+    // updates, e.g. after TOC eye or reorder)
     const oldBody = old ? old.querySelector('.script-toc-body') : null;
-    // Initialer Load (keine Vorgänger-Karte): TOC eingeklappt; Rebuilds halten den Zustand
+    // Initial load (no previous card): TOC collapsed; rebuilds keep the state
     const wasCollapsed = oldBody ? oldBody.classList.contains('hidden') : true;
-    // TOC-Sichtbarkeit für Studierende (Backend-Flag; robust gegen alte Caches ohne Feld)
+    // TOC visibility for students (backend flag; robust against old caches without the field)
     const tocVisible = refMap.tocVisible !== false;
-    // Display-Reihenfolge aus chapterOrder — Object.keys(refMap.chapters) geht
-    // NICHT: JSON.parse sortiert numerische Keys ("5","6","7") immer aufsteigend!
+    // Display order from chapterOrder — Object.keys(refMap.chapters) does
+    // NOT work: JSON.parse always sorts numeric keys ("5","6","7") ascending!
     const ids = (Array.isArray(refMap.chapterOrder) && refMap.chapterOrder.length)
       ? refMap.chapterOrder
       : Object.keys(refMap.chapters);
-    // Student: bei verstecktem TOC gar keine TOC-Karte (Tutor/Prof sieht es
-    // immer); keine Kapitel → ebenfalls keine Karte
+    // Student: with a hidden TOC no TOC card at all (tutor/prof always
+    // sees it); no chapters → no card either
     if ((!SQ_IS_TUTOR && !tocVisible) || !ids.length) {
       olds.forEach((c) => c.remove());
       return;
@@ -1127,22 +1127,22 @@
       d.textContent = text;
       return d;
     };
-    // Caption-Kontext für TOC-Zeilen (Headings + Figuren-Captions):
-    // Zitationen aufgelöst wie im Dokument, aber mit In-Page-Ankern auf den
-    // Quellen-Listeneintrag am Kapitelende; keine citedRefs-Registrierung
-    // (die Kapitel-Seite registriert ihre eigenen Zitate selbst). Xrefs
-    // (@eq:…/@fig:…) als TEXT ohne Link (die Zeile ist selbst ein <a> —
-    // verschachtelte Anker sind ungültig): xrefTextHtml zeigt dieselbe
-    // Anzeige wie im Dokument (Gl. N / Abb. N / Kap. N / Lock-Marker / ❓).
+    // Caption context for TOC rows (headings + figure captions):
+    // citations resolved as in the document, but with in-page anchors to the
+    // source list entry at the end of the chapter; no citedRefs registration
+    // (the chapter page registers its own citations itself). Xrefs
+    // (@eq:…/@fig:…) as TEXT without link (the row is itself an <a> —
+    // nested anchors are invalid): xrefTextHtml shows the same
+    // display as in the document (Eq. N / Fig. N / Ch. N / lock marker / ❓).
     const capCtx = {
       refMap, citedRefs: null, plainLinks: true,
       hrefFor: (label) => '#ref-' + label,
       xrefFor: (kind, label) => xrefTextHtml(kind, label, refMap.labels, refMap.hiddenLabels),
     };
-    // Link mit Math/Zitationen/Xrefs im Titel: Präfix (Nummer) als Text,
-    // Titel via renderCaptionRef (LaTeX $…$ → gerenderte Formel + @cite/… →
-    // Zitations-Link + @eq:/@fig:… → Xref-Text, s. capCtx; Titel aus der
-    // Refmap sind Server-Plain-Text mit möglichen $…$-Paaren und Tokens).
+    // Link with math/citations/xrefs in the title: prefix (number) as text,
+    // title via renderCaptionRef (LaTeX $…$ → rendered formula + @cite/… →
+    // citation link + @eq:/@fig:… → xref text, see capCtx; titles from the
+    // refmap are server plain text with possible $…$ pairs and tokens).
     const tocMathLink = (href, prefix, title, cls, ctx) => {
       const a = document.createElement('a');
       a.href = href;
@@ -1151,10 +1151,10 @@
       if (title) a.insertAdjacentHTML('beforeend', renderCaptionRef(title, ctx));
       return a;
     };
-    // Link mit Caption: Präfix (Nummer) als Text, Caption via renderCaptionRef
-    // (LaTeX $…$ → gerenderte Formel, + Zitationen @cite/… —
-    // ctx als 5. Argument; Captions aus der Refmap sind Server-Plain-Text mit
-    // möglichen $…$-Paaren und Cite-Tokens; Codes/Tabellen ohne ctx = Math-only).
+    // Link with caption: prefix (number) as text, caption via renderCaptionRef
+    // (LaTeX $…$ → rendered formula, + citations @cite/… —
+    // ctx as 5th argument; captions from the refmap are server plain text with
+    // possible $…$ pairs and cite tokens; codes/tables without ctx = math only).
     const tocCaptionLink = (href, prefix, caption, cls, ctx) => {
       const a = document.createElement('a');
       if (href) a.href = href;
@@ -1164,7 +1164,7 @@
       return a;
     };
 
-    // Inhalte: Kapitel + eingerückte Sections
+    // Contents: chapters + indented sections
     body.appendChild(subHead(_c('Contents')));
     for (const id of ids) {
       const ch = refMap.chapters[id];
@@ -1180,8 +1180,8 @@
       body.appendChild(row);
       for (const sec of (ch.sections || [])) {
         const srow = document.createElement('div');
-        // Hierarchie-Tiefe (h2→h6) als Einrückung: 20 px pro Stufe.
-        // 15/25 stehen nicht in Tailwinds Spacing-Skala → Arbitrary Values.
+        // Hierarchy depth (h2→h6) as indentation: 20 px per level.
+        // 15/25 are not in Tailwind's spacing scale → arbitrary values.
         const pad = { 2: 'pl-5', 3: 'pl-10', 4: 'pl-[3.75rem]', 5: 'pl-20', 6: 'pl-[6.25rem]' }[sec.level] || 'pl-5';
         srow.className = 'py-0.5 ' + pad + ' text-sm';
         srow.appendChild(tocMathLink('#' + sec.anchor, sec.num + '\u00a0', sec.title, 'text-gray-500 hover:text-blue-600 hover:underline', capCtx));
@@ -1189,7 +1189,7 @@
       }
     }
 
-    // Abbildungen: nummerierte Figuren (inkl. Applets)
+    // Figures: numbered figures (incl. applets)
     body.appendChild(subHead(_c('Figures')));
     const figs = refMap.figures || [];
     if (!figs.length) {
@@ -1201,16 +1201,16 @@
       for (const f of figs) {
         const frow = document.createElement('div');
         frow.className = 'py-0.5 text-sm';
-        // Ungelabelte, nummerierte Figuren (Subfigure-Komplexe mit gelabelten
-        // Inners): kein Anker-Link, nur Anzeige.
+        // Unlabeled, numbered figures (subfigure compounds with labeled
+        // inner ones): no anchor link, display only.
         const href = f.label != null ? '#fig:' + encodeURIComponent(f.label) : null;
         frow.appendChild(tocCaptionLink(href, _c('Fig.') + ' ' + f.num, f.caption, href != null ? 'text-gray-500 hover:text-blue-600 hover:underline' : 'text-gray-500', capCtx));
         body.appendChild(frow);
       }
     }
 
-    // Codes: beschriftete Code-Blöcke (Token #code:label + [caption] in der
-    // öffnenden Zeile eines Fenced-Blocks, s. parseFenceHead)
+    // Codes: labeled code blocks (token #code:label + [caption] in the
+    // opening line of a fenced block, see parseFenceHead)
     body.appendChild(subHead(_c('Codes')));
     const codeList = refMap.codes || [];
     if (!codeList.length) {
@@ -1227,8 +1227,8 @@
       }
     }
 
-    // Tabellen: beschriftete Pipe-Tabellen (Label-Zeile "tab:label" +
-    // optionale Caption in [ ] direkt unter der Tabelle, s. markdown-renderer.js)
+    // Tables: labeled pipe tables (label line "tab:label" +
+    // optional caption in [ ] directly below the table, see markdown-renderer.js)
     body.appendChild(subHead(_c('Tables')));
     const tabList = refMap.tables || [];
     if (!tabList.length) {
@@ -1250,7 +1250,7 @@
     sqUpdateChapterNumbers();
   }
 
-  // Kapitel-Nummern-Chips in den Kapitel-Headern (rollenabhängig per refmap)
+  // Chapter number chips in the chapter headers (role-dependent via refmap)
   async function sqUpdateChapterNumbers() {
     const refMap = await getCourseRefMap();
     if (!refMap || !refMap.chapters) return;
@@ -1263,9 +1263,9 @@
     });
   }
 
-  // ─── Deep-Link: #sec:label / #sec:{chapterId}-{num} → Section anfahren ───
-  // Wie handleObjectHash: Kapitel ggf. aufklappen, auf das gerenderte
-  // Element warten (bis ~15 s), dann zentriert hinscrollen.
+  // ─── Deep link: #sec:label / #sec:{chapterId}-{num} → go to section ───
+  // Like handleObjectHash: expand chapter if needed, wait for the rendered
+  // element (up to ~15 s), then scroll to it centered.
   async function handleSectionHash() {
     const m = location.hash.match(/^#sec:(.+)/);
     if (!m) return;
@@ -1273,10 +1273,10 @@
     const targetId = 'sec:' + labelPart;
     let sectionId = null;
     if (/^\d+-/.test(labelPart)) {
-      // Unlabelte Section: Anker ist "sec:{chapterId}-{num}"
+      // Unlabeled section: anchor is "sec:{chapterId}-{num}"
       sectionId = parseInt(labelPart.split('-')[0]);
     } else {
-      // Labelte Section: Kapitel per refmap ermitteln
+      // Labeled section: determine chapter via refmap
       const refMap = await getCourseRefMap();
       const entry = refMap && refMap.labels ? refMap.labels['sec:' + labelPart] : null;
       if (entry && entry.kind === 'sec' && entry.sectionId != null) sectionId = entry.sectionId;
@@ -1304,14 +1304,14 @@
     }, 100);
   }
 
-  // ─── Deep-Link: #sq:{id} → Fragen-Dialog öffnen, Thread hervorheben,
-  //     zur passenden Stelle im Skript scrollen (Notification-Klick) ───
+  // ─── Deep link: #sq:{id} → open question dialog, highlight thread,
+  //     scroll to the matching spot in the script (notification click) ───
   async function handleQuestionHash() {
     const m = location.hash.match(/^#sq:(\d+)$/);
     if (!m) return;
     const qid = parseInt(m[1]);
     sqOpenDialog();
-    // Fragendaten werden async beim Seitenaufbau geladen (sqLoad)
+    // Question data is loaded async on page load (sqLoad)
     let q = sqData.find((x) => x.id === qid);
     const deadline = Date.now() + 15000;
     while (!q && Date.now() < deadline) {
@@ -1319,11 +1319,11 @@
       q = sqData.find((x) => x.id === qid);
     }
     if (!q) return;
-    // Nur wechseln, wenn die Frage im aktiven Tab nicht sichtbar ist
-    // (im Tab „Alle Fragen“ sind alle Fragen sichtbar → dort bleiben)
+    // Only switch if the question is not visible in the active tab
+    // (in the "All questions" tab all questions are visible → stay there)
     if (sqActiveTab === 'mine' && !q.is_mine) sqSwitchTab('all');
-    // Erst die passende Stelle im Skript (Zitat) anfahren, dann den
-    // Fragen-Thread im Dialog hervorheben
+    // First go to the matching spot in the script (quote), then highlight
+    // the question thread in the dialog
     sqScrollToQuestion(q);
     const list = sqActiveTab === 'mine' ? document.getElementById('sq-body-mine') : document.getElementById('sq-body-all');
     const tDeadline = Date.now() + 5000;
@@ -1335,17 +1335,17 @@
     setTimeout(flashLoop, 80);
   }
 
-  // ─── Kapitel-Liste (alle Rollen; Inhalt per Klick ausklappbar) ────
-  // Baut eine Kapitel-Karte (Header + Body) aus einem Section-Dict (List-Endpoint).
-  // Liefert die Karte OHNE Toolbar zurück — der Caller baut sie ins DOM ein und
-  // befüllt dann die Toolbar (querySelector braucht den DOM-Pfad).
+  // ─── Chapter list (all roles; content expands on click) ────
+  // Builds a chapter card (header + body) from a section dict (list endpoint).
+  // Returns the card WITHOUT toolbar — the caller inserts it into the DOM and
+  // then fills the toolbar (querySelector needs the DOM path).
   function buildSectionCard(s) {
     const svgNS = "http://www.w3.org/2000/svg";
     const card = document.createElement("div");
-    // Mobil: Karte full-bleed (nimmt das px-4 des Main-Containers per
-    // -mx-4 mit, keine Rundung, keine Seitenbänder). Ab sm: gewöhnliche Karte.
-    // Kein overflow-hidden: würde die Card zum Scroll-Container machen
-    // und den Sticky-Kapitel-Header in der Card einsperren.
+    // Mobile: card full-bleed (takes the main container's px-4 along via
+    // -mx-4, no rounding, no side bands). From sm: ordinary card.
+    // No overflow-hidden: it would make the card a scroll container
+    // and trap the sticky chapter header in the card.
     card.className = "script-chapter-card bg-white border border-gray-200 shadow-sm -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl overflow-clip";
     card.setAttribute("data-section-id", s.id);
     card.setAttribute("data-section-title", s.title);
@@ -1369,12 +1369,12 @@
 
     const titleWrap = document.createElement("span");
     titleWrap.className = "sq-title-wrap flex items-center gap-2 min-w-0 flex-1";
-    // Kapitelnummer (rollenabhängig): beim Initial-Load direkt aus SQ_SECTIONS
-    // (serverseitig eingebettet) → sofort sichtbar, kein Refmap-Warten. Bei
-    // Live-Neuanlagen (sqLiveCreateSection) fehlt sie noch → hidden, bis
-    // sqUpdateChapterNumbers() sie per Refmap füllt.
-    // Fixe Breite w-12 → Titelanfang ist über alle Kapitel hinweg gleich (und
-    // stimmt mit dem TOC-Icon-Platzhalter überein).
+    // Chapter number (role-dependent): on initial load directly from SQ_SECTIONS
+    // (embedded server-side) → immediately visible, no waiting for the refmap. For
+    // live-created chapters (sqLiveCreateSection) it is still missing → hidden until
+    // sqUpdateChapterNumbers() fills it via refmap.
+    // Fixed width w-12 → title start is the same across all chapters (and
+    // matches the TOC icon placeholder).
     const chapNum = document.createElement("span");
     chapNum.className = "sq-chap-num w-12 inline-flex items-center justify-center py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-400 shrink-0";
     if (s.num != null) {
@@ -1385,12 +1385,12 @@
     titleWrap.appendChild(chapNum);
     const title = document.createElement("span");
     title.className = "sq-title text-lg font-semibold text-blue-600";
-    // LaTeX $…$ im Titel rendern (Rest HTML-escaped, s. renderCaptionMath)
+    // Render LaTeX $…$ in the title (rest HTML-escaped, see renderCaptionMath)
     title.innerHTML = renderCaptionMath(s.title);
     titleWrap.appendChild(title);
     if (SQ_IS_TUTOR && !s.is_visible) {
       const badge = document.createElement("span");
-      badge.className = "sq-hidden-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0";
+      badge.className = "sq-hidden-badge ml-auto px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0";
       badge.textContent = _("hidden");
       titleWrap.appendChild(badge);
     }
@@ -1410,12 +1410,12 @@
 
     const body = document.createElement("div");
     body.className = "script-chapter-body hidden px-6 pt-2 pb-6 border-t border-gray-100";
-    // Platzhalter-Zeile unter der schwebenden Toolbar; rechts Auge/Löschen
+    // Placeholder row below the floating toolbar; eye/delete on the right
     const side = document.createElement("div");
     side.className = "sq-toolbar-side flex items-center gap-2 min-h-[2rem] mb-2";
     body.appendChild(side);
-    // Toolbar für ALLE Rollen (Studenten: nur PDF-Button; Tutoren: + Bearbeiten …).
-    // Sitzt mit dem Header im Sticky-Wrapper → beim Lesen immer erreichbar.
+    // Toolbar for ALL roles (students: PDF button only; tutors: + edit …).
+    // Sits in the sticky wrapper with the header → always reachable while reading.
     const toolbar = document.createElement("div");
     toolbar.className = "sq-toolbar flex items-center gap-2 px-6 py-2";
     const md = document.createElement("div");
@@ -1427,15 +1427,15 @@
       const nowHidden = body.classList.toggle("hidden");
       chevron.style.transform = nowHidden ? "" : "rotate(180deg)";
       if (nowHidden) return;
-      document.body.classList.remove("sq-tb-hidden"); // Toolbar beim Öffnen zeigen
+      document.body.classList.remove("sq-tb-hidden"); // show toolbar on open
       if (!md.hasAttribute("data-loaded")) {
         try {
           const r = await fetch(`/api/script-sections/${s.id}`, { credentials: "same-origin" });
           if (!r.ok) throw new Error(_("Not loaded"));
           const data = await r.json();
-          // Tracking: Kapitel-Inhalt wurde geöffnet (Dedupe läuft serverseitig)
-          try { navigator.sendBeacon(`/api/analytics/script-section?course_id=${courseId}&section_id=${s.id}`); } catch (e) { /* unkritisch */ }
-          // bibliography: Ganzes Kapitel → „Quellen“-Liste für @cite:-Zitationen
+          // Tracking: chapter content was opened (dedupe happens server-side)
+          try { navigator.sendBeacon(`/api/analytics/script-section?course_id=${courseId}&section_id=${s.id}`); } catch (e) { /* non-critical */ }
+          // bibliography: whole chapter → "Sources" list for @cite: citations
           await renderMarkdown(data.content || "", md, { sectionId: s.id, bibliography: true, sourceLines: true });
           md.setAttribute("data-loaded", "1");
           card._lastContent = data.content || "";
@@ -1444,9 +1444,9 @@
           return;
         }
       }
-      // Markierungen bei JEDEM Aufklappen (neu) anwenden — idempotent.
-      // Wichtig, wenn das Kapitel schon vor dem ersten Laden der Fragen
-      // geöffnet war (sqData war dann noch leer → keine Markierung).
+      // Apply markers on EVERY expand (again) — idempotent.
+      // Important if the chapter was already open before the questions
+      // were first loaded (sqData was still empty → no markers).
       sqApplyMarksToSection(md, s.id);
     });
 
@@ -1461,18 +1461,18 @@
   }
 
 
-  // Karten + „Kap. N“-Chips + TOC-Header aus den serverseitig eingebetteten
-  // Daten (SQ_SECTIONS) bauen — synchron, also im ersten Paint, ohne API-
-  // Runde (der Server hat die Liste für diese Seite ohnehin geladen). Die
-  // Refmap (Content-Scan) ist hier nicht nötig: Kapitelnummern sind rein
-  // positionsbasiert, der TOC-Body lädt lazy beim ersten Aufklappen.
-  // Schwebende Toolbar: Runterscrollen blendet aus — aber erst, wenn ein
-  // offenes Kapitel schon ein Stück (SQ_TB_HIDE_AFTER px) unter den Header
-  // gescrollt ist; Hochscrollen blendet ein (kleine Schwelle gegen Zittern
-  // bei Trackpad/Momentum).
+  // Build cards + "Ch. N" chips + TOC header from the server-side embedded
+  // data (SQ_SECTIONS) — synchronously, i.e. on first paint, without an API
+  // round trip (the server has loaded the list for this page anyway). The
+  // refmap (content scan) is not needed here: chapter numbers are purely
+  // position-based, the TOC body loads lazily on first expand.
+  // Floating toolbar: scrolling down hides it — but only once an
+  // open chapter has scrolled a bit (SQ_TB_HIDE_AFTER px) below the header;
+  // scrolling up shows it (small threshold against jitter
+  // on trackpad/momentum).
   const SQ_TB_HIDE_AFTER = 10;
-  // Programmatisches Scrollen (Sprung an die Leseposition) blendet die
-  // Toolbar nicht aus.
+  // Programmatic scrolling (jump to the reading position) does not
+  // hide the toolbar.
   let sqTbIgnoreUntil = 0;
   function sqProgScroll(dy) {
     sqTbIgnoreUntil = performance.now() + 300;
@@ -1507,8 +1507,8 @@
     container.innerHTML = "";
 
     if (!sections.length) {
-      // Nur Hinweistext; das neue Kapitel wird per Button unter der Liste erstellt.
-      // (sq-empty-state: wird von sqAddNewSection() beim Erstellen entfernt)
+      // Only a hint text; the new chapter is created via the button below the list.
+      // (sq-empty-state: removed by sqAddNewSection() on creation)
       if (SQ_IS_TUTOR) {
         container.innerHTML =
           '<div class="sq-empty-state text-center py-6">' +
@@ -1524,29 +1524,29 @@
     for (const s of sections) {
       const card = buildSectionCard(s);
       container.appendChild(card);
-      // Toolbar erst nach dem Einbau befüllen (querySelector braucht den DOM-Pfad)
+      // Fill the toolbar only after insertion (querySelector needs the DOM path)
       sqSetNormalToolbar(card);
     }
 
     if (SQ_IS_TUTOR) initSortable();
-    // TOC-Header sofort (ohne Refmap); der Body lädt beim ersten Aufklappen
+    // TOC header immediately (without refmap); the body loads on first expand
     sqBuildTocSkeleton();
     handleChapterHash();
     handleObjectHash();
     handleSectionHash();
     handleQuestionHash();
-    // Deep-Link /script/{section_id} (ohne Hash): Hash nachtragen, damit die
-    // URL teilbar bleibt, und das Kapitel anfahren (Expand + Scroll).
+    // Deep link /script/{section_id} (without hash): add the hash so the
+    // URL stays shareable, and go to the chapter (expand + scroll).
     if (SQ_OPEN_SECTION != null && !location.hash) {
       history.replaceState(null, "", location.pathname + "#chapter-" + SQ_OPEN_SECTION);
       handleChapterHash();
     }
-    // Refmap (Content-Scan, der teure Teil) nicht blockierend warmladen:
-    // beim ersten Aufklappen von TOC/Kapitel ist sie dann schon gecacht.
+    // Warm up the refmap (content scan, the expensive part) non-blocking:
+    // on first expand of TOC/chapter it is then already cached.
     getCourseRefMap();
   }
 
-  // ─── Deep-Link: #chapter-{id} → Kapitel aufklappen und dazu scrollen ───
+  // ─── Deep link: #chapter-{id} → expand chapter and scroll to it ───
   function handleChapterHash() {
     const m = location.hash.match(/^#chapter-(\d+)$/);
     if (!m) return;
@@ -1558,7 +1558,7 @@
     card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  // ─── Deep-Link: #fig:label / #eq:label / #code:label / #box:label / #tab:label → Kapitel aufklappen, zum Objekt scrollen ───
+  // ─── Deep-Link: #fig:label / #eq:label / #code:label / #box:label / #tab:label → expand chapter, scroll to the object ───
   async function handleObjectHash() {
     const m = location.hash.match(/^#(fig|eq|code|box|tab):(.+)$/);
     if (!m) return;
@@ -1572,7 +1572,7 @@
     const body = card.querySelector('.script-chapter-body');
     const header = card.querySelector('button');
     if (body && header && body.classList.contains('hidden')) header.click();
-    // Auf Content-Rendering warten, dann zum Objekt scrollen
+    // Wait for content rendering, then scroll to the object
     const targetId = kind + ':' + label;
     const deadline = Date.now() + 15000;
     const timer = setInterval(() => {
@@ -1595,28 +1595,28 @@
 
   loadScript();
 
-  // ─── Live-Update (MCP): Inhalt extern bearbeitet → gezieltes Refetch ───
-  // Event ist nur Trigger (ohne Inhalt, s. content-live.js): die Karte holt
-  // sich die Section über die normale API (Rechte bleiben enforced). Kein
-  // Page-Reload → Scroll-Position und Auf-/Zuklapp-Zustand bleiben erhalten.
+  // ─── Live update (MCP): content edited externally → targeted refetch ───
+  // The event is only a trigger (no content, see content-live.js): the card fetches
+  // the section via the normal API (permissions stay enforced). No
+  // page reload → scroll position and expand/collapse state are preserved.
   function sqLiveFlash(card) {
-    // Outline-Flash ohne Scrollen (sqFlashEl scrollt immer).
+    // Outline flash without scrolling (sqFlashEl always scrolls).
     card.style.outline = '2px solid #60a5fa';
     card.style.outlineOffset = '2px';
     setTimeout(() => { card.style.outline = ''; card.style.outlineOffset = ''; }, 2000);
   }
 
-  // Liefert true, wenn es eine Karte für sectionId gab (aktualisiert/entfernt/
-  // übersprungen); sonst false → sqLiveCreateSection() übernimmt.
-  // force = Auslöser war ein eingebettetes Applet (origin_type): Das
-  // Section-Markdown ist unverändert, daher bypassen wir die Identitäts-
-  // Checks und rendern die Karte neu (Iframe lädt das Applet neu).
+  // Returns true if there was a card for sectionId (updated/removed/
+  // skipped); otherwise false → sqLiveCreateSection() takes over.
+  // force = trigger was an embedded applet (origin_type): the
+  // section Markdown is unchanged, so we bypass the identity
+  // checks and re-render the card (iframe reloads the applet).
   async function sqLiveEditSection(sectionId, force = false) {
     const card = document.querySelector(`#script-reading [data-section-id="${sectionId}"]`);
     if (!card) return false;
     const res = await fetch(`/api/script-sections/${sectionId}`, { credentials: 'same-origin' });
     if (!res.ok) {
-      // Kapitel gelöscht (oder für Studierende versteckt) → Karte entfernen
+      // Chapter deleted (or hidden for students) → remove card
       card.remove();
       await refreshCourseRefMap();
       sqBuildToc();
@@ -1624,15 +1624,15 @@
     }
     const s = await res.json();
     if (SQ_IS_TUTOR && !!card._visible !== !!s.is_visible) {
-      // Sichtbarkeit geändert (z. B. MCP) → Badge/Auge + TOC aktualisieren
+      // Visibility changed (e.g. MCP) → update badge/eye + TOC
       sqSetCardVisibility(card, !!s.is_visible);
       refreshCourseRefMap();
       sqBuildToc();
     }
     if (!force) {
-      // Eigener Auto-Save (Server-Stand = letzter gespeicherter Stand) →
-      // nichts Neues, still ignorieren — auch im Edit-Modus (sonst Toast
-      // bei jeder Save-Iteration).
+      // Own autosave (server state = last saved state) →
+      // nothing new, silently ignore — also in edit mode (otherwise a toast
+      // on every save iteration).
       const base = card._av ? card._av.getBaseline() : null;
       if (base &&
           (base.title || '').trim() === (s.title || '').trim() &&
@@ -1642,8 +1642,8 @@
       }
     }
     if (card._edit) {
-      // Echte externe Änderung, während dieses Kapitel bearbeitet wird
-      // → nicht überschreiben.
+      // Genuine external change while this chapter is being edited
+      // → do not overwrite.
       showToast(force
         ? _('Embedded media was updated — live update skipped (chapter is being edited).')
         : _('This chapter was changed externally — live update skipped.'), 'info');
@@ -1660,13 +1660,13 @@
     const body = card.querySelector('.script-chapter-body');
     const md = card.querySelector('.markdown-preview');
     if (body && md && !body.classList.contains('hidden') && md.hasAttribute('data-loaded')) {
-      // Karte offen + geladen → Inhalt an Ort und Stelle neu rendern
+      // Card open + loaded → re-render content in place
       await renderMarkdown(s.content || '', md, { sectionId, bibliography: true, sourceLines: true });
       card._lastContent = s.content || '';
       sqApplyMarksToSection(md, sectionId);
       sqLiveFlash(card);
     } else if (md) {
-      // Karte zu → beim nächsten Aufklappen frisch laden
+      // Card closed → load fresh on next expand
       md.removeAttribute('data-loaded');
     }
     await refreshCourseRefMap();
@@ -1674,35 +1674,35 @@
     return true;
   }
 
-  // Section neu angelegt (keine Karte) → an der korrekten Position einfügen.
+  // Section newly created (no card) → insert at the correct position.
   async function sqLiveCreateSection(sectionId) {
     const container = document.getElementById('script-reading');
-    // Neukapitel wird gerade lokal angelegt (ID kommt per onSaved) → Race
-    // gegen das eigene Create-Event; die Karte entsteht lokal.
+    // New chapter is currently being created locally (ID arrives via onSaved) → race
+    // against our own create event; the card is created locally.
     if (container.querySelector('[data-new]')) return;
     const res = await fetch(`/api/courses/${courseId}/script-sections`, { credentials: 'same-origin' });
     if (!res.ok) return;
     const sections = await res.json();
     const idx = sections.findIndex((x) => String(x.id) === String(sectionId));
-    if (idx < 0) return; // Student: Kapitel nicht sichtbar → nicht in der Liste
-    if (!container.querySelector('.script-chapter-card')) container.innerHTML = ''; // Empty-State-Platzhalter
+    if (idx < 0) return; // student: chapter not visible → not in the list
+    if (!container.querySelector('.script-chapter-card')) container.innerHTML = ''; // empty-state placeholder
     const card = buildSectionCard(sections[idx]);
     const next = sections[idx + 1];
     const anchor = next ? container.querySelector(`[data-section-id="${next.id}"]`) : null;
     if (anchor) container.insertBefore(card, anchor);
     else container.appendChild(card);
-    // Toolbar erst nach dem Einbau befüllen (querySelector braucht den DOM-Pfad)
+    // Fill the toolbar only after insertion (querySelector needs the DOM path)
     sqSetNormalToolbar(card);
     await refreshCourseRefMap();
     sqBuildToc();
     sqLiveFlash(card);
   }
 
-  // Kapitel per MCP umsortiert → Karten still umhängen (Reihenfolge vom Server),
-  // Kapitelnummern/TOC/Refmap aktualisieren. Karten behalten ihren Zustand.
+  // Chapter reordered via MCP → silently re-attach cards (order from the server),
+  // update chapter numbers/TOC/refmap. Cards keep their state.
   async function sqLiveReorderSections() {
     const container = document.getElementById('script-reading');
-    if (container.querySelector('[data-new]')) return; // Neukapitel in Arbeit
+    if (container.querySelector('[data-new]')) return; // new chapter in progress
     const res = await fetch(`/api/courses/${courseId}/script-sections`, { credentials: 'same-origin' });
     if (!res.ok) return;
     const sections = await res.json();
@@ -1713,19 +1713,19 @@
     await sqRenumberChapters();
   }
 
-  // Kapitel-Reihenfolge geändert → Kapitel-Nummern (Chips, Abschnitts-/
-  // Abbildungs-Nummern, Querverweise) neu: Refmap + offene Kapitel neu rendern.
+  // Chapter order changed → chapter numbers (chips, section/
+  // figure numbers, cross-references) new: re-render refmap + open chapters.
   async function sqRenumberChapters() {
     await refreshCourseRefMap();
     sqUpdateChapterNumbers();
-    await sqRerenderCitations(); // baut auch den TOC neu
+    await sqRerenderCitations(); // also rebuilds the TOC
   }
 
-  // Resync (verpasste Events unbekannt): alle Kapitel abgleichen —
-  // geänderte/gelöschte, neue, Reihenfolge, Querverweise (alles still).
+  // Resync (missed events unknown): reconcile all chapters —
+  // changed/deleted, new, order, cross-references (all silently).
   async function sqLiveResync() {
     const container = document.getElementById('script-reading');
-    if (container.querySelector('[data-new]')) return; // Neukapitel in Arbeit
+    if (container.querySelector('[data-new]')) return; // new chapter in progress
     const refsChanged = await refreshCourseRefMapChanged();
     const res = await fetch(`/api/courses/${courseId}/script-sections`, { credentials: 'same-origin' });
     if (!res.ok) return;
@@ -1737,9 +1737,9 @@
     if (refsChanged) await sqRerenderCitations();
   }
 
-  // Quelle oder Aufgabe angelegt/geändert/gelöscht (UI, anderer Tab oder MCP):
-  // Previews mit frischer Refmap neu rendern, damit @cite:/@task: sofort
-  // auflöst (kein Reload). onlyId: nur dieses Kapitel (Live-Update).
+  // Source or task created/changed/deleted (UI, other tab or MCP):
+  // re-render previews with a fresh refmap so @cite:/@task: resolve
+  // immediately (no reload). onlyId: only this chapter (live update).
   async function sqRerenderCitations(onlyId = null) {
     const jobs = [];
     document.querySelectorAll('.script-chapter-card').forEach((card) => {
@@ -1747,17 +1747,17 @@
       if (onlyId != null && sectionId !== Number(onlyId)) return;
       const edit = card._edit;
       if (edit) {
-        // Der frische Refmap-Stand enthält die ungespeicherten Labels des
-        // Kapitels noch nicht → Dry-Run-Sync neu triggern; dessen Abschluss
-        // rendert beide Editor-Previews mit frischen Quellen UND
-        // re-merge den Draft (sonst wären die eigenen Labels wieder ❓).
+        // The fresh refmap does not yet contain the unsaved labels of the
+        // chapter → trigger the dry-run sync again; its completion
+        // re-renders both editor previews with fresh sources AND
+        // re-merges the draft (otherwise our own labels would be ❓ again).
         if (edit.contentEditor) {
           sqScheduleRefMapSync(card, mdEditorVal(edit.contentEditor, edit.contentTa));
         }
         return;
       }
-      // Reading: offene Karten in-place neu rendern, geschlossene beim
-      // nächsten Aufklappen frisch laden (wie sqLiveEditSection).
+      // Reading: re-render open cards in place, closed ones load fresh on the
+      // next expand (like sqLiveEditSection).
       const body = card.querySelector('.script-chapter-body');
       const md = card.querySelector('.markdown-preview');
       if (!md || !md.hasAttribute('data-loaded')) return;
@@ -1769,18 +1769,18 @@
       }
     });
     await Promise.all(jobs);
-    sqBuildToc(); // TOC-Figuren-Captions enthalten evtl. @cite:
+    sqBuildToc(); // TOC figure captions may contain @cite:
   }
 
   aicampusWatchContent(courseId, async (data) => {
-    // Fragen (script_question*): behandelt content-qa.js (qaInit)
+    // Questions (script_question*): handled by content-qa.js (qaInit)
     if (data.resync) { await sqLiveResync(); return; }
     if (data.entity_type !== 'script_section') return;
     if (data.origin_type === 'reorder') { await sqLiveReorderSections(); return; }
-    // embedded: eingebettetes Element geändert (Server schickt das nur an
-    // Kapitel, die es verwenden). Aufgabe/Quelle → Refmap + nur dieses
-    // Kapitel neu rendern; Applet/Medium → Kapitel neu rendern (Cache-Bust).
-    // widget: @task_mc:/@task_applet:-Widget betroffen → Kapitel neu rendern (unten).
+    // embedded: embedded element changed (the server only sends this to
+    // chapters that use it). Task/source → refmap + re-render only this
+    // chapter; applet/medium → re-render chapter (cache bust).
+    // widget: @task_mc:/@task_applet: widget affected → re-render chapter (below).
     if (data.embedded && !data.widget && (data.origin_type === 'task' || data.origin_type === 'reference')) {
       if (await refreshCourseRefMapChanged()) await sqRerenderCitations(data.entity_id);
       return;
@@ -1793,13 +1793,13 @@
   const newSectionBtn = document.getElementById('new-section-btn');
   if (newSectionBtn) newSectionBtn.addEventListener('click', () => sqAddNewSection());
 
-  // ─── Fragen + private Notizen (static/js/content-qa.js) ─────────
-  // Inhalts-Wurzeln = gerenderte Kapitel (Schlüssel 'sec:{id}').
+  // ─── Questions + private notes (static/js/content-qa.js) ─────────
+  // Content roots = rendered chapters (key 'sec:{id}').
   function sqScriptMdOf(card) {
     const body = card.querySelector('.script-chapter-body');
     return body ? body.querySelector('.markdown-preview[data-loaded]') : null;
   }
-  // Kapitel-Reihenfolge (DOM) für „Notizen nach Position im Text“
+  // Chapter order (DOM) for "notes by position in the text"
   function sqChapterOrder(sectionId) {
     const cards = Array.from(document.querySelectorAll('#script-reading .script-chapter-card[data-section-id]'));
     const i = cards.findIndex((c) => c.getAttribute('data-section-id') === String(sectionId));
@@ -1827,7 +1827,7 @@
         const key = 'sec:' + card.getAttribute('data-section-id');
         const md = sqScriptMdOf(card);
         if (md) fn(md, key);
-        // Edit-Modus: Markierungen auch in der Markdown-Preview (wenn aktiv)
+        // Edit mode: markers also in the Markdown preview (if active)
         const edit = card._edit;
         if (edit && edit.contentEditor && edit.modes && edit.modes.preview) {
           const prev = edit.contentEditor.previewDiv.querySelector('.markdown-preview');
@@ -1841,17 +1841,17 @@
     sortKey: (n) => [n.section_id == null ? -1 : sqChapterOrder(n.section_id), n.pos],
     jumpTo: sqScriptJumpTo,
     iconContainer(md) {
-      const body = md.parentElement;   // Rand-Icons im Padding des Kapitel-Bodys
+      const body = md.parentElement;   // edge icons in the padding of the chapter body
       return body && body.classList.contains('script-chapter-body') ? body : null;
     },
   };
   function sqApplyMarksToSection(md, sectionId) { sqApplyMarksToRoot(md, 'sec:' + sectionId); }
 
-  // Klick auf Frage/Zitat im Dialog → zur markierten Stelle scrollen.
-  // Klappt das Kapitel ggf. auf und wartet (bis ~10 s) auf den Inhalt.
-  // Im Edit-Modus mit aktiver Preview ist die normale Preview ausgeblendet →
-  // die Stelle wird dann in der Preview angefahren.
-  // kind 'sn': Notiz statt Frage (gleiche Felder quote/section_id/…)
+  // Click on question/quote in the dialog → scroll to the marked spot.
+  // Expands the chapter if needed and waits (up to ~10 s) for the content.
+  // In edit mode with active preview the normal preview is hidden →
+  // the spot is then located in the preview.
+  // kind 'sn': note instead of question (same fields quote/section_id/…)
   function sqScriptJumpTo(q, kind = 'sq') {
     if (!q.quote || q.section_id == null) return;
     const card = document.querySelector(`#script-reading .script-chapter-card[data-section-id="${q.section_id}"]`);
@@ -1872,7 +1872,7 @@
       const mdEl = previewEl || card.querySelector('.markdown-preview[data-loaded]');
       if (mdEl && !body.classList.contains('hidden')) {
         sqTemporaryFlash(mdEl, 'sec:' + q.section_id, q, () => {
-          // Stelle nicht auffindbar → Skript wurde vermutlich geändert (nur Warnung, kein Scrollen)
+          // spot not found → script probably changed (warning only, no scrolling)
           showToast(_('Passage could not be found – the lecture notes were probably changed.'), 'error');
         }, kind);
         return;
@@ -1886,7 +1886,7 @@
     attempt(66);
   }
 
-  {% if preview %}QA_CFG.enabled = () => false;  // Vorschau: Fragen/Notizen aus (Markierungs-Aufrufe = No-op)
+  {% if preview %}QA_CFG.enabled = () => false;  // preview: questions/notes off (marker calls = no-op)
   {% else %}qaInit();{% endif %}
 </script>
 {% endblock %}

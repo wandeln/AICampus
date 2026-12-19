@@ -1,10 +1,10 @@
 """
-Kurs-Löschung in zwei Stufen:
+Course deletion in two stages:
 
-- `soft_delete_course`: setzt nur `deleted_at` (reversibel; Dateien bleiben).
-  Genutzt von der Admin-API. Restore per `restore_course`.
-- `hard_delete_course`: vollständige Kaskade aller abhängigen Daten inkl.
-  Dateien. Wird NICHT aus dem UI aufgerufen — nur vom CLI-Purge
+- `soft_delete_course`: only sets `deleted_at` (reversible; files remain).
+  Used by the admin API. Restore via `restore_course`.
+- `hard_delete_course`: full cascade of all dependent data incl.
+  files. NOT called from the UI — only by the CLI purge
   (scripts/purge_trash.py).
 """
 
@@ -72,8 +72,8 @@ def _delete_content_versions(
     entity_ids: list[int],
     snapshot_dirs: list,
 ) -> None:
-    """Content-Versionen (DB) eines Typs löschen; Task-Dateisnapshot-Verzeichnisse
-    für die Disc-Bereinigung nach dem Commit merken."""
+    """Delete content versions (DB) of one type; remember task file snapshot directories
+    for disk cleanup after the commit."""
     if not entity_ids:
         return
     for version in session.exec(
@@ -91,9 +91,9 @@ COURSE_SETTING_FIELDS = ("name", "short_info", "description", "teaser_media_id",
 
 
 def apply_course_settings(session: Session, course: Course, fields: dict) -> None:
-    """Kurs-Grunddaten (name, short_info, description, teaser_media_id) setzen
-    + committen. Nur die in `fields` enthaltenen Schlüssel werden geändert;
-    teaser_media_id None = Teaser entfernen. Validierung → HTTPException 400."""
+    """Set basic course data (name, short_info, description, teaser_media_id)
+    + commit. Only the keys contained in `fields` are changed;
+    teaser_media_id None = remove teaser. Validation → HTTPException 400."""
     if "name" in fields:
         name = str(fields["name"] or "").strip()
         if not name:
@@ -128,12 +128,12 @@ def apply_course_settings(session: Session, course: Course, fields: dict) -> Non
 def update_course_settings(
     session: Session, user: User, course: Course, fields: dict, version_label: str = ""
 ) -> str | None:
-    """Kurs-Einstellungen ändern + versionieren (Web-UI und MCP).
+    """Change course settings + version them (web UI and MCP).
 
-    Gibt es noch keine Version, wird zuerst der Ausgangszustand gesichert
-    (ensure_baseline), damit der Zustand vor der ersten Änderung
-    wiederherstellbar ist. Danach: Änderung + Version des neuen Zustands
-    (nur, wenn sich etwas geändert hat). Rückgabe: Versionsname oder None."""
+    If there is no version yet, the initial state is saved first
+    (ensure_baseline) so that the state before the first change
+    can be restored. Then: change + version of the new state
+    (only if something changed). Returns: version name or None."""
     version_service.ensure_baseline(session, user, "course", course.id)
     apply_course_settings(session, course, fields)
     v = version_service.snapshot_current(
@@ -142,9 +142,9 @@ def update_course_settings(
 
 
 def soft_delete_course(session: Session, course: Course) -> str:
-    """Kurs soft löschen (nur `deleted_at` setzen) — reversibel, keine
-    Kaskade, keine Dateien. Der Kurs wird dadurch über den globalen
-    Soft-Delete-Read-Filter unsichtbar; Restore = `restore_course`."""
+    """Soft-delete a course (only set `deleted_at`) — reversible, no
+    cascade, no files. The course becomes invisible via the global
+    soft-delete read filter; restore = `restore_course`."""
     name = course.name
     course.deleted_at = datetime.now()
     session.add(course)
@@ -153,7 +153,7 @@ def soft_delete_course(session: Session, course: Course) -> str:
 
 
 def restore_course(session: Session, course: Course) -> None:
-    """Soft gelöschten Kurs wiederherstellen (Kinder blieben erhalten)."""
+    """Restore a soft-deleted course (children were preserved)."""
     course.deleted_at = None
     session.add(course)
     session.commit()
@@ -167,15 +167,15 @@ def duplicate_course_content(
     description: str,
     short_info: str,
 ) -> dict:
-    """Kurs-Kopie anlegen (z. B. für das nächste Semester).
+    """Create a course copy (e.g. for the next semester).
 
-    Kopiert: Tasks (ohne Einreichungen/Feedback), Kurs-Settings,
-    Skript-Kapitel, Slide-Decks, Quellen, Slides-Theme, Medien-Dateien und
-    Zusatzmaterialien.
-    Kopiert NICHT: Mitglieder, Einreichungen, Forum. Medien-Referenzen im
-    Markdown werden auf die neue Kurs-ID umgeschrieben.
+    Copies: tasks (without submissions/feedback), course settings,
+    script chapters, slide decks, references, slides theme, media files and
+    supplementary materials.
+    Does NOT copy: members, submissions, forum. Media references in
+    Markdown are rewritten to the new course ID.
     """
-    # 1. Neuer Kurs + Aufrufer als PROF + Default-Forum-Kanal
+    # 1. New course + caller as PROF + default forum channel
     new_course = Course(
         name=name,
         description=description,
@@ -330,7 +330,7 @@ def duplicate_course_content(
     for r in new_refs:
         version_service.mark_created(session, user, "reference", r.id)  # type: ignore[arg-type]
 
-    # 7. Medien kopieren (Dateien + DB-Einträge)
+    # 7. Copy media (files + DB entries)
     source_media = session.exec(
         select(CourseMedia).where(CourseMedia.course_id == src_id)
     ).all()
@@ -361,12 +361,12 @@ def duplicate_course_content(
         if src_m.id is not None and new_m.id is not None:
             media_id_map[src_m.id] = new_m.id
 
-    # 7b. Teaser auf die Kopie des Mediums umleiten
+    # 7b. Redirect teaser to the copy of the medium
     new_course.teaser_media_id = media_id_map.get(source_course.teaser_media_id)
     session.add(new_course)
     session.commit()
 
-    # 8. Medien-Nutzung aus dem kopierten Markdown neu ableiten
+    # 8. Re-derive media usage from the copied Markdown
     if new_media:
         media_service.sync_media_usages(session, dst_id)
 
@@ -389,18 +389,18 @@ def duplicate_course_content(
 
 
 def hard_delete_course(session: Session, course: Course) -> str:
-    """Kurs endgültig löschen, inkl. aller abhängigen Daten (ein Commit, atomar).
+    """Permanently delete a course incl. all dependent data (one commit, atomic).
 
-    Manuelle Cascading deletes in korrekter Reihenfolge (Kinder zuerst).
-    flush() nach jeder Gruppe, damit die Lösch-Reihenfolge garantiert ist.
-    Dateien und Agent-Ressourcen werden erst NACH dem Commit best-effort
-    entfernt: Scheitert der Commit, bleibt der Kurs vollständig im Papierkorb.
-    Kinder werden inkl. der individuell soft gelöschten erfasst (BYPASS).
+    Manual cascading deletes in the correct order (children first).
+    flush() after each group so the delete order is guaranteed.
+    Files and agent resources are removed best-effort only AFTER the commit:
+    if the commit fails, the course stays fully in the trash.
+    Children are collected incl. the individually soft-deleted ones (BYPASS).
     """
     course_id = course.id
     course_name = course.name
     snapshot_dirs: list = []  # VERSION_SNAPSHOT_DIR-Ordner (Datei-Snapshots)
-    cleanups: list = []  # Datei-/Agent-Aufräumen der Aufgaben (nach dem Commit)
+    cleanups: list = []  # file/agent cleanup of the tasks (after the commit)
 
     # 1. Skript-Fragen: Antworten → Fragen → Kapitel
     questions = session.exec(
@@ -430,7 +430,7 @@ def hard_delete_course(session: Session, course: Course) -> str:
     _delete_content_versions(session, "course", [course_id], snapshot_dirs)
     session.flush()
 
-    # 2. Forum: Nachrichten → Read-States → Kanäle
+    # 2. Forum: messages → read states → channels
     messages = session.exec(
         select(ForumMessage).where(ForumMessage.course_id == course_id)
     ).all()
@@ -463,7 +463,7 @@ def hard_delete_course(session: Session, course: Course) -> str:
         session.delete(invite)
     session.flush()
 
-    # 4. Medien: Usages → DB-Einträge (Dateien auf Disc nach dem Commit)
+    # 4. Media: usages → DB entries (files on disk after the commit)
     media = session.exec(
         select(CourseMedia).where(CourseMedia.course_id == course_id)
         .execution_options(**SOFT_DELETE_BYPASS)
@@ -502,13 +502,13 @@ def hard_delete_course(session: Session, course: Course) -> str:
         session.delete(theme)
     session.flush()
 
-    # 6. Tasks inkl. Einreichungen, Workspace, Versionen (Dateien nach dem Commit)
+    # 6. Tasks incl. submissions, workspace, versions (files after the commit)
     for task in session.exec(
         select(Task).where(Task.course_id == course_id)
         .execution_options(**SOFT_DELETE_BYPASS)
     ).all():
         cleanups += trash_service.delete_task_rows(session, task)
-    # Media-Usages, die Materialien (nicht Medien) referenzieren
+    # Media usages that reference materials (not media)
     if material_ids:
         for usage in session.exec(
             select(MediaUsage).where(MediaUsage.material_id.in_(material_ids))
@@ -530,13 +530,13 @@ def hard_delete_course(session: Session, course: Course) -> str:
     for model in (CourseDeparture, Challenge):
         for row in session.exec(select(model).where(model.course_id == course_id)).all():
             session.delete(row)
-    # Handschrift-Nutzungsprotokoll nur vom Kurs lösen (s. delete_task_rows)
+    # Detach handwriting usage log from the course only (see delete_task_rows)
     session.exec(update(HandwritingConversion)
                  .where(HandwritingConversion.course_id == course_id).values(course_id=None))
     session.flush()
 
-    # 8. Kurs-Import: Zeilen in DIESER Transaktion (eine zweite Session würde
-    #    an der offenen Schreib-Transaktion scheitern); Staging nach dem Commit
+    # 8. Course import: rows in THIS transaction (a second session would
+    #    fail on the open write transaction); staging after the commit
     for imp in session.exec(select(CourseImport).where(CourseImport.course_id == course_id)).all():
         session.delete(imp)
 
@@ -550,15 +550,15 @@ def hard_delete_course(session: Session, course: Course) -> str:
         session.delete(spec)
     session.flush()
 
-    # 8c. Zusatzmaterialien (Zeilen; Dateien nach dem Commit)
+    # 8c. Supplementary materials (rows; files after the commit)
     course_files_service.hard_delete_course(session, course_id)
     session.flush()
 
-    # 9. Schließlich den Kurs selbst
+    # 9. Finally the course itself
     session.delete(course)
     session.commit()
 
-    # 10. Dateien des Kurses von Disc entfernen (best effort)
+    # 10. Remove the course's files from disk (best effort)
     trash_service.run_cleanups(cleanups)
     shutil.rmtree(MEDIA_DIR / f"course_{course_id}", ignore_errors=True)
     shutil.rmtree(import_service.course_staging_root(course_id), ignore_errors=True)

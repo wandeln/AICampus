@@ -1,57 +1,57 @@
 /*
- * Folien: Client-Spiegel von services/slides_service.py.
+ * Slides: client mirror of services/slides_service.py.
  *
- * - parseSlides(content)   → lenientes Parsen (Folientrenner `---` und
- *                            Unterfolien-Trenner `--` fence-aware, Direktiven,
- *                            Spaltentrenner `||`). Ein Block mit ≥2 `--`-Seg-
- *                            menten wird zu einem Stack: leere Eltern-Folie mit
- *                            `children` (vertikale Unterfolien für Reveal).
- *                            Ungültige Direktiven bleiben als Text stehen (der
- *                            Server meldet bei Speichern die genaue Meldung).
- *                            (async) Am Ende wird eine auto-Quellen-Folie
- *                            angehängt, wenn Zitate (@cite:/@citet:/@citep:)
- *                            vorkommen — analog options.bibliography im Skript
- *                            (nur zitierte Quellen, nach kursweiter Nummer);
- *                            manuell geschriebene "class: quellen"-Folien
- *                            (altes Import-Prompt-Format) werden verworfen.
- * - aicampusRegisterSlideReveal(rootEl, inst) → registriert die Reveal-
- *                            Instanz pro .reveal-Root (WeakMap), damit der
- *                            globale Zitations-Click-Handler embeddede
- *                            Instanzen (Kacheln, Editor-Vorschau) navigieren
- *                            kann: @cite:-Links (data-refkey) springen zur
- *                            auto-Quellen-Folie desselben Decks und flashen
- *                            den jeweiligen Eintrag.
- * - countSlides(slides)    → Anzahl anzeigbarer (Blatt-)Folien: jeder Stack
- *                            zählt seine Unterfolien (wie Reveal's Zähler).
- * - renderSlideInto(slide, el) → rendert eine Folie (Markdown via
- *                            renderMarkdown, bleibt in .markdown-preview).
- * - renderSlideThumb(slide, thumbEl, themeClass) → Kachel-Vorschau:
- *                            Folie in 960×(960/Ratio) rendern und per
- *                            transform auf die Kachelbreite skalieren.
- *                            (Ratio = --slides-aspect des Themes.)
- *                            — nicht mehr in Verwendung (Kacheln und
- *                            Design-Vorschau nutzen echte Reveal-Instanzen).
+ * - parseSlides(content)   → lenient parsing (slide separator `---` and
+ *                            sub-slide separator `--` fence-aware, directives,
+ *                            column separator `||`). A block with ≥2 `--` seg-
+ *                            ments becomes a stack: empty parent slide with
+ *                            `children` (vertical sub-slides for Reveal).
+ *                            Invalid directives stay as text (the
+ *                            server reports the exact message on save).
+ *                            (async) An auto sources slide is appended at
+ *                            the end if citations (@cite:/@citet:/@citep:)
+ *                            occur — analogous to options.bibliography in the script
+ *                            (cited sources only, by course-wide number);
+ *                            manually written "class: quellen" slides
+ *                            (old import prompt format) are discarded.
+ * - aicampusRegisterSlideReveal(rootEl, inst) → registers the Reveal
+ *                            instance per .reveal root (WeakMap) so the
+ *                            global citation click handler can navigate
+ *                            embedded instances (tiles, editor preview):
+ *                            @cite: links (data-refkey) jump to the
+ *                            auto sources slide of the same deck and flash
+ *                            the respective entry.
+ * - countSlides(slides)    → number of displayable (leaf) slides: each stack
+ *                            counts its sub-slides (like Reveal's counter).
+ * - renderSlideInto(slide, el) → renders a slide (Markdown via
+ *                            renderMarkdown, stays in .markdown-preview).
+ * - renderSlideThumb(slide, thumbEl, themeClass) → tile preview:
+ *                            render the slide at 960×(960/ratio) and scale it via
+ *                            transform to the tile width.
+ *                            (ratio = --slides-aspect of the theme.)
+ *                            — no longer in use (tiles and
+ *                            design preview use real Reveal instances).
  * - fitSlides(slidesEl, W, H) / fitSlideSection / aicampusRefitSlideOf →
- *                            Auto-Fit: Folienkörper (alles nach der ersten
- *                            Überschrift) wird per --slides-body-scale auf
- *                            die Folie herunterskaliert. Pro Folie ein
- *                            Fit-Cache (Geometrie + CSS-Modus + Font-Epoche)
- *                            → gleichbleibende Folien kosten bei Refit-
- *                            Pässen 0 bzw. 1 Layout (Details: Kommentar im
- *                            Hauptteil).
- * - buildSlideSection(slide, footerText, slidePos) → <section> für Reveal
- *                            (Inhalt + Sprechernotiz als <aside class="notes");
- *                            slidePos = { deckId, h } (Folien-Block-Index) →
- *                            wird mit v (Unterfolien-Index) an renderMarkdown
- *                            weitergereicht (S-Nummern unlabeled
- *                            Subfigure-Komplexe, s. slides-refmap `figures`);
- *                            Standard-Transition ist "autoanimate"
+ *                            auto-fit: the slide body (everything after the first
+ *                            heading) is scaled via --slides-body-scale onto
+ *                            the slide. One per-slide
+ *                            fit cache (geometry + CSS mode + font epoch)
+ *                            → unchanged slides cost 0 or 1 layout in refit
+ *                            passes (details: comment in the
+ *                            main part).
+ * - buildSlideSection(slide, footerText, slidePos) → <section> for Reveal
+ *                            (content + speaker note as <aside class="notes");
+ *                            slidePos = { deckId, h } (slide block index) →
+ *                            passed along with v (sub-slide index) to renderMarkdown
+ *                            (S numbers of unlabeled
+ *                            subfigure groups, see slides-refmap `figures`);
+ *                            default transition is "autoanimate"
  *                            (data-auto-animate); "transition: fade|slide|
- *                            zoom|none" setzt eine klassische Transition.
- *                            Gezoomte Applets ({zoom=X}) überspringt das
- *                            Auto-Animate per autoAnimateMatcher-Config
- *                            (siehe aicampusAutoAnimateMatcher) — der
- *                            transform-Zoom bleibt erhalten.
+ *                            zoom|none" sets a classic transition.
+ *                            Zoomed applets ({zoom=X}) skip
+ *                            auto-animate via the autoAnimateMatcher config
+ *                            (see aicampusAutoAnimateMatcher) — the
+ *                            transform zoom is preserved.
  */
 
 const SLIDE_LAYOUTS = new Set(["center", "topleft", "default"]);
@@ -61,27 +61,27 @@ const SLIDE_DEFAULT_TRANSITION = "autoanimate";
 const SLIDE_FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
 const SLIDE_DIRECTIVE = /^(layout|transition|class|notes|background):\s*(\S.*)$/;
 const SLIDE_CLASS = /^[A-Za-z0-9_-]+$/;
-// background: Markdown-Bild-/Applet-Snippet ![Titel](/media/…) ohne Zusätze
-// (kein Label/Attribute) — der Pfad darf kein Whitespace und kein { enthalten
-// (sonst würde ein falsch platziertes {zoom=X} innerhalb der Klammer still-
-//  schweigend als Pfadteil verschluckt; ungültige Zeile bleibt stattdessen
-//  literal sichtbar). Parität mit slides_service._BG_IMAGE.
-// Optionaler {zoom=X} (führender Punkt optional) gilt NUR für Applet-/Website-
-// (Iframe-)Backgrounds — Reveal kennt kein natives Bg-Zoom, s. wireBgZoom.
+// background: Markdown image/applet snippet ![Title](/media/…) without extras
+// (no label/attributes) — the path must not contain whitespace or { (otherwise
+// a misplaced {zoom=X} inside the brackets would be silently
+//  swallowed as part of the path; the invalid line stays visible
+//  literally instead). Parity with slides_service._BG_IMAGE.
+// Optional {zoom=X} (leading dot optional) applies ONLY to applet/website
+// (iframe) backgrounds — Reveal has no native bg zoom, see wireBgZoom.
 const SLIDE_BG_IMAGE = /^!\[([^\]]*)\]\(([^)\s{]+)\)(?:[ \t]*\{\.?zoom=([\d.]+)\})?$/;
-// ?print-pdf-Modus: dort liegt das Folien-Bg als Element in der Folie (pro
-// PDF-Seite, interaktiv vor dem Druck) — Reveal's natives Bg-System
-// (data-background-*) ist im Print-Modus ausgeblendet und funktioniert
-// nicht pro Seite.
+// ?print-pdf mode: there the slide bg is an element inside the slide (per
+// PDF page, interactive before printing) — Reveal's native bg system
+// (data-background-*) is hidden in print mode and does not work
+// per page.
 const SLIDES_IS_PRINT_PDF = /print-pdf/.test(window.location.search);
 
 /**
- * Teilt den Inhalt an Zeilen mit exakt `---` (Folientrenner) und exakt `--`
- * (Unterfolien-Trenner, nur innerhalb einer Folie) — beides fence-aware.
- * Liefert eine Liste von Folien-Blöcken; jeder Block ist eine Liste von
- * Segmente-Strings (1 Segment = normale Folie, ≥2 = vertikal gestapelte
- * Unterfolien). Exakter Zeilenabgleich (trim === "--"/"---"), damit `--`
- * nie die ersten beiden Zeichen von `---` matcht.
+ * Splits the content at lines with exactly `---` (slide separator) and exactly `--`
+ * (sub-slide separator, only inside a slide) — both fence-aware.
+ * Returns a list of slide blocks; each block is a list of
+ * segment strings (1 segment = normal slide, ≥2 = vertically stacked
+ * sub-slides). Exact line matching (trim === "--"/"---"), so that `--`
+ * never matches the first two characters of `---`.
  */
 function _splitSlideBlocks(content) {
   const blocks = [];
@@ -90,8 +90,8 @@ function _splitSlideBlocks(content) {
   let fenceChar = "";
   let fenceLen = 0;
 
-  // Invariante: `segments` = abgeschlossene Segmente des aktuellen Blocks,
-  // `current` = aktive (noch nicht in segments enthaltene) Zeilen.
+  // Invariant: `segments` = completed segments of the current block,
+  // `current` = active lines (not yet part of segments).
   const newSegment = () => {
     segments.push(current);
     current = [];
@@ -148,7 +148,7 @@ function _parseSlideBlock(block, index) {
     notes: null,
     background: null,
     columns: [""],
-    children: [], // nur bei Stacks (`--`) befüllt
+    children: [], // only filled for stacks (`--`)
   };
   const lines = block.split("\n");
   const seen = new Set();
@@ -175,8 +175,8 @@ function _parseSlideBlock(block, index) {
         const bm = value.match(SLIDE_BG_IMAGE);
         if (bm) {
           const zoom = bm[3] !== undefined ? parseFloat(bm[3]) : null;
-          // Zoom nur für Applet/Website (Iframe) — bei Bildern bleibt die
-          // Zeile literal (ungültige Schreibweise fällt so auf, s. 1e).
+          // Zoom only for applet/website (iframe) — for images the
+          // line stays literal (so an invalid spelling is noticed, see 1e).
           if (zoom === null || isAppletSrc(bm[2])) {
             slide.background = { alt: bm[1], src: bm[2], zoom };
             consumed = true;
@@ -187,23 +187,23 @@ function _parseSlideBlock(block, index) {
         consumed = true;
       }
     }
-    if (!consumed) break; // ungültig/doppelt → als Text stehen lassen
+    if (!consumed) break; // invalid/duplicate → leave as text
     seen.add(key);
     i++;
   }
 
-  // Spalten werden hier NICHT geparsed (das alte twocol + "||" ist weg):
-  // die @startcolumn … @nextcolumn … @endcolumn-Marker sind Renderer-Seite
-  // (markdown-renderer.js) — der Folientext bleibt ein einziger Part.
+  // Columns are NOT parsed here (the old twocol + "||" is gone):
+  // the @startcolumn … @nextcolumn … @endcolumn markers are renderer-side
+  // (markdown-renderer.js) — the slide text stays a single part.
   const body = lines.slice(i);
   slide.columns = [body.join("\n").trim()];
   return slide;
 }
 
-/** Alle Zitations-Keys des Decks (@cite:/@citet:/@citep:, fence-aware,
- *  eindeutig, in Reihenfolge des ersten Vorkommens) — Basis der
- *  auto-Quellen-Folie. Das alte manuelle Quellen-Folie-Format "[@cite:key] …"
- *  wird vom selben Regex erwischt (das @cite: in den Klammern). */
+/** All citation keys of the deck (@cite:/@citet:/@citep:, fence-aware,
+ *  unique, in order of first occurrence) — basis of the
+ *  auto sources slide. The old manual sources slide format "[@cite:key] …"
+ *  is caught by the same regex (the @cite: inside the brackets). */
 function _collectCitedKeys(content) {
   const keys = [];
   const seen = new Set();
@@ -240,13 +240,13 @@ function _collectCitedKeys(content) {
   return keys;
 }
 
-/** Übertitel („Brotkrumen“): Beginnt eine Folie mit einer Überschrift der
- *  Ebene L, bekommt sie `crumbs` = Titel der zuletzt gesehenen Überschriften
- *  der Ebenen < L (z. B. „H1 > H2“ für eine H3-Folie). Renderer zeigt sie
- *  klein über dem Titel (slides.css, .aicampus-crumbs). Folien ohne führende
- *  Überschrift ändern nichts. */
+/** Super-title ("breadcrumbs"): if a slide starts with a heading of
+ *  level L, it gets `crumbs` = titles of the most recently seen headings
+ *  of levels < L (e.g. "H1 > H2" for an H3 slide). The renderer shows them
+ *  small above the title (slides.css, .aicampus-crumbs). Slides without a leading
+ *  heading change nothing. */
 function _assignCrumbs(slides) {
-  const titles = []; // titles[level] = Text der letzten Überschrift dieser Ebene
+  const titles = []; // titles[level] = text of the last heading of this level
   const visit = (slide) => {
     if (slide.children.length) return slide.children.forEach(visit);
     const m = (slide.columns[0] || "").match(/^(#{1,6})[ \t]+(.+)/);
@@ -254,33 +254,33 @@ function _assignCrumbs(slides) {
     const level = m[1].length;
     const crumbs = titles.slice(1, level).filter(Boolean);
     if (crumbs.length) slide.crumbs = crumbs;
-    // Kurztitel: „# Langer Titel {short: Kurz}“ → Folgefolien zeigen „Kurz“;
-    // leer („{short:}“ / „{short: }“) → die Überschrift fehlt im Übertitel.
+    // Short title: "# Long title {short: Short}" → following slides show "Short";
+    // empty ("{short:}" / "{short: }") → the heading is missing from the super-title.
     let text = m[2].replace(/\s*\{#sec:[^}]*\}\s*$/, "");
     const sm = text.match(/\s*\{short:\s*(.*?)\}\s*$/);
     if (sm) text = sm[1];
-    // Formeln ($…$) unangetastet lassen (sonst gehen _ und * verloren).
+    // Leave formulas ($…$) untouched (otherwise _ and * get lost).
     titles[level] = text
-      .replace(/\s*\{[^}]*\}\s*$/, "") // übriger Attribut-/Label-Suffix {#…}
+      .replace(/\s*\{[^}]*\}\s*$/, "") // remaining attribute/label suffix {#…}
       .split(/(\$[^$]+\$)/)
       .map((part, k) =>
         k % 2
           ? part
           : part
-              .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1") // Links → Text
+              .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1") // links → text
               .replace(/<br\s*\/?>/gi, " ")
-              .replace(/<[^>]*>/g, "") // übrige HTML-Tags
+              .replace(/<[^>]*>/g, "") // remaining HTML tags
               .replace(/[*_`]/g, "")
       )
       .join("")
       .replace(/\s+/g, " ")
       .trim();
-    titles.length = level + 1; // tiefere Ebenen verwerfen
+    titles.length = level + 1; // discard deeper levels
   };
   slides.forEach(visit);
 }
 
-// Chevron wie partials/icons.html (chevron 'right').
+// Chevron like partials/icons.html (chevron 'right').
 const _CRUMB_CHEVRON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>';
 
@@ -290,7 +290,7 @@ function _crumbsEl(crumbs) {
   crumbs.forEach((t, i) => {
     if (i) el.insertAdjacentHTML("beforeend", _CRUMB_CHEVRON);
     const span = el.appendChild(document.createElement("span"));
-    // Inline-Formeln ($…$) rendern, Rest als Text.
+    // Render inline formulas ($…$), rest as text.
     t.split(/(\$[^$]+\$)/).forEach((part) => {
       if (/^\$[^$]+\$$/.test(part) && typeof renderLatexInline === "function") {
         span.insertAdjacentHTML("beforeend", renderLatexInline(part.slice(1, -1)));
@@ -304,12 +304,12 @@ function _crumbsEl(crumbs) {
 
 async function parseSlides(content, slideUids) {
   if (!content || !content.trim()) return [];
-  // Manuell geschriebene Quellen-Folien (altes Import-Prompt-Format,
-  // "class: quellen") verwerfen — die auto-Quellen-Folie unten ersetzt sie
-  // (sonst würden beide erscheinen).
-  // Live-Notizen: slideUids = vom Server gelieferte uids je Blatt-Folie (in
-  // Block-/Segment-Reihenfolge, VOR dem Verwerfen alter Quellen-Folien).
-  // Längen-Mismatch → keine uids (Notizen für dieses Deck aus).
+  // Discard manually written sources slides (old import prompt format,
+  // "class: quellen") — the auto sources slide below replaces them
+  // (otherwise both would appear).
+  // Live notes: slideUids = uids delivered by the server per leaf slide (in
+  // block/segment order, BEFORE discarding old sources slides).
+  // Length mismatch → no uids (notes off for this deck).
   const blocks = _splitSlideBlocks(content);
   const leafTotal = blocks.reduce((n, segs) => n + segs.length, 0);
   const uids = Array.isArray(slideUids) && slideUids.length === leafTotal ? slideUids : null;
@@ -334,11 +334,11 @@ async function parseSlides(content, slideUids) {
     })
     .filter((s) => s.css_class !== "quellen");
   _assignCrumbs(slides);
-  // Auto-Quellen-Folie am Deck-Ende (analog options.bibliography im Skript):
-  // nur die tatsächlich zitierten Quellen, in kursweiter Nummernreihenfolge;
-  // die Einträge rendert @bibentry: im Design des Skript-Quellenverzeichnisses.
-  // Zitations-Links verweisen per Click-Handler (unten) auf die jeweilige
-  // Quelle auf dieser Folie — der Quellen-Tab ist für Studenten nicht erreichbar.
+  // Auto sources slide at the end of the deck (analogous to options.bibliography in the script):
+  // only the actually cited sources, in course-wide number order;
+  // the entries are rendered by @bibentry: in the design of the script bibliography.
+  // Citation links point via click handler (below) to the respective
+  // source on this slide — the sources tab is not reachable for students.
   const citedKeys = _collectCitedKeys(content);
   if (citedKeys.length) {
     const refMap = await getCourseRefMap();
@@ -360,11 +360,11 @@ async function parseSlides(content, slideUids) {
   return slides;
 }
 
-/** Inhalts-Signatur einer Folie für den inkrementellen Rebuild (Editor-
- *  Preview): alles, was ins Rendering einfließt. h ist TEIL der Signatur —
- *  positionsabhängige Nummerierung (unlabeled Figures, S-Nummern,
- *  Cross-Slide-Links) ändert sich, wenn Folien dazwischen eingeffügt/
- *  entfernt werden; ein Hit gilt also nur für unveränderte Position. */
+/** Content signature of a slide for the incremental rebuild (editor
+ *  preview): everything that goes into rendering. h is PART of the signature —
+ *  position-dependent numbering (unlabeled figures, S numbers,
+ *  cross-slide links) changes when slides are inserted/
+ *  removed in between; a hit is therefore only valid for an unchanged position. */
 function slideSignature(slide, h) {
   const parts = [
     h,
@@ -383,26 +383,26 @@ function slideSignature(slide, h) {
   return parts.join("\u0000");
 }
 
-// ─── Zitations-Links → auto-Quellen-Folie ─────────────────────────────────
-// Die auto-Quellen-Folie (parseSlides) trägt die Einträge mit id + data-refkey.
-// Zitations-Links (@cite: etc., data-refkey) navigieren zur jeweiligen Quelle
-// im selben Deck — der Quellen-Tab ist für Studenten nicht erreichbar und
-// ein Cross-Page-Anker unnötig. Embedded Reveal-Instanzen (Kachel-Vorschau,
-// Editor, Präsentation) haben keinen globalen Reveal-Zugriff → Instanzen pro
-// .reveal-Root im WeakMap (aicampusRegisterSlideReveal beim Initialisieren).
+// ─── Citation links → auto sources slide ─────────────────────────────────
+// The auto sources slide (parseSlides) carries the entries with id + data-refkey.
+// Citation links (@cite: etc., data-refkey) navigate to the respective source
+// within the same deck — the sources tab is not reachable for students and
+// a cross-page anchor is unnecessary. Embedded Reveal instances (tile preview,
+// editor, presentation) have no global Reveal access → instances per
+// .reveal root in the WeakMap (aicampusRegisterSlideReveal on initialization).
 const _slideReveals = new WeakMap();
 function aicampusRegisterSlideReveal(rootEl, inst) {
   if (rootEl) _slideReveals.set(rootEl, inst);
 }
 
 document.addEventListener("click", (e) => {
-  // Klick auf Link-Text: e.target kann ein Text-Node sein → Element holen.
+  // Click on link text: e.target may be a text node → get the element.
   const t = e.target;
   const el = t instanceof Element ? t : (t && t.parentElement) || null;
   const a = el ? el.closest("a[data-refkey]") : null;
   if (!a) return;
   const revealEl = a.closest(".reveal");
-  if (!revealEl) return; // kein Reveal (z. B. Kachel-Canvas) → Default-Anker
+  if (!revealEl) return; // no Reveal (e.g. tile canvas) → default anchor
   e.preventDefault();
   const slidesEl = revealEl.querySelector(".slides");
   if (!slidesEl) return;
@@ -410,13 +410,13 @@ document.addEventListener("click", (e) => {
   const h = tops.findIndex((el) => el.classList.contains("quellen"));
   const key = a.getAttribute("data-refkey");
   if (h !== -1) {
-    // Mini-Vorschau ohne Quellen-Folie (h === -1): nichts tun — das volle
-    // Deck (nach dem Upgrade) enthält sie als letzte Folie.
+    // Mini preview without sources slide (h === -1): do nothing — the full
+    // deck (after the upgrade) contains it as the last slide.
     const inst = _slideReveals.get(revealEl);
     if (inst) {
-      try { inst.slide(h, 0); } catch (err) { /* ältere Instanz */ }
+      try { inst.slide(h, 0); } catch (err) { /* older instance */ }
     }
-    // Lazy-Deck: Quellen-Folie ggf. erst rendern, dann den Eintrag flashen
+    // Lazy deck: render the sources slide first if necessary, then flash the entry
     const secs = [tops[h], ...tops[h].querySelectorAll("section")];
     Promise.all(secs.map(fillSlideSection)).then(() => _flashRefEntry(slidesEl, key));
     return;
@@ -429,16 +429,16 @@ function _flashRefEntry(slidesEl, key) {
   const entry = slidesEl.querySelector('.aicampus-bibentry[data-refkey="' + key + '"]');
   if (!entry) return;
   entry.classList.remove("ref-flash");
-  void entry.offsetWidth; // Reflow, damit ein erneutes Hinzufügen den Fade neu startet
+  void entry.offsetWidth; // reflow, so that re-adding restarts the fade
   entry.classList.add("ref-flash");
   clearTimeout(entry._refFlashTimer);
   entry._refFlashTimer = setTimeout(() => entry.classList.remove("ref-flash"), 1500);
   entry.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
-/** Block mit ≥2 `--`-Segmenten → Stack: reiner (leerer) Container-Eltern
- *  mit `children` — jede Unterfolie wird wie eine normale Folie geparsed
- *  (eigene Direktiven, Layout, Notiz, Hintergrund; Spiegel von parse_slides
+/** Block with ≥2 `--` segments → stack: pure (empty) container parent
+ *  with `children` — each sub-slide is parsed like a normal slide
+ *  (own directives, layout, note, background; mirror of parse_slides
  *  in slides_service.py). */
 function _parseStackBlock(segments, index) {
   const stack = _parseSlideBlock("", index);
@@ -446,33 +446,33 @@ function _parseStackBlock(segments, index) {
   return stack;
 }
 
-/** Anzahl anzeigbarer (Blatt-)Folien: normale Folie zählt 1, Stack zählt
- *  seine Unterfolien (stimmt mit Reveal's Folienzähler überein). */
+/** Number of displayable (leaf) slides: a normal slide counts 1, a stack counts
+ *  its sub-slides (matches Reveal's slide counter). */
 function countSlides(slides) {
   return slides.reduce((n, s) => n + (s.children.length > 0 ? s.children.length : 1), 0);
 }
 
-/** Rendert eine Folie in ein Element (<section> oder .slides-canvas).
- *  slideMode: true → slide-eigene Gleichungs-Labels bekommen (S1), (S2), …
- *  und Skript-Labels verlinken zur Gleichung im Skript. */
+/** Renders a slide into an element (<section> or .slides-canvas).
+ *  slideMode: true → slide-own equation labels get (S1), (S2), …
+ *  and script labels link to the equation in the script. */
 async function renderSlideInto(slide, container, slidePos) {
   container.innerHTML = "";
-  // Teil-Index (p) pari zu _slide_md_parts in api/slides.py: höchstens ein
-  // (nicht-leerer) Teil → p = 0 (Spalten sind Renderer-Seite, s. oben).
-  // Nur relevant, wenn slidePos gesetzt ist (S-Nummern unlabeled
-  // Subfigure-Komplexe aus der slides-refmap).
+  // Part index (p) parity with _slide_md_parts in api/slides.py: at most one
+  // (non-empty) part → p = 0 (columns are renderer-side, see above).
+  // Only relevant if slidePos is set (S numbers of unlabeled
+  // subfigure groups from the slides-refmap).
   const md = slide.columns[0] || "";
   if (md) await renderMarkdown(md, container, { slideMode: true, slidePos: slidePos ? { ...slidePos, p: 0 } : null });
   if (md) {
-    // Folienkörper in einen Flex-Container hüllen (.aicampus-slide-body,
-    // s. slides.css): layout "default" zentriert ihn im verbleibenden
-    // Folienraum, und der Auto-Fit (fitSlideSection unten) skaliert ihn
-    // per --slides-body-scale auf die Folie — für ALLE Layouts (center
-    // bleibt zentriert, der zentrierte Block wird nur ggf. kleiner).
-    // Normalfall: alles NACH der ersten Überschrift (der Titel bleibt in
-    // voller Größe). Ohne führende Überschrift: der GANZE Inhalt ist der
-    // Körper (kein Titel zu erhalten) → Auto-Fit greift auch dort.
-    // Nur eine Überschrift ohne weiteren Inhalt: nichts zu skalieren.
+    // Wrap the slide body in a flex container (.aicampus-slide-body,
+    // see slides.css): layout "default" centers it in the remaining
+    // slide space, and the auto-fit (fitSlideSection below) scales it
+    // onto the slide via --slides-body-scale — for ALL layouts (center
+    // stays centered, the centered block only gets smaller if needed).
+    // Normal case: everything AFTER the first heading (the title stays at
+    // full size). Without a leading heading: the WHOLE content is the
+    // body (no title to preserve) → auto-fit applies there too.
+    // Only a heading without further content: nothing to scale.
     const mp = container.querySelector(".markdown-preview");
     const first = mp && mp.children[0];
     if (mp && first) {
@@ -493,53 +493,53 @@ async function renderSlideInto(slide, container, slidePos) {
   }
 }
 
-/* ─── Auto-Fit: Folienkörper (alles nach der ersten Überschrift) skaliert
- *  automatisch auf die Folie — der Titel bleibt in voller Größe.
+/* ─── Auto-fit: the slide body (everything after the first heading) scales
+ *  automatically onto the slide — the title stays at full size.
  *
- *  Skalierung über die Body-Fontsize (--slides-body-scale): Alle Typografie
- *  und Medien-Caps im Körper sind em-basiert → skalieren mit, und die
- *  Layout-Höhe schrumpft WIRKLICH (transform: scale() würde sie nicht
- *  ändern → Reveal's setupPDF blätterte die Folie auf mehrere PDF-Seiten).
+ *  Scaling via the body font size (--slides-body-scale): all typography
+ *  and media caps in the body are em-based → they scale along, and the
+ *  layout height REALLY shrinks (transform: scale() would not change
+ *  it → Reveal's setupPDF would split the slide across several PDF pages).
  *
- *  Die Skala wird NICHT einmalig aus der Scale-1-Messung berechnet — das
- *  Skalieren ändert Zeilenumbrüche (Stufenfunktion, SUPERlinear: kleinere
- *  Schrift packt mehr Zeichen pro Zeile → weniger Zeilen → die Höhe fällt
- *  schneller als linear). Lineare Korrektur (s·avail/h) würde deshalb
- *  deutlich unter dem Optimum landen (Text unnötig klein). Stattdessen:
- *  Grobsuche nach einer passenden Obergrenze (×0.8-Schritte), dann
- *  Bisektion gegen die größte passende Skala. Die angelegte Skala wurde
- *  immer tatsächlich gemessen als passend (oder MIN-Clamp als Letztausgang
- *  → Fallback: On-Screen safe-center, PDF fließt über, s. slides.css).
+ *  The scale is NOT computed once from the scale-1 measurement — scaling
+ *  changes line breaks (step function, SUPERlinear: smaller
+ *  font fits more characters per line → fewer lines → the height drops
+ *  faster than linearly). A linear correction (s·avail/h) would therefore land
+ *  well below the optimum (text needlessly small). Instead:
+ *  coarse search for a fitting upper bound (×0.8 steps), then
+ *  bisection toward the largest fitting scale. The applied scale was
+ *  always actually measured as fitting (or MIN clamp as last resort
+ *  → fallback: on-screen safe-center, PDF overflows, see slides.css).
  *
- *  Der ganze Loop ist synchrones DOM (Inline-Style + scrollHeight-Read =
- *  gezwungenes Layout) → der Browser malt erst nach dem JS-Task: Der
- *  Nutzer sieht nur den finalen, gefitteten Zustand (kein Settle/Pop).
- *  Nicht-aktive Folien sind display:none (Reveal) → unmaßbar an Ort und
- *  Stelle: Die Messung läuft in einer temporären Offscreen-Box am selben
- *  Element (visibility:hidden behält das Layout → messbar, wird nicht
- *  gemalt; die !important-Inline-Styles schlagen Reveal's CSS).
+ *  The whole loop is synchronous DOM (inline style + scrollHeight read =
+ *  forced layout) → the browser only paints after the JS task: the
+ *  user only sees the final, fitted state (no settle/pop).
+ *  Inactive slides are display:none (Reveal) → not measurable in place:
+ *  the measurement runs in a temporary offscreen box on the same
+ *  element (visibility:hidden keeps the layout → measurable, is not
+ *  painted; the !important inline styles beat Reveal's CSS).
  */
-// Dichte Folien (großes Applet + mehrzeiliger Titel + viele Formeln)
-// brauchen deutlich kleinere Skalen, um überhaupt zu passen — Letztausgang,
-// bevor der Inhalt über die Folie ragt.
+// Dense slides (large applet + multi-line title + many formulas)
+// need much smaller scales to fit at all — last resort,
+// before the content overflows the slide.
 const SLIDE_FIT_MIN = 0.3;
-// Bisektions-Schritte zwischen „zu groß" und „passt". Das Bracket kommt
-// aus der 2-Punkte-Schätzung (deutlich enger als die alte Grobsuche ab 1.0)
-// → 4 Schritte reichen für ~1–2% Skala-Genauigkeit. Jeder Schritt = 1
-// gezwungenes Layout einer 960×540-Box.
+// Bisection steps between "too big" and "fits". The bracket comes
+// from the 2-point estimate (much tighter than the old coarse search from 1.0)
+// → 4 steps suffice for ~1–2% scale accuracy. Each step = 1
+// forced layout of a 960×540 box.
 const SLIDE_FIT_BISECT = 4;
-// Zweiter Messpunkt der 2-Punkte-Höhenschätzung (s. fitSlideSection).
+// Second measurement point of the 2-point height estimate (see fitSlideSection).
 const SLIDE_FIT_S2 = 0.6;
 
-// Fit-Epochen: ein Font-Load-Batch (loadingdone) ändert die Glyphen-Metriken
-// → alle gemessenen Inhaltshöhen sind potenziell veraltet. Der Fit-Cache
-// (pro Section-Element, s. u.) ist u. a. auf diese Epoche keyen; Image-Load
-// und Applet-Höhen invalidieren dagegen nur die betroffene Folie.
+// Fit epochs: a font-load batch (loadingdone) changes the glyph metrics
+// → all measured content heights are potentially stale. The fit cache
+// (per section element, see below) is keyed on this epoch among other things; image load
+// and applet heights, in contrast, invalidate only the affected slide.
 let slideFitFontEpoch = 0;
 
-/** Fit-Cache einer Folie invalidieren — bei asynchronen Inhalts-/Höhen-
- *  änderungen, die der Cache nicht kennt (Image-Load, Applet-Höhen-
- *  Message). Das nächste fitSlideSection macht dann einen vollen Fit. */
+/** Invalidate the fit cache of a slide — on asynchronous content/height
+ *  changes the cache does not know about (image load, applet height
+ *  message). The next fitSlideSection then does a full fit. */
 function aicampusInvalidateSlideFit(el) {
   const section = el && el.closest ? el.closest("section") : null;
   if (section) delete section.__aicampusFit;
@@ -555,34 +555,34 @@ function _slideFitAvailable(section, title) {
   return avail;
 }
 
-/** Code-Blöcke (und Display-Formeln, .katex-display) in der Folie, deren
- *  längste Zeile breiter als die Box ist, per Fontgröße verkleinern — bis
- *  die Zeile ohne X-Scroll/Clip passt.
- *  Gilt für PRESENT und PRINT identisch: so bleibt die Code-Ansicht in
- *  beiden Modi pixelgleich (Chalkboard-Notationen aus der Präsentation
- *  übertragen 1:1 in den Print) und die Presentation verliert den
- *  horizontalen Scroll bei überbreitem Code.
+/** Shrink code blocks (and display formulas, .katex-display) in the slide whose
+ *  longest line is wider than the box via font size — until
+ *  the line fits without x-scroll/clip.
+ *  Applies identically to PRESENT and PRINT: this keeps the code view
+ *  pixel-identical in both modes (chalkboard notations from the presentation
+ *  carry over 1:1 into print) and the presentation loses the
+ *  horizontal scroll for overwide code.
  *
- *  Die Fontgröße wird in PX gesetzt (absolut): der Y-Fit
- *  (--slides-body-scale) skaliert em-Größen, px bleibt davon unberührt →
- *  ein danach wachsende Y-Skala erzeugt keinen erneuten Überlauf.
+ *  The font size is set in PX (absolute): the y-fit
+ *  (--slides-body-scale) scales em sizes, px is unaffected →
+ *  a subsequently growing y-scale does not cause renewed overflow.
  *
- *  Nur bei {.zoom=auto} (Default): ein explizites {.zoom=X} bzw. bei
- *  Formeln {zoom=X} (Inline-Font vom Renderer) bleibt in der Präsentation
- *  fest → x-Scroll. Im PRINT wird
- *  trotzdem geshrinkt (dort kann man nicht scrollen).
+ *  Only for {.zoom=auto} (default): an explicit {.zoom=X} or, for
+ *  formulas, {zoom=X} (inline font from the renderer) stays
+ *  fixed in the presentation → x-scroll. In PRINT it is shrunk
+ *  anyway (scrolling is impossible there).
  *
- *  Messen (_widthRatio): Präsentation → das <pre> scrollt (slides.css: das
- *  <code> ist max-content breit), Print → das blockige <code> läuft über.
+ *  Measuring (_widthRatio): presentation → the <pre> scrolls (slides.css: the
+ *  <code> is max-content wide), print → the block-level <code> overflows.
  *
- *  Rückgabe: true, wenn sich ein Font geändert hat (→ Aufrufer fitet die
- *  Y-Skala neu). */
-/** Selektor der Breiten-Fit-Elemente (s. _shrinkWideCodeIn). */
+ *  Return: true if a font changed (→ caller re-fits the
+ *  y-scale). */
+/** Selector of the width-fit elements (see _shrinkWideCodeIn). */
 const WIDTH_FIT_SEL = "pre, .katex-display";
 
-/** Ursprüngliche Inline-Fontgröße des <pre> (vom Renderer, z. B. {.zoom})
- *  — beim ersten Aufruf gemerkt, bevor ein Shrink sie
- *  überschreibt. */
+/** Original inline font size of the <pre> (from the renderer, e.g. {.zoom})
+ *  — remembered on first call, before a shrink
+ *  overwrites it. */
 function _codeFontOrig(pre) {
   if (pre.dataset.fsOrig === undefined) {
     pre.dataset.fsOrig = pre.style.getPropertyValue("font-size");
@@ -590,8 +590,8 @@ function _codeFontOrig(pre) {
   return pre.dataset.fsOrig;
 }
 
-/** Breiten-Verhältnis Box/Inhalt (< 1 = zu breit, sonst 1): Code → pre
- *  ODER code läuft über, Formel → die .katex-display selbst. */
+/** Width ratio box/content (< 1 = too wide, else 1): code → pre
+ *  OR code overflows, formula → the .katex-display itself. */
 function _widthRatio(el) {
   for (const e of el.nodeName === "PRE" ? [el, el.querySelector("code")] : [el]) {
     if (e && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1) return e.clientWidth / e.scrollWidth;
@@ -603,21 +603,21 @@ function _shrinkWideCodeIn(section) {
   let shrank = false;
   const print = document.documentElement.classList.contains("print-pdf");
   section.querySelectorAll(WIDTH_FIT_SEL).forEach((el) => {
-    // Immer vom URSPRÜNGLICHEN Font neu berechnen (idempotent): ein
-    // vorheriger Shrink (ggf. mit Fallback-Font, bevor der KaTeX-Webfont im
-    // Layout aktiv war — die Fallback-Glyphen sind ~2× breiter) wäre sonst
-    // eine Einweg-Entscheidung. Basis = Renderer-Inline-Font ({.zoom=X} →
-    // "Xem"), NICHT leer: sonst ginge der Zoom verloren.
+    // Always recompute from the ORIGINAL font (idempotent): a
+    // previous shrink (possibly with fallback font, before the KaTeX webfont was active in
+    // layout — the fallback glyphs are ~2× wider) would otherwise be
+    // a one-way decision. Base = renderer inline font ({.zoom=X} →
+    // "Xem"), NOT empty: otherwise the zoom would be lost.
     const orig = _codeFontOrig(el);
     const prev = el.style.getPropertyValue("font-size");
     const prevEff = parseFloat(getComputedStyle(el).fontSize);
     if (orig) el.style.setProperty("font-size", orig, "important");
     else el.style.removeProperty("font-size");
-    // Rückgabe „geändert“ = EFFEKTIVE Schriftgröße (bei der aktuellen
-    // Folien-Skala) hat sich geändert — nicht der Style-String: ein Limit,
-    // das bei der aktuellen Skala gar nicht greift (min(…) wählt die
-    // natürliche Größe), ändert das Layout nicht → kein weiterer Y-Fit.
-    // Unverändert → vorherigen Style behalten (= Zustand des Y-Fits).
+    // Return value "changed" = EFFECTIVE font size (at the current
+    // slide scale) has changed — not the style string: a limit
+    // that does not take effect at the current scale (min(…) picks the
+    // natural size) does not change the layout → no further y-fit.
+    // Unchanged → keep the previous style (= state of the y-fit).
     const done = () => {
       const nowEff = parseFloat(getComputedStyle(el).fontSize);
       if (Math.abs(nowEff - prevEff) <= 0.005 * prevEff) {
@@ -628,24 +628,24 @@ function _shrinkWideCodeIn(section) {
       }
       if (el.nodeName !== "PRE" && !orig) aicampusClipResidual(el);
     };
-    if (orig && !print) return done(); // fester Zoom → x-Scroll gewollt
+    if (orig && !print) return done(); // fixed zoom → x-scroll intended
     if (_widthRatio(el) >= 1) return done();
-    // Breiten-Limit (px) iterativ bestimmen (max. 4×): nicht alles skaliert
-    // mit dem Font (px-Padding, y-Scrollbar) → ein einzelner Verhältnis-
-    // Schritt lässt Rest-Überlauf.
+    // Determine the width limit (px) iteratively (max. 4×): not everything scales
+    // with the font (px padding, y scrollbar) → a single ratio
+    // step leaves residual overflow.
     const scale = parseFloat(getComputedStyle(section).getPropertyValue("--slides-body-scale")) || 1;
     const base = parseFloat(getComputedStyle(el).fontSize);
     let fs = base;
-    // Schritt mind. 1 %: Glyphenbreiten runden (Hinting, KaTeX-px-Teile) →
-    // winzige Schritte ändern die Breite u. U. gar nicht (Rest-Scroll 1px).
+    // Step at least 1 %: glyph widths round (hinting, KaTeX px parts) →
+    // tiny steps may not change the width at all (residual scroll of 1px).
     for (let i = 0, r; i < 6 && (r = _widthRatio(el)) < 1; i++) {
       fs = Math.floor(fs * Math.min(r, 0.99) * 100) / 100;
       el.style.setProperty("font-size", fs + "px", "important");
     }
-    // Font = min(natürliche Größe × Folien-Skala, Breiten-Limit): das Limit
-    // hängt nicht von der Y-Skala ab (Spaltenbreite fix) → der Y-Fit danach
-    // macht nichts unnötig klein (bei kleiner Skala greift die natürliche
-    // Größe) und nutzt frei gewordenen Platz. Stabil ohne Schleife.
+    // Font = min(natural size × slide scale, width limit): the limit
+    // does not depend on the y-scale (column width fixed) → the y-fit afterwards
+    // does not make anything needlessly small (at a small scale the natural
+    // size applies) and uses freed-up space. Stable without a loop.
     const nat1 = base / scale;
     el.style.setProperty("font-size",
       `min(calc(${nat1.toFixed(3)}px * var(--slides-body-scale, 1)), ${fs}px)`, "important");
@@ -654,48 +654,48 @@ function _shrinkWideCodeIn(section) {
   return shrank;
 }
 
-/** Gibt es in der Folie Code, dessen längste Zeile breiter als die Box ist?
- *  (Billige X-Check für den Fit-Cache-Fast-Path — pro <pre> ein gezwungenes
- *  Layout, nur Folien mit Code sind betroffen.) */
+/** Is there code in the slide whose longest line is wider than the box?
+ *  (Cheap x-check for the fit-cache fast path — one forced
+ *  layout per <pre>, only slides with code are affected.) */
 function _hasWideCodeIn(section) {
   const print = document.documentElement.classList.contains("print-pdf");
   for (const pre of section.querySelectorAll(WIDTH_FIT_SEL)) {
-    if (_codeFontOrig(pre) && !print) continue; // fester Zoom → x-Scroll gewollt
+    if (_codeFontOrig(pre) && !print) continue; // fixed zoom → x-scroll intended
     if (_widthRatio(pre) < 1) return true;
   }
   return false;
 }
 
-/** Auto-Fit für EINE Folie: --slides-body-scale so setzen, dass der
- *  Folienkörper (inkl. aller versteckter Fragments — die bleiben im
- *  Layout) in den Folienraum unterhalb des Titels passt. Synchron.
+/** Auto-fit for ONE slide: set --slides-body-scale so that the
+ *  slide body (incl. all hidden fragments — they stay in the
+ *  layout) fits into the slide space below the title. Synchronous.
  *
- *  Fit-Cache (section.__aicampusFit): der Fit ist teuer (mehrere
- *  erzwungene Layouts), und das Mount-Prozedere fitet ein Deck mehrfach
- *  (Present: initial + nach Font-Batches; Print: bei Class-Set +
- *  doPrint). Solange sich nichts geändert hat — Geometrie (W/H UND avail:
- *  im Print wandern die Sections vor setupPDF noch in die .pdf-page-Box,
- *  deren Padding avail ändert → Cache-Hit wäre eine zu große Skala),
- *  CSS-Modus (Print-CSS ändert alle Code-Höhen) und Font-Epoche — ist das
- *  Ergebnis gültig → Cache-Hit = 0 Layouts. Nur Font-Batches (Epoche-Bump)
- *  erfordern mehr als nichts: eine einzelne Messung bei der alten Skala —
- *  passt sie noch (und kein Code wurde durch neue Fonts breiter) → Skala
- *  behalten (font-swap verschiebt Höhen nur um paar px; re-bisektieren
- *  wäre sichtbar nichts wert). Alles andere = voller Fit.
+ *  Fit cache (section.__aicampusFit): the fit is expensive (several
+ *  forced layouts), and the mount procedure fits a deck several times
+ *  (present: initial + after font batches; print: on class set +
+ *  doPrint). As long as nothing has changed — geometry (W/H AND avail:
+ *  in print the sections still move into the .pdf-page box before setupPDF,
+ *  whose padding changes avail → a cache hit would be a too-large scale),
+ *  CSS mode (print CSS changes all code heights) and font epoch — the
+ *  result is valid → cache hit = 0 layouts. Only font batches (epoch bump)
+ *  require more than nothing: a single measurement at the old scale —
+ *  if it still fits (and no code became wider through new fonts) → keep the scale
+ *  (font swap shifts heights only by a few px; re-bisecting
+ *  would visibly gain nothing). Everything else = full fit.
  *
- *  Voller Fit, pro Runde: überbreite Code-Boxen shrinken (immer NEU vom
- *  ursprünglichen CSS-Font — idempotent, s. _shrinkWideCodeIn), dann Y-Fit
- *  — der Shrink macht den Körper kürzer (die Skala darf wachsen) und eine
- *  wachsende Skala kann bei em-Code neuen Breiten-Überlauf erzeugen
- *  (nächste Runde fängt ihn). Max. 3 Runden.
+ *  Full fit, per round: shrink overwide code boxes (always anew from the
+ *  original CSS font — idempotent, see _shrinkWideCodeIn), then y-fit
+ *  — the shrink makes the body shorter (the scale may grow) and a
+ *  growing scale can cause new width overflow with em code
+ *  (the next round catches it). Max. 3 rounds.
  *
- *  Y-Fit: 2-Punkte-Linien-Schätzung (Höhen bei Skala 1 und 0.6) liefert
- *  ein enges Bracket um das Optimum — enger als die alte ×0.8-Grobsuche
- *  ab 1.0, die auf dichten Folien 4+ Messungen brauchte. Die Höhe ist
- *  nur durch Text-Umbruch leicht superlinear → die Schätzung ist
- *  konservativ (liegt unter dem Optimum); die Bisektion im Bracket findet
- *  das echte Maximum. Extrem dichte Folien (selbst 0.6 passt nicht)
- *  fallen auf die alte Grobsuche ab. */
+ *  Y-fit: 2-point line estimate (heights at scale 1 and 0.6) yields
+ *  a tight bracket around the optimum — tighter than the old ×0.8 coarse search
+ *  from 1.0, which needed 4+ measurements on dense slides. Height is
+ *  only slightly superlinear due to text wrapping → the estimate is
+ *  conservative (below the optimum); the bisection within the bracket finds
+ *  the true maximum. Extremely dense slides (even 0.6 does not fit)
+ *  fall back to the old coarse search. */
 function fitSlideSection(section, W, H) {
   const mp = section.querySelector(":scope > .markdown-preview");
   const body = mp && mp.querySelector(":scope > .aicampus-slide-body");
@@ -703,27 +703,27 @@ function fitSlideSection(section, W, H) {
     section.style.removeProperty("--slides-body-scale");
     return;
   }
-  // Erstes Kind IST der Body (Slide ohne führende Überschrift: ganzer
-  // Inhalt skaliert, s. renderSlideInto) → kein Titel, der Platz
-  // behält.
+  // First child IS the body (slide without a leading heading: whole
+  // content scales, see renderSlideInto) → no title that
+  // retains space.
   const title = mp.children[0] === body ? null : mp.children[0];
   const prevStyle = section.getAttribute("style");
-  // Refit einer bereits layouteten Folie (sichtbar oder im viewDistance):
-  // AM ORT messen — die Folie hat dort exakt W×H (height:100% des
-  // Reveal-Canvases). Die Offscreen-Box würde die Folie kurz ausblenden/
-  // verschieben und Applets flackern (Visibility-/Relayout → neue
-  // Höhen-Message → neuer Refit → …). Der initiale Fit (display:none)
-  // braucht die Offscreen-Box weiterhin.
+  // Refit of an already laid-out slide (visible or within viewDistance):
+  // measure IN PLACE — the slide has exactly W×H there (height:100% of the
+  // Reveal canvas). The offscreen box would briefly hide/move the slide
+  // and applets would flicker (visibility/relayout → new
+  // height message → new refit → …). The initial fit (display:none)
+  // still needs the offscreen box.
   const cs0 = getComputedStyle(section);
   const inPlace = cs0.display !== "none" &&
     Math.abs(section.clientHeight - H) <= 1 &&
     Math.abs(section.clientWidth - W) <= 1;
   const setImp = (p, v) => section.style.setProperty(p, v, "important");
   const mode = document.documentElement.classList.contains("print-pdf") ? 1 : 0;
-  // „--“-Unterfolie: ist der Stack-Container display:none (vor initialize(),
-  // außerhalb der viewDistance), hilft display:block an der Unterfolie
-  // nicht — alles misst 0 → falsche Skala. Container für die Messung
-  // ebenfalls (unsichtbar) einblenden; Restore im finally.
+  // "--" sub-slide: if the stack container is display:none (before initialize(),
+  // outside viewDistance), display:block on the sub-slide
+  // does not help — everything measures 0 → wrong scale. Also show the container
+  // for the measurement (invisibly); restore in finally.
   const stack = section.parentElement && section.parentElement.tagName === "SECTION" &&
     getComputedStyle(section.parentElement).display === "none" ? section.parentElement : null;
   const stackPrevStyle = stack ? stack.getAttribute("style") : null;
@@ -739,13 +739,13 @@ function fitSlideSection(section, W, H) {
     section.style.setProperty("top", "0");
     setImp("width", W + "px");
     setImp("height", H + "px");
-    // PRINT: bis setupPDF die Section in die .pdf-page-Box verschoben hat
-    // (2 Frames nach Class-Set) matchen die Regeln „.pdf-page > section"
-    // (Padding, box-sizing, text-align) und die layout-center-Flex-Regel
-    // NICHT → finale Geometrie hier per Inline-Styles erzwingen (Restore
-    // läuft unten über prevStyle). Sonst läuft der Fit auf falscher
-    // avail/Breite: der doPrint-Pass müsste alles neu fiten, und Applets
-    // melden für die falsche Boxbreite eine zu kleine Höhe.
+    // PRINT: until setupPDF has moved the section into the .pdf-page box
+    // (2 frames after class set) the rules ".pdf-page > section"
+    // (padding, box-sizing, text-align) and the layout-center flex rule
+    // do NOT match → force the final geometry here via inline styles (restore
+    // happens below via prevStyle). Otherwise the fit runs on wrong
+    // avail/width: the doPrint pass would have to re-fit everything, and applets
+    // would report a too-small height for the wrong box width.
     const parent = section.parentElement;
     if (mode === 1 && !(parent && parent.classList.contains("pdf-page"))) {
       setImp("box-sizing", "border-box");
@@ -764,43 +764,43 @@ function fitSlideSection(section, W, H) {
   const avail = _slideFitAvailable(section, title);
   let best = null;
   let s = 1;
-  // In-place ist der Body ein gestrecktes Flex-Kind (flex:1 1 auto) →
-  // scrollHeight = Boxhöhe (≈ avail, ±1px Subpixel-Rundung), NICHT die
-  // Inhaltshöhe → passtende Folien würden als 1px-Überlauf erkannt und auf
-  // MIN runtergeworfen. Streckung für die Messung neutralisieren (synchron,
-  // Wiederherstellung vor dem Paint → kein Flicker, kein Applet-Refit).
+  // In place the body is a stretched flex child (flex:1 1 auto) →
+  // scrollHeight = box height (≈ avail, ±1px subpixel rounding), NOT the
+  // content height → fitting slides would be detected as 1px overflow and thrown down to
+  // MIN. Neutralize the stretch for the measurement (synchronous,
+  // restored before paint → no flicker, no applet refit).
   const flexSave = body.style.flex;
   body.style.flex = "0 0 auto";
   try {
     const fits = (sc) => {
       section.style.setProperty("--slides-body-scale", String(sc));
-      return body.scrollHeight <= avail + 0.5; // +0.5px: Subpixel-Rundung
+      return body.scrollHeight <= avail + 0.5; // +0.5px: subpixel rounding
     };
     const cached = section.__aicampusFit;
-    // Cache-Hit: nichts geändert (inkl. avail — s. u.) → gültig, 0 Layouts.
+    // Cache hit: nothing changed (incl. avail — see below) → valid, 0 layouts.
     if (cached && cached.mode === mode && cached.w === W && cached.h === H &&
         cached.avail === Math.round(avail) && cached.epoch === slideFitFontEpoch) {
       return;
     }
-    // Nur die Font-Epoche ist neu (gleiche Geometrie/Modus): eine Messung
-    // bei der alten Skala genügt — noch passt (und kein überbreiter Code,
-    // und kein bereits geshrinkter Code) → behalten. (Verändertes avail ist
-    // hier automatisch abgedeckt: fits() misst gegen die AKTUELLE avail.)
-    // Geschrunkener Code (Inline-Font aus einem früheren Shrink) zählt NICHT:
-    // seine px-Größe gilt für den Font, der beim damaligen Shrink lag — neue
-    // Fonts → Shrink muss neu berechnet werden (voller Fit).
+    // Only the font epoch is new (same geometry/mode): one measurement
+    // at the old scale suffices — if it still fits (and no overwide code,
+    // and no already shrunk code) → keep. (A changed avail is
+    // automatically covered here: fits() measures against the CURRENT avail.)
+    // Shrunk code (inline font from an earlier shrink) does NOT count:
+    // its px size applies to the font that existed at the time of that shrink — new
+    // fonts → the shrink must be recomputed (full fit).
     if (cached && cached.mode === mode && cached.w === W && cached.h === H &&
         fits(cached.scale) && !_hasWideCodeIn(section) &&
         ![...section.querySelectorAll(WIDTH_FIT_SEL)].some(p => p.style.getPropertyValue("font-size") !== _codeFontOrig(p))) {
       section.__aicampusFit = { mode, w: W, h: H, avail: Math.round(avail), epoch: slideFitFontEpoch, scale: cached.scale };
       return;
     }
-    // {.height=auto}-Blöcke (Höhen-Shrink s. u.; ein früherer Shrink wird
-    // von _shrinkWideCodeIn auf den Original-Font zurückgesetzt)
+    // {.height=auto} blocks (height shrink see below; an earlier shrink is
+    // reset to the original font by _shrinkWideCodeIn)
     const autoPres = [...section.querySelectorAll("pre.aicampus-code-hauto")];
     for (let round = 0; round < 3; round++) {
-      // Ab Runde 2 bei der in der Vorrunde gefundenen Skala prüfen (s. u.):
-      // ändert der Breiten-Shrink dort nichts, gilt der Y-Fit → fertig.
+      // From round 2 on, check at the scale found in the previous round (see below):
+      // if the width shrink changes nothing there, the y-fit holds → done.
       const shrank = _shrinkWideCodeIn(section);
       if (round > 0 && !shrank) break;
       const h1 = (section.style.setProperty("--slides-body-scale", "1"), body.scrollHeight);
@@ -810,26 +810,26 @@ function fitSlideSection(section, W, H) {
         section.style.setProperty("--slides-body-scale", String(SLIDE_FIT_S2));
         const h2 = body.scrollHeight;
         if (h2 <= avail + 0.5) {
-          // Skala 1 zu groß, S2 passt: 2-Punkte-Schätzung der Inhaltshöhe
-          // (gerade Linie durch (1, h1) und (S2, h2)) → s0, dann enges
-          // Bracket: passt s0 → Optimum in [s0, 1), sonst in (S2, s0].
+          // Scale 1 too big, S2 fits: 2-point estimate of the content height
+          // (straight line through (1, h1) and (S2, h2)) → s0, then tight
+          // bracket: if s0 fits → optimum in [s0, 1), otherwise in (S2, s0].
           const slope = (h1 - h2) / (1 - SLIDE_FIT_S2);
           const s0 = slope < 0.5
             ? SLIDE_FIT_S2
             : Math.min(0.999, Math.max(SLIDE_FIT_MIN, SLIDE_FIT_S2 + (avail - h2) / slope));
           let lo, hi;
           if (fits(s0)) { lo = 1; hi = s0; } else { lo = s0; hi = SLIDE_FIT_S2; }
-          // Bisektion: die Höhe ist monoton steigend in der Skala →
-          // „passt" ist monoton → konvergiert gegen die größte passende
-          // Skala (lo = zu groß, hi = passt, immer lo > hi).
+          // Bisection: height is monotonically increasing in the scale →
+          // "fits" is monotonic → converges toward the largest fitting
+          // scale (lo = too big, hi = fits, always lo > hi).
           for (let i = 0; i < SLIDE_FIT_BISECT && lo - hi > 0.004; i++) {
             const mid = (lo + hi) / 2;
             if (fits(mid)) hi = mid; else lo = mid;
           }
           best = hi;
         } else {
-          // Selbst S2 passt nicht (sehr hoher Inhalt, selten): Grobsuche
-          // ABWÄRTS ab S2 (×0.8; lo = größt bekannte zu-große Skala).
+          // Even S2 does not fit (very tall content, rare): coarse search
+          // DOWNWARD from S2 (×0.8; lo = largest known too-big scale).
           let lo = SLIDE_FIT_S2;
           let hi = null;
           while (lo > SLIDE_FIT_MIN) {
@@ -844,17 +844,17 @@ function fitSlideSection(section, W, H) {
             }
             best = hi;
           }
-          s = SLIDE_FIT_MIN; // auch MIN zu groß → Letztausgang MIN
+          s = SLIDE_FIT_MIN; // even MIN too big → last resort MIN
         }
       }
       if (!shrank) break;
       if (best !== null) section.style.setProperty("--slides-body-scale", String(best));
     }
-    // Folie passt selbst auf Minimal-Skala nicht: die „frei skalierbaren“
-    // Elemente — {.height=auto}-Code und Display-Formeln ohne festen Zoom —
-    // GLEICHMÄSSIG weiter verkleinern (Faktor aus ihrer Gesamthöhe inkl.
-    // Margins), bis die Folie passt (kein y-Overflow, auch im Print).
-    // Iterativ: nicht alles skaliert mit dem Font (px-Padding, Text).
+    // Slide does not fit even at the minimum scale: keep shrinking the "freely scalable"
+    // elements — {.height=auto} code and display formulas without fixed zoom —
+    // UNIFORMLY (factor from their total height incl.
+    // margins) until the slide fits (no y overflow, also in print).
+    // Iterative: not everything scales with the font (px padding, text).
     const shrinkable = [
       ...autoPres,
       ...[...section.querySelectorAll(".katex-display")].filter((k) => !_codeFontOrig(k)),
@@ -886,8 +886,8 @@ function fitSlideSection(section, W, H) {
       else stack.removeAttribute("style");
     }
   }
-  // Style-Write nur bei geänderter Skala (sonst: Reflow → Applet-Relayout
-  // → neue Höhen-Message → Refit-Schleife).
+  // Write the style only if the scale changed (otherwise: reflow → applet relayout
+  // → new height message → refit loop).
   const final = String(best !== null ? best : s);
   if (section.style.getPropertyValue("--slides-body-scale") !== final) {
     section.style.setProperty("--slides-body-scale", final);
@@ -895,39 +895,39 @@ function fitSlideSection(section, W, H) {
   section.__aicampusFit = { mode, w: W, h: H, avail: Math.round(avail), epoch: slideFitFontEpoch, scale: parseFloat(final) };
 }
 
-/** Macrotask-Yield: Event-Loop an Eingaben/Rendering abgeben — für
- *  chunked async Pipelines, die die UI nicht einfrieren dürfen (z. B.
- *  Editor-Preview). `await` auf gecachte Promises ginge nur als
- *  Microtask → keine Event-Loop-Abgabe. */
+/** Macrotask yield: hand the event loop over to input/rendering — for
+ *  chunked async pipelines that must not freeze the UI (e.g.
+ *  editor preview). `await` on cached promises would only be a
+ *  microtask → no event-loop handover. */
 function yieldToMain() {
   return new Promise((r) => setTimeout(r, 0));
 }
 
-/** Auto-Fit für ALLE (Blatt-)Folien eines .slides-Containers — vor
- *  reveal.initialize() aufrufen (s. o.). W/H = logische Folien-Größe
- *  (960 × 960/Ratio), unabhängig von der Viewport-Größe. */
+/** Auto-fit for ALL (leaf) slides of a .slides container — call before
+ *  reveal.initialize() (see above). W/H = logical slide size
+ *  (960 × 960/ratio), independent of the viewport size. */
 function fitSlides(slidesEl, W, H) {
   slidesEl.dataset.slideFitW = String(W);
   slidesEl.dataset.slideFitH = String(H);
   slidesEl.querySelectorAll("section").forEach((s) => {
-    if (s.querySelector(":scope > section")) return; // Stack-Eltern: kein eigener Körper
-    delete s.dataset.fitPending; // Lazy-Marke (s. fitSlidesLazy) — alles wird jetzt gefitet
+    if (s.querySelector(":scope > section")) return; // stack parents: no body of their own
+    delete s.dataset.fitPending; // lazy marker (see fitSlidesLazy) — everything is fitted now
     fitSlideSection(s, W, H);
   });
 }
 
-/** Folie, die `el` enthält, neu fiten — für asynchrone Höhenänderungen
- *  nach dem initialen Fit (Image-Load, Applet-Höhen-Message). W/H kommen
- *  aus dem dataset von fitSlides. Cache-Invalidierung davor: die Änderung
- *  kennt der Fit-Cache nicht → voller Fit statt Cache-Hit. */
+/** Re-fit the slide containing `el` — for asynchronous height changes
+ *  after the initial fit (image load, applet height message). W/H come
+ *  from the dataset of fitSlides. Cache invalidation beforehand: the fit cache
+ *  does not know about the change → full fit instead of a cache hit. */
 function aicampusRefitSlideOf(el) {
   const section = el && el.closest ? el.closest("section") : null;
   const slidesEl = section ? section.closest(".slides") : null;
   if (!section || !slidesEl) return;
   if (section.querySelector(":scope > section")) return;
-  // Noch nicht gefitet (Lazy-Fit, fitPending): der spätere Fit misst die
-  // neue Höhe ohnehin mit → kein Refit (bei vielen Bildern sonst ein voller
-  // Fit pro Bild-Load während des Ladens).
+  // Not yet fitted (lazy fit, fitPending): the later fit measures the
+  // new height anyway → no refit (with many images otherwise a full
+  // fit per image load while loading).
   if (section.dataset.fitPending !== undefined) return;
   const W = parseFloat(slidesEl.dataset.slideFitW);
   const H = parseFloat(slidesEl.dataset.slideFitH);
@@ -936,24 +936,24 @@ function aicampusRefitSlideOf(el) {
   fitSlideSection(section, W, H);
 }
 
-/** Lazy-Deck (Präsentation, große Decks): statt ALLE Folien vor dem ersten
- *  Paint zu rendern + fiten, nur die Folien um die Startfolie — der Rest
- *  existiert zunächst als Shell (buildSlideShell, ohne Inhalt) bzw. als
- *  fitPending markiert (display:none, s. slides.css) und wird per
- *  lazySlidesInBackground nach Abstand zur AKTUELLEN Folie nachgeliefert.
- *  ensureSlidesNear (slidechanged) fitet Ziel ±1 synchron VOR dem Paint
- *  (falls schon gerendert) und rendert fehlendes ±2 sofort nach.
- *  onFilled(leaf): Seiten-Hook nach dem Rendern einer Folie (Reveal-Sync,
- *  Highlight, Applets, Fragen-Markierungen). */
+/** Lazy deck (presentation, large decks): instead of rendering + fitting ALL slides before the first
+ *  paint, only the slides around the start slide — the rest
+ *  initially exists as a shell (buildSlideShell, without content) or is
+ *  marked fitPending (display:none, see slides.css) and is delivered later via
+ *  lazySlidesInBackground by distance to the CURRENT slide.
+ *  ensureSlidesNear (slidechanged) fits target ±1 synchronously BEFORE the paint
+ *  (if already rendered) and renders missing ±2 immediately afterwards.
+ *  onFilled(leaf): page hook after rendering a slide (Reveal sync,
+ *  highlight, applets, question markers). */
 function _slideLeaves(top) {
   return top.querySelector(":scope > section") ? [...top.querySelectorAll(":scope > section")] : [top];
 }
 function _slideTops(slidesEl) {
   return [...slidesEl.querySelectorAll(":scope > section")];
 }
-// Folie (inkl. Unterfolien) als „noch zu fiten" markieren — schon beim
-// Aufbau (vor dem Einhängen): markierte Folien sind display:none (slides.css)
-// → Font-Loads/Reveal-Init layouten nicht das ganze Deck.
+// Mark a slide (incl. sub-slides) as "still to be fitted" — already during
+// construction (before mounting): marked slides are display:none (slides.css)
+// → font loads/Reveal init do not lay out the whole deck.
 function markSlideFitPending(top) {
   for (const leaf of _slideLeaves(top)) leaf.dataset.fitPending = "1";
 }
@@ -968,14 +968,14 @@ function _fitIfPending(leaf, W, H) {
   delete leaf.dataset.fitPending;
   fitSlideSection(leaf, W, H);
 }
-// Synchron (vor dem Paint): gerenderte, noch nicht gefitete Folien h±1.
+// Synchronous (before the paint): rendered, not yet fitted slides h±1.
 function fitPendingSlidesNear(slidesEl, W, H, h) {
   const tops = _slideTops(slidesEl);
   for (let i = Math.max(0, h - 1); i <= Math.min(tops.length - 1, h + 1); i++) {
     _slideLeaves(tops[i]).forEach((leaf) => _fitIfPending(leaf, W, H));
   }
 }
-// Folien h±r rendern (Shells füllen) — ohne Fit (vor initialize()).
+// Render slides h±r (fill shells) — without fit (before initialize()).
 async function fillSlidesNear(slidesEl, h, r, onFilled) {
   const tops = _slideTops(slidesEl);
   for (let i = Math.max(0, h - r); i <= Math.min(tops.length - 1, h + r); i++) {
@@ -986,17 +986,17 @@ async function fillSlidesNear(slidesEl, h, r, onFilled) {
     }
   }
 }
-// slidechanged: Ziel ±1 sofort fiten (gerendert → synchron vor dem Paint),
-// fehlendes ±2 rendern (async; Sprung auf eine ungerenderte Folie zeigt sie
-// kurz leer), danach ±1 fiten.
+// slidechanged: fit target ±1 immediately (rendered → synchronous before the paint),
+// render missing ±2 (async; a jump to an unrendered slide shows it
+// briefly empty), then fit ±1.
 async function ensureSlidesNear(slidesEl, W, H, h, onFilled) {
   fitPendingSlidesNear(slidesEl, W, H, h);
   await fillSlidesNear(slidesEl, h, 2, onFilled);
   fitPendingSlidesNear(slidesEl, W, H, h);
 }
-/** Restliche Folien rendern + fiten, jeweils die der aktuellen Folie
- *  (curH()) nächste zuerst; Yield pro Schritt (Seite bleibt bedienbar).
- *  alive() = false → abbrechen (Remount: andere Sections im DOM). */
+/** Render + fit the remaining slides, the ones closest to the current slide
+ *  (curH()) first; yield per step (page stays usable).
+ *  alive() = false → abort (remount: other sections in the DOM). */
 async function lazySlidesInBackground(slidesEl, W, H, curH, alive, onFilled) {
   const tops = _slideTops(slidesEl);
   while (alive()) {
@@ -1021,28 +1021,28 @@ async function lazySlidesInBackground(slidesEl, W, H, curH, alive, onFilled) {
   }
 }
 
-// Image-Load: die Bildhöhe ist erst nach dem Laden bekannt → Folie neu
-// fiten. "load" bubblert nicht → Capture-Phase am document.
+// Image load: the image height is only known after loading → re-fit
+// the slide. "load" does not bubble → capture phase on document.
 document.addEventListener("load", (e) => {
   if (e.target instanceof HTMLImageElement) aicampusRefitSlideOf(e.target);
 }, true);
 
-// Fonts: der initiale Fit läuft VOR dem KaTeX-Webfont-Load (die Fonts werden
-// erst durch das Formel-Rendering angefordert) — font-swap ändert die
-// Formel-Höhen (paar px) → ohne Refit passen dichte Folien danach nicht.
-// "loadingdone" feuert nach JEDEM Font-Load-Batch (fonts.ready wäre ein
-// One-Shot, der vor dem KaTeX-Rendering schon gefeuert haben kann).
-// Epoche bumpen: die Fit-Caches sind damit „nur Fonts veraltet" → jeder
-// Refit kostet eine einzige Messung bei der alten Skala (statt voller
-// Bisektion), es sei denn, die Folie passt nicht mehr / Code breiter.
+// Fonts: the initial fit runs BEFORE the KaTeX webfont load (the fonts are
+// only requested by formula rendering) — font swap changes the
+// formula heights (a few px) → without a refit dense slides no longer fit afterwards.
+// "loadingdone" fires after EVERY font-load batch (fonts.ready would be a
+// one-shot that may already have fired before KaTeX rendering).
+// Bump the epoch: the fit caches are thereby "only fonts stale" → every
+// refit costs a single measurement at the old scale (instead of a full
+// bisection), unless the slide no longer fits / code is wider.
 if (document.fonts && document.fonts.addEventListener) {
   document.fonts.addEventListener("loadingdone", () => {
     slideFitFontEpoch++;
-    // Chunked (Yield pro Folie): jeder Refit ist ein gezwungenes Layout —
-    // synchron über ein großes Deck wäre das eine Freeze-Strecke (v. a.
-    // beim ersten Render, wenn die KaTeX-Fonts hier nachladen).
-    // Noch nicht gefitete Folien (fitPending) überspringen: ihr späterer
-    // Lazy-/Background-Fit misst ohnehin mit den neuen Fonts.
+    // Chunked (yield per slide): each refit is a forced layout —
+    // synchronously over a large deck this would be a freeze stretch (esp.
+    // on first render, when the KaTeX fonts load here).
+    // Skip not-yet-fitted slides (fitPending): their later
+    // lazy/background fit measures with the new fonts anyway.
     (async () => {
       for (const slidesEl of document.querySelectorAll(".slides[data-slide-fit-w]")) {
         const W = parseFloat(slidesEl.dataset.slideFitW);
@@ -1059,8 +1059,8 @@ if (document.fonts && document.fonts.addEventListener) {
   });
 }
 
-/* Seitenverhältnis (Breite/Höhe) aus dem Theme — kommt als CSS-Variable
- * --slides-aspect von :root (bzw. inline bei der Design-Vorschau). */
+/* Aspect ratio (width/height) from the theme — comes as CSS variable
+ * --slides-aspect from :root (or inline for the design preview). */
 function slideAspectRatio(el) {
   try {
     const v = getComputedStyle(el).getPropertyValue("--slides-aspect").trim();
@@ -1071,8 +1071,8 @@ function slideAspectRatio(el) {
 }
 
 /**
- * Kachel-Vorschau: erste Folie in 960×(960/Ratio) rendern, auf die
- * Kachelbreite skalieren. thumbEl = .slides-thumb (aspect-ratio aus Theme).
+ * Tile preview: render the first slide at 960×(960/ratio), scale to the
+ * tile width. thumbEl = .slides-thumb (aspect-ratio from theme).
  */
 async function renderSlideThumb(slide, thumbEl, themeClass) {
   thumbEl.innerHTML = "";
@@ -1096,14 +1096,14 @@ async function renderSlideThumb(slide, thumbEl, themeClass) {
 }
 
 /**
- * Baut ein <section> für Reveal: Layout-Klasse, Transition, optionaler
- * Fußzeilen-Text (data-footer), gerenderte Folie + Sprechernotiz.
+ * Builds a <section> for Reveal: layout class, transition, optional
+ * footer text (data-footer), rendered slide + speaker note.
  *
- * Die Notiz wird als <aside class="notes"> gerendert (Nicht das
- * data-notes-Attribut): das lokale Reveal-NOTES-Plugin liest in seiner
- * sendState()-Funktion ausschließlich die aside.notes-Elemente — das
- * Attribut würde dort durch den (leeren) aside.notes-Branch überschrieben
- * und in der Speaker-View nie angezeigt.
+ * The note is rendered as <aside class="notes"> (not the
+ * data-notes attribute): the local Reveal NOTES plugin reads only the
+ * aside.notes elements in its sendState() function — the
+ * attribute would be overwritten there by the (empty) aside.notes branch
+ * and never shown in the speaker view.
  */
 async function buildSlideSection(slide, footerText, slidePos) {
   if (!(slide.children && slide.children.length > 0)) {
@@ -1111,27 +1111,27 @@ async function buildSlideSection(slide, footerText, slidePos) {
     await fillSlideSection(section);
     return section;
   }
-  // Vertikaler Stack (`--`-Unterfolien): Reveal-Nest <section>
-  // <section>…</section>…</section>. Der Eltern-Section ist ein reiner
-  // (inhaltloser) Container ohne Layout-Klasse — Reveal erkennt am
-  // <section>-Kind automatisch den Stack; jede Unterfolie wird wie eine
-  // normale Folie gebaut (eigene Transition/Notiz/Hintergrund).
+  // Vertical stack (`--` sub-slides): Reveal nest <section>
+  // <section>…</section>…</section>. The parent section is a pure
+  // (content-less) container without a layout class — Reveal recognizes the
+  // stack by the <section> child; each sub-slide is built like a
+  // normal slide (own transition/note/background).
   const stack = document.createElement("section");
   stack.className = "slides-stack";
   for (let v = 0; v < slide.children.length; v++) {
-    // v = Unterfolien-Index (Parität zur slides-refmap-Iteration).
+    // v = sub-slide index (parity with the slides-refmap iteration).
     const pos = slidePos ? { ...slidePos, v } : null;
     stack.appendChild(await buildSlideSection(slide.children[v], footerText, pos));
-    // Yield: großer Stack = eine Sync-Strecke pro Unterfolie (KaTeX) —
-    // ohne Yield bliebe der Editor im Editor-Preview-Build eingefroren.
+    // Yield: a large stack = one sync stretch per sub-slide (KaTeX) —
+    // without yield the editor would stay frozen during the editor preview build.
     await yieldToMain();
   }
   return stack;
 }
 
-/** Folien-Shell OHNE Inhalt (Lazy-Rendering, s. fillSlideSection): alle
- *  Attribute (Layout, Footer, uid, Hintergrund, Transition) + Sprecher-
- *  notiz — billig, kein renderMarkdown. Stacks: Container + Unterfolien-Shells. */
+/** Slide shell WITHOUT content (lazy rendering, see fillSlideSection): all
+ *  attributes (layout, footer, uid, background, transition) + speaker
+ *  note — cheap, no renderMarkdown. Stacks: container + sub-slide shells. */
 function buildSlideShell(slide, footerText, slidePos) {
   if (slide.children && slide.children.length > 0) {
     const stack = document.createElement("section");
@@ -1143,33 +1143,33 @@ function buildSlideShell(slide, footerText, slidePos) {
   }
   const section = document.createElement("section");
   section.className = "layout-" + slide.layout + (slide.css_class ? " " + slide.css_class : "");
-  // Standard-Transition: Auto-Animate (Inhalte animieren zwischen den
-  // Folien ineinander). "transition: fade|slide|zoom|none" setzt eine
-  // klassische Transition (und damit kein data-auto-animate). Gezoomte
-  // Applets ({zoom=X}) überspringt das Auto-Animate per
-  // autoAnimateMatcher-Config (siehe aicampusAutoAnimateMatcher) — sie
-  // faden ein/aus, der Inline-Transform-Zoom bleibt erhalten.
+  // Default transition: auto-animate (content animates between the
+  // slides into each other). "transition: fade|slide|zoom|none" sets a
+  // classic transition (and thus no data-auto-animate). Zoomed
+  // applets ({zoom=X}) skip auto-animate via the
+  // autoAnimateMatcher config (see aicampusAutoAnimateMatcher) — they
+  // fade in/out, the inline transform zoom is preserved.
   const transition = slide.transition || SLIDE_DEFAULT_TRANSITION;
   if (footerText) section.setAttribute("data-footer", footerText);
-  if (slide.uid) section.setAttribute("data-slide-uid", slide.uid); // Live-Notizen (slide_uid)
+  if (slide.uid) section.setAttribute("data-slide-uid", slide.uid); // live notes (slide_uid)
   const pos = slidePos ? { ...slidePos, v: 0 } : null;
-  section.__aicSlide = slide; // Inhalt rendert fillSlideSection
+  section.__aicSlide = slide; // content is rendered by fillSlideSection
   section.__aicPos = pos;
-  // Folien-Hintergrund (background: ![Titel](…)):
-  // - Präsentation/Vorschau: Reveal's natives Hintergrund-System
-  //   (data-background-image / data-background-iframe) → deckt den ganzen
-  //   Viewport ab, auch die Letterbox, in die Reveal .slides skaliert.
-  //   .html-Applets UND externe Websites bleiben per
-  //   data-background-interactive klickbar (Reveal-Design: dann ist der
-  //   Folieninhalt dieser Folie nicht klickbar).
-  // - ?print-pdf: Element IN der Folie (pro PDF-Seite; Applet ist
-  //   interaktiv, damit Einstellungen vor dem Druck angepasst werden
-  //   können) — Reveal's Bg-System ist im Print-Modus ausgeblendet.
-  //   NUR NACH renderSlideInto bauen — die setzt innerHTML und würde das
-  //   Element sonst löschen.
+  // Slide background (background: ![Title](…)):
+  // - Presentation/preview: Reveal's native background system
+  //   (data-background-image / data-background-iframe) → covers the whole
+  //   viewport, including the letterbox into which Reveal scales .slides.
+  //   .html applets AND external websites stay clickable via
+  //   data-background-interactive (Reveal design: then the
+  //   slide content of this slide is not clickable).
+  // - ?print-pdf: element INSIDE the slide (per PDF page; applet is
+  //   interactive so that settings can be adjusted before
+  //   printing) — Reveal's bg system is hidden in print mode.
+  //   Build ONLY AFTER renderSlideInto — it sets innerHTML and would
+  //   otherwise delete the element.
   if (slide.background) {
-    // .html-Applet oder externe Website (http(s)-URL ohne Bild-Endung)
-    // → Iframe; Erkennung/Sandbox-Regeln wie in markdown-renderer.js.
+    // .html applet or external website (http(s) URL without image extension)
+    // → iframe; detection/sandbox rules as in markdown-renderer.js.
     const isApplet = isAppletSrc(slide.background.src);
     if (SLIDES_IS_PRINT_PDF) {
       const bg = document.createElement(isApplet ? "iframe" : "img");
@@ -1182,11 +1182,11 @@ function buildSlideShell(slide, footerText, slidePos) {
         bg.loading = "lazy";
         const z = slide.background.zoom;
         if (z) {
-          // Zoom wie bei 6a (markdown-renderer.js): Layout-Box 1/zoom +
-          // transform scale — sichtbare Fläche unverändert, Inhalt ×z
-          // (oben links verankert). Inline schlägt die 100%-Regel für
-          // .aicampus-slide-bg (slides.css). Bei z<1 ist die Box größer
-          // als die Folie → Clip-Wrapper (s. .aicampus-slide-bg-clip).
+          // Zoom as in 6a (markdown-renderer.js): layout box 1/zoom +
+          // transform scale — visible area unchanged, content ×z
+          // (anchored top left). Inline beats the 100% rule for
+          // .aicampus-slide-bg (slides.css). For z<1 the box is larger
+          // than the slide → clip wrapper (see .aicampus-slide-bg-clip).
           bg.style.width = `calc(100% / ${z})`;
           bg.style.height = `calc(100% / ${z})`;
           bg.style.transform = `scale(${z})`;
@@ -1198,9 +1198,9 @@ function buildSlideShell(slide, footerText, slidePos) {
       }
       section.classList.add("slides-has-bg");
       if (appletZoom) {
-        // Sections sind im print-pdf-Modus overflow:visible → ein
-        // rausgezoomtes (größerer Box) Bg würde in die Nachbar-PDF-Seiten
-        // bluten. In einem foliengroßen Clip-Wrapper abschneiden.
+        // Sections are overflow:visible in print-pdf mode → a
+        // zoomed-out (larger box) bg would bleed into the neighboring PDF pages.
+        // Clip in a slide-sized clip wrapper.
         const clip = document.createElement("div");
         clip.className = "aicampus-slide-bg-clip";
         clip.appendChild(bg);
@@ -1211,8 +1211,8 @@ function buildSlideShell(slide, footerText, slidePos) {
     } else if (isApplet) {
       section.setAttribute("data-background-iframe", slide.background.src);
       section.setAttribute("data-background-interactive", "");
-      // Reveal kennt kein natives Bg-Iframe-Zoom → wireBgZoom liest den
-      // Faktor aus diesem Attribut und skaliert das (lazy) angelegte Iframe.
+      // Reveal has no native bg iframe zoom → wireBgZoom reads the
+      // factor from this attribute and scales the (lazily) created iframe.
       if (slide.background.zoom) {
         section.setAttribute("data-background-zoom", String(slide.background.zoom));
       }
@@ -1228,16 +1228,16 @@ function buildSlideShell(slide, footerText, slidePos) {
   if (slide.notes) {
     const aside = document.createElement("aside");
     aside.className = "notes";
-    aside.textContent = slide.notes; // plain text → kein HTML-Injection-Risiko
+    aside.textContent = slide.notes; // plain text → no HTML injection risk
     section.appendChild(aside);
   }
   return section;
 }
 
-/** Inhalt einer Blatt-Shell rendern (einmalig; parallele Aufrufe teilen
- *  sich dasselbe Promise). renderSlideInto setzt innerHTML → die Shell-
- *  Kinder (Print-Hintergrund, aside.notes) danach wieder anhängen —
- *  gleiche Reihenfolge wie früher (Inhalt, Hintergrund, Notiz). */
+/** Render the content of a leaf shell (once; parallel calls share
+ *  the same promise). renderSlideInto sets innerHTML → re-append the shell
+ *  children (print background, aside.notes) afterwards —
+ *  same order as before (content, background, note). */
 function fillSlideSection(section) {
   if (!section.__aicSlide) return Promise.resolve();
   if (!section.__aicFill) {
@@ -1255,34 +1255,34 @@ function slideIsFilled(leaf) {
   return !leaf.__aicSlide || leaf.__aicFilled === true;
 }
 
-// transition-Werte, die reveal.css als Wrapper-Klasse kennt (s. reveal.css:
-// .reveal.slide / .reveal.fade / .reveal.none / …). Mehr als wir in
-// SLIDE_TRANSITIONS exponieren, damit auch fremde data-transition-Werte
-// sauber geräumt/gesetzt werden.
+// transition values that reveal.css knows as wrapper class (see reveal.css:
+// .reveal.slide / .reveal.fade / .reveal.none / …). More than we
+// expose in SLIDE_TRANSITIONS, so that foreign data-transition values
+// are also cleanly cleared/set.
 const SLIDE_TRANSITION_CLASSES = ["none", "fade", "slide", "convex", "concave", "zoom", "linear"];
 
 /**
- * Per-Slide-Transition (transition: fade|slide|zoom|none) intuitiv machen:
- * Reveal's data-transition wirkt CSS-seitig NUR auf die eigene Sektion —
- * die AUSSCHIEDENDE Folie animiert mit ihrer eigenen Transition bzw. (bei
- * Standard-Auto-Animate-Folien ohne data-transition) mit der GLOBALEN
- * Wrapper-Klasse (config.transition). Ohne Korrektur: hybride Übergänge
- * (Ausgang global slide + Eintreffen fade) und „transition: none“ schneidet
- * nur die Zielfolie ab, während die Ausgangsfolie noch wegglipt.
+ * Make the per-slide transition (transition: fade|slide|zoom|none) intuitive:
+ * Reveal's data-transition acts CSS-wise ONLY on its own section —
+ * the OUTGOING slide animates with its own transition or (for
+ * default auto-animate slides without data-transition) with the GLOBAL
+ * wrapper class (config.transition). Without correction: hybrid transitions
+ * (outgoing global slide + incoming fade) and "transition: none" cuts
+ * only the target slide while the outgoing slide still slides away.
  *
- * Korrektur: Die explizite Transition der ZIEL-Folie gilt für den ganzen
- * Wechsel — beim beforeslidechange (feuert VOR updateSlides(), also noch
- * vor der past/present-Klassenänderung → ein einziger Style-Recalc mit
- * finaler Wrapper-Klasse) wird die Wrapper-Klasse auf die
- * Ziel-Transition gesetzt. Ohne explizite Ziel-Transition gilt die
- * Deck-Standard-Transition (config.transition). Auto-Animate-Paare (beide
- * Folien data-auto-animate) laufen über Reveal's AutoAnimate mit
- * disable-slide-transitions und sind von der Wrapper-Klasse unabhängig.
+ * Correction: the explicit transition of the TARGET slide applies to the whole
+ * change — on beforeslidechange (fires BEFORE updateSlides(), i.e. still
+ * before the past/present class change → a single style recalc with the
+ * final wrapper class) the wrapper class is set to the
+ * target transition. Without an explicit target transition the
+ * deck default transition (config.transition) applies. Auto-animate pairs (both
+ * slides data-auto-animate) run via Reveal's AutoAnimate with
+ * disable-slide-transitions and are independent of the wrapper class.
  *
- * Pro Reveal-Instanz aufrufen (Editor: pro renderPreview — configure()
- * räumt nur die eigene Config-Transition auf, nicht Reste älterer
- * Instanzen; deshalb setzt der Start-Reset unten die Wrapper-Klasse
- * aktiv zurück).
+ * Call per Reveal instance (editor: per renderPreview — configure()
+ * clears only its own config transition, not leftovers of older
+ * instances; therefore the start reset below actively resets
+ * the wrapper class).
  */
 function wirePerSlideTransitions(reveal, revealRootEl) {
   const global = reveal.getConfig().transition || "none";
@@ -1293,7 +1293,7 @@ function wirePerSlideTransitions(reveal, revealRootEl) {
   };
   setWrapper(global);
   reveal.on("beforeslidechange", (ev) => {
-    // Indexe je nach Reveal-Version im Event selbst oder in ev.detail
+    // Indices depending on Reveal version in the event itself or in ev.detail
     const h = ev.indexh ?? (ev.detail && ev.detail.indexh);
     const v = ev.indexv ?? (ev.detail && ev.detail.indexv);
     if (h == null) return;
@@ -1301,8 +1301,8 @@ function wirePerSlideTransitions(reveal, revealRootEl) {
     if (!slidesEl) return;
     let dest = slidesEl.querySelectorAll(":scope > section")[h];
     if (!dest) return;
-    // Vertikaler Stack: Ziel = die aktive Unterfolie (Index aus dem
-    // Event, geclamped).
+    // Vertical stack: target = the active sub-slide (index from the
+    // event, clamped).
     const vSlides = dest.querySelectorAll(":scope > section");
     if (vSlides.length) {
       dest = vSlides[Math.max(0, Math.min(v | 0, vSlides.length - 1))] || dest;
@@ -1313,20 +1313,20 @@ function wirePerSlideTransitions(reveal, revealRootEl) {
 }
 
 /**
- * Folien-Hintergrund-Zoom ({zoom=X} bei background: ![…](….html/Website)):
- * Reveal legt das Bg-Iframe mit 100%×100% an und skaliert es nicht
- * (data-background-size wirkt nur auf CSS-Background-Images) → den Zoom
- * setzen wir selbst: Layout-Box 1/zoom + transform scale(zoom) — exakt wie
- * der Applet-Zoom bei 6a (markdown-renderer.js): sichtbare Fläche bleibt
- * die Folie, der Iframe-Inhalt wird ×zoom größer (oben links verankert;
- * das Applet layoutet in der 1/zoom-großen Box und wird vergrößert).
+ * Slide background zoom ({zoom=X} for background: ![…](….html/website)):
+ * Reveal creates the bg iframe at 100%×100% and does not scale it
+ * (data-background-size only affects CSS background images) → we set the zoom
+ * ourselves: layout box 1/zoom + transform scale(zoom) — exactly like
+ * the applet zoom in 6a (markdown-renderer.js): visible area stays
+ * the slide, the iframe content becomes ×zoom larger (anchored top left;
+ * the applet lays out in the 1/zoom-sized box and is enlarged).
  *
- * MÜSSE NACH `await reveal.initialize()` aufgerufen werden (wie
- * wireKatexFragmentResort): Das initiale slidechanged feuert während
- * start(), also VOR der Listener-Registrierung → die aktuelle Folie wird
- * direkt angewendet. backgrounds.update() (lazy Iframe-Anlage) läuft
- * synchron NACH dem slidechanged-Dispatch → erst im nächsten Frame greift
- * der Iframe (requestAnimationFrame).
+ * MUST be called AFTER `await reveal.initialize()` (like
+ * wireKatexFragmentResort): the initial slidechanged fires during
+ * start(), i.e. BEFORE listener registration → the current slide is
+ * applied directly. backgrounds.update() (lazy iframe creation) runs
+ * synchronously AFTER the slidechanged dispatch → only in the next frame does
+ * the iframe exist (requestAnimationFrame).
  */
 function wireBgZoom(reveal) {
   const apply = (section) => {
@@ -1335,11 +1335,11 @@ function wireBgZoom(reveal) {
     const content = section.slideBackgroundContentElement;
     const iframe = content && content.querySelector ? content.querySelector("iframe") : null;
     if (!iframe) return;
-    if (!z) return; // kein Zoom → Reveal's 100%×100% bleibt wirksam
-    // Reveal legt das Bg-Iframe mit max-width/max-height: 100% inline an —
-    // bei z<1 würde die 1/zoom-Box damit auf die Foliengröße gekappt und
-    // der Inhalt in die obere-linke Ecke geschrumpft. Caps aufheben
-    // (Präzedenz: reveal.css hebt genau diese Caps für Video-Bgs auf).
+    if (!z) return; // no zoom → Reveal's 100%×100% stays in effect
+    // Reveal creates the bg iframe with max-width/max-height: 100% inline —
+    // for z<1 the 1/zoom box would thus be capped to the slide size and
+    // the content shrunk into the top-left corner. Remove the caps
+    // (precedent: reveal.css removes exactly these caps for video bgs).
     iframe.style.maxWidth = "none";
     iframe.style.maxHeight = "none";
     iframe.style.width = `calc(100% / ${z})`;
@@ -1347,36 +1347,36 @@ function wireBgZoom(reveal) {
     iframe.style.transform = `scale(${z})`;
     iframe.style.transformOrigin = "0 0";
   };
-  // Aktuelle Folie (Deep-Link #/n: der Bg ist nach initialize() geladen).
+  // Current slide (deep link #/n: the bg is loaded after initialize()).
   apply(reveal.getCurrentSlide());
   reveal.on("slidechanged", (e) => {
     requestAnimationFrame(() => apply(e.currentSlide));
   });
 }
 
-// Node-Typen von Reveal's IMPLIZITEM Auto-Animate-Text-Matching
-// (h1–h6, p, li, pre — Key: nodeName + ":::" + innerText). Medien
-// (img, video, iframe) werden per src gematcht und haben kein innerText.
+// Node types of Reveal's IMPLICIT auto-animate text matching
+// (h1–h6, p, li, pre — key: nodeName + ":::" + innerText). Media
+// (img, video, iframe) are matched by src and have no innerText.
 const AUTOANIMATE_TEXT_NODES = /^(H[1-6]|P|LI|PRE)$/;
 
 /**
- * Reveal-Config `autoAnimateMatcher`: Auto-Animate-Paare filtern und
- * gezoomte Applets (data-zoom) überspringen — sonst würde AutoAnimate den
- * Inline-Transform (scale) des Iframes animieren/zerstören. Ausgefilterte
- * Elemente werden von Reveal als nicht passende behandelt (ein-/ausfaden),
- * ihr transform-Zoom bleibt unangetastet.
+ * Reveal config `autoAnimateMatcher`: filter auto-animate pairs and
+ * skip zoomed applets (data-zoom) — otherwise AutoAnimate would animate/destroy
+ * the inline transform (scale) of the iframe. Filtered-out
+ * elements are treated by Reveal as non-matching (fade in/out),
+ * their transform zoom stays untouched.
  *
- * Zusätzlich: IMPLIZITE Text-Paare mit leerem innerText verwerfen.
- * innerText ist leer für unentdeckte Fragments (visibility:hidden) und
- * display:none-Inhalt (aside.notes) — solche Elemente teilen sich den
- * degenerierten Key (z. B. "LI:::") und paaren sich per Index mit den
- * leeren Elementen der Nachbarfolie → Translate- + Fontsize-Morph
- * ("driftende Einblendung") ohne jeglichen Autor-Intent. Explizite
- * Paare (data-id) bleiben unberührt; Medien-Paare (src-Key) ebenfalls.
+ * Additionally: discard IMPLICIT text pairs with empty innerText.
+ * innerText is empty for undiscovered fragments (visibility:hidden) and
+ * display:none content (aside.notes) — such elements share the
+ * degenerate key (e.g. "LI:::") and pair by index with the
+ * empty elements of the neighboring slide → translate + font-size morph
+ * ("drifting fade-in") without any author intent. Explicit
+ * pairs (data-id) stay untouched; media pairs (src key) as well.
  *
- * Wichtig: `this` ist die AutoAnimate-Instanz (Reveal ruft den Matcher per
- * matcher.call(this, fromSlide, toSlide) auf) → getAutoAnimatePairs steht
- * hier als Instanz-Methode zur Verfügung.
+ * Important: `this` is the AutoAnimate instance (Reveal calls the matcher via
+ * matcher.call(this, fromSlide, toSlide)) → getAutoAnimatePairs is available
+ * here as an instance method.
  */
 function aicampusAutoAnimateMatcher(fromSlide, toSlide) {
   const pairs = this.getAutoAnimatePairs(fromSlide, toSlide);
@@ -1391,32 +1391,32 @@ function aicampusAutoAnimateMatcher(fromSlide, toSlide) {
 }
 
 /**
- * Fragment-Schritte neu ableiten, sobald eine Folie gelayoutet ist (s.
- * aicampusResortFragments in markdown-renderer.js). Beim Markdown-Render
- * sind die Sections noch display:none (Reveal-CSS), daher kann die
- * visuelle Fragment-Reihenfolge (z. B. KaTeX-Underbraces) erst richtig
- * sortiert werden, wenn die Folie sichtbar ist — bzw. im Print-Modus,
- * noch bevor Reveal's setupPDF die Fragments auf PDF-Seiten paginiert.
+ * Re-derive fragment steps as soon as a slide is laid out (see
+ * aicampusResortFragments in markdown-renderer.js). During markdown render
+ * the sections are still display:none (Reveal CSS), so the
+ * visual fragment order (e.g. KaTeX underbraces) can only be sorted
+ * correctly once the slide is visible — or in print mode,
+ * before Reveal's setupPDF paginates the fragments onto PDF pages.
  *
- * MÜSSE NACH `await reveal.initialize()` aufgerufen werden: Der Aufruf
- * läuft dann exakt zu dem Zeitpunkt, an dem Reveal's "ready" gerade
- * gefeuert hat — ein `.on("ready")`-Listener wäre zu spät registriert
- * (Reveal feuert es via setTimeout(1ms) aus start(); das Rennen mit
- * setupPDF's erstem rAF geht je nach Umgebung unterschiedlich aus, s. unten).
+ * MUST be called AFTER `await reveal.initialize()`: the call
+ * then runs exactly at the moment Reveal's "ready" has just
+ * fired — a `.on("ready")` listener would be registered too late
+ * (Reveal fires it via setTimeout(1ms) from start(); the race with
+ * setupPDF's first rAF turns out differently depending on the environment, see below).
  *
- * @param {object} reveal initialisierte Reveal-Instanz
- * @param {HTMLElement} slidesEl Element, das die Sections enthält (.slides)
+ * @param {object} reveal initialized Reveal instance
+ * @param {HTMLElement} slidesEl element containing the sections (.slides)
  */
 function wireKatexFragmentResort(reveal, slidesEl) {
   const resort = (slide, resync) => {
     if (!slide || !slide.querySelector(".markdown-preview")) return;
     aicampusResortFragments(slide);
-    // Sichtbarkeit an die (ggf. neuen) Indizes anpassen: Ohne angezeigte
-    // Fragments ist data-fragment=-1 (Ausgangszustand); bei einem Deep-Link
-    // (#/2/1) zeigt der alte Index auf den zugehörigen visuellen Schritt.
-    // Im Print-Modus resync=false — Reveal's setupPDF verwaltet den
-    // Fragment-Visibility-Zustand pro PDF-Seite selbst (ein vorheriges
-    // .visible würde in die per Fragment-State geklonten Seiten wandern).
+    // Adjust visibility to the (possibly new) indices: without shown
+    // fragments data-fragment=-1 (initial state); for a deep link
+    // (#/2/1) the old index points to the corresponding visual step.
+    // In print mode resync=false — Reveal's setupPDF manages the
+    // fragment visibility state per PDF page itself (a previous
+    // .visible would migrate into the pages cloned per fragment state).
     if (resync) {
       try {
         reveal.fragments.update(
@@ -1426,22 +1426,22 @@ function wireKatexFragmentResort(reveal, slidesEl) {
     }
   };
   if (/print-pdf/.test(window.location.search)) {
-    // Die Ableitung muss VOR setupPDF's Fragment-Paginierung laufen (die
-    // erfolgt 2 Animation-Frame nach dem Setzen von html.print-pdf).
-    // Zwei Timing-Varianten: Unter Headless kann setupPDF's erster rAF
-    // VOR Reveal's 1ms-Ready-Timer kommen → die Klasse ist dann beim
-    // Aufruf bereits gesetzt (→ jetzt synchron ableiten; die Sections
-    // sind gelayoutet und die Rects gültig). Andernfalls fängt der
-    // MutationObserver das Class-Set synchron (Microtask) ab — ebenfalls
-    // noch vor der Paginierung.
+    // The derivation must run BEFORE setupPDF's fragment pagination (which
+    // happens 2 animation frames after html.print-pdf is set).
+    // Two timing variants: under headless, setupPDF's first rAF can
+    // come BEFORE Reveal's 1ms ready timer → the class is then already set at the
+    // call (→ derive synchronously now; the sections
+    // are laid out and the rects valid). Otherwise the
+    // MutationObserver catches the class set synchronously (microtask) — likewise
+    // before the pagination.
     const doPrintResort = () => {
       slidesEl.querySelectorAll("section").forEach((s) => {
-        // Stack-Eltern (`--`-Stapel) NIEMALS als Container resorten:
-        // Die [data-frag]-Sammlung würde dann über ALLE Kinder-Folien
-        // hinweg laufen (flache, cross-slide-Liste) und Gates früherer
-        // Unterfolien würden den Inhalt späterer Unterfolien "verschlingen"
-        // → falsche Fragment-Schritte + leere Print-Seiten. Die Kinder
-        // werden in derselben Schleife einzeln (korrekt) abgearbeitet.
+        // NEVER re-sort stack parents (`--` stacks) as containers:
+        // the [data-frag] collection would then run across ALL child slides
+        // (flat, cross-slide list) and gates of earlier
+        // sub-slides would "swallow" the content of later sub-slides
+        // → wrong fragment steps + empty print pages. The children
+        // are processed individually (correctly) in the same loop.
         if (s.querySelector(":scope > section")) return;
         resort(s, false);
       });
@@ -1460,11 +1460,11 @@ function wireKatexFragmentResort(reveal, slidesEl) {
       });
     }
   } else {
-    // Präsentation/Vorschau: "ready" hat beim Aufruf bereits gefeuert
-    // (initialize() löst genau dort auf) → direkt für die aktuelle Folie
-    // ableiten; ein .on("ready")-Listener wäre zu spät registriert. Das
-    // deckt auch Deep-Links (#/2/1) ab — das initiale slidechanged feuert
-    // während start(), also VOR der Listener-Registrierung.
+    // Presentation/preview: "ready" has already fired at the call
+    // (initialize() resolves exactly there) → derive directly for the current
+    // slide; a .on("ready") listener would be registered too late. This
+    // also covers deep links (#/2/1) — the initial slidechanged fires
+    // during start(), i.e. BEFORE listener registration.
     resort(reveal.getCurrentSlide(), true);
     reveal.on("slidechanged", (e) => resort(e.currentSlide, true));
   }

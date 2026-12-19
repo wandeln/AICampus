@@ -1,11 +1,11 @@
 """
-User-Settings: Name / Passwort ändern, Profilbild verwalten, Account löschen.
+User settings: change name / password, manage profile picture, delete account.
 
-- PATCH  /api/auth/settings      → Eigene Einstellungen aktualisieren
-- POST   /api/auth/settings/avatar → Profilbild hochladen/ersetzen
-- POST   /api/auth/settings/avatar/edit → Profilbild per Qwen-Image-Edit bearbeiten
-- DELETE /api/auth/settings/avatar → Profilbild entfernen
-- DELETE /api/auth/settings/account → Eigene Account löschen (Username-Bestätigung)
+- PATCH  /api/auth/settings      → update own settings
+- POST   /api/auth/settings/avatar → upload/replace profile picture
+- POST   /api/auth/settings/avatar/edit → edit profile picture via Qwen-Image-Edit
+- DELETE /api/auth/settings/avatar → remove profile picture
+- DELETE /api/auth/settings/account → delete own account (username confirmation)
 """
 
 import logging
@@ -32,12 +32,12 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth/settings", tags=["User-Settings"])
 
-# Ergebnis-Größe der Avatar-Bearbeitung (wird klein angezeigt — 512 px reichen)
+# Result size of the avatar edit (displayed small — 512 px suffice)
 AVATAR_EDIT_SIZE = "512x512"
 
-# Feste Preset-Anweisung für den Button "AICampus-Stil anwenden":
-# eigener Kopf + Look des Standard-Avatars (blauer 3D-Studio-Hintergrund,
-# Studio-Licht) + Pixar-Film-Style.
+# Fixed preset instruction for the "Apply AICampus style" button:
+# own head + look of the default avatar (blue 3D studio background,
+# studio light) + Pixar film style.
 AVATAR_CAMPUS_STYLE_PROMPT = (
     "Stylisiere den Kopf auf dem Bild im Stil eines Pixar-Film-3D-Charakters: "
     "stylisiert, kinoreif, weiche glänzende Materialien. Gesichtszüge und "
@@ -69,15 +69,15 @@ async def update_settings(
     user: User = Depends(get_current_user),
 ):
     """
-    Eigene Einstellungen aktualisieren.
+    Update own settings.
 
-    - `new_name` → Name ändern (kein Passwort nötig)
-    - `new_password` → Passwort ändern (aktuelles Passwort als Bestätigung nötig)
+    - `new_name` → change name (no password needed)
+    - `new_password` → change password (current password required as confirmation)
     """
     name_changed = False
     password_changed = False
 
-    # ─── Name ändern ───────────────────────────────────────────
+    # ─── Change name ───────────────────────────────────────────
     if data.new_name:
         stripped = data.new_name.strip()
         if not stripped:
@@ -86,7 +86,7 @@ async def update_settings(
             user.name = stripped
             name_changed = True
 
-    # ─── Passwort ändern ───────────────────────────────────────
+    # ─── Change password ───────────────────────────────────────
     if data.new_password:
         if not data.current_password:
             raise HTTPException(
@@ -94,7 +94,7 @@ async def update_settings(
                 tr("The current password is required to change the password."),
             )
 
-        # LDAP-User haben keinen DB-Password-Hash
+        # LDAP users have no DB password hash
         if not user.password_hash:
             raise HTTPException(
                 400,
@@ -137,7 +137,7 @@ async def update_profile(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Eigenen Steckbrief (Markdown) speichern — öffentlich unter /u/<username>."""
+    """Save own bio (Markdown) — public at /u/<username>."""
     text = data.profile.strip()
     user.profile = text or None
     session.add(user)
@@ -162,11 +162,11 @@ async def upload_avatar(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Profilbild hochladen (PNG/JPG/WebP/GIF, max. 2 MB). Ersetzt ein bestehendes Bild."""
+    """Upload profile picture (PNG/JPG/WebP/GIF, max. 2 MB). Replaces an existing picture."""
     data = await file.read()
     rel_path, _mime = media_service.save_avatar(file.filename or "avatar.png", data)
 
-    # altes Bild bleibt auf der Platte — es gehört jetzt zum Verlauf
+    # old picture stays on disk — it now belongs to the history
     if user.avatar:
         media_service.record_avatar_version(session, user.id, user.avatar)
 
@@ -191,13 +191,13 @@ async def edit_avatar(
     user: User = Depends(get_current_user),
 ):
     """
-    Profilbild per Qwen-Image-Edit bearbeiten (ersetzt das aktuelle Bild).
+    Edit profile picture via Qwen-Image-Edit (replaces the current picture).
 
-    - `instruction`: freie Anweisung (z. B. "füge eine Sonnenbrille hinzu")
-    - `campus_style`: Preset — Kopf im AICampus-Look (blauer 3D-Hintergrund,
-      Studio-Licht, Pixar-Style), eigene Gesichtszüge bleiben erhalten.
-    Ausgangsbild ist das eigene Profilbild; ohne eigenes Bild wird das
-    Standard-Profilbild bearbeitet und das Ergebnis wird das eigene.
+    - `instruction`: free-form instruction (e.g. "add sunglasses")
+    - `campus_style`: preset — head in AICampus look (blue 3D background,
+      studio light, Pixar style), own facial features are preserved.
+    Source image is the own profile picture; without an own picture the
+    default profile picture is edited and the result becomes the own one.
     """
     prompt = (
         AVATAR_CAMPUS_STYLE_PROMPT
@@ -207,7 +207,7 @@ async def edit_avatar(
     if not prompt:
         raise HTTPException(400, tr("Please enter an editing instruction."))
 
-    # Ausgangsbild: eigenes Profilbild, sonst das Standard-Profilbild
+    # Source image: own profile picture, otherwise the default profile picture
     if user.avatar:
         path = media_service.resolve_avatar_path(user.avatar.rsplit("/", 1)[-1])
         if path is None:
@@ -222,7 +222,7 @@ async def edit_avatar(
         base_mime = ds_mime
 
     llm_cfg = dict(get_effective_llm_config(session))
-    session.rollback()  # DB-Verbindung für den (langen) AI-Call freigeben
+    session.rollback()  # Release DB connection for the (long) AI call
     result = await image_service.edit_image(
         prompt=prompt,
         base_image=(base_bytes, base_mime),
@@ -235,8 +235,8 @@ async def edit_avatar(
 
     rel_path, _ = media_service.save_avatar("avatar.png", png_bytes)
     if user.avatar:
-        # nur das EIGENE Bild sichern (bleibt auf der Platte als History-Datei);
-        # das Default-Bild ist eine geteilte Static-Datei und gehört nicht in den Verlauf
+        # back up only the OWN picture (stays on disk as a history file);
+        # the default picture is a shared static file and does not belong in the history
         media_service.record_avatar_version(session, user.id, user.avatar)
     user.avatar = rel_path
     session.add(user)
@@ -252,11 +252,11 @@ async def delete_avatar(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Profilbild entfernen (bleibt im Verlauf — per History wiederherstellbar)."""
+    """Remove profile picture (stays in the history — restorable via history)."""
     if not user.avatar:
         return {"message": tr("No profile picture available."), "user": _user_dict(user, "Admin" if user.role == GlobalUserRole.ADMIN else "User")}
 
-    # Datei bleibt auf der Platte — sie gehört jetzt zum Verlauf
+    # File stays on disk — it now belongs to the history
     media_service.record_avatar_version(session, user.id, user.avatar)
     user.avatar = None
     session.add(user)
@@ -272,7 +272,7 @@ async def list_avatar_history(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Verlauf der eigenen Profilbilder (neueste zuerst)."""
+    """History of own profile pictures (newest first)."""
     entries = session.exec(
         select(AvatarHistoryEntry)
         .where(AvatarHistoryEntry.user_id == user.id)
@@ -294,7 +294,7 @@ async def restore_avatar_history(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """History-Eintrag wieder als Profilbild setzen (aktuelles Bild wandert in den Verlauf)."""
+    """Set history entry as profile picture again (current picture moves to the history)."""
     entry = session.get(AvatarHistoryEntry, entry_id)
     if not entry or entry.user_id != user.id:
         raise HTTPException(404, tr("History entry not found."))
@@ -303,7 +303,7 @@ async def restore_avatar_history(
         session.delete(entry)
         session.commit()
         raise HTTPException(410, tr("The image file is missing — the entry has been removed."))
-    # aktuelles Bild bleibt auf der Platte — es gehört jetzt zum Verlauf
+    # current picture stays on disk — it now belongs to the history
     if user.avatar and user.avatar != entry.file_path:
         media_service.record_avatar_version(session, user.id, user.avatar)
     user.avatar = entry.file_path
@@ -322,7 +322,7 @@ async def delete_avatar_history_entry(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Einen Verlaufseintrag endgültig entfernen (Zeile + Datei)."""
+    """Permanently remove a history entry (row + file)."""
     entry = session.get(AvatarHistoryEntry, entry_id)
     if not entry or entry.user_id != user.id:
         raise HTTPException(404, tr("History entry not found."))
@@ -340,15 +340,15 @@ async def delete_account(
     user: User = Depends(get_current_user),
 ):
     """
-    Eigenen Account löschen (Soft Delete + Anonymisierung, DSGVO-konform).
+    Delete own account (soft delete + anonymization, GDPR-compliant).
 
-    Persönliche Daten (Foren-Posts, Einreichungen, Tokens, …) werden
-    endgültig gelöscht, der Account wird anonymisiert. Von dem User
-    erstellte Kurse und Kurs-Inhalte bleiben erhalten (Institutsdaten).
+    Personal data (forum posts, submissions, tokens, …) is
+    permanently deleted, the account is anonymized. Courses and course
+    contents created by the user are retained (institute data).
 
-    Sicherheit: Username muss als Bestätigung mitgeschickt werden.
-    Admin-Accounts können nicht selbst gelöscht werden (letzter-Admin-
-    Lockout — im Admin-Bereich von einem anderen Admin möglich).
+    Security: the username must be sent along as confirmation.
+    Admin accounts cannot delete themselves (last-admin
+    lockout — possible in the admin area by another admin).
     """
     if user.role == GlobalUserRole.ADMIN:
         raise HTTPException(
@@ -363,7 +363,7 @@ async def delete_account(
         )
 
     username = user_service.soft_delete_user(session, user)
-    logger.info("[Account] User '%s' hat seinen Account selbst gelöscht.", username)
+    logger.info("[Account] User '%s' deleted their own account.", username)
     return {
         "message": tr("Your account has been anonymized and your personal data deleted. "
                       "Courses and course content you created are kept.")

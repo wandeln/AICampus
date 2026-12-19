@@ -6,7 +6,7 @@
 {% block content %}
 <div class="max-w-5xl mx-auto">
 
-  <!-- Kurs-Header + Kurs-Tabs (wie auf den anderen Kurs-Tab-Seiten) -->
+  <!-- Course header + course tabs (as on the other course tab pages) -->
   {% include "course/_course_header.html" %}
   {% set tabs_max_w = "max-w-5xl" %}
   {% include "course/_tabs.html" %}
@@ -56,7 +56,7 @@
                 class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
           ✅ {{ _("Done") }}
         </button>
-        {# Autosave + Versions-History: window.AV (base.html) befüllt den Slot #}
+        {# Autosave + version history: window.AV (base.html) fills the slot #}
         <span id="av-task-slot" class="inline-flex items-center gap-2"></span>
         <button type="button" id="visibility-btn"
                 class="ml-auto text-gray-400 hover:text-blue-600 transition text-lg p-1.5 rounded hover:bg-gray-100"
@@ -109,8 +109,8 @@
           <input type="checkbox" id="field-text-template" checked class="rounded text-purple-600">
           {{ _("Text template") }}
         </label>
-        {# MC: keine Musterlösung — korrekte Antworten + Feedback + Punkte je
-           Frage geben die Bewertung eindeutig vor #}
+        {# MC: no model solution — correct answers + feedback + points per
+           question fully determine the grading #}
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer{% if tpl_type == 'mc' %} hidden{% endif %}">
           <input type="checkbox" id="field-solution" checked class="rounded text-purple-600">
           {{ _("Sample solution") }}
@@ -127,8 +127,8 @@
           <input type="checkbox" id="field-mc-questions" checked class="rounded text-purple-600">
           {{ _("Questions + answers + feedback") }}
         </label>
-        {# Applet-Aufgabe (nur PROF: Medien-API): Applet-Code + Titel + Beschreibung
-           im selben LLM-Call wie die Aufgaben-Felder #}
+        {# Applet task (PROF only: media API): applet code + title + description
+           in the same LLM call as the task fields #}
         {% if tpl_type == 'applet' %}
         <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="{{ _('Hash parameters of the task (e.g. level=2) — part of the task, not of the applet') }}">
           <input type="checkbox" id="field-applet-params" checked class="rounded text-purple-600">
@@ -186,7 +186,7 @@
       </div>
     </div>
 
-    <!-- ─── Basic Info ─────────────────────────────────────────── -->
+    <!-- ─── Basic info ─────────────────────────────────────────── -->
     <div class="card">
       <h2 class="font-semibold text-gray-800 mb-4">{{ _("Basics") }}</h2>
 
@@ -248,7 +248,7 @@
         </label>
         </div>
 
-      <!-- Auto-Korrektur: bei MC ausgeblendet (deterministisch) und bei extern (kein LLM-Grading) -->
+      <!-- Auto-grading: hidden for MC (deterministic) and for external (no LLM grading) -->
       <div class="mt-4 pt-4 auto-grading-section{% if tpl_type in ('mc', 'extern', 'applet') %} hidden{% endif %}">
         <label class="flex items-center gap-3 cursor-pointer">
           <input type="checkbox" name="auto_grading_enabled" value="true"
@@ -259,7 +259,7 @@
         </label>
       </div>
 
-      <!-- Musterlösung für Studierende freigeben: bei MC ausgeblendet (keine Musterlösung) -->
+      <!-- Release model solution to students: hidden for MC (no model solution) -->
       <div class="mt-4 pt-4 solution-release-section{% if tpl_type == 'mc' %} hidden{% endif %}">
         <label class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
           <span class="text-sm font-medium text-gray-700">🔑 {{ _("Sample solution for students") }}</span>
@@ -281,38 +281,38 @@
 
       <div class="flex items-center justify-between mb-2">
         <p id="description-hint" class="text-xs text-gray-400">💡 {{ _("Markdown and LaTeX ($...$) are supported.") }}</p>
-        <!-- Edit/Preview-Toggle-Gruppe wird hier von createMdSplitView injiziert -->
+        <!-- Edit/preview toggle group is injected here by createMdSplitView -->
         <div id="description-preview-anchor" class="flex items-center"></div>
       </div>
-      <!-- createMdSplitView() baut um die Textarea die Edit/Preview-Split-View (s. markdown-renderer.js) -->
+      <!-- createMdSplitView() builds the edit/preview split view around the textarea (see markdown-renderer.js) -->
       <textarea id="description-textarea" name="description" required rows="8"
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 placeholder="{{ _('Describe the task here...') }}&#10;&#10;{{ _('You can use Markdown: **bold**, *italic*, - lists, $math$, $$display math$$, etc.') }}">{{ task.description if task else '' }}</textarea>
     </div>
 
-    {# Text-Vorlage (task_detail_text.html): Antwort-Gerüst, zwischen
-       Aufgabenstellung und Musterlösung #}
+    {# Text template (task_detail_text.html): answer scaffold, between
+       task description and model solution #}
     {% block text_template_section %}{% endblock %}
 
-    <!-- ─── Model Solution (kein MC: Feedback + Punkte je Frage reichen) ─── -->
+    <!-- ─── Model solution (not MC: feedback + points per question suffice) ─── -->
     {% if tpl_type != 'mc' %}
     <div id="model-solution-editor-container" class="card">
       <h2 class="font-semibold text-gray-800 mb-4">{{ _("Sample solution") }} <span class="text-xs text-gray-400">({{ _("optional, visible to students only after release") }})</span></h2>
 
       <div class="flex items-center justify-between mb-2">
         <p id="model-solution-hint" class="text-xs text-gray-400">💡 {{ _("Markdown and LaTeX ($...$) are supported. Describe the solution, add code examples and grading criteria.") }}</p>
-        <!-- Edit/Preview-Toggle-Gruppe wird hier von createMdSplitView injiziert -->
+        <!-- Edit/preview toggle group is injected here by createMdSplitView -->
         <div id="solution-preview-anchor" class="flex items-center"></div>
       </div>
-      <!-- createMdSplitView() baut um die Textarea die Edit/Preview-Split-View (s. markdown-renderer.js) -->
+      <!-- createMdSplitView() builds the edit/preview split view around the textarea (see markdown-renderer.js) -->
       <textarea id="model-solution-editor" name="model_solution" rows="6"
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 placeholder="{{ _('The correct solution...') }}&#10;&#10;{{ _('Markdown + LaTeX ($...$) are supported.') }}">{{ task.model_solution if task and task.model_solution else '' }}</textarea>
     </div>
     {% endif %}
 
-    {# Typspezifische Sektionen: #}
-    {# task_detail_workspace.html (Umgebung + Dateien/Workspace) #}
+    {# Type-specific sections: #}
+    {# task_detail_workspace.html (environment + files/workspace) #}
     {% block type_section %}{% endblock %}
 
   </form>
@@ -323,38 +323,38 @@
 {% block extra_scripts %}
 <script src="{{ asset('js/content-live.js') }}"></script>
 <script>
-  // Global für den Markdown-Renderer (kursweite Querverweise ins Skript).
-  // MUSS vor der ersten createMarkdownEditor()-Aufruf stehen (startInPreview rendert sofort).
+  // Global for the markdown renderer (course-wide cross-references into the script).
+  // MUST come before the first createMarkdownEditor() call (startInPreview renders immediately).
   const courseId = {{ course.id }};
 
-  {# Typspezifisches JS (Blocks aus den Typ-Templates) #}
+  {# Type-specific JS (blocks from the type templates) #}
   {% block type_scripts %}{% endblock %}
 
-  // ─── Initialize Markdown Editors (Split-View: Edit/Preview-Toggle) ─
-  // Description editor (immer) — bibliography: Ganze Aufgabe → „Quellen“-Liste für @cite:-Zitationen
+  // ─── Initialize Markdown editors (split view: edit/preview toggle) ─
+  // Description editor (always) — bibliography: whole task → "Sources" list for @cite: citations
   const descEditor = createMdSplitView('description-editor-container', { textareaId: 'description-textarea', toggleAnchor: 'description-preview-anchor', storageKey: 'task-desc-panes-h', bibliography: true, onValueChange: () => av.onChange() });
-  // Model solution — Markdown Editor (keine MC-Aufgabe → kein Container)
+  // Model solution — Markdown editor (no MC task → no container)
   const solEditor = document.getElementById('model-solution-editor-container')
     ? createMdSplitView('model-solution-editor-container', { textareaId: 'model-solution-editor', toggleAnchor: 'solution-preview-anchor', storageKey: 'task-model-solution-panes-h', bibliography: true, onValueChange: () => av.onChange() })
     : null;
 
-  // ─── Auto-Save + Versions-History ─────────────────────────
-  // Speichert bei jeder Änderung (debounced) die Aufgabe + pflegt pro
-  // Bearbeitungs-Session eine Version (🕓-Dropdown: wiederherstellen,
-  // umbenennen, löschen). „✅ Fertig“ (finishTask) flush + Navigation.
+  // ─── Auto-save + version history ─────────────────────────
+  // Saves the task on every change (debounced) + keeps one version
+  // per editing session (🕓 dropdown: restore,
+  // rename, delete). "✅ Done" (finishTask) flush + navigation.
   const isUpdate = {{ "true" if task and task.id else "false" }};
-  // Template-Variante dieser Seite (Typ-Wechsel per Restore → Reload,
-  // damit die passende Sektion/Dateibaum-Vorlage geladen wird).
+  // Template variant of this page (type change via restore → reload,
+  // so the matching section/file tree template is loaded).
   const PAGE_TYPE = {{ tpl_type|tojson }};
-  // Titel live synchron halten: Kopfzeile + Browser-Tab (bei leerem
-  // Titel zeigt der Fallback den zuletzt gespeicherten Titel)
+  // Keep title in sync live: header + browser tab (with an empty
+  // title the fallback shows the last saved title)
   const taskTitleHeading = document.getElementById("task-title-heading");
   const taskTitleInput = document.querySelector('input[name="title"]');
   const originalTab = document.title;
-  // Letzter tatsächlich gespeicherter Titel: Fallback, wenn das Titel-Feld
-  // geleert wird (leere Titel werden nie gespeichert — shouldSave). Der
-  // Load-Zeit-Stand wäre hier falsch: veraltet nach Titel-Änderungen und
-  // nach In-Place-Anlage („Neue Aufgabe erstellen“ statt angelegtem Titel).
+  // Last actually saved title: fallback when the title field
+  // is cleared (empty titles are never saved — shouldSave). The
+  // load-time value would be wrong here: stale after title changes and
+  // after in-place creation ("Create new task" instead of the created title).
   let savedTitle = String(taskTitleInput ? taskTitleInput.value : "").trim();
   const syncTaskTitle = AV.bindTitleSync(taskTitleInput, (v) => {
     const t = v.trim();
@@ -362,9 +362,9 @@
     if (taskTitleHeading) taskTitleHeading.textContent = shown ? _("{title} — Edit", { title: shown }) : _("Create new task");
     document.title = shown ? "AICampus - " + shown : originalTab;
   });
-  // Deadline-Input: Der Server liefert UTC (…Z), <input datetime-local>
-  // braucht wall-clock in der Client-Zone. Naive Werte (Auto-Save-Payload)
-  // interpretiert JS als Lokalzeit — die Umrechnung ist dann ein No-Op.
+  // Deadline input: the server delivers UTC (…Z), <input datetime-local>
+  // needs wall-clock time in the client zone. JS interprets naive values
+  // (auto-save payload) as local time — the conversion is then a no-op.
   function toLocalInput(iso) {
     if (!iso) return "";
     const d = new Date(iso);
@@ -372,18 +372,18 @@
     const p2 = (n) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
   }
-  // Initialer Jinja-Wert ist rohes UTC-ISO → beim Laden in Client-Zone umrechnen.
+  // Initial Jinja value is raw UTC ISO → convert to the client zone on load.
   const deadlineInput = document.querySelector('input[name="deadline"]');
   if (deadlineInput) deadlineInput.value = toLocalInput(deadlineInput.value);
-  // Direktanlage auf der „Neue Aufgabe"-Seite: nach dem ersten Auto-Save
-  // (createEntity) die Seite OHNE Reload umstellen — URL, task_id-Input
-  // (LLM-Box & hasTaskId-Checks kennen ihn), Student-View-Link, Heading.
-  // Der Prev-Link bleibt korrekt (neue Aufgabe landet am Listenende);
-  // Workspace: Dateibaum + Asset-Polling per _wsActivate nachaktivieren.
+  // Direct creation on the "New task" page: after the first auto-save
+  // (createEntity) switch the page WITHOUT reload — URL, task_id input
+  // (LLM box & hasTaskId checks know it), student-view link, heading.
+  // The prev link stays correct (new task lands at the end of the list);
+  // workspace: activate file tree + asset polling afterwards via _wsActivate.
   function activateCreatedTask(taskId) {
     const url = `/courses/${courseId}/tasks/${taskId}`;
-    // replaceState: Back geht direkt zur Aufgabenliste (ein zweiter
-    // /tasks/new-Eintrag wäre eine Falle für versehentliche Doppelanlage).
+    // replaceState: back goes directly to the task list (a second
+    // /tasks/new entry would be a trap for accidental double creation).
     history.replaceState(history.state, "", url);
     const form = document.getElementById("task-form");
     if (form && !form.querySelector('input[name="task_id"]')) {
@@ -395,7 +395,7 @@
     }
     const svl = document.getElementById("student-view-link");
     if (svl) svl.href = url + "?as_student=1";
-    syncTaskTitle();  // Heading: „… — Bearbeiten“
+    syncTaskTitle();  // Heading: "… — Edit"
     if (typeof window._wsActivate === "function") window._wsActivate(taskId);
     if (typeof window._uploadActivate === "function") window._uploadActivate(taskId);
   }
@@ -409,7 +409,7 @@
       const res = await fetch(`/api/courses/${courseId}/tasks`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // ?after_task_id= (Tutor-Liste mit aktivem Filter): Einfüge-Position
+        // ?after_task_id= (tutor list with active filter): insertion position
         body: JSON.stringify({ ...p, after_task_id: new URLSearchParams(location.search).get("after_task_id") ?? undefined }),
         credentials: "same-origin",
       });
@@ -419,54 +419,54 @@
     },
     getPayload: buildTaskBody,
     applyPayload: applyPayload,
-    // Nur Titel erforderlich — eine frisch angelegte Aufgabe hat erst mal
-    // keinen Text, das ist legitim (weitere Auto-Saves füllen sie auf).
+    // Only the title is required — a freshly created task has no
+    // text yet, that is legitimate (further auto-saves fill it in).
     shouldSave: (p) => !!(p && String(p.title || "").trim()),
     onSaved: (info) => {
-      // Payload-Stand = gerade gespeichertes → Fallback-Titel aktualisieren
-      // (Input-Wert ist bis hierher die gespeicherte Quelle).
+      // Payload state = just saved → update fallback title
+      // (the input value is the saved source up to here).
       savedTitle = String(taskTitleInput.value).trim() || savedTitle;
-      // Fallback: Falls die Direktanlage auf der „Neue Aufgabe“-Seite
-      // fehlgeschlagen ist, legt der erste Auto-Save die Aufgabe hier an —
-      // danach Seite ohne Reload umstellen (s. activateCreatedTask).
+      // Fallback: if direct creation on the "New task" page
+      // failed, the first auto-save creates the task here —
+      // then switch the page without reload (see activateCreatedTask).
       if (info.created) activateCreatedTask(info.id);
     },
     onRestored: (v) => {
-      // Restore hat das Titel-Feld neu befüllt (applyPayload) → Fallback-Titel
-      // nachziehen, sonst würde ein geleertes Feld den alten Stand zeigen.
+      // Restore refilled the title field (applyPayload) → update fallback title,
+      // otherwise a cleared field would show the old state.
       savedTitle = String(taskTitleInput.value).trim() || savedTitle;
-      // Typ-Wechsel durch den Restore (z. B. Workspace → Text): passende
-      // Template-Variante neu laden (Sektionen + Dateibaum aus der DB).
+      // Type change by the restore (e.g. workspace → text): reload the matching
+      // template variant (sections + file tree from the DB).
       const pt = v && v.snapshot ? v.snapshot.task_type : null;
       if (pt && pt !== PAGE_TYPE) {
         window.location.replace(`/courses/${courseId}/tasks/${av.id}`);
         return;
       }
-      // Workspace wurde mit der Version mitgerettet → Dateibereich
-      // (Baum + Editor) vollständig neu laden (ungespeicherter
-      // Editor-Stand wird verworfen — er ist gegenüber dem Restore alt).
+      // Workspace was rescued along with the version → fully reload the file area
+      // (tree + editor) (unsaved editor state is discarded — it is
+      // old relative to the restore).
       if (window._wsUI) window._wsUI.restoreReload();
     },
     hostEl: document.getElementById("av-task-slot"),
   });
-  // Datei-Baum-Änderung (Workspace: wsUI.onChanged) → erzwungenes
-  // Auto-Save — das Task-Payload (Felder) bleibt dabei oft unverändert,
-  // aber der aktuelle Datei-Stand muss in der Version landen.
+  // File tree change (workspace: wsUI.onChanged) → forced
+  // auto-save — the task payload (fields) often stays unchanged,
+  // but the current file state must land in the version.
   window._avTouch = () => { if (av && av.touch) av.touch(); };
 
-  // ─── Neu-Anlage: erst bei der ersten echten Änderung ──────────
-  // Konsistenz mit Skript-Kapiteln/Applets: Eine neue Aufgabe taucht
-  // erst in der Liste auf, wenn tatsächlich etwas geändert wurde.
-  // Der erste Auto-Save (createEntity) legt sie an; onSaved(created)
-  // stellt die Seite dann OHNE Reload um (activateCreatedTask: URL,
-  // ID, Links, Workspace-Dateibaum). Ein Typ-Wechsel zählt nur dann als
-  // erste Änderung, wenn bereits ungespeicherte Änderungen vorliegen
-  // (reiner Typ-Wechsel auf leerem Formular bleibt UI, keine Anlage);
-  // der LLM-Button speichert dagegen immer zuerst, damit der Workspace-
-  // Dateibaum die serverseitige Aufgabe (Stub-Skripte) bekommt.
-  // „Fertig“ ohne Änderung verwirft den Entwurf (siehe finishTask).
-  // Bei leerem Titel füllt die erste Änderung den Default-Titel, damit
-  // shouldSave (Titel-Pflicht) die Anlage zulässt.
+  // ─── New creation: only on the first real change ──────────
+  // Consistent with script chapters/applets: a new task only appears
+  // in the list once something has actually changed.
+  // The first auto-save (createEntity) creates it; onSaved(created)
+  // then switches the page WITHOUT reload (activateCreatedTask: URL,
+  // ID, links, workspace file tree). A type change only counts as the
+  // first change if there are already unsaved changes
+  // (a pure type change on an empty form stays UI, no creation);
+  // the LLM button, however, always saves first so that the workspace
+  // file tree gets the server-side task (stub scripts).
+  // "Done" without changes discards the draft (see finishTask).
+  // With an empty title the first change fills in the default title so that
+  // shouldSave (title required) allows the creation.
   function ensureNewTaskTitle() {
     if (av.id != null || !taskTitleInput) return;
     if (!String(taskTitleInput.value).trim()) {
@@ -479,7 +479,7 @@
   av.onChange = function () { ensureNewTaskTitle(); return _avOriginalOnChange.apply(this, arguments); };
   av.touch = function () { ensureNewTaskTitle(); return _avOriginalTouch.apply(this, arguments); };
 
-  // Feld-Änderungen → Auto-Save
+  // Field changes → auto-save
   ["title", "max_points", "max_attempts", "deadline"].forEach((n) => {
     const el = document.querySelector(`[name="${n}"]`);
     if (el) el.addEventListener("input", () => av.onChange());
@@ -490,7 +490,7 @@
   if (autoGradingChk) autoGradingChk.addEventListener("change", () => av.onChange());
   const solReleaseSel = document.querySelector('[name="solution_release"]');
   if (solReleaseSel) solReleaseSel.addEventListener("change", () => av.onChange());
-  // Workspace-Umfeld (Elemente existieren nur im Workspace-Template)
+  // Workspace environment (elements exist only in the workspace template)
   ["ws-env-timeout", "ws-env-cpu", "ws-env-memory", "ws-env-disk"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener("input", () => av.onChange());
@@ -502,16 +502,16 @@
     if (el) el.addEventListener("change", () => av.onChange());
   });
 
-  // ─── Toggle Code Section based on Task Type ─────────────────
-  // Vor der Template-Navigation (Typ-Wechsel) Auto-Save flushen — sonst
-  // lädt das neue Template den alten Typ aus der DB (und die Workspace-
-  // API würde mit „Keine Workspace-Aufgabe“ ablehnen). Das setTimeout
-  // stellt sicher, dass ein von applyPayload (Versions-Restore) dispatchtes
-  // „change“ erst wirkt, wenn das komplette Payload angewendet wurde.
+  // ─── Toggle code section based on task type ─────────────────
+  // Flush auto-save before the template navigation (type change) — otherwise
+  // the new template loads the old type from the DB (and the workspace
+  // API would reject with "No workspace task"). The setTimeout
+  // ensures that a "change" dispatched by applyPayload (version restore)
+  // only takes effect once the complete payload has been applied.
   async function flushBeforeTypeSwitch() {
     av.onChange();
     let res = await av.finish();
-    // Läuft noch ein Save, retryt doAutosave — bis zum Einpendeln warten.
+    // If a save is still running, doAutosave retries — wait until it settles.
     let tries = 0;
     while (!res.ok && tries++ < 20) {
       await new Promise((r) => setTimeout(r, 500));
@@ -529,9 +529,9 @@
 
     const redirectWithSave = (type) => {
       setTimeout(async () => {
-        // Leerer Entwurf (keine Aufgabe, keine Änderungen): nichts
-        // speichern — sonst würde eine leere Aufgabe angelegt. Nur das
-        // Template umschalten (location.replace: kein Extra-History-Eintrag).
+        // Empty draft (no task, no changes): save nothing —
+        // otherwise an empty task would be created. Only switch the
+        // template (location.replace: no extra history entry).
         if (av.id == null && !av.dirty) {
           const url = new URL(location.href);
           url.searchParams.set("task_type", type);
@@ -542,8 +542,8 @@
           showToast(_("Saving the type change failed – please try again."), "error");
           return;
         }
-        // Frisch angelegt (dieser Typ-Wechsel war der erste Save)? →
-        // direkt auf die Task-Seite; das Template folgt dem Typ in der DB.
+        // Freshly created (was this type change the first save)? →
+        // straight to the task page; the template follows the type in the DB.
         if (!isUpdate && av.id != null) {
           location.href = `/courses/${courseId}/tasks/${av.id}`;
           return;
@@ -554,37 +554,37 @@
       }, 0);
     };
 
-    // Workspace-Sektionen fehlen (Text/Workspace-Variante)? → Workspace-Template
+    // Workspace sections missing (text/workspace variant)? → workspace template
     if (isWorkspace && !document.getElementById("workspace-section")) {
       redirectWithSave("workspace");
       return;
     }
 
-    // MC-Sektionen fehlen (Text/Workspace-Variante)? → MC-Template
+    // MC sections missing (text/workspace variant)? → MC template
     if (isMc && !document.getElementById("mc-section")) {
       redirectWithSave("mc");
       return;
     }
 
-    // Text-Vorlagen-Sektion fehlt (Workspace/MC-Variante)? → Text-Template
+    // Text template section missing (workspace/MC variant)? → text template
     if (isText && !document.getElementById("text-template-section")) {
       redirectWithSave("text");
       return;
     }
 
-    // Upload-Sektionen fehlen (Text/Workspace/MC-Variante)? → Upload-Template
+    // Upload sections missing (text/workspace/MC variant)? → upload template
     if (isUpload && !document.getElementById("upload-section")) {
       redirectWithSave("upload");
       return;
     }
 
-    // Extern-Sektion fehlt (alle anderen Varianten)? → Extern-Template
+    // External section missing (all other variants)? → external template
     if (isExtern && !document.getElementById("extern-section")) {
       redirectWithSave("extern");
       return;
     }
 
-    // Applet-Sektion fehlt? → Applet-Template
+    // Applet section missing? → applet template
     if (isApplet && !document.getElementById("applet-section")) {
       redirectWithSave("applet");
       return;
@@ -599,13 +599,13 @@
     const uploadSections = document.querySelectorAll("[data-upload-section]");
     uploadSections.forEach(el => el.classList.toggle("hidden", !isUpload));
 
-    // Auto-Grading-Checkbox: nur für Text/Workspace (MC deterministisch, extern ohne LLM-Grading)
+    // Auto-grading checkbox: only for text/workspace (MC deterministic, external without LLM grading)
     document.querySelectorAll(".auto-grading-section").forEach(el => el.classList.toggle("hidden", isMc || isExtern || isApplet));
 
-    // Musterlösung-Freigabe: nicht bei MC (keine Musterlösung)
+    // Model solution release: not for MC (no model solution)
     document.querySelectorAll(".solution-release-section").forEach(el => el.classList.toggle("hidden", isMc));
 
-    // Max. Versuche: bei extern unbedeutend (keine Einreichung)
+    // Max. attempts: irrelevant for external (no submission)
     document.querySelectorAll(".max-attempts-section").forEach(el => el.classList.toggle("hidden", isExtern));
 
     // Show/hide AI text-template checkbox (only for text tasks)
@@ -615,22 +615,22 @@
     // Show/hide AI MC checkboxes (only for MC tasks)
     document.querySelectorAll(".ai-mc-field").forEach(el => el.classList.toggle("hidden", !isMc));
 
-    // Model-Solution ist immer Markdown Editor — kein CodeMirror mehr
+    // Model solution is always a Markdown editor — no CodeMirror anymore
     const solHint = document.getElementById('model-solution-hint');
     if (solHint) {
       solHint.textContent = '💡 ' + _('Markdown and LaTeX ($...$) are supported. Describe the solution, add code examples and grading criteria.');
       solHint.classList.remove('hidden');
     }
 
-    // Leerer Entwurf (keine Aufgabe, keine Änderungen): Typ-Wechsel ist
-    // eine reine UI-Aktion — nichts speichern (sonst würde eine leere
-    // Aufgabe angelegt). Die Anlage erfolgt bei der ersten echten Änderung
-    // bzw. beim LLM-Generate.
+    // Empty draft (no task, no changes): type change is
+    // a pure UI action — save nothing (otherwise an empty
+    // task would be created). Creation happens on the first real change
+    // or on LLM generate.
     const isPristine = av.id == null && !av.dirty;
     if (isWorkspace) {
-      // In-page-Wechsel (Template enthält die Workspace-Sektionen): erst
-      // speichern (die Stub-Skripte entstehen dabei serverseitig), dann den
-      // Dateibaum neu laden — sonst bliebe der leere Baum stehen.
+      // In-page switch (template contains the workspace sections): save
+      // first (the stub scripts are created server-side), then reload the
+      // file tree — otherwise the empty tree would remain.
       if (!isPristine) {
         flushBeforeTypeSwitch().then((ok) => {
           if (!ok) {
@@ -662,12 +662,12 @@
     const isWorkspace = taskType === "workspace";
     const isText = taskType === "text";
     const title = document.querySelector('input[name="title"]').value;
-    // CodeMirror-Editoren: Inhalte über die Editor-API lesen (das
-    // versteckte Textarea enthält bei aktivem Editor nicht den Inhalt)
+    // CodeMirror editors: read contents via the editor API (the
+    // hidden textarea does not contain the content while the editor is active)
     const description = descEditor.getValue();
     const modelSolution = solEditor ? solEditor.getValue() : "";
     const maxPoints = document.querySelector('input[name="max_points"]').value || 10;
-    // Text-Vorlage: nur im Text-Template vorhanden (Hook aus type_scripts)
+    // Text template: only present in the text template (hook from type_scripts)
     const textTemplate = (typeof window._textTemplateFields === "function")
       ? (window._textTemplateFields().text_template || "")
       : (document.getElementById("text-template-editor")?.value || "");
@@ -681,7 +681,7 @@
       files: isWorkspace && document.getElementById("field-ws-files").checked,
       questions: taskType === "mc" && document.getElementById("field-mc-questions").checked,
       applet_params: taskType === "applet" && !!document.getElementById("field-applet-params")?.checked,
-      // Applet selbst (nur PROF; im selben LLM-Call wie die Aufgabe)
+      // Applet itself (PROF only; in the same LLM call as the task)
       applet_title: taskType === "applet" && !!document.getElementById("field-applet-title")?.checked,
       applet_description: taskType === "applet" && !!document.getElementById("field-applet-desc")?.checked,
       applet_code: taskType === "applet" && !!document.getElementById("field-applet-code")?.checked,
@@ -693,12 +693,12 @@
       return;
     }
 
-    // Thema: Seed für Neu-Generierung und Änderungs-Vorschläge
+    // Topic: seed for regeneration and change suggestions
     const topic = document.getElementById("ai-topic").value.trim();
 
-    // Workspace from scratch (Aufgabe noch nicht gespeichert, Titel leer):
-    // LLM soll den Titel selbst erstellen → Checkbox auto-aktivieren, damit
-    // die Aufgabe mit der Generierung automatisch gespeichert wird.
+    // Workspace from scratch (task not yet saved, title empty):
+    // LLM should create the title itself → auto-enable checkbox so that
+    // the task is saved automatically with the generation.
     const hasTaskId = !!document.querySelector('input[name="task_id"]');
     if (isWorkspace && !hasTaskId && !title.trim()
         && (generateFields.env || generateFields.files)) {
@@ -714,12 +714,12 @@
       return;
     }
 
-    // Vorher alles speichern (Aufgabe + Applet): Der Server speichert das
-    // LLM-Ergebnis selbst (auch bei geschlossener Seite) auf diesem Stand.
-    // Neue Aufgabe: wird dabei angelegt (createEntity). Workspace: die
-    // Stub-Dateien sind danach DB-Rows → stehen dem LLM als Kontext zur
-    // Verfügung; zudem können Server-Anlage und Client-Auto-Save nicht
-    // parallel zwei Aufgaben anlegen.
+    // Save everything first (task + applet): the server saves the
+    // LLM result itself (even with the page closed) on this state.
+    // New task: is created in the process (createEntity). Workspace: the
+    // stub files are DB rows afterwards → available to the LLM as context;
+    // moreover server creation and client auto-save cannot
+    // create two tasks in parallel.
     if (!(await flushBeforeTypeSwitch()) || av.id == null
         || (typeof window._appletFlush === "function" && !(await window._appletFlush()))) {
       showToast(_("Saving failed – please try again."), "error");
@@ -760,7 +760,7 @@
           description,
           model_solution: modelSolution,
           text_template: textTemplate,
-          // Applet-Aufgabe: gewähltes Applet (+ ungespeicherter Editor-Stand) als Kontext
+          // Applet task: selected applet (+ unsaved editor state) as context
           ...(taskType === "applet" && window._appletFields
             ? { applet_src: window._appletFields().applet_src || "",
                 applet: window._appletLLMContext ? window._appletLLMContext() : null } : {}),
@@ -778,7 +778,7 @@
       return d;
       })();
 
-      // NUR aktiv gewählte Felder befüllen
+      // Fill ONLY actively selected fields
       let populated = [];
 
       if (generateFields.title && data.title) {
@@ -809,33 +809,33 @@
         populated.push(_("Text template"));
       }
 
-      // Applet-Parameter (Teil der Aufgabe) übernimmt das Applet-Template
+      // Applet parameters (part of the task) are applied by the applet template
       if (generateFields.applet_params && typeof data.applet_params === "string"
           && typeof window._appletSetParams === "function") {
         window._appletSetParams(data.applet_params);
         populated.push(_("Applet parameters"));
       }
-      // Applet (Titel/Beschreibung/Code) → Applet-Editor (eigene Versionen)
+      // Applet (title/description/code) → applet editor (own versions)
       if (taskType === "applet" && typeof window._appletAiApply === "function") {
         populated.push(...await window._appletAiApply(data));
       }
 
-      // Workspace-Felder (Umgebung/Dateien) übernimmt das
-      // Workspace-Template via Hook (task_detail_workspace.html).
+      // Workspace fields (environment/files) are applied by the
+      // workspace template via hook (task_detail_workspace.html).
       if (isWorkspace && typeof window._workspaceAiApply === "function") {
         populated.push(...window._workspaceAiApply(data));
       }
 
-      // MC-Fragen (mc_data als Dict aus der LLM-Antwort) übernimmt das
-      // MC-Template via Hook (task_detail_mc.html).
+      // MC questions (mc_data as dict from the LLM response) are applied by the
+      // MC template via hook (task_detail_mc.html).
       if (taskType === "mc" && data.mc_data && typeof window._mcAiApply === "function") {
         populated.push(...window._mcAiApply(data.mc_data));
       }
 
-      // Server hat das Ergebnis schon als Version „LLM“ gespeichert → diese
-      // übernehmen; danach normaler Auto-Save (wie bei manueller Änderung,
-      // extern gesetzte Editor-Werte triggern den Change-Listener nicht
-      // zuverlässig).
+      // Server has already saved the result as version "LLM" → adopt
+      // it; then normal auto-save (as with a manual change,
+      // editor values set externally do not reliably trigger the
+      // change listener).
       if (data.task_version_id) av.adopt(null, data.task_version_id);
       av.onChange();
       clearInterval(aiTimerInterval);
@@ -854,9 +854,9 @@
         showToast("⚠️ " + _("Matching image spec missing — LLM suggestion “{name}” opens in the modal (check + save to use it).", { name: data.proposed_image_spec.name }), "warning");
       }
 
-      // Aufgabe wurde durch die Generierung neu angelegt (from scratch) →
-      // Seite neu laden: Task-ID, Datei-Manager, Spec-Editor & Save-Modus
-      // (Update statt Create) sind danach konsistent.
+      // Task was newly created by the generation (from scratch) →
+      // reload page: task ID, file manager, spec editor & save mode
+      // (update instead of create) are consistent afterwards.
       if (data.task_created && data.task_id) {
         if (typeof window._appletFlush === "function") await window._appletFlush();
         await av.finish();
@@ -877,9 +877,9 @@
 
 
 
-  // ─── Auto-Save: Payload aus dem Formular bauen ──────────────
-  // Wird von AV.create als getPayload genutzt (synchron, ohne Toasts —
-  // Pflichtfeld-Checks laufen über shouldSave + die Server-Validierung).
+  // ─── Auto-save: build payload from the form ──────────────
+  // Used by AV.create as getPayload (synchronous, no toasts —
+  // required-field checks run via shouldSave + the server validation).
   function buildTaskBody() {
     const form = document.getElementById("task-form");
     const formData = new FormData(form);
@@ -910,18 +910,18 @@
 
     const deadlineRaw = formData.get("deadline");
     if (deadlineRaw !== null && deadlineRaw !== "") {
-      body.deadline = deadlineRaw;  // lokaler Wall-Clock-Wert (Browser-Zeit)
-      // Zonen-Info für den Server: IANA-Zone des Browsers (statt nur
-      // Offset: korrekt auch bei DST-Wechsel zwischen Anlege- und
-      // Deadline-Datum).
+      body.deadline = deadlineRaw;  // local wall-clock value (browser time)
+      // Zone info for the server: IANA zone of the browser (instead of just
+      // offset: also correct with DST changes between creation and
+      // deadline date).
       try { body.deadline_tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
     } else {
       body.deadline = null;
     }
 
-    // Text-Vorlage: nur bei Text-Aufgaben (Hook aus dem Text-Template);
+    // Text template: only for text tasks (hook from the text template);
     const taskTypeVal = formData.get("task_type");
-    // bei anderen Typen bewusst null → serverseitig wird sie geleert.
+    // deliberately null for other types → cleared server-side.
     if (taskTypeVal === "text") {
       body.text_template = (typeof window._textTemplateFields === "function")
         ? window._textTemplateFields().text_template
@@ -930,13 +930,13 @@
       body.text_template = null;
     }
 
-    // Workspace: Umgebungsfelder (Simple-Fields) — der Hook liefert nur
-    // die gesetzten Werte; leere Felder bleiben beim gespeicherten Wert.
+    // Workspace: environment fields (simple fields) — the hook only delivers
+    // the set values; empty fields keep the saved value.
     if (taskTypeVal === "workspace") {
       Object.assign(body, (typeof window._workspaceEnvFields === "function")
         ? window._workspaceEnvFields()
         : {});
-      // Compute-Engine-Pool + Image-Spec
+      // Compute engine pool + image spec
       body.workspace_engines = (typeof window._workspaceEngineNames === "function")
         ? window._workspaceEngineNames()
         : [];
@@ -945,9 +945,9 @@
         : null;
     }
 
-    // Multiple Choice: mc_data (JSON-String) liefert der Hook im
-    // MC-Template (validiert clientseitig, summiert die Punkte je Frage).
-    // Bei anderen Typen bewusst null → serverseitig wird mc_data geleert.
+    // Multiple choice: mc_data (JSON string) is delivered by the hook in the
+    // MC template (validates client-side, sums the points per question).
+    // Deliberately null for other types → mc_data is cleared server-side.
     if (taskTypeVal === "mc") {
       Object.assign(body, (typeof window._mcEnvFields === "function")
         ? window._mcEnvFields()
@@ -956,7 +956,7 @@
       body.mc_data = null;
     }
 
-    // Applet: Medium-URL + #Parameter (Hook im Applet-Template)
+    // Applet: medium URL + #parameters (hook in the applet template)
     if (taskTypeVal === "applet" && typeof window._appletFields === "function") {
       Object.assign(body, window._appletFields());
     }
@@ -969,7 +969,7 @@
     const hintsCheckbox = document.querySelector('[name="hints_enabled"]');
     body.hints_enabled = hintsCheckbox ? hintsCheckbox.checked : true;
 
-    // Auto-Grading - from checkbox (Default AN; MC wird deterministisch bewertet)
+    // Auto-grading - from checkbox (default ON; MC is graded deterministically)
     const autoGradingCheckbox = document.querySelector('[name="auto_grading_enabled"]');
     body.auto_grading_enabled = autoGradingCheckbox ? autoGradingCheckbox.checked : true;
 
@@ -979,10 +979,10 @@
     return body;
   }
 
-  // ─── Auto-Save: gespeicherten Stand in die Editoren laden ───
-  // (Versions-Restore. task_type-Wechsel dispatcht "change" → Sektionen
-  //  werden umgeschaltet; bei fehlender Sektion navigiert der Handler
-  //  auf das passende Template.)
+  // ─── Auto-save: load saved state into the editors ───
+  // (version restore. task_type change dispatches "change" → sections
+  //  are switched; if a section is missing the handler navigates
+  //  to the matching template.)
   function applyPayload(p) {
     const form = document.getElementById("task-form");
     const titleInput = form.querySelector('input[name="title"]');
@@ -1007,7 +1007,7 @@
     if (solRelease) solRelease.value = p.solution_release || "never";
     setVisibilityToggle(!!p.is_visible);
 
-    // Markdown-Editoren (Aufgabenstellung + Musterlösung)
+    // Markdown editors (task description + model solution)
     descEditor.setValue(p.description || "");
     descEditor.refreshPreview();
     if (solEditor) {
@@ -1015,33 +1015,33 @@
       solEditor.refreshPreview();
     }
 
-    // Text-Vorlage (Hook im Text-Template)
+    // Text template (hook in the text template)
     if ((p.task_type || "text") === "text" && typeof window._textTemplateApply === "function") {
       window._textTemplateApply(p);
     }
 
-    // Workspace-Umfeld (Hook im Workspace-Template)
+    // Workspace environment (hook in the workspace template)
     if ((p.task_type || "text") === "workspace" && typeof window._workspaceApplyEnv === "function") {
       window._workspaceApplyEnv(p);
     }
 
-    // MC-Fragen (Hook im MC-Template)
+    // MC questions (hook in the MC template)
     if ((p.task_type || "text") === "mc" && typeof window._mcApplyEnv === "function") {
       window._mcApplyEnv(p);
     }
 
-    // Upload: Dateistatus (Template/Musterlösung) aus dem Restore laden
+    // Upload: file status (template/model solution) from the restore
     if ((p.task_type || "text") === "upload" && typeof window._uploadApplyEnv === "function") {
       window._uploadApplyEnv(p);
     }
 
-    // Applet: Medium + Parameter (Hook im Applet-Template)
+    // Applet: medium + parameters (hook in the applet template)
     if ((p.task_type || "text") === "applet" && typeof window._appletApplyEnv === "function") {
       window._appletApplyEnv(p);
     }
   }
 
-  // ─── Visibility-Toggle (Header) ─────────────────────────────
+  // ─── Visibility toggle (header) ─────────────────────────────
   const EYE_ON = {{ eye_icon(false, 'h-5 w-5') | tojson }};
   const EYE_OFF = {{ eye_icon(true, 'h-5 w-5') | tojson }};
   function setVisibilityToggle(visible) {
@@ -1052,18 +1052,18 @@
     btn.title = visible ? _('Hide task') : _('Release task');
   }
 
-  // ─── Fertig: Auto-Save abschließen + navigieren ─────────────
+  // ─── Done: finish auto-save + navigate ─────────────
   window.finishTask = async function () {
-    // Applet-Aufgabe: eingebettetes Applet (eigene AV) zuerst sichern
+    // Applet task: save the embedded applet (own AV) first
     if (typeof window._appletFlush === "function" && !(await window._appletFlush())) {
       showToast(_("The last auto-save of the applet has not finished yet – please wait a moment."), "warning");
       return;
     }
     const res = await av.finish();
     if (!res.id) {
-      // Entwurf nie gespeichert: Ohne ausstehende Änderungen ist nichts
-      // zu verlieren → einfach zurück. Warnen nur, wenn tatsächlich
-      // ungespeicherte Änderungen drohen (z. B. fehlgeschlagener Save).
+      // Draft never saved: without pending changes there is nothing
+      // to lose → simply go back. Warn only if unsaved changes
+      // actually threaten (e.g. failed save).
       if (!av.dirty || confirm(_("The task has unsaved changes. Discard them and return to the task collection?"))) {
         window.location.href = `/courses/${courseId}/tasks`;
       }
@@ -1073,16 +1073,16 @@
       showToast(_("The last auto-save has not finished yet – please wait a moment."), "warning");
       return;
     }
-    // Bestehende Aufgabe oder bereits in-place angelegt (onSaved: Detail-URL
-    // steht schon, Workspace-Baum aktiv) → zur Übersicht; andernfalls
-    // (noch auf /tasks/new, z. B. Anlage erst jetzt per Finish) → Detail-Seite.
+    // Existing task or already created in place (onSaved: detail URL
+    // already set, workspace tree active) → to the overview; otherwise
+    // (still on /tasks/new, e.g. creation only now via Finish) → detail page.
     const detailUrl = `/courses/${courseId}/tasks/${res.id}`;
     window.location.href = (isUpdate || window.location.pathname === detailUrl)
       ? `/courses/${courseId}/tasks`
       : detailUrl;
   };
 
-  // ─── Student View: erst Auto-Save abschließen, dann anzeigen ─
+  // ─── Student view: finish auto-save first, then show ─
   const studentViewLink = document.getElementById("student-view-link");
   if (studentViewLink) {
     studentViewLink.addEventListener("click", async (e) => {
@@ -1096,17 +1096,17 @@
     });
   }
 
-  // ─── Visibility Button Toggle (Header) ────────────────────
+  // ─── Visibility button toggle (header) ────────────────────
   document.getElementById("visibility-btn").addEventListener("click", function() {
     const isCurrentlyVisible = this.dataset.visible === '1';
     setVisibilityToggle(!isCurrentlyVisible);
     av.onChange();
   });
 
-  // ─── Live-Update (MCP, LLM im Hintergrund, anderer Tab): externe Änderung
-  // still in die Felder übernehmen — wie ein Versions-Restore, ohne Reload.
-  // Danach speichert der Editor normal weiter (neue Version).
-  let serverSnap = null;  // zuletzt gesehener Server-Stand (JSON)
+  // ─── Live update (MCP, LLM in the background, other tab): apply external change
+  // silently to the fields — like a version restore, without reload.
+  // Afterwards the editor keeps saving normally (new version).
+  let serverSnap = null;  // last seen server state (JSON)
   const fetchCurrent = async () => {
     const res = await fetch(`/api/versions/task/${av.id}/current`, { credentials: "same-origin" });
     return res.ok ? (await res.json()).snapshot : null;
@@ -1115,12 +1115,12 @@
   aicampusWatchContent(courseId, async (data) => {
     if (av.id == null) return;
     if (!data.resync && (data.entity_type !== "task" || Number(data.entity_id) !== Number(av.id))) return;
-    if (data.embedded) {  // eingebettetes Medium geändert (Cache-Bust: content-live) → Vorschauen neu
+    if (data.embedded) {  // embedded medium changed (cache-bust: content-live) → reload previews
       descEditor.refreshPreview();
       if (solEditor) solEditor.refreshPreview();
       return;
     }
-    // Eigener Auto-Save: neueste Version = eigene Session-Version → nichts Neues
+    // Own auto-save: newest version = own session version → nothing new
     if (av.versionId != null) {
       try {
         const res = await fetch(`/api/versions/task/${av.id}`, { credentials: "same-origin" });
@@ -1128,10 +1128,10 @@
           const versions = (await res.json()).versions || [];
           if (versions.length && Number(versions[0].id) === Number(av.versionId)) return;
         }
-      } catch { /* Fetch-Fehler → als externe Änderung behandeln */ }
+      } catch { /* Fetch error → treat as external change */ }
     }
     let snap = null;
-    try { snap = await fetchCurrent(); } catch { /* offline → nächstes Event */ }
+    try { snap = await fetchCurrent(); } catch { /* offline → next event */ }
     if (!snap) return;
     const json = JSON.stringify(snap);
     if (av.versionId == null && json === serverSnap) return;
@@ -1139,7 +1139,7 @@
       showToast(_("The task was edited elsewhere — your unsaved changes were kept."), "info");
       return;
     }
-    // Anderer Typ (andere Template-Variante) oder neues, noch unbekanntes Applet → Reload
+    // Different type (other template variant) or new, still unknown applet → reload
     const appletUrl = (snap.applet_src || "").split("#")[0];
     const appletSel = document.getElementById("applet-select");
     if (snap.task_type !== PAGE_TYPE ||

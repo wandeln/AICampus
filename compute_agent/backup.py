@@ -1,16 +1,16 @@
 """
-Sleep-Backup: beim Idle-Kill wird das Workspace-Volume tarren, auf den
-AICampus-Server hochgeladen und danach gelöscht (Engine-Disk wird frei).
+Sleep backup: on idle kill the workspace volume is tarred, uploaded to the
+AICampus server and then deleted (engine disk is freed).
 
-Der Arbeitsstand lebt dann auf dem Server (data/workspace_backups/);
-wenn der Student zurückkehrt, spielt AICampus das Backup in das frisch
-reanimierte Volume zurück (ensure_workspace → POST /workspaces/{key}/restore).
+The working state then lives on the server (data/workspace_backups/);
+when the student returns, AICampus restores the backup into the freshly
+revived volume (ensure_workspace → POST /workspaces/{key}/restore).
 
-Inaktiv (altes Verhalten: Volume bleibt auf der Engine), wenn:
-- AICAMPUS_URL nicht gesetzt ist,
-- das Volume nicht hostseitig erreichbar ist (keine /var/lib/docker-Sicht),
-- das Volume über der Cap (Task-Disk-Quota bzw. MAX_WORKSPACE_SIZE) liegt —
-  dann wäre es auch der Submit-Snapshot zu groß; der Student muss aufräumen.
+Inactive (old behavior: volume stays on the engine) if:
+- AICAMPUS_URL is not set,
+- the volume is not reachable from the host side (no /var/lib/docker view),
+- the volume is over the cap (task disk quota or MAX_WORKSPACE_SIZE) —
+  then the submit snapshot would be too large as well; the student must clean up.
 """
 
 import logging
@@ -22,27 +22,27 @@ from . import auth, config, docker_ops
 
 logger = logging.getLogger("compute_agent")
 
-_RETRY_AFTER: dict[str, float] = {}  # key → Zeitstempel letzten Fehlschlags
-_RETRY_WAIT = 300.0  # 5 min Backoff, wenn der Server nicht antritt
+_RETRY_AFTER: dict[str, float] = {}  # key → timestamp of the last failure
+_RETRY_WAIT = 300.0  # 5 min backoff if the server does not respond
 
 
 def maybe_sleep_backup(key: str) -> bool:
-    """Sleep-Backup nach dem Idle-Kill (Volume liegt noch).
+    """Sleep backup after the idle kill (volume still exists).
 
-    Liefert True = erledigt (Registry touchen, kein Retry mehr),
-    False = Retry im nächsten Reaper-Sweep (Upload-Fehler, mit Backoff).
+    Returns True = done (touch registry, no more retry),
+    False = retry in the next reaper sweep (upload error, with backoff).
 
-    Läuft inline im Sweep: das Tar ist durch die Disk-Cap begrenzt
-    (Quota bzw. 1 GB) und passiert nur im Schlaf — der 10-s-Zyklus
-    blockiert nur im (seltenen) 1-GB-Fall nennenswert.
+    Runs inline in the sweep: the tar is bounded by the disk cap
+    (quota or 1 GB) and only happens during sleep — the 10 s cycle
+    only blocks noticeably in the (rare) 1 GB case.
     """
-    from .reaper import REGISTRY  # lazy: reaper importiert dieses Modul
+    from .reaper import REGISTRY  # lazy: reaper imports this module
     if not config.AICAMPUS_URL:
-        return True  # Feature aus — Volume bleibt (altes Verhalten)
+        return True  # Feature off — volume stays (old behavior)
     _course, _task, student = docker_ops.key_parts(key)
     if student >= 1_000_000:
-        # Review-Workspace: Zustand kommt aus dem Submission-Snapshot —
-        # Backup wäre reine Verschwendung, Volume einfach weg.
+        # Review workspace: state comes from the submission snapshot —
+        # a backup would be pure waste, simply drop the volume.
         docker_ops.remove_volume_only(key)
         return True
     last = _RETRY_AFTER.get(key)
@@ -56,37 +56,37 @@ def maybe_sleep_backup(key: str) -> bool:
             key, spec.get("readonly_paths") or [])
         if usage > cap:
             logger.info(
-                "sleep-backup %s: Volume über Cap (%d MB) — Volume bleibt "
-                "(Student muss aufräumen, wie beim Submit)",
+                "sleep-backup %s: Volume over cap (%d MB) — volume stays "
+                "(student must clean up, as on submit)",
                 key, cap // (1024 * 1024))
             return True
         data = docker_ops.volume_backup_tar(key, cap)
         if data is None:
             logger.info(
-                "sleep-backup %s: Volume nicht hostseitig erreichbar — "
-                "Volume bleibt", key)
-            return True  # in dieser Deployment nicht machbar — kein Retry
+                "sleep-backup %s: volume not reachable from the host side — "
+                "volume stays", key)
+            return True  # not feasible in this deployment — no retry
         if _upload(key, data):
             docker_ops.remove_volume_only(key)
             _RETRY_AFTER.pop(key, None)
             REGISTRY.set_sleep(key, {"at": time.time(), "size": len(data)})
             logger.info(
-                "sleep-backup %s: %d bytes auf dem Server, Volume gelöscht",
+                "sleep-backup %s: %d bytes on the server, volume deleted",
                 key, len(data))
             return True
         _RETRY_AFTER[key] = time.time()
         return False
     except Exception as e:
-        logger.warning("sleep-backup %s fehlgeschlagen: %s", key, e)
+        logger.warning("sleep-backup %s failed: %s", key, e)
         _RETRY_AFTER[key] = time.time()
         return False
 
 
 def _upload(key: str, data: bytes) -> bool:
-    """tar.gz an AICampus senden (2 Versuche).
+    """Send tar.gz to AICampus (2 attempts).
 
-    urllib (Stdlib) statt httpx — der Agent hält die Dependencies
-    bewusst klein (s. requirements.txt)."""
+    urllib (stdlib) instead of httpx — the agent deliberately keeps its
+    dependencies small (see requirements.txt)."""
     _course, task, student = docker_ops.key_parts(key)
     url = config.AICAMPUS_URL.rstrip("/") + "/api/agent/workspace-backup"
     token = auth.make_token(config.AGENT_KEY, f"ws-backup:{key}",

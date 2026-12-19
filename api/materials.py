@@ -1,15 +1,15 @@
 """
-Kurs-Material: Vorlesungsskript & Slides (Markdown).
+Course material: lecture script & slides (Markdown).
 
-Regeln:
-- Skript: existiert als Kapitel (course_script_sections); ein legacy
-  script-Material bleibt pro Kurs einzig.
-- Slides: mehrere Slide-Decks pro Kurs erlaubt (Reihenfolge: display_order).
-- Studenten sehen nur sichtbare Materialien (is_visible=True).
-- Anlegen/Bearbeiten: PROF/TUTOR; Löschen: PROF. Admin darf alles.
-- Slides = Markdown-Deck, Folien durch eine Zeile `---` getrennt
-  (Format & Validierung: services.slides_service).
-- Nach jeder Content-Änderung: sync_media_usages() (Medien-Einbindung).
+Rules:
+- Script: exists as chapters (course_script_sections); a legacy
+  script material remains unique per course.
+- Slides: multiple slide decks per course allowed (order: display_order).
+- Students only see visible materials (is_visible=True).
+- Create/edit: PROF/TUTOR; delete: PROF. Admin may do everything.
+- Slides = Markdown deck, slides separated by a line `---`
+  (format & validation: services.slides_service).
+- After every content change: sync_media_usages() (media embedding).
 """
 
 from datetime import datetime, timezone
@@ -47,7 +47,7 @@ MSG_TRASHED = {MaterialType.SCRIPT: N_("Lecture notes '{title}' moved to trash."
 
 def _get_membership(session: Session, user: User, course_id: int) -> Optional[UserCourse]:
     if user.role == GlobalUserRole.ADMIN:
-        return None  # Admin braucht keine Membership
+        return None  # Admin needs no membership
     return session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -56,7 +56,7 @@ def _get_membership(session: Session, user: User, course_id: int) -> Optional[Us
 
 
 def _check_member(user: User, session: Session, course_id: int) -> None:
-    """Jedes Kurs-Mitglied (oder Admin) darf lesen."""
+    """Every course member (or admin) may read."""
     if user.role == GlobalUserRole.ADMIN:
         return
     if not _get_membership(session, user, course_id):
@@ -88,13 +88,13 @@ def _material_to_dict(m: CourseMaterial, include_content: bool = False) -> dict:
     }
     if m.material_type == MaterialType.SLIDES:
         d["slide_count"] = slide_count(m.content)
-        d["summary"] = m.summary  # Interne LLM-Zusammenfassung (nicht für Studenten)
+        d["summary"] = m.summary  # Internal LLM summary (not for students)
     if include_content:
         d["content"] = m.content
     return d
 
 
-# ─── Lesen (alle Mitglieder) ─────────────────────────────────────
+# ─── Reading (all members) ─────────────────────────────────────
 
 @router.get("/courses/{course_id}/materials")
 async def list_materials(
@@ -102,7 +102,7 @@ async def list_materials(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Materialien des Kurses (Studenten + Vorschau nur sichtbare)."""
+    """Materials of the course (students + preview only visible ones)."""
     enrollment_service.read_access(session, user, course_id)
     is_tutor = _is_tutor(user, session, course_id)
 
@@ -126,33 +126,33 @@ async def get_material(
     session: Session = Depends(get_session),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    """Einzelnes Material inkl. Markdown-Content (Gäste mit Einladungslink: nur ihr Deck)."""
+    """Single material incl. Markdown content (guests with invite link: only their deck)."""
     guest = slide_invite_service.guest_for(request, session, user, course_id, material_id)
     material = _get_material(session, course_id, material_id)
     if guest:
-        is_tutor = False   # Sprechernotizen bleiben draußen
+        is_tutor = False   # Speaker notes stay out
     else:
-        enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
+        enrollment_service.read_access(session, user, course_id)  # Member or preview
         is_tutor = _is_tutor(user, session, course_id)
         if not material.is_visible and not is_tutor:
             raise HTTPException(404, tr("Material not found."))
 
     d = _material_to_dict(material, include_content=True)
     if material.material_type == MaterialType.SLIDES and not is_tutor:
-        # Sprechernotizen nicht an Nicht-Tutoren ausliefern → landen auch
-        # nicht im DOM der Präsentation/Vorschau.
+        # Do not deliver speaker notes to non-tutors → they also do not
+        # end up in the DOM of the presentation/preview.
         d["content"] = strip_slide_notes(material.content)
     if material.material_type == MaterialType.SLIDES:
-        # Folien-IDs für Live-Notizen (Reihenfolge = Blatt-Folien); gleicht den
-        # Folien-Index bei geändertem Inhalt zuerst ab. Atomar zum Content.
+        # Slide IDs for live notes (order = sheet slides); first reconciles the
+        # slide index when the content has changed. Atomic with the content.
         d["slide_uids"] = slide_index_service.get_slide_uids(session, material)
-        if is_tutor:  # Zugriffsstufe (Auge-Icon) für Live-Updates
+        if is_tutor:  # Access level (eye icon) for live updates
             d["access"] = ("hidden" if not material.is_visible else
                            "notes" if slide_index_service.is_shared(session, material.id) else "visible")
     return d
 
 
-# ─── Schreiben (PROF/TUTOR) ──────────────────────────────────────
+# ─── Writing (PROF/TUTOR) ──────────────────────────────────────
 
 @router.post("/courses/{course_id}/materials")
 async def create_material(
@@ -161,7 +161,7 @@ async def create_material(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Skript oder Slide-Deck anlegen (mehrere Decks pro Kurs erlaubt)."""
+    """Create script or slide deck (multiple decks per course allowed)."""
     user, _ = user_and_course
     body = await request.json()
 
@@ -191,7 +191,7 @@ async def create_material(
             raise HTTPException(409, tr("Lecture notes already exist for this course."))
         display_order = 0
     else:
-        # Slide-Decks: an die nächste freie Position anhängen
+        # Slide decks: append at the next free position
         last = session.exec(
             select(func.max(CourseMaterial.display_order))
             .where(CourseMaterial.course_id == course_id)
@@ -226,7 +226,7 @@ async def update_material(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Skript/Slides aktualisieren (Titel, Content, Sichtbarkeit, Summary)."""
+    """Update script/slides (title, content, visibility, summary)."""
     material = _get_material(session, course_id, material_id)
     body = await request.json()
 
@@ -266,11 +266,11 @@ async def delete_material(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
 ):
-    """Skript/Slides in den Papierkorb legen (nur PROF).
+    """Move script/slides to the trash (PROF only).
 
-    Reversibel: nur `deleted_at` wird gesetzt; Versionen und Dateien bleiben
-    erhalten. Wiederherstellung: Kurs-Settings → Papierkorb. Endgültige
-    Löschung nur via CLI-Purge.
+    Reversible: only `deleted_at` is set; versions and files are
+    retained. Restore: course settings → trash. Permanent
+    deletion only via CLI purge.
     """
     material = _get_material(session, course_id, material_id)
     msg = MSG_TRASHED[material.material_type]
@@ -289,7 +289,7 @@ async def reorder_materials(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Reihenfolge der Slide-Decks eines Kurses ändern (nur PROF/TUTOR)."""
+    """Change the order of a course's slide decks (PROF/TUTOR only)."""
     body = await request.json()
     material_ids = body.get("material_ids")
     if not isinstance(material_ids, list) or not material_ids:

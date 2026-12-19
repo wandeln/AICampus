@@ -1,10 +1,10 @@
 """
 AICampus: FastAPI Application Entry Point
 
-Start mit:
+Start with:
     uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
-oder:
+or:
     python -m uvicorn main:app --reload
 """
 
@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, Optional, Sequence
 import mimetypes
-mimetypes.add_type("font/woff2", ".woff2")  # python-slim kennt .woff2 nicht (Flaggen-Font, main.css)
+mimetypes.add_type("font/woff2", ".woff2")  # python-slim does not know .woff2 (flag font, main.css)
 import logging
 import os
 import re
@@ -132,11 +132,11 @@ def _get_best_score(subs: Sequence[Submission]) -> float:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """App-Start: DB-Tabellen erstellen + Schema-Migration + Admin-User bei leerer DB."""
-    # MCP-Subapp: Starlette-Mount führt den Lifespan des Sub-Apps (Session-Manager-
-    # Task-Group) nicht selbst aus — hier manuell starten/stoppen. mcp_app_raw:
-    # mcp_app ist der CORS-Wrapper (s. api/mcp_server.py), das nackte SDK-App
-    # muss hier laufen.
+    """App start: create DB tables + schema migration + admin user if the DB is empty."""
+    # MCP sub-app: the Starlette mount does not run the sub-app's lifespan
+    # (session manager task group) itself — start/stop it manually here. mcp_app_raw:
+    # mcp_app is the CORS wrapper (see api/mcp_server.py), the bare SDK app
+    # has to run here.
     async with mcp_server_api.mcp_app_raw.router.lifespan_context(
         mcp_server_api.mcp_app_raw
     ):
@@ -146,13 +146,13 @@ async def lifespan(app: FastAPI):
         migrate_forum_channels()
         import_service.mark_interrupted_on_startup()  # aktive Import-Jobs → 'interrupted'
         analytics.prune_old()  # Page-View-Bereinigung (24 Monate)
-        # Tägliche Aufbewahrungsfristen (Page-Views, Papierkorb nach 90 Tagen)
+        # Daily retention periods (page views, trash after 90 days)
         from services.retention import retention_loop
         threading.Thread(target=retention_loop, daemon=True).start()
-        # Sleep-Backup-Retention (30 Tage nach letzter Aktivität)
+        # Sleep backup retention (30 days after last activity)
         threading.Thread(target=prune_backup_loop, daemon=True).start()
 
-        # Admin-User anlegen, wenn DB leer
+        # Create admin user if the DB is empty
         with Session(engine) as session:
             admin_exists = session.exec(
                 select(User).where(User.username == "admin")
@@ -168,7 +168,7 @@ async def lifespan(app: FastAPI):
 
 
 def _create_admin(session: Session):
-    """Erstellt einen Admin-User (admin / admin) für frische Installationen."""
+    """Creates an admin user (admin / admin) for fresh installations."""
     admin = User(
         username="admin",
         email="admin@tutor-system.local",
@@ -182,10 +182,10 @@ def _create_admin(session: Session):
 
 
 def migrate_script_sections():
-    """Migration: altes einzelnes Skript-Material → Skript-Kapitel.
+    """Migration: old single script material → script chapters.
 
-    Das Skript besteht seitdem aus mehreren Markdown-Kapiteln (ScriptSection).
-    Idempotent: ohne verbleibende script-Materialien ein no-op.
+    The script has since consisted of several Markdown chapters (ScriptSection).
+    Idempotent: a no-op without remaining script materials.
     """
     with Session(engine) as session:
         script_materials = session.exec(
@@ -214,11 +214,11 @@ def migrate_script_sections():
 
 
 def migrate_forum_channels():
-    """Migration: Forum-Kanäle für Daten aus der Zeit vor der Kanal-Einführung.
+    """Migration: forum channels for data from before channels were introduced.
 
-    Noch kanallose Nachrichten werden einem Default-Kanal 'Allgemein' zugeordnet
-    (der bei Bedarf angelegt wird). Idempotent: ohne kanallose Nachrichten no-op;
-    bewusst gelöschte Kanäle werden NICHT neu angelegt.
+    Messages without a channel are assigned to a default channel 'Allgemein'
+    (created if needed). Idempotent: a no-op without channel-less messages;
+    deliberately deleted channels are NOT re-created.
     """
     with Session(engine) as session:
         orphans_by_course: dict[int, list[ForumMessage]] = {}
@@ -247,7 +247,7 @@ def migrate_forum_channels():
                 m.channel_id = ch.id
             session.commit()
             logger.info(
-                f"{len(orphans)} Forum-Nachrichten (Kurs {course_id}) dem Default-Kanal 'Allgemein' zugeordnet."
+                f"{len(orphans)} forum messages (course {course_id}) assigned to the default channel 'Allgemein'."
             )
 
 
@@ -260,7 +260,7 @@ app = FastAPI(
     description="AI-gestütztes Tutoring-System für Übungsaufgaben an Universitäten",
     version="0.1.0",
     lifespan=lifespan,
-    # API-Doku (komplettes Schema) nur im Debug-Betrieb öffentlich
+    # API docs (complete schema) public only in debug mode
     docs_url="/docs" if DEBUG else None,
     redoc_url="/redoc" if DEBUG else None,
     openapi_url="/openapi.json" if DEBUG else None,
@@ -271,11 +271,11 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
 def _css_string(value: object) -> Markup:
-    """String als CSS-String für `content:` (z. B. @page-Margin-Boxen).
-    Escape nur, was CSS verlangt — Non-ASCII bleibt raw UTF-8 (JSONs
-    \\uXXXX, wie von tojson, ist KEIN gültiges CSS-Escape; 6-stellige
-    Hex-Escapes verschlingen bei Chromium versehentlich nachfolgende
-    Leerzeichen)."""
+    """String as a CSS string for `content:` (e.g. @page margin boxes).
+    Escape only what CSS requires — non-ASCII stays raw UTF-8 (JSON's
+    \\uXXXX, as produced by tojson, is NOT a valid CSS escape; 6-digit
+    hex escapes in Chromium accidentally swallow following
+    whitespace)."""
     s = (
         str(value)
         .replace("\\", "\\\\")
@@ -293,9 +293,9 @@ i18n.install_jinja(templates.env)
 # At startup, hash every file in static/ and build a lookup map.
 # `asset("css/main.css")` → "/static/css/main.css?v=a1b2c3d4"
 # Changing the file content changes the hash → browser fetches fresh.
-# Dev-Modus (AICAMPUS_DEV=1, Live-Code via compose.dev.yml): ?v= kommt
-# aus der Datei-Mtime statt aus der Startup-Map → jeder Save erzeugt
-# eine neue URL, ohne dass die App neu starten muss.
+# Dev mode (AICAMPUS_DEV=1, live code via compose.dev.yml): ?v= comes
+# from the file mtime instead of the startup map → every save produces
+# a new URL without the app having to restart.
 
 _static_hashes: dict[str, str] = {}
 _dev_mode = os.environ.get("AICAMPUS_DEV") == "1"
@@ -327,15 +327,15 @@ def _asset(path: str) -> str:
 
 templates.env.globals["asset"] = _asset
 
-# Zeit-Helper für Templates: [data-ts] wird client-seitig in die lokale
-# Zeit umgerechnet (s. base.html); Deadlines werden normalisiert (…Z).
+# Time helper for templates: [data-ts] is converted client-side to local
+# time (see base.html); deadlines are normalized (…Z).
 templates.env.globals["utc_iso"] = timeutil.utc_iso
 templates.env.globals["deadline_iso"] = timeutil.deadline_iso
 templates.env.globals["deadline_expired"] = timeutil.deadline_expired
 
-# Web Push (M3): Status + öffentlicher VAPID-Key für das Frontend
-# („Push aktivieren“-Button im Glocken-Menü + SW-Registration).
-# Evaluierung beim Import ist okay: uvicorn startet neu bei jedem Reload.
+# Web Push (M3): status + public VAPID key for the frontend
+# ("Enable push" button in the bell menu + SW registration).
+# Evaluating at import is fine: uvicorn restarts on every reload.
 templates.env.globals["push_config"] = {
     "enabled": push_enabled(),
     "public_key": VAPID_PUBLIC_KEY if push_enabled() else "",
@@ -344,16 +344,16 @@ templates.env.globals["push_config"] = {
 
 @app.get("/sw.js", include_in_schema=False)
 async def service_worker():
-    """Service Worker (M3: Web Push). Muss auf / liegen: Nur dann
-    deckt das SW-Scope die ganze App ab und Push/Click greifen überall."""
+    """Service worker (M3: Web Push). Must be served at /: only then
+    does the SW scope cover the whole app and push/click work everywhere."""
     return FileResponse(BASE_DIR / "static/sw.js", media_type="application/javascript")
 
 
 def _public_base_url(request: Request) -> str:
-    """Öffentliche Basis-URL (canonical, og:url, Sitemap-Verweis).
+    """Public base URL (canonical, og:url, sitemap reference).
 
-    Hinter nginx kommt der Request mit X-Forwarded-Proto — das Scheme
-    daraus nehmen (request.url.scheme würde hier 'http' melden).
+    Behind nginx the request arrives with X-Forwarded-Proto — take the scheme
+    from it (request.url.scheme would report 'http' here).
     """
     proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
     scheme = proto if proto in ("http", "https") else request.url.scheme
@@ -395,11 +395,11 @@ async def _ui_language(request: Request, call_next):
 
 @app.middleware("http")
 async def _no_store_for_html(request: Request, call_next):
-    """HTML-Seiten nie cachen (auch nicht heuristisch).
+    """Never cache HTML pages (not even heuristically).
 
-    Die Seiten tragen ihr JS inline — eine vom Browser gecachte alte
-    Version waere dauerhaft defekt, bis manuell hart neu geladen wird
-    (Cache-Control: no-store macht das obsolet).
+    The pages carry their JS inline — an old version cached by the browser
+    would stay broken until a manual hard reload
+    (Cache-Control: no-store makes that obsolete).
     """
     response = await call_next(request)
     ctype = response.headers.get("content-type", "")
@@ -410,10 +410,10 @@ async def _no_store_for_html(request: Request, call_next):
 
 @app.middleware("http")
 async def _sliding_session(request: Request, call_next):
-    """Sliding Session: echte Aktivität (Seitenaufruf oder schreibender
-    Request) verlängert das Login (Token-Erneuerung max. 1×/h, s.
-    auth_service.refreshed_token). GET-Polling zählt bewusst NICHT —
-    ein vergessener Tab am Pool-PC läuft nach 8 h Inaktivität aus."""
+    """Sliding session: real activity (page view or writing
+    request) extends the login (token renewal max. 1×/h, see
+    auth_service.refreshed_token). GET polling deliberately does NOT count —
+    a forgotten tab on a pool PC expires after 8 h of inactivity."""
     response = await call_next(request)
     token = request.cookies.get("access_token")
     active = request.method not in ("GET", "HEAD", "OPTIONS") or "text/html" in request.headers.get("accept", "")
@@ -429,10 +429,10 @@ async def _sliding_session(request: Request, call_next):
 
 @app.middleware("http")
 async def _noindex_api_docs(request: Request, call_next):
-    """Swagger/ReDoc/OpenAPI vor dem Index schützen.
+    """Protect Swagger/ReDoc/OpenAPI from indexing.
 
-    Die API-Doku ist öffentlich erreichbar; X-Robots-Tag ergänzt die
-    Disallow-Regeln in robots.txt (beides zusammen ist robuster)."""
+    The API docs are publicly reachable; X-Robots-Tag complements the
+    Disallow rules in robots.txt (both together are more robust)."""
     response = await call_next(request)
     if request.url.path in ("/docs", "/redoc", "/openapi.json"):
         response.headers["X-Robots-Tag"] = "noindex"
@@ -441,13 +441,13 @@ async def _noindex_api_docs(request: Request, call_next):
 
 @app.middleware("http")
 async def _cors_for_static_fonts(request: Request, call_next):
-    """CORS für statische Fonts (woff2/woff/ttf/otf).
+    """CORS for static fonts (woff2/woff/ttf/otf).
 
-    Sandboxed Applets (opaque Origin „null“) dürfen @font-face-Fonts nur mit
-    Access-Control-Allow-Origin laden — der einzige CORS-geschützte Ressourcen-Typ,
-    den Applets brauchen (Scripts/CSS sind nicht betroffen). Deshalb nur auf
-    Font-Pfade begrenzt; authentifizierte Antworten (z. B. /media/) bleiben
-    unberührt.
+    Sandboxed applets (opaque origin "null") may load @font-face fonts only with
+    Access-Control-Allow-Origin — the only CORS-protected resource type
+    applets need (scripts/CSS are not affected). Hence limited to
+    font paths only; authenticated responses (e.g. /media/) remain
+    untouched.
     """
     response = await call_next(request)
     if request.url.path.startswith("/static/") and re.search(
@@ -459,12 +459,12 @@ async def _cors_for_static_fonts(request: Request, call_next):
 
 @app.middleware("http")
 async def _page_view_tracking(request: Request, call_next):
-    """Nutzungs-Tracking (in-house): wer hat wann welche Seite geöffnet.
+    """Usage tracking (in-house): who opened which page when.
 
-    Füllt die page_views-Tabelle für HTML-Seiten eingeloggter User
-    (Filter/Klassifikation: services/analytics.py). MUSS vor dem
-    PreviewSubdomainMiddleware registriert werden, damit das Preview-Proxy
-    äußerste Schicht bleibt (s. services/preview_proxy.py).
+    Fills the page_views table for HTML pages of logged-in users
+    (filter/classification: services/analytics.py). MUST be registered before
+    PreviewSubdomainMiddleware so that the preview proxy stays the
+    outermost layer (see services/preview_proxy.py).
     """
     response = await call_next(request)
     try:
@@ -474,18 +474,18 @@ async def _page_view_tracking(request: Request, call_next):
     return response
 
 
-# Security-Header (Sicherheits-Scan 12/2026). Bewusst in der App statt in
-# nginx: Preview-Subdomains laufen am PreviewSubdomainMiddleware vorbei und
-# bekommen die Header NICHT (Jupyter & Co. laufen im Iframe der Hauptdomain).
+# Security headers (security scan 12/2026). Deliberately in the app instead of
+# nginx: preview subdomains bypass PreviewSubdomainMiddleware and
+# do NOT get the headers (Jupyter & co. run in an iframe of the main domain).
 _SECURITY_HEADERS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Permitted-Cross-Domain-Policies": "none",
-    # Kamera/Mikrofon öffnet die Host-Seite (Relay für Applets) → self
+    # Camera/microphone is opened by the host page (relay for applets) → self
     "Permissions-Policy": "camera=(self), microphone=(self), geolocation=(), payment=(), "
                           "usb=(), serial=(), bluetooth=(), midi=()",
 }
-# Basis-CSP: Seiten tragen ihr JS inline ('unsafe-inline'), htmx hx-on braucht
-# 'unsafe-eval'; Kursinhalte binden beliebige https-Bilder/Iframes ein.
+# Base CSP: pages carry their JS inline ('unsafe-inline'), htmx hx-on needs
+# 'unsafe-eval'; course content embeds arbitrary https images/iframes.
 _PAGE_CSP = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net "
@@ -496,13 +496,13 @@ _PAGE_CSP = (
     "frame-src 'self' https: blob: data:; worker-src 'self' blob:; "
     "object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
 )
-# Bewusst KEIN form-action: die MCP-OAuth-Freigabe (Formular-POST) leitet
-# zum Callback des Clients (Claude/ChatGPT, auch localhost/Custom-Scheme)
-# weiter — Chrome wendet form-action auch auf diese Weiterleitung an.
-# Zum Testen einer strengeren CSP: "Content-Security-Policy-Report-Only".
+# Deliberately NO form-action: the MCP OAuth consent (form POST) redirects
+# to the client's callback (Claude/ChatGPT, also localhost/custom scheme) —
+# Chrome applies form-action to this redirect as well.
+# To test a stricter CSP: "Content-Security-Policy-Report-Only".
 _PAGE_CSP_HEADER = "Content-Security-Policy"
-# Eingebettete Inhalte (sandboxed Applets, Demo-Applets, Preview im Pfad-Modus):
-# kein Frame-Verbot und keine Seiten-CSP.
+# Embedded content (sandboxed applets, demo applets, preview in path mode):
+# no frame ban and no page CSP.
 _EMBEDDED_PREFIXES = ("/media/", "/gallery/media/", "/static/", "/preview/")
 
 
@@ -518,9 +518,9 @@ async def _security_headers(request: Request, call_next):
     return response
 
 
-# Preview-Subdomains (rohes ASGI-Middleware für HTTP + WebSocket) —
-# MUSS nach den @app.middleware("http")-Aufrufen hinzukommen, damit es
-# äußerste (zuerst laufende) Schicht ist (s. services/preview_proxy.py).
+# Preview subdomains (raw ASGI middleware for HTTP + WebSocket) —
+# MUST be added after the @app.middleware("http") calls so that it is the
+# outermost (first running) layer (see services/preview_proxy.py).
 app.add_middleware(preview_proxy.PreviewSubdomainMiddleware)
 
 
@@ -559,31 +559,31 @@ app.include_router(versions_api.router)  # /api/versions/… (Versions-History +
 app.include_router(importer.router)
 app.include_router(mcp_tokens.router)  # /api/mcp-tokens/… (MCP-Token verwalten)
 app.include_router(mcp_oauth.router)  # /api/mcp-oauth/… (MCP-OAuth-Grants verwalten)
-app.include_router(mcp_context.router)  # /api/mcp/client-context (UI-Zustand für get_user_focus)
+app.include_router(mcp_context.router)  # /api/mcp/client-context (UI state for get_user_focus)
 app.include_router(preview_proxy.router)  # /preview/{task}/{port}/… (same-origin)
 
-# MCP-Consent-Seite: Route muss VOR dem Mount gematcht werden
-# (Starlette-Routenreihenfolge — sonst frisst der Mount /mcp/oauth/authorize).
+# MCP consent page: route must be matched BEFORE the mount
+# (Starlette route order — otherwise the mount swallows /mcp/oauth/authorize).
 app.include_router(mcp_oauth.consent_router)
 
-# MCP-Server (streamable HTTP) — Bearer-Token-Auth (PAT + OAuth), s. api/mcp_server.py
-# Claude (claude.ai) probiert POST /mcp (ohne Trailing-Slash) — der Mount würde
-# 307 auf /mcp/ redirecten, was Claude nicht zuverlässig folgt. Die Route muss
-# VOR dem Mount stehen (Starlette: First Match). Class-Instanz statt Funktion:
-# Starlette behandelt nur Funktionen/Methoden als request-response-Endpoint,
-# alles andere als ASGI-App (Doppel-Wrapping → TypeError).
+# MCP server (streamable HTTP) — bearer token auth (PAT + OAuth), see api/mcp_server.py
+# Claude (claude.ai) tries POST /mcp (without trailing slash) — the mount would
+# 307-redirect to /mcp/, which Claude does not follow reliably. The route must
+# come BEFORE the mount (Starlette: first match). Class instance instead of function:
+# Starlette treats only functions/methods as request-response endpoint,
+# everything else as ASGI app (double wrapping → TypeError).
 from starlette.routing import Route
 from pydantic import AnyHttpUrl
 from mcp.server.auth.routes import create_auth_routes
 from mcp.server.auth.settings import ClientRegistrationOptions, RevocationOptions
 
-# OAuth-Endpunkte (RFC 8414/6749) einmal anlegen: am Domain-Root spiegeln
-# (Claude streift den /mcp-Pfad von der Issuer-URL und probiert root-level
-# URLs; 404 auf .../register war der Grund fuer das Scheitern von
-# "Automatisch registrieren") und als Aliase UNTER dem /mcp-Prefix: ChatGPT
-# probiert <mcp_url>/.well-known/openid-configuration - die Routen muessten
-# VOR dem Mount stehen, sonst frisst die Sub-App den Pfad (404).
-# Gleicher Provider -> gleiche Clients.
+# Create OAuth endpoints (RFC 8414/6749) once: mirror at the domain root
+# (Claude strips the /mcp path from the issuer URL and tries root-level
+# URLs; a 404 on .../register was the reason "Register automatically"
+# failed) and as aliases UNDER the /mcp prefix: ChatGPT
+# tries <mcp_url>/.well-known/openid-configuration - the routes must be
+# BEFORE the mount, otherwise the sub-app swallows the path (404).
+# Same provider -> same clients.
 _mcp_auth_routes = create_auth_routes(
     mcp_server_api.provider,
     AnyHttpUrl(mcp_server_api.MCP_ISSUER),
@@ -601,23 +601,23 @@ class _MCPAppNoSlash:
         await mcp_server_api.mcp_app(scope, receive, send)
 
 app.router.routes.append(Route("/mcp", _MCPAppNoSlash()))
-# Metadata unter der MCP-URL: OIDC-Name (ChatGPT) + RFC-8414-Name.
+# Metadata under the MCP URL: OIDC name (ChatGPT) + RFC 8414 name.
 app.router.routes.append(Route("/mcp/.well-known/openid-configuration",
                                _mcp_metadata.endpoint, methods=_mcp_metadata.methods))
 app.router.routes.append(Route("/mcp/.well-known/oauth-authorization-server",
                                _mcp_metadata.endpoint, methods=_mcp_metadata.methods))
 app.mount("/mcp", mcp_server_api.mcp_app)
 
-# RFC 9728 Protected-Resource-Metadata am Domain-Root: der WWW-Authenticate-Header
-# verweist dorthin (die Sub-App kopiert die Metadata nur unter dem /mcp-Prefix).
-# Claude probiert auch die Varianten ohne Trailing-Slash und die Root-Variante.
+# RFC 9728 protected resource metadata at the domain root: the WWW-Authenticate header
+# points there (the sub-app copies the metadata only under the /mcp prefix).
+# Claude also tries the variants without trailing slash and the root variant.
 for _r in mcp_server_api.protected_resource_routes:
     app.add_route(_r.path, _r.endpoint, methods=_r.methods)
     app.add_route(_r.path.rstrip("/"), _r.endpoint, methods=_r.methods)
     app.add_route("/.well-known/oauth-protected-resource", _r.endpoint, methods=_r.methods)
 
-# OAuth-Endpunkte am Domain-Root (s. oben) + AS-Metadata in der Path-Suffix-
-# Form (RFC 8414 Section 3.2.3) und unter dem OIDC-Namen (ChatGPT-Variante).
+# OAuth endpoints at the domain root (see above) + AS metadata in the path-suffix
+# form (RFC 8414 Section 3.2.3) and under the OIDC name (ChatGPT variant).
 for _r in _mcp_auth_routes:
     app.add_route(_r.path, _r.endpoint, methods=_r.methods)
     if _r.path == "/.well-known/oauth-authorization-server":
@@ -632,22 +632,22 @@ for _r in _mcp_auth_routes:
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
-    """401 → Redirect zur Login-Seite statt JSON-Fehler."""
+    """401 → redirect to the login page instead of a JSON error."""
     if exc.status_code == 401:
-        # Machine-to-Machine (Agent-Callback mit X-Agent-Token): JSON-Fehler,
-        # kein Login-Redirect (der Agent hat kein Browser-Konto).
+        # Machine-to-machine (agent callback with X-Agent-Token): JSON error,
+        # no login redirect (the agent has no browser account).
         if "X-Agent-Token" in request.headers:
             from fastapi.responses import JSONResponse
             return JSONResponse(status_code=exc.status_code,
                                 content={"detail": exc.detail})
-        # fetch/XHR auf die API: echtes 401 statt 302 → /login. Sonst folgt
-        # fetch dem Redirect, bekommt Login-HTML mit 200 und Poll-Timer
-        # laufen endlos weiter (base.html: fetch-Wrapper reagiert auf 401).
+        # fetch/XHR to the API: real 401 instead of 302 → /login. Otherwise
+        # fetch follows the redirect, gets login HTML with 200 and poll timers
+        # keep running forever (base.html: fetch wrapper reacts to 401).
         if request.url.path.startswith("/api/") and "text/html" not in request.headers.get("accept", ""):
             from fastapi.responses import JSONResponse
             return JSONResponse(status_code=401, content={"detail": exc.detail})
-        # Ziel-URL merken, damit es nach dem Login zurückgeht
-        # (Login/Signup selbst und API-Calls ausgenommen).
+        # Remember the target URL so we return to it after login
+        # (excluding login/signup itself and API calls).
         next_url = ""
         if request.url.path not in ("/login", "/signup") and not request.url.path.startswith("/api/"):
             next_url = request.url.path
@@ -668,7 +668,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 # ═══════════════════════════════════════════════════════════════════
 
 def _get_user_courses(user: User, session: Session, include_archived: bool = False) -> list[dict[str, Any]]:
-    """Lädt die Kurse eines Users mit Rolle (Navbar etc.: ohne archivierte)."""
+    """Loads a user's courses with role (navbar etc.: without archived)."""
     memberships = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -696,8 +696,8 @@ def _get_user_courses(user: User, session: Session, include_archived: bool = Fal
 
 
 def _discover_courses(user: User, session: Session) -> list[dict[str, Any]]:
-    """„Kurse entdecken“: freigegebene Kurse ohne eigene Mitgliedschaft
-    + Kurse, aus denen der User ausgetreten ist (Wiederbeitritt immer möglich)."""
+    """"Discover courses": released courses without own membership
+    + courses the user has left (re-joining is always possible)."""
     member_ids = set(session.exec(select(UserCourse.course_id).where(UserCourse.user_id == user.id)).all())
     former_ids = set(session.exec(
         select(CourseDeparture.course_id).where(CourseDeparture.user_id == user.id)
@@ -732,10 +732,10 @@ def _discover_courses(user: User, session: Session) -> list[dict[str, Any]]:
 
 
 def _user_ctx(user: User, role: str) -> dict[str, Any]:
-    """Template-Kontext für current_user (Navbar + Seiten-Kopf).
+    """Template context for current_user (navbar + page header).
 
-    Enthält das Profilbild (avatar), falls gesetzt — zentrales Format für
-    alle Seiten, damit Templates nicht doppelt gebaut werden müssen.
+    Contains the profile picture (avatar) if set — central format for
+    all pages so templates do not have to be built twice.
     """
     return {
         "id": user.id,
@@ -748,7 +748,7 @@ def _user_ctx(user: User, role: str) -> dict[str, Any]:
 
 
 def _course_profs(session: Session, course_id: int) -> list[dict[str, str]]:
-    """Alle PROFs eines Kurses mit Profilbild (Kurse entdecken)."""
+    """All PROFs of a course with profile picture (discover courses)."""
     return [
         {"name": u.name or u.username, "avatar": media_service.avatar_url(u.avatar)} for u in session.exec(
             select(User).join(UserCourse, UserCourse.user_id == User.id)
@@ -759,7 +759,7 @@ def _course_profs(session: Session, course_id: int) -> list[dict[str, str]]:
 
 
 def _course_teaser(session: Session, course: Course) -> dict | None:
-    """Teaser-Medium des Kurses ({url, mime_type, media_type}) oder None."""
+    """Teaser medium of the course ({url, mime_type, media_type}) or None."""
     if not course.teaser_media_id:
         return None
     m = session.get(CourseMedia, course.teaser_media_id)
@@ -781,13 +781,13 @@ def _course_tab_context(
     active_tab: str,
     page_title: str | None = None,
 ) -> tuple[UserCourse | None, dict[str, Any]]:
-    """Gemeinsamer Template-Kontext für alle Kurs-Tab-Seiten.
+    """Shared template context for all course tab pages.
 
-    Lädt Kurs + Membership, bestimmt die Rollen und baut die Tab-Leiste
-    (Rollen-Sichtbarkeit zentral geregelt — später um Skript/Slides/Medien
-    erweiterbar). Die Zugriffskontrolle (wer darf welche Seite öffnen)
-    bleibt Aufgabe der Route: `membership` kann None sein (z. B. Admin
-    ohne Membership auf der Mitglieder-Seite).
+    Loads course + membership, determines the roles and builds the tab bar
+    (role visibility regulated centrally — later extensible with script/slides/media).
+    Access control (who may open which page)
+    remains the route's job: `membership` can be None (e.g. admin
+    without membership on the members page).
     """
     course = session.get(Course, course_id)
     if not course:
@@ -804,30 +804,30 @@ def _course_tab_context(
     is_tutor = role in (CourseRole.PROF, CourseRole.TUTOR)
     is_prof = role == CourseRole.PROF
 
-    # Slide-Decks: für Studenten nur, wenn mindestens eines sichtbar;
-    # für Tutor/PROF/Admin immer (ggf. mit Empty-State + Anlegen-CTA)
+    # Slide decks: for students only if at least one is visible;
+    # for tutor/PROF/admin always (possibly with empty state + create CTA)
     slides_decks = session.exec(
         select(CourseMaterial)
         .where(CourseMaterial.course_id == course_id)
         .where(CourseMaterial.material_type == MaterialType.SLIDES)
     ).all()
 
-    # Skript-Kapitel: für Studenten erst, wenn mindestens eines freigeschaltet ist
+    # Script chapters: for students only once at least one is released
     visible_sections = session.exec(
         select(ScriptSection)
         .where(ScriptSection.course_id == course_id)
         .where(ScriptSection.is_visible == True)  # noqa: E712
     ).all()
 
-    # Aufgaben: für Studenten erst, wenn mindestens eine sichtbar ist
+    # Tasks: for students only once at least one is visible
     visible_tasks = session.exec(
         select(Task)
         .where(Task.course_id == course_id)
         .where(Task.is_visible == True)  # noqa: E712
     ).all()
 
-    # Vorschau-Modus: Nicht-Mitglied (Kurs entdecken) sieht Info + freigegebenes Skript/Folien.
-    # Ob die Vorschau erlaubt ist, prüft die Route (enrollment_service.read_access/can_preview).
+    # Preview mode: non-member (discover course) sees info + released script/slides.
+    # Whether the preview is allowed is checked by the route (enrollment_service.read_access/can_preview).
     preview = membership is None and not is_admin
 
     # Info: erster Tab, Default-Landing (Mitglieder, Admins, Vorschau)
@@ -881,9 +881,9 @@ def _course_tab_context(
                 "active": active_tab == "overview",
             }
         )
-    # Forum: für alle Kurs-Mitglieder (Student/Tutor/PROF) + Admins
+    # Forum: for all course members (student/tutor/PROF) + admins
     if membership is not None or is_admin:
-        # Ungelesen-Zähler (Summe über alle NICHT gemuteten Kanäle) als Badge am Forum-Tab
+        # Unread counter (sum over all NON-muted channels) as badge on the forum tab
         unread = forum.load_unread_counts(session, course_id, user.id)  # type: ignore[arg-type]
         muted = forum.muted_channel_ids(session, user.id)  # type: ignore[arg-type]
         forum_badge = sum(cnt for ch_id, cnt in unread.items() if ch_id not in muted)
@@ -897,7 +897,7 @@ def _course_tab_context(
                 "badge": forum_badge,
             }
         )
-    # Mitglieder: für alle Kurs-Mitglieder (read-only je Rolle) + Admins
+    # Members: for all course members (read-only per role) + admins
     if membership is not None or is_admin:
         tabs.append(
             {
@@ -941,7 +941,7 @@ def _course_tab_context(
 
     if preview:
         tabs = [t for t in tabs if t["key"] in ("info", "script", "slides")]
-        # „Kurs beitreten“ rechts über der Tab-Leiste (course/_enroll_button.html)
+        # "Join course" right above the tab bar (course/_enroll_button.html)
         enroll = {
             "is_former": enrollment_service.departure(session, user.id, course_id) is not None,
             "is_full": enrollment_service.is_full(session, course),
@@ -984,18 +984,18 @@ async def index(
     request: Request,
     session: Session = Depends(get_session),
 ):
-    """Home-Seite: About (Gast), Login (abgelaufene Session) oder Dashboard."""
-    # Prüfen, ob User eingeloggt
+    """Home page: About (guest), login (expired session) or dashboard."""
+    # Check whether user is logged in
     token = request.cookies.get("access_token")
     if not token:
-        # Gast (noch nie angemeldet) → About-Seite als Landing
+        # Guest (never logged in) → About page as landing
         from fastapi.responses import RedirectResponse
         return RedirectResponse(url="/about", status_code=302)
 
     try:
         user = await get_current_user(request, session)
     except HTTPException:
-        # Token ungültig → Login
+        # Invalid token → login
         from fastapi.responses import RedirectResponse
         return RedirectResponse(url="/login")
 
@@ -1005,7 +1005,7 @@ async def index(
                               key=lambda c: c["archived_at"], reverse=True)  # „Vergangene Kurse“
     discover_courses = _discover_courses(user, session)              # „Kurse entdecken“
 
-    # Quick Stats fuer Studenten (nur wenn User mindestens eine STUDENT-Rolle hat)
+    # Quick stats for students (only if the user has at least one STUDENT role)
     total_completed = 0
     total_points_earned = 0.0
     total_points_possible = 0
@@ -1023,7 +1023,7 @@ async def index(
                 .where(Task.course_id == course_id)
                 .where(Task.is_visible == True)  # noqa: E712
             ).all()
-            # Ohne Aufgaben mit Punkten: kein Fortschritt/keine Punkte auf dem Kurs-Tile
+            # Without tasks with points: no progress/points on the course tile
             point_tasks = [t for t in tasks if t.max_points > 0]
             if not point_tasks:
                 continue
@@ -1082,11 +1082,11 @@ async def index(
     if total_points_possible > 0:
         pct = round(total_points_earned / total_points_possible * 100, 1)
 
-    # Rolle anzeigen: Admin bleibt "Admin", User zeigt die Rolle im aktuellen Kurs
-    # Auf dem Dashboard (kein Kurs) zeigen wir die globale Rolle
+    # Show role: admin stays "Admin", user shows the role in the current course
+    # On the dashboard (no course) we show the global role
     display_role = global_role_label(user)
 
-    # Kurs-Teaser (Medium aus den Kurs-Einstellungen) für die Kurs-Karten
+    # Course teaser (medium from the course settings) for the course cards
     teaser_ids = [c.get("teaser_media_id") for c in all_courses + discover_courses if c.get("teaser_media_id")]
     teaser_by_course: dict[int, dict] = {}
     if teaser_ids:
@@ -1130,7 +1130,7 @@ async def login_page(request: Request):
 
 
 def _oidc_login_ctx() -> dict:
-    """Login-Button-Infos für login.html (Jinja-Global, auch bei Fehler-Rendern)."""
+    """Login button info for login.html (Jinja global, also when rendering errors)."""
     from services import oidc_service
     with Session(engine) as s:
         cfg = oidc_service.get_config(s)
@@ -1142,15 +1142,15 @@ templates.env.globals["oidc_login"] = _oidc_login_ctx
 
 @app.get("/about")
 async def about_page(request: Request, session: Session = Depends(get_session)):
-    """Öffentliche About-Seite — Pitch für Dozierende, Verwaltung & Studierende.
+    """Public About page — pitch for lecturers, administration & students.
 
-    Landing-Page für Gäste: wer nicht eingeloggt ist, landet über / hier.
-    Eingeloggte Nutzer bekommen den normalen Nav-Context.
+    Landing page for guests: anyone not logged in lands here via /.
+    Logged-in users get the normal nav context.
     """
     ctx: dict[str, Any] = {
         "request": request,
-        # og:title der Landing-Page (der <title>-Tag kommt aus dem
-        # title-Block in about.html — die beiden dürfen abweichen).
+        # og:title of the landing page (the <title> tag comes from the
+        # title block in about.html — the two may differ).
         "page_title": tr("AICampus – AI platform for STEM teaching with local LLMs"),
         "page_description": tr(
             "AICampus uses AI to create teaching materials and exercises, grades "
@@ -1180,10 +1180,10 @@ async def user_profile_page(
     request: Request,
     session: Session = Depends(get_session),
 ):
-    """Öffentlicher Steckbrief eines Users: /u/<username>.
+    """Public profile card of a user: /u/<username>.
 
-    Ohne Login erreichbar (Gäste inkl.). Gelöschte (anonymisierte) User
-    liefert der Soft-Delete-Read-Filter nicht mehr → 404.
+    Reachable without login (guests included). Deleted (anonymized) users
+    are no longer returned by the soft-delete read filter → 404.
     """
     user = username_service.find_user_by_username(session, username)
     if not user:
@@ -1225,10 +1225,10 @@ async def messages_redirect(
     request: Request,
     user: User = Depends(get_current_user),
 ):
-    """Deep-Link fürs DM-Panel → Startseite mit ?chat=<id>.
+    """Deep link for the DM panel → home page with ?chat=<id>.
 
-    dm-panel.js öffnet den Chat automatisch auf jeder Panel-Seite; eine
-    eigene /messages-Seite war nur Lärm.
+    dm-panel.js opens the chat automatically on every panel page; a
+    separate /messages page was just noise.
     """
     url = "/" + (f"?{request.url.query}" if request.url.query else "")
     return RedirectResponse(url=url, status_code=302)
@@ -1236,7 +1236,7 @@ async def messages_redirect(
 
 @app.get("/datenschutz")
 async def datenschutz_page(request: Request, session: Session = Depends(get_session)):
-    """Öffentliche Datenschutzerklärung."""
+    """Public privacy policy."""
     ctx: dict[str, Any] = {
         "request": request,
         "page_title": tr("Privacy policy – AICampus"),
@@ -1263,10 +1263,10 @@ async def datenschutz_page(request: Request, session: Session = Depends(get_sess
 
 @app.get("/robots.txt", include_in_schema=False)
 async def robots_txt(request: Request):
-    """Crawler-Steuerung: nur die öffentliche Landing-Seite indexieren.
+    """Crawler control: index only the public landing page.
 
-    App-Bereiche sind hinter Login (Crawler bekommen 302→/login); die
-    Disallow-Regeln hier vermeiden, dass Crawler sie trotzdem anfragen.
+    App areas are behind login (crawlers get 302→/login); the
+    Disallow rules here prevent crawlers from requesting them anyway.
     """
     return PlainTextResponse(
         "User-agent: *\n"
@@ -1291,10 +1291,10 @@ async def robots_txt(request: Request):
 
 @app.get("/sitemap.xml", include_in_schema=False)
 async def sitemap_xml(request: Request):
-    """Sitemap der indexierbaren (öffentlichen) Seiten.
+    """Sitemap of the indexable (public) pages.
 
-    Bei neuen indexierbaren Seiten (z. B. publizierte Doku) hier
-    weitere <url>-Einträge ergänzen.
+    For new indexable pages (e.g. published docs) add further
+    <url> entries here.
     """
     base = _public_base_url(request)
     lastmod = datetime.now().strftime("%Y-%m-%d")
@@ -1321,7 +1321,7 @@ async def _do_login(
     request: Request,
 ):
     """
-    Gemeinsame Login-Logik (wird von POST /login und POST /api/auth/login genutzt).
+    Shared login logic (used by POST /login and POST /api/auth/login).
     """
     username = username.strip()
 
@@ -1403,9 +1403,9 @@ async def login_submit(
             "next_url": next_url,
         }, status_code=status)
 
-    # Redirect zu next_url oder Default
+    # Redirect to next_url or default
     redirect_to = next_url if next_url else "/"
-    # Sicherheitscheck: nur relative URLs erlauben (keine externen Redirects)
+    # Security check: allow only relative URLs (no external redirects)
     if not redirect_to.startswith("/"):
         redirect_to = "/"
 
@@ -1420,7 +1420,7 @@ _OIDC_FLOW_COOKIE = "oidc_flow"
 
 
 def _safe_next(next_url: str) -> str:
-    """Nur relative Ziele (kein Open Redirect, auch nicht //host)."""
+    """Relative targets only (no open redirect, not even //host)."""
     return next_url if next_url.startswith("/") and not next_url.startswith("//") else "/"
 
 
@@ -1431,7 +1431,7 @@ def _login_error(request: Request, msg: str, status: int = 400):
 
 @app.get("/auth/oidc/login")
 async def oidc_login(request: Request, session: Session = Depends(get_session)):
-    """Startet den OIDC-Login (Redirect zum Identity-Provider)."""
+    """Starts the OIDC login (redirect to the identity provider)."""
     import jwt as pyjwt
     from services import oidc_service
     from services.auth_service import SECRET_KEY, ALGORITHM
@@ -1451,7 +1451,7 @@ async def oidc_login(request: Request, session: Session = Depends(get_session)):
     redirect_uri = _public_base_url(request).rstrip("/") + oidc_service.CALLBACK_PATH
     response = RedirectResponse(
         oidc_service.authorization_url(meta, cfg, flow, redirect_uri), status_code=302)
-    # Flow-Daten signiert im Cookie (10 min) — kein Server-State nötig
+    # Flow data signed in the cookie (10 min) — no server state needed
     flow["exp"] = int(datetime.now().timestamp()) + 600
     response.set_cookie(
         _OIDC_FLOW_COOKIE, pyjwt.encode({**flow, "typ": "oidc_flow"}, SECRET_KEY, algorithm=ALGORITHM),
@@ -1462,7 +1462,7 @@ async def oidc_login(request: Request, session: Session = Depends(get_session)):
 
 @app.get("/auth/oidc/callback")
 async def oidc_callback(request: Request, session: Session = Depends(get_session)):
-    """Rückkehr vom Identity-Provider: Code tauschen, User anlegen/finden, einloggen."""
+    """Return from the identity provider: exchange code, create/find user, log in."""
     import jwt as pyjwt
     from services import oidc_service
     from services.auth_service import SECRET_KEY, ALGORITHM, create_access_token, set_auth_cookie
@@ -1500,7 +1500,7 @@ async def oidc_callback(request: Request, session: Session = Depends(get_session
 
 @app.get("/signup")
 async def signup_page(request: Request, session: Session = Depends(get_session)):
-    """Signup-Seite anzeigen. Bereits angemeldete User direkt zum Dashboard."""
+    """Show the signup page. Already logged-in users go straight to the dashboard."""
     try:
         user = await get_current_user(request, session)
     except HTTPException:
@@ -1520,7 +1520,7 @@ async def _render_signup_error(
     name: str = "",
     email: str = "",
 ):
-    """Signup-Seite mit Fehlermeldung neu rendern (eingetragene Werte bleiben erhalten)."""
+    """Re-render the signup page with an error message (entered values are kept)."""
     return templates.TemplateResponse("signup.html", {
         "request": request,
         "error": error,
@@ -1537,13 +1537,13 @@ async def signup_submit(
     session: Session = Depends(get_session),
 ):
     """
-    Self-Service-Registrierung für Studierende (nur Rolle USER, nie Admin).
+    Self-service registration for students (role USER only, never admin).
 
-    Akzeptiert beide Content-Types wie /login:
-    - application/x-www-form-urlencoded (normales HTML-Formular)
-    - application/json (HTMX, Fetch-API, etc.)
+    Accepts both content types like /login:
+    - application/x-www-form-urlencoded (normal HTML form)
+    - application/json (HTMX, Fetch API, etc.)
 
-    Bei Erfolg: JWT in Cookie setzen und weiterleiten (Auto-Login).
+    On success: set JWT in cookie and redirect (auto-login).
     """
     content_type = request.headers.get("content-type", "")
     if "application/json" in content_type:
@@ -1584,7 +1584,7 @@ async def signup_submit(
     if err := username_service.username_error(username):
         return await _render_signup_error(request, err, next_url, username, name, email)
 
-    # Username-Prüfung (case-insensitive, damit z. B. 'Max' und 'max' nicht kollidieren)
+    # Username check (case-insensitive so that e.g. 'Max' and 'max' do not collide)
     if username_service.username_taken(session, username):
         return await _render_signup_error(
             request, tr("Username '{name}' is already taken.", name=username),
@@ -1603,12 +1603,12 @@ async def signup_submit(
     session.refresh(new_user)
     logger.info(f"[Signup] Neuer User '{username}' (ID {new_user.id}) registriert sich selbst.")
 
-    # ── Auto-Login: JWT in Cookie setzen und weiterleiten ─────
+    # ── Auto-login: set JWT in cookie and redirect ─────
     from services.auth_service import create_access_token
     token = create_access_token({"sub": new_user.id, "username": new_user.username})
 
     redirect_to = next_url if next_url else "/"
-    # Sicherheitscheck: nur relative URLs erlauben (keine externen Redirects)
+    # Security check: allow only relative URLs (no external redirects)
     if not redirect_to.startswith("/"):
         redirect_to = "/"
 
@@ -1625,7 +1625,7 @@ async def course_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Start: leitet zum Info-Tab weiter (dort auch Zugriffsprüfung/Vorschau)."""
+    """Course start: redirects to the info tab (access check/preview happens there)."""
     return RedirectResponse(url=f"/courses/{course_id}/info", status_code=302)
 
 
@@ -1636,11 +1636,11 @@ async def course_info_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Tab 'Info': Teaser + Beschreibung (für alle Kurs-Mitglieder + Admins).
+    """Course tab 'Info': teaser + description (for all course members + admins).
 
-    Nicht-Mitglieder sehen eine Vorschau (nur Info-Tab, ohne Dateien/Suche,
-    mit „Kurs beitreten“), wenn der Kurs freigegeben ist oder sie früher
-    Mitglied waren (enrollment_service.can_preview)."""
+    Non-members see a preview (info tab only, without files/search,
+    with "Join course") if the course is released or they were
+    a member before (enrollment_service.can_preview)."""
     membership, ctx = _course_tab_context(
         session, user, request, course_id, active_tab="info"
     )
@@ -1665,11 +1665,11 @@ async def tasks_list_fragment(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Tutor: servergerendertes Aufgabenlisten-Fragment (Liste + Empty-State).
+    """Tutor: server-rendered task list fragment (list + empty state).
 
-    Dient dem Quiet-Live-Update der Tutor-Aufgabenliste: bei content_updated
-    tauscht die Seite nur diese HTML-Region aus, statt zu reloaden (Suche +
-    Chips bleiben erhalten)."""
+    Serves the quiet live update of the tutor task list: on content_updated
+    the page swaps only this HTML region instead of reloading (search +
+    chips are preserved)."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -1713,11 +1713,11 @@ async def tasks_page(
         .order_by(Task.display_order.asc())  # type: ignore[attr-defined]
     ).all()
 
-    # Template je nach Rolle
+    # Template depending on role
     is_tutor = membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
     template = "course/tasks_tutor.html" if is_tutor else "course/tasks_student.html"
 
-    # Für Studenten: nur sichtbare Aufgaben, my_points und has_feedback pro Aufgabe berechnen
+    # For students: only visible tasks, compute my_points and has_feedback per task
     if not is_tutor:
         visible_tasks = [t for t in tasks if t.is_visible]
         if not visible_tasks:
@@ -1780,13 +1780,13 @@ async def tasks_page(
 
 
 def _render_script_page(session, user, request, course_id, open_section_id=None):
-    """Geteiltes Rendering des Skript-Tabs (auch für Deep-Links zu einzelnen Kapiteln).
+    """Shared rendering of the script tab (also for deep links to individual chapters).
 
-    open_section_id: Deep-Link /script/{section_id} → Template klafft das
-    Kapitel client-seitig auf (SQ_OPEN_SECTION in script.html).
+    open_section_id: deep link /script/{section_id} → the template expands the
+    chapter client-side (SQ_OPEN_SECTION in script.html).
     """
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="script")
-    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
+    enrollment_service.read_access(session, user, course_id)  # member or preview
 
     is_tutor = ctx["is_tutor"] or ctx["is_admin"]
     q = select(ScriptSection).where(ScriptSection.course_id == course_id)
@@ -1796,10 +1796,10 @@ def _render_script_page(session, user, request, course_id, open_section_id=None)
     if not is_tutor and not sections:
         raise HTTPException(404, tr("No lecture notes available for this course."))
 
-    # Kapitel-Liste + Nummer (rollenabhängig, wie script-refmap) und
-    # TOC-Sichtbarkeit direkt einbetten: beides ist rein positionsbasiert
-    # (kein Content-Scan), damit der erste Paint ohne API-Runde und ohne
-    # den (zeitintensiven) script-refmap-Endpoint korrekt ist.
+    # Embed chapter list + number (role-dependent, like script-refmap) and
+    # TOC visibility directly: both are purely position-based
+    # (no content scan), so the first paint is correct without an API round trip and without
+    # the (slow) script-refmap endpoint.
     ctx["sections"] = [
         {
             "id": s.id,
@@ -1813,7 +1813,7 @@ def _render_script_page(session, user, request, course_id, open_section_id=None)
     ]
     ctx["toc_visible"] = bool(session.get(Course, course_id).toc_visible)
     ctx["page_title"] = tr("Lecture notes — {course}", course=ctx['course']['name'])
-    ctx["code_editor"] = True  # CodeMirror (Markdown-Mode) für die Kapitel-Editoren
+    ctx["code_editor"] = True  # CodeMirror (Markdown mode) for the chapter editors
     ctx["open_section_id"] = open_section_id
     return templates.TemplateResponse("course/script.html", ctx)
 
@@ -1825,7 +1825,7 @@ async def script_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Tab 'Skript': mehrere Markdown-Kapitel (gemeinsame Ansicht; Tutor/PROF mit Bearbeitung)."""
+    """Course tab 'Script': several Markdown chapters (shared view; tutor/PROF with editing)."""
     return _render_script_page(session, user, request, course_id)
 
 
@@ -1837,8 +1837,8 @@ async def script_full_print_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """PDF-Export des ganzen Skripts (Inhaltsverzeichnis + alle Kapitel).
-    Studierende: nur sichtbare Kapitel, TOC nur wenn freigeschaltet."""
+    """PDF export of the whole script (table of contents + all chapters).
+    Students: only visible chapters, TOC only if released."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -1848,7 +1848,7 @@ async def script_full_print_page(
         .where(UserCourse.course_id == course_id)
     ).first()
     is_admin = user.role == GlobalUserRole.ADMIN
-    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
+    enrollment_service.read_access(session, user, course_id)  # member or preview
     role = membership.role_in_course if membership else None
     is_tutor = is_admin or role in (CourseRole.PROF, CourseRole.TUTOR)
 
@@ -1897,8 +1897,8 @@ async def script_section_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Deep-Link zu einem Skript-Kapitel: rendert den Skript-Tab und klafft das
-    Kapitel per #chapter-Hash auf (Tracking: page_key 'script_section')."""
+    """Deep link to a script chapter: renders the script tab and expands the
+    chapter via #chapter hash (tracking: page_key 'script_section')."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -1917,8 +1917,8 @@ async def script_section_print_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """PDF-Export eines Skript-Kapitels: eigenständige Print-Seite (1:1
-    Rendering wie im Skript, Applets vor dem Export interaktiv einstellbar)."""
+    """PDF export of a script chapter: standalone print page (1:1
+    rendering as in the script, applets adjustable interactively before export)."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -1932,28 +1932,28 @@ async def script_section_print_page(
         .where(UserCourse.course_id == course_id)
     ).first()
     is_admin = user.role == GlobalUserRole.ADMIN
-    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
+    enrollment_service.read_access(session, user, course_id)  # member or preview
     role = membership.role_in_course if membership else None
     is_tutor = is_admin or role in (CourseRole.PROF, CourseRole.TUTOR)
     if not section.is_visible and not is_tutor:
         raise HTTPException(404, tr("Chapter not found."))
 
-    # Kapitelnummer (wie script-refmap: rollenabhängige Sichtbarkeit +
-    # display_order) — für den Laufkopf im Druck (Margin-Box, serverseitig)
+    # Chapter number (like script-refmap: role-dependent visibility +
+    # display_order) — for the running head in print (margin box, server-side)
     q = select(ScriptSection).where(ScriptSection.course_id == course_id)
     if not is_tutor:
         q = q.where(ScriptSection.is_visible == True)
     sections = session.exec(q.order_by(ScriptSection.display_order.asc())).all()  # type: ignore[attr-defined]
     chapter_num = next((i for i, s in enumerate(sections, 1) if s.id == section_id), None)
 
-    # Dateiname für den PDF-Speicherdialog (Browser = document.title,
-    # wird im Template gesetzt): „Kursname - KapitelNr - Kapiteltitel"
+    # File name for the PDF save dialog (browser = document.title,
+    # set in the template): "Course name - ChapterNo - Chapter title"
     pdf_name_parts = [course.name]
     if chapter_num:
         pdf_name_parts.append(str(chapter_num))
     pdf_name_parts.append(section.title)
 
-    # Volleigenständige Seite (ohne Kurs-Tab-Leiste): Kontext manuell bauen
+    # Fully standalone page (without course tab bar): build context manually
     ctx = {
         "request": request,
         "page_title": " - ".join(pdf_name_parts),
@@ -1971,7 +1971,7 @@ async def script_section_print_page(
         "section": {
             "id": section.id,
             "title": section.title,
-            # Klartext für den Laufkopf (Margin-Box rendert keinen HTML-Math)
+            # Plain text for the running head (margin box does not render HTML math)
             "header": tr("Ch. {n} · {title}", lang=course.language, n=chapter_num, title=section.title) if chapter_num else section.title,
         },
         "chapter_num": chapter_num,
@@ -1986,8 +1986,8 @@ async def track_home_tab_view(
     tab: str,
     user: User = Depends(get_current_user),
 ):
-    """Beacon: Reiter der Startseite (Dashboard/Kalender) geöffnet — Hash-Navigation,
-    erreicht den Server sonst nicht."""
+    """Beacon: home page tab (dashboard/calendar) opened — hash navigation,
+    does not reach the server otherwise."""
     if tab in ("dashboard", "kalender", "gallery"):
         analytics.record_page_view(user.id, f"/#{tab}")
     return {"ok": True}
@@ -1999,26 +1999,26 @@ async def track_script_section_view(
     section_id: int,
     user: User = Depends(get_current_user),
 ):
-    """Beacon (sendBeacon): Skript-Kapitel wurde geöffnet — der Inhalt wird
-    clientseitig lazy geladen, ohne diesen Call wäre das Tracking blind.
+    """Beacon (sendBeacon): script chapter was opened — the content is
+    lazy-loaded client-side, without this call the tracking would be blind.
 
-    Zählt als Page-View 'script_section' mit dem Deep-Link-Pfad; serverseitiges
-    Dedupe (30 s, gleicher Pfad) verhindert Doppelzählung bei Deep-Link-Laden.
+    Counts as page view 'script_section' with the deep-link path; server-side
+    dedupe (30 s, same path) prevents double counting on deep-link loads.
     """
     analytics.record_page_view(user.id, f"/courses/{course_id}/script/{section_id}")
     return {"ok": True}
 
 
 def _slides_theme_ctx(session: Session, course_id: int) -> dict:
-    """Aufgelöstes Folien-Theme für Template-Kontexte (Folien-Seiten).
+    """Resolved slide theme for template contexts (slide pages).
 
-    Liefert:
-      slides_theme        – aufgelöstes Theme-JSON (für JS/Modals)
-      slides_theme_css    – CSS-Variablen als Deklarationen (für <style>:root{…})
-      slides_theme_templates – Template-Defaults (für Design-Modal)
-      slides_aspect_ratios  – Seitenverhältnis-Map Key→Wert (für Design-Modal/JS)
-      slides_aspect_labels  – Seitenverhältnis-Labels (für Design-Modal)
-      slides_footer_text  – Fußzeilen-Text („Kurs — Kurzbeschreibung")
+    Returns:
+      slides_theme        – resolved theme JSON (for JS/modals)
+      slides_theme_css    – CSS variables as declarations (for <style>:root{…})
+      slides_theme_templates – template defaults (for design modal)
+      slides_aspect_ratios  – aspect ratio map key→value (for design modal/JS)
+      slides_aspect_labels  – aspect ratio labels (for design modal)
+      slides_footer_text  – footer text ("Course — short description")
     """
     row = session.get(CourseSlidesTheme, course_id)
     theme = resolve_theme(row.theme if row else None)
@@ -2066,9 +2066,9 @@ async def slides_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Tab 'Folien': Slide-Decks als Kacheln (Anlegen, Präsentieren, PDF, Design)."""
+    """Course tab 'Slides': slide decks as tiles (create, present, PDF, design)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="slides")
-    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
+    enrollment_service.read_access(session, user, course_id)  # member or preview
 
     is_tutor = ctx["is_tutor"] or ctx["is_admin"]
     decks = session.exec(
@@ -2086,12 +2086,12 @@ async def slides_page(
             "id": d.id,
             "title": d.title,
             "is_visible": d.is_visible,
-            # Zugriffsstufe: hidden | visible | notes (sichtbar mit Notizen)
+            # Access level: hidden | visible | notes (visible with notes)
             "access": "hidden" if not d.is_visible else ("notes" if d.id in shared_ids else "visible"),
             "slide_count": slide_count(d.content),
-            # ISO-UTC (…Z): Template gibt es per [data-ts] aus, JS rechnet
-            # client-seitig in lokale Zeit um. (Datetime hier wäre für das
-            # `decks | tojson` im extra_Scripts-Block nicht serialisierbar.)
+            # ISO UTC (…Z): the template outputs it via [data-ts], JS converts
+            # client-side to local time. (A datetime here would not be serializable for
+            # `decks | tojson` in the extra_Scripts block.)
             "updated_at": timeutil.utc_iso(d.updated_at),
         }
         for d in decks
@@ -2111,7 +2111,7 @@ async def slides_deck_page(
 ):
     """Slide-Deck-Ansicht (Vorschau aller Folien + Markdown-Editor)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="slides")
-    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
+    enrollment_service.read_access(session, user, course_id)  # member or preview
 
     deck = session.get(CourseMaterial, deck_id)
     if not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES:
@@ -2119,7 +2119,7 @@ async def slides_deck_page(
     is_tutor = ctx["is_tutor"] or ctx["is_admin"]
     if not deck.is_visible and not is_tutor:
         raise HTTPException(404, tr("Slide deck not found."))
-    # Studenten brauchen den Editor nicht → direkt in die Präsentation.
+    # Students do not need the editor → straight to the presentation.
     if not is_tutor:
         return RedirectResponse(f"/courses/{course_id}/slides/{deck_id}/present")
 
@@ -2134,7 +2134,7 @@ async def slides_deck_page(
     ctx["material_label"] = tr("Slides")
     ctx.update(_slides_theme_ctx(session, course_id))
     ctx["page_title"] = f"{deck.title} — {ctx['course']['name']}"
-    ctx["code_editor"] = True  # CodeMirror (Markdown-Mode) für den Folien-Editor
+    ctx["code_editor"] = True  # CodeMirror (Markdown mode) for the slide editor
     return templates.TemplateResponse("course/slides_edit.html", ctx)
 
 
@@ -2145,7 +2145,7 @@ async def invite_link(
     session: Session = Depends(get_session),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    """Einladungslink (Taste I): Gast-Cookie setzen und auf die Präsentation weiterleiten."""
+    """Invitation link (key I): set guest cookie and redirect to the presentation."""
     inv = slide_invite_service.by_token(session, token)
     headers = {"Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex"}
     if inv is None:
@@ -2153,9 +2153,9 @@ async def invite_link(
             "invite_invalid.html", {"request": request, "page_title": tr("Invalid link")},
             status_code=404, headers=headers)
     deck = session.get(CourseMaterial, inv.deck_id)
-    # ?invited=1: Studis zählen als Zuschauer und folgen automatisch (wie Gäste), bleiben aber eingeloggt
+    # ?invited=1: students count as viewers and follow automatically (like guests), but stay logged in
     resp = RedirectResponse(f"/courses/{deck.course_id}/slides/{deck.id}/present?invited=1", status_code=302, headers=headers)
-    if not slide_invite_service.is_member(session, user, deck.course_id):   # Mitglieder brauchen kein Gast-Cookie
+    if not slide_invite_service.is_member(session, user, deck.course_id):   # members do not need a guest cookie
         resp.set_cookie(slide_invite_service.COOKIE, token, max_age=slide_invite_service.COOKIE_MAX_AGE,
                         httponly=True, samesite="lax", secure=_public_base_url(request).startswith("https"))
     return resp
@@ -2170,11 +2170,11 @@ async def slides_present_page(
     session: Session = Depends(get_session),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    """Präsentation (Reveal.js) / PDF-Export (mit ?print-pdf). Gäste mit Einladungslink: Studi-Ansicht."""
+    """Presentation (Reveal.js) / PDF export (with ?print-pdf). Guests with invitation link: student view."""
     guest = slide_invite_service.guest_for(request, session, user, course_id, deck_id)
     export_html = request.url.path.endswith("/html")
     if export_html and guest:
-        raise HTTPException(404, tr("Slide deck not found."))  # Gäste: kein Export
+        raise HTTPException(404, tr("Slide deck not found."))  # guests: no export
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -2182,7 +2182,7 @@ async def slides_present_page(
     if not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES:
         raise HTTPException(404, tr("Slide deck not found."))
 
-    # Fragen/Notizen in der Präsentation: nur Kurs-Mitglieder (+ Admins), keine Gäste
+    # Questions/notes in the presentation: course members (+ admins) only, no guests
     qa_member = False
     if guest:
         role, is_admin, is_tutor = None, False, False
@@ -2199,7 +2199,7 @@ async def slides_present_page(
         if not deck.is_visible and not is_tutor:
             raise HTTPException(404, tr("Slide deck not found."))
 
-    # Volleigenständige Seite (ohne Kurs-Tab-Leiste): Kontext manuell bauen
+    # Fully standalone page (without course tab bar): build context manually
     ctx = {
         "request": request,
         "page_title": tr("{title} — Presentation", title=deck.title),
@@ -2266,7 +2266,7 @@ async def applet_new_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Media-Studio: neues Medium (Applet/Bild) generieren (nur PROF/Admin)."""
+    """Media studio: generate a new medium (applet/image) (PROF/admin only)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="media")
     if not (ctx["is_tutor"] or ctx["is_admin"]):
         raise HTTPException(403, tr("Only tutors, lecturers and administrators may manage media."))
@@ -2288,7 +2288,7 @@ async def applet_edit_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Media-Studio: Medium bearbeiten (nur PROF/Admin)."""
+    """Media studio: edit a medium (PROF/admin only)."""
     membership, ctx = _course_tab_context(session, user, request, course_id, active_tab="media")
     if not (ctx["is_tutor"] or ctx["is_admin"]):
         raise HTTPException(403, tr("Only tutors, lecturers and administrators may manage media."))
@@ -2453,15 +2453,15 @@ _APPLET_HEIGHT_SCRIPT = (
 )
 
 
-# Applet-API (window.AICampus) — im <head> injiziert, damit Applet-Code sie
-# schon beim Laden nutzen kann. Host: static/js/applet-task.js.
-# State pro User (überall): loadState() / saveState(state) — der Host speichert
-# stellvertretend (sandboxed Iframe), ohne Host nur im Speicher.
-# Aufgaben-Modus: params (URL-Hash), task = {mode, maxPoints, attemptsLeft},
-# onTask(cb), submit({points, feedback}). Maximieren: das Applet bittet den Host,
-# das Iframe über das ganze Browserfenster zu legen (Host: markdown-renderer.js,
-# Popover/Top-Layer). Host bestätigt per {source:"aicampus-expanded"} →
-# AICampus.expanded + window-Event "aicampus-expanded". Esc → zurück.
+# Applet API (window.AICampus) — injected into <head> so applet code can use it
+# already on load. Host: static/js/applet-task.js.
+# State per user (everywhere): loadState() / saveState(state) — the host saves
+# on behalf (sandboxed iframe), without a host only in memory.
+# Task mode: params (URL hash), task = {mode, maxPoints, attemptsLeft},
+# onTask(cb), submit({points, feedback}). Maximize: the applet asks the host
+# to lay the iframe over the whole browser window (host: markdown-renderer.js,
+# popover/top layer). Host confirms via {source:"aicampus-expanded"} →
+# AICampus.expanded + window event "aicampus-expanded". Esc → back.
 _APPLET_API_SCRIPT = (
     "<script>\n"
     "(function () {\n"
@@ -2546,7 +2546,7 @@ _APPLET_API_SCRIPT = (
     "})();\n"
     "</script>\n"
 )
-# Kamera/Mikrofon-Shim (getUserMedia über die Host-Seite, s. Datei-Kopf)
+# Camera/microphone shim (getUserMedia via the host page, see file header)
 _APPLET_API_SCRIPT += (
     "<script>\n"
     + (Path(__file__).parent / "static" / "js" / "applet-media-frame.js").read_text(encoding="utf-8")
@@ -2555,7 +2555,7 @@ _APPLET_API_SCRIPT += (
 
 
 def _with_applet_api_script(html: str) -> str:
-    """Applet-API (window.AICampus) möglichst früh einfügen (idempotent)."""
+    """Insert the applet API (window.AICampus) as early as possible (idempotent)."""
     if "__aicampusApi" in html:
         return html
     for pat in (r"<head\b[^>]*>", r"<body\b[^>]*>", r"<!doctype[^>]*>"):
@@ -2576,12 +2576,12 @@ def _with_applet_height_script(html: str) -> str:
     return _with_applet_api_script(html)
 
 
-# Kamera/Mikrofon für Applets: Chrome erlaubt getUserMedia im sandboxed
-# Iframe nicht → die Host-Seite öffnet das Gerät und reicht die Daten durch
-# (static/js/applet-media-frame.js + Host-Teil in markdown-renderer.js), nur
-# bei <meta name="aicampus-permissions" content="camera microphone">. Für
-# solche Applets zusätzlich CSP: Netzwerk nur zum eigenen Server + gängigen
-# CDNs (Libraries/Modelle laden, Aufnahmen nicht an fremde Server schicken).
+# Camera/microphone for applets: Chrome does not allow getUserMedia in a sandboxed
+# iframe → the host page opens the device and passes the data through
+# (static/js/applet-media-frame.js + host part in markdown-renderer.js), only
+# with <meta name="aicampus-permissions" content="camera microphone">. For
+# such applets additionally CSP: network only to the own server + common
+# CDNs (load libraries/models, do not send recordings to foreign servers).
 APPLET_MEDIA_CSP = ("connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com "
                     "https://cdnjs.cloudflare.com; form-action 'none'")
 
@@ -2602,13 +2602,13 @@ async def serve_media(
     session: Session = Depends(get_session),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    """Authentifizierter Medien-Versand (kein Static-Mount!).
+    """Authenticated media delivery (no static mount!).
 
-    Zugriff für alle Kurs-Mitglieder. Wer ein Medium sehen darf, steuert
-    die Sichtbarkeit des einbindenden Inhalts (Aufgabe/Skript/Slides).
-    Gäste mit Einladungslink: nur Medien, die im Deck vorkommen.
-    Teaser-Medium + in der Kursbeschreibung eingebundene Medien: für alle
-    eingeloggten User (Kurse entdecken / Vorschau).
+    Access for all course members. Who may see a medium is controlled by
+    the visibility of the embedding content (task/script/slides).
+    Guests with invitation link: only media that appear in the deck.
+    Teaser medium + media embedded in the course description: for all
+    logged-in users (discover courses / preview).
     """
     if not re.fullmatch(r"[A-Za-z0-9._\-]+", filename):
         raise HTTPException(404, tr("Media item not found."))
@@ -2629,17 +2629,17 @@ async def serve_media(
     path = media_service.resolve_media_path(course_id, filename)
     if not path:
         raise HTTPException(404, tr("File not found."))
-    # Applets werden unter derselben URL in-place ersetzt (Studio/MCP/Versions-
-    # Restore) → no-store: Der Browser-Memory-Cache würde bei Live-Re-Render
-    # stummen Stale-Content liefern (Chromium revalidiert no-cache-Einträge
-    # für Bilder im Memory-Cache nicht). Bilder/Video: Datei pro Pfad bleibt
-    # unverändert (Re-Upload = neue UUID) → no-cache reicht.
+    # Applets are replaced in place under the same URL (studio/MCP/version
+    # restore) → no-store: the browser memory cache would deliver silent stale
+    # content on live re-render (Chromium does not revalidate no-cache entries
+    # for images in the memory cache). Images/video: file per path stays
+    # unchanged (re-upload = new UUID) → no-cache suffices.
     headers = {
         "Cache-Control": "no-store" if media.media_type == "applet" else "no-cache"
     }
     if media.media_type == "applet" and not filename.lower().endswith(".svg"):
-        # HTML-Applets explizit als HTML markieren — kein MIME-Guessing.
-        # Auto-Size-Boilerplate wird serverseitig injiziert (wirkt auch für manuelle Edits).
+        # Explicitly mark HTML applets as HTML — no MIME guessing.
+        # Auto-size boilerplate is injected server-side (also applies to manual edits).
         headers["X-Content-Type-Options"] = "nosniff"
         raw = path.read_text(encoding="utf-8")
         headers.update(_applet_csp_headers(raw))
@@ -2653,7 +2653,7 @@ async def serve_gallery_media(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Gallery-Medien (nur für Gallery-Berechtigte, nur aktive Einträge)."""
+    """Gallery media (only for gallery-authorized users, only active entries)."""
     gallery_service.require_gallery_user(session, user)
     item = session.exec(
         select(GalleryItem).where(GalleryItem.file_path == filename, GalleryItem.deleted_at.is_(None))
@@ -2676,7 +2676,7 @@ async def serve_avatar(
     filename: str,
     user: User = Depends(get_current_user),
 ):
-    """Profilbild-Versand: für alle eingeloggten User (nicht kurs-spezifisch)."""
+    """Profile picture delivery: for all logged-in users (not course-specific)."""
     if not re.fullmatch(r"[A-Za-z0-9._\-]+", filename):
         raise HTTPException(404, tr("Avatar not found."))
 
@@ -2696,7 +2696,7 @@ async def forum_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Tab 'Forum': Chat in Kanälen für alle Kurs-Mitglieder (Student/Tutor/PROF)."""
+    """Course tab 'Forum': chat in channels for all course members (student/tutor/PROF)."""
     membership, ctx = _course_tab_context(
         session, user, request, course_id, active_tab="forum"
     )
@@ -2710,8 +2710,8 @@ async def forum_page(
     active = next((c for c in channels if c["id"] == channel), None) if channel is not None else None
     channel_selected = active is not None
     if active is None:
-        # Kein (gültiger) Kanal gewählt: Desktop zeigt den ersten Kanal,
-        # die schmale (mobile) Ansicht nur die Kanal-Liste (CSS im Template).
+        # No (valid) channel selected: desktop shows the first channel,
+        # the narrow (mobile) view only the channel list (CSS in the template).
         active = channels[0] if channels else None
 
     ctx["page_title"] = f"Forum — {ctx['course']['name']}"
@@ -2735,11 +2735,11 @@ async def members_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Tab 'Mitglieder': für alle Kurs-Mitglieder, read-only je Rolle.
+    """Course tab 'Members': for all course members, read-only per role.
 
-    - PROF/Admin: volle Verwaltung (Rollen, Gruppen, Hinzufügen/Entfernen)
-    - TUTOR: nur Liste mit Name / Username / Gruppe
-    - STUDENT: nur Name / Username
+    - PROF/admin: full management (roles, groups, add/remove)
+    - TUTOR: list only with name / username / group
+    - STUDENT: name / username only
     """
     membership, ctx = _course_tab_context(
         session, user, request, course_id, active_tab="members"
@@ -2748,7 +2748,7 @@ async def members_page(
 
     is_admin = user.role == GlobalUserRole.ADMIN
 
-    # Admin: darf alles — auch ohne Membership
+    # Admin: may do everything — even without membership
     if not is_admin and membership is None:
         raise HTTPException(403, tr("Only course members can see the member list."))
 
@@ -2760,7 +2760,7 @@ async def members_page(
         member_view = "student"
     ctx["member_view"] = member_view
 
-    # Alle Mitglieder mit User-Info laden
+    # Load all members with user info
     user_courses = session.exec(
         select(UserCourse).where(UserCourse.course_id == course_id)
     ).all()
@@ -2805,7 +2805,7 @@ async def course_settings_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Tab 'Einstellungen': Kurs-Grunddaten bearbeiten (nur PROF/Admin)."""
+    """Course tab 'Settings': edit course basics (PROF/admin only)."""
     membership, ctx = _course_tab_context(
         session, user, request, course_id, active_tab="settings"
     )
@@ -2814,7 +2814,7 @@ async def course_settings_page(
     archived_at = session.get(Course, course_id).archived_at
     ctx["archived_at"] = archived_at.date().isoformat() if archived_at else ""
 
-    # Papierkorb: soft gelöschte Kurs-Inhalte (Bypass, damit die Filter sie sehen)
+    # Trash: soft-deleted course content (bypass so the filters see it)
     trash = []
     trash_queries = [
         ("task", Task, tr("Task")),
@@ -2847,7 +2847,7 @@ async def trash_restore(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF)),
 ):
-    """Soft gelöschtes Kurs-Item aus dem Papierkorb wiederherstellen (PROF/Admin)."""
+    """Restore a soft-deleted course item from the trash (PROF/admin)."""
     kind_model = {
         "task": Task,
         "material": CourseMaterial,
@@ -2864,10 +2864,10 @@ async def trash_restore(
         raise HTTPException(409, tr("Item is not in the trash."))
 
     trash_service.restore(session, entity)
-    # Usages aus dem Markdown-Scan neu aufbauen (gelöschte Usages tauchen wieder auf)
+    # Rebuild usages from the Markdown scan (deleted usages reappear)
     sync_media_usages(session, course_id)
     if kind == "media":
-        # Live-Update: offene Medien-Listen/Studio-Tabs zeigen die Kachel wieder.
+        # Live update: open media lists/studio tabs show the tile again.
         notifications.push_content_updated(
             session, course_id, "applet" if entity.media_type == "applet" else "media", entity.id
         )
@@ -2882,11 +2882,11 @@ async def join_page(
     session: Session = Depends(get_session),
 ):
     """
-    Einladungsseite — Student tritt dem Kurs bei.
+    Invitation page — student joins the course.
 
-    Bei Klick auf den Einladungslink landet der Student hier.
-    - Ist er bereits angemeldet → direkt beitreten.
-    - Ist er nicht angemeldet → Redirect zum Login mit Next-URL.
+    Clicking the invitation link lands the student here.
+    - If already logged in → join directly.
+    - If not logged in → redirect to login with next URL.
     """
     invite = session.exec(
         select(CourseInvite).where(CourseInvite.token == token)
@@ -2895,11 +2895,11 @@ async def join_page(
     if not invite:
         raise HTTPException(404, tr("Invite link invalid or no longer available."))
 
-    # Ablauf prüfen
+    # Check expiry
     if invite.expires_at and invite.expires_at < datetime.now():
         raise HTTPException(410, tr("This invite link has expired."))
 
-    # Max-Nutzungen prüfen
+    # Check max uses
     if invite.max_uses is not None and invite.used_count >= invite.max_uses:
         raise HTTPException(410, tr("This invite link has already reached its maximum number of uses."))
 
@@ -2907,7 +2907,7 @@ async def join_page(
     if not course:
         raise HTTPException(404, tr("Course not found."))
 
-    # Kurs-Teaser (Medium aus den Kurs-Einstellungen) für die Einladungsseite
+    # Course teaser (medium from the course settings) for the invitation page
     teaser = _course_teaser(session, course)
 
     user = None
@@ -2917,23 +2917,23 @@ async def join_page(
         pass
 
     if not user:
-        # Nicht eingeloggt → Redirect zum Login mit Next-URL
+        # Not logged in → redirect to login with next URL
         next_url = f"/join/{token}"
         redirect = RedirectResponse(url=f"/login?next={next_url}", status_code=302)
-        # Wir speichern eine kleine Message im Session-Flash (hier via Query-Param)
+        # We store a small message in the session flash (here via query param)
         return redirect
 
     assert user.id is not None, "User-ID ist None"
     user_id = user.id
 
-    # Bereits im Kurs?
+    # Already in the course?
     existing = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user_id)
         .where(UserCourse.course_id == invite.course_id)
     ).first()
 
-    # Bestehende Mitglieder: Link darf nur hochstufen (Student → Tutor → Prof), nie herabstufen
+    # Existing members: the link may only upgrade (student → tutor → prof), never downgrade
     rank = {CourseRole.STUDENT: 0, CourseRole.TUTOR: 1, CourseRole.PROF: 2}
     upgrade = existing is not None and rank[invite.role] > rank[existing.role_in_course]
     if existing and not upgrade:
@@ -2960,7 +2960,7 @@ async def join_page(
         existing.role_in_course = invite.role
         session.add(existing)
     else:
-        # Dem Kurs mit der Link-Rolle hinzufügen (Link umgeht Freigabe + Kapazität, nicht die Archivierung)
+        # Add to the course with the link role (link bypasses approval + capacity, not archiving)
         enrollment_service.enroll(session, user, course, via_invite=True, role=invite.role)
 
     invite.used_count += 1
@@ -2991,18 +2991,18 @@ async def join_page(
 
 
 def _mc_context(task, is_tutor: bool, user_id: Optional[int] = None):
-    """mc_data für den Template-Kontext (None bei Nicht-MC-Aufgaben).
+    """mc_data for the template context (None for non-MC tasks).
 
-    Studenten sehen NUR die Options-Texte (ggf. geshuffelt, Seed aus
-    User-ID) — Correct-Flags und Feedback dürfen nicht im DevTools
-    erkennbar sein.
+    Students see ONLY the option texts (shuffled if applicable, seed from
+    user ID) — correct flags and feedback must not be
+    discoverable in the DevTools.
     """
     if task.task_type.value != "mc" or not task.mc_data:
         return None
     try:
         data = parse_mc_data(task.mc_data)
     except McValidationError as e:
-        logger.warning("mc_data von Task %s ist ungültig: %s", task.id, e)
+        logger.warning("mc_data of task %s is invalid: %s", task.id, e)
         return None
     if is_tutor:
         return _mc_tutor_view(data)
@@ -3010,11 +3010,11 @@ def _mc_context(task, is_tutor: bool, user_id: Optional[int] = None):
 
 
 def _pick_task_template(candidates: list[str]) -> str:
-    """Wählt das erste vorhandene Template aus candidates (Fallback: letzter Eintrag).
+    """Picks the first existing template from candidates (fallback: last entry).
 
-    Ermöglicht typspezifische Templates (z. B. task_detail_code.html,
-    task_solve_workspace.html) mit Fallback auf die Base-Vorlage,
-    ohne dass fehlende Dateien einen 500-Fehler verursachen.
+    Enables type-specific templates (e.g. task_detail_code.html,
+    task_solve_workspace.html) with fallback to the base template,
+    without missing files causing a 500 error.
     """
     for name in candidates:
         try:
@@ -3026,7 +3026,7 @@ def _pick_task_template(candidates: list[str]) -> str:
 
 
 def _applet_options(session: Session, course_id: int) -> list[dict]:
-    """HTML-Applets des Kurses (Auswahl im Editor einer Applet-Aufgabe)."""
+    """HTML applets of the course (selection in the editor of an applet task)."""
     return [
         {"id": m.id, "title": m.title, "url": media_service.media_url(m)}
         for m in session.exec(
@@ -3053,7 +3053,7 @@ async def new_task_page(
 
     courses = _get_user_courses(user, session)
 
-    # Rolle im Kurs ermitteln
+    # Determine role in the course
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -3061,30 +3061,30 @@ async def new_task_page(
     ).first()
     course_role = membership.role_in_course.value if membership else "TUTOR"
 
-    # Global-Admin zeigt als PROF im Kurs-Kontext
+    # Global admin shows as PROF in the course context
     if user.role == GlobalUserRole.ADMIN:
         course_role = "PROF"
 
-    # Typ des Templates: Default „text“, per Query-Param umschaltbar (z. B. ?task_type=mc).
-    # Workspace ist immer wählbar — ohne erreichbare Engine degradiert die View sauber.
+    # Template type: default "text", switchable via query param (e.g. ?task_type=mc).
+    # Workspace is always selectable — without a reachable engine the view degrades cleanly.
     allowed_types = ("text", "workspace", "mc", "upload", "extern", "applet")
     tpl_type = request.query_params.get("task_type", "text")
     if tpl_type not in allowed_types:
         tpl_type = "text"
     template = _pick_task_template([f"tutor/task_detail_{tpl_type}.html", "tutor/task_detail_base.html"])
 
-    # Prev-Link schon auf der New-Seite zeigen: Die neue Aufgabe landet
-    # am Ende der Liste (display_order = max + 1, s. create_task) →
-    # „Vorherige“ ist die aktuell letzte Aufgabe (TUT/PROF sieht auch
-    # versteckte, wie in task_page). Ohne den Link springt das Layout
-    # erst nach Anlage + Reload.
+    # Show the prev link already on the new page: the new task lands
+    # at the end of the list (display_order = max + 1, see create_task) →
+    # "Previous" is the currently last task (TUT/PROF also sees
+    # hidden ones, like in task_page). Without the link the layout
+    # only jumps after creation + reload.
     prev_task = session.exec(
         select(Task)
         .where(Task.course_id == course_id)
         .order_by(Task.display_order.desc())  # type: ignore[attr-defined]
     ).first()
 
-    # Kurs-Tab-Leiste: „Aufgaben" ist aktiv
+    # Course tab bar: "Tasks" is active
     _tab_membership, tab_ctx = _course_tab_context(
         session, user, request, course_id, active_tab="tasks"
     )
@@ -3111,7 +3111,7 @@ async def new_task_page(
             "next_task": None,
             "tpl_type": tpl_type,
             "is_tutor": True,
-            "code_editor": True,  # CodeMirror (Markdown-Mode) für Aufgabenstellung/Musterlösung
+            "code_editor": True,  # CodeMirror (Markdown mode) for task description/model solution
             "LLM_TIMEOUT": LLM_TIMEOUT,
         },
     )
@@ -3125,7 +3125,7 @@ async def task_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Einzelne Aufgabe: Bearbeiten (Student) oder erstellen (Tutor)."""
+    """Single task: edit (student) or create (tutor)."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -3148,28 +3148,28 @@ async def task_page(
 
     is_tutor = membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
 
-    # Studenten duerfen versteckte Aufgaben nicht sehen
+    # Students must not see hidden tasks
     if not is_tutor and not task.is_visible:
         raise HTTPException(404, tr("Task not found or not released yet."))
 
-    # Tutoren koennen mit ?as_student=1 die Aufgabe aus Studentensicht sehen
+    # Tutors can view the task from the student's perspective with ?as_student=1
     is_student_view = is_tutor and request.query_params.get("as_student") in ("1", "true")
 
-    # Kurs-Tab-Leiste: „Aufgaben" ist aktiv. Die Tabs zeigen immer die
-    # eigentliche Rolle des Nutzers — der as_student-Preview betrifft nur
-    # den Inhalt der Aufgaben-Seite, nicht die Navigation.
+    # Course tab bar: "Tasks" is active. The tabs always show the
+    # user's actual role — the as_student preview only affects
+    # the content of the task page, not the navigation.
     _tab_membership, tab_ctx = _course_tab_context(
         session, user, request, course_id, active_tab="tasks",
     )
 
     is_workspace = task.task_type.value == "workspace"
 
-    # Tutoren in Student-View: Zeige alle Aufgaben (auch versteckte) bei Prev/Next
-    show_hidden = is_tutor  # egal ob as_student oder nicht
+    # Tutors in student view: show all tasks (also hidden) for prev/next
+    show_hidden = is_tutor  # regardless of as_student or not
 
-    # Typspezifisches Template (task_detail_{type}.html / task_solve_{type}.html)
-    # mit Fallback auf die Base-Vorlage. Tutoren können per ?task_type=
-    # umschalten (z. B. Text-Aufgabe im MC-Template öffnen, um den Typ zu ändern).
+    # Type-specific template (task_detail_{type}.html / task_solve_{type}.html)
+    # with fallback to the base template. Tutors can switch via ?task_type=
+    # (e.g. open a text task in the MC template to change the type).
     if is_tutor and not is_student_view:
         tpl_type = task.task_type.value
         override = request.query_params.get("task_type")
@@ -3183,7 +3183,7 @@ async def task_page(
     courses = _get_user_courses(user, session)
 
     # Find previous and next task in the same course
-    # Studenten: nur sichtbar e Aufgaben, TUTs/PROFs: alle Aufgaben
+    # Students: only visible tasks, TUTs/PROFs: all tasks
     prev_query = (
         select(Task)
         .where(Task.course_id == course_id)
@@ -3194,7 +3194,7 @@ async def task_page(
         prev_query = prev_query.where(Task.is_visible == True)  # type: ignore[operator]
     prev_task = session.exec(prev_query).first()
 
-    # Studenten: nur sichtbar e Aufgaben, TUTs/PROFs: alle Aufgaben
+    # Students: only visible tasks, TUTs/PROFs: all tasks
     next_query = (
         select(Task)
         .where(Task.course_id == course_id)
@@ -3207,8 +3207,8 @@ async def task_page(
 
     my_submissions = []
     latest_points = 0
-    # Text-Aufgabe: Draft (Autosave) für den Editor-Startzustand —
-    # ohne Draft fällt das Template auf text_template zurück.
+    # Text task: draft (autosave) for the editor start state —
+    # without a draft the template falls back to text_template.
     draft_solution: Optional[str] = None
     draft_updated_at = None
     if not is_tutor or is_student_view:
@@ -3227,7 +3227,7 @@ async def task_page(
             .where(Submission.student_id == user.id)
             .order_by(Submission.submitted_at.desc())  # type: ignore[attr-defined]
         ).all()
-        # Serialize zu sichere Dicts — keine rohen ORM-Objekte ans Template!
+        # Serialize to safe dicts — no raw ORM objects to the template!
         my_submissions = []
         for sub in subs:
             feedbacks = []
@@ -3258,11 +3258,11 @@ async def task_page(
                 "feedback_list": feedbacks,
             })
 
-        # MC: Historie-Ergebniskarten — das bei der Einreichung persistierte,
-        # self-contained Ergebnis (Options-Texte, Status, Feedback, Punkte
-        # in der Originalreihenfolge der Aufgabe). Es wird nie neu
-        # berechnet: altes Feedback bleibt unverändert, auch wenn die
-        # Aufgabe später bearbeitet oder neu gemischt wird.
+        # MC: history result cards — the self-contained result persisted
+        # at submission (option texts, status, feedback, points
+        # in the task's original order). It is never
+        # recomputed: old feedback stays unchanged, even if the
+        # task is edited or reshuffled later.
         if task.task_type.value == "mc":
             for sub_dict in my_submissions:
                 res = None
@@ -3308,15 +3308,15 @@ async def task_page(
             other_scores.append(_get_best_score(other_subs))
         task_percentile = _calculate_percentile(latest_points, other_scores)
 
-        # Gruppen-Durchschnitt: Alle Kursstudenten zählen (ohne Abgabe = 0 Punkte)
+        # Group average: all course students count (without submission = 0 points)
         all_scores = other_scores + [latest_points]
         task_group_avg = round(sum(all_scores) / len(all_scores), 1)
     else:
         task_percentile = None
         task_group_avg = None
 
-    # Musterlösung nur an Studenten (bzw. Tutor in Student-Ansicht), wenn freigegeben —
-    # sonst gelangt sie gar nicht erst ins HTML.
+    # Model solution only to students (or tutor in student view) if released —
+    # otherwise it never even reaches the HTML.
     student_solution = (
         task.model_solution
         if (not is_tutor or is_student_view) and solution_released(task, len(my_submissions))
@@ -3352,10 +3352,10 @@ async def task_page(
                 "hints_enabled": task.hints_enabled,
                 "auto_grading_enabled": task.auto_grading_enabled,
                 "solution_release": task.solution_release if is_tutor else None,
-                # Workspace: Main-Datei für alle (Editor-Modus),
-                # Spec/Dataset/Status nur für Tutoren
+                # Workspace: main file for everyone (editor mode),
+                # spec/dataset/status only for tutors
                 "workspace_main_file": task.workspace_main_file,
-                # Workspace-Umgebung (nur Tutor): Simple-Fields im
+                # Workspace environment (tutor only): simple fields in
                 # task_detail_workspace.html
                 "workspace_timeout": task.workspace_timeout if is_tutor else None,
                 "workspace_cpu": task.workspace_cpu if is_tutor else None,
@@ -3363,18 +3363,18 @@ async def task_page(
                 "workspace_disk_quota": task.workspace_disk_quota if is_tutor else None,
                 "workspace_internet": task.workspace_internet if is_tutor else None,
                 "workspace_assets_status": task.workspace_assets_status if is_tutor else None,
-                # Compute-Engines/Image-Spec (nur Tutor)
+                # Compute engines/image spec (tutor only)
                 "workspace_engines": (
                     json.loads(task.workspace_engines)
                     if (task.workspace_engines and is_tutor) else None),
                 "workspace_image": task.workspace_image if is_tutor else None,
-                # Multiple-Choice (Student: nur Options-Texte, Tutor: komplett).
-                # ?as_student=1 → Student-Ansicht (Options-Reihenfolge wird
-                # bei jedem Seitenaufruf neu gemischt).
+                # Multiple choice (student: option texts only, tutor: complete).
+                # ?as_student=1 → student view (option order is
+                # reshuffled on every page load).
                 "mc_data": _mc_context(
                     task, is_tutor and not is_student_view, user.id),
-                # Upload: Template-Name für alle (Download-Button),
-                # Musterlösungs-Datei nur für Tutoren
+                # Upload: template name for everyone (download button),
+                # model solution file only for tutors
                 "upload_template": task.upload_template,
                 "has_upload_template": (
                     upload_service.task_upload_file(task.id, task.upload_template) is not None),
@@ -3382,9 +3382,9 @@ async def task_page(
                 "has_upload_solution_file": (
                     upload_service.task_upload_file(task.id, task.upload_solution_file) is not None
                     if is_tutor else False),
-                # Anzahl der Studierenden mit Abgabe (nur Tutor) —
-                # „Alle als Zip“-Button (passt zur Ordner-Anzahl im Zip)
-                # Applet: Medium-URL inkl. #Parameter
+                # Number of students with a submission (tutor only) —
+                # "All as zip" button (matches the folder count in the zip)
+                # Applet: medium URL incl. #parameters
                 "applet_src": task.applet_src,
                 "upload_submitter_count": (
                     len({s.student_id for s in task.submissions}) if is_tutor else 0),
@@ -3395,27 +3395,27 @@ async def task_page(
             "draft_updated_at": draft_updated_at,
             "tabs": tab_ctx["tabs"],
             "tpl_type": tpl_type,
-            # Applet-Aufgabe (Tutor-Editor): Auswahl der HTML-Applets des Kurses
+            # Applet task (tutor editor): selection of the course's HTML applets
             "applet_options": (_applet_options(session, course_id)
                                if is_tutor and not is_student_view and tpl_type == "applet" else []),
             "code_editor": is_tutor or is_workspace,  # Tutoren + Workspace-IDE: CodeMirror
             "my_submissions": my_submissions,
             "latest_points": latest_points,
             "total_attempts": len(my_submissions),
-            # archivierter Kurs → keine Abgabe mehr (analog zur abgelaufenen Deadline)
+            # archived course → no more submissions (analogous to an expired deadline)
             "course_archived": tab_ctx["is_archived"],
-            # alle Versuche verbraucht → keine Abgabe mehr (analog zur abgelaufenen Deadline)
+            # all attempts used → no more submissions (analogous to an expired deadline)
             "attempts_exhausted": (task.task_type.value != "extern" and bool(task.max_attempts)
                                     and len(my_submissions) >= task.max_attempts),
             "task_percentile": task_percentile,
             "task_group_avg": task_group_avg,
-            # Preview-Subdomain-Basis (leer/null = aus, s. config)
+            # Preview subdomain base (empty/null = off, see config)
             "preview_base_domain": PREVIEW_BASE_DOMAIN or None,
 
             "LLM_TIMEOUT": LLM_TIMEOUT,
-            # Maximaler Grading-Rahmen (LLM_TIMEOUT + ggf. Workspace-Testlauf):
-            # Frontend-Polling gibt erst danach auf — gleiche Zeitbasis wie
-            # der serverseitige Grading-Timeout (keine 120s-vs-300s-Lücke).
+            # Maximum grading window (LLM_TIMEOUT + possibly workspace test run):
+            # frontend polling gives up only after that — same time base as
+            # the server-side grading timeout (no 120s-vs-300s gap).
             "grading_poll_timeout": max_grading_seconds(task),
             "prev_task": {"id": prev_task.id, "title": prev_task.title} if prev_task else None,
             "next_task": {"id": next_task.id, "title": next_task.title} if next_task else None,
@@ -3431,9 +3431,9 @@ async def task_print_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """PDF-Export einer Aufgabe (Studierenden-Sicht): Aufgabenstellung, eigene
-    letzte Einreichung, Feedback und — falls freigegeben — Musterlösung.
-    Nutzt die Print-Seite des Skript-Exports (script_print.html)."""
+    """PDF export of a task (student view): task description, own
+    latest submission, feedback and — if released — model solution.
+    Uses the print page of the script export (script_print.html)."""
     course = session.get(Course, course_id)
     task = session.get(Task, task_id)
     if not course or not task or task.course_id != course_id:
@@ -3526,7 +3526,7 @@ async def overview_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Tab 'Übersicht': Punkte-Tabelle mit Excel-Export (PROF/Tutor)."""
+    """Course tab 'Overview': points table with Excel export (PROF/tutor)."""
     membership, ctx = _course_tab_context(
         session, user, request, course_id, active_tab="overview"
     )
@@ -3544,10 +3544,10 @@ async def live_dashboard_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Anonymisiertes Live-Dashboard (PROF/Tutor/Admin).
+    """Anonymized live dashboard (PROF/tutor/admin).
 
-    Für alle anderen (z.B. Studenten, die den Link aus den Slides
-    folgen) wird eine freundliche Zugriffs-Sperre gerendert statt 403.
+    For everyone else (e.g. students following the link from the
+    slides) a friendly access block is rendered instead of 403.
     """
     course = session.get(Course, course_id)
     if not course:
@@ -3594,12 +3594,12 @@ async def live_mc_dashboard_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Anonymisiertes MC-Details-Dashboard (PROF/Tutor/Admin).
+    """Anonymized MC details dashboard (PROF/tutor/admin).
 
-    Antwortverteilung der MC-Aufgaben (wie oft welche Option gewählt
-    wurde), ohne jede studentenidentifizierenden Daten. Für alle
-    anderen (z. B. Studenten) wird eine freundliche Zugriffs-Sperre
-    gerendert statt 403.
+    Answer distribution of the MC tasks (how often each option was
+    chosen), without any student-identifying data. For everyone
+    else (e.g. students) a friendly access block is rendered
+    instead of 403.
     """
     course = session.get(Course, course_id)
     if not course:
@@ -3660,7 +3660,7 @@ async def submission_review_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Tutor: Bewertungsseite für eine Studenteneinreichung."""
+    """Tutor: grading page for a student submission."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -3684,14 +3684,14 @@ async def submission_review_page(
 
     courses = _get_user_courses(user, session)
 
-    # Kurs-Tab-Leiste: „Übersicht" ist aktiv (Bewertung wird dort verlinkt)
+    # Course tab bar: "Overview" is active (grading is linked there)
     _tab_membership, tab_ctx = _course_tab_context(
         session, user, request, course_id, active_tab="overview"
     )
 
-    # Previous and next visible tasks (like student view) — bei übergebenem
-    # Aufgabenfilter (aus der Übersicht) nur innerhalb der gefilterten
-    # Aufgaben navigieren; gleiche Semantik wie in der Punktetabelle.
+    # Previous and next visible tasks (like student view) — when a task
+    # filter is passed (from the overview) navigate only within the filtered
+    # tasks; same semantics as in the points table.
     filter_text = request.query_params.get("filter_text", "").strip()
     type_filter = request.query_params.get("type_filter", "").strip()
 
@@ -3715,9 +3715,9 @@ async def submission_review_page(
             next_task_obj = nav_tasks[i + 1] if i + 1 < len(nav_tasks) else None
             break
 
-    # Aus der Übersicht übernommener Filter-/Sortier-State: wird von der
-    # Review-Seite für die Studenten-Liste genutzt und bei allen
-    # Navigations-Links unverändert mitgegeben.
+    # Filter/sort state taken over from the overview: used by the
+    # review page for the student list and passed unchanged
+    # to all navigation links.
     review_params = {
         k: request.query_params[k]
         for k in ("filter_text", "type_filter", "annotation_filter", "sort", "sort_dir")
@@ -3786,8 +3786,8 @@ async def submission_review_page(
             "task_title": task.title,
             "task_type_display": task_type_display,
             "task_type": task.task_type.value,
-            # Code-Mirror-Shim für Workspace-Abgaben (Read-only-Editor
-            # in der Lösungsdarstellung, s. base.html {% if code_editor %})
+            # CodeMirror shim for workspace submissions (read-only editor
+            # in the solution display, see base.html {% if code_editor %})
             "code_editor": task.task_type.value in ("workspace", "upload"),
             "max_points": task.max_points,
             "student_name": student.name,
@@ -3816,7 +3816,7 @@ async def settings_page(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """User-Einstellungen: Name / Passwort ändern."""
+    """User settings: change name / password."""
     courses = _get_user_courses(user, session)
     use_ldap = not user.password_hash  # LDAP-User haben keinen DB-Password-Hash
 
@@ -3833,7 +3833,7 @@ async def settings_page(
             "selected_course_id": None,
             "is_admin": user.role == GlobalUserRole.ADMIN,
             "use_ldap": use_ldap,
-            "code_editor": True,  # CodeMirror (Markdown-Mode) für den Steckbrief-Editor
+            "code_editor": True,  # CodeMirror (Markdown mode) for the profile editor
             "profile_md": user.profile or "",
             "mcp_url": (
                 f"https://{PUBLIC_DOMAIN}/mcp/"
@@ -3882,16 +3882,16 @@ async def admin_page(
     user: User = Depends(get_current_user),
 ):
     """Admin: Kurse verwalten, User erstellen, Settings."""
-    # Admin-Check (manuell, da wir in Page-Route sind)
+    # Admin check (manual, since we are in a page route)
     if user.role != GlobalUserRole.ADMIN:
         raise HTTPException(403, tr("Administrators only."))
 
-    # Alle Kurse für den Überblick (inkl. Papierkorb, für Restore)
+    # All courses for the overview (incl. trash, for restore)
     all_courses = session.exec(
         select(Course).execution_options(**SOFT_DELETE_BYPASS)
     ).all()
 
-    # Memberships des Users sammeln (für Link-Logik)
+    # Collect the user's memberships (for link logic)
     user_memberships = session.exec(
         select(UserCourse).where(UserCourse.user_id == user.id)
     ).all()

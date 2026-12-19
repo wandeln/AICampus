@@ -1,8 +1,8 @@
-"""Eine Einreichung neu vom LLM korrigieren (nach einem Grading-Fehler).
+"""Re-grade a submission with the LLM (after a grading error).
 
-Löscht NUR die bestehenden LLM-Feedbacks der Einreichung (manuelle
-Korrekturen bleiben erhalten!), führt dann das normale LLM-Grading erneut
-aus und informiert den Student per Glocke.
+Deletes ONLY the submission's existing LLM feedbacks (manual
+corrections are kept!), then reruns the normal LLM grading
+and notifies the student via the bell.
 
 Start: python scripts/regrade_submission.py <submission_id>
 """
@@ -22,11 +22,11 @@ async def run(submission_id: int) -> int:
     with Session(engine) as session:
         sub = session.get(Submission, submission_id)
         if not sub:
-            print(f"Einreichung {submission_id} nicht gefunden.")
+            print(f"Submission {submission_id} not found.")
             return 1
         task = session.get(Task, sub.task_id)
         if not task:
-            print("Aufgabe nicht gefunden.")
+            print("Task not found.")
             return 1
 
         # Nur LLM-Feedbacks entfernen (manuelle Korrekturen bleiben!)

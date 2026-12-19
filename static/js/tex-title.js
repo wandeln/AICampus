@@ -1,6 +1,6 @@
-// Inline-LaTeX ($…$ bzw. \(…\)) in Titeln (Slide-Decks, Übungsaufgaben).
-// Rendert alle Elemente mit Klasse .tex-title — auch nachträglich per JS/htmx
-// eingefügte oder per textContent geänderte (MutationObserver).
+// Inline LaTeX ($…$ or \(…\)) in titles (slide decks, exercises).
+// Renders all elements with class .tex-title — including those inserted later via JS/htmx
+// or changed via textContent (MutationObserver).
 (function () {
   const OPTS = {
     delimiters: [
@@ -11,12 +11,12 @@
   };
 
   function renderEl(el) {
-    // Eigene Ausgabe unverändert → nichts tun. Sonst Endlosschleife mit dem
-    // MutationObserver: auto-render ersetzt Text mit unpaarigem „$“ bei
-    // jedem Aufruf neu (ohne .katex) → neue Mutation → erneuter Aufruf.
+    // Own output unchanged → do nothing. Otherwise an endless loop with the
+    // MutationObserver: auto-render replaces text with an unpaired "$" anew on
+    // every call (without .katex) → new mutation → another call.
     if (el.__texOut === el.textContent) return;
     if (!el.querySelector(".katex") && /\$|\\\(/.test(el.textContent)) {
-      try { renderMathInElement(el, OPTS); } catch (e) { /* Titel bleibt Text */ }
+      try { renderMathInElement(el, OPTS); } catch (e) { /* title stays text */ }
     }
     el.__texOut = el.textContent;
   }
@@ -34,7 +34,7 @@
     scan(document.body);
     new MutationObserver((muts) => {
       for (const m of muts) {
-        // Text in einem Titel geändert → nur diesen Titel neu rendern
+        // Text in a title changed → re-render only this title
         const t = m.target instanceof Element && m.target.closest(".tex-title");
         if (t) renderEl(t);
         m.addedNodes.forEach(scan);

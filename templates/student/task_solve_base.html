@@ -6,7 +6,7 @@
 {% block content %}
 <div class="max-w-7xl mx-auto">
 
-  <!-- Kurs-Header + Kurs-Tabs (wie auf den anderen Kurs-Tab-Seiten) -->
+  <!-- Course header + course tabs (as on the other course tab pages) -->
   {% include "course/_course_header.html" %}
   {% set tabs_max_w = "max-w-7xl" %}
   {% include "course/_tabs.html" %}
@@ -59,7 +59,7 @@
 
     <h1 class="tex-title text-2xl font-bold text-gray-900 mt-3">{{ task.title }}</h1>
 
-    {# Chips: umbrechen statt überlaufen (mobil); einzelne Chips bleiben einzeilig #}
+    {# Chips: wrap instead of overflow (mobile); individual chips stay single-line #}
     <div class="flex flex-wrap gap-2 mt-3 whitespace-nowrap">
       <span class="px-2 py-0.5 rounded text-xs font-medium
         {% if task.task_type == 'workspace' %}bg-indigo-100 text-indigo-700
@@ -104,7 +104,7 @@
         <template id="task-description-raw">{{ (task.description or '') | tojson }}</template>
       </div>
 
-      <!-- Musterlösung (nur wenn vom Tutor freigegeben; standardmäßig eingeklappt) -->
+      <!-- Sample solution (only if released by the tutor; collapsed by default) -->
       {% if student_solution %}
       <div class="card">
         <details id="model-solution-details">
@@ -132,8 +132,8 @@
           </div>
 
           <div class="flex items-end gap-2 pt-2 pb-2 bg-red-50" style="position:sticky;bottom:0px;">
-            {# Textarea statt Input: mehrzeilige Fragen, Enter = Senden,
-               Shift+Enter = Zeilenumbruch (wie im Forum). #}
+            {# Textarea instead of input: multi-line questions, Enter = send,
+                  Shift+Enter = line break (as in the forum). #}
             <textarea id="hint-input" rows="1" maxlength="2000" placeholder="{{ _('Your question… (Markdown & LaTeX)') }}"
                    class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                    style="min-width: 0;"
@@ -152,8 +152,8 @@
 
     </div>
 
-    <!-- Ziehbarer Trenner (Aufgabenstellung ↔ Solution; nur lg+;
-         Doppelklick = Standardbreite) -->
+    <!-- Draggable divider (task description ↔ solution; lg+ only;
+              double-click = default width) -->
     <div id="solve-split-handle" role="separator"
          title="{{ _('Drag: adjust column widths · Double-click: default width') }}"></div>
 
@@ -169,8 +169,8 @@
                 <div id="points-progress">
                 <div class="flex justify-between mb-1">
                     <span class="text-gray-600">{{ _("Points") }}</span>
-                    {# Noch nicht bearbeitet → 0 (grau); abgegeben aber noch nicht
-                       korrigiert → ? (grau); bewertet → rot/gelb/grün (0 Punkte = rot) #}
+                    {# Not yet worked on → 0 (grey); submitted but not yet
+                          graded → ? (grey); graded → red/yellow/green (0 points = red) #}
                     <span id="points-text" class="font-semibold
                         {% if total_attempts == 0 or not my_submissions[0].feedback_list %}text-gray-400
                         {% elif latest_points >= task.max_points * 0.8 %}text-green-600
@@ -185,7 +185,7 @@
                 </div>
                 </div>
 
-                <!-- Kurs-Durchschnitt und Perzentil -->
+                <!-- Course average and percentile -->
                 <div class="flex justify-between mb-1">
                     {% if task_group_avg is not none %}
                     <span id="group-avg-row">
@@ -239,9 +239,9 @@
             </div>
         </div>
 
-      {# Solution-Area je Aufgabentyp (task_solve_text.html etc.) –
-         nach abgelaufener Deadline oder verbrauchten Versuchen wird sie
-         komplett ausgeblendet #}
+      {# Solution area per task type (task_solve_text.html etc.) –
+            after the deadline has passed or attempts are used up it is
+            hidden completely #}
       {% if course_archived %}
       <div class="card border-red-200 bg-red-50 p-8 rounded-2xl text-center">
         <div class="text-3xl mb-2">🗄️</div>
@@ -304,10 +304,10 @@
               <p class="text-gray-400 text-sm italic">{{ _("No submission — this grading was assigned manually by the tutor/lecturer.") }}</p>
               {% elif task.task_type == 'workspace' %}
                  {% if sub.workspace_snapshot %}
-                 {# Eingebettete Review-IDE (Multi-Instance per ws_inst):
-                    Cold-State (noch kein Container) zeigt die
-                    Snapshot-Dateien read-only; ▶ Starten legt den
-                    Review-Container aus dem Snapshot an. #}
+                 {# Embedded review IDE (multi-instance via ws_inst):
+                       cold state (no container yet) shows the
+                       snapshot files read-only; ▶ Start creates the
+                       review container from the snapshot. #}
                  {% set ws_inst = "sub" ~ sub.id %}
                  {% set ws_api = "/api/review/tasks/" ~ task.id ~ "/submissions/" ~ sub.id ~ "/workspace" %}
                  {% set ws_title = "" %}
@@ -375,21 +375,21 @@
                       readOnlyCheck: function () { return true; },
                       emptyMsg: {{ _("(no files in this submission)") | tojson }},
                     });
-                    ui.refresh();  // init lädt keine Dateien selbst
+                    ui.refresh();  // init loads no files itself
                   })();
                 </script>
                 {% else %}
                 <p class="text-gray-400 text-sm italic">{{ _("No file received.") }}</p>
                 {% endif %}
               {% elif task.task_type == 'applet' %}
-                <!-- Applet: Abgabe direkt im Review-Modus (state der Einreichung) -->
+                <!-- Applet: submission directly in review mode (state of the submission) -->
                 <div class="applet-result">
                   <template type="application/json">{{ (sub.applet_result.state if sub.applet_result else None) | tojson }}</template>
                 </div>
               {% else %}
                 {% if task.task_type == 'mc' and sub.mc_result %}
-                <!-- MC: farbcodierte Ergebnis-Karte (tp/fp/fn/tn), dieselbe
-                     wie nach frischem Submit — clientseitig per renderMcResultCard -->
+                <!-- MC: color-coded result card (tp/fp/fn/tn), the same
+                          as after a fresh submit — client-side via renderMcResultCard -->
                 <div class="solution-container">
                   <template class="markdown-mc" type="application/json">{{ sub.mc_result | tojson }}</template>
                 </div>
@@ -412,8 +412,8 @@
                       {% if fb.source == 'llm' %}
                       <span class="text-sm font-semibold">{% if task.task_type == 'mc' %}🎯 {{ _("Auto grading") }}{% elif task.task_type == 'applet' %}🎮 {{ _("Applet grading") }}{% else %}🤖 LLM{% endif %}</span>
                       {% else %}
-                      {# Giver: Avatar/Name → Steckbrief, Sprechblase → DM-Chat
-                         (wie auf der Mitglieder-Seite) #}
+                      {# Giver: avatar/name → profile, speech bubble → DM chat
+                            (as on the members page) #}
                       {% if fb.giver_username %}
                       <a href="/u/{{ fb.giver_username }}" title="{{ _("{name}'s profile", name=fb.giver_name) }}" class="shrink-0">
                         {% if fb.giver_avatar %}
@@ -461,10 +461,10 @@
 {% block extra_head %}
 <style>
     :root {
-    /* Standardwerte, falls JS noch nicht bereit ist */
+    /* Default values in case JS is not ready yet */
     --navbar-height: 60px;
     --tab-height: 43px;
-    /* Sticky-Top unter Main-Nav + Kurs-Tab-Leiste */
+    /* Sticky top below main nav + course tab bar */
     --tab-sticky-top: calc(var(--navbar-height, 60px) + var(--tab-height, 43px));
     }
   .ms-chevron { transition: transform 0.2s ease; }
@@ -494,8 +494,8 @@
   }
 
   /* ─── Split-Handle: Aufgabenstellung ↔ Solution (nur lg+) ──────
-     Gleiche Optik wie .ws-split-handle im Workspace; selbständig, da
-     workspace.css hier nicht geladen ist (nur Workspace-Aufgaben). */
+     Same look as .ws-split-handle in the workspace; self-contained, since
+     workspace.css is not loaded here (workspace tasks only). */
   #solve-split-handle { display:none; }
   @media (min-width: 1024px) {
     #solve-split-handle {
@@ -515,7 +515,7 @@
       align-self:flex-start;
       height:calc(100vh - 6rem);
     }
-    /* Drei Punkte — wie die Workspace-Drag-Handles */
+    /* Three dots — like the workspace drag handles */
     #solve-split-handle::before {
       content:"";
       width:3px;
@@ -531,7 +531,7 @@
     #solve-split-handle:hover,
     #solve-split-handle.solve-split-dragging { background-color:#d1d5db; }
   }
-  /* Während des Drags: globaler Cursor + keine Textauswahl */
+  /* While dragging: global cursor + no text selection */
   body.solve-split-drag { user-select:none; -webkit-user-select:none; cursor:col-resize; }
 
   /* Badge Tiers */
@@ -552,12 +552,12 @@
 {% block extra_scripts %}
 <script src="{{ asset('js/content-live.js') }}"></script>
 <script>
-  // Global für den Markdown-Renderer (kursweite Querverweise ins Skript).
+  // Global for the markdown renderer (course-wide cross-references into the script).
   const courseId = {{ course.id }};
   const taskId = {{ task.id }};
   {% if task.task_type == 'workspace' %}
-  // Review-IDE-Fragment (server-rendered) für die dynamische Neue-
-  // Abgabe-Karte laden und einbauen (Markup + IIFE-Skript).
+  // Load and insert the review IDE fragment (server-rendered) for the dynamic new
+  // submission card (markup + IIFE script).
   async function loadWsFrag(el) {
     if (!el || el.dataset.wsFragDone) return;
     el.dataset.wsFragDone = "1";
@@ -581,9 +581,9 @@
   {% endif %}
 
   // ─── Live-Update (MCP): Aufgabe extern bearbeitet → Hinweis ───
-  // Kein Auto-Reload: Der Student könnte mitten in der Antwort-Eingabe
-  // stehen (Reload = verlorenes Arbeitsergebnis). Der Toast triggert
-  // den manuellen Reload.
+  // No auto-reload: the student might be in the middle of typing an answer
+  // (reload = lost work). The toast triggers
+  // the manual reload.
   aicampusWatchContent(courseId, (data) => {
     if (data.entity_type !== "task" || Number(data.entity_id) !== Number(taskId)) return;
     showToast(data.embedded
@@ -629,10 +629,10 @@
   if (navbar) {
     const resizeObserver = new ResizeObserver(entries => {
       for (let entry of entries) {
-        // Holt die exakte, aktuelle Höhe in Pixeln
+        // Gets the exact, current height in pixels
         const height = entry.borderBoxSize[0].blockSize;
 
-        // Aktualisiert die CSS-Variable im :root
+        // Updates the CSS variable in :root
         document.documentElement.style.setProperty('--navbar-height', `${height}px`);
       }
     });
@@ -673,17 +673,17 @@
   }
 
   // ─── Render task description as Markdown + LaTeX ──────────────
-  // Script steht am Ende des <body>, DOM ist bereits fertig => kein DOMContentLoaded nötig
+  // Script is at the end of <body>, DOM is already complete => no DOMContentLoaded needed
   (function() {
     const taskDescEl = document.getElementById('task-description-rendered');
     const taskDescRaw = document.getElementById('task-description-raw');
     if (taskDescEl && taskDescRaw) {
       const rawDesc = JSON.parse(taskDescRaw.innerHTML);
-      // Ganzes Dokument → „Quellen“-Liste für @cite:-Zitationen
+      // Whole document → "sources" list for @cite: citations
       renderMarkdown(rawDesc, taskDescEl, { bibliography: true });
     }
 
-    // Freigegebene Musterlösung
+    // Released sample solution
     const solEl = document.getElementById('model-solution');
     const solRaw = document.getElementById('model-solution-raw');
     if (solEl && solRaw) renderMarkdown(JSON.parse(solRaw.innerHTML), solEl, { bibliography: true });
@@ -715,12 +715,12 @@
 
     // ─── Create Markdown editors for text tasks ───────────
     // CodeMirror-Editor (GFM + AICampus-Annotationen-Highlighting).
-    // Instanz global exponieren: Submit, Hint & LaTeX-Insert müssen den
-    // Wert über getValue() lesen (das versteckte Textarea ist nicht aktuell).
+    // Expose instance globally: submit, hint & LaTeX insert must read the
+    // value via getValue() (the hidden textarea is not up to date).
     {% if task.task_type == 'text' %}
     // Draft-Autosave (serverseitig, analog Workspace-3-s-Debounce):
-    // 3 s nach der letzten Änderung wird der Editor-Stand per PUT als
-    // TaskDraft gespeichert — ohne dass etwas eingereicht wird.
+    // 3 s after the last change the editor state is saved via PUT as
+    // TaskDraft — without submitting anything.
     window._textDraftSave = (function () {
       const stateEl = document.getElementById("text-draft-state");
       const DRAFT_URL = "/api/student/tasks/{{ task.id }}/draft";
@@ -758,8 +758,8 @@
         timer = setTimeout(() => { timer = null; flush(); }, 3000);
       }
 
-      // Synchronen Flush (vor Submit / nach Reset): pendelnden Timer
-      // verwerfen und den aktuellen Stand sofort speichern.
+      // Synchronous flush (before submit / after reset): pending timer
+      // discard and save the current state immediately.
       function flush() {
         if (timer) { clearTimeout(timer); timer = null; }
         chain = chain.then(doSave);
@@ -767,7 +767,7 @@
       }
 
       // Initial-Status nach Reload: gespeicherter Stand (UTC-ISO aus
-      // data-updated-at) in Browser-Lokalzeit anzeigen — wie die Live-Anzeige.
+      // data-updated-at) in browser local time — like the live display.
       if (stateEl && stateEl.dataset.updatedAt) {
         const d = new Date(stateEl.dataset.updatedAt);
         if (!isNaN(d.getTime())) setState("✓ " + _("saved {time}", { time: hm(d) }), "text-gray-400");
@@ -785,10 +785,10 @@
   })();
 
   // ─── Split-Handle: Spaltenbreiten Aufgabenstellung/Solution ────
-  // Linke Spalte per Inline-Breite verstellen (überschreibt lg:w-96);
-  // Doppelklick = zurück. Bei loslassen wird „ws-layout-changed"
+  // Adjust the left column via inline width (overrides lg:w-96);
+  // double-click = reset. On release "ws-layout-changed"
   // gefeuert (gleiche Konvention wie Workspace-Split-Handle) →
-  // Editoren/Terminals passen sich an, ohne dass das Fenster resized.
+  // editors/terminals adapt without the window being resized.
   (function() {
     const handle = document.getElementById('solve-split-handle');
     const leftCol = document.getElementById('left-col');
@@ -821,8 +821,8 @@
       handle.addEventListener('pointercancel', onUp);
     });
     handle.addEventListener('dblclick', () => { leftCol.style.width = ''; });
-    // Inline-Breite beim Breakpoint-Übergang verwerfen (sonst würde sie
-    // im Mobile-Layout (Spalten-Stack) hängen bleiben).
+    // Discard inline width at the breakpoint transition (otherwise it would
+    // stick in the mobile layout (column stack)).
     let wasWide = window.innerWidth >= 1024;
     window.addEventListener('resize', () => {
       const wide = window.innerWidth >= 1024;
@@ -831,7 +831,7 @@
     });
   })();
 
-  // Layout-Change ohne Fenster-Resize → CodeMirror-Editoren (Text-Lösung,
+  // Layout change without window resize → re-measure CodeMirror editors (text solution,
   // Workspace-Editor, …) neu bemessen, damit lineWrapping korrekt bleibt.
   document.addEventListener('ws-layout-changed', () => {
     requestAnimationFrame(() => {
@@ -843,13 +843,13 @@
 
     {# Typ-spezifisches JS (LaTeX-Upload etc.): #}
     {# task_solve_text.html / task_solve_workspace.html #}
-    {# Nur wenn die Solution-Area gerendert wird — sonst referenziert das
-       JS auf nicht existierende Elemente (Deadline abgelaufen) und
-       bricht mit "Cannot read properties of null" ab. #}
+    {# Only if the solution area is rendered — otherwise the
+          JS references non-existent elements (deadline passed) and
+          aborts with "Cannot read properties of null". #}
     {% if task.task_type == 'applet' %}
     // ─── Applet-Aufgabe: Abgaben direkt im Review-Modus zeigen ───────
-    // Applet lädt erst beim Hineinscrollen (loading=lazy) und bekommt den
-    // State zum Einreichzeitpunkt (mode "review", nichts änderbar).
+    // Applet loads only when scrolled into view (loading=lazy) and gets the
+    // state at submission time (mode "review", nothing editable).
     const APPLET_SRC = {{ (task.applet_src or '') | tojson }};
     function renderAppletResult(el, state) {
       if (!APPLET_SRC || !window.AppletTask) { el.replaceChildren(); return; }
@@ -867,9 +867,9 @@
     {% endif %}
 
     {% if task.task_type == 'mc' %}
-    // MC: Ergebnis-Karten der Historie farbcodiert rendern (wie nach
-    // frischem Submit). Nach solve_scripts, damit MC_QUESTIONS (Shuffle-
-    // Reihenfolge der Optionen) bereits definiert ist.
+    // MC: render history result cards color-coded (as after a
+    // fresh submit). After solve_scripts, so that MC_QUESTIONS (shuffle
+    // order of the options) is already defined.
     (function() {
       document.querySelectorAll('template.markdown-mc[type="application/json"]').forEach(el => {
         try {
@@ -883,12 +883,12 @@
     {% endif %}
 
   const LLM_TIMEOUT = {{ LLM_TIMEOUT | default(120) }};
-  // Maximaler Grading-Rahmen, serverseitig aus derselben LLM_TIMEOUT
-  // berechnet (+ Workspace-Testlauf + Puffer): Polling und Progress-Bar
-  // decken damit exakt die serverseitige Worst-Case-Dauer ab.
+  // Maximum grading frame, computed server-side from the same LLM_TIMEOUT
+  // (+ workspace test run + buffer): polling and progress bar
+  // thus cover exactly the server-side worst-case duration.
   const GRADING_TIMEOUT = {{ grading_poll_timeout | default(LLM_TIMEOUT + 60) }};
 
-  // Berechnet Progress-Bar-Prozent basierend auf verstrichener Zeit.
+  // Computes progress bar percentage based on elapsed time.
   // Beginnt schneller (erste 10s => 15%), dann verlangsamt sich bis 95% am Ende.
   function llmProgressPct(elapsed) {
     const t = GRADING_TIMEOUT || 360;
@@ -897,7 +897,7 @@
     return Math.min(Math.round(79 * Math.pow(f, 0.5) + 16 * f), 95);
   }
 
-  // ─── Chips unter dem Titel (Punkte / Versuche) ─────────────
+  // ─── Chips below the title (points / attempts) ─────────────
   function updateTaskChips(points, attempts) {
     const cp = document.getElementById('chip-points');
     const ca = document.getElementById('chip-attempts');
@@ -963,9 +963,9 @@
   let gradingState = null;
   let submitBtnOriginal = null;
 
-  // Submit-Button während des LLM-Gradings in "Abbrechen"-Modus umschalten
-  // (und zurück). Ein Abbruch löscht die Einreichung serverseitig, sodass
-  // sie nicht als Versuch gezählt wird.
+  // Switch submit button to "Cancel" mode during LLM grading
+  // (and back). A cancel deletes the submission server-side, so that
+  // it is not counted as an attempt.
   function setSubmitBtnGradingMode(active) {
     const btn = document.getElementById("submit-btn");
     if (!btn) return;
@@ -1001,7 +1001,7 @@
       if (res.ok) {
         ok = true;
       } else if (res.status === 409) {
-        ok = false; // Grading ist parallel fertig geworden
+        ok = false; // grading finished in parallel
       } else {
         let detail = _("Cancelling failed.");
         try { detail = (await res.json()).detail || detail; } catch {}
@@ -1018,14 +1018,14 @@
     }
 
     if (!ok) {
-      // 409: Grading war bereits beendet → Polling zeigt das Ergebnis an.
+      // 409: grading had already finished → polling shows the result.
       st.cancelling = false;
       showToast(_("Grading had already finished — the attempt counts."), "info");
       return;
     }
 
-    // Erfolgreich abgebrochen → UI zurücksetzen. Das Polling bricht über
-    // cancelRequested ab, der Submit-Handler räumt gradingState auf.
+    // Successfully cancelled → reset UI. Polling stops via
+    // cancelRequested, the submit handler cleans up gradingState.
     st.cancelRequested = true;
     if (gradingTimerInterval) {
       clearInterval(gradingTimerInterval);
@@ -1040,8 +1040,8 @@
 
   {% if task.task_type == 'mc' %}
   // ─── MC: Ergebnis-Karte (Farbcodierung je Option) rendern ──────
-  // Status je Option: tp=richtig+gewählt (grün), fp=falsch+gewählt (rot),
-  // fn=richtig+verpasst (orange), tn=falsch+verpasst (gedimmt).
+  // Status per option: tp=correct+chosen (green), fp=wrong+chosen (red),
+  // fn=correct+missed (orange), tn=wrong+missed (dimmed).
   function renderMcResultCard(el, res) {
     const statusCls = {
       tp: "border-green-500 bg-green-50",
@@ -1071,17 +1071,17 @@
         + (q.correct ? "✅" : "❌") + " " + _("Question {n}", { n: q.index + 1 }) + (q.multi_select ? " " + _("(multiple selection)") : "") + '</span>'
         + '<span class="text-xs font-medium ' + (q.correct ? "text-green-700" : "text-red-700") + '">' + _("{e} of {n} P", { e: earned, n: q.points }) + "</span>"
         + '</div><div class="space-y-1.5">';
-      // Optionen in der gespeicherten Reihenfolge (= Originalreihenfolge
-      // der Aufgabe bei Einreichung) — bleibt stabil, unabhängig von
-      // späteren Bearbeitungen/Shuffles der Aufgabe.
+      // Options in the stored order (= original order
+      // of the task at submission) — stays stable, independent of
+      // later edits/shuffles of the task.
       const opts = q.options || [];
       opts.forEach((o) => {
         const md = encodeURIComponent(JSON.stringify(o.text || ""));
-        // Feedback kommt serverseitig aufgelöst (Multi: korrekt/falsch
-        // behandelt; Single: nur ausgewählte Option liefert Text).
-        // Leeres Feld → System-Default „Richtig“/„Falsch“ — außer bei
-        // tn (falsche Option korrekt nicht gewählt): dort nur explizites
-        // Feedback, sonst gar keine Feedback-Zeile.
+        // Feedback comes resolved server-side (multi: correct/wrong
+        // handled; single: only the selected option provides text).
+        // Empty field → system default "Correct"/"Wrong" — except for
+        // tn (wrong option correctly not chosen): there only explicit
+        // feedback, otherwise no feedback line at all.
         const fbText = o.feedback
           || (o.status === "tn" ? "" : (o.correct ? _("Correct") : _("Wrong")));
         const showFb = q.multi_select ? !!fbText : !!o.selected;
@@ -1122,8 +1122,8 @@
     const timerSpan = document.getElementById("grading-timer");
     const progressBar = document.getElementById("grading-progress-bar");
 
-    // Sofort sperren (vor jedem await): Doppelklick während des
-    // Draft-Flushes/Submit-POSTs würde sonst zwei Versuche erzeugen.
+    // Lock immediately (before any await): double-click during the
+    // draft flush/submit POST would otherwise create two attempts.
     btn.disabled = true;
 
     const body = {};
@@ -1133,13 +1133,13 @@
       const textEd = window._textSolutionEditor;
       body.solution = textEd ? textEd.getValue() : document.getElementById("text-solution").value;
       submittedText = body.solution;
-      // Pendelnden Draft-Autosave synchron abschließen → Draft bleibt mit
-      // der Einreichung konsistent (wenn der Tab danach sofort zu geht).
+      // Finish pending draft autosave synchronously → draft stays consistent with
+      // the submission (if the tab is closed right afterwards).
       if (window._textDraftSave) await window._textDraftSave.flush();
     {% elif task.task_type == 'workspace' %}
-      // Workspace: Lösung = Container-Snapshot (serverseitig beim Submit).
-      // Debounced Autosave vorher flushen — sonst fehlt im Snapshot die
-      // letzte Änderung, wenn direkt nach dem Tippen eingereicht wird.
+      // Workspace: solution = container snapshot (server-side on submit).
+      // Flush debounced autosave beforehand — otherwise the snapshot misses the
+      // last change when submitting right after typing.
       if (window._workspaceFlush) {
         btn.disabled = true;
         const saved = await window._workspaceFlush();
@@ -1149,11 +1149,11 @@
           return;
         }
       }
-      // sub.solution dient nur als Kurzbeschreibung für die Historie-Anzeige.
+      // sub.solution serves only as a short description for the history display.
       submittedText = window._workspaceSubmitLabel ? window._workspaceSubmitLabel() : "Workspace-Abgabe";
       body.solution = submittedText;
     {% elif task.task_type == 'mc' %}
-      // MC: gewählte Options-Indizes je Frage (z. B. [[0],[1,3]])
+      // MC: chosen option indices per question (e.g. [[0],[1,3]])
       body.mc_answers = Array.from(document.querySelectorAll(".mc-question")).map((qEl) =>
         Array.from(qEl.querySelectorAll("input:checked")).map((i) => parseInt(i.value, 10)));
       if (body.mc_answers.some((a) => a.length === 0)) {
@@ -1161,8 +1161,8 @@
         btn.disabled = false;
         return;
       }
-      // Historien-Label ohne Buchstaben (Student-Ansicht ist geshuffelt
-      // und unbeschriftet): gekürzte Options-Texte statt Original-Indizes.
+      // History label without letters (student view is shuffled
+      // and unlabeled): shortened option texts instead of original indices.
       submittedText = "Multiple-Choice-Antworten: " + (MC_QUESTIONS.questions || []).map((q, qi) =>
         (body.mc_answers[qi] || []).map((orig) => {
           const order = Array.isArray(q.order) ? q.order : null;
@@ -1171,8 +1171,8 @@
           return t.length > 50 ? t.slice(0, 49).trimEnd() + "…" : t;
         }).join(", ")).join(" | ");
     {% elif task.task_type == 'upload' %}
-      // Upload: genau EINE Datei (Code/Text/HTML oder Zip) — wird als
-      // multipart an das eigene Submit-Endpoint gesendet.
+      // Upload: exactly ONE file (code/text/HTML or zip) — sent as
+      // multipart to the own submit endpoint.
       const uploadFileInput = document.getElementById("upload-file-input");
       uploadFile = uploadFileInput && uploadFileInput.files ? uploadFileInput.files[0] : null;
       if (!uploadFile) {
@@ -1249,8 +1249,8 @@
       const submissionId = submitData.submission_id;
       const attemptNumber = submitData.attempt_number;
 
-      // Automatische Korrektur deaktiviert: kein Grading/Polling — die
-      // Einreichung wird manuell korrigiert.
+      // Automatic grading disabled: no grading/polling — the
+      // submission is graded manually.
       if (submitData.status === "no_grading") {
         clearInterval(gradingTimerInterval);
         progressDiv.classList.add("hidden");
@@ -1270,8 +1270,8 @@
         }
         updateTaskChips('?', attemptNumber);
 
-        // Schlanke Historie-Karte ohne Punkte/Feedback (nach Reload rendert
-        // der Server dieselbe Ansicht aus der DB).
+        // Slim history card without points/feedback (after reload the
+        // server renders the same view from the DB).
         const now = new Date();
         const timeDisplay = _('{date} at {time}', { date: now.toLocaleDateString(uiLang, { day: '2-digit', month: '2-digit', year: 'numeric' }), time: now.toLocaleTimeString(uiLang, { hour: '2-digit', minute: '2-digit' }) });
         let solveTimeDisplay = '';
@@ -1328,14 +1328,14 @@
       }
 
       let data = null;
-      let gradingFailed = false; // Server hat die Einreichung verworfen (404)
+      let gradingFailed = false; // server discarded the submission (404)
       {% if task.task_type == 'mc' %}
       // MC: serverseitig SYNCHRON bewertet (kein LLM-Grading, kein
-      // Background-Job) → das fertige Ergebnis steht direkt in der
-      // Submit-Antwort, kein Polling nötig.
+      // background job) → the finished result is directly in the
+      // submit response, no polling needed.
       data = submitData;
       {% else %}
-      // Grading läuft → Button wird zum Abbrechen-Button
+      // Grading running → button becomes the cancel button
       gradingState = {
         submissionId,
         attemptNumber,
@@ -1346,10 +1346,10 @@
 
       // ── Step 2: Poll for results ──
       // Polling-Limit = serverseitiger Maximal-Grading-Rahmen (gleiche
-      // LLM_TIMEOUT-Basis wie das Backend, s. GRADING_TIMEOUT). Erst wenn
-      // der Rahmen verstrichen ist, kann der Grading-Job als tot gelten
-      // (z. B. Server-Neustart) — früher aufzugeben würde neben dem noch
-      // laufenden Job eine parallele Nachreichung erlauben.
+      // LLM_TIMEOUT basis as the backend, see GRADING_TIMEOUT). Only when
+      // the frame has elapsed can the grading job be considered dead
+      // (e.g. server restart) — giving up earlier would allow a parallel
+      // resubmission next to the still-running job.
       const maxPollTime = GRADING_TIMEOUT; // Sekunden
       const pollInterval = 2;  // Sekunden
 
@@ -1363,11 +1363,11 @@
           if (pollRes.ok) {
             data = await pollRes.json();
             if (data.status === "graded" || data.status === "error" || data.status === "overridden") {
-              break; // Fertig (auch Fehler sind ein Endergebnis)!
+              break; // Done (errors are a final result too)!
             }
           } else if (pollRes.status === 404) {
-            // Grading fehlgeschlagen (z. B. LLM-Timeout): der Server hat die
-            // Einreichung verworfen → sie zählt NICHT als Versuch.
+            // Grading failed (e.g. LLM timeout): the server discarded the
+            // submission → it does NOT count as an attempt.
             gradingFailed = true;
             break;
           }
@@ -1377,8 +1377,8 @@
       }
       {% endif %}
 
-      // Abbruch: Einreichung wurde serverseitig verworfen, die UI wurde in
-      // cancelGrading() zurückgesetzt → nur noch State aufräumen.
+      // Cancel: submission was discarded server-side, the UI was reset in
+      // cancelGrading() → only clean up state.
       const wasCancelled = !!(gradingState && gradingState.cancelRequested);
       gradingState = null;
       if (gradingFailed) {
@@ -1432,15 +1432,15 @@
       let solutionHtml = '';
       {% if task.task_type == 'mc' %}
       // MC: Farbcodiertes Feedback je Frage/Option (tp/fp/fn/tn) —
-      // data.mc_result, gerendert per renderMcResultCard() nach dem Einfügen.
+      // data.mc_result, rendered via renderMcResultCard() after insertion.
       solutionHtml = data.mc_result
         ? '<div class="solution-container"><template class="markdown-mc" type="application/json" data-raw="' + encodeURIComponent(JSON.stringify(data.mc_result)) + '"></template></div>'
         : '<div class="solution-container"><template class="markdown-solution" type="application/json" data-raw="' + solutionJson + '"></template></div>';
       {% elif task.task_type in ('workspace', 'upload') %}
       // Workspace: eingebettete Review-IDE (server-rendered Fragment,
       // Cold-State; ▶ Starten = Container aus Snapshot);
-      // Upload: read-only Datei-Ansicht der eingereichten Datei (gleiche
-      // Komponente, andere API).
+      // Upload: read-only file view of the submitted file (same
+      // component, different API).
       {% if task.task_type == 'upload' %}
       solutionHtml =
         '<div class="text-sm bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg p-3 mb-3">' +
@@ -1567,9 +1567,9 @@
       }
 
       {% if task.task_type == 'upload' %}
-      // Read-only Datei-Ansicht in der neuen Karte laden
-      // (insertAdjacentHTML führt <script> nicht aus → init direkt rufen;
-      // init lädt keine Dateien selbst, refresh() ist nötig)
+      // Load read-only file view in the new card
+      // (insertAdjacentHTML does not execute <script> → call init directly;
+      // init loads no files itself, refresh() is needed)
       if (newCard && window.WorkspaceUI) {
         const wsTree = newCard.querySelector('#ws-sub-' + submissionId + '-tree');
         const wsEditor = newCard.querySelector('#ws-sub-' + submissionId + '-editor');
@@ -1587,7 +1587,7 @@
         }
       }
       {% elif task.task_type == 'workspace' %}
-      // Review-IDE-Fragment in der neuen Karte laden (server-rendered)
+      // Load review IDE fragment in the new card (server-rendered)
       if (newCard && window.loadWsFrag) {
         loadWsFrag(newCard.querySelector('[data-ws-frag-url]'));
       }
@@ -1614,7 +1614,7 @@
   {% if task.hints_enabled %}
   const hintInput = document.getElementById('hint-input');
   const hintSendBtn = document.getElementById('hint-send-btn');
-  // Textarea wächst mit dem Inhalt (max. 160 px) — wie im Forum.
+  // Textarea grows with its content (max. 160 px) — as in the forum.
   hintInput.addEventListener('input', () => {
     hintInput.style.height = 'auto';
     const cs = getComputedStyle(hintInput);
@@ -1664,8 +1664,8 @@
     const bubble = document.createElement('div');
     bubble.className = 'bg-gray-50 rounded-lg p-3 border border-gray-200';
 
-    // Frage: Markdown + LaTeX (breaks: Zeilenumbrüche bleiben erhalten),
-    // Fallback: Rohtext bei Renderer-Fehler.
+    // Question: Markdown + LaTeX (breaks: line breaks are preserved),
+    // fallback: raw text on renderer error.
     const qDiv = document.createElement('div');
     qDiv.className = 'text-sm text-gray-600 mb-1.5 font-medium flex items-start gap-1.5';
     const qIcon = document.createElement('span');
@@ -1719,9 +1719,9 @@
     const question = hintInput.value.trim();
     if (!question) return;
 
-    // Workspace: debounced Autosave flushen, damit das Agenten-Volume den
-    // aktuellsten Stand hat (gleicher Pattern wie Submit). Best-Effort:
-    // bei Fehlschlag läuft der Hinweis einfach ohne den letzten Edit.
+    // Workspace: flush debounced autosave so the agent volume has the
+    // latest state (same pattern as submit). Best effort:
+    // on failure the hint simply runs without the last edit.
     if (typeof window._workspaceFlush === 'function') {
       try { await window._workspaceFlush(); }
       catch (err) { console.warn('Workspace-Flush vor Hinweis fehlgeschlagen:', err); }
@@ -1732,8 +1732,8 @@
     const textEd = window._textSolutionEditor;
     if (textEd) currentSolution = textEd.getValue();
     else if (typeof MC_QUESTIONS !== 'undefined' && MC_QUESTIONS && MC_QUESTIONS.questions.length) {
-      // MC: aktuelle Auswahl als Text (Optionstexte, damit das LLM sie
-      // mit dem MC-Fragen-Kontext abgleichen kann).
+      // MC: current selection as text (option texts, so the LLM can
+      // match them against the MC question context).
       const mcLines = MC_QUESTIONS.questions.map((q, qi) => {
         const chosen = (q.options || []).filter((text, oi) => {
           const origIdx = (q.order && q.order[oi] != null) ? q.order[oi] : oi;
@@ -1802,7 +1802,7 @@
       points, maxPoints: {{ task.max_points }},
       actions: [
         { label: '📋 ' + _('Feedback'), primary: true, onClick: () => {
-          // zum LLM-Feedback der neuen Versuchs-Karte scrollen
+          // scroll to the LLM feedback of the new attempt card
           const box = document.getElementById('feedback-area').firstElementChild?.querySelector('.feedback-box.feedback-llm');
           if (box) setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
         } },
@@ -1812,7 +1812,7 @@
     updateTierBadgeIcon(t && t.badge);
   }
 
-  // "Danke"-Popup für Einreichungen ohne automatische Korrektur
+  // "Thank you" popup for submissions without automatic grading
   function showThanksModal() {
     AICampusMotivation.show({
       emoji: '✅', message: _('Thanks for your submission!'), sub: _('The submission will be graded manually.'),

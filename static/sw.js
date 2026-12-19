@@ -1,14 +1,14 @@
 /* AICampus Service Worker (M3: Web Push via FCM)
  *
- * Läuft auf / (Scope = ganze App). Zuständig für:
- * - push: Push-Payload entschlüsseln (macht der Browser selbst) und als
- *   Browser-Benachrichtigung anzeigen — außer ein AICampus-Tab ist gerade
- *   sichtbar (dann zeigt die Glocke via SSE an → OS-Popup wäre doppelt).
- * - notificationclick: Benachrichtigung als gelesen markieren (SW-Fetch ist
- *   same-origin → access_token-Cookie wird automatisch mitgesendet) und den
- *   Ziel-Tab fokussieren bzw. öffnen.
- * - pushsubscriptionchange: Rotation der Push-Keys → neue Subscription
- *   ans Backend melden (gleicher Dedupe-Key: Endpoint).
+ * Runs on / (scope = whole app). Responsible for:
+ * - push: decrypt the push payload (the browser does this itself) and show it as a
+ *   browser notification — unless an AICampus tab is currently
+ *   visible (then the bell shows it via SSE → an OS popup would be a duplicate).
+ * - notificationclick: mark the notification as read (the SW fetch is
+ *   same-origin → the access_token cookie is sent automatically) and
+ *   focus or open the target tab.
+ * - pushsubscriptionchange: rotation of the push keys → report the new subscription
+ *   to the backend (same dedupe key: endpoint).
  */
 
 const ICON = "/static/aicampus_icon_bg_white.png";
@@ -38,7 +38,7 @@ self.addEventListener("push", (event) => {
             return false;
           }
         });
-        // Sichtbarer AICampus-Tab → Glocke (SSE) ist aktuell, kein OS-Popup.
+        // Visible AICampus tab → bell (SSE) is current, no OS popup.
         if (!visible) {
           return self.registration.showNotification(data.title || "AICampus", options);
         }
@@ -57,7 +57,7 @@ self.addEventListener("notificationclick", (event) => {
         try {
           await fetch(`/api/notifications/${nData.id}/read`, { method: "POST" });
         } catch (e) {
-          /* Session abgelaufen o. ä. — Benachrichtigung bleibt in der Glocke */
+          /* Session expired or similar — notification stays in the bell */
         }
       }
       const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -83,7 +83,7 @@ self.addEventListener("pushsubscriptionchange", (event) => {
           body: JSON.stringify(sub),
         });
       } catch (e) {
-        /* Backend kurz nicht erreichbar — wird beim nächsten Start/Refresh gemeldet */
+        /* Backend briefly unreachable — will be reported on next start/refresh */
       }
     })()
   );

@@ -1,16 +1,16 @@
 /*
- * @task_applet:{id} — interaktive Applet-Aufgabe in Skript/Folien.
+ * @task_applet:{id} — interactive applet task in script/slides.
  *
- * Analog zu @task_mc: (task-mc.js): Der Renderer setzt
- * <div class="aicampus-taskapplet" data-task-id> um die normale Aufgaben-Box
- * (Fallback für Druck/Export/Fehler) und ruft danach hydrate(root) auf.
- * Das Applet läuft über AppletTask (applet-task.js) als Aufgaben-Host:
- * - Student: Einreichungen werden gespeichert (wie auf der Aufgabenseite);
- *   nach dem Einreichen Motivations-Popup mit Feedback (motivation.js),
- *   erneut öffnen per Klick auf die Punkte oben rechts.
- * - Tutor/Prof: Test-Modus (Einreichungen werden nicht gespeichert) +
- *   „📊 Live“: Punkte-Histogramm aus live-applet-stats (Polling, optional
- *   nach Gruppe gefiltert) — analog zur Antwortverteilung bei @task_mc.
+ * Analogous to @task_mc: (task-mc.js): the renderer wraps the normal task box in
+ * <div class="aicampus-taskapplet" data-task-id>
+ * (fallback for print/export/errors) and then calls hydrate(root).
+ * The applet runs via AppletTask (applet-task.js) as task host:
+ * - Student: submissions are saved (as on the task page);
+ *   after submitting, a motivation popup with feedback (motivation.js),
+ *   reopen by clicking the points at the top right.
+ * - Tutor/Prof: test mode (submissions are not saved) +
+ *   "📊 Live": points histogram from live-applet-stats (polling, optionally
+ *   filtered by group) — analogous to the answer distribution of @task_mc.
  */
 (function () {
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
@@ -22,7 +22,7 @@
     if (text && typeof renderMarkdown === "function") renderMarkdown(text, el).catch(() => {});
   };
 
-  // Daten-Cache (Editor-Preview rendert bei jedem Tippen neu)
+  // Data cache (editor preview re-renders on every keystroke)
   const TTL = 15000;
   const cache = new Map();  // taskId → { at, promise }
   function load(id) {
@@ -34,9 +34,9 @@
     cache.set(id, { at: Date.now(), promise });
     return promise;
   }
-  const invalidate = (id) => (id == null ? cache.clear() : cache.delete(String(id)));  // ohne id: alle (resync)
+  const invalidate = (id) => (id == null ? cache.clear() : cache.delete(String(id)));  // without id: all (resync)
   const POLL = 5000;
-  const liveStates = new Map();  // taskId → {live, group, stats} (überlebt Neuaufbau)
+  const liveStates = new Map();  // taskId → {live, group, stats} (survives rebuild)
   const refit = (w) => window.aicampusRefitSlideOf && w.isConnected && window.aicampusRefitSlideOf(w);
 
   function hydrate(root) {
@@ -45,12 +45,12 @@
       el.dataset.hydrated = "1";
       load(el.dataset.taskId)
         .then((d) => { if (d.applet_src) build(el, d); })
-        .catch(() => { /* Fallback-Box bleibt */ });
+        .catch(() => { /* fallback box stays */ });
     });
   }
 
   function build(el, d) {
-    const hidden = d.is_tutor && d.is_visible === false;  // Auge → freischalten (markdown-renderer.js)
+    const hidden = d.is_tutor && d.is_visible === false;  // eye → unlock (markdown-renderer.js)
     const w = document.createElement("div");
     w.className = "tmc" + (hidden ? " tmc-hidden" : "");
     w.innerHTML =
@@ -69,7 +69,7 @@
       (d.is_tutor ? `<div class="tapp-stats" hidden></div>` : "");
     el.replaceChildren(w);
     if (d.description) md(w.querySelector(".tmc-desc"), d.description);
-    // Tasten/Wischgesten nicht an reveal.js durchreichen (würden die Folie wechseln)
+    // Do not pass keys/swipe gestures through to reveal.js (they would change the slide)
     ["keydown", "touchstart", "touchmove"].forEach((ev) =>
       w.addEventListener(ev, (e) => e.stopPropagation()));
 
@@ -87,14 +87,14 @@
       w.querySelector(".tmc-meta").innerHTML = meta;
       w.querySelector(".tapp-last")?.addEventListener("click", () => popup(false));
     };
-    // Ergebnis + Feedback als Popup (Box behält ihre Größe); animate: Partikel
+    // Result + feedback as popup (box keeps its size); animate: particles
     const popup = (animate) => window.AICampusMotivation && AICampusMotivation.show({
       points: d.last.points, maxPoints: d.max_points, feedback: d.last.feedback, animate,
     });
     showStatus();
 
     const box = w.querySelector(".tapp-frame");
-    // Applet-Datei live geändert → Cache-Bust (content-live.js: aicampusMediaBusts)
+    // Applet file changed live → cache bust (content-live.js: aicampusMediaBusts)
     const fname = d.applet_src.split("#")[0].split("/").pop();
     const bust = (window.aicampusMediaBusts || {})[fname];
     const src = bust ? d.applet_src.replace(/(#|$)/, `?v=${bust}$1`) : d.applet_src;
@@ -106,7 +106,7 @@
     let t0 = Date.now();
     AppletTask.mount(box, src, {
       title: d.title,
-      stateCtx: `task:${d.id}`,  // Arbeitsstand (geteilt mit der Aufgabenseite)
+      stateCtx: `task:${d.id}`,  // working state (shared with the task page)
       info: () => ({ mode: mode(), attemptsLeft: left(), maxPoints: d.max_points }),
       onSubmit: async (r) => {
         const res = await fetch(`/api/student/tasks/${d.id}/submit`, {
@@ -125,13 +125,13 @@
         d.last = { points: j.points, feedback: j.comment || "" };
         showStatus();
         popup(true);
-        if (typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();  // Punkte in @task:-Karten
+        if (typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();  // points in @task:-cards
         return { points: j.points, maxPoints: d.max_points, attemptsLeft: left(), mode: mode() };
       },
     });
   }
 
-  // ── Tutor: Live-Punkteverteilung ──────────────────────────────────
+  // ── Tutor: live points distribution ──────────────────────────────────
   function wireLive(w, d) {
     const id = String(d.id);
     if (!liveStates.has(id)) liveStates.set(id, { live: false, group: "", stats: null });
@@ -152,7 +152,7 @@
     if (st.live) poll(w, d, st);
   }
 
-  // pollt, solange Live an und Widget im DOM; abgefragt nur, wenn sichtbar
+  // polls while live is on and the widget is in the DOM; queried only when visible
   function poll(w, d, st) {
     if (w._tappPoll) return;
     const tick = async () => {
@@ -176,7 +176,7 @@
     } catch (e) {
       stats = { error: _("Statistics not available") };
     }
-    if (st.group !== group) return;  // Gruppe inzwischen gewechselt → veraltet
+    if (st.group !== group) return;  // group changed in the meantime → stale
     st.stats = stats;
     if (w.isConnected) renderStats(w, st);
   }
@@ -186,7 +186,7 @@
     const box = w.querySelector(".tapp-stats");
     const h0 = w.offsetHeight;
     w.querySelector(".tmc-live").classList.toggle("tmc-active", st.live);
-    w.classList.toggle("tmc-live-on", st.live);  // Gruppen-Feld nur im Live-Modus
+    w.classList.toggle("tmc-live-on", st.live);  // group field only in live mode
     const info = !s ? _("loading …")
       : s.error ? s.error
       : s.available ? _("{n}/{m} submitted", { n: s.submitted, m: s.count }) + (s.avg != null ? " · " + _("Ø {avg} · median {median} pts", { avg: s.avg, median: s.median }) : "")

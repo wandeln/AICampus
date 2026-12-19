@@ -1,8 +1,8 @@
 """
-Analytics-Endpoints (Admin): Nutzungs-Daten aus dem in-house
-Page-View-Tracking (services/analytics.py, Tabelle page_views).
+Analytics endpoints (admin): usage data from the in-house
+page-view tracking (services/analytics.py, table page_views).
 
-Rollen: Administrator (global)
+Roles: administrator (global)
 """
 
 from typing import Optional
@@ -21,7 +21,7 @@ async def overview(
     days: int = Query(30, ge=1, le=365),
     user: User = Depends(require_global_admin()),
 ):
-    """DAU-Serie (pro Tag im Fenster) + KPIs für das Dashboard."""
+    """DAU series (per day in the window) + KPIs for the dashboard."""
     dau = analytics.daily_active_users(days)
     return {
         "days": days,
@@ -42,7 +42,7 @@ async def top_pages(
     course_id: Optional[int] = Query(None),
     user: User = Depends(require_global_admin()),
 ):
-    """Beliebteste Seitenarten, optional auf einen Kurs begrenzt."""
+    """Most popular page types, optionally limited to one course."""
     return analytics.top_pages(days, course_id=course_id)
 
 
@@ -51,7 +51,7 @@ async def top_courses(
     days: int = Query(30, ge=1, le=365),
     user: User = Depends(require_global_admin()),
 ):
-    """Beliebteste Kurse im Fenster."""
+    """Most popular courses in the window."""
     return analytics.top_courses(days)
 
 
@@ -60,7 +60,7 @@ async def top_users(
     days: int = Query(30, ge=1, le=365),
     user: User = Depends(require_global_admin()),
 ):
-    """Aktivste User im Fenster."""
+    """Most active users in the window."""
     return analytics.top_users(days)
 
 
@@ -69,7 +69,7 @@ async def recent(
     limit: int = Query(100, ge=10, le=500),
     user: User = Depends(require_global_admin()),
 ):
-    """Neueste Page-Views aller User (Wer-Wann-Was)."""
+    """Latest page views of all users (who-when-what)."""
     return analytics.recent_views(limit)
 
 
@@ -79,7 +79,7 @@ async def feedback(
     user: User = Depends(require_global_admin()),
 ):
     """Feedback-Performance: Einreichungen, KI-/Menschen-Korrektur,
-    Ø-Leistung je Versuch, KI-vs.-Mensch (Bias + Streuung)."""
+    Ø performance per attempt, AI vs. human (bias + spread)."""
     return analytics.feedback_performance(days)
 
 
@@ -88,7 +88,7 @@ async def hint_usage(
     days: int = Query(30, ge=1, le=365),
     user: User = Depends(require_global_admin()),
 ):
-    """Sokratische Hints: KPIs, tägliche Serie, Top-Aufgaben."""
+    """Socratic hints: KPIs, daily series, top tasks."""
     return analytics.hint_usage(days)
 
 
@@ -97,7 +97,7 @@ async def script_question_usage(
     days: int = Query(30, ge=1, le=365),
     user: User = Depends(require_global_admin()),
 ):
-    """Skript-Fragen: KPIs, tägliche Serie, Top-Kapitel."""
+    """Script questions: KPIs, daily series, top chapters."""
     return analytics.script_question_usage(days)
 
 
@@ -106,7 +106,7 @@ async def script_note_usage(
     days: int = Query(30, ge=1, le=365),
     user: User = Depends(require_global_admin()),
 ):
-    """Private Notizen/Markierungen: nur aggregierte Zahlen."""
+    """Private notes/highlights: aggregated numbers only."""
     return analytics.script_note_usage(days)
 
 
@@ -115,7 +115,7 @@ async def gallery_usage(
     days: int = Query(30, ge=1, le=365),
     user: User = Depends(require_global_admin()),
 ):
-    """Content Gallery: Aufrufe, Teilen, Übernahmen, Likes, Top-Medien."""
+    """Content Gallery: views, shares, imports, likes, top media."""
     return analytics.gallery_usage(days)
 
 
@@ -124,7 +124,7 @@ async def mcp_usage(
     days: int = Query(30, ge=1, le=365),
     user: User = Depends(require_global_admin()),
 ):
-    """MCP-Nutzung (ChatGPT & Co.): KPIs, Top-Tools, Top-Clients."""
+    """MCP usage (ChatGPT & co.): KPIs, top tools, top clients."""
     return analytics.mcp_usage(days)
 
 
@@ -133,7 +133,7 @@ async def dm_usage(
     days: int = Query(30, ge=1, le=365),
     user: User = Depends(require_global_admin()),
 ):
-    """DM-Nutzung: KPIs, tägliche Serie, Chat-Größen-Histogramm."""
+    """DM usage: KPIs, daily series, chat-size histogram."""
     return analytics.dm_usage(days)
 
 
@@ -143,7 +143,7 @@ async def handwriting_usage_endpoint(
     course_id: Optional[int] = Query(None),
     user: User = Depends(require_global_admin()),
 ):
-    """Handschrift-→-LaTeX-Nutzung: KPIs + Adoption (Begleitforschung)."""
+    """Handwriting-→-LaTeX usage: KPIs + adoption (accompanying research)."""
     return analytics.handwriting_usage(days, course_id=course_id)
 
 
@@ -162,11 +162,11 @@ async def user_views(
     limit: int = Query(200, ge=10, le=500),
     user: User = Depends(require_global_admin()),
 ):
-    """Page-View-Historie eines einzelnen Users."""
+    """Page view history of a single user."""
     return analytics.recent_views(limit, user_id=user_id)
 
 
-# ═══ Kurs-Analytics (PROF/TUTOR/Admin — Kurs-Einstellungen) ══════
+# ═══ Course analytics (PROF/TUTOR/Admin — course settings) ══════
 
 course_router = APIRouter(prefix="/api/courses/{course_id}/analytics", tags=["Analytics"])
 
@@ -178,7 +178,7 @@ async def course_overview(
         require_course_access(CourseRole.PROF, CourseRole.TUTOR)
     ),
 ):
-    """Abgespecktes Analytics für einen Kurs: DAU-KPIs + Serie + Feedback-Performance."""
+    """Slimmed-down analytics for one course: DAU KPIs + series + feedback performance."""
     _user, course_id = user_and_course
     dau = analytics.daily_active_users(days, course_id=course_id)
     return {

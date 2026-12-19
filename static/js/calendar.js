@@ -1,13 +1,13 @@
 /*
- * Kurs-Kalender (Info-Tab + Dashboard-Reiter). Vanilla JS, keine Vendor-Lib.
+ * Course calendar (info tab + dashboard tab). Vanilla JS, no vendor lib.
  * Plan: docs/LLM-plans/course-calendar.md · API: api/calendar.py
  *
  *   mountCalendar(el, {
- *     courseId,      // Kurs-Kalender (null = Dashboard: alle eigenen Kurse)
- *     canEdit,       // Tutor/Prof/Admin des Kurses
- *     groups,        // Vorschläge Gruppenfilter (Annotationen)
- *     courses,       // [{id, name}] eigene Kurse (Filter / Abo-Dialog)
- *     onEmpty,       // optional: Callback(hasEvents) nach jedem Laden
+ *     courseId,      // course calendar (null = dashboard: all own courses)
+ *     canEdit,       // tutor/prof/admin of the course
+ *     groups,        // suggestions for the group filter (annotations)
+ *     courses,       // [{id, name}] own courses (filter / subscribe dialog)
+ *     onEmpty,       // optional: callback(hasEvents) after every load
  *   })
  */
 (() => {
@@ -23,10 +23,10 @@
   };
   const PRESETS = [['blue', _('Lecture')], ['green', _('Tutorial')], ['orange', _('Lab')],
                    ['red', _('Exam')], ['gray', _('Other')], ['purple', ''], ['teal', ''], ['pink', '']];
-  // Kursfarben (Dashboard-Streifen) — kräftig, gut unterscheidbar
+  // Course colors (dashboard stripes) — strong, easily distinguishable
   const DAYS = [_('Mon'), _('Tue'), _('Wed'), _('Thu'), _('Fri'), _('Sat'), _('Sun')];
   const HOUR_PX = 40;
-  const LIST_CHUNK = 120;  // Tage pro Nachlade-Schritt in der Liste
+  const LIST_CHUNK = 120;  // days per load step in the list
   const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -117,7 +117,7 @@
     return m;
   }
 
-  // Instanz normalisieren: Date-Objekte + lokale Tages-Keys
+  // Normalize instance: Date objects + local day keys
   function norm(ev, opts) {
     ev.s = new Date(ev.start);
     ev.e = new Date(ev.end);
@@ -138,7 +138,7 @@
       view: ['week', 'month', 'list'].includes(saved.view) ? saved.view : 'week',
       anchor: new Date(),
       overlay: !!saved.overlay,
-      sel: new Set(),  // Dashboard: angeklickte Kurse (Rest blass)
+      sel: new Set(),  // dashboard: clicked courses (rest faded)
       events: [],
     };
     const save = () => localStorage.setItem(store, JSON.stringify({ view: st.view, overlay: st.overlay }));
@@ -162,7 +162,7 @@
     const body = el.querySelector('.cal-body');
     const optsBar = el.querySelector('.cal-opts');
 
-    // Optionsleiste: Kurs-Overlay (Kurs) bzw. Kursfilter (Dashboard)
+    // Options bar: course overlay (course) or course filter (dashboard)
     function renderOpts() {
       if (opts.courseId) {
         const others = opts.courses.filter((c) => c.id !== opts.courseId).length;
@@ -170,9 +170,9 @@
           <input type="checkbox" class="cal-ov" ${st.overlay ? 'checked' : ''}> ${_('Show events of all courses')}</label>` : '';
         optsBar.querySelector('.cal-ov')?.addEventListener('change', (e) => { st.overlay = e.target.checked; save(); load(); });
       } else {
-        // Nur Kurse mit Terminen im angezeigten Zeitraum
+        // Only courses with events in the displayed period
         const present = new Set(st.events.map((x) => x.course_id));
-        st.sel.forEach((cid) => { if (!present.has(Number(cid))) st.sel.delete(cid); });  // kein unsichtbarer Filter
+        st.sel.forEach((cid) => { if (!present.has(Number(cid))) st.sel.delete(cid); });  // no invisible filter
         optsBar.innerHTML = opts.courses.filter((c) => present.has(c.id)).map((c) => `
           <button class="cal-btn cal-cf${st.sel.has(String(c.id)) ? ' active' : ''}" data-cid="${c.id}">${esc(c.name)}</button>`).join('');
         optsBar.querySelectorAll('.cal-cf').forEach((b) => b.addEventListener('click', () => {
@@ -190,7 +190,7 @@
         const s = weekStart(new Date(st.anchor.getFullYear(), st.anchor.getMonth(), 1));
         return [s, addDays(s, 42)];
       }
-      // Liste: Fenster um heute, wächst beim Scrollen (extend); zu groß (Server max. 800 Tage) → zurücksetzen
+      // List: window around today, grows while scrolling (extend); too large (server max. 800 days) → reset
       if (!st.lr || (st.lr[1] - st.lr[0]) / 864e5 > 790) {
         const t = dayStart(new Date());
         st.lr = [addDays(t, -LIST_CHUNK / 2), addDays(t, LIST_CHUNK)];
@@ -232,9 +232,9 @@
 
     const visible = () => st.events;
 
-    // Liste: frühere (dir<0) bzw. spätere (dir>0) Termine nachladen
+    // List: load earlier (dir<0) or later (dir>0) events
     let extending = false;
-    const noAuto = {};  // Richtung ohne neue Termine → nur noch per Klick weiter (kein Endlos-Nachladen)
+    const noAuto = {};  // direction without new events → only further by click (no endless loading)
     async function extend(dir, auto = false) {
       if (extending || st.view !== 'list' || (auto && noAuto[dir])) return;
       extending = true;
@@ -244,7 +244,7 @@
         const evs = await fetchRange(s, e);
         if (seq !== loadSeq || st.view !== 'list') return;
         const key = (x) => `${x.id}:${x.occurrence}`, have = new Set(st.events.map(key));
-        const fresh = evs.filter((x) => !have.has(key(x)));  // Termine über der Grenze nur einmal
+        const fresh = evs.filter((x) => !have.has(key(x)));  // events beyond the boundary only once
         noAuto[dir] = !fresh.length;
         st.events = st.events.concat(fresh);
         st.lr = dir < 0 ? [s, b] : [a, e];
@@ -252,7 +252,7 @@
         if (!opts.courseId) renderOpts();
         render();
         const nb = body.querySelector('.cal-scroll');
-        if (dir < 0 && nb && !pinToday) nb.scrollTop += nb.scrollHeight - h0;  // Position halten beim Voranstellen
+        if (dir < 0 && nb && !pinToday) nb.scrollTop += nb.scrollHeight - h0;  // keep position when prepending
       } catch (err) {
         toast(err.message, 'error');
       } finally {
@@ -260,7 +260,7 @@
       }
     }
 
-    // Dashboard: angeklickte Kurse + Kurs unter der Maus kräftig, Rest blass (nichts davon → alles normal)
+    // Dashboard: clicked courses + course under the mouse strong, rest faded (none of them → all normal)
     let hl = null;
     function dim() {
       if (opts.courseId) return;
@@ -276,7 +276,7 @@
     const evClass = (ev) => (ev.ghost ? ' cal-ghost' : '');
     const evLabel = (ev) => esc(ev.title) + (ev.ghost || !opts.courseId ? ` <span class="opacity-70">· ${esc(ev.course_name || '')}</span>` : '');
 
-    // Liegt die Instanz (auch) an Tag d? (ganztägig: Tages-Keys, sonst Zeit)
+    // Does the instance fall (also) on day d? (all-day: day keys, otherwise time)
     function onDay(ev, d) {
       if (ev.all_day) { const k = dkey(d); return ev.sk <= k && k <= ev.ek; }
       return ev.s < addDays(d, 1) && ev.e > d;
@@ -304,7 +304,7 @@
       const days = [...Array(7)].map((_x, i) => addDays(s, i));
       const evs = visible();
       const today = dkey(new Date());
-      // Stundenbereich: 8–18, erweitert um Termine der Woche
+      // Hour range: 8–18, extended by events of the week
       let h0 = 8, h1 = 18;
       for (const ev of evs) {
         if (ev.all_day) continue;
@@ -321,7 +321,7 @@
           const top = ((a - d) / 3.6e6 - h0) * HOUR_PX;
           return { ev, a, b, top, h: Math.max(((b - a) / 3.6e6) * HOUR_PX, 16) };
         }).sort((x, y) => x.a - y.a || y.b - x.b);
-        // Überlappungen: Cluster → Spalten
+        // Overlaps: clusters → columns
         let cluster = [], end = 0;
         const flush = () => { const n = Math.max(...cluster.map((c) => c.col)) + 1; cluster.forEach((c) => (c.n = n)); cluster = []; };
         for (const sg of segs) {
@@ -399,10 +399,10 @@
 
     function renderList() {
       const now = new Date(), today = dkey(now), day = (ev) => (ev.all_day ? ev.sk : dkey(ev.s));
-      // Tage chronologisch, innerhalb des Tages: ganztägig, dann nach Uhrzeit
+      // Days chronologically, within a day: all-day, then by time
       const evs = [...visible()].sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0)
         || (b.all_day - a.all_day) || (a.s - b.s));
-      const prevTop = body.querySelector('.cal-list')?.scrollTop;  // nur aus der Liste (nicht Woche)  // Live-Update: Position halten
+      const prevTop = body.querySelector('.cal-list')?.scrollTop;  // only from the list (not week)  // live update: keep position
       if (!evs.length) {
         body.innerHTML = '<div class="cal-frame"><div class="cal-scroll cal-list" style="padding:4px 10px">' + more(-1) + '<p class="text-sm text-gray-400 py-4 text-center">' + _('No events.') + '</p>' + more(1) + '</div></div>';
       } else {
@@ -426,7 +426,7 @@
         if (box.scrollTop < 60) extend(-1, true);
         else if (box.scrollHeight - box.scrollTop - box.clientHeight < 60) extend(1, true);
       });
-      // Bis zur ersten Nutzer-Interaktion auf „heute“ halten (auch wenn Nachladen die Höhe ändert)
+      // Keep on "today" until the first user interaction (even if loading more changes the height)
       if (prevTop == null) pinToday = true;
       ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((t) => box.addEventListener(t, () => { pinToday = false; }, { passive: true }));
       if (pinToday) scrollToday(false);
@@ -440,7 +440,7 @@
         ${dir < 0 ? '↑ ' + _('Load earlier events (before {date})', { date: fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' }) }) : '↓ ' + _('Load later events (after {date})', { date: fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' }) })}</button>`;
     };
 
-    // Liste: zum ersten Tag ab heute scrollen
+    // List: scroll to the first day from today
     function scrollToday(smooth = true) {
       const box = body.querySelector('.cal-scroll');
       const h = [...(box?.querySelectorAll('.cal-day') || [])].find((x) => x.dataset.day >= dkey(new Date()));
@@ -500,7 +500,7 @@
                     following: _('Delete this and all following events?'), all: ev.repeat_until ? _('Delete all events of the series?') : _('Delete event?') };
       m.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { if (confirm(ASK[b.dataset.del])) del(b.dataset.del); }));
       const menu = m.querySelector('[data-menu]');
-      // fixed + am Button ausgerichtet: sonst schneidet das scrollbare Modal das Menü ab
+      // fixed + aligned to the button: otherwise the scrollable modal clips the menu
       m.querySelector('[data-delmenu]')?.addEventListener('click', (e) => {
         e.stopPropagation();
         const r = e.currentTarget.parentElement.getBoundingClientRect();
@@ -565,7 +565,7 @@
         }
         sync();
       };
-      // Startverschiebung schiebt das Ende mit (gleiche Dauer)
+      // Shifting the start shifts the end too (same duration)
       let prevStart = f('start_dt').value;
       f('start_dt').onchange = () => {
         const a = new Date(prevStart), b = new Date(f('start_dt').value), en = new Date(f('end_dt').value);
@@ -658,14 +658,14 @@
       };
     }
 
-    // Dashboard: Hover über Kurs-Chip/Termin hebt diesen Kurs zusätzlich hervor
+    // Dashboard: hover over course chip/event additionally highlights that course
     if (!opts.courseId && matchMedia('(hover: hover)').matches) {
       const highlight = (cid) => { if (cid !== hl) { hl = cid; dim(); } };
       el.addEventListener('mouseover', (e) => highlight(e.target.closest('[data-cid]')?.dataset.cid || null));
       el.addEventListener('mouseleave', () => highlight(null));
     }
 
-    // Liste: ‹ › springt zum vorherigen/nächsten Tag
+    // List: ‹ › jumps to the previous/next day
     function scrollDay(dir) {
       const box = body.querySelector('.cal-scroll');
       if (!box) return;
@@ -692,7 +692,7 @@
       load();
     });
 
-    // Live-Update (content-live.js): Änderungen via MCP/anderen Tab → still nachladen
+    // Live update (content-live.js): changes via MCP/other tab → reload silently
     if (window.aicampusWatchContent) {
       const ids = new Set([opts.courseId, ...opts.courses.map((c) => c.id)].filter(Boolean));
       ids.forEach((cid) => window.aicampusWatchContent(cid, (d) => {

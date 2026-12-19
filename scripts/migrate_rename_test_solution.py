@@ -1,32 +1,32 @@
 #!/usr/bin/env python3
 """
-One-Shot-Migration: `.run_solution.sh` → `.test_solution.sh` (Rename) +
-aktualisierung des Stub-Contents auf die robuste Version.
+One-shot migration: `.run_solution.sh` → `.test_solution.sh` (rename) +
+update of the stub content to the robust version.
 
-Teil 1 — Rename: Für alle Workspace-Tasks mit einer Datei
-``.run_solution.sh`` werden Disk-Datei und DB-Zeile
-(TaskWorkspaceFile.path) zu ``.test_solution.sh`` umbenannt.
+Part 1 — rename: for all workspace tasks with a file
+``.run_solution.sh`` the disk file and DB row
+(TaskWorkspaceFile.path) are renamed to ``.test_solution.sh``.
 
-Teil 2 — Stub-Content: ``.test_solution.sh``-Dateien, deren Inhalt eine
-bekannte ältere Standard-Variante ist (ersetzt z. B. die fragile
-`set -e`-Version, die bei fehlenden Skripten abbrach), werden durch den
-aktuellen robusten Stub aus `SYSTEM_STUBS` ersetzt: fehlende
-`run.sh`/`test.sh`/`.test_private.sh` werden übersprungen, fehlender
-`.solution/`-Ordner → Ausgabe „Keine Lösung spezifiziert“ (Exit 0).
-INDIVIDUELL angepasste Skripte (erkannt: kein Standard-Marker) bleiben
-unangetastet und werden nur gemeldet.
+Part 2 — stub content: ``.test_solution.sh`` files whose content is
+a known older default variant (e.g. replaces the fragile
+`set -e` version that aborted on missing scripts) are replaced by
+the current robust stub from `SYSTEM_STUBS`: missing
+`run.sh`/`test.sh`/`.test_private.sh` are skipped, a missing
+`.solution/` folder → output "Keine Lösung spezifiziert" (exit 0).
+INDIVIDUALLY customized scripts (detected: no default marker) are left
+untouched and only reported.
 
-Idempotent: beides ist sicher mehrmals ausführbar.
+Idempotent: both can safely be run multiple times.
 
-Aufruf (im AICampus-Container, damit Code + DB zusammenpassen):
+Usage (in the AICampus container so code + DB match):
     sudo docker compose -f deploy/compose.local.yml exec aicampus \\
         timeout 120 python -m scripts.migrate_rename_test_solution --dry-run
     sudo docker compose -f deploy/compose.local.yml exec aicampus \\
         timeout 120 python -m scripts.migrate_rename_test_solution
 
-Nebenwirkung (einmalig): die Access-Map ist Teil des init-Hashes →
-Tasks mit init.sh bekommen nach dem Rename ein neues Task-Image gebaut
-(funktionell identisch, init.sh sieht die 👤-Datei nicht).
+Side effect (one-time): the access map is part of the init hash →
+tasks with init.sh get a new task image built after the rename
+(functionally identical, init.sh does not see the 👤 file).
 """
 
 import argparse
@@ -53,16 +53,16 @@ NEW = ".test_solution.sh"
 
 
 def _is_legacy_stub(content: str) -> bool:
-    """True, wenn der Inhalt eine ältere STANDARD-Variante des
-    Testlauf-Skripts ist (→ durch den aktuellen Stub ersetzbar).
-    Individuelle Skripte (ohne Standard-Marker) liefern False."""
+    """True if the content is an older DEFAULT variant of the
+    test-run script (→ replaceable by the current stub).
+    Individual scripts (without default marker) return False."""
     c = content.strip()
     if "Keine Lösung spezifiziert" in c:
         return False  # aktuelle Version
     if "cp -rf .solution/. ./" not in c:
-        return False  # kein Standard-Skript (z. B. versehentlich HTML)
-    # ältere Varianten: `set -e`-Versionen ODER vorheriger robuster
-    # Stub (erkennbar am „Musterlösung einbetten“-Header)
+        return False  # not a default script (e.g. accidentally HTML)
+    # older variants: `set -e` versions OR the previous robust
+    # stub (recognizable by the "Musterlösung einbetten" header)
     return "set -e" in c or "Musterlösung einbetten" in c
 
 
@@ -93,9 +93,9 @@ def main() -> int:
             # ── Teil 1: Rename (idempotent) ────────────────────────
             if OLD in files:
                 if NEW in files:
-                    print(f"Task {task.id} ({task.title!r}): ABGEBROCHEN — "
-                          f"{OLD} UND {NEW} existieren, bitte manuell "
-                          f"auflösen.")
+                    print(f"Task {task.id} ({task.title!r}): ABORTED — "
+                          f"{OLD} AND {NEW} exist, please resolve "
+                          f"manually.")
                     continue
                 note = "" if old_p.is_file() else " (nur DB-Zeile, keine Disk-Datei)"
                 print(f"Task {task.id} ({task.title!r}): {OLD} → {NEW}{note}")
@@ -119,15 +119,15 @@ def main() -> int:
                         new_p.write_text(SYSTEM_STUBS[NEW], encoding="utf-8")
                         updated += 1
                 else:
-                    print(f"Task {task.id} ({task.title!r}): {NEW} mit "
-                          f"individuellerem Inhalt → unverändert (manuell "
-                          f"prüfen!)")
+                    print(f"Task {task.id} ({task.title!r}): {NEW} with "
+                          f"individual content → unchanged (check "
+                          f"manually!)")
             elif NEW not in files and OLD not in files:
-                print(f"Task {task.id} ({task.title!r}): übersprungen "
-                      f"(kein {NEW})")
+                print(f"Task {task.id} ({task.title!r}): skipped "
+                      f"(no {NEW})")
 
         if args.dry_run:
-            print("\n[dry-run] keine Änderungen vorgenommen.")
+            print("\n[dry-run] no changes made.")
         else:
             print(f"\nFertig: {renamed} Task(s) umbenannt, "
                   f"{updated} Stub(s) aktualisiert.")

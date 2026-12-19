@@ -1,31 +1,31 @@
-# GPU-Overlay für Compute-Server mit NVIDIA-GPU
+# GPU overlay for compute servers with an NVIDIA GPU
 #
-# Voraussetzungen auf dem Host:
-#   - nvidia-container-toolkit installiert
-#   - sudo nvidia-ctk runtime configure --runtime=docker (registriert das
-#     „nvidia“-Runtime, das der Agent-Container explizit nutzt — s. unten)
+# Prerequisites on the host:
+#   - nvidia-container-toolkit installed
+#   - sudo nvidia-ctk runtime configure --runtime=docker (registers the
+#     "nvidia" runtime that the agent container uses explicitly — see below)
 #
-# Start (zusätzlich zur Basis-Compose):
+# Start (in addition to the base compose):
 #   docker compose -f deploy/compose.compute-only.yml \
 #                  -f deploy/compose.compute-only.gpu.yml up -d --build
 #
-# Wirkung:
-#   - Der Agent-Container sieht die GPUs (nvidia-smi) → Health meldet
-#     `gpus` + `gpu_info` → Engine-UI zeigt die GPU-Checkboxen + Label
-#     (z. B. „1× NVIDIA GeForce RTX 2080 Ti") statt des
-#     „alle/keine"-Fallbacks.
-#   - Workspace-Container starten mit --gpus all / --gpus "device=N"
-#     (Host-Runtime via nvidia-container-toolkit).
+# Effect:
+#   - The agent container sees the GPUs (nvidia-smi) → health reports
+#     `gpus` + `gpu_info` → engine UI shows the GPU checkboxes + label
+#     (e.g. "1× NVIDIA GeForce RTX 2080 Ti") instead of the
+#     "all/none" fallback.
+#   - Workspace containers start with --gpus all / --gpus "device=N"
+#     (host runtime via nvidia-container-toolkit).
 #
-# Auf GPU-freien Servern OHNE dieses Overlay starten — die
-# Device-Reservierung würde den Container-Start sonst scheitern lassen.
+# Start on GPU-less servers WITHOUT this overlay — the
+# device reservation would otherwise make the container start fail.
 
 services:
   compute-agent:
-    # Explizit nvidia-runtime: Docker wechselt für GPU-Device-Requests
-    # nicht automatisch hin (mindestens bis v28) — sonst läuft der Agent
-    # auf runc, /dev/nvidia* ist mountet, aber die Treiber-Bibliotheken
-    # fehlen (nvidia-smi schlägt fehl, Health meldet gpu: false).
+    # Explicit nvidia runtime: Docker doesn't switch to it automatically
+    # for GPU device requests (at least up to v28) — otherwise the agent runs
+    # on runc, /dev/nvidia* is mounted, but the driver libraries
+    # are missing (nvidia-smi fails, health reports gpu: false).
     runtime: nvidia
     deploy:
       resources:

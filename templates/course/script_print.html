@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Skript-Kapitel PDF-Export: eigenständige Print-Seite (1:1-Rendering
-   wie im Skript-Tab). Applets sind vor dem Export interaktiv
-   einstellbar; beim „PDF"-Klick werden sie als Standbilder eingefroren
-   und es geht in die Druck-Dialog „Als PDF speichern" (clientseitig,
-   wie der Folien-PDF-Export).
+   Script chapter PDF export: standalone print page (1:1 rendering
+   as in the script tab). Applets can be set interactively before
+   the export; on clicking "PDF" they are frozen as still images
+   and the print dialog "Save as PDF" opens (client-side,
+   like the slides PDF export).
 
-   Kontext von main.script_section_print_page:
+   Context from main.script_section_print_page:
      course {id, name, description, short_info},
-     section {id, title, header},  # header = Laufkopf-Text („Kap. N · title“)
+     section {id, title, header},  # header = running-header text ("Ch. N · title")
      chapter_num (int|None),
-     back_url/back_label (optional; Default: zurück zum Skript),
+     back_url/back_label (optional; default: back to the script),
      is_tutor, current_user, courses, selected_course_id, is_admin
    ───────────────────────────────────────────────────────────────────── #}
 
@@ -21,23 +21,23 @@
 
 {% block extra_head %}
 <script>
-  // PDF-Dateiname (Browser-Speicherdialog) = document.title
+  // PDF file name (browser save dialog) = document.title
   document.title = {{ page_title | tojson }};
 </script>
 <style>
-  /* ─── Seite: grauer Untergrund + A4-Karte (volle A4-Breite 210 mm;
-     Seiten-Padding = @page-Seitenmargen → Textbreite 178 mm identisch zu
-     Screen und Print) ─── */
+  /* ─── Page: gray background + A4 card (full A4 width 210 mm;
+     page padding = @page side margins → text width 178 mm identical on
+     screen and print) ─── */
   body.script-print-mode { background: #e5e7eb; }
-  /* main-Container (Tailwind px-4 py-6 pt-10 + container) neutralisieren:
-     Breite/Padding müssen auf Screen und im Print identisch sein. */
+  /* Neutralize main container (Tailwind px-4 py-6 pt-10 + container):
+     width/padding must be identical on screen and in print. */
   body.script-print-mode main { max-width: none; padding: 0; }
 
-  /* Immer volle A4-Breite (KEIN max-width:100%): Applet-Layout, Code-
-     Autoskalierung und eingefrorene Bildgrößen werden auf dem Screen
-     gemessen → schmaleres Fenster hieße verzerrte Applets/zu kleiner Code
-     im Druck. Schmales Fenster (Mobil): nur optisch herauszoomen
-     (--spr-zoom per JS, sprFit) — Layout-Breite bleibt A4. */
+  /* Always full A4 width (NO max-width:100%): applet layout, code
+     autoscaling and frozen image sizes are measured on screen
+     → a narrower window would mean distorted applets/too-small code
+     in print. Narrow window (mobile): only zoom out visually
+     (--spr-zoom via JS, sprFit) — layout width stays A4. */
   .spr-page {
     width: 210mm;
     margin: 1.5rem auto;
@@ -47,7 +47,7 @@
   }
   @media screen { .spr-page { zoom: var(--spr-zoom, 1); } }
 
-  /* ─── Toolbar (wird im Print ausgeblendet) ─── */
+  /* ─── Toolbar (hidden in print) ─── */
   .spr-toolbar {
     position: sticky;
     top: 0;
@@ -85,7 +85,7 @@
   .spr-toolbar button:disabled { opacity: 0.5; cursor: default; }
   .spr-toolbar button:not(:disabled):hover { background: #e0e7ff; }
 
-  /* ─── Kapitel-Kopf: „Kap. N · Titel“ auf einer Zeile ─── */
+  /* ─── Chapter header: "Ch. N · Title" on one line ─── */
   .spr-chapter-num {
     font-size: 0.8rem;
     font-weight: 700;
@@ -100,7 +100,7 @@
     margin: 0 0 1.5rem;
   }
 
-  /* ─── Applet-Ersatz-Platzhalter (Capture-Fallback) ─── */
+  /* ─── Applet replacement placeholder (capture fallback) ─── */
   .aicampus-applet-placeholder {
     border: 2px dashed #9ca3af;
     border-radius: 0.5rem;
@@ -121,28 +121,28 @@
     word-break: break-all;
   }
 
-  /* ─── Print: A4, identische Maße wie die Screen-Karte ─── */
+  /* ─── Print: A4, same dimensions as the screen card ─── */
   @media print {
     @page {
       size: A4;
-      /* Oben 20 mm: Kopfzeile + Trennlinie sitzen im Band, Content
-         startet direkt darunter */
+      /* Top 20 mm: header line + divider sit in the band, content
+         starts right below it */
       margin: 20mm 16mm 18mm;
-      /* Laufkopf + Trennlinie: @page-Margin-Boxen (Chrome ≥131).
-         position:fixed erreicht das Margenband NICHT (negative top-Werte
-         werden innerhalb des Inhaltsbereichs umgebogen → saß unten wie ein
-         Footer). Margin-Boxen kennen nur content: (kein HTML/Math) → Werte
-         serverseitig; Filter css_string (main.py) erzeugt CSS-Strings.
-         Die Top-Boxen teilen sich eine Reihe über die Spaltenbreite
-         (16-194 mm): links/rechts ~50/50, center der Rest. Alle drei sind
-         18 mm hoch (2-20 mm), der Text sitzt UNTEN (vertical-align:bottom,
-         padding-bottom 5,5 mm → endet bei 14,5 mm) — mehrzeilige Köpfe
-         wachsen so nach oben statt in die Linie. Jede Box malt ihren
-         Linien-Anteil (0,5 pt #d1d5db) bei ~16,3 mm — zusammen eine
-         durchgehende Linie. (Borders rendert
-         Chromium in Margin-Boxen NICHT, Background schon — und der wird
-         dank print-color-adjust:exact am html sogar ohne „Hintergründe“
-         im Druckdialog ausgegeben.) */
+      /* Running header + divider: @page margin boxes (Chrome ≥131).
+         position:fixed does NOT reach the margin band (negative top values
+         are bent back inside the content area → it ended up at the bottom like a
+         footer). Margin boxes only know content: (no HTML/math) → values
+         server-side; filter css_string (main.py) produces CSS strings.
+         The top boxes share one row across the column width
+         (16-194 mm): left/right ~50/50, center the rest. All three are
+         18 mm high (2-20 mm), the text sits at the BOTTOM (vertical-align:bottom,
+         padding-bottom 5.5 mm → ends at 14.5 mm) — multi-line headers
+         thus grow upward instead of into the line. Each box paints its
+         share of the line (0.5 pt #d1d5db) at ~16.3 mm — together one
+         continuous line. (Chromium does NOT render borders
+         in margin boxes, but backgrounds — and these are even output
+         without "Backgrounds" in the print dialog thanks to print-color-adjust:exact
+         on html.) */
       @top-left {
         content: {{ section.header | css_string }};
         font-size: 8pt;
@@ -166,27 +166,27 @@
         background: linear-gradient(#d1d5db, #d1d5db) 0 calc(100% - 3.7mm) / 100% 0.5pt no-repeat;
       }
     }
-    /* Margin-Boxen vererben vom Wurzelelement → print-color-adjust am html
-       (sonst würde die Trennlinie ohne aktivierte Druck-Hintergründe
-       fehlen). */
+    /* Margin boxes inherit from the root element → print-color-adjust on html
+       (otherwise the divider would be missing without print backgrounds
+       enabled). */
     html, body.script-print-mode, body.script-print-mode * {
       print-color-adjust: exact;
       -webkit-print-color-adjust: exact;
     }
     body.script-print-mode { background: #fff; }
     .spr-toolbar { display: none; }
-    /* Exakte Preview-Textbreite (178 mm = A4 − 2 × 16 mm) — unabhängig
-       von den Margen-Einstellungen des Druckdialogs: „Keine“/„Eng“ würden
-       die Spalte sonst breiter machen → Bilder/Text breiter als in der
-       Preview. Zentrieren für den Fall, dass die Dialog-Margen größer
-       sind als @page. */
+    /* Exact preview text width (178 mm = A4 − 2 × 16 mm) — independent
+       of the print dialog's margin settings: "None"/"Narrow" would
+       otherwise make the column wider → images/text wider than in the
+       preview. Center for the case that the dialog margins are larger
+       than @page. */
     .spr-page {
       width: 178mm;
       margin: 0 auto;
       padding: 0;
       box-shadow: none;
     }
-    /* Blöcke nicht über Seitenkanten zerreißen */
+    /* Do not split blocks across page edges */
     .markdown-preview .aicampus-figure,
     .markdown-preview .aicampus-code-figure,
     .markdown-preview .aicampus-table-figure,
@@ -200,7 +200,7 @@
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    /* Überschriften nicht als letztes Element einer Seite */
+    /* Headings must not be the last element of a page */
     .markdown-preview h1, .markdown-preview h2,
     .markdown-preview h3, .markdown-preview h4 {
       break-after: avoid;
@@ -231,18 +231,18 @@
 {% block extra_scripts %}
 {% if export_html %}<script src="{{ asset('js/html-export.js') }}"></script>{% endif %}
 <script>
-  // Global für den Markdown-Renderer (Refmap/Xrefs brauchen den Kurs).
+  // Global for the Markdown renderer (refmap/xrefs need the course).
   const courseId = {{ course.id }};
   const SECTION_ID = {{ section.id }};
-  const SECTION_TITLE = {{ section.title | tojson }};  {# (Aufgaben-PDF: task_print.html nutzt diese Seite mit eigenem Render-Block) #}
+  const SECTION_TITLE = {{ section.title | tojson }};  {# (task PDF: task_print.html uses this page with its own render block) #}
 
   const sprContent = document.getElementById('spr-content');
   const sprStatus = document.getElementById('spr-status');
   const sprExport = document.getElementById('spr-export');
-  // /html statt /print: HTML-ZIP-Export (Applets bleiben live, kein Einfrieren)
+  // /html instead of /print: HTML ZIP export (applets stay live, no freezing)
   const EXPORT_HTML = {{ 'true' if export_html else 'false' }};
 
-  // ─── Laden + 1:1-Rendering wie im Skript-Tab (buildSectionCard) ───
+  // ─── Loading + 1:1 rendering as in the script tab (buildSectionCard) ───
   async function sprInit() {
     try {
       {% block spr_render %}
@@ -251,26 +251,26 @@
       const data = await r.json();
 
       document.getElementById('spr-title').innerHTML = renderCaptionMath(SECTION_TITLE);
-      // bibliography: Ganzes Kapitel → „Quellen“-Liste für @cite:-Zitationen
+      // bibliography: whole chapter → "Sources" list for @cite: citations
       await renderMarkdown(data.content || '', sprContent, { sectionId: SECTION_ID, bibliography: true });
       {% endblock %}
 
-      // Applets: Lazy-Load aufheben, Laden + Auto-Sizing (postMessage-Höhen)
-      // abwarten, damit der Export die finale Größe sieht.
+      // Applets: cancel lazy load, wait for loading + auto-sizing (postMessage heights)
+      // so the export sees the final size.
       sprContent.querySelectorAll('iframe[loading="lazy"]').forEach((f) => f.removeAttribute('loading'));
       const iframes = [...sprContent.querySelectorAll('iframe.aicampus-applet')];
       const hint = document.getElementById('spr-hint');
       if (!iframes.length && hint) hint.style.display = 'none';
       await Promise.all(iframes.map(sprWaitIframeLoad));
-      // HTML-Export friert die Iframe-Höhen ein → auf die Höhenmeldung der
-      // eigenen Applets warten (kommt erst nach Webfonts + Stabilisierung,
-      // bis ~4 s; markdown-renderer.js setzt dann f.__appletHApplied).
+      // HTML export freezes the iframe heights → wait for the height message of the
+      // own applets (arrives only after webfonts + stabilization,
+      // up to ~4 s; markdown-renderer.js then sets f.__appletHApplied).
       if (EXPORT_HTML) await sprWaitAppletHeights(iframes.filter((f) => !/^https?:\/\//i.test(f.getAttribute('src') || '')));
       await new Promise((res) => setTimeout(res, 600));
 
       sprStatus.textContent = '';
       sprExport.disabled = false;
-      if (EXPORT_HTML) sprExportHtml();  // direkt herunterladen (Button = erneut)
+      if (EXPORT_HTML) sprExportHtml();  // download directly (button = again)
     } catch (e) {
       console.error('[script-print] Laden fehlgeschlagen:', e);
       sprContent.textContent = _('Error loading the chapter: {error}', { error: e && e.message ? e.message : e });
@@ -287,9 +287,9 @@
     });
   }
 
-  // Iframe-Laden abwarten. Sandbox-Applets (opaque Origin) sind nicht von
-  // außen inspizierbar → dort läuft der 'load'-Event; eine Timeout-
-  // Sicherung hält den Export nicht ewig auf.
+  // Wait for iframe loading. Sandbox applets (opaque origin) cannot be inspected
+  // from outside → there the 'load' event runs; a timeout
+  // safeguard keeps the export from waiting forever.
   function sprWaitIframeLoad(f) {
     return new Promise((res) => {
       let done = false;
@@ -298,25 +298,25 @@
       const t = setInterval(() => {
         try {
           if (f.contentWindow && f.contentWindow.document.readyState === 'complete') finish();
-        } catch (e) { /* sandboxed: nicht erreichbar */ }
+        } catch (e) { /* sandboxed: not reachable */ }
       }, 200);
       setTimeout(finish, 12000);
     });
   }
 
-  // ─── Export: Applets/Videos einfrieren, dann window.print() ───
+  // ─── Export: freeze applets/videos, then window.print() ───
   sprExport.addEventListener('click', async () => {
     if (EXPORT_HTML) return sprExportHtml();
     sprExport.disabled = true;
     sprStatus.textContent = _('Freezing applets…');
-    sprFit(1);  // Einfrieren/Messen ohne Mobil-Zoom → volle Auflösung
+    sprFit(1);  // freezing/measuring without mobile zoom → full resolution
     try {
       const jobs = [
         ...sprContent.querySelectorAll('iframe.aicampus-applet').map(sprFreezeApplet),
         ...sprContent.querySelectorAll('video').map(sprFreezeVideo),
       ];
       await Promise.all(jobs);
-      // Alle Bilder dekodieren, bevor gemessen/gedruckt wird
+      // Decode all images before measuring/printing
       await Promise.all(
         [...sprContent.querySelectorAll('img')].map((img) => img.decode().catch(() => {}))
       );
@@ -331,12 +331,12 @@
     sprExport.disabled = false;
   });
 
-  // HTML-Export: Snapshot der Seite → ZIP (static/js/html-export.js)
+  // HTML export: snapshot of the page → ZIP (static/js/html-export.js)
   async function sprExportHtml() {
     sprExport.disabled = true;
     sprStatus.textContent = _('Creating ZIP…');
     try {
-      // Optionale Hooks (ganzes Skript: Kapitel/TOC als Klapp-Karten)
+      // Optional hooks (whole script: chapters/TOC as collapsible cards)
       await aicampusHtmlExport({ courseId, root: document.querySelector('.spr-page'), filename: document.title,
         prepare: window.sprExportPrepare, body: window.sprExportBody });
       sprStatus.textContent = '✓ ' + _('Downloaded');
@@ -346,12 +346,12 @@
     sprExport.disabled = false;
   }
 
-  // Druckspezifisches Problem: main.css deckelt Bilder mit max-height:40vh
-  // ab — im Print ist der Viewport die Seitenhöhe (≈ 448 px statt z. B.
-  // 360 px im Browser-Fenster) → Bilder würden im Druck größer als in der
-  // Preview. Fix: die AKTUELLEN Screen-Größen (offsetWidth/Height = ohne
-  // Transform, passt zu {.zoom}) als Inline-!important fixieren → der Druck
-  // ist pixelidentisch zu der Preview, die der Nutzer gesehen hat.
+  // Print-specific problem: main.css caps images with max-height:40vh
+  // — in print the viewport is the page height (≈ 448 px instead of e.g.
+  // 360 px in the browser window) → images would become larger in print than in the
+  // preview. Fix: pin the CURRENT screen sizes (offsetWidth/Height = without
+  // transform, matches {.zoom}) as inline !important → print
+  // is pixel-identical to the preview the user saw.
   function sprFreezeImageSizes() {
     let n = 0;
     sprContent.querySelectorAll('img').forEach((img) => {
@@ -372,13 +372,13 @@
     const yt = src.match(/youtube(?:-nocookie)?\.com\/embed\/([A-Za-z0-9_-]+)/);
     if (yt) return sprFreezeYouTube(f, yt[1]);
     if (/^https?:\/\//i.test(src)) {
-      f.replaceWith(sprPlaceholder(f)); // externes Applet: kein Capture möglich
+      f.replaceWith(sprPlaceholder(f)); // external applet: no capture possible
       return Promise.resolve();
     }
     return sprCaptureLocal(f);
   }
 
-  // YouTube: Thumbnail statt Player (i.ytimg.com; ohne Netz → Platzhalter)
+  // YouTube: thumbnail instead of player (i.ytimg.com; offline → placeholder)
   function sprFreezeYouTube(f, videoId) {
     return new Promise((res) => {
       const img = new Image();
@@ -399,8 +399,8 @@
     });
   }
 
-  // Lokales Applet: Capture-Request per postMessage (Boilerplate injiziert
-  // der Server beim Versand). Antwort: DataURL (Canvas) oder null (Fehler).
+  // Local applet: capture request via postMessage (boilerplate injected
+  // by the server on delivery). Reply: DataURL (canvas) or null (error).
   function sprCaptureLocal(f) {
     const id = 'cap-' + Math.random().toString(36).slice(2);
     return new Promise((res) => {
@@ -435,8 +435,8 @@
     });
   }
 
-  // mp4-Video: ersten Frame einfrieren (seek nötig — mit preload="metadata"
-  // ist noch kein Frame dekodiert → drawImage würde schwarz malen)
+  // mp4 video: freeze first frame (seek needed — with preload="metadata"
+  // no frame is decoded yet → drawImage would paint black)
   function sprFreezeVideo(v) {
     return new Promise((res) => {
       let settled = false;
@@ -465,16 +465,16 @@
         v.addEventListener('seeked', capture, { once: true });
         try { v.currentTime = 0.001; } catch (e) { fail(); }
       };
-      setTimeout(fail, 6000); // Safety-Net (Video lädt nie / error)
+      setTimeout(fail, 6000); // safety net (video never loads / error)
       v.addEventListener('error', fail, { once: true });
       if (v.readyState >= 2) seek();
       else v.addEventListener('loadedmetadata', seek, { once: true });
     });
   }
 
-  // Iframe/Video → Bild: Inline-Stil (width/transform/height aus
-  // {.height}/{.zoom}) übernehmen, damit das Bild exakt die Box des
-  // Iframes belegt.
+  // Iframe/video → image: take over inline style (width/transform/height from
+  // {.height}/{.zoom}) so the image occupies exactly the box of the
+  // iframe.
   function sprReplaceMedia(f, img) {
     const style = f.getAttribute('style') || '';
     img.style.cssText = style +
@@ -502,8 +502,8 @@
     return div;
   }
 
-  // Mobil: A4-Seite herauszoomen, damit sie ganz ins Fenster passt
-  // (210 mm = 793,7 px + 16 px Rand). Druck nutzt kein Zoom (@media screen).
+  // Mobile: zoom the A4 page out so it fits entirely into the window
+  // (210 mm = 793.7 px + 16 px margin). Print uses no zoom (@media screen).
   function sprFit(z) {
     z = z || Math.min(1, document.documentElement.clientWidth / 810);
     document.documentElement.style.setProperty('--spr-zoom', z);

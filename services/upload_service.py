@@ -1,10 +1,10 @@
-"""Upload-Aufgaben: Storage für Template-/Musterlösungs-Dateien und
-Student-Einreichungen.
+"""Upload tasks: storage for template/model-solution files and
+student submissions.
 
-Jeder Zweck hat genau EINE Datei, immer original wie hochgeladen:
-- data/upload_tasks/{task_id}/<name>        (Template + Musterlösung)
-- data/submissions/{submission_id}/<name>   (Einreichung; Zips bekommen
-  nebenher upload_extracted/ = Lazy-Extraktions-Cache)
+Each purpose has exactly ONE file, always the original as uploaded:
+- data/upload_tasks/{task_id}/<name>        (template + model solution)
+- data/submissions/{submission_id}/<name>   (submission; zips additionally get
+  upload_extracted/ = lazy extraction cache)
 """
 from __future__ import annotations
 
@@ -27,14 +27,14 @@ from services.workspace_service import (
 EXTRACTED_DIRNAME = "upload_extracted"
 
 
-# ─── Pfade ───────────────────────────────────────────────────────────
+# ─── Paths ───────────────────────────────────────────────────────────
 
 def task_upload_dir(task_id: int) -> Path:
     return UPLOAD_TASK_DIR / str(task_id)
 
 
 def task_upload_file(task_id: int, name: Optional[str]) -> Optional[Path]:
-    """Pfad der Template-/Musterlösungs-Datei (oder None)."""
+    """Path of the template/model-solution file (or None)."""
     if not name:
         return None
     p = task_upload_dir(task_id) / name
@@ -46,7 +46,7 @@ def submission_upload_dir(submission_id: int) -> Path:
 
 
 def submission_upload_file(submission_id: int, name: Optional[str]) -> Optional[Path]:
-    """Pfad der eingereichten Originaldatei (oder None)."""
+    """Path of the submitted original file (or None)."""
     if not name:
         return None
     p = submission_upload_dir(submission_id) / name
@@ -54,14 +54,14 @@ def submission_upload_file(submission_id: int, name: Optional[str]) -> Optional[
 
 
 def safe_filename(name: str) -> str:
-    """Client-Dateiname → sicheres Basename (keine Pfadbestandteile)."""
+    """Client file name → safe basename (no path components)."""
     name = (name or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
     if not name or name in (".", "..") or len(name) > 200:
         raise ValueError(tr("Invalid file name."))
     return name
 
 
-# ─── Task-Dateien (Template / Musterlösung) ──────────────────────────
+# ─── Task files (template / model solution) ──────────────────────────
 
 def save_task_file(task_id: int, name: str, data: bytes) -> None:
     d = task_upload_dir(task_id)
@@ -78,7 +78,7 @@ def remove_task_file(task_id: int, name: Optional[str]) -> None:
 
 
 def copy_task_files(src_id: int, dst_id: int) -> None:
-    """Upload-Dateien einer Task kopieren (Task-Duplizieren)."""
+    """Copy a task's upload files (task duplication)."""
     src = task_upload_dir(src_id)
     if src.is_dir():
         shutil.copytree(src, task_upload_dir(dst_id), dirs_exist_ok=True)
@@ -89,8 +89,8 @@ def cleanup_task(task_id: int) -> None:
 
 
 def cleanup_submission(submission_id: int, filename: Optional[str]) -> None:
-    """Einreichungsdatei + Extraktions-Cache entfernen (restliches
-    SUBMISSION_DIR bleibt für Workspace-Snapshots etc. unangetastet)."""
+    """Remove the submission file + extraction cache (the rest of
+    SUBMISSION_DIR stays untouched for workspace snapshots etc.)."""
     d = submission_upload_dir(submission_id)
     p = d / EXTRACTED_DIRNAME
     if p.is_dir():
@@ -99,10 +99,10 @@ def cleanup_submission(submission_id: int, filename: Optional[str]) -> None:
         (d / filename).unlink(missing_ok=True)
 
 
-# ─── Version-Snapshots (Task-Dateien in Task-Versionen) ────────────
-# Schwester-Mechanismus zu workspace_service.capture_version_snapshot:
-# Je Version max. 2 Dateien (Template + Musterlösung), einfach als
-# Dateikopien unter version_snapshots/{id}/upload_files/.
+# ─── Version snapshots (task files in task versions) ────────────
+# Sister mechanism of workspace_service.capture_version_snapshot:
+# at most 2 files per version (template + model solution), simply as
+# file copies under version_snapshots/{id}/upload_files/.
 
 def _task_upload_entries(task) -> list:
     entries = []
@@ -117,11 +117,11 @@ def _task_upload_entries(task) -> list:
 
 
 def capture_version_snapshot(task, version_id: int) -> Optional[str]:
-    """Upload-Dateien der Aufgabe als Version-Snapshot sichern.
+    """Save the task's upload files as a version snapshot.
 
-    Liefert den relativen Pfad (version_snapshots/{id}/upload_files)
-    oder None (Aufgabentyp ≠ Upload bzw. keine Dateien). Digest-Check:
-    Auto-Save feuert bei jeder Tipp-Pause — Rewrite nur bei Änderung."""
+    Returns the relative path (version_snapshots/{id}/upload_files)
+    or None (task type ≠ upload or no files). Digest check:
+    auto-save fires on every typing pause — rewrite only on change."""
     if task.task_type.value != "upload":
         return None
     entries = _task_upload_entries(task)
@@ -135,7 +135,7 @@ def capture_version_snapshot(task, version_id: int) -> Optional[str]:
         return f"version_snapshots/{version_id}/upload_files"
     fdir = vdir / "upload_files"
     fdir.mkdir(parents=True, exist_ok=True)
-    for p in fdir.iterdir():  # Stale-Dateien aus früherem Capture entfernen
+    for p in fdir.iterdir():  # remove stale files from an earlier capture
         if p.is_file():
             p.unlink()
     for field in (task.upload_template, task.upload_solution_file):
@@ -149,10 +149,10 @@ def capture_version_snapshot(task, version_id: int) -> Optional[str]:
 
 
 def restore_version_snapshot(task_id: int, snapshot_rel: str) -> Optional[Path]:
-    """Version-Snapshot auf den Task-Upload-Dir anwenden: aktuelle Dateien
-    durch die Snapshot-Dateien ersetzen. Liefert den Backup-Pfad des alten
-    Stands (None = war leer); Semantik wie Workspace-Restore (Commit macht
-    der Caller). Bei Fehler wird der alte Stand automatisch zurückgeführt."""
+    """Apply a version snapshot to the task upload dir: replace current files
+    with the snapshot files. Returns the backup path of the old
+    state (None = was empty); semantics like workspace restore (the caller
+    commits). On error the old state is restored automatically."""
     base = task_upload_dir(task_id)
     backup: Optional[Path] = None
     if base.exists() and any(base.iterdir()):
@@ -173,7 +173,7 @@ def restore_version_snapshot(task_id: int, snapshot_rel: str) -> Optional[Path]:
 
 
 def rollback_restore_backup(task_id: int, backup: Optional[Path]) -> None:
-    """Backup nach FEHLGESCHLAGENEM Restore zurückführen."""
+    """Restore the backup after a FAILED restore."""
     if not backup:
         return
     base = task_upload_dir(task_id)
@@ -186,14 +186,14 @@ def rollback_restore_backup(task_id: int, backup: Optional[Path]) -> None:
 
 
 def discard_restore_backup(backup: Optional[Path]) -> None:
-    """Backup nach ERFOLGREICHEM Restore entfernen."""
+    """Remove the backup after a SUCCESSFUL restore."""
     if backup and Path(backup).exists():
         shutil.rmtree(backup, ignore_errors=True)
 
 
 def copy_version_snapshot(src_version_id: int, dst_version_id: int) -> str:
-    """Upload-Snapshot kopieren (Restore erzeugt eine neue Version mit dem
-    selben Datei-Stand — eigene Kopie = einfache Delete-Semantik)."""
+    """Copy an upload snapshot (restore creates a new version with the
+    same file state — own copy = simple delete semantics)."""
     src = VERSION_SNAPSHOT_DIR / str(src_version_id) / "upload_files"
     dst_dir = VERSION_SNAPSHOT_DIR / str(dst_version_id)
     dst_dir.mkdir(parents=True, exist_ok=True)
@@ -205,7 +205,7 @@ def copy_version_snapshot(src_version_id: int, dst_version_id: int) -> str:
     return f"version_snapshots/{dst_version_id}/upload_files"
 
 
-# ─── Einreichung ─────────────────────────────────────────────────────
+# ─── Submission ─────────────────────────────────────────────────────
 
 def save_submission_file(submission_id: int, name: str, data: bytes) -> None:
     d = submission_upload_dir(submission_id)
@@ -213,14 +213,14 @@ def save_submission_file(submission_id: int, name: str, data: bytes) -> None:
     (d / name).write_bytes(data)
 
 
-# ─── Lazy-Zip-Extraktion ─────────────────────────────────────────────
+# ─── Lazy zip extraction ─────────────────────────────────────────────
 
 def extracted_dir_of(file_path: Path) -> Path:
     return file_path.parent / EXTRACTED_DIRNAME
 
 
 def is_zip_file(file_path: Path) -> bool:
-    """Zip-Prüfung per Magic Bytes (vertraut nicht der Extension)."""
+    """Zip check via magic bytes (does not trust the extension)."""
     try:
         with open(file_path, "rb") as f:
             return f.read(4) == b"PK\x03\x04"
@@ -229,11 +229,11 @@ def is_zip_file(file_path: Path) -> bool:
 
 
 def ensure_extracted(zip_path: Path) -> Path:
-    """Zip nach nebenliegendes upload_extracted/ entpacken (safe, idempotent).
+    """Extract a zip into the adjacent upload_extracted/ (safe, idempotent).
 
-    Entpacken in Temp-Dir + Atom-Rename → kein halbes Verzeichnis bei
-    parallelen Aufrufen. Wirft ValueError (Limits) oder
-    zipfile.BadZipFile (kein gültiges Zip)."""
+    Extract into a temp dir + atomic rename → no half-extracted directory on
+    parallel calls. Raises ValueError (limits) or
+    zipfile.BadZipFile (not a valid zip)."""
     from services.import_service import safe_extract_zip
     out = extracted_dir_of(zip_path)
     if out.is_dir():
@@ -252,7 +252,7 @@ def ensure_extracted(zip_path: Path) -> Path:
     return out
 
 
-# ─── LLM-Kontext ─────────────────────────────────────────────────────
+# ─── LLM context ─────────────────────────────────────────────────────
 
 def _single_file_text(p: Path, max_file: int) -> Optional[str]:
     try:
@@ -260,7 +260,7 @@ def _single_file_text(p: Path, max_file: int) -> Optional[str]:
     except OSError:
         return None
     if b"\x00" in data[:1024]:
-        return None  # Binary — nicht in den LLM
+        return None  # binary — not sent to the LLM
     text = data.decode(errors="replace")
     if p.suffix == ".ipynb":
         text = WorkspaceService._strip_notebook_outputs(text)
@@ -274,9 +274,9 @@ def collect_upload_texts(
     max_file: int = MAX_LLM_FILE_CHARS,
     max_total: int = MAX_LLM_TOTAL_CHARS,
 ) -> dict[str, str]:
-    """Textdateien einer Upload-Datei für den LLM-Prompt (Zip → entpackte
-    Dateien, sonst die Einzeldatei) — dieselben Regeln wie das
-    Workspace-Grading (Binary-Skip, Notebook-Output-Strip, Truncation)."""
+    """Text files of an upload file for the LLM prompt (zip → extracted
+    files, otherwise the single file) — same rules as
+    workspace grading (binary skip, notebook output strip, truncation)."""
     if not file_path.is_file():
         return {}
     if is_zip_file(file_path):
@@ -290,7 +290,7 @@ def collect_upload_texts(
 
 
 def list_upload_files(file_path: Path) -> list[dict]:
-    """Dateiliste für den Read-only-Viewer (Zip → entpackter Baum)."""
+    """File list for the read-only viewer (zip → extracted tree)."""
     if not file_path.is_file():
         return []
     if is_zip_file(file_path):
@@ -310,8 +310,8 @@ def list_upload_files(file_path: Path) -> list[dict]:
 
 
 def read_upload_file(file_path: Path, rel_path: str, max_bytes: int = 2_000_000) -> bytes:
-    """Inhalt einer Datei aus einer Upload-Datei (Viewer). Wirft
-    FileNotFoundError (Datei unbekannt) oder ValueError (Pfadvorgabe)."""
+    """Content of a file from an upload file (viewer). Raises
+    FileNotFoundError (unknown file) or ValueError (path argument)."""
     if ".." in rel_path.replace("\\", "/").split("/") or rel_path.startswith(("/", "\\")):
         raise ValueError(tr("Invalid file path."))
     if is_zip_file(file_path):

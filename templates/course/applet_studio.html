@@ -2,33 +2,33 @@
 {% from "partials/icons.html" import share_icon %}
 
 {# ──────────────────────────────────────────────────────────────
-   Media-Studio: Medien generieren (LLM) & bearbeiten.
-   Formate: HTML (interaktiv, JS) / SVG (statisch oder animiert) per
-   CodeMirror + Text-LLM, ODER Bild (Raster, Text→Bild) per Image-Endpoint.
-   Im Bild-Modus ist der Code-Editor ausgeblendet; das Bild wird über
-   „💾 Bild speichern“ als Medium angelegt. Nur PROF/Admin.
-   Als Referenzbild (nur Code-Modus) kann ein Bild-Medium aus der
-   Medienbibliothek gewählt oder ein Foto/Zeichnung hochgeladen werden.
+   Media studio: generate (LLM) & edit media.
+   Formats: HTML (interactive, JS) / SVG (static or animated) via
+   CodeMirror + text LLM, OR image (raster, text→image) via image endpoint.
+   In image mode the code editor is hidden; the image is created as a medium via
+   "💾 Save image". PROF/admin only.
+   As a reference image (code mode only) an image medium from the
+   media library can be chosen or a photo/drawing uploaded.
 
-   Neu:  GET /courses/{id}/applets/new      (media = None)
+   New:  GET /courses/{id}/applets/new      (media = None)
    Edit: GET /courses/{id}/applets/{mid}    (media = CourseMedia, type applet)
 
    API:
-   POST /api/courses/{id}/media/applet-llm   → LLM (Code+Titel+Beschreibung, speichert NICHT)
-         Body: {prompt, format? (html|svg, Default html), existing_media?,
+   POST /api/courses/{id}/media/applet-llm   → LLM (code+title+description, does NOT save)
+         Body: {prompt, format? (html|svg, default html), existing_media?,
                 current_title?, current_description?,
-                generate_fields? {title, description, media} (Default: alle),
-                media_id? ODER image_data_url?, console_errors? (nur html)}
-   POST /api/courses/{id}/media/applet       → neues Applet-Medium anlegen (Autosave, neu)
-   PUT  /api/courses/{id}/media/{mid}/applet → Code (+Titel/Beschreibung) ersetzen
-   GET  /api/courses/{id}/media/{mid}/applet → Quelle laden (Edit-Modus)
-   POST /api/courses/{id}/media/{mid}/applet-format → Format wechseln (html↔svg;
-         Datei-Rename + Referenz-Reparatur, Code wird vom LLM/Nutzer konvertiert)
+                generate_fields? {title, description, media} (default: all),
+                media_id? OR image_data_url?, console_errors? (html only)}
+   POST /api/courses/{id}/media/applet       → create a new applet medium (autosave, new)
+   PUT  /api/courses/{id}/media/{mid}/applet → replace code (+title/description)
+   GET  /api/courses/{id}/media/{mid}/applet → load source (edit mode)
+   POST /api/courses/{id}/media/{mid}/applet-format → switch format (html↔svg;
+         file rename + reference repair, code is converted by LLM/user)
 
-   Speichern/Versions-History laufen über die generische Autosave-/Versions-API
-   (autosave-versions.js, entity_type = "applet"): ein Auto-Save speichert
-   Applet UND Version in einem Request. „✅ Fertig“ flush + zurück zur
-   Medienbibliothek.
+   Saving/version history run via the generic autosave/versions API
+   (autosave-versions.js, entity_type = "applet"): an auto-save saves
+   applet AND version in one request. "✅ Done" flush + back to the
+   media library.
    ───────────────────────────────────────────────────────────── #}
 
 {% block course_content %}
@@ -43,19 +43,19 @@
   {% endif %}
 </div>
 
-{# min-w-0 an beiden Spalten verhindert, dass der CodeMirror-Editor die
-   Grid-Spalte auf min-content-Breite aufbläst und das Layout in x sprengt #}
+{# min-w-0 on both columns prevents the CodeMirror editor from inflating the
+   grid column to min-content width and breaking the layout in x #}
 <div class="grid gap-6 lg:grid-cols-5">
 
-  <!-- ═══ Links: LLM + Format / Metadaten + Speichern ═══ -->
+  <!-- ═══ Left: LLM + format / metadata + save ═══ -->
   <div class="lg:col-span-2 min-w-0 space-y-4">
 
     <div data-llm-box class="bg-purple-50 border-2 border-purple-300 rounded-xl p-6">
       <h2 class="font-semibold text-gray-800 mb-4">🤖 {{ _("Create with LLM") }}</h2>
       <div class="space-y-3">
-        {# Bearbeitbare Felder: das LLM generiert nur die aktivierten,
-           nicht aktivierte bleiben unverändert (analog Skript/Folien/Aufgaben,
-           dort ebenfalls über dem Eingabefeld) #}
+        {# Editable fields: the LLM only generates the enabled ones,
+           disabled ones stay unchanged (analogous to script/slides/tasks,
+           there likewise above the input field) #}
         <div id="applet-gen-checkboxes" class="flex flex-wrap gap-x-4 gap-y-2">
           <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
             <input type="checkbox" id="applet-gen-title" checked class="rounded text-purple-600">{{ _("Title") }}
@@ -76,7 +76,7 @@
                     class="w-full border border-purple-300 rounded px-3 py-1.5 text-sm"></textarea>
         </div>
 
-        {# ── Referenzbild: Medium aus der Bibliothek ODER Foto/Zeichnung (nur Code-Modus) ── #}
+        {# ── Reference image: medium from the library OR photo/drawing (code mode only) ── #}
         <div id="applet-ref-controls">
           <label class="block text-sm font-medium text-gray-700 mb-1">
             {{ _("Reference image") }} <span class="font-normal text-gray-400">({{ _("optional") }})</span>
@@ -101,9 +101,9 @@
             </div>
           </div>
 
-          {# Upload-Bereich (Foto / Zeichnen — analog task_solve.html) #}
+          {# Upload area (photo / drawing — analogous to task_solve.html) #}
           <div id="applet-upload-area" class="hidden mt-3">
-            <!-- Foto-Modus -->
+            <!-- Photo mode -->
             <div id="applet-photo-mode">
               <div class="border-2 border-dashed border-purple-300 rounded-lg p-4 text-center bg-purple-50/50">
                 <div id="applet-drop-zone" class="cursor-pointer" onclick="document.getElementById('applet-file-input').click()">
@@ -119,7 +119,7 @@
               </div>
             </div>
 
-            <!-- Zeichnungs-Modus -->
+            <!-- Drawing mode -->
             <div id="applet-draw-mode" class="hidden">
               <div class="border-2 border-dashed border-purple-300 rounded-lg p-3 bg-purple-50/50">
                 <div class="relative w-full">
@@ -162,7 +162,7 @@
             </div>
           </div>
 
-          {# Referenzbild-Vorschau (erscheint nach Auswahl/Upload/Zeichnung) #}
+          {# Reference image preview (appears after selection/upload/drawing) #}
           <div id="applet-image-preview" class="hidden mt-3">
             <div class="flex items-center gap-3 bg-white border border-purple-200 rounded-lg p-2">
               <img id="applet-image-thumb" class="max-h-28 max-w-[160px] object-contain rounded border border-gray-200 bg-white" />
@@ -246,7 +246,7 @@
 
   </div>
 
-  <!-- ═══ Rechts: Live-Preview + HTML-Code ═══ -->
+  <!-- ═══ Right: live preview + HTML code ═══ -->
   <div class="lg:col-span-3 min-w-0 space-y-4">
 
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
@@ -262,8 +262,8 @@
           ⟳ {{ _("Refresh preview") }}
         </button>
       </div>
-      <!-- Auto-Size: Iframe passt sich an die gemeldete Applet-Höhe an (150–600 px);
-           SVG rendert statt im Iframe als <img> (SMIL/CSS-Animationen laufen auch dort) -->
+      <!-- Auto-size: iframe adapts to the reported applet height (150–600 px);
+           SVG renders as <img> instead of in the iframe (SMIL/CSS animations also run there) -->
       <div style="max-height: 600px">
         <iframe id="applet-preview" class="aicampus-applet" sandbox="allow-scripts"
                 title="{{ _('Applet preview') }}"></iframe>
@@ -320,12 +320,12 @@
 <script>
 (function() {
   let mediaId = {{ media.id if media else 'null' }};
-  let mediaType = {{ (media.media_type | tojson) if media else 'null' }};  // "applet" | "image" | null (fix je Medium)
-  let imageDataUrl = null;  // generiertes Bild (Data-URL), nur im Bild-Modus
+  let mediaType = {{ (media.media_type | tojson) if media else 'null' }};  // "applet" | "image" | null (fixed per medium)
+  let imageDataUrl = null;  // generated image (data URL), image mode only
 
   const previewFrame = document.getElementById("applet-preview");
-  // Aufgaben-Modus testen: die Vorschau tritt als Test-Host auf — ein
-  // AICampus.submit(...) des Applets zeigt das Ergebnis nur als Toast an.
+  // Test task mode: the preview acts as a test host — an
+  // AICampus.submit(...) of the applet only shows the result as a toast.
   if (window.AppletTask) AppletTask.attach(previewFrame, AppletTask.testConfig(() => 10));
   const titleInput = document.getElementById("applet-title");
   const descInput = document.getElementById("applet-description");
@@ -347,18 +347,18 @@
   const svgUploadBtn = document.getElementById("svg-upload-btn");
   const svgReplaceBtn = document.getElementById("svg-replace-btn");
   const _initIsImage = {{ 'true' if media and media.media_type == "image" else 'false' }};
-  let appletFormat = _initIsImage ? "image" : "html";  // aktuelles Format (html|svg|image)
-  let imageToken = 0;  // Cache-Bust: steigt bei jeder neuen Bild-Datei (gleicher Pfad)
-  // SVG rendert nicht (defekte Grafik)? → sichtbar machen statt leere Box.
+  let appletFormat = _initIsImage ? "image" : "html";  // current format (html|svg|image)
+  let imageToken = 0;  // cache bust: increases with every new image file (same path)
+  // SVG does not render (broken graphic)? → make it visible instead of an empty box.
   svgImg.onerror = () => {
     if (appletFormat === "svg") showToast(_("SVG could not be rendered — please check the code."), "error");
   };
 
-  // Preview-URL mit Cache-Bust (2. Generierung/Upload/Crop → gleiche URL, neues Bild).
+  // Preview URL with cache bust (2nd generation/upload/crop → same URL, new image).
   function bustUrl(url) { return url + (url.includes("?") ? "&" : "?") + "v=" + imageToken; }
   function bumpImageToken() { imageToken += 1; }
 
-  // Bildgröße: erlaubte Presets des Modells (keine freien Auflösungen).
+  // Image size: allowed presets of the model (no free resolutions).
   const IMAGE_SIZES = ["1024x1024", "1024x768", "768x1024", "768x768", "512x512"];
   function closestImageSize(w, h) {
     const exact = IMAGE_SIZES.find((s) => {
@@ -386,8 +386,8 @@
     img.src = bustUrl(url);
   }
 
-  // CodeMirror — Editor-Inhalt in den (versteckten) Textarea schreiben
-  // (Modus htmlmixed/svg: xml; wird in setFormat() beim Formatwechsel gesetzt)
+  // CodeMirror — write the editor content into the (hidden) textarea
+  // (mode htmlmixed/svg: xml; set in setFormat() on format switch)
   const codeCM = CodeMirror.fromTextArea(document.getElementById("applet-html"), {
     mode: "htmlmixed",
     theme: "oneDark",
@@ -399,12 +399,12 @@
     matchBrackets: true,
   });
 
-  // „Bild editieren"-Button: nur im Bild-Modus und wenn schon ein Bild existiert.
+  // "Edit image" button: only in image mode and if an image already exists.
   function updateEditBtnVisibility() {
     editBtn.classList.toggle("hidden", !(appletFormat === "image" && mediaId !== null));
   }
 
-  // ─── Modus (html|svg = Code, image = Raster) ──────────────────
+  // ─── Mode (html|svg = code, image = raster) ──────────────────
   function setFormat(fmt) {
     appletFormat = fmt;
     formatSelect.value = fmt;
@@ -422,15 +422,15 @@
     } else {
       codeCM.setOption("mode", fmt === "svg" ? "xml" : "htmlmixed");
       document.getElementById("code-heading").textContent = "📝 " + (fmt === "svg" ? _("SVG code") : _("HTML code"));
-      if (fmt === "svg") clearAppletErrors();  // SVG-Preview hat keine Konsole
+      if (fmt === "svg") clearAppletErrors();  // SVG preview has no console
       updatePreview();
     }
-    syncAV();  // AV-Controller an den Modus anbinden (neu: Typ-Wechsel)
+    syncAV();  // bind the AV controller to the mode (new: type switch)
     updateEditBtnVisibility();
   }
 
-  // Bild-Modus: generiertes Bild in der (SVG-)Vorschau als <img> zeigen
-  // (leerer Zustand: Platzhalter mit Upload-Option statt kaputtem Icon).
+  // Image mode: show the generated image in the (SVG) preview as <img>
+  // (empty state: placeholder with upload option instead of a broken icon).
   function updateImagePreview() {
     clearAppletErrors();
     document.getElementById("applet-error-badge").classList.add("hidden");
@@ -439,21 +439,21 @@
     const has = !!imageDataUrl;
     svgImgWrap.classList.toggle("hidden", !has);
     svgEmpty.classList.toggle("hidden", has);
-    svgToolbar.classList.toggle("hidden", !has);  // Raster-Toolbar nur im Bild-Modus
-    svgImgWrap.classList.remove("w-full");        // Raster: natürliche Größe (kein SVG-Fullwidth)
+    svgToolbar.classList.toggle("hidden", !has);  // raster toolbar only in image mode
+    svgImgWrap.classList.remove("w-full");        // raster: natural size (no SVG full width)
     svgImg.style.width = "";
     svgImg.style.height = "";
     if (has) svgImg.src = bustUrl(imageDataUrl);
   }
 
-  // Upload-/Ersetzen-Buttons während der LLM-Analyse deaktivieren + Status anzeigen.
+  // Disable the upload/replace buttons during the LLM analysis + show status.
   function setUploadBtnsBusy(busy) {
     [svgUploadBtn, svgReplaceBtn].forEach((b) => {
       if (!b) return;
       if (busy) {
         if (!b.dataset.origText) b.dataset.origText = b.textContent;
         b.disabled = true;
-        b.textContent = "⏳";  // nur Sanduhr → Button behält seine (quadratische) Größe
+        b.textContent = "⏳";  // hourglass only → button keeps its (square) size
       } else {
         b.disabled = false;
         if (b.dataset.origText) b.textContent = b.dataset.origText;
@@ -461,10 +461,10 @@
     });
   }
 
-  // Raster-Bild als Medium anlegen (neu) bzw. Datei ersetzen (vorhanden) —
-  // beide Wege mit Bild-Version. `file` = das hochzuladende Blob.
-  // generateMeta (Upload/Ersatz) = true: Titel + Beschreibung per LLM (serverseitig,
-  // wie bei KI-Bildern). Crop (generateMeta=false) belässt die Metadaten.
+  // Create a raster image as a medium (new) or replace the file (existing) —
+  // both ways with an image version. `file` = the blob to upload.
+  // generateMeta (upload/replacement) = true: title + description via LLM (server-side,
+  // as with AI images). Crop (generateMeta=false) leaves the metadata.
   async function setImageFile(file, generateMeta = true) {
     if (!file) return;
     if (!file.type || !file.type.startsWith("image/")) {
@@ -483,7 +483,7 @@
       method = "PUT"; url = `/api/courses/${courseId}/media/${mediaId}/file`;
     }
     setBusy(true, _("Uploading image…"));
-    if (generateMeta) setUploadBtnsBusy(true);  // Button zeigt "Bild wird analysiert …" + gesperrt
+    if (generateMeta) setUploadBtnsBusy(true);  // button shows "Analyzing image …" + locked
     try {
       const res = await fetch(url, { method, body: fd });
       const data = await res.json();
@@ -492,19 +492,19 @@
       mediaId = m.id; mediaType = "image";
       imageDataUrl = m.url;
       bumpImageToken();
-      titleInput.value = m.title || titleInput.value;      // (ggf. LLM-)Titel spiegeln
+      titleInput.value = m.title || titleInput.value;      // mirror the (possibly LLM) title
       descInput.value = m.llm_description || descInput.value;
       syncAppletTitle();
-      av.adopt(m.id, m.version_id || null, avPayload());   // baseline = aktueller Titel
-      updateEditBtnVisibility();  // jetzt existiert ein Bild → „Bild editieren" anzeigen
+      av.adopt(m.id, m.version_id || null, avPayload());   // baseline = current title
+      updateEditBtnVisibility();  // now an image exists → show "Edit image"
       updateImagePreview();
       showToast(_("Image saved."), "success");
     } catch (e) { showToast(e.message, "error"); }
     finally { setBusy(false); setUploadBtnsBusy(false); }
   }
 
-  // Zuschnitt (gleiche Logik wie Medienübersicht → Bearbeiten → Zuschneiden).
-  // MIME/Extension wird aus der URL übernommen (PNG/JPEG/WebP/GIF).
+  // Crop (same logic as media overview → edit → crop).
+  // MIME/extension is taken from the URL (PNG/JPEG/WebP/GIF).
   function openImageCrop() {
     if (typeof ImageCrop === "undefined") { showToast(_("Crop module not loaded — please reload the page (Ctrl+Shift+R)."), "error"); return; }
     if (!imageDataUrl) { showToast(_("No image to crop."), "error"); return; }
@@ -518,15 +518,15 @@
         const fext = m === "image/jpeg" ? "jpg" : m === "image/webp" ? "webp" : m === "image/gif" ? "gif" : "png";
         const file = new File([blob], `zugeschnitten-${mediaId || "bild"}.${fext}`, { type: m || mime });
         if (mediaId !== null && !confirm(_("Replace the current image with the cropped one?"))) return;
-        setImageFile(file, false);  // Zuschnitt: Metadaten (Titel/Beschreibung) belassen
+        setImageFile(file, false);  // crop: keep the metadata (title/description)
       },
     });
   }
 
-  // Upload-Trigger (leerer Zustand + Toolbar) → Dateiauswahl → setImageFile.
+  // Upload trigger (empty state + toolbar) → file selection → setImageFile.
   function triggerImageUpload() { svgFileInput.value = ""; svgFileInput.click(); }
 
-  // Bestehendes Medium: Typ ist fix → Code↔Bild-Option(en) deaktivieren.
+  // Existing medium: type is fixed → disable the code↔image option(s).
   function updateFormatSelectState() {
     for (const o of formatSelect.options) o.disabled = false;
     if (mediaId === null) return;
@@ -540,11 +540,11 @@
     const fmt = formatSelect.value;
     if (fmt === appletFormat) return;
     if (mediaId === null) {
-      // Neu: noch nichts gespeichert — einfach wechseln.
+      // New: nothing saved yet — just switch.
       setFormat(fmt);
       return;
     }
-    // Bestehendes Medium: Code↔Bild ist kein gültiger Wechsel (anderer MediaType).
+    // Existing medium: code↔image is not a valid switch (different MediaType).
     if (fmt === "image" || appletFormat === "image") {
       formatSelect.value = appletFormat;
       updateFormatSelectState();
@@ -577,18 +577,18 @@
     }
   });
 
-  // ─── Autosave + Versions-History (generische AV-Logik) ────────
-  // Ein Controller je Modus: "applet" (Code) oder "image" (Raster). Bei neuen
-  // Medien darf der Modus noch gewechselt werden → Controller neu aufbauen
-  // (syncAV). Bestehende Medien haben einen fixen Typ.
-  // Bild-Bytes landen bewusst NICHT im AV-Payload (sonst läge jede Titel-
-  // Änderung 5 MB hoch); die Datei wird separat geschrieben (s. buildAV).
+  // ─── Autosave + version history (generic AV logic) ────────
+  // One controller per mode: "applet" (code) or "image" (raster). For new
+  // media the mode may still be switched → rebuild the controller
+  // (syncAV). Existing media have a fixed type.
+  // Image bytes deliberately do NOT end up in the AV payload (otherwise every title
+  // change would upload 5 MB); the file is written separately (see buildAV).
   const avPayload = () => appletFormat === "image"
     ? { title: titleInput.value, llm_description: descInput.value }
     : { title: titleInput.value, media: codeCM.getValue(), llm_description: descInput.value };
 
-  // Titel live synchron halten: Browser-Tab (die Seite zeigt sonst
-  // nirgends den Applet-Titel)
+  // Keep the title in sync live: browser tab (the page otherwise shows
+  // the applet title nowhere)
   const courseName = {{ course.name | tojson }};
   const originalTab = document.title;
   const syncAppletTitle = AV.bindTitleSync(titleInput, (v) => {
@@ -597,7 +597,7 @@
   });
 
   let av = null;
-  let avEntityType = null;  // Typ des aktiven AV-Controllers ("applet"|"image")
+  let avEntityType = null;  // type of the active AV controller ("applet"|"image")
 
   function buildAV(type) {
     return AV.create({
@@ -605,8 +605,8 @@
       entityId: mediaId,
       createEntity: async (p) => {
         if (type === "image") {
-          // Bilder legt der Image-Endpoint an (serverseitig) + adopt() übernimmt
-          // sie → dieser Pfad kommt für Bilder nicht zum Zug.
+          // Images are created by the image endpoint (server-side) + adopt() takes
+          // them over → this path is not used for images.
           throw new Error(_("Please generate an image first (button ✨ Generate image)."));
         }
         const res = await fetch(`/api/courses/${courseId}/media/applet`, {
@@ -629,19 +629,19 @@
         titleInput.value = p.title || "";
         descInput.value = p.llm_description || "";
         if (type === "image") {
-          // Snapshot trägt keine Bild-Bytes (Datei bleibt auf Disk) → Vorschau
-          // nur setzen, wenn (Sonderfall) ein Data-URL mitschwingt.
+          // Snapshot carries no image bytes (file stays on disk) → set the preview
+          // only if (special case) a data URL comes along.
           if (p.image) imageDataUrl = p.image;
           updateImagePreview();
         }
-        else codeCM.setValue(p.media || p.html || "");  // html: alte Dev-Snapshots
+        else codeCM.setValue(p.media || p.html || "");  // html: old dev snapshots
         syncAppletTitle();
       },
       shouldSave: (p) => !!p.title.trim() && (type === "image" ? !!imageDataUrl : !!p.media.trim()),
       onRestored: () => { if (type === "image") { bumpImageToken(); updateImagePreview(); } else updatePreview(); },
       onSaved: (info) => {
-        // AV kennt die neue ID intern, die Seite nicht → übernehmen, damit
-        // der Format-Lock (bestehendes Medium) nach dem ersten Save greift.
+        // AV knows the new ID internally, the page does not → adopt it, so that
+        // the format lock (existing medium) takes effect after the first save.
         if (info && info.id != null) {
           mediaId = info.id;
           mediaType = type === "image" ? "image" : "applet";
@@ -652,12 +652,12 @@
     });
   }
 
-  // Controller passend zum aktuellen Modus sicherstellen (neu bauen, wenn sich
-  // der Typ bei einem ungespeicherten Medium geändert hat).
+  // Ensure the controller matching the current mode (rebuild if the
+  // type of an unsaved medium has changed).
   function syncAV() {
     const want = appletFormat === "image" ? "image" : "applet";
     if (av && avEntityType === want) return;
-    if (av && av.id != null) return;  // bestehendes Medium: Typ fix
+    if (av && av.id != null) return;  // existing medium: type fixed
     if (av) av.destroy();
     av = buildAV(want);
     avEntityType = want;
@@ -670,10 +670,10 @@
   titleInput.addEventListener("input", avChange);
   descInput.addEventListener("input", avChange);
 
-  // Auto-Size-Boilerplate (Auto-Size-Teil identisch zum serverseitigen Versand
-  // in serve_media, main.py; zusätzlich Konsole-Fehler-Capture für die
-  // Studio-Preview): ins srcdoc injizieren, damit die Preview wie eingebettete
-  // Applets mitwächst und JS-Fehler an die Eltern-Seite gemeldet werden.
+  // Auto-size boilerplate (auto-size part identical to the server-side delivery
+  // in serve_media, main.py; additionally console error capture for the
+  // studio preview): inject into srcdoc so that the preview grows like embedded
+  // applets and JS errors are reported to the parent page.
   const APPLET_API_SNIPPET = {{ applet_api_script | tojson }};
   const APPLET_HEIGHT_SNIPPET =
     '<script>\n' +
@@ -707,7 +707,7 @@
     '})();\n' +
     '<\/script>\n';
 
-  // ─── Konsole-Fehler aus der Preview (werden der Generierung mitgegeben) ──
+  // ─── Console errors from the preview (passed along to the generation) ──
   const appletErrors = [];
   const MAX_APPLET_ERRORS = 10;
   const errorBadge = document.getElementById("applet-error-badge");
@@ -729,7 +729,7 @@
     if (!d || d.source !== "aicampus-applet-error") return;
     const msg = String(d.message || "").trim();
     if (!msg) return;
-    // Duplikate (z. B. wiederholt gemeldeter Load-Fehler) neu an das Ende schieben
+    // Move duplicates (e.g. a repeatedly reported load error) to the end again
     const idx = appletErrors.indexOf(msg);
     if (idx !== -1) appletErrors.splice(idx, 1);
     appletErrors.push(msg);
@@ -749,14 +749,14 @@
     clearAppletErrors();
     const code = codeCM.getValue();
     if (appletFormat === "svg") {
-      // SVG: als <img> rendern (SMIL/CSS-Animationen laufen auch dort);
-      // kein Iframe, keine Konsole.
+      // SVG: render as <img> (SMIL/CSS animations also run there);
+      // no iframe, no console.
       previewFrame.classList.add("hidden");
       svgPreviewBox.classList.remove("hidden");
       const has = !!code.trim();
       svgImgWrap.classList.toggle("hidden", !has);
       svgEmpty.classList.toggle("hidden", has);
-      svgToolbar.classList.add("hidden");  // Raster-Toolbar (Ersetzen/Zuschneiden) gilt nicht für SVG
+      svgToolbar.classList.add("hidden");  // raster toolbar (replace/crop) does not apply to SVG
       if (svgObjUrl) { URL.revokeObjectURL(svgObjUrl); svgObjUrl = null; }
       if (has) {
         svgObjUrl = URL.createObjectURL(new Blob([code], { type: "image/svg+xml" }));
@@ -764,10 +764,10 @@
       } else {
         svgImg.removeAttribute("src");
       }
-      // SVGs haben oft nur ein viewBox (kein width/height) → kein intrinsischer
-      // Anker: max-width:100% im shrink-to-fit-Wrapper bricht dann auf 0 Breite.
-      // Wrapper auf volle Box-Breite setzen und das Bild darauf skalieren lassen
-      // (Seitenverhältnis + max-height 560px bleiben gewahrt).
+      // SVGs often only have a viewBox (no width/height) → no intrinsic
+      // anchor: max-width:100% in the shrink-to-fit wrapper then collapses to 0 width.
+      // Set the wrapper to the full box width and let the image scale onto it
+      // (aspect ratio + max-height 560px are preserved).
       svgImgWrap.classList.add("w-full");
       svgImg.style.width = "100%";
       svgImg.style.height = "auto";
@@ -782,16 +782,16 @@
         ? html.slice(0, m.index) + APPLET_HEIGHT_SNIPPET + html.slice(m.index)
         : html + APPLET_HEIGHT_SNIPPET;
     }
-    // Applet-API (window.AICampus, z. B. Maximieren) wie beim Server-Versand
-    // (main.py, _with_applet_api_script) möglichst früh einfügen.
+    // Insert the applet API (window.AICampus, e.g. maximize) as with the server delivery
+    // (main.py, _with_applet_api_script) as early as possible.
     if (html.trim() && !html.includes("__aicampusApi")) {
       const m = html.match(/<head\b[^>]*>/i) || html.match(/<body\b[^>]*>/i) || html.match(/<!doctype[^>]*>/i);
       html = m
         ? html.slice(0, m.index + m[0].length) + "\n" + APPLET_API_SNIPPET + html.slice(m.index + m[0].length)
         : APPLET_API_SNIPPET + html;
     }
-    // Kamera/Mikrofon-Applet (<meta name="aicampus-permissions">): dieselbe CSP
-    // wie beim Server-Versand (main.py, _applet_csp_headers).
+    // Camera/microphone applet (<meta name="aicampus-permissions">): same CSP
+    // as with the server delivery (main.py, _applet_csp_headers).
     if (appletDeclaredPermissions(html).length) {
       const csp = '<meta http-equiv="Content-Security-Policy" content="' + {{ applet_media_csp | tojson }} + '">';
       const m = html.match(/<head\b[^>]*>/i);
@@ -807,7 +807,7 @@
     if (msg) statusText.textContent = msg;
   }
 
-  // ─── Referenzbild (Medium aus der Bibliothek oder Foto/Zeichnung) ──
+  // ─── Reference image (medium from the library or photo/drawing) ──
   // appletImage: {source:"media", mediaId, name, url} | {source:"upload", name, url, dataUrl} | null
   let appletImage = null;
 
@@ -838,7 +838,7 @@
         opt.dataset.url = m.url;
         mediaSelect.appendChild(opt);
       }
-    } catch (e) { /* Select bleibt leer — Referenz per Upload weiterhin möglich */ }
+    } catch (e) { /* select stays empty — reference via upload still possible */ }
   }
 
   function setImage(ref) {
@@ -958,7 +958,7 @@
     });
   }
 
-  // ── Zeichnungs-Canvas (analog task_solve.html) ──
+  // ── Drawing canvas (analogous to task_solve.html) ──
   const drawCanvas = document.getElementById("applet-canvas");
   const drawCtx = drawCanvas ? drawCanvas.getContext("2d") : null;
   let isDrawing = false, isErasing = false;
@@ -1174,7 +1174,7 @@
   redoBtn?.addEventListener("click", (e) => { e.preventDefault(); canvasRedo(); });
   updateUndoRedoButtons();
 
-  // ─── Laden (Edit-Modus) ───────────────────────────────────────
+  // ─── Loading (edit mode) ───────────────────────────────────────
 
   async function loadApplet() {
     if (mediaId === null) return;
@@ -1182,28 +1182,28 @@
       const res = await fetch(`/api/courses/${courseId}/media/${mediaId}/applet`, { credentials: "same-origin" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || _("Error loading the media item."));
-      // Zuerst Code laden, damit setFormat→updatePreview die volle Preview rendert
-      // (nur ein srcdoc-Write — sonst raced der leere First-Load gegen den echten).
+      // Load the code first, so that setFormat→updatePreview renders the full preview
+      // (only one srcdoc write — otherwise the empty first load races against the real one).
       codeCM.setValue(data.media || "");
       if (data.format === "image") {
         mediaType = "image";
-        imageDataUrl = data.url || "";  // bestehendes Bild laden (vor setFormat → Preview)
+        imageDataUrl = data.url || "";  // load the existing image (before setFormat → preview)
         bumpImageToken();
-        applyExistingImageSize(imageDataUrl);  // Größen-Dropdown auf Auflösung des Bildes setzen
+        applyExistingImageSize(imageDataUrl);  // set the size dropdown to the image's resolution
       }
       setFormat(data.format || "html");
       titleInput.value = data.title;
       syncAppletTitle();
       descInput.value = data.llm_description || "";
-      // setValue o. ä. haben onChange-Events ausgelöst → Baseline setzen,
-      // damit das bloße Laden keinen Autosave/keine Version auslöst.
+      // setValue or similar triggered onChange events → set the baseline,
+      // so that mere loading triggers no autosave/no version.
       av.setBaseline(avPayload());
     } catch (err) {
       showToast(err.message, "error");
     }
   }
 
-  // ─── LLM-Generierung (speichert NICHT — füllt die Felder) ─────
+  // ─── LLM generation (does NOT save — fills the fields) ─────
 
   async function generateApplet() {
     const prompt = promptInput.value.trim();
@@ -1243,8 +1243,8 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || _("LLM error."));
-      // Nicht aktivierte Felder kommen gar nicht im Response → bleiben unverändert.
-      // Leere Felder im Response = LLM hat das Feld nicht geändert.
+      // Fields that were not enabled do not appear in the response at all → stay unchanged.
+      // Empty fields in the response = the LLM did not change the field.
       const changed = [], unchanged = [];
       if (generateFields.title) {
         if (data.title) { titleInput.value = data.title; syncAppletTitle(); changed.push(_("Title")); }
@@ -1262,8 +1262,8 @@
         } else unchanged.push(_("Code"));
       }
       if (changed.length) {
-        // Felder wurden programmatisch gesetzt (keine input-Events)
-        // → Auto-Save explizit anstoßen.
+        // Fields were set programmatically (no input events)
+        // → trigger auto-save explicitly.
         av.onChange();
       }
       const editsMsg = data.edits_applied > 0 ? " (" + _("{n} local edits applied", { n: data.edits_applied }) + ")" : "";
@@ -1277,9 +1277,9 @@
     }
   }
 
-  // ─── Bild (Text→Bild) generieren → wird serverseitig gespeichert ─
-  // Der Server legt Datei + Medium + Version an (KI-Bytes, kein Client-Roundtrip)
-  // und liefert eine URL. Der AV-Controller übernimmt das Medium per adopt().
+  // ─── Generate image (text→image) → saved server-side ─
+  // The server creates file + medium + version (AI bytes, no client round trip)
+  // and returns a URL. The AV controller takes over the medium via adopt().
   async function generateImage() {
     const prompt = promptInput.value.trim();
     if (!prompt) { showToast(_("Please describe the image to be generated."), "error"); return; }
@@ -1287,7 +1287,7 @@
     setBusy(true, _("Generating and saving image — this can take a few minutes …"));
     try {
       const genBody = { prompt: prompt, size: size };
-      if (mediaId !== null) genBody.media_id = mediaId;  // Neugenerierung → bestehendes Medium ersetzen
+      if (mediaId !== null) genBody.media_id = mediaId;  // regeneration → replace the existing medium
       const res = await fetch(`/api/courses/${courseId}/media/image-llm`, {
         method: "POST",
         credentials: "same-origin",
@@ -1299,9 +1299,9 @@
       const saved = data.media || {};
       mediaId = saved.id != null ? saved.id : mediaId;
       mediaType = "image";
-      imageDataUrl = saved.url || "";  // URL vom Server (kein Base64-Roundtrip)
-      bumpImageToken();  // Cache-Bust → 2. Generierung (gleicher Pfad) lädt neu
-      // LLM-Titel/-Beschreibung übernehmen; Fallback Titel = Prompt.
+      imageDataUrl = saved.url || "";  // URL from the server (no base64 round trip)
+      bumpImageToken();  // cache bust → 2nd generation (same path) reloads
+      // Adopt LLM title/description; fallback title = prompt.
       if (data.title) {
         titleInput.value = data.title;
       } else if (!titleInput.value.trim()) {
@@ -1311,10 +1311,10 @@
       if (data.description) descInput.value = data.description;
       updateImagePreview();
       updateFormatSelectState();
-      // AV übernimmt das (nun bestehende) Medium + Version → kein zweites Medium,
-      // keine Bytes-Roundtrip. Danach laufen Titel/Beschreibung per Auto-Save.
+      // AV adopts the (now existing) medium + version → no second medium,
+      // no bytes round trip. Afterwards title/description run via auto-save.
       if (av) av.adopt(mediaId, saved.version_id != null ? saved.version_id : null, avPayload());
-      updateEditBtnVisibility();  // jetzt existiert ein Bild → „Bild editieren" anzeigen
+      updateEditBtnVisibility();  // now an image exists → show "Edit image"
       const secs = data.latency_ms ? (data.latency_ms / 1000).toFixed(0) + " s" : "";
       showToast(_("Image generated and saved") + (secs ? ` (${secs})` : "") + ".", "success");
     } catch (err) {
@@ -1324,9 +1324,9 @@
     }
   }
 
-  // ─── Bild (Bild→Bild) bearbeiten → serverseitig gespeichert ───────
-  // Gleicher Weg wie generateImage, aber edit=true: das aktuelle Bild des
-  // Mediums ist die Basis, der Prompt beschreibt die gewünschte Änderung.
+  // ─── Edit image (image→image) → saved server-side ───────
+  // Same way as generateImage, but edit=true: the current image of the
+  // medium is the base, the prompt describes the desired change.
   async function editImage() {
     if (mediaId === null) { showToast(_("There is no image to edit yet."), "error"); return; }
     const prompt = promptInput.value.trim();
@@ -1364,13 +1364,13 @@
     }
   }
 
-  // ─── „Fertig“: Auto-Save-Flush + zurück zur Medienbibliothek ──
-  // (Code und Bild laufen über denselben AV-Controller → gemeinsamer Flush.)
+  // ─── "Done": auto-save flush + back to the media library ──
+  // (Code and image run via the same AV controller → shared flush.)
 
   async function finishApplet() {
     const res = await av.finish();
     if (mediaId === null && res.id == null) {
-      // Neues Medium wurde nie gespeichert (Titel fehlt bzw. kein Bild/Code).
+      // The new medium was never saved (title missing or no image/code).
       const hasContent = (appletFormat === "image" && imageDataUrl) || codeCM.getValue().trim() || titleInput.value.trim();
       if (!hasContent || confirm(_("The media item was not saved (title or content missing). Discard?"))) {
         window.location.href = `/courses/${courseId}/media`;
@@ -1387,7 +1387,7 @@
   generateBtn.addEventListener("click", () => { if (appletFormat === "image") generateImage(); else generateApplet(); });
   editBtn.addEventListener("click", () => editImage());
   document.getElementById("applet-finish").addEventListener("click", finishApplet);
-  // Teilen: erst Auto-Save flushen, damit die Gallery den aktuellen Stand bekommt.
+  // Share: flush auto-save first, so that the gallery gets the current state.
   document.getElementById("applet-share")?.addEventListener("click", async () => {
     const res = await av.finish();
     const id = mediaId ?? res.id;
@@ -1398,39 +1398,39 @@
     GalleryUI.share({ courseId, mediaId: id });
   });
   document.getElementById("applet-preview-refresh").addEventListener("click", updatePreview);
-  // Bild: Upload (leerer Zustand + „Ersetzen") + Zuschnitt.
+  // Image: upload (empty state + "Replace") + crop.
   document.getElementById("svg-upload-btn").addEventListener("click", triggerImageUpload);
   document.getElementById("svg-replace-btn").addEventListener("click", triggerImageUpload);
   document.getElementById("svg-crop-btn").addEventListener("click", openImageCrop);
   svgFileInput.addEventListener("change", () => { if (svgFileInput.files[0]) setImageFile(svgFileInput.files[0]); });
   loadMediaOptions();
 
-  // Nach einem Formatwechsel (Reload mit ?switched=…): Konvertierungshinweis
-  // in den Prompt legen — das LLM übernimmt die eigentliche Umwandlung.
+  // After a format switch (reload with ?switched=…): put a conversion hint
+  // into the prompt — the LLM does the actual conversion.
   const switchedTo = new URLSearchParams(location.search).get("switched");
   if (switchedTo === "html" || switchedTo === "svg") {
     const from = switchedTo === "svg" ? "html" : "svg";
     const target = switchedTo === "svg" ? _("an SVG") : _("an HTML applet");
     promptInput.placeholder = _("e.g. „Please convert the following {from} as faithfully as possible into {target}“", { from, target });
     showToast(_("Format switched — please adjust the code accordingly (manually or via LLM)."), "info");
-    history.replaceState(null, "", location.pathname);  // Param nur einmalig wirksam
+    history.replaceState(null, "", location.pathname);  // param only effective once
   }
 
   loadApplet();
 
-  // Direct-Link ?format=… (z. B. „🖼️ Bild generieren“-Button) → Modus für neue Medien setzen.
+  // Direct link ?format=… (e.g. "🖼️ Generate image" button) → set the mode for new media.
   const initFormat = new URLSearchParams(location.search).get("format");
   if (mediaId === null && ["image", "svg", "html"].includes(initFormat) && initFormat !== appletFormat) {
     setFormat(initFormat);
   }
   updateFormatSelectState();
-  if (initFormat) history.replaceState(null, "", location.pathname);  // Param nur einmalig wirksam
+  if (initFormat) history.replaceState(null, "", location.pathname);  // param only effective once
 
-  // ─── Live-Update: Applet extern bearbeitet (MCP, anderer Tab) → neu laden ─
-  // Eigener Auto-Save (Server-Stand = letzter gespeicherter Stand) wird
-  // still ignoriert — sonst würde jede Save-Iteration den Editor neu setzen.
-  // Ungespeicherte Änderungen oder eine laufende LLM-Generierung nicht
-  // unterbrechen — nur hinweisen.
+  // ─── Live update: applet edited externally (MCP, other tab) → reload ─
+  // Own auto-save (server state = last saved state) is
+  // silently ignored — otherwise every save iteration would reset the editor.
+  // Do not interrupt unsaved changes or a running LLM generation
+  // — only notify.
   aicampusWatchContent(courseId, async (data) => {
     if (!data.resync && (data.entity_type !== "applet" || data.entity_id !== mediaId)) return;
     const res = await fetch(`/api/courses/${courseId}/media/${mediaId}/applet`, { credentials: "same-origin" });
@@ -1444,7 +1444,7 @@
       showToast(_("This applet was just updated externally — your unsaved changes were kept."), "info");
       return;
     }
-    if (!statusBox.classList.contains("hidden")) return; // LLM-Generierung läuft
+    if (!statusBox.classList.contains("hidden")) return; // LLM generation running
     loadApplet();
   });
 })();

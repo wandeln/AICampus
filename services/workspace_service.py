@@ -1,16 +1,16 @@
 """
-Workspace-Service: Orchestrierung zwischen AICampus (DB, Disk) und den
-Compute-Agenten.
+Workspace service: orchestration between AICampus (DB, disk) and the
+compute agents.
 
-Verantwortlichkeiten:
-- Agent-Auswahl (effektive Compute-Config: Kurs > Global > .env, GPU-Routing, Health-Cache)
-- Zugriffsklassen (explizit pro Datei/Ordner, Erbung = restriktivste):
-    ✏️ edit      → public, editierbar (im Student-Volume /workspace)
-    🔒 readonly  → public, read-only (shared auf dem Agenten, ro-Mount)
-    👤 hidden    → privat (nur bei Grading injiziert, Student sieht nie)
-- ensure_workspace (Client + Starter-Dateien von der Disk)
-- Asset-Sync & Task-Image-Build via .init.sh/.init_hidden.sh (Task-Save-Seiteneffekte)
-- Snapshots (Abgabe) + Lauf-Historie (WorkspaceRun)
+Responsibilities:
+- Agent selection (effective compute config: course > global > .env, GPU routing, health cache)
+- Access classes (explicit per file/folder, inheritance = most restrictive):
+    ✏️ edit      → public, editable (in the student volume /workspace)
+    🔒 readonly  → public, read-only (shared on the agent, ro mount)
+    👤 hidden    → private (injected only during grading, student never sees it)
+- ensure_workspace (client + starter files from disk)
+- Asset sync & task image build via .init.sh/.init_hidden.sh (task save side effects)
+- Snapshots (submission) + run history (WorkspaceRun)
 """
 
 import base64
@@ -58,18 +58,18 @@ from services.compute_client import (
     ComputeClient,
 )
 
-MAX_LOG_CHARS = 1_000_000       # stdout/stderr-Truncation (WorkspaceRun)
+MAX_LOG_CHARS = 1_000_000       # stdout/stderr truncation (WorkspaceRun)
 logger = logging.getLogger(__name__)
 
 
 class AlreadyExistsError(ValueError):
-    """Ziel (Datei/Ordner) existiert bereits → API antwortet 409."""
+    """Target (file/folder) already exists → API responds with 409."""
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Sleep-Backups (Workspace-Volumes, die beim Idle-Kill auf den Server
-# gewandert sind; Upload: api/agent_api.workspace_backup,
-# Restore: ensure_workspace → client.restore_volume)
+# Sleep backups (workspace volumes that were moved to the server on
+# idle kill; upload: api/agent_api.workspace_backup,
+# restore: ensure_workspace → client.restore_volume)
 # ═══════════════════════════════════════════════════════════════════
 
 def workspace_backup_tar(key: str) -> Path:
@@ -77,8 +77,8 @@ def workspace_backup_tar(key: str) -> Path:
 
 
 def delete_workspace_backup(key: str) -> None:
-    """Sleep-Backup (+Meta) eines Keys entfernen (Workspace-Reset,
-    Task-Delete). Fehlende Dateien sind ok."""
+    """Remove a key's sleep backup (+meta) (workspace reset,
+    task delete). Missing files are fine."""
     tar = workspace_backup_tar(key)
     try:
         tar.unlink(missing_ok=True)
@@ -88,15 +88,15 @@ def delete_workspace_backup(key: str) -> None:
 
 
 def delete_task_backups(course_id: int, task_id: int) -> None:
-    """Alle Sleep-Backups einer Aufgabe (alle Students)."""
+    """All sleep backups of a task (all students)."""
     pattern = f"ws-{course_id}-{task_id}-"
     for tar in WORKSPACE_BACKUP_DIR.glob(f"{pattern}*.tar.gz"):
         delete_workspace_backup(tar.name[:-len(".tar.gz")])
 
 
 def prune_workspace_backups(retention_days: Optional[int] = None) -> int:
-    """Backups löschen, die älter als Retention sind (Default 30 Tage
-    nach letzter Aktivität; Meta-`at` bzw. Datei-MTime als Stempel)."""
+    """Delete backups older than the retention (default 30 days
+    after last activity; meta `at` or file mtime as timestamp)."""
     if retention_days is None:
         retention_days = WORKSPACE_BACKUP_RETENTION_DAYS
     cutoff = time.time() - retention_days * 86400
@@ -121,37 +121,37 @@ def prune_workspace_backups(retention_days: Optional[int] = None) -> int:
 
 
 def prune_backup_loop(interval: float = 6 * 3600) -> None:
-    """Retention-Thread (Start in main.lifespan): alle 6 h einmal prüfen."""
+    """Retention thread (started in main.lifespan): check once every 6 h."""
     while True:
         try:
             n = prune_workspace_backups()
             if n:
-                logger.info("sleep-backup Retention: %d Backup(s) gelöscht", n)
+                logger.info("sleep-backup retention: %d backup(s) deleted", n)
         except Exception as e:  # noqa: BLE001
-            logger.warning("sleep-backup Retention fehlgeschlagen: %s", e)
+            logger.warning("sleep-backup retention failed: %s", e)
         time.sleep(interval)
-MAX_LLM_FILE_CHARS = 100_000    # je Datei im LLM-Grading-Kontext
-MAX_LLM_TOTAL_CHARS = 400_000   # gesamt im LLM-Grading-Kontext
-HEALTH_TTL = 30                 # Health-Cache (Sekunden)
+MAX_LLM_FILE_CHARS = 100_000    # per file in the LLM grading context
+MAX_LLM_TOTAL_CHARS = 400_000   # total in the LLM grading context
+HEALTH_TTL = 30                 # health cache (seconds)
 
-# Dateilimits
-MAX_FILE_BYTES = 50 * 1024 * 1024            # 50 MB pro Datei
-MAX_WORKSPACE_TOTAL_BYTES = 512 * 1024 * 1024  # 512 MB je Aufgaben-Workspace
+# File limits
+MAX_FILE_BYTES = 50 * 1024 * 1024            # 50 MB per file
+MAX_WORKSPACE_TOTAL_BYTES = 512 * 1024 * 1024  # 512 MB per task workspace
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Task-Validierung & Sync-Scheduling
+# Task validation & sync scheduling
 # ═══════════════════════════════════════════════════════════════════
-# Diese Helfer stehen hier (statt in api/tutor.py), damit auch
-# version_service.py (Versions-Wiederherstellung) sie ohne API-Import
-# wiederverwenden kann. api/tutor.py alias-Importiert sie.
+# These helpers live here (instead of in api/tutor.py) so that
+# version_service.py (version restore) can reuse them without an API import.
+# api/tutor.py imports them as aliases.
 
 _WS_MEM_RE = re.compile(r"^\d+(\.\d+)?[bkmg]$", re.IGNORECASE)
 
 
 def apply_workspace_env_fields(task: Task, body: dict) -> None:
-    """Workspace-Umgebungsfelder validieren & anwenden (nur explizit
-    übergebene Keys). HTTPException 400 bei ungültigen Werten."""
+    """Validate & apply workspace environment fields (only explicitly
+    passed keys). HTTPException 400 on invalid values."""
     if "workspace_timeout" in body and body["workspace_timeout"] is not None:
         try:
             t = int(body["workspace_timeout"])
@@ -171,7 +171,7 @@ def apply_workspace_env_fields(task: Task, body: dict) -> None:
     if "workspace_memory" in body:
         m = str(body["workspace_memory"] or "4g").strip().lower().replace(" ", "")
         if re.match(r"^\d+(\.\d+)?$", m):
-            m += "g"  # UI/LLM senden GB-Zahl (4 → "4g")
+            m += "g"  # UI/LLM send a GB number (4 → "4g")
         if not _WS_MEM_RE.match(m):
             raise HTTPException(400, tr("workspace_memory: number in GB (e.g. 4) or string with unit (e.g. '512m')."))
         task.workspace_memory = m
@@ -197,7 +197,7 @@ def apply_workspace_env_fields(task: Task, body: dict) -> None:
 
 
 def parse_engine_list(val) -> str | None:
-    """Engine-Liste (UI) → JSON-String (leere Liste → None)."""
+    """Engine list (UI) → JSON string (empty list → None)."""
     if val in (None, "", []):
         return None
     if not isinstance(val, list):
@@ -207,7 +207,7 @@ def parse_engine_list(val) -> str | None:
 
 
 def check_image_spec(session: Session, course_id: int, name: str | None) -> str | None:
-    """workspace_image validieren (Spec muss global oder Kurs-Scope existieren)."""
+    """Validate workspace_image (the spec must exist in global or course scope)."""
     name = str(name or "").strip()
     if name:
         from services import image_spec_service
@@ -218,15 +218,15 @@ def check_image_spec(session: Session, course_id: int, name: str | None) -> str 
 
 
 def validate_workspace_provided(session: Session, task: Task) -> None:
-    """Validiert NUR die gesetzten Workspace-Werte: Image-Spec muss
-    auflösbar sein, aufgeführte Engines müssen registriert sein
-    (HTTPException 400 bei Tippfehlern).
+    """Validates ONLY the set workspace values: the image spec must be
+    resolvable, listed engines must be registered
+    (HTTPException 400 on typos).
 
-    Fehlendes Image/Engine ist erlaubt: mit Auto-Save wird die Aufgabe
-    direkt gespeichert, bevor der Tutor Arbeitsumgebung gewählt hat.
-    Der Agent-Sync startet automatisch mit dem ersten lauffähigen Save
-    (Readiness-Gate in schedule_task_sync); bis dahin zeigen UI und
-    Studenten einen Graceful-Hinweis (validate_task_ready).
+    A missing image/engine is allowed: with auto-save the task is
+    saved directly before the tutor has chosen a work environment.
+    The agent sync starts automatically with the first runnable save
+    (readiness gate in schedule_task_sync); until then the UI and
+    students show a graceful notice (validate_task_ready).
     """
     if task.task_type.value != "workspace":
         return
@@ -248,28 +248,28 @@ def validate_workspace_provided(session: Session, task: Task) -> None:
                         names=', '.join(missing)))
 
 
-# Starke Referenzen auf laufende Workspace-Sync-Threads (GC-Schutz)
+# Strong references to running workspace sync threads (GC protection) references to running workspace sync threads (GC protection)
 _task_sync_threads: list[threading.Thread] = []
-# Coalescing: bei mehreren File-Änderungen in kurzer Zeit (z. B. Ordner-
-# Umbenennen) läuft nur ein Sync; nach Abschluss wird ggf. erneut angestoßen.
+# Coalescing: with several file changes in a short time (e.g. folder
+# rename) only one sync runs; after it finishes it is triggered again if needed.
 _task_sync_inflight: set[int] = set()
 _task_sync_retry: set[int] = set()
 
 
 def schedule_task_sync(task_id: int, force: bool = False) -> None:
-    """Task-Save-Seiteneffekte (Asset-Sync + Init-Build) im Hintergrund —
-    eigener Session-Thread, damit die Antwort nicht auf den Agent wartet.
-    Starke Thread-Referenzen, damit nichts weg-GC'd wird.
+    """Task save side effects (asset sync + init build) in the background —
+    own session thread so the response does not wait for the agent.
+    Strong thread references so nothing gets GC'd away.
 
-    Readiness-Gate: Ist die Aufgabe noch nicht lauffähig (Image-Spec /
-    Engine-Pool fehlt — möglich, weil Auto-Save vor der Wahl der
-    Arbeitsumgebung speichert), wird der Sync übersprungen. Der erste
-    lauffähige Save (Tutor wählt Image + Engine → Auto-Save) startet ihn
-    dann automatisch.
+    Readiness gate: if the task is not yet runnable (image spec /
+    engine pool missing — possible because auto-save saves before the
+    work environment is chosen), the sync is skipped. The first
+    runnable save (tutor chooses image + engine → auto-save) then starts
+    it automatically.
 
-    force=True (manuelles „Sync & Init“): Init-Build wird erzwungen —
-    .init.sh läuft komplett neu, die alten Init-Artefakte werden zuerst
-    gelöscht und dann neu erzeugt (Manifest = exakt dieses Ergebnis)."""
+    force=True (manual "Sync & Init"): the init build is forced —
+    .init.sh runs completely anew, the old init artifacts are deleted
+    first and then regenerated (manifest = exactly this result)."""
 
     def _work() -> None:
         try:
@@ -279,17 +279,17 @@ def schedule_task_sync(task_id: int, force: bool = False) -> None:
                     not_ready = workspace_service.validate_task_ready(bg_session, task)
                     if not_ready:
                         logger.info(
-                            "Workspace-Sync (task %s) übersprungen (noch nicht "
-                            "lauffähig): %s", task_id, not_ready)
+                            "Workspace sync (task %s) skipped (not yet "
+                            "runnable): %s", task_id, not_ready)
                         return
-                    # „pending"-Marker (Objekt-Format wie on_task_saved):
-                    # Die UI kann „lädt …“ pollen, bis der Sync fertig ist.
+                    # "pending" marker (object format like on_task_saved):
+                    # The UI can poll "loading …" until the sync is done.
                     if workspace_service.is_enabled(bg_session, task.course_id):
                         try:
-                            # Derselbe Agent-Satz wie on_task_saved (Engine-Pool
-                            # der Aufgabe, nicht ALLE Kurs-Agents) — sonst zeigt
-                            # die UI beim Pending-Poll Engines an, auf denen
-                            # gar nichts gebaut wird.
+                            # Same agent set as on_task_saved (the task's engine pool,
+                            # not ALL course agents) — otherwise the UI
+                            # shows engines during the pending poll on which
+                            # nothing is built at all.
                             task.workspace_assets_status = json.dumps({
                                 a["url"]: {"assets": "pending",
                                            "task_image": "pending",
@@ -303,8 +303,8 @@ def schedule_task_sync(task_id: int, force: bool = False) -> None:
                     try:
                         workspace_service.on_task_saved(
                             bg_session, task, force=force)
-                    except Exception as e:  # noqa: BLE001 — Status liegt in workspace_assets_status
-                        logger.warning("Workspace-Sync (task %s) fehlgeschlagen: %s", task_id, e)
+                    except Exception as e:  # noqa: BLE001 — status lives in workspace_assets_status
+                        logger.warning("Workspace sync (task %s) failed: %s", task_id, e)
         finally:
             _task_sync_inflight.discard(task_id)
             if _task_sync_retry.discard(task_id):
@@ -319,36 +319,36 @@ def schedule_task_sync(task_id: int, force: bool = False) -> None:
     t.start()
 
 
-# ── Pfad-Konvention (einzige Stelle, die sie ableitet) ─────────────
+# ── Path convention (the only place that derives it) ─────────────
 
 def workspace_key(course_id: int, task_id: int, student_id: int) -> str:
     return f"ws-{course_id}-{task_id}-{student_id}"
 
 
 def test_run_key(task: Task) -> str:
-    """Einweg-Workspace für den Tutor-Testlauf (student_id=0 reserviert,
-    kollidiert mit keinen echten User-/Submission-IDs)."""
+    """Throwaway workspace for the tutor test run (student_id=0 reserved,
+    collides with no real user/submission IDs)."""
     return workspace_key(task.course_id, task.id, 0)
 
 
 def ensure_fresh_workspace(client: ComputeClient, key: str, spec: dict,
                            starter_files: list[dict] | None,
                            folders: list[str] | None = None) -> dict:
-    """Einweg-Workspace (Testlauf, Grading, Rerun) mit GARANTIERT frischem
-    Volume anlegen.
+    """Create a throwaway workspace (test run, grading, rerun) with a GUARANTEED fresh
+    volume.
 
-    ``remove_workspace`` auf dem Agenten schluckt Docker-Fehler
-    (check=False): ein überlebendes Volume/Container lässt
-    ``workspace_create`` die Starter-Dateien stillschweigend überspringen
-    (fresh=False) — statt dem aktuellen Task-Stand würde der Zustand des
-    vorherigen Laufs ausgeführt (z. B. gelöschte 👤/✏️-Dateien fehlen
-    dann). In dem Fall einmal löschen + neu anlegen; immer noch nicht
-    frisch → klares Fehlerbild statt stummer Alt-Daten.
+    ``remove_workspace`` on the agent swallows Docker errors
+    (check=False): a surviving volume/container makes
+    ``workspace_create`` silently skip the starter files
+    (fresh=False) — instead of the current task state the state of the
+    previous run would be executed (e.g. deleted 👤/✏️ files are
+    then missing). In that case delete once + recreate; still not
+    fresh → clear error instead of silent stale data.
     """
     try:
         client.delete_workspace(key)
     except ComputeAgentError:
-        pass  # war schon weg
+        pass  # was already gone
     resp = client.create_workspace(key, spec,
                                    starter_files=starter_files or None,
                                    folders=folders or None)
@@ -364,21 +364,21 @@ def ensure_fresh_workspace(client: ComputeClient, key: str, spec: dict,
     return resp
 
 
-# ── Zugriffsklassen (explizit pro Datei/Ordner) ──────────────────
-# Effektive Klasse = restriktivste von (eigene explizite, alle Ordner-
-# Vorfahren). Restriktivität: hidden > readonly > edit.
+# ── Access classes (explicit per file/folder) ──────────────────
+# Effective class = most restrictive of (own explicit, all folder
+# ancestors). Restrictiveness: hidden > readonly > edit.
 ACCESS_VALUES = ("edit", "readonly", "hidden")
 ACCESS_RANK = {"edit": 0, "readonly": 1, "hidden": 2}
 _ACCESS_BY_RANK = ("edit", "readonly", "hidden")
 
-# Skript-Konventionen (feste Wurzelpfade, weiche Punkt-Konvention:
-# 👤-Skripte beginnen mit "."):
+# Script conventions (fixed root paths, soft dot convention:
+# 👤 scripts start with "."):
 RUN_SCRIPT = "run.sh"
-INIT_SCRIPT = ".init.sh"                    # 👤 (versteckt); Source: .private/, per Init-Request
+INIT_SCRIPT = ".init.sh"                    # 👤 (hidden); source: .private/, via init request
 INIT_PRIVATE_SCRIPT = ".init_hidden.sh"
 TEST_SCRIPT = "test.sh"
-JUDGE_SCRIPT = ".test_private.sh"           # 👤-Datei; Judge des Grading-Laufs
-TEST_SOLUTION_SCRIPT = ".test_solution.sh"   # 👤-Datei; Tutor-Testlauf
+JUDGE_SCRIPT = ".test_private.sh"           # 👤 file; judge of the grading run
+TEST_SOLUTION_SCRIPT = ".test_solution.sh"   # 👤 file; tutor test run
 
 
 def task_workspace_dir(task_id: int) -> Path:
@@ -386,15 +386,15 @@ def task_workspace_dir(task_id: int) -> Path:
 
 
 def file_disk_path(task_id: int, path: str) -> Path:
-    """Disk-Pfad einer TaskWorkspaceFile (alle Klassen unter dem Task-Dir;
-    die Zugriffs-Klasse lebt in der DB, nicht im Pfad)."""
+    """Disk path of a TaskWorkspaceFile (all classes under the task dir;
+    the access class lives in the DB, not in the path)."""
     base = task_workspace_dir(task_id)
     p = str(path).replace("\\", "/").lstrip("/")
     return base / p
 
 
 def _ancestor_rank(path: str, folder_map: dict[str, str]) -> int:
-    """Max-Rank über alle Ordner-Vorfahren von ``path``."""
+    """Max rank over all folder ancestors of ``path``."""
     rank = 0
     parent = path.rsplit("/", 1)[0] if "/" in path else ""
     while parent:
@@ -405,19 +405,19 @@ def _ancestor_rank(path: str, folder_map: dict[str, str]) -> int:
 
 def effective_file_access(path: str, file_access: Optional[str],
                           folder_map: dict[str, str]) -> str:
-    """Effektive Zugriffs-Klasse einer Datei (eigene + Ordner-Vorfahren)."""
+    """Effective access class of a file (own + folder ancestors)."""
     own = ACCESS_RANK.get(file_access or "edit", 0)
     return _ACCESS_BY_RANK[max(own, _ancestor_rank(path, folder_map))]
 
 
 def effective_folder_access(path: str, folder_map: dict[str, str]) -> str:
-    """Effektive Zugriffs-Klasse eines Ordners (eigene Zeile + Vorfahren)."""
+    """Effective access class of a folder (own row + ancestors)."""
     own = ACCESS_RANK.get(folder_map.get(path, "edit"), 0)
     return _ACCESS_BY_RANK[max(own, _ancestor_rank(path, folder_map))]
 
 
 def _top_level(paths: set[str]) -> list[str]:
-    """Pfade ohne echten Präfix innerhalb der Menge (Top-Level für Mounts)."""
+    """Paths without a real prefix within the set (top level for mounts)."""
     return sorted(
         p for p in paths
         if not any(p.startswith(q + "/") for q in paths if q != p)
@@ -426,8 +426,8 @@ def _top_level(paths: set[str]) -> list[str]:
 
 def readonly_mount_paths(files: list[TaskWorkspaceFile],
                          folder_map: dict[str, str]) -> list[str]:
-    """Top-Level-🔒-Pfade (Dateien + Ordner) für die ro-Mounts des
-    Student-Containers (geteilt auf dem Agenten)."""
+    """Top-level 🔒 paths (files + folders) for the ro mounts of the
+    student container (shared on the agent)."""
     ro_files = {
         f.path for f in files
         if effective_file_access(f.path, f.access, folder_map) == "readonly"
@@ -441,8 +441,8 @@ def readonly_mount_paths(files: list[TaskWorkspaceFile],
 
 def hidden_mount_paths(files: list[TaskWorkspaceFile],
                        folder_map: dict[str, str]) -> list[str]:
-    """Top-Level-👤-Pfade (Dateien + Ordner) für die rw-Mounts der
-    Init-Phase 2 (private Agenten-Region) & Grading-Injection."""
+    """Top-level 👤 paths (files + folders) for the rw mounts of
+    init phase 2 (private agent region) & grading injection."""
     hid_files = {
         f.path for f in files
         if effective_file_access(f.path, f.access, folder_map) == "hidden"
@@ -454,14 +454,14 @@ def hidden_mount_paths(files: list[TaskWorkspaceFile],
     return _top_level(hid_files | hid_folders)
 
 
-# ── System-Skripte mit fester Zugriffs-Klasse ────────────────────
-# Diese Dateien regeln die Systematik der Aufgabe (Run-/Test-/Init-
-# Skripte). Ihre Klasse ist FEST (nicht pro Datei änderbar):
-#   🔒 read-only — Studenten dürfen sie nicht überschreiben;
-#   👤 versteckt — Studenten sehen sie nie (private Init-, Judge- und
-#     Musterlösung-Testlauf-Skripte).
-# Alle sechs stehen IMMER in der Wurzel (weiche Punkt-Konvention: 👤-Skripte
-# beginnen mit ".") — private Skripte dürfen nie studentensichtbar werden.
+# ── System scripts with a fixed access class ────────────────────
+# These files govern the task's mechanics (run/test/init
+# scripts). Their class is FIXED (not changeable per file):
+#   🔒 read-only — students must not overwrite them;
+#   👤 hidden — students never see them (private init, judge and
+#     model-solution test-run scripts).
+# All six ALWAYS live in the root (soft dot convention: 👤 scripts
+# start with ".") — private scripts must never become visible to students.
 SYSTEM_FILE_ACCESS = {
     "run.sh": "readonly",
     ".init.sh": "hidden",
@@ -471,9 +471,9 @@ SYSTEM_FILE_ACCESS = {
     ".test_solution.sh": "hidden",
 }
 
-# Stubs: werden per ensure_system_stubs angelegt, wenn der Datei-Baum
-# beim Task-Save noch leer ist (Selbstheilung) — damit der Tutor die
-# Skript-Namen nicht auswendig kennen muss.
+# Stubs: created via ensure_system_stubs if the file tree is still
+# empty on task save (self-healing) — so the tutor does not have to
+# know the script names by heart.
 SYSTEM_STUBS: dict[str, str] = {
     "run.sh": """#!/bin/bash
 # Startbefehl der Aufgabe (Button „▶ Ausführen“ im Student-Container).
@@ -540,22 +540,22 @@ exit $rc
 
 
 def system_file_access(path: str) -> Optional[str]:
-    """Feste Zugriffs-Klasse einer System-Datei (None = keine)."""
+    """Fixed access class of a system file (None = none)."""
     p = str(path).replace("\\", "/").lstrip("/")
     return SYSTEM_FILE_ACCESS.get(p)
 
 
 def snapshot_abs_path(snapshot_rel: str) -> Path:
-    """Relativer Pfad (submissions/{id}/workspace.tar.gz) → absolut."""
+    """Relative path (submissions/{id}/workspace.tar.gz) → absolute."""
     return WORKSPACE_DIR.parent / snapshot_rel
 
 
 def snapshot_list_files(snapshot_rel: str) -> list[dict]:
-    """Dateiliste eines Workspace-Snapshots (read-only, z. B. Abgabe-Ansicht).
+    """File list of a workspace snapshot (read-only, e.g. submission view).
 
-    Liefert [{path, size, is_binary}]. Namens-Normalisierung streicht nur
-    einen exakten „./“-Prefix — NICHT lstrip("./"), das würde führende
-    Dots wegnehmen (.gitignore → gitignore).
+    Returns [{path, size, is_binary}]. Name normalization strips only
+    an exact "./" prefix — NOT lstrip("./"), which would remove leading
+    dots (.gitignore → gitignore).
     """
     p = snapshot_abs_path(snapshot_rel)
     if not p.is_file():
@@ -581,7 +581,7 @@ def snapshot_list_files(snapshot_rel: str) -> list[dict]:
 
 
 def snapshot_read_file(snapshot_rel: str, path: str) -> Optional[bytes]:
-    """Inhalt einer Datei aus dem Snapshot (None = nicht enthalten)."""
+    """Content of a file from the snapshot (None = not contained)."""
     p = snapshot_abs_path(snapshot_rel)
     if not p.is_file():
         raise HTTPException(404, tr("Snapshot not found."))
@@ -601,21 +601,21 @@ def snapshot_read_file(snapshot_rel: str, path: str) -> Optional[bytes]:
         return f.read()
 
 
-# ── Task-Image (.init.sh-Build, 1× je (Task, init-Hash)) ─────────
+# ── Task image (.init.sh build, 1× per (task, init hash)) ─────────
 
 def task_has_init(task: Task) -> bool:
-    """Task hat Task-Image-Build nötig (.init.sh und/oder .init_hidden.sh)."""
+    """Task needs a task image build (.init.sh and/or .init_hidden.sh)."""
     return (file_disk_path(task.id, INIT_SCRIPT).is_file()
             or file_disk_path(task.id, INIT_PRIVATE_SCRIPT).is_file())
 
 
 def task_init_hash(session: Session, task: Task, base_image: str) -> str:
-    """Identität des Task-Images:
-    sha256(base_image + .init.sh + .init_hidden.sh + sortierte Access-Map)[:12].
+    """Identity of the task image:
+    sha256(base_image + .init.sh + .init_hidden.sh + sorted access map)[:12].
 
-    Skript-Änderung ODER Access-Layout-Änderung (Dateien/Ordner-Klassen)
-    → neuer Hash → neuer Init-Build. Der Agent validiert nur das Format;
-    die Ref-Form ist identisch (docker_ops.task_image_ref).
+    Script change OR access layout change (file/folder classes)
+    → new hash → new init build. The agent only validates the format;
+    the ref form is identical (docker_ops.task_image_ref).
     """
     init_p = file_disk_path(task.id, INIT_SCRIPT)
     priv_p = file_disk_path(task.id, INIT_PRIVATE_SCRIPT)
@@ -641,8 +641,8 @@ def task_image_ref(course_id: int, task_id: int, init_hash: str) -> str:
     return f"aicampus/task/{course_id}-{task_id}:{init_hash}"
 
 
-# ── Health-Cache (module-level, pro Agent-URL) ──────────────────────
-# (Zeitstempel, ok, Fehlermeldung, volles Health-Dict)
+# ── Health cache (module-level, per agent URL) ──────────────────────
+# (timestamp, ok, error message, full health dict)
 
 _HEALTH_CACHE: dict[str, tuple[float, bool, str, dict]] = {}
 _HEALTH_LOCK = threading.Lock()
@@ -650,12 +650,12 @@ _HEALTH_LOCK = threading.Lock()
 
 class WorkspaceService:
     # ═══════════════════════════════════════════════════════════
-    # Agenten
+    # Agents
     # ═══════════════════════════════════════════════════════════
 
     @staticmethod
     def is_enabled(session: Session, course_id: Optional[int] = None) -> bool:
-        """Feature-Flag: effektive Compute-Config (Kurs-Override > Global > .env)."""
+        """Feature flag: effective compute config (course override > global > .env)."""
         from services.settings_resolver import get_effective_compute_config
         return get_effective_compute_config(session, course_id)["enabled"]
 
@@ -665,16 +665,16 @@ class WorkspaceService:
             "name": str(a.get("name") or a["url"]),
             "url": str(a["url"]).rstrip("/"),
             "key": str(a.get("key") or ""),
-            # GPU-Regel der Engine (JSON): None/"all" = alle, "none", [0, 2]
+            # GPU rule of the engine (JSON): None/"all" = all, "none", [0, 2]
             "gpus": a.get("gpus"),
-            # Herkunftsschicht für die UI (read-only-Anzeige):
+            # Origin layer for the UI (read-only display):
             # "global" | "course" | "env"
             "scope": str(a.get("scope") or "global"),
         }
 
     @staticmethod
     def get_agents(session: Session, course_id: Optional[int] = None) -> list[dict]:
-        """Agent-Registry: effektive Compute-Config (Kurs-Override > Global > .env)."""
+        """Agent registry: effective compute config (course override > global > .env)."""
         from services.settings_resolver import get_effective_compute_config
         return [
             WorkspaceService._normalize_agent(a)
@@ -701,8 +701,8 @@ class WorkspaceService:
 
     @staticmethod
     def _agent_health(agent: dict) -> Optional[dict]:
-        """Volles Health-Dict (gpu, gpu_info, …) aus dem Cache;
-        None = Agent nicht gesund/erreichbar."""
+        """Full health dict (gpu, gpu_info, …) from the cache;
+        None = agent not healthy/reachable."""
         ok, _err = WorkspaceService._agent_healthy(agent)
         if not ok:
             return None
@@ -714,10 +714,10 @@ class WorkspaceService:
                    course_id: Optional[int] = None,
                    engine_names: Optional[list[str]] = None) -> Optional[dict]:
         """Routing:
-        - Engine-Pool: geordnete Liste (Task.workspace_engines) oder alle
-          registrierten Engines (lokal bevorzugt, wenn kein Pool)
-        - GPU-Regeln entscheidet die Engine (gpus-Setting), nicht das Task
-        - Erste gesunde Engine des Pools — kein stilles Fallback.
+        - Engine pool: ordered list (Task.workspace_engines) or all
+          registered engines (local preferred if no pool)
+        - GPU rules are decided by the engine (gpus setting), not the task
+        - First healthy engine of the pool — no silent fallback.
         """
         agents = self.get_agents(session, course_id)
         if engine_names:
@@ -734,7 +734,7 @@ class WorkspaceService:
     def pick_agent_error(self, session: Session,
                          course_id: Optional[int] = None,
                          engine_names: Optional[list[str]] = None) -> str:
-        """UI-taugliche Erklärung, warum pick_agent None liefert."""
+        """UI-suitable explanation of why pick_agent returns None."""
         pool_txt = ""
         if engine_names:
             pool_txt = " " + tr("The task requires the engine(s) \"{names}\".",
@@ -764,15 +764,15 @@ class WorkspaceService:
         return get_effective_compute_config(session, course_id)["gpu_enabled"]
 
     def status(self, session: Session, course_id: Optional[int] = None) -> dict:
-        """Für Admin-Konsole + UI-Banner (degradierter Modus).
-        gpu/gpu_info kommen aus dem Health (detektiert) — das alte
-        Registry-Flag wird überschrieben.
+        """For admin console + UI banner (degraded mode).
+        gpu/gpu_info come from the health check (detected) — the old
+        registry flag is overwritten.
 
-        version/version_current: Content-Hash des Agent-Quellcodes
-        (compute_agent/version.py — dieselbe Funktion, die der Agent
-        über /health meldet). Fehlt die Angabe (alte Agent-Builds
-        ohne Version-Field), bleibt version_current False; die UI
-        zeigt dann einfach kein Versions-Badge.
+        version/version_current: content hash of the agent source code
+        (compute_agent/version.py — the same function the agent
+        reports via /health). If the value is missing (old agent builds
+        without a version field), version_current stays False; the UI
+        then simply shows no version badge.
         """
         expected_version = agent_version()
         agents = []
@@ -793,16 +793,16 @@ class WorkspaceService:
         }
 
     _WS_KEY_RE = re.compile(r"^ws-(\d+)-(\d+)-(\d+)$")
-    # States, die NIE laufen (neuer Agent: sauberes {{.State}})
+    # States that NEVER run (new agent: clean {{.State}})
     _WS_STATE_NOT_RUNNING = {"exited", "created", "absent", "dead",
                              "paused", "restarting", "removing"}
 
     @classmethod
     def _ws_running(cls, state) -> bool:
-        """Container läuft? Neuer Agent meldet {{.State}} (running/…);
-        ÄLTERE Agent-Builds melden das letzte Wort von {{.Status}}
-        („Up 5 minutes“ → „minutes“, „Exited (0) …“ → „ago“) — dort per
-        Ausschluss nähern (bis alle Engines das neue Agent-Image haben).
+        """Container running? A new agent reports {{.State}} (running/…);
+        OLDER agent builds report the last word of {{.Status}}
+        ("Up 5 minutes" → "minutes", "Exited (0) …" → "ago") — approximated there by
+        exclusion (until all engines have the new agent image).
         """
         s = str(state or "").strip().lower()
         if not s:
@@ -813,12 +813,12 @@ class WorkspaceService:
 
     def engine_sessions(self, session: Session,
                         course_id: Optional[int] = None) -> list[dict]:
-        """Live-Sessions je Engine (aktiv + inaktiv, inkl. RAM/Disk) —
-        für die Engine-Ansicht in Admin-Konsole/Kurs-Settings.
+        """Live sessions per engine (active + inactive, incl. RAM/disk) —
+        for the engine view in admin console/course settings.
 
-        course_id=None → alle Kurse (Admin); sonst nur Sessions des
-        Kurses. Erreichbarkeit pro Engine aus dem Health-Cache
-        (30 s); unerreichbare Engines liefern leer statt Fehler.
+        course_id=None → all courses (admin); otherwise only the course's
+        sessions. Reachability per engine from the health cache
+        (30 s); unreachable engines return empty instead of an error.
         """
         agents = self.get_agents(session, course_id)
         raw = []  # (agent_idx, entry, course_id, task_id, student_id)
@@ -837,7 +837,7 @@ class WorkspaceService:
                 if course_id is not None and c != course_id:
                     continue
                 raw.append((idx, w, c, t, s))
-        # Namen in je EINEM Batch-Query (statt N+1)
+        # names in ONE batch query each (instead of N+1)
         task_ids = {t for _, _, _, t, _ in raw}
         user_ids = {s for _, _, _, _, s in raw}
         course_ids = {c for _, _, c, _, _ in raw}
@@ -863,21 +863,21 @@ class WorkspaceService:
                     "image": w.get("image") or "",
                     "course": courses[c].name if c in courses else "",
                     "task": tasks[t].title if t in tasks else "",
-                    # student_id=0 = Tutor-Testlauf (kein User)
+                    # student_id=0 = tutor test run (no user)
                     "user": u.name if u else ("Tutor-Testlauf" if s == 0 else ""),
-                    # Bytes (None = Agent-Build meldet es nicht / ungemessen)
+                    # bytes (None = agent build does not report it / unmeasured)
                     "mem": w.get("mem"),
                     "disk": w.get("disk"),
                     "disk_quota_mb": w.get("disk_quota_mb"),
                     "last_activity": w.get("last_activity"),
-                    # Sleep-Backup auf dem Server (Volume von der Engine weg)
+                    # sleep backup on the server (volume moved off the engine)
                     "backed_up": bool(w.get("slept")),
                 })
             out.append({"name": a["name"], "sessions": sessions})
         return out
 
     # ═══════════════════════════════════════════════════════════
-    # Workspace des Studenten
+    # Student workspace
     # ═══════════════════════════════════════════════════════════
 
     def task_engine_names(self, task: Task) -> Optional[list[str]]:
@@ -885,10 +885,10 @@ class WorkspaceService:
         return image_spec_service.task_engine_names(task)
 
     def target_agents(self, session: Session, task: Task) -> list[dict]:
-        """Agents, auf denen Task-Sync/Init-Build laufen: der Engine-Pool
-        der Aufgabe (task.workspace_engines) — ohne Pool: alle registrierten
-        Agents des Kurses. Wird von on_task_saved UND dem Pending-Marker
-        (api/tutor.py) genutzt, damit beide denselben Agent-Satz zeigen."""
+        """Agents on which task sync/init build run: the task's engine
+        pool (task.workspace_engines) — without a pool: all registered
+        agents of the course. Used by on_task_saved AND the pending marker
+        (api/tutor.py) so both show the same agent set."""
         agents = self.get_agents(session, task.course_id)
         names = self.task_engine_names(task)
         if names:
@@ -898,11 +898,11 @@ class WorkspaceService:
 
     @staticmethod
     def validate_task_ready(session: Session, task: Task) -> Optional[str]:
-        """Prüft, ob die Aufgabe startbar ist (Image-Spec + Engine-Pool).
+        """Checks whether the task is startable (image spec + engine pool).
 
-        Liefert None = ok, sonst eine UI-taugliche Fehlermeldung (Student:
-        degraded-Banner; Tutor: Hinweis in der Task-Edit). Abstrakt —
-        kein Agent-Health-Check (der läuft separat über pick_task_agent).
+        Returns None = ok, otherwise a UI-suitable error message (student:
+        degraded banner; tutor: notice in the task edit). Abstract —
+        no agent health check (that runs separately via pick_task_agent).
         """
         from services import image_spec_service
         if not task.workspace_image:
@@ -927,8 +927,8 @@ class WorkspaceService:
         return None
 
     def pick_task_agent(self, session: Session, task: Task) -> Optional[dict]:
-        """Agent für eine konkrete Aufgabe (Engine-Pool; GPU-Regeln liegen
-        bei der Engine, nicht beim Task)."""
+        """Agent for a specific task (engine pool; GPU rules live
+        with the engine, not the task)."""
         return self.pick_agent(session, task.course_id,
                                engine_names=self.task_engine_names(task))
 
@@ -937,16 +937,16 @@ class WorkspaceService:
                          starter_files: Optional[list[dict]] = None,
                          first_restore_tar: Optional[Path] = None,
                          hidden_folders: bool = False) -> dict:
-        """Container sicherstellen (idempotent). Starter-Dateien (alle mit
-        effektiver Klasse ✏️ edit) werden nur bei frischem Volume vom
-        Agenten geschrieben.
+        """Ensure the container (idempotent). Starter files (all with
+        effective class ✏️ edit) are only written by the agent
+        on a fresh volume.
 
-        Review-Workspace: eigene `starter_files` übergeben (z. B. +👤 für
-        den Tutor) und `first_restore_tar` (Submission-Snapshot) — der
-        wird beim ERSTEN frischen Volume (kein Sleep-Backup vorhanden)
-        darüber gespielt, danach gilt der normale Sleep-Backup-Flow.
-        `hidden_folders`: 👤-Ordner in das frische Volume anlegen
-        (nur mit +👤-Starter-Dateien sinnvoll).
+        Review workspace: pass your own `starter_files` (e.g. +👤 for
+        the tutor) and `first_restore_tar` (submission snapshot) — it
+        is replayed over the FIRST fresh volume (no sleep backup present),
+        after that the normal sleep backup flow applies.
+        `hidden_folders`: create 👤 folders in the fresh volume
+        (only useful with +👤 starter files).
         """
         agent = self.pick_task_agent(session, task)
         if agent is None:
@@ -964,8 +964,8 @@ class WorkspaceService:
                                           starter_files=starter or None,
                                           folders=folders or None)
         if result.get("fresh"):
-            # Sleep-Backup (bestehender Stand) gewinnt; sonst (Erststart)
-            # der First-Restore (Review: der Submission-Snapshot).
+            # Sleep backup (existing state) wins; otherwise (first start)
+            # the first restore (review: the submission snapshot).
             result["restored"] = self._restore_backup_if_any(client, key)
             if not result["restored"] and first_restore_tar \
                     and first_restore_tar.is_file():
@@ -979,16 +979,16 @@ class WorkspaceService:
     @staticmethod
     def _restore_tar_to_workspace(client: ComputeClient, key: str,
                                   tar: Path, safe_hint: str) -> None:
-        """tar.gz in das frische Volume entpacken (darüber liegen nur die
-        Starter-Dateien — der Restore gewinnt).
+        """Extract a tar.gz into the fresh volume (only the starter files
+        lie underneath — the restore wins).
 
-        Bei Fehlschlag wird der Workspace zurückgerollt (Container +
-        Volume weg) — der nächste Status-Call startet fresh=true und
-        wiederholt den Restore. Die Quelldatei bleibt erhalten."""
+        On failure the workspace is rolled back (container +
+        volume gone) — the next status call starts fresh=true and
+        repeats the restore. The source file is kept."""
         try:
             data = tar.read_bytes()
             client.restore_volume(key, data)
-            logger.info("workspace %s: %s wiederhergestellt (%d bytes)",
+            logger.info("workspace %s: %s restored (%d bytes)",
                         key, tar.name, len(data))
         except ComputeAgentError as e:
             try:
@@ -1001,11 +1001,11 @@ class WorkspaceService:
 
     @classmethod
     def _restore_backup_if_any(cls, client: ComputeClient, key: str) -> bool:
-        """Sleep-Backup in das frische Volume zurückspielen (Student kommt
-        zurück nach einem Idle-Sleep)."""
+        """Replay a sleep backup into the fresh volume (student comes
+        back after an idle sleep)."""
         if int(key.rsplit("-", 1)[1]) >= cls.REVIEW_KEY_OFFSET:
-            # Review: Zustand kommt aus dem Submission-Snapshot — ein
-            # (historisches) Backup wäre der alte, beworfene Edit-Stand.
+            # Review: the state comes from the submission snapshot — a
+            # (historical) backup would be the old, discarded edit state.
             delete_workspace_backup(key)
             return False
         tar = workspace_backup_tar(key)
@@ -1017,15 +1017,15 @@ class WorkspaceService:
 
     def workspace_spec_for_agent(self, session: Session, task: Task,
                                  agent: dict) -> dict:
-        """Slim-Spec (dict) für den Agenten: konkrete Image-Referenz aus der
-        Image-Spec + Umgebung (Timeout/Limits/Internet/Artefakte) aus den
-        Task-Feldern + GPU-Regel der Engine injizieren. Bei .init.sh wird
-        zusätzlich die Task-Image-Referenz gesetzt (Agent startet Container
-        vom gebauten Task-Image statt vom Basis-Image).
+        """Slim spec (dict) for the agent: inject the concrete image reference from the
+        image spec + environment (timeout/limits/internet/artifacts) from the
+        task fields + the engine's GPU rule. With .init.sh the
+        task image reference is additionally set (the agent starts the container
+        from the built task image instead of the base image).
 
-        Wirft ComputeAgentError, wenn das Image nicht auflösbar ist
-        (z. B. Spec gelöscht) — der Workspace darf in dem Fall nicht
-        starten (Tutor muss ein anderes Image setzen).
+        Raises ComputeAgentError if the image is not resolvable
+        (e.g. spec deleted) — the workspace must not start in that case
+        (the tutor must set a different image).
         """
         from services import image_spec_service
         try:
@@ -1053,8 +1053,8 @@ class WorkspaceService:
             spec["disk_quota_mb"] = int(round(task.workspace_disk_quota * 1024))
         if task.workspace_main_file:
             spec["main_file"] = task.workspace_main_file
-        # 🔒-Pfade (top-level, Dateien + Ordner) → je einer ein ro-Bind-Mount
-        # aus dem geteilten Asset-Verzeichnis (eine Kopie für alle Studenten).
+        # 🔒 paths (top level, files + folders) → one ro bind mount each
+        # from the shared asset directory (one copy for all students).
         fm = self.folder_map(session, task)
         ro_paths = readonly_mount_paths(self.task_files(session, task), fm)
         if ro_paths:
@@ -1066,14 +1066,14 @@ class WorkspaceService:
         return spec
 
     def starter_files(self, session: Session, task: Task) -> list[dict]:
-        """Starter-Dateien für Student-Volumes: alle Dateien mit
-        effektiver Klasse ✏️ edit (b64-Liste für den Agenten).
+        """Starter files for student volumes: all files with
+        effective class ✏️ edit (b64 list for the agent).
 
-        🔒-Dateien landen per ro-Mount, 👤-Dateien gar nicht im
-        Student-Container — beide gehören daher nicht hier rein.
-        Nur bei frischem Volume (Reset) geschrieben — danach ist das
-        Volume der Stand des Studenten (Tutor-Änderungen an ✏️-Dateien
-        wirken erst ab dem nächsten Reset; 🔒 ist per Mount live)."""
+        🔒 files arrive via ro mount, 👤 files not at all in the
+        student container — so neither belongs here.
+        Only written on a fresh volume (reset) — afterwards the
+        volume is the student's state (tutor changes to ✏️ files
+        only take effect from the next reset; 🔒 is live via mount)."""
         fm = self.folder_map(session, task)
         out = []
         for f in self.task_files(session, task):
@@ -1090,15 +1090,15 @@ class WorkspaceService:
 
     def materialize_folders(self, session: Session, task: Task,
                             include_hidden: bool = False) -> list[str]:
-        """Ordner, die in frische Volumes angelegt werden müssen, obwohl
-        sie (noch) keine Dateien enthalten: explizite Ordner mit effektiver
-        Klasse ✏️ (+ mit ``include_hidden`` auch 👤 — für die Einweg-
-        Workspaces Testlauf/Grading/Rerun, die die 👤-Struktur benötigen).
+        """Folders that must be created in fresh volumes although
+        they (still) contain no files: explicit folders with effective
+        class ✏️ (+ with ``include_hidden`` also 👤 — for the throwaway
+        workspaces test run/grading/rerun that need the 👤 structure).
 
-        🔒-Ordner entfallen: sie sind ro-Bind-Mounts, deren Mount-Points
-        das Docker-Runtime beim Container-Start anlegt. Ordner mit Dateien
-        würden ohnehin beim Schreiben der Dateien entstehen — das Mkdir
-        ist idempotent. Gleiche Konvention wie assets_sync/init_build.
+        🔒 folders are omitted: they are ro bind mounts whose mount points
+        the Docker runtime creates at container start. Folders with files
+        would arise anyway when writing the files — the mkdir
+        is idempotent. Same convention as assets_sync/init_build.
         """
         fm = self.folder_map(session, task)
         wanted = {"edit", "hidden"} if include_hidden else {"edit"}
@@ -1106,20 +1106,20 @@ class WorkspaceService:
                 if effective_folder_access(p, fm) in wanted]
 
     # ═══════════════════════════════════════════════════════════
-    # Task-Dateien (Tutor-Datei-Manager → Disk + DB)
+    # Task files (tutor file manager → disk + DB)
     # ═══════════════════════════════════════════════════════════
 
     @staticmethod
     def save_task_file(session: Session, task: Task, path: str,
                        data: bytes, access: Optional[str] = None) -> TaskWorkspaceFile:
-        """Datei auf Disk schreiben + DB-Row upsert.
+        """Write a file to disk + upsert the DB row.
 
-        ``access``: explizite Klasse (None = erben, "readonly" | "hidden").
-        Wird sie nicht übergeben, bleibt der bisherige Wert bestehen
-        (Neu-Datei: erben) — zum Zurücksetzen auf „erben“ gibt es
-        ``set_file_access``. System-Skripte (``system_file_access``)
-        behalten IMMER ihre feste Klasse — übergebene Werte werden
-        ignoriert (selbstheilend bei älteren Zeilen).
+        ``access``: explicit class (None = inherit, "readonly" | "hidden").
+        If it is not passed, the previous value is kept
+        (new file: inherit) — to reset to "inherit" there is
+        ``set_file_access``. System scripts (``system_file_access``)
+        ALWAYS keep their fixed class — passed values are
+        ignored (self-healing for older rows).
         """
         if access is not None and access not in ("readonly", "hidden"):
             raise ValueError(tr("Invalid access class: '{access}'", access=access))
@@ -1174,12 +1174,12 @@ class WorkspaceService:
 
     @staticmethod
     def move_task_file(session: Session, task: Task, src: str, dst: str) -> TaskWorkspaceFile:
-        """Datei verschieben/umbenennen.
+        """Move/rename a file.
 
-        Die explizite Zugriffs-Klasse reist mit der Datei (die effektive
-        Klasse kann sich durch neue Vorfahren ändern). Die System-Skripte
-        bleiben in der Wurzel (Run-/Test-/Init-/Grading-Logik hängt an
-        den festen Pfaden). Wirft ValueError bei ungültigem Move.
+        The explicit access class travels with the file (the effective
+        class can change through new ancestors). The system scripts
+        stay in the root (run/test/init/grading logic depends on
+        the fixed paths). Raises ValueError on an invalid move.
         """
         if src in SYSTEM_FILE_ACCESS:
             raise ValueError(tr(
@@ -1200,7 +1200,7 @@ class WorkspaceService:
             )
         ).first()
         if row is None:
-            # Datei auf Disk, aber ohne DB-Row → nachtragen
+            # file on disk but without a DB row → add it
             data = dst_p.read_bytes()
             row = TaskWorkspaceFile(task_id=task.id, path=dst)
             row.size = len(data)
@@ -1236,8 +1236,8 @@ class WorkspaceService:
 
     @staticmethod
     def order_map(session: Session, task: Task) -> dict[str, int]:
-        """Anzeige-Reihenfolge (path → sort_order) für Ordner und
-        [init]-Artefakte (task_workspace_orders)."""
+        """Display order (path → sort_order) for folders and
+        [init] artifacts (task_workspace_orders)."""
         return {
             r.path: r.sort_order
             for r in session.exec(
@@ -1250,18 +1250,18 @@ class WorkspaceService:
     @staticmethod
     def reorder_workspace(session: Session, task: Task, order: list[str],
                           virtual_paths: set[str] | None = None) -> None:
-        """Anzeige-Reihenfolge einer Gruppe in einem Ordner speichern.
+        """Save the display order of a group within a folder.
 
-        ``order`` ist die vollständige, neue Reihenfolge einer Gruppe
-        (Dateien + Ordner + [init]-Artefakte gemischt — sie werden in der
-        View getrennt gerendert, zählen also für sich). Dateien behalten
-        ``task_workspace_files.sort_order``; Ordner und virtuelle Pfade
-        (``virtual_paths`` = [init]-Artefakte ohne DB-Zeile) landen in
-        ``task_workspace_orders``. Rein kosmetisch (Disk/Sync/Grading
-        bleiben unangetastet).
+        ``order`` is the complete, new order of a group
+        (files + folders + [init] artifacts mixed — they are rendered
+        separately in the view, so they count on their own). Files keep
+        ``task_workspace_files.sort_order``; folders and virtual paths
+        (``virtual_paths`` = [init] artifacts without a DB row) land in
+        ``task_workspace_orders``. Purely cosmetic (disk/sync/grading
+        stay untouched).
 
-        Wirft ValueError bei gemischten Eltern-Ordnern oder unbekanntem
-        Pfad.
+        Raises ValueError on mixed parent folders or an unknown
+        path.
         """
         virtual = virtual_paths or set()
         if not order or len(order) > 500:
@@ -1291,7 +1291,7 @@ class WorkspaceService:
         session.commit()
 
     # ═══════════════════════════════════════════════════════════
-    # Zugriffsklassen (Dateien + Ordner, DB)
+    # Access classes (files + folders, DB)
     # ═══════════════════════════════════════════════════════════
 
     @staticmethod
@@ -1304,16 +1304,16 @@ class WorkspaceService:
 
     @classmethod
     def folder_map(cls, session: Session, task: Task) -> dict[str, str]:
-        """Explizite Ordner-Klassen als Map (path → "readonly"/"hidden")."""
+        """Explicit folder classes as a map (path → "readonly"/"hidden")."""
         return {f.path: f.access for f in cls.task_folders(session, task)}
 
     @staticmethod
     def set_file_access(session: Session, task: Task, path: str,
                         access: Optional[str]) -> TaskWorkspaceFile:
-        """Explizite Klasse einer Datei (None = erben von den Ordnern).
+        """Explicit class of a file (None = inherit from the folders).
 
-        System-Skripte (``system_file_access``) haben eine feste Klasse
-        und können nicht umgestellt werden.
+        System scripts (``system_file_access``) have a fixed class
+        and cannot be changed.
         """
         if access is not None and access not in ("readonly", "hidden"):
             raise ValueError(tr("Invalid access class: '{access}'", access=access))
@@ -1339,20 +1339,20 @@ class WorkspaceService:
     @staticmethod
     def set_folder_access(session: Session, task: Task, path: str,
                           access: Optional[str]) -> None:
-        """Explizite Klasse eines Ordners (None = „edit“).
+        """Explicit class of a folder (None = "edit").
 
-        Die Zeile bleibt bei None bestehen bzw. wird angelegt — der
-        Ordner ist danach explizit (persistiert, auch wenn er leer
-        bleibt). Nur ``delete_task_folder`` entfernt die Zeile wieder.
+        With None the row stays or is created — the
+        folder is then explicit (persisted, even if it stays
+        empty). Only ``delete_task_folder`` removes the row again.
         """
         p = str(path).replace("\\", "/").lstrip("/")
         if not p or p.endswith("/") or any(x == ".." for x in p.split("/")):
             raise ValueError(tr("Invalid folder path."))
         if access not in (None, "readonly", "hidden"):
             raise ValueError(tr("Invalid access class: '{access}'", access=access))
-        # System-Skripte (z. B. run.sh, test.sh) müssen IMMER für
-        # Studenten lesbar bleiben — ein Ordner, der sie (auch per Erbung)
-        # verstecken würde, darf die Setzung nicht bekommen.
+        # System scripts (e.g. run.sh, test.sh) must ALWAYS stay
+        # readable for students — a folder that would hide them
+        # (even via inheritance) must not get the setting.
         if access is not None:
             fm_new = dict(WorkspaceService.folder_map(session, task))
             fm_new[p] = access
@@ -1363,8 +1363,8 @@ class WorkspaceService:
                         "\"{folder}\" contains the system script {path} — the "
                         "folder must not hide it (it must remain readable "
                         "read-only for students).", folder=p, path=f.path))
-        # Self-Healing: doppelte Zeilen desselben Pfads (Race bei
-        # parallelen Setzungen) bereinigen, bevor geschrieben wird.
+        # Self-healing: clean up duplicate rows of the same path (race with
+        # parallel settings) before writing.
         rows = session.exec(
             select(TaskWorkspaceFolder).where(
                 TaskWorkspaceFolder.task_id == task.id,
@@ -1385,10 +1385,10 @@ class WorkspaceService:
 
     @staticmethod
     def create_task_folder(session: Session, task: Task, path: str) -> None:
-        """(Möglichlicherweise leeren) Ordner anlegen: Disk + explizite
-        Zeile (access=NULL=edit) — bleibt also auch leer sichtbar
-        (Tree, Student-Ansicht, frische Volumes). Ein bereits impliziter
-        Ordner (Dateien darunter, keine Zeile) wird nur explizit.
+        """Create a (possibly empty) folder: disk + explicit
+        row (access=NULL=edit) — so it stays visible even when empty
+        (tree, student view, fresh volumes). An already implicit
+        folder (files below it, no row) just becomes explicit.
         """
         p = str(path).replace("\\", "/").lstrip("/")
         if not p or p.endswith("/") or any(x == ".." for x in p.split("/")):
@@ -1410,9 +1410,9 @@ class WorkspaceService:
 
     @staticmethod
     def delete_task_folder(session: Session, task: Task, path: str) -> None:
-        """Ordner-Subtree aus dem Aufgaben-Workspace entfernen: Disk
-        (Verzeichnis inkl. Inhalt) + DB-Rows (Dateien + Ordner-Klassen,
-        auch verschachtelt)."""
+        """Remove a folder subtree from the task workspace: disk
+        (directory incl. content) + DB rows (files + folder classes,
+        also nested)."""
         p = str(path).replace("\\", "/").lstrip("/")
         if not p or p.endswith("/") or any(x == ".." for x in p.split("/")):
             raise ValueError(tr("Invalid folder path."))
@@ -1443,9 +1443,9 @@ class WorkspaceService:
 
     @staticmethod
     def move_folder(session: Session, task: Task, src: str, dst: str) -> None:
-        """Ordner verschieben/umbenennen (Disk + DB-Rows für Dateien,
-        Ordner-Klassen und Anzeige-Reihenfolge). Wirft ValueError bei
-        ungültigem Move."""
+        """Move/rename a folder (disk + DB rows for files,
+        folder classes and display order). Raises ValueError on an
+        invalid move."""
         src = str(src).replace("\\", "/").lstrip("/")
         dst = str(dst).replace("\\", "/").lstrip("/")
         if not src or not dst or src == dst or ".." in dst.split("/"):
@@ -1494,8 +1494,8 @@ class WorkspaceService:
         session.commit()
 
     def judge_script_path(self, session: Session, task: Task) -> Optional[str]:
-        """Pfad des hidden-Judge-Skripts (fester Wurzelpfad .test_private.sh)
-        oder None → Grading ohne private Tests."""
+        """Path of the hidden judge script (fixed root path .test_private.sh)
+        or None → grading without private tests."""
         row = session.exec(
             select(TaskWorkspaceFile).where(
                 TaskWorkspaceFile.task_id == task.id,
@@ -1510,13 +1510,13 @@ class WorkspaceService:
         return JUDGE_SCRIPT
 
     def ensure_system_stubs(self, session: Session, task: Task) -> list[str]:
-        """System-Skript-Stubs anlegen, wenn der Datei-Baum noch leer ist
-        (Selbstheilung beim Task-Save) — der Tutor muss die Skript-Namen
-        nicht auswendig kennen.
+        """Create system script stubs if the file tree is still empty
+        (self-healing on task save) — the tutor does not have to know the
+        script names by heart.
 
-        Liefert die angelegten Pfade (leer, wenn schon Dateien oder
-        explizite Ordner existieren). Legt zusätzlich .solution/ (👤) als
-        Referenzordner für die Musterlösung an.
+        Returns the created paths (empty if files or
+        explicit folders already exist). Additionally creates .solution/ (👤) as a
+        reference folder for the model solution.
         """
         if self.task_files(session, task) or self.task_folders(session, task):
             return []
@@ -1528,19 +1528,19 @@ class WorkspaceService:
         return created
 
     # ═════════════════════════════════════════════════════════
-    # Task-Save: Assets + Task-Image (1× je Task-Änderung, je Agent)
+    # Task save: assets + task image (1× per task change, per agent)
     # ═════════════════════════════════════════════════════════
 
     def sync_assets(self, session: Session, task: Task,
                     agent: Optional[dict] = None) -> dict:
-        """Alle für Studenten sichtbaren Dateien (effektive Klasse ≠ 👤)
-        in das geteilte Asset-Verzeichnis auf dem Agenten bringen.
+        """Bring all student-visible files (effective class ≠ 👤)
+        into the shared asset directory on the agent.
 
-        Explizite Ordner-Pfade (inkl. leerer) werden mitgegeben — der
-        Agent legt sie an und behält sie beim Purge bei.
-        `delete_missing` ist immer an: Dateien, die der Tutor gelöscht
-        hat, verschwinden auch auf dem Agent-Host. Init-generierte
-        Dateien sind beim Agenten über das Manifest geschützt.
+        Explicit folder paths (incl. empty ones) are passed along — the
+        agent creates them and keeps them on purge.
+        `delete_missing` is always on: files the tutor deleted
+        also disappear on the agent host. Init-generated
+        files are protected on the agent via the manifest.
         """
         agent = agent or self.pick_task_agent(session, task)
         if agent is None:
@@ -1565,7 +1565,7 @@ class WorkspaceService:
         return result
 
     def _resolve_base_image(self, session: Session, task: Task) -> str:
-        """Konkrete Image-Referenz der Aufgabe (Image-Spec) oder Fehler."""
+        """Concrete image reference of the task (image spec) or error."""
         from services import image_spec_service
         try:
             resolved = image_spec_service.resolve_task_image(session, task)
@@ -1581,15 +1581,15 @@ class WorkspaceService:
     def init_build(self, session: Session, task: Task,
                    agent: Optional[dict] = None,
                    force: bool = False) -> dict:
-        """Task-Image (.init.sh-Build) auf dem Agenten bauen (idempotent
-        über den init-Hash: gleicher Hash + vorhandenes Image → sofort
+        """Build the task image (.init.sh build) on the agent (idempotent
+        via the init hash: same hash + existing image → immediately
         ready).
 
-        force=True: Idempotenz überspringen — Skript läuft komplett neu,
-        alte Init-Artefakte werden gelöscht + neu erzeugt (Cleansweep).
+        force=True: skip idempotency — the script runs completely anew,
+        old init artifacts are deleted + regenerated (clean sweep).
 
-        Ohne .init.sh/.init_hidden.sh: verwaiste Task-Images entfernen
-        (kein Task-Image mehr nötig) → Status „none“.
+        Without .init.sh/.init_hidden.sh: remove orphaned task images
+        (no task image needed anymore) → status "none".
         """
         agent = agent or self.pick_task_agent(session, task)
         if agent is None:
@@ -1607,14 +1607,14 @@ class WorkspaceService:
         priv_p = file_disk_path(task.id, INIT_PRIVATE_SCRIPT)
         init_private_b64 = (base64.b64encode(priv_p.read_bytes()).decode()
                             if priv_p.is_file() else None)
-        # .init.sh ist 👤 → nicht im Asset-Sync; der Agent holt es per
-        # Request-Body und persistiert es in der privaten Region.
+        # .init.sh is 👤 → not in the asset sync; the agent fetches it via the
+        # request body and persists it in the private region.
         init_p = file_disk_path(task.id, INIT_SCRIPT)
         init_b64 = (base64.b64encode(init_p.read_bytes()).decode()
                     if init_p.is_file() else None)
-        # Ordner-Struktur für die Build-Umgebung: explizite Ordner (aus
-        # der Access-Map) + implizite Eltern-Ordner aller Dateien — im
-        # Init-Build existiert sonst nur, was .init.sh selbst anlegt.
+        # Folder structure for the build environment: explicit folders (from
+        # the access map) + implicit parent folders of all files — in the
+        # init build otherwise only what .init.sh itself creates exists.
         folder_paths = set(fm)
         for f in files:
             if "/" in f.path:
@@ -1635,7 +1635,7 @@ class WorkspaceService:
 
     def init_status(self, session: Session, task: Task,
                    agent: Optional[dict] = None) -> dict:
-        """Init-Status auf dem Agenten: none|ready|building|failed|idle."""
+        """Init status on the agent: none|ready|building|failed|idle."""
         agent = agent or self.pick_task_agent(session, task)
         if agent is None:
             raise ComputeAgentUnavailable(tr("No agent available for init status"))
@@ -1652,7 +1652,7 @@ class WorkspaceService:
 
     def stop_init_build(self, session: Session, task: Task,
                         agent: Optional[dict] = None) -> dict:
-        """Aktiven Init-Build auf dem Agenten abbrechen."""
+        """Abort the active init build on the agent."""
         agent = agent or self.pick_task_agent(session, task)
         if agent is None:
             raise ComputeAgentUnavailable(tr("No agent available for init cancellation"))
@@ -1667,27 +1667,27 @@ class WorkspaceService:
 
     def on_task_saved(self, session: Session, task: Task,
                       force: bool = False) -> dict:
-        """Task-Save-Seiteneffekte: Image-Spec + Assets + Init-Build auf
-        ALLE Engines des Pools (damit der erste Student auf einem fertigen
-        Node landet). Fehler werden pro Agent gesammelt, nicht geworfen.
+        """Task save side effects: image spec + assets + init build on
+        ALL engines of the pool (so the first student lands on a finished
+        node). Errors are collected per agent, not raised.
 
-        force=True (manuelles „Sync & Init“): Init-Build wird erzwungen —
-        das Skript läuft komplett neu, die alten Init-Artefakte werden
-        gelöscht und neu erzeugt.
+        force=True (manual "Sync & Init"): the init build is forced —
+        the script runs completely anew, the old init artifacts are
+        deleted and regenerated.
 
-        Persistiert den Per-Agenten-Status als JSON in
+        Persists the per-agent status as JSON in
         Task.workspace_assets_status: {agent_url: {assets, task_image,
-        image, error?}} mit Status-Strings (UI-Chips pro Engine).
+        image, error?}} with status strings (UI chips per engine).
         """
         results = {"assets": [], "task_image": [], "image": []}
         if not self.is_enabled(session, task.course_id) or task.task_type.value != "workspace":
             return results
-        # System-Skript-Stubs bei leerem Baum (Selbstheilung) — VOR dem
-        # Agent-Loop, damit Asset-Sync + Init-Build die Stubs sehen.
+        # System script stubs on an empty tree (self-healing) — BEFORE the
+        # agent loop so that asset sync + init build see the stubs.
         try:
             self.ensure_system_stubs(session, task)
-        except Exception as e:  # noqa: BLE001 — Stubs dürfen den Sync nicht blockieren
-            logger.warning("System-Stubs (task %s): %s", task.id, e)
+        except Exception as e:  # noqa: BLE001 — stubs must not block the sync
+            logger.warning("System stubs (task %s): %s", task.id, e)
         from services import image_spec_service
         spec_row = None
         if task.workspace_image:
@@ -1706,8 +1706,8 @@ class WorkspaceService:
                         {"name": spec_row.name, "dockerfile": spec_row.dockerfile})
                 except ComputeAgentError as e:
                     a_status["image"] = {"status": "failed", "error": e.message}
-            # Assets + Init-Build NACH dem Image: der Init-Build verwendet
-            # das Image als Basis (muss auf dem Node vorhanden sein).
+            # Assets + init build AFTER the image: the init build uses
+            # the image as its base (must be present on the node).
             try:
                 a_status["assets"] = self.sync_assets(session, task, agent)
             except ComputeAgentError as e:
@@ -1739,11 +1739,11 @@ class WorkspaceService:
         return results
 
     def cleanup_plan(self, session: Session, task: Task, final: bool = False):
-        """Agent-Ressourcen + lokale Workspace-Dateien der Aufgabe entfernen —
-        zweistufig: Die Agents werden JETZT ermittelt (braucht die DB), gelöscht
-        wird erst beim Aufruf der zurückgegebenen Funktion. Endgültige Löschung
-        (final): erst NACH dem DB-Commit aufrufen, damit bei einem Fehler nichts
-        verloren ist; entfernt zusätzlich die Sleep-Backups der Studierenden."""
+        """Remove the task's agent resources + local workspace files —
+        two-stage: the agents are determined NOW (needs the DB), deletion
+        only happens when the returned function is called. Permanent deletion
+        (final): call only AFTER the DB commit so nothing is lost
+        on an error; additionally removes the students' sleep backups."""
         course_id, task_id = task.course_id, task.id
         clients = [self.client_for(a) for a in self.get_agents(session, course_id)]
 
@@ -1761,11 +1761,11 @@ class WorkspaceService:
         return run
 
     def delete_task_db_rows(self, session: Session, task: Task) -> None:
-        """Workspace-DB-Rows der Aufgabe entfernen.
+        """Remove the task's workspace DB rows.
 
-        Die Tabellen haben NOT NULL-FKs auf tasks.id ohne
-        Relationship-Cascade — session.delete(task) würde sonst
-        task_id=NULL setzen und mit IntegrityError abbrechen (500).
+        The tables have NOT NULL FKs to tasks.id without
+        relationship cascade — session.delete(task) would otherwise
+        set task_id=NULL and abort with IntegrityError (500).
         """
         for f in self.task_files(session, task):
             session.delete(f)
@@ -1781,29 +1781,29 @@ class WorkspaceService:
             session.delete(run)
 
     def discard_workspace_content(self, session: Session, task: Task) -> None:
-        """Workspace-Inhalt einer Aufgabe entsorgen (DB-Rows + Dateien), wenn
-        sie per Typ-Wechsel aufhört, Workspace zu sein: session.delete(task)
-        würde die NOT-NULL-FKs sonst später auf NULL setzen und mit
-        IntegrityError abbrechen (500).
+        """Discard a task's workspace content (DB rows + files) when
+        it stops being a workspace through a type change: session.delete(task)
+        would otherwise later set the NOT NULL FKs to NULL and abort with
+        IntegrityError (500).
 
-        Version-Snapshots und Sleep-Backups bleiben erhalten (alte
-        Workspace-Versionen bleiben wiederherstellbar); die endgültige
-        Löschung läuft über trash_service.delete_task_rows.
+        Version snapshots and sleep backups are kept (old
+        workspace versions stay restorable); permanent
+        deletion runs via trash_service.delete_task_rows.
         """
         try:
             self.cleanup_plan(session, task)()
         except Exception as e:  # noqa: BLE001
-            logger.warning("Workspace-Aufräumen (task %s) fehlgeschlagen: %s", task.id, e)
+            logger.warning("Workspace cleanup (task %s) failed: %s", task.id, e)
         self.delete_task_db_rows(session, task)
 
     # ═══════════════════════════════════════════════════════════
-    # Abgabe (Snapshot) & Lauf-Historie
+    # Submission (snapshot) & run history
     # ═══════════════════════════════════════════════════════════
 
     def save_snapshot(self, session: Session, task: Task, student_id: int,
                       submission_id: int) -> str:
-        """Workspace-Snapshot (tar.gz) aus dem Agenten sichern.
-        Liefert relativen Pfad (submissions/{id}/workspace.tar.gz)."""
+        """Save the workspace snapshot (tar.gz) from the agent.
+        Returns the relative path (submissions/{id}/workspace.tar.gz)."""
         agent = self.pick_task_agent(session, task)
         if agent is None:
             raise ComputeAgentUnavailable(tr("No agent available for snapshot"))
@@ -1817,7 +1817,7 @@ class WorkspaceService:
 
     @staticmethod
     def extract_snapshot(snapshot_rel: str, dest: Path) -> None:
-        """Snapshot sicher entpacken (keine Symlinks, kein Entweichen)."""
+        """Safely extract a snapshot (no symlinks, no escaping)."""
         src = snapshot_abs_path(snapshot_rel)
         dest = Path(dest)
         dest.mkdir(parents=True, exist_ok=True)
@@ -1832,20 +1832,20 @@ class WorkspaceService:
             tar.extractall(dest)
 
     # ═══════════════════════════════════════════════════════════
-    # Version-Snapshots (Workspace-Dateibäume in Task-Versionen)
+    # Version snapshots (workspace file trees in task versions)
     # ═══════════════════════════════════════════════════════════
 
     def capture_version_snapshot(self, session: Session, task: Task,
                                  version_id: int) -> Optional[str]:
-        """Workspace-Dateibau der Aufgabe als Version-Snapshot sichern.
+        """Save the task's workspace file build as a version snapshot.
 
-        Liefert den relativen Pfad (version_snapshots/{id}/workspace.tar.gz)
-        oder None (Aufgabentyp ≠ Workspace). Überschreibt den Snapshot der
-        Version — außer nichts hat sich geändert (Digest-Check: Auto-Save
-        feuert bei jeder Tipp-Pause, ein Rewrite wäre reine Verschwendung).
+        Returns the relative path (version_snapshots/{id}/workspace.tar.gz)
+        or None (task type ≠ workspace). Overwrites the version's
+        snapshot — unless nothing changed (digest check: auto-save
+        fires on every typing pause, a rewrite would be pure waste).
 
-        Große Datensätze gehören NICHT hier rein — die werden von
-        .init.sh bei der Initialisierung heruntergeladen (Doku).
+        Large datasets do NOT belong here — they are downloaded by
+        .init.sh during initialization (docs).
         """
         if task.task_type.value != "workspace":
             return None
@@ -1871,9 +1871,9 @@ class WorkspaceService:
 
     @staticmethod
     def _version_meta(session: Session, task: Task) -> dict:
-        """Metadaten, die in der DB und NICHT im Dateibau selbst leben
-        (Zugriffsklassen/Sortierung) — sonst gingen sie beim Restore
-        verloren (meta.json neben dem tar)."""
+        """Metadata that lives in the DB and NOT in the file build itself
+        (access classes/sorting) — otherwise lost on restore
+        (meta.json next to the tar)."""
         return {
             "files": {
                 f.path: {
@@ -1892,8 +1892,8 @@ class WorkspaceService:
 
     @staticmethod
     def _version_digest(task: Task, meta: dict) -> str:
-        """Fingerprint des Dateibaus (Pfad+Größe+mtime je Datei + JSON-Meta).
-        Dient als Skip-Kriterium für capture_version_snapshot."""
+        """Fingerprint of the file build (path+size+mtime per file + JSON meta).
+        Serves as the skip criterion for capture_version_snapshot."""
         base = task_workspace_dir(task.id)
         entries = []
         if base.exists():
@@ -1910,15 +1910,15 @@ class WorkspaceService:
 
     def restore_version_snapshot(self, session: Session, task: Task,
                                  snapshot_rel: str) -> Optional[Path]:
-        """Version-Snapshot auf den Task-Workspace anwenden: DB-Zeilen +
-        Disk-Dateien durch den Snapshot ersetzen.
+        """Apply a version snapshot to the task workspace: replace DB rows +
+        disk files with the snapshot.
 
-        Commitet NICHT — der Caller (Versions-Restore) commitet zusammen
-        mit den Feld-Änderungen (adapter.apply). Liefert den Backup-Pfad
-        des alten Dateibaus (None = war leer); der Caller ist
-        verantwortlich, ihn zu rollbacken (Fehler) oder zu verwerfen
-        (Erfolg). Bei Entpack-Fehler wird der alte Stand automatisch
-        wiederhergestellt.
+        Does NOT commit — the caller (version restore) commits together
+        with the field changes (adapter.apply). Returns the backup path
+        of the old file build (None = was empty); the caller is
+        responsible for rolling it back (error) or discarding it
+        (success). On an extraction error the old state is restored
+        automatically.
         """
         base = task_workspace_dir(task.id)
         backup: Optional[Path] = None
@@ -1968,8 +1968,8 @@ class WorkspaceService:
     @staticmethod
     def rollback_version_snapshot_backup(task_id: int,
                                          backup: Optional[Path]) -> None:
-        """Backup des alten Dateibaus nach FEHLGESCHLAGENEM Restore
-        zurückführen (aktueller, teils entpackter Zustand wird ersetzt)."""
+        """Restore the backup of the old file build after a FAILED restore
+        (the current, partly extracted state is replaced)."""
         if not backup:
             return
         base = task_workspace_dir(task_id)
@@ -1982,15 +1982,15 @@ class WorkspaceService:
 
     @staticmethod
     def discard_version_snapshot_backup(backup: Optional[Path]) -> None:
-        """Backup nach ERFOLGREICHEM Restore entfernen."""
+        """Remove the backup after a SUCCESSFUL restore."""
         if backup and Path(backup).exists():
             shutil.rmtree(backup, ignore_errors=True)
 
     def copy_version_snapshot(self, src_version_id: int,
                               dst_version_id: int) -> str:
-        """Version-Snapshot kopieren (Restore erzeugt eine neue Version,
-        die denselben Datei-Stand trägt — eigene Kopie = einfache
-        Delete-Semantik)."""
+        """Copy a version snapshot (restore creates a new version
+        carrying the same file state — own copy = simple
+        delete semantics)."""
         src = VERSION_SNAPSHOT_DIR / str(src_version_id)
         dst = VERSION_SNAPSHOT_DIR / str(dst_version_id)
         dst.mkdir(parents=True, exist_ok=True)
@@ -2003,7 +2003,7 @@ class WorkspaceService:
     @staticmethod
     def record_run(session: Session, task: Task, student_id: int, command: str,
                    result: dict) -> Optional[WorkspaceRun]:
-        """WorkspaceRun-Row anlegen (Job-Start)."""
+        """Create a WorkspaceRun row (job start)."""
         run = WorkspaceRun(
             run_id=str(result.get("run_id") or ""),
             task_id=task.id,
@@ -2020,7 +2020,7 @@ class WorkspaceService:
     @staticmethod
     def update_run_from_status(session: Session, task: Task,
                                status: dict) -> Optional[WorkspaceRun]:
-        """WorkspaceRun aus Agent-Status aktualisieren (final oder nicht)."""
+        """Update a WorkspaceRun from the agent status (final or not)."""
         run = session.exec(
             select(WorkspaceRun).where(WorkspaceRun.run_id == status.get("run_id"))
         ).first()
@@ -2037,8 +2037,8 @@ class WorkspaceService:
         run.status = mapping.get(agent_status, WorkspaceRunStatus.DONE)
         run.exit_code = status.get("exit_code")
         run.finished_at = datetime.now()
-        # stdout/stderr: Agent liefert Zeilen-Listen, das Backend normalisiert
-        # an manchen Stellen bereits auf Strings → beides tolerant behandeln
+        # stdout/stderr: the agent delivers line lists, the backend already normalizes
+        # to strings in some places → handle both tolerantly
         out = status.get("stdout")
         if isinstance(out, list):
             out = "\n".join(out)
@@ -2052,34 +2052,34 @@ class WorkspaceService:
         return run
 
     # ═══════════════════════════════════════════════════════════
-    # Grading-Kontext (frischer Container, private Dateien, LLM)
+    # Grading context (fresh container, private files, LLM)
     # ═══════════════════════════════════════════════════════════
 
     @staticmethod
     def grading_key(task: Task, submission_id: int) -> str:
-        """Einweg-Workspace je Einreichung (student_id=Submission-Id → kollisionsfrei)."""
+        """Throwaway workspace per submission (student_id=submission ID → collision-free)."""
         return workspace_key(task.course_id, task.id, submission_id)
 
-    # Reservierter Student-Bereich für Review-Workspaces (1M + Submission-Id):
-    # kollidiert mit keinen echten User-IDs (0 = Tutor-Testlauf).
+    # Reserved student range for review workspaces (1M + submission ID):
+    # collides with no real user IDs (0 = tutor test run).
     REVIEW_KEY_OFFSET = 1_000_000
 
     @classmethod
     def review_key(cls, task: Task, submission_id: int) -> str:
-        """Review-Workspace je Einreichung: die eingereichte Lösung wird
-        hier live ausgeführt (Tutor-Review / Klausurvorbereitung).
-        Separater Key → die Live-Workspaces und die Snapshots bleiben
-        unangetastet."""
+        """Review workspace per submission: the submitted solution is
+        executed live here (tutor review / exam preparation).
+        Separate key → the live workspaces and the snapshots stay
+        untouched."""
         return workspace_key(task.course_id, task.id,
                              cls.REVIEW_KEY_OFFSET + submission_id)
 
     def review_starter_files(self, session: Session, task: Task,
                              include_hidden: bool = False) -> list[dict]:
-        """Starter-Dateien des Review-Containers: ✏️-Dateien der Aufgabe
-        (+ 👤-Dateien, nur für Tutor/Prof — private Tests lassen sich so
-        interaktiv ausführen). Der eigentliche Lösungszustand kommt
-        danach per tar-Restore des Submission-Snapshots (ensure_workspace
-        mit first_restore_tar)."""
+        """Starter files of the review container: the task's ✏️ files
+        (+ 👤 files, only for tutor/prof — private tests can thus be run
+        interactively). The actual solution state arrives
+        afterwards via tar restore of the submission snapshot (ensure_workspace
+        with first_restore_tar)."""
         files = self.starter_files(session, task)
         if include_hidden:
             seen = {f["path"] for f in files}
@@ -2092,9 +2092,9 @@ class WorkspaceService:
     @staticmethod
     def delete_review_workspace(session: Session, task: Task,
                                 submission_id: int) -> None:
-        """Review-Workspace räumen: Volume/Container auf der Engine +
-        Sleep-Backup auf dem Server (beide sind wegwerfbar — der
-        Zustand kommt aus dem Submission-Snapshot)."""
+        """Clean up the review workspace: volume/container on the engine +
+        sleep backup on the server (both are disposable — the
+        state comes from the submission snapshot)."""
         key = WorkspaceService.review_key(task, submission_id)
         delete_workspace_backup(key)
         agent = workspace_service.pick_task_agent(session, task)
@@ -2103,16 +2103,16 @@ class WorkspaceService:
         try:
             workspace_service.client_for(agent).delete_workspace(key)
         except ComputeAgentError:
-            pass  # war schon weg
+            pass  # was already gone
 
     def _private_init_artifact_entries(self, session: Session,
                                        task: Task) -> list[dict]:
-        """Private (👤) Init-Artefakte vom Agenten ({path, size, is_binary}).
+        """Private (👤) init artifacts from the agent ({path, size, is_binary}).
 
-        Kommen aus dem Init-Build (.init_hidden.sh) und liegen in der
-        privaten Agenten-Region — für Studenten nie sichtbar, bei der
-        Korrektur injiziert. Agent nicht erreichbar → [] (Grading läuft
-        ohne die Init-Artefakte weiter, wie ohne Agent überhaupt)."""
+        They come from the init build (.init_hidden.sh) and live in the
+        private agent region — never visible to students, injected
+        during grading. Agent unreachable → [] (grading continues
+        without the init artifacts, as it does without an agent at all)."""
         from services.compute_client import ComputeAgentError
         agent = self.pick_task_agent(session, task)
         if agent is None:
@@ -2126,7 +2126,7 @@ class WorkspaceService:
 
     def _private_init_artifact_bytes(self, session: Session, task: Task,
                                      path: str) -> Optional[bytes]:
-        """Inhalt eines privaten Init-Artefakts (None bei Fehler)."""
+        """Content of a private init artifact (None on error)."""
         from services.compute_client import ComputeAgentError
         agent = self.pick_task_agent(session, task)
         if agent is None:
@@ -2139,9 +2139,9 @@ class WorkspaceService:
             return None
 
     def _hidden_injection_files(self, session: Session, task: Task) -> list[dict]:
-        """Alle versteckten (👤) Dateien als Starter-Einträge (b64): DB-
-        Dateien frisch von der Disk + private Init-Artefakte von der
-        Agenten-Region (Ergebnisse von .init_hidden.sh)."""
+        """All hidden (👤) files as starter entries (b64): DB
+        files fresh from disk + private init artifacts from the
+        agent region (results of .init_hidden.sh)."""
         fm = self.folder_map(session, task)
         out: list[dict] = []
         seen: set[str] = set()
@@ -2158,7 +2158,7 @@ class WorkspaceService:
                 "content_b64": base64.b64encode(disk.read_bytes()).decode(),
             })
             seen.add(f.path)
-        # Private Init-Artefakte (.init_hidden.sh-Ergebnisse, Agenten-Region)
+        # Private init artifacts (.init_hidden.sh results, agent region)
         for e in self._private_init_artifact_entries(session, task):
             if e["path"] in seen:
                 continue
@@ -2173,17 +2173,17 @@ class WorkspaceService:
         return out
 
     def test_run_starter_files(self, session: Session, task: Task) -> list[dict]:
-        """Starter-Dateien für den Tutor-Testlauf: alle editierbaren (✏️)
-        Dateien + alle versteckten (👤) Dateien (Musterlösung, private
-        Tests) — der Lauf prüft die Musterlösung gegen beide Tests."""
+        """Starter files for the tutor test run: all editable (✏️)
+        files + all hidden (👤) files (model solution, private
+        tests) — the run checks the model solution against both tests."""
         return (self.starter_files(session, task)
                 + self._hidden_injection_files(session, task))
 
     def grading_starter_files(self, session: Session, task: Task,
                               submission) -> list[dict]:
-        """Starter-Dateien des Grading-Containers:
-        Student-Snapshot (ohne 👤-Pfade) + alle 👤-Dateien frisch von der
-        Disk + private Init-Artefakte (Agenten-Region)."""
+        """Starter files of the grading container:
+        student snapshot (without 👤 paths) + all 👤 files fresh from
+        disk + private init artifacts (agent region)."""
         fm = self.folder_map(session, task)
         file_acc = {f.path: f.access for f in self.task_files(session, task)}
 
@@ -2195,9 +2195,9 @@ class WorkspaceService:
                     self.extract_snapshot(
                         submission.workspace_snapshot, Path(tmp))
                 except (tarfile.TarError, OSError, EOFError, zlib.error):
-                    # Beschädigtes/unvollständiges tar.gz (z. B. durch
-                    # ältere, still abgeschnittene Snapshots) — statt
-                    # kryptischem zlib-Fehler klaren Fehler an die Einreichung.
+                    # Damaged/incomplete tar.gz (e.g. from
+                    # older, silently truncated snapshots) — give the submission a
+                    # clear error instead of a cryptic zlib error.
                     raise ValueError(tr(
                         "Student snapshot is corrupted or incomplete — "
                         "please submit the solution again"))
@@ -2205,11 +2205,11 @@ class WorkspaceService:
                     if not p.is_file():
                         continue
                     rel = p.relative_to(Path(tmp)).as_posix()
-                    # Aus dem Snapshot zählen nur ✏️-Dateien:
-                    # 👤-Pfade kommen frisch von der Disk (Studenten dürfen
-                    # sie nicht besitzen), 🔒-Pfade sind per ro-Bind-Mount
-                    # im Grading-Container — docker cp dorthin scheitert am
-                    # Lchown auf dem read-only Mount.
+                    # Only ✏️ files count from the snapshot:
+                    # 👤 paths come fresh from disk (students must not
+                    # own them), 🔒 paths are via ro bind mount
+                    # in the grading container — docker cp there fails on
+                    # lchown on the read-only mount.
                     if effective_file_access(rel, file_acc.get(rel), fm) != "edit":
                         continue
                     files.append({
@@ -2217,7 +2217,7 @@ class WorkspaceService:
                         "content_b64": base64.b64encode(p.read_bytes()).decode(),
                     })
                     seen.add(rel)
-        # 👤-Dateien (Disk + private Init-Artefakte)
+        # 👤 files (disk + private init artifacts)
         for e in self._hidden_injection_files(session, task):
             if e["path"] in seen:
                 continue
@@ -2227,10 +2227,10 @@ class WorkspaceService:
 
     @staticmethod
     def _strip_notebook_outputs(text: str) -> str:
-        """Jupyter-Notebook (v4): outputs + execution_count der Code-Cells
-        entfernen, damit gespeicherte Run-Outputs (z. B. base64-Matplotlib-
-        Bilder) den LLM-Grading-Kontext nicht sprengen.
-        Ungueltiges JSON: unveraendert zurueckgeben."""
+        """Jupyter notebook (v4): remove outputs + execution_count of the code cells
+        so that stored run outputs (e.g. base64 matplotlib
+        images) do not blow up the LLM grading context.
+        Invalid JSON: return unchanged."""
         try:
             nb = json.loads(text)
         except ValueError:
@@ -2246,8 +2246,8 @@ class WorkspaceService:
     @staticmethod
     def _collect_texts(root: Path, max_file: int = MAX_LLM_FILE_CHARS,
                        max_total: int = MAX_LLM_TOTAL_CHARS) -> dict[str, str]:
-        """Textdateien aus dem übergebenen Verzeichnis für den LLM-Prompt
-        sammeln (Binarys/Übergroßes wird übersprungen)."""
+        """Collect text files from the given directory for the LLM prompt
+        (binaries/oversized files are skipped)."""
         out: dict[str, str] = {}
         total = 0
         if not root.is_dir():
@@ -2263,7 +2263,7 @@ class WorkspaceService:
             except OSError:
                 continue
             if b"\x00" in data[:1024]:
-                continue  # Binary — nicht in den LLM
+                continue  # binary — not sent to the LLM
             text = data.decode(errors="replace")
             if p.suffix == ".ipynb":
                 text = WorkspaceService._strip_notebook_outputs(text)
@@ -2277,34 +2277,34 @@ class WorkspaceService:
                           agent: Optional[dict],
                           folder_map: dict[str, str],
                           file_access: dict[str, str]) -> tuple[str, bool]:
-        """LLM-Hinweis-Kontext: aktueller Student-Code (Workspace-Aufgabe).
+        """LLM hint context: the student's current code (workspace task).
 
-        NUR studentensichtbare Dateien (effektiv ✏️ edit + 🔒 readonly) —
-        👤 hidden kommt NIEMALS rein (Musterlösung/Privat-Tests dürften
-        sonst über den Hinweis an den Student durchleaken). Gleiche
-        Kontext-Regeln wie das Grading: Binary-Skip, Notebook-Output-
-        Strip, Truncation (MAX_LLM_FILE_CHARS / MAX_LLM_TOTAL_CHARS).
+        ONLY student-visible files (effectively ✏️ edit + 🔒 readonly) —
+        👤 hidden NEVER gets in (model solution/private tests could
+        otherwise leak to the student via the hint). Same
+        context rules as grading: binary skip, notebook output
+        strip, truncation (MAX_LLM_FILE_CHARS / MAX_LLM_TOTAL_CHARS).
 
-        Liefert ``(dateien, lesbar)``:
-        - ``lesbar=True``  → der aktuelle Stand wurde gelesen (``dateien``
-          kann leer sein: Workspace läuft und ist wirklich leer).
-        - ``lesbar=False`` → nichts lesbar (gestoppt ohne Backup, Agent
-          down) — der Aufrufer informiert das LLM dann explizit
-          statt zu schweigen.
+        Returns ``(files, readable)``:
+        - ``readable=True``  → the current state was read (``files``
+          can be empty: the workspace is running and really empty).
+        - ``readable=False`` → nothing readable (stopped without backup, agent
+          down) — the caller then informs the LLM explicitly
+          instead of staying silent.
 
-        Quellen-Logik (Status vom Agenten, nicht geraten):
-        - Container **läuft** → live lesen (inkl. 🔒).
-        - Container **gestoppt** (manuell/quota/nach Idle-Sleep) oder
-          dem Agenten unbekannt (Agent down) → Backup-Tar, wenn es auf
-          dem Server liegt. Seit dem manuellen Stopp entsteht das
-          Backup SOFORT beim Stopp (wie der Idle-Sweep); gestoppt ist
-          das Volume gefroren → vorhandenes Backup = aktueller Stand.
-          Ohne Backup (z. B. Cap überschritten) → ``lesbar=False``.
-          Das Backup enthält kein 🔒 — ro-Mounts liegen physikalisch
-          außerhalb des Volumes.
+        Source logic (status from the agent, not guessed):
+        - Container **running** → read live (incl. 🔒).
+        - Container **stopped** (manual/quota/after idle sleep) or
+          unknown to the agent (agent down) → backup tar, if it is on
+          the server. Since the manual stop the backup is created
+          IMMEDIATELY on stop (like the idle sweep); when stopped
+          the volume is frozen → existing backup = current state.
+          Without a backup (e.g. cap exceeded) → ``readable=False``.
+          The backup contains no 🔒 — ro mounts physically live
+          outside the volume.
 
-        DB-freie Methode: ``agent``, ``folder_map`` und ``file_access``
-        sammelt der Aufrufer VOR dem Session-Rollback."""
+        DB-free method: ``agent``, ``folder_map`` and ``file_access``
+        are collected by the caller BEFORE the session rollback."""
         def visible(rel: str) -> bool:
             return effective_file_access(
                 rel, file_access.get(rel), folder_map) in ("edit", "readonly")
@@ -2317,8 +2317,8 @@ class WorkspaceService:
         key = workspace_key(task.course_id, task.id, student_id)
         client = self.client_for(agent) if agent is not None else None
 
-        # Workspace-Status vom Agenten (1 LIST-Call): `state` sagt, ob
-        # der Container läuft (→ live) oder nicht (→ Backup, s. unten).
+        # Workspace status from the agent (1 LIST call): `state` says whether
+        # the container is running (→ live) or not (→ backup, see below).
         entry = None
         if client is not None:
             try:
@@ -2331,7 +2331,7 @@ class WorkspaceService:
         state = str(entry.get("state") or "").lower() if entry else ""
 
         if entry is not None and state == "running":
-            # 1) live vom Agenten (Container-Sicht: inkl. 🔒-ro-Mounts)
+            # 1) live from the agent (container view: incl. 🔒 ro mounts)
             files: dict[str, str] = {}
             total = 0
             try:
@@ -2348,9 +2348,9 @@ class WorkspaceService:
                     try:
                         data = client.read_file(key, rel)
                     except ComputeAgentError:
-                        continue  # zu groß / gerade weg — überspringen
+                        continue  # too large / just gone — skip
                     if b"\x00" in data[:1024]:
-                        continue  # Binary — nicht in den LLM
+                        continue  # binary — not sent to the LLM
                     text = data.decode(errors="replace")
                     if rel.endswith(".ipynb"):
                         text = self._strip_notebook_outputs(text)
@@ -2359,12 +2359,12 @@ class WorkspaceService:
                     files[rel] = text
                     total += len(text)
                 return format_visible(files), True
-            # lief, aber Dateilistung fehlgeschlagen (z. B. PIDs-Limit):
-            # das Volume ist der aktuelle Stand → kein Backup
+            # ran, but file listing failed (e.g. PIDs limit):
+            # the volume is the current state → no backup
             return "", False
 
-        # 2) gestoppt (manuell/quota/Idle-Sleep) oder dem Agenten
-        #    unbekannt (Agent down) → Backup-Tar, wenn vorhanden
+        # 2) stopped (manual/quota/idle sleep) or unknown
+        #    to the agent (agent down) → backup tar, if present
         backup_rel = f"workspace_backups/{key}.tar.gz"
         if snapshot_abs_path(backup_rel).is_file():
             with tempfile.TemporaryDirectory(prefix="aicampus-hint-") as tmp:
@@ -2379,10 +2379,10 @@ class WorkspaceService:
         return "", False
 
     def grade_context(self, session: Session, task: Task, submission) -> dict:
-        """Material für den LLM-Grading-Prompt (nur relevante Teile!):
-        student_files (aus Snapshot, ohne 👤-Pfade) + private_files
-        (alle 👤-Dateien von der Disk + private Init-Artefakte vom Agenten).
-        Kommt NIE zum LLM: alles Übrige (Mounts, Volume-Verwaltung …)."""
+        """Material for the LLM grading prompt (only relevant parts!):
+        student_files (from snapshot, without 👤 paths) + private_files
+        (all 👤 files from disk + private init artifacts from the agent).
+        NEVER goes to the LLM: everything else (mounts, volume management …)."""
         fm = self.folder_map(session, task)
         file_acc = {f.path: f.access for f in self.task_files(session, task)}
         ctx: dict = {"student_files": {}, "private_files": {}}
@@ -2394,9 +2394,9 @@ class WorkspaceService:
                         EOFError, zlib.error):
                     return ctx
                 texts = self._collect_texts(Path(tmp))
-                # NUR ✏️-Dateien des Students ans LLM — 🔒 (Task-Vorlage,
-                # z. B. ro-Mount-Inhalte in älteren Snapshots) und 👤
-                # (privat, kommt ohnehin nie ins Volume) bleiben draußen.
+                # ONLY the student's ✏️ files to the LLM — 🔒 (task template,
+                # e.g. ro mount contents in older snapshots) and 👤
+                # (private, never enters the volume anyway) stay out.
                 for rel in [r for r in texts
                             if effective_file_access(
                                 r, file_acc.get(r), fm) != "edit"]:
@@ -2416,13 +2416,13 @@ class WorkspaceService:
             except OSError:
                 continue
             if b"\x00" in data[:1024]:
-                continue  # Binary — nicht in den LLM
+                continue  # binary — not sent to the LLM
             text = data.decode(errors="replace")
             if len(text) > MAX_LLM_FILE_CHARS:
                 text = text[:MAX_LLM_FILE_CHARS] + "\n… (gekürzt)"
             ctx["private_files"][f.path] = text
             total += len(text)
-        # Private Init-Artefakte (Textdateien) ergänzen
+        # Add private init artifacts (text files)
         for e in self._private_init_artifact_entries(session, task):
             if total >= MAX_LLM_TOTAL_CHARS or e["path"] in ctx["private_files"]:
                 break
@@ -2439,5 +2439,5 @@ class WorkspaceService:
         return ctx
 
 
-# Singleton (stateless — Session kommt immer mit)
+# Singleton (stateless — the session always comes along)
 workspace_service = WorkspaceService()

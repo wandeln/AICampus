@@ -1,12 +1,12 @@
 """
-Kurs-Lebenszyklus: Freigabe/Selbst-Beitritt, Austritt, Archivierung.
+Course lifecycle: enrollment opening/self-enrollment, leaving, archiving.
 
-- Freigabe: `Course.enroll_open` (+ optional `enroll_until`, `max_participants`).
-- Austritt: löscht nur die `UserCourse`-Zeile und merkt sich den Austritt in
-  `CourseDeparture`. Lern-/Übungsdaten (Abgaben, Feedback, Drafts, …) hängen an
-  user_id und bleiben unangetastet → Wiederbeitritt stellt alles wieder her.
-  Ehemalige dürfen jederzeit wieder beitreten (auch ohne Freigabe / wenn voll).
-- Archivierung: `Course.archived_at <= jetzt` → keine Beitritte, keine Abgaben.
+- Opening: `Course.enroll_open` (+ optional `enroll_until`, `max_participants`).
+- Leaving: only deletes the `UserCourse` row and records the departure in
+  `CourseDeparture`. Learning/exercise data (submissions, feedback, drafts, …) hang on
+  user_id and stay untouched → rejoining restores everything.
+  Former members may rejoin at any time (even without opening / when full).
+- Archiving: `Course.archived_at <= now` → no enrollments, no submissions.
 
 Plan: docs/LLM-plans/course-lifecycle.md
 """
@@ -30,7 +30,7 @@ def enroll_deadline_passed(course: Course) -> bool:
 
 
 def can_enroll(course: Course) -> bool:
-    """Kurs ist für den Selbst-Beitritt freigegeben (Kapazität separat prüfen)."""
+    """Course is open for self-enrollment (capacity checked separately)."""
     return bool(course.enroll_open) and not is_archived(course) and not enroll_deadline_passed(course)
 
 
@@ -61,25 +61,25 @@ def departure(session: Session, user_id: int, course_id: int) -> CourseDeparture
 
 
 def clear_departure(session: Session, user_id: int, course_id: int) -> None:
-    """Austritts-Eintrag entfernen (bei Wiederbeitritt / Hinzufügen durch Prof). Ohne Commit."""
+    """Remove departure entry (on rejoin / being added by prof). No commit."""
     dep = departure(session, user_id, course_id)
     if dep:
         session.delete(dep)
 
 
 def can_preview(session: Session, user: User, course: Course) -> bool:
-    """Nicht-Mitglied darf die Kurs-Vorschau (Info-Tab) sehen."""
+    """Non-member may see the course preview (info tab)."""
     if course.deleted_at is not None or is_archived(course):
         return False
     return can_enroll(course) or departure(session, user.id, course.id) is not None
 
 
 def read_access(session: Session, user: User | None, course_id: int) -> bool:
-    """Lesezugriff auf freigegebene Inhalte (Info/Skript/Folien).
+    """Read access to released content (info/script/slides).
 
-    False = Mitglied/Admin (normaler Zugriff), True = Vorschau (Nicht-Mitglied,
-    darf den Kurs entdecken: wie Studi, aber ohne Aufgaben/Schreibrechte).
-    Sonst 401/403."""
+    False = member/admin (normal access), True = preview (non-member,
+    may discover the course: like a student, but without tasks/write permissions).
+    Otherwise 401/403."""
     if user is None:
         raise HTTPException(401, tr("Not authenticated. Please log in."))
     if user.role == GlobalUserRole.ADMIN or membership(session, user.id, course_id):
@@ -91,7 +91,7 @@ def read_access(session: Session, user: User | None, course_id: int) -> bool:
 
 
 def is_preview(session: Session, user: User | None, course_id: int) -> bool:
-    """Wie read_access, aber ohne Exception (False = Mitglied ODER kein Zugriff)."""
+    """Like read_access, but without exception (False = member OR no access)."""
     try:
         return read_access(session, user, course_id)
     except HTTPException:
@@ -100,9 +100,9 @@ def is_preview(session: Session, user: User | None, course_id: int) -> bool:
 
 def enroll(session: Session, user: User, course: Course, *, via_invite: bool = False,
            role: CourseRole = CourseRole.STUDENT) -> UserCourse:
-    """Beitreten (default STUDENT; andere Rollen nur per Einladungslink).
-    Einladungslinks umgehen Freigabe + Kapazität, Ehemalige (Austritts-Eintrag)
-    ebenfalls. Archivierte Kurse: nie."""
+    """Join (default STUDENT; other roles only via invite link).
+    Invite links bypass opening + capacity, as do former members
+    (departure entry). Archived courses: never."""
     existing = membership(session, user.id, course.id)
     if existing:
         return existing
@@ -124,8 +124,8 @@ def enroll(session: Session, user: User, course: Course, *, via_invite: bool = F
     if dep:
         session.delete(dep)
     session.flush()
-    # Kapazität NACH dem Insert prüfen: SQLite serialisiert Schreiber, ein
-    # gleichzeitiger Beitritt ist hier also schon sichtbar → kein Überbuchen.
+    # Check capacity AFTER the insert: SQLite serializes writers, so a
+    # concurrent join is already visible here → no overbooking.
     if not privileged and course.max_participants is not None \
             and student_count(session, course.id) > course.max_participants:
         session.rollback()
@@ -137,7 +137,7 @@ def enroll(session: Session, user: User, course: Course, *, via_invite: bool = F
 
 
 def leave(session: Session, user: User, course: Course) -> None:
-    """Eigener Austritt (nur STUDENT). Löscht ausschließlich die Mitgliedschaft."""
+    """Own departure (STUDENT only). Deletes only the membership."""
     m = membership(session, user.id, course.id)
     if not m:
         raise HTTPException(404, tr("You are not a member of this course."))
@@ -153,7 +153,7 @@ def leave(session: Session, user: User, course: Course) -> None:
 
 
 def assert_not_archived(course: Course | None) -> None:
-    """Guard für Abgabe-/Workspace-Endpunkte."""
+    """Guard for submission/workspace endpoints."""
     if course is not None and is_archived(course):
         raise HTTPException(403, tr("This course is archived – submissions are no longer possible."))
 

@@ -7,7 +7,7 @@
 
 {% block type_section %}
 
-  <!-- ─── [2] Arbeitsumgebung: Image/Engine + Simple-Fields + Status ─── -->
+  <!-- ─── [2] Working environment: image/engine + simple fields + status ─── -->
   <div id="workspace-section" data-workspace-section class="card">
     <h2 class="font-semibold text-gray-800 mb-1">{{ _("Work environment") }} <span class="text-xs text-gray-400">({{ _("Docker workspace per student") }})</span></h2>
     {% if task and task.task_type != 'workspace' %}
@@ -17,7 +17,7 @@
     {% endif %}
 
 
-    <!-- Image-Spec & Compute-Engine -->
+    <!-- Image spec & compute engine -->
     <div class="border border-gray-200 rounded-lg p-3 mb-3 mt-3">
         <p class="text-[11px] text-gray-400 mb-2">
             🗂️ {{ _("Manage image specs & engines:") }}
@@ -53,7 +53,7 @@
         </div>
       </div>
 
-      <!-- Umgebung-Status je Engine + Sync/Init-Buttons -->
+      <!-- Environment status per engine + sync/init buttons -->
       <div class="mt-4 pt-3 border-t border-gray-200">
         <div class="flex items-center justify-between flex-wrap gap-2">
           <span class="text-xs font-semibold text-gray-600">
@@ -79,7 +79,7 @@
       </div>
 
 
-      <!-- Simple-Fields: Umgebung -->
+      <!-- Simple fields: environment -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-3 border-t border-gray-200">
         <div>
           <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-env-timeout">Timeout (s) <span class="text-gray-400">(1–7200)</span></label>
@@ -108,7 +108,7 @@
     </div>
   </div>
 
-  <!-- ─── [3] Dateien & Workspace (Baum + Editor) ───────────────── -->
+  <!-- ─── [3] Files & workspace (tree + editor) ───────────────── -->
   <div id="workspace-files-section" data-workspace-section class="card">
     <div class="flex items-center justify-between gap-2 mb-1">
       <h2 class="font-semibold text-gray-800">{{ _("Files & workspace") }}</h2>
@@ -130,10 +130,10 @@
       <span title="{{ _('Results of .init.sh in the task image — read-only') }}">📦</span> {{ _(".init.sh result (read-only, changeable only via a new init build).") }}
     </p>
 
-    <!-- Gemeinsamer Container: Datei-Baum (Zugriffsklassen markiert) + Editor,
-         nahtlos aneinandergesetzt (Mobile: Baum oben, Editor unten).
-         Die Toolbar ist Geschwister des Tree-Elements — workspace.js
-         räumt treeEl.innerHTML bei jedem Render auf. -->
+    <!-- Shared container: file tree (access classes marked) + editor,
+         seamlessly joined (mobile: tree on top, editor below).
+         The toolbar is a sibling of the tree element — workspace.js
+         clears treeEl.innerHTML on every render. -->
     <div class="ws-tree-editor-wrap flex flex-col sm:flex-row h-[540px] sm:h-[480px] border border-gray-200 rounded-lg overflow-hidden bg-white">
       <div class="flex flex-col h-[220px] sm:h-auto sm:w-64 shrink-0 border-b sm:border-b-0 sm:border-r border-gray-200 bg-gray-50">
         <div class="flex items-center gap-1 p-1.5 border-b border-gray-200">
@@ -149,18 +149,18 @@
         </div>
       </div>
 
-      <!-- Ziehbarer Trenner (Tree ↔ Editor; Doppelklick = Standardgröße) -->
+      <!-- Draggable divider (tree ↔ editor; double-click = default size) -->
       <div id="ws-split-handle" class="ws-split-handle"
            role="separator"
            title="{{ _('Drag: resize tree/editor · double-click: default size') }}"></div>
 
-      <!-- Editor (CodeMirror, nahtlos — Name/Zugriffs-Klasse stehen im Dateibaum,
-           Speichern läuft automatisch, Löschen über Kontextmenü) -->
+      <!-- Editor (CodeMirror, seamless — name/access class are in the file tree,
+           saving is automatic, deletion via context menu) -->
       <div class="flex-1 min-h-0">
         <div class="ws-editor w-full h-full min-h-0">
           <textarea id="ws-file-editor" class="w-full h-full font-mono text-sm" spellcheck="false"
                     placeholder="{{ _('Select a file on the left to edit it …') }}"></textarea>
-          <!-- Medien-Vorschau (Bilder/PDF/…) belegt denselben Bereich wie der Editor -->
+          <!-- Media preview (images/PDF/…) occupies the same area as the editor -->
           <div id="ws-file-media-view" class="hidden h-full"></div>
         </div>
       </div>
@@ -169,7 +169,7 @@
 
     {% if task and task.id and task.task_type == 'workspace' %}
     <div class="flex items-center gap-3 mt-4 flex-wrap">
-        <!-- Musterlösung-Testlauf: Button direkt über der Konsolen-Ausgabe -->
+        <!-- Model solution test run: button directly above the console output -->
         <button type="button" id="ws-test-solution-btn"
                 class="text-xs px-3 py-2 rounded-lg border border-violet-300 text-violet-700 hover:bg-violet-50 transition"
                 title="{{ _('Ephemeral environment: overlays the sample solution from .solution/ onto the editable files and runs .test_solution.sh (public + private tests)') }}">
@@ -189,7 +189,7 @@
     </div>
     {% endif %}
 
-    <!-- ─── Musterlösung-Testlauf (Live-Log, ephemer) ─────────── -->
+    <!-- ─── Model solution test run (live log, ephemeral) ─────────── -->
     <div id="ws-test-run-terminal" class="hidden mt-3">
       <div class="bg-gray-900 rounded-lg p-3 font-mono">
         <div class="flex items-center justify-between mb-2">
@@ -209,11 +209,11 @@
 
 {% block type_scripts %}
   // ══════════════════════════════════════════════════════════════
-  // Workspace-Typ: Umgebungsfelder, Engine/Image-Dropdowns,
-  // Status je Engine, Datei-Baum + Editor
+  // Workspace type: environment fields, engine/image dropdowns,
+  // status per engine, file tree + editor
   // ══════════════════════════════════════════════════════════════
-  // let: Auf der „Neue Aufgabe"-Seite null, nach der Direktanlage (erster
-  // Auto-Save) per _wsActivate (unten) ohne Reload gesetzt.
+  // let: null on the "New task" page, set without reload after direct creation
+  // (first auto-save) via _wsActivate (below).
   let WS_TASK_ID = {{ task.id if task else "null" }};
   const WS_ASSETS_INIT = {{ (task.workspace_assets_status or "") | tojson }};
   const WS_ENGINES_INIT = {{ (task.workspace_engines if task else []) | tojson }};
@@ -226,15 +226,15 @@
   const WS_MAIN_FILE_INIT = {{ ((task.workspace_main_file if task else None) or "") | tojson }};
   let WS_TUTOR_FILES_API = WS_TASK_ID ? "/api/tasks/" + WS_TASK_ID + "/workspace" : null;
 
-  // ─── Umgebung (Simple-Fields) ─────────────────────────────────
-  // (Main-Datei: nur noch per ⭐ im Datei-Baum — State lebt in wsUI)
+  // ─── Environment (simple fields) ─────────────────────────────────
+  // (main file: now only via ⭐ in the file tree — state lives in wsUI)
   const wsTimeoutInput = document.getElementById("ws-env-timeout");
   const wsCpuInput = document.getElementById("ws-env-cpu");
   const wsMemoryInput = document.getElementById("ws-env-memory");
   const wsDiskInput = document.getElementById("ws-env-disk");
   const wsInternetChk = document.getElementById("ws-env-internet");
 
-  // Speicher: DB/LLM liefern „4g“-Strings → UI zeigt eine GB-Zahl
+  // Memory: DB/LLM deliver "4g" strings → UI shows a GB number
   function wsMemToGb(v) {
     const s = String(v == null ? "" : v).trim().toLowerCase();
     const n = parseFloat(s);
@@ -254,8 +254,8 @@
     wsInternetChk.checked = !!WS_INTERNET_INIT;
   })();
 
-  // Save-Hook: task_detail_base.html nimmt diese Felder in den Save-Body auf.
-  // Leere Werte werden übersprungen (bleibt beim gespeicherten Wert).
+  // Save hook: task_detail_base.html includes these fields in the save body.
+  // Empty values are skipped (keeps the saved value).
   window._workspaceEnvFields = function () {
     const out = {};
     const t = parseInt(wsTimeoutInput.value, 10);
@@ -271,7 +271,7 @@
     return out;
   };
 
-  // ─── Image-Spec & Compute-Engine (Dropdowns) ────────────────
+  // ─── Image spec & compute engine (dropdowns) ────────────────
   const wsEngineSel = document.getElementById("ws-engine-select");
   const wsSpecSel = document.getElementById("ws-spec-select");
   const wsSpecInfoEl = document.getElementById("ws-spec-info");
@@ -279,11 +279,11 @@
   const wsEngineHintEl = document.getElementById("ws-engine-hint");
   let WS_SPECS = [];    // [{id, scope, name, base, dockerfile}]
   let WS_ENGINES = [];  // [{name, healthy, gpu, gpu_info, scope, …}]
-  let WS_INSTALLED = null; // Set(Engine-Namen) mit gewählter Spec installiert; null = kein Filter
+  let WS_INSTALLED = null; // Set(engine names) with the chosen spec installed; null = no filter
   let wsEngineRefreshP = Promise.resolve();
-  // Versions-Restore: aus dem Snapshot gesetzte Image-/Engine-Auswahl.
-  // Die Selects füllen sich asynchron → Wert puffern und beim Rendern der
-  // Optionslisten anwenden (null = kein Restore-Auftrag).
+  // Version restore: image/engine selection set from the snapshot.
+  // The selects fill asynchronously → buffer the value and apply it when rendering
+  // the option lists (null = no restore pending).
   let wsPendingImage = null;
   let wsPendingEngine = null;
 
@@ -295,7 +295,7 @@
         : " (offline)");
   }
 
-  // Engine-Optionen rendern (gefiltert auf Engines mit installiertem Image)
+  // Render engine options (filtered to engines with the image installed)
   function wsRenderEngineOptions() {
     const current = wsEngineSel.value;
     wsEngineSel.innerHTML = '<option value="">— ' + _('Select engine (required)') + ' —</option>';
@@ -303,7 +303,7 @@
     if (WS_INSTALLED) {
       candidates = WS_ENGINES.filter(a => WS_INSTALLED.has(a.name));
       if (!candidates.length) {
-        // Nur die 📭-Option anzeigen (disabled → value bleibt "" → Save-Hook liefert [])
+        // Show only the 📭 option (disabled → value stays "" → save hook returns [])
         wsEngineSel.innerHTML = "";
         const opt = document.createElement("option");
         opt.value = "";
@@ -323,7 +323,7 @@
       wsEngineSel.appendChild(opt);
     });
     if (wsPendingEngine != null) {
-      // Versions-Restore: exakte Snapshot-Auswahl setzen (auch "")
+      // Version restore: set exact snapshot selection (also "")
       if (wsPendingEngine && candidates.some(a => a.name === wsPendingEngine)) {
         wsEngineSel.value = wsPendingEngine;
       } else if (!wsPendingEngine) {
@@ -331,7 +331,7 @@
       }
       wsPendingEngine = null;
     } else {
-      // Gespeicherte Auswahl beibehalten, falls noch verfügbar
+      // Keep saved selection if still available
       const initEng = (WS_ENGINES_INIT && WS_ENGINES_INIT.length) ? String(WS_ENGINES_INIT[0]) : "";
       const wanted = candidates.some(a => a.name === current) ? current
                    : (candidates.some(a => a.name === initEng) ? initEng : "");
@@ -350,12 +350,12 @@
       const data = await res.json();
       WS_ENGINES = data.agents || [];
       wsRenderEngineOptions();
-    } catch (e) { /* Engine-Liste bleibt leer (degradiert) */ }
+    } catch (e) { /* Engine list stays empty (degraded) */ }
   }
 
-  // Prüft, auf welchen Engines die gewählte Spec installiert ist
-  // (spec_status; Fallback: images[].spec_name).
-  // Offline Engines können nicht verifiziert werden → fallen im Filter-Fall weg.
+  // Checks on which engines the chosen spec is installed
+  // (spec_status; fallback: images[].spec_name).
+  // Offline engines cannot be verified → drop out when filtering.
   function wsRefreshInstalled() {
     wsEngineRefreshP = (async () => {
       const spec = WS_SPECS.find(x => x.name === wsSpecSel.value);
@@ -369,10 +369,10 @@
           const data = await res.json();
           const st = (data.spec_status || {})[String(spec.id)];
           if (st) return { name: a.name, installed: !!st.installed, ok: true };
-          // Fallback: spec_status leer (z. B. Agent ohne Support) → Image-Liste vergleichen
+          // Fallback: spec_status empty (e.g. agent without support) → compare image list
           return { name: a.name, installed: (data.images || []).some(i => i.spec_name === spec.name), ok: true };
         } catch (e) {
-          return { name: a.name, installed: false, ok: false }; // offline/unverfügbar
+          return { name: a.name, installed: false, ok: false }; // offline/unavailable
         }
       }));
       WS_INSTALLED = new Set(results.filter(r => r.ok && r.installed).map(r => r.name));
@@ -389,7 +389,7 @@
       WS_SPECS = data.specs || [];
       let current = selectName != null ? selectName : wsSpecSel.value;
       if (wsPendingImage != null) {
-        current = wsPendingImage;  // "" = bewusst kein Image (Restore)
+        current = wsPendingImage;  // "" = deliberately no image (restore)
         wsPendingImage = null;
       }
       wsSpecSel.innerHTML = '<option value="">— ' + _('not set yet') + ' —</option>';
@@ -406,7 +406,7 @@
       wsUpdateSpecInfo();
       wsRefreshInstalled();
       wsUpdateMissingHints();
-    } catch (e) { /* Spec-Liste bleibt leer (degradiert) */ }
+    } catch (e) { /* Spec list stays empty (degraded) */ }
   }
 
   function wsUpdateSpecInfo() {
@@ -425,7 +425,7 @@
   });
   wsEngineSel.addEventListener("change", wsUpdateMissingHints);
 
-  // Save-Hooks (task_detail_base.html liest diese bei task_type=workspace)
+  // Save hooks (task_detail_base.html reads these for task_type=workspace)
   window._workspaceEngineNames = function () {
     return wsEngineSel.value ? [wsEngineSel.value] : [];
   };
@@ -433,8 +433,8 @@
     return wsSpecSel.value || null;
   };
 
-  // Versions-Restore: Umgebungsfelder aus einem Snapshot in die UI laden
-  // (task_detail_base.html ruft das in applyPayload für workspace-Aufgaben auf).
+  // Version restore: load environment fields from a snapshot into the UI
+  // (task_detail_base.html calls this in applyPayload for workspace tasks).
   window._workspaceApplyEnv = function (p) {
     wsTimeoutInput.value = p.workspace_timeout != null ? p.workspace_timeout : "";
     wsCpuInput.value = p.workspace_cpu != null ? p.workspace_cpu : "";
@@ -445,13 +445,13 @@
     wsPendingImage = p.workspace_image || "";
     wsPendingEngine = (p.workspace_engines && p.workspace_engines.length)
       ? String(p.workspace_engines[0]) : "";
-    // Main-Datei aus dem Snapshot (nur wenn der Key existiert — ältere
-    // Versionen haben ihn noch nicht). "" = bewusst keine Main-Datei.
+    // Main file from the snapshot (only if the key exists — older
+    // versions do not have it yet). "" = deliberately no main file.
     if ("workspace_main_file" in p) {
       wsUI.setMainFile(p.workspace_main_file || "");
     }
-    // Sofort anwenden, wenn die Optionslisten schon geladen sind (sonst
-    // greifen wsLoadSpecs/wsRenderEngineOptions beim asynchronen Laden).
+    // Apply immediately if the option lists are already loaded (otherwise
+    // wsLoadSpecs/wsRenderEngineOptions take effect on async load).
     const specLoaded = wsSpecSel.options.length > 1;
     if (specLoaded) {
       wsSpecSel.value = wsPendingImage
@@ -471,7 +471,7 @@
     wsUpdateMissingHints();
   };
 
-  // „Noch nicht startbar“-Hinweise ausblenden, sobald Image/Engine gewählt
+  // Hide "not yet startable" hints as soon as image/engine is chosen
   function wsUpdateMissingHints() {
     const imgWarn = document.getElementById("ws-image-missing");
     if (imgWarn) imgWarn.classList.toggle("hidden", !!wsSpecSel.value);
@@ -479,10 +479,10 @@
     if (engWarn) engWarn.classList.toggle("hidden", !!wsEngineSel.value);
   }
 
-  // Init: zuerst Engines, dann Specs (der Engine-Filter hängt an beidem)
+  // Init: first engines, then specs (the engine filter depends on both)
   wsLoadEngines().then(() => wsLoadSpecs(WS_IMAGE_INIT || null));
 
-  // ─── Umgebung-Status je Engine (Assets/Task-Image/IMAGE) ──────
+  // ─── Environment status per engine (assets/task image/IMAGE) ──────
   // Format: {agent_url: {assets, task_image, image, error?}}
   function wsChip(label, val) {
     let icon = "❓", cls = "bg-gray-50 border-gray-200 text-gray-500";
@@ -494,7 +494,7 @@
     return '<span class="text-[11px] px-1.5 py-0.5 rounded border ' + cls + '">' + icon + " " + label + "</span>";
   }
 
-  // Rendert die Status-Chips; liefert true, solange noch „pending" ist.
+  // Renders the status chips; returns true while still "pending".
   function wsRenderAssetStatus(jsonStr) {
     const list = document.getElementById("ws-asset-status-list");
     let status = null;
@@ -524,15 +524,15 @@
     return pending;
   }
 
-  // Init-Log bleibt nach dem Build sichtbar (fertig = grau) und wird erst
-  // bei einem neuen Build zurückgesetzt — sonst "verschwindet" es sofort.
+  // Init log stays visible after the build (finished = grey) and is only
+  // reset on a new build — otherwise it would "vanish" immediately.
   const wsInitLog = { text: "", building: false };
 
   function wsRenderInitLog(state, log) {
     const wrap = document.getElementById("ws-init-log-wrap");
     const pre = document.getElementById("ws-init-log");
     if (state === "building") {
-      if (!wsInitLog.building) wsInitLog.text = "";  // neuer Build → Log klar
+      if (!wsInitLog.building) wsInitLog.text = "";  // new build → clear log
       wsInitLog.building = true;
       if (log) wsInitLog.text = log;
       pre.style.color = "#fcd34d";
@@ -546,7 +546,7 @@
         wsInitLog.text = log;
         pre.style.color = "#86efac";
       } else if (wsInitLog.text) {
-        pre.style.color = "#9ca3af";  // fertig ohne Tail: letzten Text behalten
+        pre.style.color = "#9ca3af";  // finished without tail: keep last text
       }
     }
     if (wsInitLog.text) {
@@ -562,7 +562,7 @@
 
   let wsPollTimer = null;
   let wsPollTries = 0;
-  let wsPrevInit = null;  // letzter Init-Status (für den Baum-Refresh)
+  let wsPrevInit = null;  // last init status (for the tree refresh)
   async function wsPollTick() {
     if (!WS_TASK_ID) { wsStopPolling(); return; }
     wsPollTries++;
@@ -572,7 +572,7 @@
       const r = await fetch("/api/tasks/" + WS_TASK_ID, { credentials: "same-origin" });
       const task = await r.json();
       assetsPending = wsRenderAssetStatus(task.workspace_assets_status || "");
-    } catch (e) { /* weiter pollen */ }
+    } catch (e) { /* keep polling */ }
     let log = "";
     let initState = "none";
     try {
@@ -586,10 +586,10 @@
       else if (rdy) { initState = "ready"; log = rdy.log_tail || ""; }
       building = (initState === "building");
       wsRenderInitLog(initState, log);
-      // Init-Build gerade beendet (building → ready/failed/none) ODER der
-      // erste Check zeigt schon „ready" (schneller Build) → [init]-Einträge
-      // können neu/geändert sein → Datei-Baum aktualisieren (sonst erst
-      // nach einem Seite-Reload).
+      // Init build just finished (building → ready/failed/none) OR the
+      // first check already shows "ready" (fast build) → [init] entries
+      // may be new/changed → refresh file tree (otherwise only
+      // after a page reload).
       if ((wsPrevInit === "building" &&
            (initState === "ready" || initState === "failed" ||
             initState === "none")) ||
@@ -597,7 +597,7 @@
         wsUI.refresh();
       }
       wsPrevInit = initState;
-    } catch (e) { /* Agent kurz down — weiter pollen */ }
+    } catch (e) { /* Agent briefly down — keep polling */ }
     if ((!assetsPending && !building) || wsPollTries >= 120) {
       wsStopPolling();
       const syncBtn = document.getElementById("ws-sync-btn");
@@ -615,7 +615,7 @@
     wsPollTick();
   }
 
-  // Init-Status am Seitenanfang: Status-Chips rendern; bei pending/building pollen.
+  // Init status at page start: render status chips; poll on pending/building.
   wsRenderAssetStatus(WS_ASSETS_INIT);
   if (WS_ASSETS_INIT && /"pending"|"building"/.test(WS_ASSETS_INIT)) {
     wsStartPolling();
@@ -654,7 +654,7 @@
     }
   });
 
-  // ─── Musterlösung-Testlauf (ephemer, Live-Log) ────────────────
+  // ─── Model solution test run (ephemeral, live log) ────────────────
   const wsTestRun = { active: null };
 
   function wsTestRunSetEnabled(enabled) {
@@ -726,7 +726,7 @@
           });
         }
       } catch (err) {
-        // Agent kurz down? Weiter pollen (Backend fällt auf DB zurück).
+        // Agent briefly down? Keep polling (backend falls back to the DB).
         wsTestRun.active.timer = setTimeout(wsTestRunPoll, 5000);
       }
     })();
@@ -774,12 +774,12 @@
     }
   }
 
-  // Button existiert nur bei gespeicherter Aufgabe (sonst kein Testlauf)
+  // Button only exists for a saved task (otherwise no test run)
   const wsTestSolutionBtn = document.getElementById("ws-test-solution-btn");
   if (wsTestSolutionBtn) wsTestSolutionBtn.addEventListener("click", wsTestRunStart);
   document.getElementById("ws-test-run-stop-btn").addEventListener("click", wsTestRunStop);
 
-  // ─── Datei-Baum + Editor (gemeinsame Komponente workspace.js) ──
+  // ─── File tree + editor (shared component workspace.js) ──
   const wsUI = WorkspaceUI.init({
     treeEl: document.getElementById("ws-files-tree"),
     editorEl: document.getElementById("ws-file-editor"),
@@ -787,10 +787,10 @@
     apiBase: WS_TUTOR_FILES_API,
     mainFile: WS_MAIN_FILE_INIT || "",
     allowMain: true,
-    // Der Tutor/Prof bearbeitet alle Bereiche (Zugriffsklassen bestimmen
-    // nur die Sichtbarkeit für Studenten). Einzige Ausnahme: die
-    // .init.sh/.init_hidden.sh-Ergebnisse (📦, am realen Pfad markiert)
-    // sind read-only — sie entstehen nur per neuem Init-Build.
+    // The tutor/prof edits all areas (access classes only determine
+    // visibility for students). Only exception: the
+    // .init.sh/.init_hidden.sh results (📦, marked at the real path)
+    // are read-only — they only arise from a new init build.
     readOnlyCheck: (p) => wsUI.isInitPath(p),
     canCreate: true,
     canDelete: true,
@@ -800,9 +800,9 @@
     canSetAccess: true,
     canUpload: true,
     folderMove: true,
-    folderApi: true,  // Ordner on-disk + in der DB verwalten (anlegen/
-                      // verschieben/löschen — auch leere bleiben nach
-                      // Reload sichtbar, z. B. für .solution/)
+    folderApi: true,  // Manage folders on disk + in the DB (create/
+                      // move/delete — even empty ones stay visible after
+                      // reload, e.g. for .solution/)
     saveStateEl: document.getElementById("ws-file-save-state"),
     emptyMsg: "(" + _("no files yet — use “＋ 📄”, “＋ 📁”, “⬆” in the tree toolbar or drag & drop files/folders here") + ")",
     noTaskMsg: _("Create (save) the task first — then files can be managed here."),
@@ -815,19 +815,19 @@
         return { ok: false, reason: _("{file} is a system script and must stay in the root.", { file: src }) };
       return { ok: true };
     },
-    // Datei-/Baum-Änderung → Task-Auto-Save (Versions-Update; bei
-    // Bearbeitungsstart entsteht eine neue Version).
+    // File/tree change → task auto-save (version update; when
+    // editing starts a new version is created).
     onChanged: () => { if (window._avTouch) window._avTouch(); },
   });
-  // Handle für die Typ-Wechsel-Logik im Base-Template: nach dem
-  // Workspace-Wechsel in derselben Seite muss der Dateibaum neu geladen
-  // werden (Stubs entstehen erst serverseitig beim Save).
+  // Handle for the type-change logic in the base template: after the
+  // workspace switch within the same page the file tree must be
+  // reloaded (stubs are only created server-side on save).
   window._wsUI = wsUI;
 
-  // „Neue Aufgabe"-Seite: Direktanlage (erster Auto-Save) ohne Reload
-  // nachaktivieren — Task-ID + Files-API setzen, Baum laden und das
-  // Asset-Polling starten (Stub-Sync läuft serverseitig direkt nach der
-  // Anlage an, s. create_task; Polling rendert Status + Refresh bei ready).
+  // "New task" page: re-activate direct creation (first auto-save)
+  // without reload — set task ID + files API, load tree and start
+  // asset polling (stub sync starts server-side right after
+  // creation, see create_task; polling renders status + refresh on ready).
   window._wsActivate = (taskId) => {
     taskId = parseInt(taskId, 10);
     if (!taskId || WS_TASK_ID === taskId) return;
@@ -840,8 +840,8 @@
 
   document.getElementById("ws-files-refresh-btn").addEventListener("click", () => wsUI.refresh());
 
-  // Datei-/Ordner-Buttons legen in der Wurzel an; für Unterverzeichnisse
-  // (z. B. .tests/) per Kontextmenü auf der Ordner-Zeile.
+  // File/folder buttons create in the root; for subdirectories
+  // (e.g. .tests/) via context menu on the folder row.
   document.getElementById("ws-files-new-btn").addEventListener("click", () => {
     if (!WS_TASK_ID) {
       showToast(_("Save the task first."), "warning");
@@ -858,8 +858,8 @@
     wsUI.newFolderIn("");
   });
 
-  // Upload: Dateien oder Ordner (inkl. Struktur) per Drop-down;
-  // alternativ per Drag & Drop direkt auf einen Ordner im Baum ziehen.
+  // Upload: files or folders (incl. structure) via drop-down;
+  // alternatively drag and drop directly onto a folder in the tree.
   document.getElementById("ws-files-upload-btn").addEventListener("click", (e) => {
     if (!WS_TASK_ID) {
       showToast(_("Save the task first."), "warning");
@@ -869,12 +869,12 @@
     wsUI.uploadMenu(r.left, r.bottom + 4, "");
   });
 
-  // ─── LLM-Generierung: Hooks für die AI-Box im Base-Template ───
-  // (task_detail_base.html ruft window._workspaceAiApply(data) auf,
-  //  wenn die Workspace-Checkboxen aktiv waren.)
+  // ─── LLM generation: hooks for the AI box in the base template ───
+  // (task_detail_base.html calls window._workspaceAiApply(data)
+  //  when the workspace checkboxes were active.)
   window._workspaceAiApply = function (data) {
     const applied = [];
-    // Umgebungsfelder (flache Keys aus der LLM-Antwort)
+    // Environment fields (flat keys from the LLM response)
     const envKeys = ["workspace_timeout", "workspace_cpu", "workspace_memory",
                      "workspace_disk_quota", "workspace_internet",
                      "workspace_main_file"];
@@ -887,9 +887,9 @@
       if (data.workspace_main_file !== undefined) wsUI.setMainFile(data.workspace_main_file || "");
       applied.push(_("Environment"));
     }
-    // Engine + Image-Spec (LLM wählt aus registrierten Engines/Specs)
-    // Erst die Spec setzen (triggert das asynchrone Re-Filtern der Engine-Optionen),
-    // dann die Engine — sonst würde die Engine gegen den alten Filter geprüft.
+    // Engine + image spec (LLM chooses from registered engines/specs)
+    // Set the spec first (triggers the async re-filtering of the engine options),
+    // then the engine — otherwise the engine would be checked against the old filter.
     let specChanged = false;
     if (data.workspace_image !== undefined) {
       const newImage = data.workspace_image || "";
@@ -918,12 +918,12 @@
       if (tryApplyEngine()) {
         applied.push("Engine");
       } else if (eng && specChanged) {
-        // Engine-Optionen werden gerade neu gefiltert → nach Abschluss erneut versuchen
+        // Engine options are currently being re-filtered → retry after completion
         wsEngineRefreshP.then(tryApplyEngine);
       }
     }
-    // Neuartige Image-Spec vorgeschlagen (keine passende vorhanden) — Specs
-    // werden in den Einstellungen (Kurs/Admin → Compute/Workspace) angelegt.
+    // Novel image spec proposed (no matching one available) — specs
+    // are created in the settings (course/admin → compute/workspace).
     if (data.proposed_image_spec && data.proposed_image_spec.dockerfile) {
       showToast(_("The LLM suggested a new image spec (“{name}”) — please create it in settings → Compute/Workspace.", { name: data.proposed_image_spec.name || _("unnamed") }), "warning");
     }

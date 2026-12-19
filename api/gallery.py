@@ -1,14 +1,14 @@
-"""Content Gallery API (s. services/gallery_service.py).
+"""Content Gallery API (see services/gallery_service.py).
 
-GET    /api/gallery/items                       Liste (q, type, sort, offset, limit)
-GET    /api/gallery/targets                     Kurse, in die übernommen werden darf
-POST   /api/gallery/items/{id}/like             👍 umschalten
-POST   /api/gallery/items/{id}/import           {course_id} → Medium in den Kurs kopieren
+GET    /api/gallery/items                       List (q, type, sort, offset, limit)
+GET    /api/gallery/targets                     Courses into which importing is allowed
+POST   /api/gallery/items/{id}/like             toggle 👍
+POST   /api/gallery/items/{id}/import           {course_id} → copy medium into the course
 PATCH  /api/gallery/items/{id}                  {title, description} (Owner/Admin)
-DELETE /api/gallery/items/{id}                  zurückziehen (Owner/Admin)
-GET    /api/courses/{cid}/media/{mid}/gallery   Status für den Teilen-Dialog (PROF)
-POST   /api/courses/{cid}/media/{mid}/gallery   teilen / aktualisieren (PROF, CC0)
-Datei-Versand: GET /gallery/media/{filename} (main.py, wegen Applet-Script-Injektion)
+DELETE /api/gallery/items/{id}                  withdraw (owner/admin)
+GET    /api/courses/{cid}/media/{mid}/gallery   Status for the share dialog (PROF)
+POST   /api/courses/{cid}/media/{mid}/gallery   share / update (PROF, CC0)
+File delivery: GET /gallery/media/{filename} (main.py, because of applet script injection)
 """
 
 from datetime import datetime

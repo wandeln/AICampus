@@ -1,16 +1,16 @@
 """
-Aufbewahrungsfristen (Löschkonzept, s. docs/datenschutz/): täglicher Job.
+Retention periods (deletion policy, see docs/datenschutz/): daily job.
 
-- Seitenaufrufe / MCP-Events: analytics.RETENTION_DAYS (24 Monate)
-- Papierkorb: endgültige Löschung nach TRASH_RETENTION_DAYS (90 Tage) über
-  scripts/purge_trash.py — NUR wenn das nächtliche Backup erfolgreich war
-  (Marker von deploy/aicampus-backup.sh, < 26 h alt).
-  TRASH_AUTO_PURGE (.env): "off" | "dry-run" (Default, nur protokollieren) | "on".
-- Ad-hoc-DB-Kopien (vor Migrationen angelegt): Löschung nach DB_COPY_RETENTION_DAYS
-  (30 Tage; danach noch ~5 Wochen im restic-Backup). Nur explizit benannte
-  Muster; die Live-DB und die Backup-Staging-Kopie sind hart ausgeschlossen.
-  Gleicher Schalter (TRASH_AUTO_PURGE) und gleiche Backup-Bedingung wie der Papierkorb.
-Protokoll: data/retention.log
+- Page views / MCP events: analytics.RETENTION_DAYS (24 months)
+- Trash: permanent deletion after TRASH_RETENTION_DAYS (90 days) via
+  scripts/purge_trash.py — ONLY if the nightly backup succeeded
+  (marker from deploy/aicampus-backup.sh, < 26 h old).
+  TRASH_AUTO_PURGE (.env): "off" | "dry-run" (default, log only) | "on".
+- Ad-hoc DB copies (created before migrations): deletion after DB_COPY_RETENTION_DAYS
+  (30 days; afterwards still ~5 weeks in the restic backup). Only explicitly named
+  patterns; the live DB and the backup staging copy are hard-excluded.
+  Same switch (TRASH_AUTO_PURGE) and same backup condition as the trash.
+Log: data/retention.log
 """
 
 import logging
@@ -31,12 +31,12 @@ PURGE_LOG = DATA / "retention.log"
 MAX_BACKUP_AGE_S = 26 * 3600
 DB_COPY_RETENTION_DAYS = 30
 
-# Ad-hoc-Kopien (Pfad relativ zu data/) — NUR diese Muster werden je gelöscht
+# Ad-hoc copies (path relative to data/) — ONLY these patterns are ever deleted
 _DB_COPY = re.compile(
     r"^(backup_before_[\w-]+|backups/[\w.-]+|aicampus\.pre-[\w-]+|\.backup_staging/aicampus-before-[\w-]+)"
     r"\.db(-wal|-shm)?$"
 )
-# Niemals anfassen (Live-DB + konsistente Kopie für restic)
+# Never touch (live DB + consistent copy for restic)
 _PROTECTED = {"aicampus.db", "aicampus.db-wal", "aicampus.db-shm",
               ".backup_staging/aicampus-consistent.db"}
 
@@ -46,7 +46,7 @@ def _backup_fresh() -> bool:
 
 
 def old_db_copies() -> list:
-    """Ad-hoc-DB-Kopien älter als DB_COPY_RETENTION_DAYS (nur erlaubte Muster)."""
+    """Ad-hoc DB copies older than DB_COPY_RETENTION_DAYS (allowed patterns only)."""
     cutoff = time.time() - DB_COPY_RETENTION_DAYS * 86400
     out = []
     for f in [*DATA.glob("*.db*"), *DATA.glob("backups/*.db*"), *DATA.glob(".backup_staging/*.db*")]:
@@ -75,7 +75,7 @@ def purge_trash() -> None:
         log.write(f"\n=== {datetime.now():%Y-%m-%d %H:%M} Papierkorb + DB-Kopien ({mode}, > {TRASH_RETENTION_DAYS} Tage) ===\n")
         if not _backup_fresh():
             log.write("Übersprungen: kein erfolgreiches Backup in den letzten 26 h.\n")
-            logger.warning("Papierkorb-Purge übersprungen: Backup nicht aktuell")
+            logger.warning("Trash purge skipped: backup not current")
             return
         cmd = [sys.executable, str(BASE_DIR / "scripts" / "purge_trash.py"),
                "--older-than", str(TRASH_RETENTION_DAYS), "--yes"]
@@ -85,16 +85,16 @@ def purge_trash() -> None:
         log.write(r.stdout + r.stderr)
         _purge_db_copies(mode, log)
         if r.returncode:
-            logger.warning("Papierkorb-Purge mit Fehlern beendet (s. %s)", PURGE_LOG)
+            logger.warning("Trash purge finished with errors (see %s)", PURGE_LOG)
 
 
 def retention_loop(interval: float = 24 * 3600) -> None:
-    """Thread (Start in main.lifespan): erster Lauf nach 1 h, dann täglich."""
+    """Thread (started in main.lifespan): first run after 1 h, then daily."""
     time.sleep(3600)
     while True:
         for job in (analytics.prune_old, purge_trash):
             try:
                 job()
             except Exception as e:  # noqa: BLE001
-                logger.warning("Retention-Job %s fehlgeschlagen: %s", job.__name__, e)
+                logger.warning("Retention job %s failed: %s", job.__name__, e)
         time.sleep(interval)

@@ -1,53 +1,53 @@
 """
-Multiple-Choice-Aufgaben (task_type=mc): zentrale Logik.
+Multiple-choice tasks (task_type=mc): central logic.
 
-mc_data-Struktur (JSON auf Task.mc_data):
+mc_data structure (JSON on Task.mc_data):
 {
   "penalty_enabled": bool,
-  "shuffle_options": bool,   # Default true (Key fehlt = an): die
-                             # Antwortoptionen werden in der Student-View
-                             # bei jedem Seitenaufruf neu gemischt
+  "shuffle_options": bool,   # Default true (missing key = on): the
+                             # answer options are reshuffled in the student
+                             # view on every page load
   "questions": [
     {
-      "question": "Fragetext (Markdown/LaTeX)",
+      "question": "Question text (Markdown/LaTeX)",
       "points": 5,
       "multi_select": false,
       "options": [
         {"text": "...", "correct": true,  "feedback": "..."},
         {"text": "...", "correct": false, "feedback": "...",
-         "feedback_wrong": "..."}   # nur bei multi_select=true relevant
+         "feedback_wrong": "..."}   # only relevant for multi_select=true
       ]
     }
   ]
 }
 
-Shuffle (shuffle_options, Default true):
-- student_view() liefert die Options-Texte in einer zufälligen
-  Permutation — bei JEDEM Seitenaufruf neu gemischt (fairer und
-  höherer Lerneffekt, wenn die Aufgabe später ein 2. Mal gelöst
-  wird; Anti-Cheating).
-- Je Frage liegt dafür der Key „order“ an: die Original-Indizes der
-  Optionen in der Anzeigereihenfolge. Das Frontend schickt beim Submit
-  die ORIGINAL-Indizes (value aus order), grade_mc() bleibt unverändert.
-- tutor_view() bleibt IMMER in Originalreihenfolge. Kommentar/Summary
-  referenzieren Optionen per Text-Ausschnitt — das System nutzt keine
-  Buchstaben/Indizes in Anzeigen, weil die Student-Ansicht geshuffelt
-  und unbeschriftet ist.
+Shuffle (shuffle_options, default true):
+- student_view() returns the option texts in a random
+  permutation, reshuffled on EVERY page load (fairer and
+  better learning effect when the task is solved a second time
+  later; anti-cheating).
+- Each question gets a key "order" for this: the original indices of the
+  options in display order. On submit the frontend sends the ORIGINAL
+  indices (value from order); grade_mc() stays unchanged.
+- tutor_view() ALWAYS keeps the original order. Comment/summary
+  reference options by a text excerpt — the system uses no
+  letters/indices in displays, because the student view is shuffled
+  and unlabeled.
 
-Feedback ist OPTIONAL: Bei leerem Feld zeigt das System bei der
-Anzeige einfach „Richtig“ (korrekt beantwortete Option) bzw. „Falsch“
-(falsch beantwortete Option) an.
-- multi_select=false (Radio): ein Feld „feedback“ je Option — wird
-  angezeigt, wenn der Student die Option auswählt (richtig oder falsch).
-- multi_select=true (Checkbox): zwei Felder je Option:
-  - „feedback“:        korrekt beantwortet (Status tp oder tn)
-  - „feedback_wrong":  falsch beantwortet  (Status fp oder fn)
+Feedback is OPTIONAL: if the field is empty, the system simply shows
+"Correct" (correctly answered option) or "Wrong"
+(wrongly answered option).
+- multi_select=false (radio): one "feedback" field per option — shown
+  when the student selects the option (correct or wrong).
+- multi_select=true (checkbox): two fields per option:
+  - "feedback":        answered correctly (status tp or tn)
+  - "feedback_wrong":  answered wrongly   (status fp or fn)
 
-Scoring (serverseitig, synchron beim Submit — kein LLM-Grading):
-- Pro Frage binär: gewählte Options-Menge == korrekte Menge → volle
-  Punkte der Frage, sonst falsch.
-- penalty_enabled: falsch → −Punkte der Frage (statt 0).
-- Gesamt = max(0, Summe) — nie negativ.
+Scoring (server-side, synchronous on submit — no LLM grading):
+- Binary per question: selected option set == correct set → full
+  points of the question, otherwise wrong.
+- penalty_enabled: wrong → −points of the question (instead of 0).
+- Total = max(0, sum) — never negative.
 """
 
 from __future__ import annotations
@@ -57,16 +57,16 @@ import random
 from typing import Optional
 from services.i18n import tr
 
-# Option-Status im Grading-Ergebnis:
-#   tp: korrekt & gewählt        → grünes Feedback
-#   fp: falsch & gewählt          → rotes Feedback (false positive)
-#   fn: korrekt & NICHT gewählt   → orangenes Feedback (false negative)
-#   tn: falsch & NICHT gewählt    → gedimmtes Feedback
+# Option status in the grading result:
+#   tp: correct & selected        → green feedback
+#   fp: wrong & selected          → red feedback (false positive)
+#   fn: correct & NOT selected    → orange feedback (false negative)
+#   tn: wrong & NOT selected      → dimmed feedback
 OPTION_STATUS = ("tp", "fp", "fn", "tn")
 
 
 class McValidationError(ValueError):
-    """mc_data ist strukturell ungültig (mit verständlicher Meldung)."""
+    """mc_data is structurally invalid (with an understandable message)."""
 
 
 # ──────────────────────────────────────────────────────────────
@@ -74,7 +74,7 @@ class McValidationError(ValueError):
 # ──────────────────────────────────────────────────────────────
 
 def parse_mc_data(raw: Optional[str]) -> dict:
-    """mc_data (JSON-String) zu dict; wirft McValidationError bei Invalid."""
+    """mc_data (JSON string) to dict; raises McValidationError if invalid."""
     if not raw or not str(raw).strip():
         raise McValidationError(tr("No multiple-choice questions defined."))
     try:
@@ -88,7 +88,7 @@ def parse_mc_data(raw: Optional[str]) -> dict:
 
 
 def validate_mc_data(data: dict) -> None:
-    """Strukturell validieren; wirft McValidationError mit Grund."""
+    """Validate structure; raises McValidationError with the reason."""
     questions = data.get("questions")
     if not isinstance(questions, list) or not questions:
         raise McValidationError(tr("At least one question required."))
@@ -106,8 +106,8 @@ def validate_mc_data(data: dict) -> None:
         if not isinstance(q, dict):
             raise McValidationError(tr("{label}: invalid structure.", label=label))
 
-        # Fragetext ist optional — Zwischenstände dürfen leer bleiben
-        # (wie die Feedback-Felder nur stripped und gespeichert).
+        # Question text is optional — intermediate states may stay empty
+        # (like the feedback fields, only stripped and stored).
         q["question"] = (q.get("question") or "").strip()
 
         try:
@@ -132,12 +132,12 @@ def validate_mc_data(data: dict) -> None:
             olabel = tr("{label}, option {n}", label=label, n=oi + 1)
             if not isinstance(opt, dict):
                 raise McValidationError(tr("{label}: invalid structure.", label=olabel))
-            # Antworttext ist optional — Zwischenstände dürfen leer bleiben.
+            # Answer text is optional — intermediate states may stay empty.
             opt["text"] = (opt.get("text") or "").strip()
-            # Feedback ist optional — bei leerem Feld zeigt die Anzeige
-            # das System-Default („Richtig“/„Falsch“). feedback_wrong
-            # wird bei Mehrfachauswahl-Fragen für falsch beantwortete
-            # Optionen (fp/fn) verwendet.
+            # Feedback is optional — if the field is empty, the display
+            # shows the system default ("Correct"/"Wrong"). feedback_wrong
+            # is used for wrongly answered options (fp/fn) in
+            # multiple-choice questions.
             opt["feedback"] = (opt.get("feedback") or "").strip()
             opt["feedback_wrong"] = (opt.get("feedback_wrong") or "").strip()
             correct = bool(opt.get("correct", False))
@@ -167,20 +167,20 @@ def mc_total_points(data: dict) -> int:
 
 def student_view(data: dict, task_id: Optional[int] = None,
                  user_id: Optional[int] = None) -> dict:
-    """Sanitisierte Ansicht für Studenten: KEIN Correct-Flag, KEIN Feedback.
+    """Sanitized view for students: NO correct flag, NO feedback.
 
-    Wird in den Studenten-Template-Kontext und in student-reichbare
-    API-Antworten geschickt — dort darf der Student den Lösungsweg
-    nicht vor dem Einreichen erkennen können.
+    Sent into the student template context and into student-reachable
+    API responses — the student must not be able to infer the solution
+    before submitting.
 
-    Bei shuffle_options (Default true) UND vorhandenem task_id/user_id
-    werden die Options-Texte je Frage in einer zufälligen Permutation
-    geliefert — bei JEDEM Seitenaufruf neu gemischt (System-RNG, kein
-    fester Seed: fairer und besserer Lerneffekt bei Wiederholungen,
-    Anti-Cheating).
-    „order“ enthält die Original-Indizes in Anzeigereihenfolge; das
-    Frontend sendet beim Submit die Original-Indizes, grade_mc() bleibt
-    unverändert. Ohne task_id/user_id = Originalreihenfolge.
+    With shuffle_options (default true) AND a given task_id/user_id,
+    the option texts per question are returned in a random permutation,
+    reshuffled on EVERY page load (system RNG, no fixed seed: fairer
+    and better learning effect on repetitions,
+    anti-cheating).
+    "order" contains the original indices in display order; the
+    frontend sends the original indices on submit, grade_mc() stays
+    unchanged. Without task_id/user_id = original order.
     """
     questions = []
     for qi, q in enumerate(data["questions"]):
@@ -188,7 +188,7 @@ def student_view(data: dict, task_id: Optional[int] = None,
         if data.get("shuffle_options", True) and task_id is not None \
                 and user_id is not None and n > 1:
             order = list(range(n))
-            random.shuffle(order)  # System-RNG: bei jedem Aufruf neu
+            random.shuffle(order)  # system RNG: reshuffled on every call
         else:
             order = list(range(n))
         questions.append({
@@ -205,10 +205,10 @@ def student_view(data: dict, task_id: Optional[int] = None,
 
 
 def tutor_view(data: dict) -> dict:
-    """Vollständige Ansicht für Tutoren (Correct-Flags + Feedback).
+    """Full view for tutors (correct flags + feedback).
 
-    IMMER in Originalreihenfolge (kein Shuffle) — der Fragen-Editor und
-    die Submission-Review basieren auf den Original-Indizes/-Buchstaben.
+    ALWAYS in original order (no shuffle) — the question editor and
+    the submission review rely on the original indices/letters.
     """
     return {
         "penalty_enabled": data.get("penalty_enabled", False),
@@ -235,11 +235,11 @@ def tutor_view(data: dict) -> dict:
 # ──────────────────────────────────────────────────────────────
 
 def _option_snippet(text: str, limit: int = 40) -> str:
-    """Kurzer Text-Ausschnitt einer Option für die Summary.
+    """Short text excerpt of an option for the summary.
 
-    Die Anzeigen nutzen keine Buchstaben/Indizes (Student-Ansicht ist
-    geshuffelt und unbeschriftet) — daher wird der Options-Text selbst
-    (gekürzt, Whitespace kollabiert) referenziert.
+    The displays use no letters/indices (student view is shuffled
+    and unlabeled) — so the option text itself is referenced
+    (shortened, whitespace collapsed).
     """
     flat = " ".join((text or "").split())
     if len(flat) > limit:
@@ -248,15 +248,15 @@ def _option_snippet(text: str, limit: int = 40) -> str:
 
 
 def grade_mc(data: dict, answers: list) -> dict:
-    """Bewertet die Studentenantworten gegen mc_data.
+    """Grades the student answers against mc_data.
 
-    answers: Liste je Frage der gewählten Options-Indizes,
-    z. B. [[0], [1, 3]] (Single: immer genau ein Element,
-    Multi: mind. eins).
+    answers: list per question of the selected option indices,
+    e.g. [[0], [1, 3]] (single: always exactly one element,
+    multi: at least one).
 
-    Wirft McValidationError bei inkonsistenten Antworten.
-    Rückgabe: {total, total_max, penalty_enabled, summary,
-               questions: [Frage-Details inkl. Option-Statusen]}
+    Raises McValidationError on inconsistent answers.
+    Returns: {total, total_max, penalty_enabled, summary,
+               questions: [question details incl. option statuses]}
     """
     questions = data["questions"]
     penalty = data.get("penalty_enabled", False)
@@ -308,11 +308,11 @@ def grade_mc(data: dict, answers: list) -> dict:
                 status = "fn"
             else:
                 status = "tn"
-            # Feedback-Auflösung je Frage-Typ (leeres Feld → "", dann
-            # zeigt die Anzeige das System-Default „Richtig“/„Falsch“):
-            # - Mehrfachauswahl: korrekt beantwortet (tp/tn) →
-            #   „feedback“, falsch beantwortet (fp/fn) → „feedback_wrong“.
-            # - Einzelwahl: nur die ausgewählte Option zeigt ihr Feedback.
+            # Feedback resolution per question type (empty field → "", then
+            # the display shows the system default "Correct"/"Wrong"):
+            # - Multi-select: answered correctly (tp/tn) →
+            #   "feedback", answered wrongly (fp/fn) → "feedback_wrong".
+            # - Single choice: only the selected option shows its feedback.
             if q["multi_select"]:
                 fb = (opt.get("feedback", "") if status in ("tp", "tn")
                       else opt.get("feedback_wrong", ""))
@@ -339,7 +339,7 @@ def grade_mc(data: dict, answers: list) -> dict:
 
     final_total = max(0, total)
 
-    # Kurz-Zusammenfassung für Submission.solution (Historie/Export)
+    # Short summary for Submission.solution (history/export)
     summary = " | ".join(
         f"Frage {qi + 1}: "
         + ", ".join(_option_snippet(questions[qi]["options"][i]["text"])
@@ -358,13 +358,13 @@ def grade_mc(data: dict, answers: list) -> dict:
 
 
 def mc_report_summary(mc_result: dict) -> list[str]:
-    """Kompakte Text-Zusammenfassung eines MC-Ergebnisses (grade_mc-Rückgabe)
-    für LLM-Reports: pro Frage eine Zeile mit Status und Punkten; bei falsch
-    zusätzlich die gewählten bzw. korrekten Optionen (gekürzt) und das
-    hinterlegte Feedback zu den falsch beantworteten Optionen (fp/fn).
+    """Compact text summary of an MC result (grade_mc return value)
+    for LLM reports: one line per question with status and points; if wrong,
+    additionally the selected or correct options (shortened) and the
+    stored feedback for the wrongly answered options (fp/fn).
 
-    Wird NUR von den Report-Generatoren an das LLM übergeben — das
-    Feedback.comment bleibt leer, die Feedback-UI zeigt ihn nicht an."""
+    Passed ONLY by the report generators to the LLM — the
+    Feedback.comment stays empty, the feedback UI does not show it."""
     lines = []
     questions = mc_result.get("questions") or []
     for r in questions:
@@ -388,10 +388,10 @@ def mc_report_summary(mc_result: dict) -> list[str]:
 
 
 def parse_student_answers(mc_answers: Optional[str]) -> Optional[list]:
-    """Strukturierte MC-Antworten aus Submission.mc_answers lesen.
+    """Read structured MC answers from Submission.mc_answers.
 
-    Format: "mc:v1:<json>" (z. B. mc:v1:[[0],[1,3]]).
-    Returns None, wenn kein MC-Answer-Payload.
+    Format: "mc:v1:<json>" (e.g. mc:v1:[[0],[1,3]]).
+    Returns None if there is no MC answer payload.
     """
     if not mc_answers or not mc_answers.startswith("mc:v1:"):
         return None

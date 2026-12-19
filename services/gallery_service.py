@@ -1,15 +1,15 @@
-"""Content Gallery: kursübergreifend geteilte Medien (Applets, Bilder, Videos).
+"""Content Gallery: media shared across courses (applets, images, videos).
 
-Plan/Entscheidungen: docs/LLM-plans/content-gallery.md
+Plan/decisions: docs/LLM-plans/content-gallery.md
 
-Kopier-Semantik — keine Live-Verknüpfung zwischen Kurs und Gallery:
-- Teilen:     Kurs-Medium → Datei-Kopie unter GALLERY_DIR + GalleryItem
-- Update:     Owner/Admin überschreibt die Gallery-Kopie aus dem Original (version+1)
-- Übernehmen: Gallery-Datei → neues CourseMedia im Zielkurs (+ GalleryImport)
-- Zurückziehen: Soft-Delete (deleted_at); bestehende Kurs-Kopien bleiben (CC0).
+Copy semantics — no live link between course and gallery:
+- Share:     course media → file copy under GALLERY_DIR + GalleryItem
+- Update:    owner/admin overwrites the gallery copy from the original (version+1)
+- Adopt:     gallery file → new CourseMedia in the target course (+ GalleryImport)
+- Withdraw:  soft delete (deleted_at); existing course copies remain (CC0).
 
-Zugriff: nur globale Rolle STAFF/ADMIN (sehen, liken, übernehmen in Kurse,
-in denen man PROF/TUTOR ist). Teilen nur als PROF des Quellkurses (bzw. ADMIN).
+Access: only global role STAFF/ADMIN (view, like, adopt into courses
+where one is PROF/TUTOR). Sharing only as PROF of the source course (or ADMIN).
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ _STAFF_ROLES = (CourseRole.PROF, CourseRole.TUTOR)
 # ─── Zugriff ──────────────────────────────────────────────────────
 
 def can_use_gallery(session: Session, user: User) -> bool:
-    """Gallery nur für Lehrende: globale Rolle STAFF oder ADMIN."""
+    """Gallery for teachers only: global role STAFF or ADMIN."""
     return user.role in (GlobalUserRole.ADMIN, GlobalUserRole.STAFF)
 
 
@@ -64,7 +64,7 @@ def can_manage(user: User, item: GalleryItem) -> bool:
 
 
 def import_targets(session: Session, user: User) -> list[dict]:
-    """Kurse, in die der User übernehmen darf (PROF/TUTOR, nicht gelöscht)."""
+    """Courses the user may adopt into (PROF/TUTOR, not deleted)."""
     rows = session.exec(
         select(UserCourse, Course)
         .join(Course, Course.id == UserCourse.course_id)
@@ -110,7 +110,7 @@ def resolve_gallery_file(filename: str) -> Optional[Path]:
 
 
 def item_url(item: GalleryItem) -> str:
-    # ?v= als Cache-Buster: Updates schreiben eine neue Datei, aber sicher ist sicher
+    # ?v= as cache buster: updates write a new file, but better safe than sorry
     return f"/gallery/media/{item.file_path}?v={item.version}"
 
 
@@ -139,7 +139,7 @@ def _delete_gallery_file(filename: str) -> None:
 # ─── Credits ──────────────────────────────────────────────────────
 
 def _origin_import(session: Session, media_id: int) -> Optional[GalleryImport]:
-    """Stammt das Kurs-Medium aus der Gallery? (jüngste Übernahme)"""
+    """Does the course media originate from the gallery? (most recent adoption)"""
     return session.exec(
         select(GalleryImport)
         .where(GalleryImport.media_id == media_id)
@@ -149,8 +149,8 @@ def _origin_import(session: Session, media_id: int) -> Optional[GalleryImport]:
 
 def compute_credits(session: Session, media: CourseMedia, sharer: User,
                     existing: Optional[list] = None) -> list[int]:
-    """Autoren: Vorlage (falls aus der Gallery) → Ersteller → alle aus der
-    Versions-History → teilende Person. Reihenfolge bleibt, keine Duplikate."""
+    """Authors: template (if from the gallery) → creator → all from the
+    version history → sharing person. Order is kept, no duplicates."""
     ids: list[int] = list(existing or [])
     imp = _origin_import(session, media.id)  # type: ignore[arg-type]
     if imp:
@@ -249,8 +249,8 @@ def serialize(session: Session, items: list[GalleryItem], viewer: User) -> list[
 
 def list_items(session: Session, viewer: User, q: Optional[str], media_type: Optional[str],
                sort: Optional[str], offset: int, limit: int) -> dict:
-    """Suche: jedes Wort muss in Titel, Beschreibung, Herkunfts-Kursname oder
-    Name der teilenden Person vorkommen (UND-Verknüpfung)."""
+    """Search: every word must occur in title, description, origin course name or
+    name of the sharing person (AND combination)."""
     stmt = select(GalleryItem).where(GalleryItem.deleted_at.is_(None))  # type: ignore[union-attr]
     if media_type in MEDIA_TYPES:
         stmt = stmt.where(GalleryItem.media_type == media_type)
@@ -309,7 +309,7 @@ def _duplicate_of(session: Session, content_hash: str, exclude_id: Optional[int]
 
 
 def share_status(session: Session, user: User, media: CourseMedia) -> dict:
-    """Infos für den Teilen-Dialog."""
+    """Info for the share dialog."""
     if media.media_type not in MEDIA_TYPES:
         raise HTTPException(400, tr("This media type cannot be shared."))
     item = _shared_item_for(session, media.id)  # type: ignore[arg-type]
@@ -388,11 +388,11 @@ def share(session: Session, user: User, media: CourseMedia, title: str, descript
     return item, True
 
 
-# ─── Übernehmen ───────────────────────────────────────────────────
+# ─── Adopt ────────────────────────────────────────────────────────
 
 def import_item(session: Session, user: User, item: GalleryItem, course_id: int) -> tuple[CourseMedia, bool]:
-    """Gallery-Medium in die Medienbibliothek eines Kurses kopieren.
-    Gibt es dort schon eine identische Datei, wird diese wiederverwendet.
+    """Copy gallery media into a course's media library.
+    If an identical file already exists there, it is reused.
     Returns: (media, created)."""
     src = gallery_path(item)
     if not src.is_file():
@@ -402,7 +402,7 @@ def import_item(session: Session, user: User, item: GalleryItem, course_id: int)
         select(CourseMedia).where(CourseMedia.course_id == course_id, CourseMedia.content_hash == item.content_hash)
     ).all():
         p = MEDIA_DIR / cand.file_path
-        if p.is_file() and _sha256(p) == item.content_hash:  # Hash in der DB kann nach Edits veraltet sein
+        if p.is_file() and _sha256(p) == item.content_hash:  # hash in the DB can be stale after edits
             media = cand
             break
     created = media is None
@@ -433,7 +433,7 @@ def import_item(session: Session, user: User, item: GalleryItem, course_id: int)
     return media, created  # type: ignore[return-value]
 
 
-# ─── Likes / Metadaten / Zurückziehen ─────────────────────────────
+# ─── Likes / metadata / withdraw ──────────────────────────────────
 
 def toggle_like(session: Session, user: User, item: GalleryItem) -> bool:
     like = session.exec(
@@ -448,7 +448,7 @@ def toggle_like(session: Session, user: User, item: GalleryItem) -> bool:
 
 
 def shared_media_ids(session: Session, media_ids: list[int]) -> dict[int, int]:
-    """Kurs-Medium-ID → aktive Gallery-Item-ID (Badge in der Medienbibliothek)."""
+    """Course media ID → active gallery item ID (badge in the media library)."""
     if not media_ids:
         return {}
     rows = session.exec(

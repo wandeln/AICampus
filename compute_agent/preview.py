@@ -1,30 +1,30 @@
 """
-Workspace-Preview-Server des Agents (raw asyncio, zweiter Agent-Port).
+Workspace preview server of the agent (raw asyncio, second agent port).
 
-Warum kein FastAPI/ASGI: Uvicorn interceptet `Upgrade: websocket`-
-Requests und wandelt sie in den ASGI-WebSocket-Fluss um — der für den
-Relay-Tunnel nötige raw HTTP→101-Passthrough ist über ASGI nicht
-möglich. Der Server ist daher ein eigener asyncio-Server auf
-PREVIEW_PORT (nur Compose-Netz, KEIN Host-Publish; einziger Client ist
-der Backend-Preview-Proxy, ASGI-Routes auf dem Backend-Haupt-Port,
-s. services/preview_proxy.py).
+Why not FastAPI/ASGI: Uvicorn intercepts `Upgrade: websocket`
+requests and converts them into the ASGI WebSocket flow — the raw
+HTTP→101 passthrough needed for the relay tunnel is not possible
+via ASGI. The server is therefore its own asyncio server on
+PREVIEW_PORT (compose network only, NO host publish; the only client is
+the backend preview proxy, ASGI routes on the backend main port,
+see services/preview_proxy.py).
 
-Request (vom Backend):  <METHOD> /ws-preview/{key}/preview/{port}{target}
-Auth: X-Agent-Token (HMAC, op = ws:{key}) — manuell via verify_token_raw.
-Upstream: App-Pfad <target> DIREKT — die Preview-Apps laufen auf /
-(Subdomain-Preview: jede App hat ihre eigene Subdomain, s.
+Request (from the backend):  <METHOD> /ws-preview/{key}/preview/{port}{target}
+Auth: X-Agent-Token (HMAC, op = ws:{key}) — manually via verify_token_raw.
+Upstream: app path <target> DIRECTLY — the preview apps run on /
+(subdomain preview: each app has its own subdomain, see
 services/preview_proxy.py).
 
-Flow je Request:
-  Relay-Slot reservieren (Semaphore pro Workspace+Port, s. unten) →
-  Container-Running-Check → Relay sicherstellen (docker cp) →
-  docker exec -i /tmp/relay {port} → Upstream-Request (Hop-by-Hop aus)
-  → Response pass-through (101: bidirektionales Pumpen; sonst Body-Pump
-  mit Content-Length/Chunked-Ende-Erkennung).
+Flow per request:
+  reserve relay slot (semaphore per workspace+port, see below) →
+  container running check → ensure relay (docker cp) →
+  docker exec -i /tmp/relay {port} → upstream request (hop-by-hop off)
+  → response pass-through (101: bidirectional pumping; otherwise body pump
+  with Content-Length/chunked end detection).
 
-Jeder Request bekommt einen eigenen Relay-Prozess (docker-exec, ~4
-PIDs) — die Semaphore begrenzt die parallelen Relays pro
-(Workspace, Port) auf _RELAY_MAX_CONCURRENT (pids-Schutz, s. dort).
+Each request gets its own relay process (docker-exec, ~4
+PIDs) — the semaphore limits the parallel relays per
+(workspace, port) to _RELAY_MAX_CONCURRENT (pids protection, see there).
 """
 
 import asyncio
@@ -45,27 +45,27 @@ from .reaper import REGISTRY
 
 logger = logging.getLogger("compute_agent")
 
-# /ws-preview/{key}/preview/{port}{target} — target leer oder "/…"
+# /ws-preview/{key}/preview/{port}{target} — target empty or "/…"
 _ROUTE_RE = re.compile(
     r"^/ws-preview/(?P<key>[^/]+)/preview/(?P<port>\d{1,5})(?P<target>/\S*)?$")
 
-_HEAD_TIMEOUT = 60.0  # Antwort-Head des Ziels (Relay-Connect inkl.)
-_REQ_BODY_TIMEOUT = 60.0   # Client liefert Request-Body nicht weiter
-_PUMP_IDLE_TIMEOUT = 120.0  # keine Daten mehr (Upstream ODER Client) →
-                            # Session beenden + Relay töten. Leak-Schutz:
-                            # ein toter Client/Upstream ohne FIN/RST
-                            # hielte sonst den docker-exec pro Connection
-                            # für immer (→ pids-Limit des Containers).
+_HEAD_TIMEOUT = 60.0  # response head of the target (incl. relay connect)
+_REQ_BODY_TIMEOUT = 60.0   # client no longer delivers the request body
+_PUMP_IDLE_TIMEOUT = 120.0  # no more data (upstream OR client) →
+                            # end session + kill relay. Leak protection:
+                            # a dead client/upstream without FIN/RST
+                            # would otherwise hold the docker-exec per connection
+                            # forever (→ pids limit of the container).
 
-# Concurrency-Cap pro (Workspace, Port): max. parallele Relay-Prozesse.
-# Hintergrund: 1 Relay = eigener Go-Prozess (~4 PIDs). Ohne Cap erzeugt
-# ein JupyterLab-Ladeburst (hundert Asset-Requests) + TB-Auto-Refresh +
-# WS-Retry-Loops hunderte Relays → pids-Cgroup des Containers erschöpft
-# → die Relays selbst sterben am EAGAIN („newosproc") → 502 → Browser
-# retryt → NOCH mehr Relays (Feedback-Loop; beobachtet: kompletter
-# Crash von TB + Jupyter + Terminal-Blockade). Mit Cap: Relay-PIDs sind
-# beschränkt (12 × ~4 ≈ 48), überzählige Requests warten kurz in der
-# Queue statt einen neuen Relay-Prozess zu spawnen.
+# Concurrency cap per (workspace, port): max. parallel relay processes.
+# Background: 1 relay = its own Go process (~4 PIDs). Without a cap, a
+# JupyterLab load burst (hundreds of asset requests) + TB auto-refresh +
+# WS retry loops spawn hundreds of relays → the container's pids cgroup is exhausted
+# → the relays themselves die on EAGAIN ("newosproc") → 502 → browser
+# retries → EVEN more relays (feedback loop; observed: complete
+# crash of TB + Jupyter + terminal blocked). With a cap: relay PIDs are
+# bounded (12 × ~4 ≈ 48), surplus requests wait briefly in the
+# queue instead of spawning a new relay process.
 _RELAY_MAX_CONCURRENT = 12
 _RELAY_WAIT_TIMEOUT = 30.0
 
@@ -76,16 +76,16 @@ async def _write_all(writer, data: bytes) -> None:
 
 
 class _FdStreamReader:
-    """Pipes-Fd via loop.add_reader (nonblocking, Event-Loop-Thread).
+    """Pipe fd via loop.add_reader (nonblocking, event loop thread).
 
-    WICHTIG: Kein `run_in_executor(None, os.read, …)` — jede Langzeit-
-    Connection (SSE/WS-Preview) würde damit einen Executor-Thread
-    für immer blockieren. Der Default-Pool hat nur min(32, CPU+4)
-    Threads; ein Jupyter-UI-Ladeburst (~15 parallele Relays) erschöpft
-    ihn komplett → danach friert der GANZE Agent (Terminal-Input,
-    neue Terminals, Relay-Spawns — alles Executor-basiert).
-    add_reader hält 0 Threads pro Connection (selbes Muster wie der
-    PTY-Read in terminal.py).
+    IMPORTANT: No `run_in_executor(None, os.read, …)` — every long-lived
+    connection (SSE/WS preview) would block an executor thread
+    forever. The default pool has only min(32, CPU+4)
+    threads; a Jupyter UI load burst (~15 parallel relays) exhausts
+    it completely → after that the WHOLE agent freezes (terminal input,
+    new terminals, relay spawns — all executor-based).
+    add_reader holds 0 threads per connection (same pattern as the
+    PTY read in terminal.py).
     """
 
     def __init__(self, loop: asyncio.AbstractEventLoop, fd: int) -> None:
@@ -108,7 +108,7 @@ class _FdStreamReader:
                     return
                 self._buf.extend(chunk)
         except (BlockingIOError, InterruptedError):
-            pass  # kein (weiteres) Daten mehr → Callback war's
+            pass  # no (more) data → it was the callback
         except OSError:
             self._done = True
             self._waker.set()
@@ -117,7 +117,7 @@ class _FdStreamReader:
             self._waker.set()
 
     async def read(self, n: int) -> bytes:
-        """Bis zu n Bytes; b'' = EOF (Pipe geschlossen)."""
+        """Up to n bytes; b'' = EOF (pipe closed)."""
         while not self._buf:
             if self._done:
                 return b""
@@ -136,7 +136,7 @@ class _FdStreamReader:
 
 
 class PreviewServer:
-    """Raw-TCP-Server für den Preview-Tunnel (einzige Instanz: `server`)."""
+    """Raw TCP server for the preview tunnel (single instance: `server`)."""
 
     def __init__(self) -> None:
         self._server: asyncio.Server | None = None
@@ -152,7 +152,7 @@ class PreviewServer:
     async def start(self) -> None:
         self._server = await asyncio.start_server(
             self._handle, "0.0.0.0", config.PREVIEW_PORT)
-        logger.info("Preview-Server lauscht auf Port %s (nur Agent-Netz)",
+        logger.info("Preview server listening on port %s (agent network only)",
                     config.PREVIEW_PORT)
 
     async def stop(self) -> None:
@@ -167,7 +167,7 @@ class PreviewServer:
         try:
             await self._handle_conn(reader, writer)
         except Exception:
-            logger.debug("Preview-Connection-Fehler", exc_info=True)
+            logger.debug("Preview connection error", exc_info=True)
         finally:
             try:
                 writer.close()
@@ -215,7 +215,7 @@ class PreviewServer:
             return
 
         hdrs = dict(headers)
-        if b"transfer-encoding" in hdrs:  # Chunked-Uploads → 411
+        if b"transfer-encoding" in hdrs:  # chunked uploads → 411
             await _write_all(writer, build_error(411))
             return
         try:
@@ -224,8 +224,8 @@ class PreviewServer:
             await _write_all(writer, build_error(400))
             return
 
-        # Relay-Slot reservieren (s. _RELAY_MAX_CONCURRENT) — ohne Slot
-        # wird kein Relay-Prozess gespawnt (pids-Schutz).
+        # reserve relay slot (see _RELAY_MAX_CONCURRENT) — without a slot
+        # no relay process is spawned (pids protection).
         sem = self._relay_sem(key, port)
         try:
             await asyncio.wait_for(
@@ -235,7 +235,7 @@ class PreviewServer:
                 503, "Zu viele parallele Preview-Verbindungen"))
             return
 
-        # Container + Relay (sync docker-CLI → Executor)
+        # container + relay (sync docker CLI → executor)
         try:
             proc = await loop.run_in_executor(
                 None, self._spawn_relay, key, port)
@@ -253,7 +253,7 @@ class PreviewServer:
             err_buf = bytearray()
 
             def _drain_err() -> None:
-                # stderr-Drain (Pipe sonst voll → Relay blockiert)
+                # stderr drain (pipe would otherwise fill up → relay blocks)
                 try:
                     while True:
                         chunk = os.read(proc.stderr.fileno(), 65536)
@@ -265,24 +265,24 @@ class PreviewServer:
                     pass
             threading.Thread(target=_drain_err, daemon=True).start()
 
-            # Relay-STDOUT via add_reader (0 Executor-Threads pro
-            # Connection, s. _FdStreamReader). Vor dem Request senden
-            # anlegen: frühe Antwort-Bytes liegen sicher im Kernel-Pipe-
-            # Puffer.
+            # relay STDOUT via add_reader (0 executor threads per
+            # connection, see _FdStreamReader). Create before sending the
+            # request: early response bytes are safely held in the kernel pipe
+            # buffer.
             out = _FdStreamReader(loop, proc.stdout.fileno())
 
-            # Upstream-Request an den Relay (→ Ziel im Container).
-            # WICHTIG: flushen — Popen.stdin ist ein BufferedWriter;
-            # ohne Flush bliebe der (kleine) Head im Puffer und der
-            # Relay würde nie den Request sehen (→ Head-Timeout/504).
+            # upstream request to the relay (→ target in the container).
+            # IMPORTANT: flush — Popen.stdin is a BufferedWriter;
+            # without a flush the (small) head would stay in the buffer and the
+            # relay would never see the request (→ head timeout/504).
             async def _send_to_relay(data: bytes) -> None:
                 def _write_flush() -> None:
                     proc.stdin.write(data)
                     proc.stdin.flush()
                 await loop.run_in_executor(None, _write_flush)
 
-            # Upstream: App-Pfad direkt — die Apps laufen auf /
-            # (Subdomain-Preview; es gibt keinen Base-Pfad mehr).
+            # upstream: app path directly — the apps run on /
+            # (subdomain preview; there is no base path anymore).
             _, upgrade_wanted, _ = filter_hop_by_hop(headers)
             up_head = build_request_head(method, rest, headers)
             await _send_to_relay(up_head)
@@ -297,19 +297,19 @@ class PreviewServer:
                         reader.read(min(65536, content_length)),
                         timeout=_REQ_BODY_TIMEOUT)
                 except asyncio.TimeoutError:
-                    break  # Client liefert nicht mehr → Best-Effort
+                    break  # client no longer delivers → best effort
                 if not chunk:
-                    break  # Client fertig vorzeitig → Best-Effort
+                    break  # client finished early → best effort
                 await _send_to_relay(chunk)
                 content_length -= len(chunk)
 
             if not upgrade_wanted:
-                # Request vollständig weitergeleitet → EOF an den Relay
-                # (→ Half-Close Richtung Ziel). Damit kann der Relay
-                # sofort exitieren, sobald das Ziel die Connection
-                # schließt — die Session wartet nicht bis zum 120-s-
-                # Idle-Timeout auf einen Relay-EOF, der ohne Stdin-EOF
-                # nie kommt.
+                # request fully forwarded → EOF to the relay
+                # (→ half-close towards the target). This lets the relay
+                # exit immediately once the target closes the connection
+                # — the session doesn't wait until the 120 s
+                # idle timeout for a relay EOF that without stdin EOF
+                # would never come.
                 def _close_stdin() -> None:
                     try:
                         proc.stdin.close()
@@ -317,7 +317,7 @@ class PreviewServer:
                         pass
                 await loop.run_in_executor(None, _close_stdin)
 
-            # Antwort-Head vom Relay (Ziel-Connect-Fehler → EOF → 502)
+            # response head from the relay (target connect error → EOF → 502)
             head_buf = bytearray()
             try:
                 while b"\r\n\r\n" not in head_buf:
@@ -325,17 +325,17 @@ class PreviewServer:
                         out.read(65536), timeout=_HEAD_TIMEOUT)
                     if not chunk:
                         err_text = err_buf.decode(errors="replace").strip()
-                        logger.warning("Preview %s Port %s ohne Head: %s",
+                        logger.warning("Preview %s port %s without head: %s",
                                        key, port, err_text[:300])
                         await _write_all(writer, build_error(
                             502, err_text or "Ziel-Server nicht erreichbar"))
                         return
                     head_buf.extend(chunk)
-                    # Limit gilt für den ANSWER-HEAD — ein einzelnes Read
-                    # kann aber bis zu 64 KB HEAD+BODY liefern (lokale
-                    # Pipes liefern große Antworten oft in einem Stück).
-                    # 128 KB = 2× Max-Read, damit nur ein wirklich riesiger
-                    # Head (z. B. 100-KB-Cookies) abgebrochen wird.
+                    # The limit applies to the ANSWER HEAD — but a single read
+                    # can deliver up to 64 KB HEAD+BODY (local
+                    # pipes often deliver large responses in one piece).
+                    # 128 KB = 2× max read, so that only a truly huge
+                    # head (e.g. 100 KB cookies) is aborted.
                     if len(head_buf) > 131072:
                         await _write_all(writer, build_error(502))
                         return
@@ -352,8 +352,8 @@ class PreviewServer:
             await _write_all(writer, build_response_head(status, resp_headers))
 
             if status == 101:
-                # Upgrade (WebSocket o. Ä.): leftover kann schon Frame-
-                # Bytes enthalten → zuerst weiterreichen, dann pumpen.
+                # upgrade (WebSocket etc.): leftover may already contain frame
+                # bytes → pass those on first, then pump.
                 if leftover:
                     await _write_all(writer, leftover)
 
@@ -373,7 +373,7 @@ class PreviewServer:
                     eod = body.feed(leftover)
 
                 async def _pump_step() -> bool:
-                    """Ein 64-KB-Schritt (Relay-Read + Client-Write);
+                    """One 64 KB step (relay read + client write);
                     True = EOD/EOF."""
                     nonlocal eod
                     chunk = await out.read(65536)
@@ -388,15 +388,15 @@ class PreviewServer:
                         eod = await asyncio.wait_for(
                             _pump_step(), timeout=_PUMP_IDLE_TIMEOUT)
                     except asyncio.TimeoutError:
-                        # Totstiller Client/Upstream (kein FIN) → Session
-                        # beenden, sonst hängt das Relay für immer.
+                        # dead-silent client/upstream (no FIN) → end session,
+                        # otherwise the relay hangs forever.
                         logger.warning(
-                            "Preview %s Port %s: Idle-Timeout (%.0f s) — "
-                            "beende Relay-Session", key, port,
+                            "Preview %s port %s: idle timeout (%.0f s) — "
+                            "ending relay session", key, port,
                             _PUMP_IDLE_TIMEOUT)
                         break
         finally:
-            # Relay-Session beenden (neuer Prozess je Request — s. Plan)
+            # end relay session (new process per request — see plan)
             sem.release()
             if out is not None:
                 out.close()
@@ -417,18 +417,18 @@ class PreviewServer:
                 except Exception:
                     pass
 
-    # ── Relay-Spawn (sync, läuft im Executor) ─────────────────────
+    # ── Relay spawn (sync, runs in the executor) ─────────────────────
 
     def _spawn_relay(self, key: str, port: int) -> subprocess.Popen | None:
-        """Container prüfen + Relay sicherstellen + Exec starten."""
+        """Check container + ensure relay + start exec."""
         REGISTRY.touch(key)
         if docker_ops.container_state(key) != "running":
-            docker_ops._ensure_running(key)  # fehlt → DockerError(409)
+            docker_ops._ensure_running(key)  # missing → DockerError(409)
         docker_ops.ensure_relay(key)
         try:
-            # GOMAXPROCS=1: Go-Runtime je Relay von ~5 auf ~2 Threads
-            # (reduziert den pids-Druck bei Ladebursts; Relay ist I/O-,
-            # nicht CPU-lastig → kein Performance-Verlust).
+            # GOMAXPROCS=1: Go runtime per relay from ~5 to ~2 threads
+            # (reduces pids pressure during load bursts; relay is I/O-,
+            # not CPU-bound → no performance loss).
             return subprocess.Popen(
                 ["docker", "exec", "-i", "-e", "GOMAXPROCS=1",
                  docker_ops.container_name(key),

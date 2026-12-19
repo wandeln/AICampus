@@ -14,11 +14,11 @@ from config import DATABASE_URL
 
 # ─── Connection Pool Settings ────────────────────────────────────
 if "sqlite" in DATABASE_URL:
-    # NullPool: jede Session öffnet eine eigene Connection und schließt sie
-    # nach Gebrauch wieder. Ein begrenzter Pool (Default 5+10) lief bei
-    # langen Requests (LLM-Generierung, Import-Jobs) komplett leer → alle
-    # übrigen Requests warteten bis zu 30 s auf eine Connection
-    # (Server-Ausfall 2026-10-06, siehe docs/LLM-plans/db-incident-2026-10-06.md).
+    # NullPool: each session opens its own connection and closes it
+    # after use. A bounded pool (default 5+10) ran completely empty with
+    # long requests (LLM generation, import jobs) → all other
+    # requests waited up to 30 s for a connection
+    # (server outage 2026-10-06, see docs/LLM-plans/db-incident-2026-10-06.md).
     engine = create_engine(
         DATABASE_URL,
         echo=False,              # Set True for SQL-debug output
@@ -28,19 +28,19 @@ if "sqlite" in DATABASE_URL:
 
     @event.listens_for(engine, "connect")
     def _sqlite_pragmas(dbapi_conn, connection_record):
-        """Pragmas je Connection (bei connect: journal_mode greift nur
-        außerhalb eines Transaktionskontexts).
+        """Pragmas per connection (on connect: journal_mode only takes effect
+        outside a transaction context).
 
-        - WAL: Reader und Writer blockieren sich nicht mehr gegenseitig.
-          Ohne WAL (journal_mode=delete) hat eine einzige gehaltene
-          Read-Connection (z. B. eine Session während eines mehrminütigen
-          LLM-Calls) alle Writes mit „database is locked“ blockiert.
-        - busy_timeout: bis zu 10 s auf eine Sperre warten (z. B. vom
-          Compute-Agenten), statt 5 s wie pysqlite-Default.
-        - foreign_keys: FK-Constraints erzwingen. Ohne sie können Zeilen
-          auf gelöschte Eltern schreiben (z. B. ein Kapitel in einen
-          bereits gelöschten Kurs) und bei ID-Wiederverwendung still in
-          einem neuen Kurs auftauchen.
+        - WAL: readers and writers no longer block each other.
+          Without WAL (journal_mode=delete) a single held
+          read connection (e.g. a session during a multi-minute
+          LLM call) blocked all writes with "database is locked".
+        - busy_timeout: wait up to 10 s for a lock (e.g. from the
+          compute agent), instead of 5 s like the pysqlite default.
+        - foreign_keys: enforce FK constraints. Without them rows can
+          reference deleted parents (e.g. a chapter in an
+          already deleted course) and silently show up in a new course
+          on ID reuse.
         """
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA journal_mode=WAL")
@@ -63,16 +63,16 @@ def create_db_and_tables():
 
 
 def _sqlite_drop_column(conn, table: str, column: str) -> None:
-    """Entfernt eine Spalte (SQLite).
+    """Removes a column (SQLite).
 
-    SQLite >= 3.35: ALTER TABLE ... DROP COLUMN; ältere Versionen:
-    Tabellen-Rebuild (neue Tabelle anlegen, Daten kopieren, alte löschen).
+    SQLite >= 3.35: ALTER TABLE ... DROP COLUMN; older versions:
+    table rebuild (create new table, copy data, drop old one).
     """
     try:
         conn.exec_driver_sql(f"ALTER TABLE {table} DROP COLUMN {column}")
         return
     except Exception:
-        pass  # SQLite < 3.35 → Rebuild
+        pass  # SQLite < 3.35 → rebuild
 
     cols = [
         row[1]
@@ -82,8 +82,8 @@ def _sqlite_drop_column(conn, table: str, column: str) -> None:
     create_sql = conn.exec_driver_sql(
         "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)
     ).fetchone()[0]
-    # Die Spalten-Definition aus dem CREATE-TABLE-DDL entfernen. Zwei Fälle:
-    # 1) eigene Zeile (so legt SQLAlchemy die Tabelle an)
+    # Remove the column definition from the CREATE TABLE DDL. Two cases:
+    # 1) own line (this is how SQLAlchemy creates the table)
     new_create = re.sub(
         rf"^[ \t]*{re.escape(column)}[ \t]+[^\n]*\n",
         "",
@@ -91,8 +91,8 @@ def _sqlite_drop_column(conn, table: str, column: str) -> None:
         count=1,
         flags=re.IGNORECASE | re.MULTILINE,
     )
-    # 2) an die vorherige Zeile angehängt (so schreibt SQLite das DDL nach
-    #    ALTER TABLE ... ADD COLUMN um)
+    # 2) appended to the previous line (this is how SQLite rewrites the DDL after
+    #    ALTER TABLE ... ADD COLUMN)
     if re.search(rf"\b{re.escape(column)}\b", new_create, flags=re.IGNORECASE):
         new_create = re.sub(
             rf",\s*{re.escape(column)}[ \t]+[A-Za-z0-9_()+'\" ]*",
@@ -119,31 +119,31 @@ def _sqlite_drop_column(conn, table: str, column: str) -> None:
 
 
 def migrate_schema():
-    """Migriert Schema-Änderungen an bestehenden Datenbanken.
+    """Migrates schema changes on existing databases.
 
-    create_all() legt nur fehlende Tabellen an, ergänzt aber keine neuen
-    Spalten bzw. entfernt keine entfallene. Hier werden fehlende Spalten
-    nachgezogen und obsolete Spalten entfernt (SQLite + PostgreSQL).
+    create_all() only creates missing tables, but doesn't add new
+    columns or remove dropped ones. Here missing columns are
+    added and obsolete columns removed (SQLite + PostgreSQL).
     """
     column_migrations = {
         "course_invites": {
-            "role": "VARCHAR(7) NOT NULL DEFAULT 'STUDENT'",  # Beitritts-Rolle des Links
+            "role": "VARCHAR(7) NOT NULL DEFAULT 'STUDENT'",  # join role of the link
         },
         "users": {
-            "avatar": "VARCHAR",  # relatives Pfad des Profilbilds (avatars/<uuid>.<ext>)
-            "deleted_at": "DATETIME",  # Soft Delete (null = aktiv)
-            "profile": "TEXT",  # Steckbrief (Markdown), öffentlich unter /u/<username>
+            "avatar": "VARCHAR",  # relative path of the profile picture (avatars/<uuid>.<ext>)
+            "deleted_at": "DATETIME",  # soft delete (null = active)
+            "profile": "TEXT",  # profile bio (Markdown), public at /u/<username>
             "ui_language": "VARCHAR(10)",  # UI language (NULL = detect from browser once)
         },
         "global_settings": {
             "llm_api_url_public": "VARCHAR",
             "llm_api_key_public": "VARCHAR",
             "llm_model_public": "VARCHAR",
-            # Image-Endpoint (Bilder erstellen/editieren, z. B. Qwen-Image via vLLM-Omni)
+            # image endpoint (create/edit images, e.g. Qwen-Image via vLLM-Omni)
             "llm_image_api_url": "VARCHAR",
             "llm_image_api_key": "VARCHAR",
             "llm_image_model": "VARCHAR",
-            # OIDC (Shibboleth-Login)
+            # OIDC (Shibboleth login)
             "use_oidc": "BOOLEAN DEFAULT 0",
             "oidc_discovery_url": "VARCHAR",
             "oidc_client_id": "VARCHAR",
@@ -151,50 +151,50 @@ def migrate_schema():
             "oidc_scopes": "VARCHAR",
             "oidc_allowed_affiliations": "VARCHAR",
             "oidc_button_label": "VARCHAR",
-            # Compute/Workspaces (per-Student-Docker-Container)
+            # compute/workspaces (per-student Docker containers)
             "compute_enabled": "BOOLEAN DEFAULT 0",
-            "compute_agents": "VARCHAR",  # JSON-Liste [{name,url,key,gpu}]
+            "compute_agents": "VARCHAR",  # JSON list [{name,url,key,gpu}]
             "compute_idle_timeout": "INTEGER DEFAULT 1200",
             "workspace_gpu_enabled": "BOOLEAN DEFAULT 0",
             "compute_gpu_max_jobs": "INTEGER DEFAULT 8",
         },
         "course_script_sections": {
-            "summary": "TEXT",  # Interne LLM-Zusammenfassung (nicht für Studenten)
-            "deleted_at": "DATETIME",  # Soft Delete (null = aktiv)
+            "summary": "TEXT",  # internal LLM summary (not for students)
+            "deleted_at": "DATETIME",  # soft delete (null = active)
         },
         "forum_messages": {
-            "channel_id": "INTEGER",  # Forum-Kanal, dem die Nachricht zugeordnet ist
+            "channel_id": "INTEGER",  # forum channel the message belongs to
         },
         "script_questions": {
-            "quote_ctx": "VARCHAR(2000)",  # Kontext um die Quote (eindeutige Ortung)
-            "quote_off": "INTEGER",  # Startoffset der Quote innerhalb von quote_ctx
-            "is_anonymous": "BOOLEAN DEFAULT 0",  # Name ausgeblendet (außer für Autor)
-            # Fragen zu Folien (Präsentation): Deck + Folie (null = Skript-Frage)
+            "quote_ctx": "VARCHAR(2000)",  # context around the quote (unambiguous location)
+            "quote_off": "INTEGER",  # start offset of the quote within quote_ctx
+            "is_anonymous": "BOOLEAN DEFAULT 0",  # name hidden (except for the author)
+            # questions about slides (presentation): deck + slide (null = script question)
             "deck_id": "INTEGER",
             "slide_uid": "VARCHAR(64)",
             "slide_h": "INTEGER DEFAULT 0",
             "slide_v": "INTEGER DEFAULT 0",
         },
         "script_notes": {
-            # Private Notizen zu Folien: Deck + Folie (null = Skript-Notiz)
+            # private notes on slides: deck + slide (null = script note)
             "deck_id": "INTEGER",
             "slide_uid": "VARCHAR(64)",
             "slide_h": "INTEGER DEFAULT 0",
             "slide_v": "INTEGER DEFAULT 0",
         },
         "mcp_events": {
-            "error": "VARCHAR(500)",  # Fehlermeldung fehlgeschlagener Tool-Calls (Analytics)
+            "error": "VARCHAR(500)",  # error message of failed tool calls (analytics)
         },
         "user_courses": {
-            "annotation": "TEXT",  # Freie Anmerkung je Mitglied (z.B. Übungsgruppe)
+            "annotation": "TEXT",  # free note per member (e.g. exercise group)
         },
         "courses": {
-            "toc_visible": "BOOLEAN DEFAULT 1",  # Inhaltsverzeichnis für Studenten sichtbar
-            "deleted_at": "DATETIME",  # Soft Delete (null = aktiv)
-            # short_info kommt aus dem Rename (s. column_renames) — hier NICHT
-            # ergänzen, sonst würde sie doppelt angelegt und das Rename übersprungen.
-            "teaser_media_id": "INTEGER",  # Teaser-Medium aus den Kurs-Medien (null = ohne)
-            # Lebenszyklus: Freigabe/Selbst-Beitritt + Archivierung
+            "toc_visible": "BOOLEAN DEFAULT 1",  # table of contents visible to students
+            "deleted_at": "DATETIME",  # soft delete (null = active)
+            # short_info comes from the rename (see column_renames) — do NOT
+            # add it here, otherwise it would be created twice and the rename skipped.
+            "teaser_media_id": "INTEGER",  # teaser medium from the course media (null = none)
+            # lifecycle: approval/self-enrollment + archiving
             "enroll_open": "BOOLEAN DEFAULT 0",
             "enroll_until": "DATETIME",
             "max_participants": "INTEGER",
@@ -202,128 +202,128 @@ def migrate_schema():
             "language": "VARCHAR(10) NOT NULL DEFAULT 'de'",  # course language; existing courses are German
         },
         "tasks": {
-            # (Legacy-Spalten workspace_spec/workspace_dataset wurden mit dem
-            # Skript-Modell ersetzt — siehe column_drops; Migration:
-            # scripts/migrate_workspace_scripts.py, einmalig gelaufen.)
-            "workspace_main_file": "VARCHAR",  # Editor-Hauptdatei (relativ)
-            "workspace_assets_status": "TEXT",  # JSON je Agent: assets + task_image-Status
-            "workspace_engines": "VARCHAR",  # JSON-Liste Engine-Namen (geordnet) — Engine-Pool
-            "workspace_image": "VARCHAR",  # Image-Spec-Name (Kurs-Scope > global)
-            # Skript-basiertes Workspace-Modell (Umgebung je Aufgabe):
-            "workspace_timeout": "INTEGER DEFAULT 900",  # Run-Timeout (s, 1–7200)
-            "workspace_cpu": "REAL DEFAULT 2",  # CPU-Limit
-            "workspace_memory": "VARCHAR DEFAULT '4g'",  # Memory-Limit
-            "workspace_disk_quota": "REAL DEFAULT 1.0",  # Disk-Quota des Student-Volumes in GB (0 = ohne Limit)
-            "workspace_internet": "BOOLEAN DEFAULT 0",  # Internet für Studenten-Läufe
-            "workspace_preview_root_ports": "VARCHAR",  # JSON-Liste Ports ohne Base-Path-Preview (z. B. [8000])
-            "mc_data": "TEXT",  # Multiple-Choice: Fragen/Optionen/Feedback als JSON
-            "text_template": "TEXT",  # Text-Aufgabe: Antwort-Gerüst (Lückentext/Tabelle) als Markdown
-            "auto_grading_enabled": "BOOLEAN DEFAULT 1",  # Automatische LLM-Korrektur (Default: AN)
-            "solution_release": "VARCHAR(10) DEFAULT 'never'",  # Musterlösung für Studenten: never | closed | always
-            # Upload-Aufgaben: Original-Dateinamen (Datei unter data/upload_tasks/{task_id}/)
-            "upload_template": "VARCHAR",  # Template-Datei (Download für Studenten)
-            "upload_solution_file": "VARCHAR",  # Musterlösungs-Datei (versteckt, LLM-Grading)
-            "applet_src": "VARCHAR",  # Applet-Aufgabe: /media/…/x.html#params
-            "deleted_at": "DATETIME",  # Soft Delete (null = aktiv)
+            # (legacy columns workspace_spec/workspace_dataset were replaced with the
+            # script model — see column_drops; migration:
+            # scripts/migrate_workspace_scripts.py, ran once.)
+            "workspace_main_file": "VARCHAR",  # editor main file (relative)
+            "workspace_assets_status": "TEXT",  # JSON per agent: assets + task_image status
+            "workspace_engines": "VARCHAR",  # JSON list of engine names (ordered) — engine pool
+            "workspace_image": "VARCHAR",  # image spec name (course scope > global)
+            # script-based workspace model (environment per task):
+            "workspace_timeout": "INTEGER DEFAULT 900",  # run timeout (s, 1–7200)
+            "workspace_cpu": "REAL DEFAULT 2",  # CPU limit
+            "workspace_memory": "VARCHAR DEFAULT '4g'",  # memory limit
+            "workspace_disk_quota": "REAL DEFAULT 1.0",  # disk quota of the student volume in GB (0 = no limit)
+            "workspace_internet": "BOOLEAN DEFAULT 0",  # internet for student runs
+            "workspace_preview_root_ports": "VARCHAR",  # JSON list of ports without base-path preview (e.g. [8000])
+            "mc_data": "TEXT",  # multiple choice: questions/options/feedback as JSON
+            "text_template": "TEXT",  # text task: answer scaffold (cloze/table) as Markdown
+            "auto_grading_enabled": "BOOLEAN DEFAULT 1",  # automatic LLM grading (default: ON)
+            "solution_release": "VARCHAR(10) DEFAULT 'never'",  # sample solution for students: never | closed | always
+            # upload tasks: original file names (file under data/upload_tasks/{task_id}/)
+            "upload_template": "VARCHAR",  # template file (download for students)
+            "upload_solution_file": "VARCHAR",  # sample solution file (hidden, LLM grading)
+            "applet_src": "VARCHAR",  # applet task: /media/…/x.html#params
+            "deleted_at": "DATETIME",  # soft delete (null = active)
         },
         "submissions": {
-            "workspace_snapshot": "VARCHAR",  # Pfad zu workspace.tar.gz
-            "mc_result": "TEXT",  # MC: persistiertes Grading-Ergebnis (JSON)
-            "upload_file": "VARCHAR",  # Upload-Aufgabe: Original-Dateiname (submissions/{id}/<name>)
-            "applet_result": "TEXT",  # Applet-Aufgabe: JSON {score, feedback, state}
+            "workspace_snapshot": "VARCHAR",  # path to workspace.tar.gz
+            "mc_result": "TEXT",  # MC: persisted grading result (JSON)
+            "upload_file": "VARCHAR",  # upload task: original file name (submissions/{id}/<name>)
+            "applet_result": "TEXT",  # applet task: JSON {score, feedback, state}
         },
         "task_workspace_files": {
-            "sort_order": "INTEGER",  # manuelle Dateireihenfolge je Ordner (NULL = alphabetisch)
-            "access": "VARCHAR(16)",  # explizite Zugriffs-Klasse (NULL=erben; readonly/hidden)
+            "sort_order": "INTEGER",  # manual file order per folder (NULL = alphabetical)
+            "access": "VARCHAR(16)",  # explicit access class (NULL=inherit; readonly/hidden)
         },
         "content_versions": {
-            "file_snapshot": "VARCHAR",  # relativer Pfad des Workspace-Dateibau-Snapshots (nur Task-Versionen)
+            "file_snapshot": "VARCHAR",  # relative path of the workspace file tree snapshot (task versions only)
         },
         "workspace_runs": {
-            "submission_id": "INTEGER",  # Grading-/Tutor-Rerun: Link zur Einreichung
+            "submission_id": "INTEGER",  # grading/tutor rerun: link to the submission
         },
         "course_settings": {
-            "compute_enabled": "BOOLEAN",  # None = globale Settings (Workspace-Aufgaben)
-            "compute_gpu_enabled": "BOOLEAN",  # None = global (GPU-Passthrough)
-            "compute_agents": "VARCHAR",  # JSON-Liste [{name,url,key,gpu}] (Override)
+            "compute_enabled": "BOOLEAN",  # None = global settings (workspace tasks)
+            "compute_gpu_enabled": "BOOLEAN",  # None = global (GPU passthrough)
+            "compute_agents": "VARCHAR",  # JSON list [{name,url,key,gpu}] (override)
         },
         "course_materials": {
-            "display_order": "INTEGER DEFAULT 0",  # Reihenfolge (mehrere Slide-Decks pro Kurs)
-            "summary": "TEXT",  # Interne LLM-Zusammenfassung (nicht für Studenten; Slide-Decks)
-            "deleted_at": "DATETIME",  # Soft Delete (null = aktiv)
+            "display_order": "INTEGER DEFAULT 0",  # order (multiple slide decks per course)
+            "summary": "TEXT",  # internal LLM summary (not for students; slide decks)
+            "deleted_at": "DATETIME",  # soft delete (null = active)
         },
         "course_imports": {
-            "slides_plan": "JSON NOT NULL DEFAULT '[]'",  # Folien-Plan (separat vom Skript-Plan)
-            "references_status": "VARCHAR(20) DEFAULT 'pending'",  # Stufe: Quellen-Import
-            "reference_map": "JSON NOT NULL DEFAULT '{}'",  # detektierte Quellen (BibTeX-Keys)
-            "ref_extract_status": "VARCHAR(20) DEFAULT 'pending'",  # Stufe: LLM-Quellen-Extraktion
-            "slides_plan_status": "VARCHAR(20) DEFAULT 'pending'",  # Stufe: Folien-Planner
-            "tasks_plan": "JSON NOT NULL DEFAULT '[]'",  # Aufgaben-Plan (1 Eintrag = 1 Übungsaufgabe)
-            "tasks_plan_status": "VARCHAR(20) DEFAULT 'pending'",  # Stufe: Aufgaben-Planner
-            "tasks_status": "VARCHAR(20) DEFAULT 'pending'",  # Stufe: Aufgaben-Generierung
+            "slides_plan": "JSON NOT NULL DEFAULT '[]'",  # slide plan (separate from the script plan)
+            "references_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: source import
+            "reference_map": "JSON NOT NULL DEFAULT '{}'",  # detected sources (BibTeX keys)
+            "ref_extract_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: LLM source extraction
+            "slides_plan_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: slide planner
+            "tasks_plan": "JSON NOT NULL DEFAULT '[]'",  # task plan (1 entry = 1 exercise task)
+            "tasks_plan_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: task planner
+            "tasks_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: task generation
         },
         "course_media": {
-            "content_hash": "VARCHAR(64)",  # SHA256 der Quelldatei (Medien-Import-Dedup)
-            "deleted_at": "DATETIME",  # Soft Delete (null = aktiv)
+            "content_hash": "VARCHAR(64)",  # SHA256 of the source file (media import dedup)
+            "deleted_at": "DATETIME",  # soft delete (null = active)
         },
         "llm_debug_entries": {
-            "user_id": "INTEGER",  # auslösender User (NULL = kein User-Kontext)
+            "user_id": "INTEGER",  # triggering user (NULL = no user context)
         },
         "notifications": {
-            "channel_id": "INTEGER",  # Forum-Kanal (nur forum_message; Auto-Read beim Kanal-Besuch)
-            "chat_id": "INTEGER",  # DM-Chat (nur dm_message; Auto-Read beim Chat-Öffnen)
+            "channel_id": "INTEGER",  # forum channel (forum_message only; auto-read on channel visit)
+            "chat_id": "INTEGER",  # DM chat (dm_message only; auto-read on chat open)
         },
         "challenges": {
-            "display_order": "INTEGER DEFAULT 0",  # Reihenfolge (Gleichstand → Name)
+            "display_order": "INTEGER DEFAULT 0",  # order (tie → name)
         },
         "mcp_tokens": {
-            "allow_write": "BOOLEAN DEFAULT 1",  # PAT-Write-Schalter (Einstellungen → MCP)
+            "allow_write": "BOOLEAN DEFAULT 1",  # PAT write switch (settings → MCP)
         },
-        # Zugriff pro Kurs ('read'/'write'); NULL = noch nicht migriert (s. _migrate_mcp_course_access)
+        # access per course ('read'/'write'); NULL = not yet migrated (see _migrate_mcp_course_access)
         "mcp_token_courses": {"access": "VARCHAR(10)"},
         "mcp_oauth_grant_courses": {"access": "VARCHAR(10)"},
         "mcp_oauth_tokens": {
-            # Replay-Toleranz für Refresh-Rotation (ChatGPT-400s, s. McpOAuthToken)
+            # replay tolerance for refresh rotation (ChatGPT 400s, see McpOAuthToken)
             "prev_refresh_hash": "VARCHAR(64)",
             "prev_refresh_valid_until": "DATETIME",
         },
     }
     column_drops = {
-        "course_media": ["is_visible"],  # Sichtbarkeit steuert der einbindende Inhalt
-        "course_imports": ["refine_status"],  # Stufe „Nachbesserung“ entfallen
-        # YAML-Spec-Modell abgelöst durch Skripte + Simple-Felder (2026-09);
-        # Migration: scripts/migrate_workspace_scripts.py (einmalig, gelaufen).
-        # Artefakt-Sammlung entfernt (2026-09): Ergebnisdaten kommen per
-        # Test-Output (test.sh/.test_private.sh echoen Metriken knapp).
-        # Code-Aufgaben entfernt (2026-10): Vorlage/Tests durch Workspace ersetzt.
+        "course_media": ["is_visible"],  # visibility is controlled by the embedding content
+        "course_imports": ["refine_status"],  # stage "revision" dropped
+        # YAML spec model replaced by scripts + simple fields (2026-09);
+        # migration: scripts/migrate_workspace_scripts.py (once, ran).
+        # artifact collection removed (2026-09): result data comes via
+        # test output (test.sh/.test_private.sh echo metrics concisely).
+        # code tasks removed (2026-10): template/tests replaced by workspace.
         "tasks": ["workspace_spec", "workspace_dataset", "workspace_artifacts",
                   "code_template", "test_code"],
-        # is_public (Pfad-Konvention) abgelöst durch explizite access-Klassen;
-        # Migration: scripts/migrate_workspace_access.py (einmalig).
+        # is_public (path convention) replaced by explicit access classes;
+        # migration: scripts/migrate_workspace_access.py (once).
         "task_workspace_files": ["is_public"],
-        # Einladungslink (2026-12): Gast-Rechte = Studi-Rechte (Deck-Zugriffsstufe);
-        # Link aus = Zeile löschen (Links mit level 'off' werden vorher gelöscht).
+        # invite link (2026-12): guest rights = student rights (deck access level);
+        # link off = delete row (links with level 'off' are deleted beforehand).
         "slide_invites": ["level"],
     }
-    # Spalten-Umbenennungen (idempotent): Tabelle -> {alter Name: neuer Name}
+    # column renames (idempotent): table -> {old name: new name}
     column_renames = {
-        # Code-Aufgaben entfernt (2026-10): Spalte speichert nur noch die
-        # MC-Antworten (mc:v1:<json>-Payload).
+        # code tasks removed (2026-10): column now stores only the
+        # MC answers (mc:v1:<json> payload).
         "submissions": {"code_solution": "mc_answers"},
-        # Semester-Label ist optional und frei nutzbar (Kurs-Label/Modulnummer).
+        # semester label is optional and freely usable (course label/module number).
         "courses": {"semester": "short_info"},
     }
     is_sqlite = "sqlite" in DATABASE_URL
 
     with engine.begin() as conn:
-        # Unique-Constraint (max. ein Material pro Kurs & Typ) ist obsolet:
-        # Pro Kurs dürfen mehrere Slide-Decks existieren (Skripte sind
-        # Kapitel und liegen in course_script_sections).
+        # unique constraint (max. one material per course & type) is obsolete:
+        # multiple slide decks may exist per course (scripts are
+        # chapters and live in course_script_sections).
         if is_sqlite:
-            # In SQLite ist das Constraint Teil des CREATE-TABLE-DDLs
-            # (UNIQUE-Table-Constraint, realisiert als Auto-Index) und kann
-            # nicht per DROP INDEX entfernt werden → Tabelle ohne das
-            # Constraint neu aufbauen, Daten übernehmen, alte Tabelle ersetzen.
+            # In SQLite the constraint is part of the CREATE TABLE DDL
+            # (UNIQUE table constraint, realized as auto index) and can't
+            # be removed via DROP INDEX → rebuild the table without the
+            # constraint, copy data, replace the old table.
             row = conn.exec_driver_sql(
                 "SELECT sql FROM sqlite_master WHERE type='table' AND name='course_materials'"
             ).fetchone()
@@ -347,7 +347,7 @@ def migrate_schema():
                 )
                 conn.exec_driver_sql("DROP TABLE course_materials")
                 conn.exec_driver_sql(f"ALTER TABLE {tmp} RENAME TO course_materials")
-                # Sekundärindex wird mit der alten Tabelle gelöscht → neu anlegen
+                # secondary index is dropped with the old table → recreate
                 conn.exec_driver_sql(
                     "CREATE INDEX ix_course_materials_course_id"
                     " ON course_materials (course_id)"
@@ -417,12 +417,12 @@ def migrate_schema():
 
         _migrate_mcp_course_access(conn)
 
-    # Eigene Connection: PRAGMA foreign_keys greift nur außerhalb einer
-    # Transaktion (s. Funktion).
+    # own connection: PRAGMA foreign_keys only takes effect outside a
+    # transaction (see function).
     _migrate_courses_autoincrement()
 
 
-# Write zählt nur, wenn der User im Kurs Tutor/Prof (oder global Admin) ist.
+# write only counts if the user is tutor/prof in the course (or global admin).
 _MCP_CAN_WRITE_SQL = (
     "(EXISTS (SELECT 1 FROM users u WHERE u.id = {uid} AND u.role = 'ADMIN')"
     " OR EXISTS (SELECT 1 FROM user_courses uc WHERE uc.user_id = {uid}"
@@ -431,17 +431,17 @@ _MCP_CAN_WRITE_SQL = (
 
 
 def _migrate_slide_invites_off(conn) -> None:
-    """Einmalig vor dem Drop von slide_invites.level: Links mit level 'off'
-    waren ungültig → löschen (ohne level-Spalte gälten sie sonst als aktiv)."""
+    """One-time before dropping slide_invites.level: links with level 'off'
+    were invalid → delete them (without the level column they would count as active)."""
     cols = {c["name"] for c in inspect(conn).get_columns("slide_invites")} if inspect(conn).has_table("slide_invites") else set()
     if "level" in cols:
         conn.exec_driver_sql("DELETE FROM slide_invites WHERE level = 'off'")
 
 
 def _migrate_mcp_course_access(conn) -> None:
-    """Einmalig (idempotent, nur Zeilen mit access IS NULL): alter globaler
-    Write-Schalter → Zugriff pro Kurs. 'write' nur dort, wo heute tatsächlich
-    geschrieben werden konnte (Schalter an UND Tutor/Prof/Admin), sonst 'read'.
+    """One-time (idempotent, only rows with access IS NULL): old global
+    write switch → per-course access. 'write' only where writing was actually
+    possible so far (switch on AND tutor/prof/admin), otherwise 'read'.
     """
     tok_uid = "(SELECT t.user_id FROM mcp_tokens t WHERE t.id = mcp_token_courses.token_id)"
     conn.exec_driver_sql(
@@ -460,15 +460,15 @@ def _migrate_mcp_course_access(conn) -> None:
 
 
 def _migrate_courses_autoincrement() -> None:
-    """Einmalig: courses-Table ohne ID-Wiederverwendung aufbauen (SQLite).
+    """One-time: rebuild courses table without ID reuse (SQLite).
 
-    Ohne AUTOINCREMENT setzt SQLite die nächste Kurs-ID auf die zuletzt
-    gelöschte Rowid — verwaiste Restdaten des gelöschten Kurses würden
-    dann stillschweigend zum neuen Kurs „gehören“ (Vorfall 2026-10-20:
-    Testkurs 37 gelöscht → sein Kapitel + Studierende-Views landeten im
-    neuen Kurs 37 „VRVis Demo“). AUTOINCREMENT macht ID-Wiederverwendung
-    unmöglich; die Migration läuft mit FKs OFF und eigener Connection,
-    weil PRAGMA foreign_keys innerhalb einer Transaktion wirkungslos ist.
+    Without AUTOINCREMENT SQLite sets the next course ID to the last
+    deleted rowid — orphaned leftover data of the deleted course would
+    then silently "belong" to the new course (incident 2026-10-20:
+    test course 37 deleted → its chapter + student views ended up in the
+    new course 37 "VRVis Demo"). AUTOINCREMENT makes ID reuse
+    impossible; the migration runs with FKs OFF and its own connection,
+    because PRAGMA foreign_keys has no effect inside a transaction.
     """
     if "sqlite" not in DATABASE_URL:
         return
@@ -510,5 +510,5 @@ def get_session():
         yield session
 
 
-# Soft-Delete-Read-Filter registrieren (muss vor den ersten Queries laufen)
+# register soft delete read filter (must run before the first queries)
 from database import soft_delete  # noqa: E402,F401

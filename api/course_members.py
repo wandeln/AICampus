@@ -1,11 +1,11 @@
 """
-Kurs-Mitglieder-Management für PROFs und Admins.
+Course member management for PROFs and admins.
 
-Eine PROF kann Mitglieder ihres Kurses hinzufügen, Rollen ändern
-(inkl. PROF-Verleihung) oder entfernen. Ein globaler Administrator
-hat die gleichen Rechte.
+A PROF can add members to their course, change roles
+(incl. granting PROF) or remove them. A global administrator
+has the same rights.
 
-Diese Endpunkte sind unter /api/courses/{course_id}/members erreichbar.
+These endpoints are available under /api/courses/{course_id}/members.
 """
 
 from datetime import datetime
@@ -31,13 +31,13 @@ from services.timeutil import utc_iso
 router = APIRouter(prefix="/api", tags=["Kurs-Mitglieder (PROF/Admin)"])
 
 
-# ─── Eigene Dependency: PROF oder global Admin ──────────────────
-# require_course_access(CourseRole.PROF) würde zwar Admins durchlassen,
-# setzt aber voraus, dass der User auch in der UserCourse-Tabelle steht.
-# Ein Admin kann theoretisch jeden Kurs verwalten, auch ohne Membership.
+# ─── Own dependency: PROF or global admin ──────────────────
+# require_course_access(CourseRole.PROF) would let admins through,
+# but requires that the user is also in the UserCourse table.
+# An admin can theoretically manage any course, even without membership.
 
 def require_prof_or_admin():
-    """Prüft: User ist PROF im Kurs ODER global Admin. Gibt (User, course_id, ist_admin) zurück."""
+    """Checks: user is PROF in the course OR global admin. Returns (User, course_id, is_admin)."""
     async def course_check(
         request: Request,
         user: User = Depends(get_current_user),
@@ -57,7 +57,7 @@ def require_prof_or_admin():
         if is_admin:
             return user, course_id, True
 
-        #ansonsten: muss PROF im Kurs sein
+        #otherwise: must be PROF in the course
         membership = session.exec(
             select(UserCourse)
             .where(UserCourse.user_id == user.id)
@@ -88,7 +88,7 @@ async def add_members_to_course(
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
     """
-    User zu einem Kurs hinzufügen (PROF oder Admin).
+    Add users to a course (PROF or admin).
 
     Request:
         {
@@ -96,7 +96,7 @@ async def add_members_to_course(
             "role_in_course": "prof" | "tutor" | "student"
         }
 
-    Jede PROF im Kurs darf alle Rollen vergeben.
+    Every PROF in the course may assign all roles.
     """
     course = session.get(Course, course_id)
     if not course:
@@ -113,7 +113,7 @@ async def add_members_to_course(
         if not target_user:
             continue
 
-        # Prüfen, ob schon Mitglied
+        # Check whether already a member
         existing = session.exec(
             select(UserCourse)
             .where(UserCourse.user_id == uid)
@@ -136,7 +136,7 @@ async def add_members_to_course(
 
     session.commit()
     for a in added:
-        mcp_token_service.sync_user_access(session, a["user_id"])  # Rollen-Downgrade → MCP-Write runter
+        mcp_token_service.sync_user_access(session, a["user_id"])  # Role downgrade → lower MCP write
 
     return {
         "message": tr("{n} members added.", n=len(added)),
@@ -150,7 +150,7 @@ async def list_course_members(
     session: Session = Depends(get_session),
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
-    """Alle Mitglieder eines Kurses auflisten (PROF oder Admin)."""
+    """List all members of a course (PROF or admin)."""
     members = session.exec(
         select(UserCourse).where(UserCourse.course_id == course_id)
     ).all()
@@ -175,7 +175,7 @@ async def remove_member_from_course(
     session: Session = Depends(get_session),
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
-    """Mitglied aus Kurs entfernen (PROF oder Admin)."""
+    """Remove member from course (PROF or admin)."""
     user, _, is_admin = auth_result
     membership = session.exec(
         select(UserCourse)
@@ -186,13 +186,13 @@ async def remove_member_from_course(
     if not membership:
         raise HTTPException(404, tr("Membership not found."))
 
-    # Niemand kann sich selbst entfernen
+    # Nobody can remove themselves
     if user_id == user.id:
         raise HTTPException(400, tr("You cannot remove yourself."))
 
     session.delete(membership)
     session.commit()
-    mcp_token_service.sync_user_access(session, user_id)  # MCP-Zugriff auf den Kurs entfernen
+    mcp_token_service.sync_user_access(session, user_id)  # Remove MCP access to the course
     return {"message": tr("Member removed.")}
 
 
@@ -205,14 +205,14 @@ async def update_member_role(
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
     """
-    Rolle eines Kursmitglieds ändern (PROF oder Admin).
+    Change the role of a course member (PROF or admin).
 
     Request:
         {
             "role_in_course": "prof" | "tutor" | "student"
         }
 
-    Jede PROF im Kurs darf alle Rollen vergeben.
+    Every PROF in the course may assign all roles.
     """
     body = await request.json()
     role_in_course_str = body.get("role_in_course", "").upper()
@@ -230,7 +230,7 @@ async def update_member_role(
     membership.role_in_course = role_in_course
     session.add(membership)
     session.commit()
-    mcp_token_service.sync_user_access(session, user_id)  # Rollen-Downgrade → MCP-Write runter
+    mcp_token_service.sync_user_access(session, user_id)  # Role downgrade → lower MCP write
     session.refresh(membership)
 
     return {
@@ -252,11 +252,11 @@ async def update_member_annotation(
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
     """
-    Annotation (freier Text) eines Kursmitglieds setzen (PROF oder Admin).
+    Set annotation (free text) of a course member (PROF or admin).
 
     Request:
         {
-            "annotation": "Übungsgruppe 2"   // leer/None löscht die Annotation
+            "annotation": "Exercise group 2"   // empty/None deletes the annotation
         }
     """
     body = await request.json()
@@ -297,13 +297,13 @@ async def update_course_name(
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
     """
-    Kurstitel, Beschreibung, Kurzbeschreibung und Teaser-Medium setzen
-    (PROF oder Admin).
+    Set course title, description, short description and teaser media
+    (PROF or admin).
 
     Request:
         {
-            "name": "Neuer Kurstitel",
-            "description": "Neue Beschreibung",
+            "name": "New course title",
+            "description": "New description",
             "short_info": "WS 2025/26",
             "teaser_media_id": 42,   # null = Teaser entfernen
         }
@@ -332,12 +332,12 @@ async def update_course_name(
 
 
 # ═══════════════════════════════════════════════════════════════
-# KURS DUPLIZIEREN / LÖSCHEN
+# DUPLICATE / DELETE COURSE
 # ═══════════════════════════════════════════════════════════════
 
 class CourseDuplicateRequest(BaseModel):
     name: str
-    description: str | None = None  # None = Beschreibung des Originals übernehmen
+    description: str | None = None  # None = take over the description of the original
     short_info: str = ""
 
 
@@ -348,10 +348,10 @@ async def duplicate_course(
     session: Session = Depends(get_session),
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
-    """Kurs duplizieren — z. B. für das nächste Semester (PROF oder Admin).
+    """Duplicate course — e.g. for the next semester (PROF or admin).
 
-    Kopiert die Kurs-Materialien (Skript, Slides, Aufgaben, Medien,
-    Einstellungen) — aber keine Studierenden-Daten (Mitglieder, Einreichungen).
+    Copies the course materials (script, slides, tasks, media,
+    settings) — but no student data (members, submissions).
     """
     user, _, _ = auth_result
     if not can_create_courses(user):
@@ -390,10 +390,10 @@ async def delete_course(
     session: Session = Depends(get_session),
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
-    """Kurs in den Papierkorb legen (PROF oder Admin).
+    """Move course to the trash (PROF or admin).
 
-    Soft Delete: alle Inhalte bleiben erhalten und können (von Admins)
-    wiederhergestellt werden. Bestätigung: exakt 'DELETE' eingeben.
+    Soft delete: all contents are retained and can be restored
+    (by admins). Confirmation: enter exactly 'DELETE'.
     """
     if data.confirm.strip() != "DELETE":
         raise HTTPException(
@@ -409,7 +409,7 @@ async def delete_course(
 
 
 # ═══════════════════════════════════════════════════════════════
-# USER-SUCHE (damit PROF/Admin User finden kann, um sie hinzuzufügen)
+# USER SEARCH (so PROF/admin can find users to add them)
 # ═══════════════════════════════════════════════════════════════════
 
 @router.get("/courses/{course_id}/search-users")
@@ -420,18 +420,18 @@ async def search_users_for_course(
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
     """
-    User durchsuchen, die noch nicht im Kurs sind.
+    Search users who are not yet in the course.
 
-    Query-Parameter:
-        q: Suchbegriff (wird gegen username, name und email gematcht)
+    Query parameters:
+        q: search term (matched against username, name and email)
     """
-    # Aktive Mitglieder des Kurses sammeln
+    # Collect active members of the course
     members = session.exec(
         select(UserCourse).where(UserCourse.course_id == course_id)
     ).all()
     member_ids = {m.user_id for m in members}
 
-    # Alle User durchsuchen
+    # Search all users
     all_users = session.exec(select(User)).all()
 
     if q:
@@ -443,7 +443,7 @@ async def search_users_for_course(
             or q_lower in u.email.lower()
         ]
 
-    # Nur User anzeigen, die noch nicht im Kurs sind
+    # Show only users who are not yet in the course
     results = [
         {
             "id": u.id,
@@ -459,7 +459,7 @@ async def search_users_for_course(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# EINLADUNGSLINKS (CourseInvite)
+# INVITE LINKS (CourseInvite)
 # ═══════════════════════════════════════════════════════════════════
 
 import secrets
@@ -474,13 +474,13 @@ async def create_invite(
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
     """
-    Einladungslink für einen Kurs erstellen.
+    Create an invite link for a course.
 
     Request:
         {
-            "expires_days": 7,        // Gültigkeitsdauer in Tagen (default: 7)
-            "max_uses": 10,          // Max. Nutzungen (optional, null = unbegrenzt)
-            "role": "STUDENT"        // Beitritts-Rolle: STUDENT (default) / TUTOR / PROF
+            "expires_days": 7,        // validity in days (default: 7)
+            "max_uses": 10,          // max. uses (optional, null = unlimited)
+            "role": "STUDENT"        // joining role: STUDENT (default) / TUTOR / PROF
         }
     """
     user, _, _ = auth_result
@@ -535,7 +535,7 @@ async def list_invites(
     session: Session = Depends(get_session),
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
-    """Alle aktiven Einladungslinks eines Kurses auflisten."""
+    """List all active invite links of a course."""
     invites = session.exec(
         select(CourseInvite)
         .where(CourseInvite.course_id == course_id)
@@ -565,7 +565,7 @@ async def delete_invite(
     session: Session = Depends(get_session),
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
-    """Einladungslink löschen."""
+    """Delete invite link."""
     invite = session.get(CourseInvite, invite_id)
     if not invite:
         raise HTTPException(404, tr("Invite link not found."))
@@ -576,11 +576,11 @@ async def delete_invite(
     session.commit()
     return {"message": tr("Invite link deleted.")}
 
-# ─── Kurs-Lebenszyklus: Freigabe, Beitritt, Austritt, Archivierung ──
-# Logik: services/enrollment_service.py
+# ─── Course lifecycle: release, joining, leaving, archiving ──
+# Logic: services/enrollment_service.py
 
 def _parse_date(value, *, end_of_day: bool):
-    """'YYYY-MM-DD' (oder ISO-Datetime) → datetime; leer/None → None."""
+    """'YYYY-MM-DD' (or ISO datetime) → datetime; empty/None → None."""
     if not value:
         return None
     try:
@@ -599,7 +599,7 @@ async def update_enrollment(
     session: Session = Depends(get_session),
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
-    """Selbst-Beitritt konfigurieren (PROF/Admin).
+    """Configure self-join (PROF/Admin).
 
     Request: {"enroll_open": bool, "enroll_until": "YYYY-MM-DD"|null, "max_participants": int|null}
     """
@@ -635,7 +635,7 @@ async def update_archive(
     session: Session = Depends(get_session),
     auth_result: tuple = Depends(require_prof_or_admin()),
 ):
-    """Archivierungsdatum setzen (PROF/Admin).
+    """Set archive date (PROF/Admin).
 
     Request: {"archived_at": "YYYY-MM-DD" | "now" | null}
     """
@@ -669,7 +669,7 @@ async def enroll_self(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Selbst-Beitritt als STUDENT (freigegebener Kurs oder Ehemalige)."""
+    """Self-join as STUDENT (released course or alumni)."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -683,7 +683,7 @@ async def leave_course(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Eigener Austritt (nur STUDENT). Abgaben/Punkte bleiben gespeichert."""
+    """Own leave (STUDENT only). Submissions/points remain stored."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))

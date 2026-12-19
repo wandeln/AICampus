@@ -1,7 +1,7 @@
 """
-Zusatzmaterialien (Info-Tab): Ordnerbaum + Dateien je Kurs.
+Additional materials (info tab): folder tree + files per course.
 
-DB: course_files (Baum über parent_id), Inhalt auf Disk unter
+DB: course_files (tree via parent_id), content on disk under
 data/course_files/course_{cid}/{file_id}. Plan: docs/LLM-plans/course-files.md
 """
 
@@ -16,8 +16,8 @@ from sqlmodel import Session, delete, func, select
 from config import COURSE_FILES_DIR
 from database.models import CourseFile, CourseFileDownload
 
-# Im Browser anzeigbar (inline), alles andere als Download — bewusst ohne
-# HTML/SVG/XML (würden same-origin Skripte ausführen können).
+# Displayable in the browser (inline), everything else as download — deliberately without
+# HTML/SVG/XML (they could execute same-origin scripts).
 _INLINE_PREFIXES = ("image/png", "image/jpeg", "image/gif", "image/webp",
                     "application/pdf", "video/", "audio/", "text/plain")
 
@@ -64,7 +64,7 @@ def download_url(f: CourseFile) -> str:
 
 
 def subtree_ids(nodes: list[CourseFile], root_id: int) -> set[int]:
-    """root_id + alle Nachfahren (aus einer bereits geladenen Liste)."""
+    """root_id + all descendants (from an already loaded list)."""
     children: dict[Optional[int], list[int]] = {}
     for n in nodes:
         children.setdefault(n.parent_id, []).append(n.id)
@@ -79,7 +79,7 @@ def subtree_ids(nodes: list[CourseFile], root_id: int) -> set[int]:
 
 
 def path_of(nodes_by_id: dict[int, CourseFile], f: CourseFile) -> str:
-    """Ordnerpfad (ohne den Eintrag selbst), z. B. „Vorlesung/Woche 1"."""
+    """Folder path (without the entry itself), e.g. "Lecture/Week 1"."""
     parts, p, seen = [], f.parent_id, set()
     while p is not None and p in nodes_by_id and p not in seen:
         seen.add(p)
@@ -97,7 +97,7 @@ def next_order(session: Session, course_id: int, parent_id: Optional[int]) -> in
 
 
 def unique_name(session: Session, course_id: int, parent_id: Optional[int], name: str) -> str:
-    """„x.pdf" → „x (2).pdf", falls im Ordner schon vorhanden."""
+    """"x.pdf" → "x (2).pdf" if already present in the folder."""
     taken = set(session.exec(
         select(CourseFile.name)
         .where(CourseFile.course_id == course_id)
@@ -106,7 +106,7 @@ def unique_name(session: Session, course_id: int, parent_id: Optional[int], name
     if name not in taken:
         return name
     stem, dot, ext = name.rpartition(".")
-    if not stem:  # kein Punkt / „.bashrc"
+    if not stem:  # no dot / ".bashrc"
         stem, dot, ext = name, "", ""
     i = 2
     while f"{stem} ({i}){dot}{ext}" in taken:
@@ -116,7 +116,7 @@ def unique_name(session: Session, course_id: int, parent_id: Optional[int], name
 
 def ensure_folder(session: Session, course_id: int, parent_id: Optional[int],
                   name: str, user_id: Optional[int]) -> CourseFile:
-    """Ordner `name` unter parent_id holen oder anlegen (Ordner-Upload)."""
+    """Get or create folder `name` under parent_id (folder upload)."""
     existing = session.exec(
         select(CourseFile)
         .where(CourseFile.course_id == course_id)
@@ -149,18 +149,18 @@ def soft_delete_subtree(session: Session, f: CourseFile) -> int:
 
 
 def hard_delete(session: Session, f: CourseFile) -> None:
-    """Einzelnen (soft gelöschten) Eintrag endgültig löschen (CLI-Purge)."""
+    """Permanently delete a single (soft-deleted) entry (CLI purge)."""
     blob = None if f.is_folder else blob_path(f)
     session.exec(delete(CourseFileDownload).where(CourseFileDownload.file_id == f.id))
     session.delete(f)
     session.commit()
-    if blob:  # Datei erst NACH dem Commit (bei Fehler bleibt alles wiederherstellbar)
+    if blob:  # file only AFTER the commit (on error everything stays recoverable)
         blob.unlink(missing_ok=True)
 
 
 def hard_delete_course(session: Session, course_id: int) -> None:
-    """Alle Zeilen eines Kurses (inkl. soft gelöschter) entfernen — ohne Commit;
-    Dateien löscht `remove_course_dir` nach dem Commit."""
+    """Remove all rows of a course (incl. soft-deleted) — without commit;
+    files are deleted by `remove_course_dir` after the commit."""
     session.exec(delete(CourseFileDownload).where(CourseFileDownload.course_id == course_id))
     session.exec(delete(CourseFile).where(CourseFile.course_id == course_id))
 
@@ -200,10 +200,10 @@ def subtree_size(entries: list[dict], key) -> int:
 
 def import_entries(session: Session, course_id: int, entries: list[dict], blob_src,
                    user_id: Optional[int], root_keys: Optional[set] = None) -> int:
-    """Knoten-Liste in den Kurs übernehmen (Roots ans Ende der obersten Ebene).
+    """Adopt a node list into the course (roots appended to the end of the top level).
 
-    blob_src(entry) → Path der Quelldatei (fehlt → Datei wird übersprungen).
-    root_keys: nur diese Roots (inkl. Unterbaum); None = alle. Returns #Dateien.
+    blob_src(entry) → Path of the source file (missing → file is skipped).
+    root_keys: only these roots (incl. subtree); None = all. Returns #files.
     """
     children: dict = {}
     for e in entries:
@@ -214,7 +214,7 @@ def import_entries(session: Session, course_id: int, entries: list[dict], blob_s
     d.mkdir(parents=True, exist_ok=True)
     order = next_order(session, course_id, None)
     copied = 0
-    queue = [(e, None, True) for e in roots]  # (Eintrag, neue Parent-ID, ist Root)
+    queue = [(e, None, True) for e in roots]  # (entry, new parent ID, is root)
     while queue:
         e, pid, is_root = queue.pop(0)
         is_folder = bool(e.get("is_folder"))
@@ -244,8 +244,8 @@ def import_entries(session: Session, course_id: int, entries: list[dict], blob_s
 
 
 def write_zip(nodes: list[CourseFile], root_id: Optional[int], dest: Path) -> list[CourseFile]:
-    """Ordner (root_id) bzw. alle Materialien (None) als Zip nach dest.
-    Ordnerstruktur bleibt erhalten; doppelte Namen bekommen „ (2)". Returns Dateien."""
+    """Folder (root_id) or all materials (None) as zip to dest.
+    Folder structure is preserved; duplicate names get " (2)". Returns files."""
     import zipfile
     children: dict[Optional[int], list[CourseFile]] = {}
     for n in nodes:

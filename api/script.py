@@ -1,12 +1,12 @@
 """
-Skript-Kapitel: Vorlesungsskript aus mehreren Markdown-Dateien.
+Script chapters: lecture script from multiple Markdown files.
 
-Regeln (analog zu den Übungsaufgaben):
-- Reihenfolge per display_order (Drag-and-Drop → PATCH .../reorder).
-- is_visible = für Studenten freigeschaltet (Default: aus).
-- Anlegen/Bearbeiten/Reihenfolge/Sichtbarkeit/Löschen: PROF/TUTOR.
-- LLM-Generierung: POST .../ai-generate (Titel/Inhalt).
-- Nach jeder Content-Änderung: sync_media_usages() (Medien-Einbindung).
+Rules (analogous to the exercise tasks):
+- Order via display_order (drag and drop → PATCH .../reorder).
+- is_visible = released for students (default: off).
+- Create/edit/order/visibility/delete: PROF/TUTOR.
+- LLM generation: POST .../ai-generate (title/content).
+- After every content change: sync_media_usages() (media embedding).
 """
 
 from datetime import datetime, timezone
@@ -48,8 +48,8 @@ from services.timeutil import utc_iso
 router = APIRouter(prefix="/api", tags=["Skript"])
 llm_service = LLMService()
 
-# Label-/Objekt-Scanner: services/script_scan.py (reine Funktionen).
-from services.script_scan import (  # noqa: F401 (teils Re-Export für api/slides.py)
+# Label/object scanner: services/script_scan.py (pure functions).
+from services.script_scan import (  # noqa: F401 (partly re-export for api/slides.py)
     _scan_figures,
     _scan_labels,
     _scan_eq_labels,
@@ -64,19 +64,19 @@ from services.script_scan import (  # noqa: F401 (teils Re-Export für api/slide
 )
 
 
-# ─── LLM-Edits: stellenweise Änderungen am bestehenden Inhalt ────────────
-# Das LLM darf für lokale Änderungen statt des Volltexts eine Liste von
-# Edit-Objekten liefern („content_edits“). Diese werden serverseitig
-# (services.content_edits) auf den bestehenden Inhalt angewendet — der Anker
-# (Heading bzw. kurzes Snippet) muss dabei eindeutig sein. Nicht anwendbare
-# Edits werden übersprungen und als Warnung gemeldet, die übrigen werden
-# trotzdem angewendet; erst wenn gar keines anwendbar ist, bleibt der Inhalt
-# unverändert (HTTP 400).
+# ─── LLM edits: partial changes to existing content ────────────
+# For local changes the LLM may return a list of edit objects
+# ("content_edits") instead of the full text. These are applied server-side
+# (services.content_edits) to the existing content — the anchor
+# (heading or short snippet) must be unique. Edits that cannot be applied
+# are skipped and reported as a warning, the others are
+# applied anyway; only if none at all is applicable does the content stay
+# unchanged (HTTP 400).
 
 def _apply_content_edits(content: str, edits: object) -> tuple[str, int, list[str]]:
-    """HTTP-Wrapper um content_edits.apply_content_edits (ContentEditError →
-    HTTP 400; der Inhalt bleibt unverändert). Gibt
-    (neuer_content, applied_count, warnings)."""
+    """HTTP wrapper around content_edits.apply_content_edits (ContentEditError →
+    HTTP 400; the content stays unchanged). Returns
+    (new_content, applied_count, warnings)."""
     try:
         return content_edits.apply_content_edits(content, edits)
     except ContentEditError as e:
@@ -95,14 +95,14 @@ def _section_to_dict(s: ScriptSection, include_content: bool = False, include_su
     }
     if include_content:
         d["content"] = s.content
-    if include_summary:  # nur für Tutor/PROF/Admin — Studenten sehen sie nicht
+    if include_summary:  # only for tutor/PROF/admin — students do not see them
         d["summary"] = s.summary or ""
     return d
 
 
 def _get_membership(session: Session, user: User, course_id: int) -> Optional[UserCourse]:
     if user.role == GlobalUserRole.ADMIN:
-        return None  # Admin braucht keine Membership
+        return None  # Admin needs no membership
     return session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -111,7 +111,7 @@ def _get_membership(session: Session, user: User, course_id: int) -> Optional[Us
 
 
 def _check_member(user: User, session: Session, course_id: int) -> None:
-    """Jedes Kurs-Mitglied (oder Admin) darf lesen."""
+    """Every course member (or admin) may read."""
     if user.role == GlobalUserRole.ADMIN:
         return
     if not _get_membership(session, user, course_id):
@@ -129,7 +129,7 @@ def _next_order(session: Session, course_id: int) -> int:
 
 
 def _check_course_tutor(user: User, course_id: int, session: Session) -> None:
-    """PROF/TUTOR-Check für Routen ohne course_id im Path. Admin darf immer."""
+    """PROF/TUTOR check for routes without course_id in the path. Admin always may."""
     if user.role == GlobalUserRole.ADMIN:
         return
     membership = session.exec(
@@ -141,7 +141,7 @@ def _check_course_tutor(user: User, course_id: int, session: Session) -> None:
         raise HTTPException(403, tr("No permission to edit this chapter."))
 
 
-# ─── Lesen ────────────────────────────────────────────────────────
+# ─── Reading ────────────────────────────────────────────────────────
 
 @router.get("/courses/{course_id}/script-sections")
 async def list_sections(
@@ -150,7 +150,7 @@ async def list_sections(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kapitel des Skripts (Studenten + Vorschau nur freigeschaltene, optional mit Content)."""
+    """Chapters of the script (students + preview only released ones, optionally with content)."""
     enrollment_service.read_access(session, user, course_id)
     is_tutor = user.role == GlobalUserRole.ADMIN or (
         (m := _get_membership(session, user, course_id))
@@ -176,11 +176,11 @@ async def get_section(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Einzelnes Kapitel inkl. Markdown-Content."""
+    """Single chapter incl. Markdown content."""
     section = session.get(ScriptSection, section_id)
     if not section:
         raise HTTPException(404, tr("Chapter not found."))
-    enrollment_service.read_access(session, user, section.course_id)  # Mitglied oder Vorschau
+    enrollment_service.read_access(session, user, section.course_id)  # Member or preview
 
     is_tutor = user.role == GlobalUserRole.ADMIN or (
         (m := _get_membership(session, user, section.course_id))
@@ -194,7 +194,7 @@ async def get_section(
 
 
 class _RefmapChapter(TypedDict):
-    """Kapitel-Beitrag der Refmap (s. _process_refmap_chapter)."""
+    """Chapter contribution to the refmap (see _process_refmap_chapter)."""
 
     maxFig: int
     maxEq: int
@@ -214,21 +214,21 @@ def _process_refmap_chapter(
     counters: dict[str, int],
     labels: dict[str, dict[str, object]],
 ) -> _RefmapChapter:
-    """Ein Kapitel der Refmap — Single Source of Truth für script_refmap UND
-    den Dry-Run-Endpoint script_refmap_chapter (ungespeicherte Kapitel-Inhalte).
+    """One chapter of the refmap — single source of truth for script_refmap AND
+    the dry-run endpoint script_refmap_chapter (unsaved chapter contents).
 
-    Scannt s.content, erhöht die laufenden Zähler (counters, mutiert) und
-    registriert die Kapitel-Labels in `labels` (mutiert; pro Kind gewinnt das
-    erste Vorkommen). Liefert die Kapitel-Beiträge: Max-Werte (neue
-    Zähler-Positionen), Kapitel-Label, Sections (TOC) und die
-    figures/codes/tables-Entries (mit globalen Nummern).
+    Scans s.content, increments the running counters (counters, mutated) and
+    registers the chapter labels in `labels` (mutated; per kind the
+    first occurrence wins). Returns the chapter contributions: max values (new
+    counter positions), chapter label, sections (TOC) and the
+    figures/codes/tables entries (with global numbers).
     """
-    fig_pairs = _scan_figures(s.content)  # (Caption, Label, Inners) in Vorkommensreihenfolge
-    eqs = _scan_eq_labels(s.content)  # (Label, Tag|None)
-    code_items = _scan_code_labels(s.content)  # (Label, Caption) in Vorkommensreihenfolge
-    box_items = _scan_box_labels(s.content)  # (Label, Typ) in Vorkommensreihenfolge
-    tab_items = _scan_tables(s.content)  # (Caption, Label) in Vorkommensreihenfolge
-    previews = _scan_previews(s.content)  # "kind:label" → Hover-Preview (Tooltip)
+    fig_pairs = _scan_figures(s.content)  # (caption, label, inners) in order of occurrence
+    eqs = _scan_eq_labels(s.content)  # (label, tag|None)
+    code_items = _scan_code_labels(s.content)  # (label, caption) in order of occurrence
+    box_items = _scan_box_labels(s.content)  # (label, type) in order of occurrence
+    tab_items = _scan_tables(s.content)  # (caption, label) in order of occurrence
+    previews = _scan_previews(s.content)  # "kind:label" → hover preview (tooltip)
 
     figures: list[dict[str, object]] = []
     codes: list[dict[str, object]] = []
@@ -241,9 +241,9 @@ def _process_refmap_chapter(
                 entry["preview"] = p
             labels[f"fig:{label}"] = entry
         figures.append({"num": counters["fig"], "caption": caption, "label": label, "sectionId": s.id})
-        # Gelabelte Subfigure-Inners: eigene Refmap-Entries (ebenfalls
-        # kind "fig" — @fig:label), num = Nummer des Parent-Komplexes
-        # (beim ersten Claim), sub = Letter (a, b, …) → „Abb. N a)".
+        # Labelled subfigure inners: own refmap entries (also
+        # kind "fig" — @fig:label), num = number of the parent complex
+        # (on first claim), sub = letter (a, b, …) → "Fig. N a)".
         if inners:
             for i, (sub_label, _inner_cap) in enumerate(inners):
                 if not sub_label or f"fig:{sub_label}" in labels:
@@ -256,8 +256,8 @@ def _process_refmap_chapter(
                     sub["preview"] = p
                 labels[f"fig:{sub_label}"] = sub
     for label, tag in eqs:
-        # Duplikat (gleiches Label = wiederholte Gleichung) → keine neue Nummer;
-        # Custom-Tag ({#eq:x tag=Ex}) ersetzt die Nummer und zählt nicht mit.
+        # Duplicate (same label = repeated equation) → no new number;
+        # custom tag ({#eq:x tag=Ex}) replaces the number and does not count.
         if f"eq:{label}" not in labels:
             if not tag:
                 counters["eq"] += 1
@@ -288,12 +288,12 @@ def _process_refmap_chapter(
                 entry["preview"] = p
             labels[f"tab:{label}"] = entry
         tables.append({"num": counters["tab"], "caption": caption, "label": label, "sectionId": s.id})
-    # Sections (h2–h6): kapitellokale Nummerierung, Labels, Anker fürs TOC
+    # Sections (h2–h6): chapter-local numbering, labels, anchors for the TOC
     headings = _scan_headings(s.content)
     ch_label = _chapter_label(s.content)
-    # Kapitel-Label ({#sec:label} als eigene Zeile) wird VOR den Section-Labels
-    # registriert, damit @sec:label auf das Kapitel („Kap. N“) zeigt, falls eine
-    # Section denselben Namen trägt.
+    # Chapter label ({#sec:label} as its own line) is registered BEFORE the section labels,
+    # so that @sec:label points to the chapter ("Ch. N") if a
+    # section has the same name.
     if ch_label and f"sec:{ch_label}" not in labels:
         labels[f"sec:{ch_label}"] = {
             "kind": "sec", "sectionId": s.id, "num": ch_num,
@@ -329,7 +329,7 @@ def _process_refmap_chapter(
 
 
 def _references_map(session: Session, course_id: int) -> dict[str, dict]:
-    """Quellen für @cite:/@citet:/@citep: (alle Rollen; Nummer = display_order)."""
+    """References for @cite:/@citet:/@citep: (all roles; number = display_order)."""
     references: dict[str, dict] = {}
     for num, ref in enumerate(
         session.exec(
@@ -367,61 +367,61 @@ async def script_refmap(
     session: Session = Depends(get_session),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    """Live-berechnete Nummerierungs-Map für Querverweise (ohne DB-Speicherung).
+    """Live-computed numbering map for cross-references (without DB storage).
 
-    Die Nummerierung ist ein abgeleiteter Wert (wie LaTeX zur Kompilierzeit):
-    Jedes beschriftete Objekt erhält eine durchlaufende Nummer über das
-    gesamte Skript. Studenten sehen nur freigeschaltete Kapitel → saubere
-    „veröffentlichte“ Nummerierung.
+    The numbering is a derived value (like LaTeX at compile time):
+    every captioned object gets a running number across the
+    entire script. Students only see released chapters → clean
+    "published" numbering.
 
     Payload:
-        mode:     "reading" (Student) bzw. "edit" (PROF/TUTOR/Admin) — beeinflusst nur das
-                  Layout der @task:-Boxen (Querverweise verlinken alle auf die Skript-Seite)
-        courseId: Kurs-ID
+        mode:     "reading" (student) or "edit" (PROF/TUTOR/admin) — only affects the
+                  layout of the @task: boxes (cross-references all link to the script page)
+        courseId: course ID
         chapters: {id: {title, label, num, visible, maxFig, maxEq, maxCode, maxBox, maxTab,
                         sections: [{num, title, label, anchor}]}}
-                  # num = Kapitelnummer (rollenabhängig), sections = h2–h6-Liste fürs TOC
-                  # maxFig/maxEq/maxCode/maxBox/maxTab = Preview-Fallback (neue, ungespeicherte Labels)
-        labels:   {"<kind>:<label>": {kind, sectionId, num, chapter?, type?, sub?, preview?}}  # globale Nummer, bei Duplikaten: erstes Vorkommen gewinnt (pro Kind)
-                  # keys sind kind-prefixed ("eq:test" ≠ "box:test"), kinds: fig / eq / sec / code / box / tab (sec: num = "N.M…"-String, eq: num = Tag-String bei {#eq:x tag=…}, box: type = Box-Typ,
-                  # z. B. "satz" → Referenz-Text „Satz N"; fig: sub = Letter a/b/… bei gelabelten
-                  # Subfigure-Innern, num = Nummer des Parent-Komplexes → Referenz „Abb. N a)")
-                  # als erste nicht-leere Zeile im Inhalt → sec-Entry mit chapter: true und num = Kapitelnummer
-                  # preview: gekürzter Objektinhalt für Hover-Tooltips (eq: LaTeX, code: Code,
-                  # box: Text, fig: Caption, sec: Titel)
-        tocVisible: Inhaltsverzeichnis für Studenten sichtbar (Tutor/Prof sehen es immer)
-        chapterOrder: Kapitel-IDs in Display-Reihenfolge (JSON-Keys werden bei
-                  numerischen IDs vom Parser numerisch sortiert → Reihenfolge nur hier)
-        figures:  [{num, caption, label, sectionId}]  # Abbildungsverzeichnis fürs TOC
-        codes:    [{num, caption, label, sectionId}]  # Codes-Tabelle fürs TOC
-                  # ({#code:label} in der öffnenden Zeile eines Fenced-Blocks)
-        tables:   [{num, caption, label, sectionId}]  # Tabellenverzeichnis fürs TOC
-                  # ({#tab:label} in der Zeile direkt unter der Pipe-Tabelle)
+                  # num = chapter number (role-dependent), sections = h2–h6 list for the TOC
+                  # maxFig/maxEq/maxCode/maxBox/maxTab = preview fallback (new, unsaved labels)
+        labels:   {"<kind>:<label>": {kind, sectionId, num, chapter?, type?, sub?, preview?}}  # global number, for duplicates: first occurrence wins (per kind)
+                  # keys are kind-prefixed ("eq:test" ≠ "box:test"), kinds: fig / eq / sec / code / box / tab (sec: num = "N.M…" string, eq: num = tag string for {#eq:x tag=…}, box: type = box type,
+                  # e.g. "satz" → reference text "Theorem N"; fig: sub = letter a/b/… for labelled
+                  # subfigure inners, num = number of the parent complex → reference "Fig. N a)")
+                  # as first non-empty line in the content → sec entry with chapter: true and num = chapter number
+                  # preview: shortened object content for hover tooltips (eq: LaTeX, code: code,
+                  # box: text, fig: caption, sec: title)
+        tocVisible: table of contents visible to students (tutor/prof always see it)
+        chapterOrder: chapter IDs in display order (JSON keys are sorted numerically
+                  by the parser for numeric IDs → order only here)
+        figures:  [{num, caption, label, sectionId}]  # list of figures for the TOC
+        codes:    [{num, caption, label, sectionId}]  # codes table for the TOC
+                  # ({#code:label} in the opening line of a fenced block)
+        tables:   [{num, caption, label, sectionId}]  # list of tables for the TOC
+                  # ({#tab:label} in the line directly below the pipe table)
         tasks:    {id: {id, title, taskType, maxPoints, myPoints, attemptsUsed, maxAttempts, deadline}}
-                   # für @task:{id}-Referenzen. Student: nur freigeschaltete Aufgaben +
-                   # eigene Punkte (analog Aufgabenübersicht); PROF/TUTOR/Admin: alle.
-        hiddenTasks: {id: {wie tasks-Value}}  # nur für Studierende (sonst leer):
-                   # existierende, aber NICHT freigeschaltete Aufgaben. Das Frontend
-                   # rendert @task:{id}-Referenzen darauf als dieselbe Karte, aber
-                   # geschlossen: geschlossenes Auge + ausgegrauter Titel (kein Link),
-                   # Hover „Inhalt noch nicht freigegeben“ — statt als ❓-Fehler.
+                   # for @task:{id} references. Student: only released tasks +
+                   # own points (analogous to the task overview); PROF/TUTOR/admin: all.
+        hiddenTasks: {id: {like tasks value}}  # for students only (otherwise empty):
+                   # existing but NOT released tasks. The frontend
+                   # renders @task:{id} references to them as the same card, but
+                   # closed: closed eye + grayed-out title (no link),
+                   # hover "Content not yet released" — instead of as a ❓ error.
         references: {key: {key, num, authors, year, title, venue, detail, url, entry}}
-                   # für @cite:{key} / @citet:{key} / @citep:{key}. num = kursweite
-                   # stabile Zitations-Nummer (display_order-Reihenfolge) — alle Rollen.
-        hiddenLabels: {"<kind>:<label>": {chapter?, type?}}  # nur für Studierende (sonst
-                   # leer): Labels, die existieren aber in NICHT freigeschalteten
-                   # Kapiteln liegen (ohne Nummerierung — die „veröffentlichte“
-                   # Zählung bleibt unangetastet). Das Frontend rendert @kind:label-
-                   # Referenzen darauf als „Kap./Abb./… + geschlossenes Auge“
-                   # (Hover: „Inhalt noch nicht freigegeben“) statt als ❓-Fehler.
+                   # for @cite:{key} / @citet:{key} / @citep:{key}. num = course-wide
+                   # stable citation number (display_order order) — all roles.
+        hiddenLabels: {"<kind>:<label>": {chapter?, type?}}  # for students only (otherwise
+                   # empty): labels that exist but lie in NOT released
+                   # chapters (without numbering — the "published"
+                   # count stays untouched). The frontend renders @kind:label
+                   # references to them as "Ch./Fig./… + closed eye"
+                   # (hover: "Content not yet released") instead of as a ❓ error.
     """
-    # Live-berechneter abgeleiteter Wert → niemals cachen (Browser/Proxy)
+    # Live-computed derived value → never cache (browser/proxy)
     response.headers["Cache-Control"] = "no-store"
     course = session.get(Course, course_id)
-    # Gäste (Einladungslink): wie Studierende, aber ohne eigene Punkte und ohne Kapitel-Titel/Sections
+    # Guests (invite link): like students, but without own points and without chapter titles/sections
     guest = slide_invite_service.guest_for(request, session, user, course_id)
-    # Vorschau (Nicht-Mitglied, Kurs entdecken): wie Studierende, aber ALLE Aufgaben
-    # gelten als nicht freigegeben (→ hiddenTasks, geschlossene Karte)
+    # Preview (non-member, discover course): like students, but ALL tasks
+    # count as not released (→ hiddenTasks, closed card)
     preview = not guest and enrollment_service.read_access(session, user, course_id)
     is_tutor = not guest and (user.role == GlobalUserRole.ADMIN or (
         (m := _get_membership(session, user, course_id))
@@ -458,10 +458,10 @@ async def script_refmap(
             "sections": c["sections"],
         }
 
-    # Labels in NICHT freigeschalteten Kapiteln (nur Studierende): Key-Liste
-    # plus Anzeige-Attribute (Kapitel-Flag, Box-Typ) — KEINE Nummerierung
-    # (würde die „veröffentlichte“ Zählung verfälschen). Querverweise darauf
-    # rendert das Frontend als „Kap./Abb./… + geschlossenes Auge“ statt ❓.
+    # Labels in NOT released chapters (students only): key list
+    # plus display attributes (chapter flag, box type) — NO numbering
+    # (would distort the "published" count). The frontend renders cross-references to them
+    # as "Ch./Fig./… + closed eye" instead of ❓.
     hidden_labels: dict[str, dict[str, object]] = {}
     if not is_tutor:
         hidden_counters = {"fig": 0, "eq": 0, "code": 0, "box": 0, "tab": 0}
@@ -481,10 +481,10 @@ async def script_refmap(
         for k, e in hidden_labels.items()
     }
 
-    # Aufgaben für @task:{id}-Referenzen (Datenquelle der Aufgaben-Box).
-    # Student: freigeschaltete → tasks_map, nicht freigeschaltete →
-    # hidden_tasks (gleiches Format; Frontend rendert sie als geschlossene
-    # Karte: Auge + ausgegraut, „Inhalt noch nicht freigegeben“).
+    # Tasks for @task:{id} references (data source of the task box).
+    # Student: released → tasks_map, not released →
+    # hidden_tasks (same format; frontend renders them as a closed
+    # card: eye + grayed out, "Content not yet released").
     tasks_map: dict[str, dict] = {}
     hidden_tasks: dict[str, dict] = {}
     for task in session.exec(
@@ -495,8 +495,8 @@ async def script_refmap(
         my_points = 0.0
         attempts_used = 0
         if not is_tutor and not guest and not preview and task.id is not None:
-            # Eigene Punkte: wie in der Aufgabenübersicht (my-points-Endpoint) —
-            # letzte Abgabe, menschliche Bewertung schlägt LLM-Bewertung.
+            # Own points: as in the task overview (my-points endpoint) —
+            # latest submission, human grading beats LLM grading.
             subs = session.exec(
                 select(Submission)
                 .where(Submission.task_id == task.id)
@@ -524,7 +524,7 @@ async def script_refmap(
             "attemptsUsed": attempts_used,
             "maxAttempts": task.max_attempts,
             "deadline": task.deadline,
-            "visible": task.is_visible,  # Tutor/Prof: Auge zum Freischalten an der Box
+            "visible": task.is_visible,  # Tutor/prof: eye icon on the box to release it
         }
         if is_tutor or (task.is_visible and not preview):
             tasks_map[str(task.id)] = entry
@@ -557,16 +557,16 @@ async def script_refmap_chapter(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Refmap-Dry-Run für EIN Kapitel (nur PROF/TUTOR).
+    """Refmap dry run for ONE chapter (PROF/TUTOR only).
 
-    Berechnet die Nummerierung/Labels für (ggf. noch ungespeicherten)
-    Inhalt, als wäre er bei section_id gespeichert (null = am Ende).
+    Computes the numbering/labels for (possibly still unsaved)
+    content as if it were saved at section_id (null = at the end).
     Body: {"section_id": int|null, "content": str, "title": str}
 
-    Damit kann der Client die in-memory-Refmap beim Bearbeiten aktualisieren
-    (s. syncRefMapChapter in markdown-renderer.js), so dass Querverweise in
-    den Live-Previews — v. a. in der internen Zusammenfassung — direkt
-    aufgelöst werden, ohne erst zu speichern.
+    This lets the client update the in-memory refmap while editing
+    (see syncRefMapChapter in markdown-renderer.js), so that cross-references in
+    the live previews — especially in the internal summary — are resolved
+    directly without saving first.
     """
     body = await request.json()
     section_id = body.get("section_id")
@@ -579,8 +579,8 @@ async def script_refmap_chapter(
         .order_by(ScriptSection.display_order.asc())  # type: ignore[attr-defined]
     ).all()
 
-    # Zähler = Offset aller VORHERIGEN Kapitel; das bearbeitete Kapitel wird
-    # übersprungen (sein Inhalt wird durch den Draft ersetzt).
+    # Counters = offset of all PRECEDING chapters; the edited chapter is
+    # skipped (its content is replaced by the draft).
     counters = {"fig": 0, "eq": 0, "code": 0, "box": 0, "tab": 0}
     labels: dict[str, dict[str, object]] = {}
     ch_num = 0
@@ -596,7 +596,7 @@ async def script_refmap_chapter(
     if not found:
         raise HTTPException(404, tr("Chapter not found."))
 
-    # Draft-Objekt nur zum Scannen (wird NICHT in der Session persistiert).
+    # Draft object only for scanning (NOT persisted in the session).
     draft = ScriptSection(
         id=section_id,  # type: ignore[arg-type]
         course_id=course_id,
@@ -605,7 +605,7 @@ async def script_refmap_chapter(
         created_by=0,  # type: ignore[arg-type]
     )
     if section_id is None:
-        ch_num += 1  # neues Kapitel → am Ende
+        ch_num += 1  # new chapter → at the end
     c = _process_refmap_chapter(draft, ch_num, counters, labels)
     return {
         "sectionId": section_id,
@@ -624,7 +624,7 @@ async def script_refmap_chapter(
     }
 
 
-# ─── Schreiben (PROF/TUTOR) ─────────────────────────────────────────────
+# ─── Writing (PROF/TUTOR) ─────────────────────────────────────────────
 
 @router.post("/courses/{course_id}/script-sections")
 async def create_section(
@@ -633,7 +633,7 @@ async def create_section(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Neues Skript-Kapitel anlegen (am Ende der Reihenfolge)."""
+    """Create a new script chapter (at the end of the order)."""
     user, _ = user_and_course
     body = await request.json()
 
@@ -669,7 +669,7 @@ async def update_section(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kapitel aktualisieren (Titel, Content, Sichtbarkeit)."""
+    """Update chapter (title, content, visibility)."""
     section = session.get(ScriptSection, section_id)
     if not section:
         raise HTTPException(404, tr("Chapter not found."))
@@ -704,7 +704,7 @@ async def toggle_section_visibility(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kapitel für Studenten freischalten/verstecken."""
+    """Release/hide chapter for students."""
     section = session.get(ScriptSection, section_id)
     if not section:
         raise HTTPException(404, tr("Chapter not found."))
@@ -727,7 +727,7 @@ async def toggle_toc_visibility(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Inhaltsverzeichnis für Studenten ein-/ausblenden."""
+    """Show/hide table of contents for students."""
     course = session.get(Course, course_id)
     if not course:
         raise HTTPException(404, tr("Course not found."))
@@ -748,12 +748,12 @@ async def delete_section(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kapitel in den Papierkorb legen (nur PROF/TUTOR).
+    """Move chapter to the trash (PROF/TUTOR only).
 
-    Reversibel: nur `deleted_at` wird gesetzt; Fragen behalten die
-    Zuordnung zum Kapitel (bei Restore wieder zugeordnet), Versionen und
-    Dateien bleiben erhalten. Wiederherstellung: Kurs-Settings → Papierkorb.
-    Endgültige Löschung nur via CLI-Purge.
+    Reversible: only `deleted_at` is set; questions keep their
+    assignment to the chapter (reassigned on restore), versions and
+    files are retained. Restore: course settings → trash.
+    Permanent deletion only via CLI purge.
     """
     section = session.get(ScriptSection, section_id)
     if not section:
@@ -776,7 +776,7 @@ async def reorder_sections(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Reihenfolge der Kapitel ändern (nur PROF/TUTOR)."""
+    """Change the order of the chapters (PROF/TUTOR only)."""
     body = await request.json()
     section_ids = body.get("section_ids")
     if not isinstance(section_ids, list) or not section_ids:
@@ -806,12 +806,12 @@ async def ai_generate_section(
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """
-    LLM generiert/ändert die angeforderten Felder eines Skript-Kapitels.
+    LLM generates/changes the requested fields of a script chapter.
 
     Request:
         {
-            "topic": "Rekursion / Füge ein Beispiel mit Baumdiagramm hinzu",
-            "section_id": 3,            // optional: aktuell bearbeitetes Kapitel
+            "topic": "Recursion / Add an example with a tree diagram",
+            "section_id": 3,            // optional: chapter currently being edited
             "current_title": "...",
             "current_content": "...",
             "generate_fields": {"title": true, "content": true, "summary": true}
@@ -819,10 +819,10 @@ async def ai_generate_section(
 
     Response:
         {
-            // Leeres Feld = LLM hat das Feld nicht geändert (bestehender Wert bleibt).
+            // Empty field = LLM did not change the field (existing value stays).
             "title": "...", "content": "...", "summary": "...",
-            "edits_applied": 0,   // Anzahl tatsächlich angewendeter „content_edits“
-            "warnings": [],       // z.B. fehlgeschlagene Edits, entfernte/doppelte fig/eq-Labels
+            "edits_applied": 0,   // number of "content_edits" actually applied
+            "warnings": [],       // e.g. failed edits, removed/duplicate fig/eq labels
             "latency_ms": 123
         }
     """
@@ -836,18 +836,18 @@ async def ai_generate_section(
     if not course:
         raise HTTPException(404, tr("Course not found."))
 
-    # Kursweiter KURS-KONTEXT (alle Kapitel inkl. Label-Index, Medien, Aufgaben,
-    # Quellen) — ganz vorne im Prompt, für alle Tutor-Flows des Kurses gleich
-    # (KV-Cache-Wiederverwendung, s. services/llm_context.py).
+    # Course-wide COURSE CONTEXT (all chapters incl. label index, media, tasks,
+    # references) — at the very front of the prompt, identical for all tutor flows of the course
+    # (KV cache reuse, see services/llm_context.py).
     course_context = tutor_course_context(session, course_id)
 
     current_title = (body.get("current_title") or "").strip()
     current_content = (body.get("current_content") or "").strip()
     llm_cfg = get_effective_llm_config(session, course_id)
 
-    # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-    # Session sie die gesamte Generierung; s. database/base.py). Der
-    # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+    # Release DB connection before the long LLM call (otherwise the
+    # session holds it for the entire generation; see database/base.py). The
+    # rollback only ends the read transaction — ORM objects remain usable.
     session.rollback()
 
     result = await llm_service.generate_script_section(
@@ -872,15 +872,15 @@ async def ai_generate_section(
         if new_content:
             response["content"] = new_content
         elif content_edits:
-            # Stellenweise Bearbeitung: Edits serverseitig auf den bestehenden
-            # Inhalt anwenden (Anker müssen eindeutig sein, sonst HTTP 400).
+            # Partial editing: apply edits server-side to the existing
+            # content (anchors must be unique, otherwise HTTP 400).
             if not current_content:
                 raise HTTPException(400, tr("The LLM returned partial edits („content_edits“), but there is no content to edit. Please try again."))
             merged, applied, warnings = _apply_content_edits(current_content, content_edits)
             response["content"] = merged
             response["edits_applied"] = applied
             response["warnings"] = warnings
-        # sonst: LLM hat weder „content“ noch „content_edits“ geliefert → ""
+        # otherwise: LLM delivered neither "content" nor "content_edits" → ""
     if "summary" in generate_fields:
         response["summary"] = (data.get("summary") or "").strip()
     response["latency_ms"] = result.get("latency_ms", 0)

@@ -1,8 +1,8 @@
-"""Login-Schutz: Fehlversuch-Limit + Login-Logging.
+"""Login protection: failed-attempt limit + login logging.
 
-In-Memory (uvicorn läuft single-process; Neustart setzt die Zähler zurück —
-vertretbar). Nur FEHLversuche zählen; pro IP großzügig, weil ganze Hörsäle
-hinter derselben Uni-NAT-IP sitzen.
+In-memory (uvicorn runs single-process; a restart resets the counters —
+acceptable). Only FAILED attempts count; generous per IP, because whole lecture halls
+sit behind the same university NAT IP.
 """
 
 import logging
@@ -19,9 +19,9 @@ _fails: dict[str, deque] = {}
 
 
 def client_ip(request) -> str:
-    """Echte Client-IP. Hinter Docker-Portmapping sieht uvicorn nur die
-    Gateway-IP (für alle gleich) → X-Real-IP von nginx. Vertrauenswürdig,
-    weil Port 8000 nur an 127.0.0.1 gebunden ist (nur nginx erreicht ihn)."""
+    """Real client IP. Behind Docker port mapping uvicorn only sees the
+    gateway IP (same for everyone) → X-Real-IP from nginx. Trustworthy,
+    because port 8000 is bound to 127.0.0.1 only (only nginx can reach it)."""
     return request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
 
 
@@ -38,7 +38,7 @@ def _recent(key: str, now: float) -> deque:
 
 
 def retry_after(request, username: str) -> int:
-    """Sekunden bis zum nächsten erlaubten Versuch (0 = erlaubt)."""
+    """Seconds until the next allowed attempt (0 = allowed)."""
     now = time.time()
     wait = 0
     for key, limit in _keys(request, username):
@@ -51,7 +51,7 @@ def retry_after(request, username: str) -> int:
 
 
 def record(request, username: str, success: bool) -> None:
-    """Login-Ergebnis loggen (Forensik) und Fehlversuche zählen."""
+    """Log login result (forensics) and count failed attempts."""
     logger.info("[Login] %s user=%r ip=%s", "OK" if success else "FAIL", username, client_ip(request))
     keys = _keys(request, username)
     if success:
@@ -60,7 +60,7 @@ def record(request, username: str, success: bool) -> None:
     now = time.time()
     for key, _ in keys:
         _fails.setdefault(key, deque()).append(now)
-    if len(_fails) > 10000:  # Speicher begrenzen: abgelaufene Einträge aufräumen
+    if len(_fails) > 10000:  # bound memory: clean up expired entries
         for key in list(_fails):
             if not _recent(key, now):
                 del _fails[key]

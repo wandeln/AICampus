@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Endgültige Löschung (Purge) von Papierkorb-Inhalten.
+"""Permanent deletion (purge) of trash contents.
 
-Der EINZIGE Weg, soft gelöschte Daten aus DB + Disc zu entfernen —
-bewusst kein UI-Button (Production: wichtige Daten dürfen nie versehentlich
-weg sein). Automatisch läuft er nur über services/retention.py
-(TRASH_AUTO_PURGE, nur nach verifiziertem Backup).
+The ONLY way to remove soft-deleted data from DB + disk —
+deliberately no UI button (production: important data must never be lost
+by accident). Automatically it only runs via services/retention.py
+(TRASH_AUTO_PURGE, only after a verified backup).
 
-Reihenfolge ist wichtig (FK-Verweise):
-  1. individuell soft gelöschte Items (Task/Material/Kapitel/Medium)
-  2. dann soft gelöschte Kurse
+Order matters (FK references):
+  1. individually soft-deleted items (task/material/chapter/medium)
+  2. then soft-deleted courses
 
-Aufruf (im Container `aicampus`):
-    python scripts/purge_trash.py --dry-run           # Items + ca. Volumen zeigen
-    python scripts/purge_trash.py                     # ganzen Papierkorb leeren
-    python scripts/purge_trash.py --course 3          # nur Kurs 3 (Items + Kurs)
-    python scripts/purge_trash.py --task 12           # nur Task 12
-    python scripts/purge_trash.py --older-than 30     # nur > 30 Tage gelöschtes
+Usage (in the `aicampus` container):
+    python scripts/purge_trash.py --dry-run           # show items + approx. volume
+    python scripts/purge_trash.py                     # empty the whole trash
+    python scripts/purge_trash.py --course 3          # only course 3 (items + course)
+    python scripts/purge_trash.py --task 12           # only task 12
+    python scripts/purge_trash.py --older-than 30     # only things deleted > 30 days ago
 """
 
 import argparse
@@ -34,7 +34,7 @@ from config import (  # noqa: E402
     VERSION_SNAPSHOT_DIR,
     WORKSPACE_DIR,
 )
-from database.base import engine  # noqa: E402  (registriert den Soft-Delete-Filter)
+from database.base import engine  # noqa: E402  (registers the soft-delete filter)
 from database.models import (  # noqa: E402
     ContentVersion,
     Course,
@@ -48,7 +48,7 @@ from database.models import (  # noqa: E402
 from database.soft_delete import SOFT_DELETE_BYPASS  # noqa: E402
 from services import course_files_service, course_service, trash_service  # noqa: E402
 
-# (kind, Modell, Hard-Delete-Funktion) — Reihenfolge irrelevant, FKs decken wir ab
+# (kind, model, hard-delete function) — order irrelevant, we cover FKs ourselves
 ITEM_SPECS = [
     ("task", Task, trash_service.hard_delete_task),
     ("material", CourseMaterial, trash_service.hard_delete_material),
@@ -73,7 +73,7 @@ def _human(n: float) -> str:
 
 
 def _version_bytes(session: Session, entity_type: str, entity_ids: list[int]) -> int:
-    """Größe der File-Snapshots der Content-Versionen."""
+    """Size of the file snapshots of the content versions."""
     if not entity_ids:
         return 0
     total = 0
@@ -96,7 +96,7 @@ def _task_bytes(session: Session, task_id: int) -> int:
 
 
 def _course_bytes(session: Session, course_id: int) -> int:
-    """Kurs-Medien-Verzeichnis + (aktive) Tasks + Versionen der restlichen Inhalte."""
+    """Course media directory + (active) tasks + versions of the remaining content."""
     total = _dir_size(MEDIA_DIR / f"course_{course_id}")
     total += _dir_size(course_files_service.course_dir(course_id))
     tasks = session.exec(select(Task).where(Task.course_id == course_id)).all()
@@ -127,13 +127,13 @@ def _item_bytes(session: Session, kind: str, row) -> int:
 
 
 def _claim(session: Session, model, row_id: int, older_than):
-    """Eintrag unmittelbar vor dem Löschen erneut prüfen und dabei sperren.
+    """Re-check the entry right before deletion and lock it.
 
-    Zwischen Auflistung und Löschung kann er wiederhergestellt worden sein —
-    dann darf er NIE gelöscht werden. Das bedingte UPDATE (No-Op) prüft
-    `deleted_at` atomar und hält bis zum Commit die Schreibsperre, sodass
-    auch während der Löschung kein Restore mehr dazwischenkommt.
-    Liefert die Zeile oder None (nicht mehr im Papierkorb → überspringen).
+    Between listing and deletion it may have been restored —
+    then it must NEVER be deleted. The conditional UPDATE (no-op) checks
+    `deleted_at` atomically and holds the write lock until commit, so
+    no restore can slip in during the deletion either.
+    Returns the row or None (no longer in the trash → skip).
     """
     stmt = update(model).where(model.id == row_id, model.deleted_at.is_not(None))
     if older_than is not None:
@@ -164,8 +164,8 @@ def main() -> None:
                   if args.older_than is not None else None)
 
     with Session(engine) as session:
-        # ── 1. Individuell soft gelöschte Items ────────────────────
-        print("== Individuell soft gelöschte Items ==")
+        # ── 1. Individually soft-deleted items ─────────────────────
+        print("== Individually soft-deleted items ==")
         plan = []  # (kind, id, label, bytes)
         for kind, model, _fn in ITEM_SPECS:
             if args.task is not None and kind != "task":
@@ -182,7 +182,7 @@ def main() -> None:
             if args.task is not None:
                 stmt = stmt.where(model.id == args.task)
             for row in session.exec(stmt).all():
-                # Label-Felder JETZT sichern (nach Commit wären sie expired/detached)
+                # Save label fields NOW (after commit they would be expired/detached)
                 label = (f"[{kind:8}] id={row.id:4}  {getattr(row, 'title', None) or row.name!r}  "
                          f"(gelöscht {row.deleted_at:%d.%m.%Y})  Kurs {row.course_id}")
                 plan.append((kind, row.id, label, _item_bytes(session, kind, row)))
@@ -190,9 +190,9 @@ def main() -> None:
         for kind, _id, label, size in plan:
             print(f"  {label}   ~{_human(size)}")
 
-        # ── 2. Soft gelöschte Kurse ────────────────────────────────
+        # ── 2. Soft-deleted courses ────────────────────────────────
         course_plan = []
-        if args.task is None:  # --task-Filter betrifft nur Items
+        if args.task is None:  # --task filter only affects items
             stmt = (
                 select(Course)
                 .where(Course.deleted_at.is_not(None))
@@ -207,7 +207,7 @@ def main() -> None:
                          f"(gelöscht {c.deleted_at:%d.%m.%Y})")
                 course_plan.append((c.id, label, _course_bytes(session, c.id)))
 
-        print("== Soft gelöschte Kurse ==")
+        print("== Soft-deleted courses ==")
         for _id, label, size in course_plan:
             print(f"  {label}   ~{_human(size)}")
 
@@ -215,18 +215,18 @@ def main() -> None:
         print(f"\nGesamt: {len(plan)} Items + {len(course_plan)} Kurse, ~{_human(total)}")
 
         if not plan and not course_plan:
-            print("Papierkorb ist leer.")
+            print("Trash is empty.")
             return
         if args.dry_run:
-            print("\n[DRY-RUN] Es wurde nichts gelöscht.")
+            print("\n[DRY-RUN] Nothing was deleted.")
             return
         if not args.yes:
             ans = input("Wirklich endgültig löschen? [ja/NEIN] ")
             if ans.strip().lower() not in ("ja", "yes", "j"):
-                print("Abgebrochen — nichts gelöscht.")
+                print("Aborted — nothing deleted.")
                 return
 
-    # ── Löschen (pro Item try/except: Fehler loggen, weitermachen) ──
+    # ── Delete (per item try/except: log errors, carry on) ──
     models = {k: m for k, m, _f in ITEM_SPECS}
     hard_fns = {k: f for k, _m, f in ITEM_SPECS}
     ok, failed = 0, []
@@ -236,7 +236,7 @@ def main() -> None:
             with Session(engine) as session:
                 fresh = _claim(session, models[kind], item_id, older_than)
                 if fresh is None:
-                    print(f"SKIP {label} (nicht mehr im Papierkorb)")
+                    print(f"SKIP {label} (no longer in trash)")
                     continue
                 hard_fns[kind](session, fresh)
             print(f"OK   {label}")
@@ -250,7 +250,7 @@ def main() -> None:
             with Session(engine) as session:
                 fresh = _claim(session, Course, course_id, older_than)
                 if fresh is None:
-                    print(f"SKIP {label} (nicht mehr im Papierkorb)")
+                    print(f"SKIP {label} (no longer in trash)")
                     continue
                 course_service.hard_delete_course(session, fresh)
             print(f"OK   {label}")
@@ -259,7 +259,7 @@ def main() -> None:
             failed.append(label)
             print(f"FEHLER {label}: {e}")
 
-    print(f"\nFertig: {ok} gelöscht" + (f", {len(failed)} FEHLER" if failed else ""))
+    print(f"\nDone: {ok} deleted" + (f", {len(failed)} ERRORS" if failed else ""))
     if failed:
         print("Fehlgeschlagen:")
         for f in failed:

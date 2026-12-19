@@ -6,11 +6,11 @@
 {% endblock %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Kurs-Tab "Quellen": Quellenbibliothek (PROF/TUTOR/Admin).
+   Course tab "Sources": source library (PROF/TUTOR/admin).
 
-   Zitation im Markdown: @cite:{key} / @citet:{key} / @citep:{key}
-   (Auflösung + Nummerierung: static/js/markdown-renderer.js,
-   Datenquelle: script-refmap → references).
+   Citation in markdown: @cite:{key} / @citet:{key} / @citep:{key}
+   (resolution + numbering: static/js/markdown-renderer.js,
+   data source: script-refmap → references).
 
    API: GET/POST /api/courses/{id}/references,
         PUT/DELETE /api/courses/{id}/references/{ref_id},
@@ -22,7 +22,7 @@
 
 <div class="grid gap-6 lg:grid-cols-3">
 
-  <!-- Neue Quelle -->
+  <!-- New source -->
   <div class="min-w-0">
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
       <h2 class="font-bold text-gray-800 mb-3">📚 {{ _("New reference") }}</h2>
@@ -127,7 +127,7 @@
       <p class="text-xs text-gray-400 mt-1">{{ _("Existing citation keys are skipped.") }}</p>
     </div>
 
-    <!-- Hinweis: Zitieren -->
+    <!-- Note: citing -->
     <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mt-4 text-xs text-blue-900 leading-relaxed">
       <strong>{{ _("Citing:") }}</strong> {{ _("Copy one of the citation snippets of a reference and insert it into lecture notes, tasks or slides:") }}
       <code class="text-[11px]">@cite:key</code> = <code class="text-[11px]">[1]</code> (Superscript),
@@ -137,7 +137,7 @@
     </div>
   </div>
 
-  <!-- Quellen-Liste -->
+  <!-- Sources list -->
   <div class="lg:col-span-2 min-w-0">
     <div class="flex items-center gap-3 mb-3">
       <input type="search" id="ref-search" placeholder="{{ _('Search (key/title/authors)…') }}"
@@ -152,7 +152,7 @@
 
 </div>
 
-<!-- Edit-Modal -->
+<!-- Edit modal -->
 <div id="ref-edit-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 mx-4 max-h-[90vh] overflow-y-auto">
     <h2 class="text-xl font-bold text-gray-800 mb-4">{{ _("Edit reference") }}</h2>
@@ -249,7 +249,7 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  // ─── Laden ────────────────────────────────────────────────────
+  // ─── Loading ────────────────────────────────────────────────────
 
   async function loadRefs() {
     const list = document.getElementById('ref-list');
@@ -263,8 +263,8 @@
       refList = data;
       renderList();
       scrollToHash();
-      // Renderer-Cache bürsten: Zitations-Nummern/Keys haben sich geändert,
-      // damit Skript/Aufgaben-Previews sofort die neue Nummerierung zeigen.
+      // Brush the renderer cache: citation numbers/keys have changed,
+      // so that script/task previews immediately show the new numbering.
       if (typeof refreshCourseRefMap === 'function') refreshCourseRefMap();
     } catch (err) {
       list.innerHTML = '<p class="text-red-500 text-sm">' + _("Error while loading.") + '</p>';
@@ -283,7 +283,7 @@
     const list = document.getElementById('ref-list');
     const count = document.getElementById('ref-count');
     const visible = getVisibleRefs();
-    // Nummer = Position in der Gesamtreihenfolge (= Zitations-Nummer)
+    // Number = position in the overall order (= citation number)
     const numOf = {};
     refList.forEach((r, i) => { numOf[r.id] = i + 1; });
     count.textContent = refList.length
@@ -350,7 +350,7 @@
     </div>`;
   }
 
-  // Deep Link #ref-{key} (aus Zitations-Links in Skript/Aufgaben)
+  // Deep link #ref-{key} (from citation links in script/tasks)
   function scrollToHash() {
     const h = (location.hash || '').replace(/^#ref-/, '');
     if (!h) return;
@@ -364,7 +364,7 @@
     }
   }
 
-  // ─── Aktionen (Event-Delegation) ──────────────────────────────
+  // ─── Actions (event delegation) ──────────────────────────────
 
   document.getElementById('ref-list').addEventListener('click', (e) => {
     const target = e.target.closest('button[data-copy], button[data-edit], button[data-del]');
@@ -402,7 +402,7 @@
     }
   }
 
-  // ─── Erstellen ────────────────────────────────────────────────
+  // ─── Create ────────────────────────────────────────────────
 
   function readForm(prefix) {
     const v = (name) => (document.getElementById(prefix + name).value || '').trim();
@@ -432,7 +432,7 @@
     }
   });
 
-  // ─── BibTeX-Import ────────────────────────────────────────────
+  // ─── BibTeX import ────────────────────────────────────────
 
   document.getElementById('bibtex-import-btn').addEventListener('click', async () => {
     const bibtex = document.getElementById('bibtex-input').value.trim();
@@ -456,7 +456,7 @@
     }
   });
 
-  // ─── Edit-Modal ───────────────────────────────────────────────
+  // ─── Edit modal ───────────────────────────────────────────
 
   const EDIT_FIELDS = ['key', 'type', 'authors', 'title', 'year', 'venue', 'detail', 'doi', 'url', 'note', 'description'];
 
@@ -464,9 +464,9 @@
     const r = refList.find((x) => x.id === id);
     if (!r) return;
     document.getElementById('edit-ref-id').value = r.id;
-    // Typ: wie im Erstellen-Formular ein editierbares Feld mit Vorschlägen
-    // (Datalist); ein Custom-Typ wird in die Vorschlagsliste aufgenommen,
-    // damit er als Vorschlag bleibt.
+    // Type: as in the create form an editable field with suggestions
+    // (datalist); a custom type is added to the suggestion list
+    // so that it stays as a suggestion.
     const curType = (r.entry_type || '').trim();
     if (curType) {
       const dl = document.getElementById('ref-types');
@@ -515,12 +515,12 @@
 
   document.getElementById('ref-search').addEventListener('input', (e) => {
     renderList();
-    // Drag nur bei vollständiger Liste zulassen — in der gefilterten Ansicht
-    // würde die DOM-Reihenfolge eine korrupte Reihenfolge produzieren.
+    // Allow drag only for the complete list — in the filtered view
+    // the DOM order would produce a corrupt order.
     if (refSortable) refSortable.option('handle', e.target.value.trim() ? null : '.ref-drag');
   });
 
-  // ─── Drag & Drop (Reihenfolge = Zitations-Nummer) ───────────────
+  // ─── Drag & drop (order = citation number) ───────────────
 
   let refSortable = null;
   function initRefSortable() {
@@ -555,7 +555,7 @@
             return;
           }
           showToast(_("Order updated (citation numbers adjusted)."), 'success');
-          loadRefs(); // neue Nummern + refmap-Refresh für Skript/Aufgaben
+          loadRefs(); // new numbers + refmap refresh for script/tasks
         } catch (err) {
           showToast(_("Error: {msg}", { msg: err.message }), 'error');
           loadRefs();
@@ -567,8 +567,8 @@
   loadRefs();
   initRefSortable();
 
-  // ─── Live-Update (MCP): Quelle extern bearbeitet/angelegt → neu laden ──
-  // (Such-State bleibt erhalten; offenes Edit-Modal wird nicht berührt)
+  // ─── Live update (MCP): source edited/created externally → reload ──
+  // (search state is kept; an open edit modal is not touched)
   aicampusWatchContent(courseId, (data) => {
     if (!data.resync && data.entity_type !== "reference") return;
     loadRefs();

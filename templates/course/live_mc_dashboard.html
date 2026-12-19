@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Anonymisiertes MC-Details-Dashboard: Antwortverteilung je MC-Aufgabe
-   (wie oft wurde welche Option gewählt), aber OHNE jede
-   studentenidentifizierende Daten (auch nicht im JS).
-   Zugriff: PROF/Tutor/Global-Admin; alle anderen sehen eine freundliche
-   Zugriffs-Sperre (z. B. Student, der den Link aus den Slides folgt).
-   Aufgabe + Annotations-Filter kommen als URL-Query-Parameter (Link ist
-   damit teilbar / in Slides einbettbar) und sind auf der Seite änderbar.
+   Anonymized MC details dashboard: answer distribution per MC task
+   (how often which option was chosen), but WITHOUT any
+   student-identifying data (not even in JS).
+   Access: PROF/tutor/global admin; everyone else sees a friendly
+   access lock (e.g. a student following the link from the slides).
+   Task + annotations filter come as URL query parameters (so the link is
+   shareable / embeddable in slides) and can be changed on the page.
    ───────────────────────────────────────────────────────────────────── #}
 
-{# Seiten-Chrom (Nav/Footer) komplett weglassen — die Seite wird
-   vorgestellt und in Slides eingebettet; auch die Zugriffs-Sperre
-   (z. B. für Studenten) bleibt dadurch aufgeräumt. #}
+{# Omit the page chrome (nav/footer) completely — the page is
+   presented and embedded in slides; the access lock
+   (e.g. for students) thereby also stays tidy. #}
 {% block main_nav %}{% endblock %}
 {% block site_footer %}{% endblock %}
 
@@ -51,7 +51,7 @@
     </div>
   </div>
 
-  <!-- Aufgabenwahl + Filter -->
+  <!-- Task selection + filter -->
   <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-6">
     <div class="flex items-center gap-4 flex-wrap">
       <div class="flex-1 min-w-[240px]">
@@ -74,8 +74,8 @@
     </div>
   </div>
 
-  <!-- Aufgabe: Titel, Punkte, Einreichungen + aufklappbare Aufgabenstellung
-       (Chevron links, Titel selbst klickbar, Markdown/LaTeX) -->
+  <!-- Task: title, points, submissions + collapsible task description
+       (chevron on the left, title itself clickable, Markdown/LaTeX) -->
   <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-4">
     <div class="flex items-center gap-2 flex-wrap">
       <button id="task-desc-toggle" type="button"
@@ -94,17 +94,17 @@
     <div id="task-desc" class="hidden mt-2 pt-2 border-t border-gray-100 text-sm text-gray-700"></div>
   </div>
 
-  <!-- Filter matcht niemanden -->
+  <!-- Filter matches nobody -->
   <div id="too-small-warning" class="hidden bg-yellow-50 border border-yellow-300 rounded-xl p-5 mb-6 text-yellow-800 text-sm">
     <strong>⚠️ {{ _("No people:") }}</strong> {{ _("The filters match no students — there are no statistics.") }}
   </div>
 
-  <!-- Antwortverteilung je Frage -->
+  <!-- Answer distribution per question -->
   <div id="questions-area">
     <div id="questions"></div>
   </div>
 
-  <!-- QR-Code: Studierende → direkt zur ausgewählten MC-Aufgabe -->
+  <!-- QR code: students → directly to the selected MC task -->
   <div id="qr-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
     <div class="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full">
       <div class="flex items-center justify-between mb-4">
@@ -122,7 +122,7 @@
 
   {% else %}
 
-  <!-- Keine MC-Aufgaben im Kurs -->
+  <!-- No MC tasks in the course -->
   <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-10 text-center">
     <div class="text-6xl mb-5">🎯</div>
     <h1 class="text-xl font-bold text-gray-900 mb-3">{{ _("No multiple-choice tasks") }}</h1>
@@ -139,7 +139,7 @@
 
 {% else %}
 
-  <!-- Kein Zugriff (z. B. Student): freundliche Meldung statt 403 -->
+  <!-- No access (e.g. student): friendly message instead of 403 -->
   <div class="max-w-2xl mx-auto mt-10">
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-10 text-center">
       <div class="text-6xl mb-5">🎯</div>
@@ -164,7 +164,7 @@
 
 {% block extra_scripts %}
 {% if can_view and mc_tasks %}
-<!-- QRCode (MIT) — lokal gespiegelt -->
+<!-- QRCode (MIT) — mirrored locally -->
 <script src="{{ asset('vendor/qrcode.min.js') }}"></script>
 <script>
   const REFRESH_MS = 10000;
@@ -172,18 +172,18 @@
   const taskSelect = document.getElementById('task-select');
   const annotationFilter = document.getElementById('annotation-filter');
 
-  // Letzte erfolgreiche Datenladung, um beim Toggle neu rendern zu können
-  // ohne neuen Fetch.
+  // Last successful data load, to be able to re-render on toggle
+  // without a new fetch.
   let lastData = null;
 
-  // Lösungs-Anzeige-Zustand pro Aufgabe+Frage — überlebt den Auto-Refresh;
-  // default: ausgeblendet (im Map nicht vorhanden).
+  // Solution display state per task+question — survives the auto-refresh;
+  // default: hidden (not present in the map).
   const solutionsShown = new Map();
   function isSolutionsShown(taskId, qi) {
     return solutionsShown.get(taskId + ':' + qi) === true;
   }
 
-  // Initiale Auswahl aus der URL (Link z. B. aus dem Live-Dashboard)
+  // Initial selection from the URL (link e.g. from the live dashboard)
   const _initParams = new URLSearchParams(location.search);
   const _initTask = _initParams.get('task_id');
   if (_initTask && [...taskSelect.options].some(o => o.value === _initTask)) {
@@ -201,7 +201,7 @@
     return p;
   }
 
-  // URL mit der Auswahl in Sync halten → Link ist jederzeit teilbar/einbettbar
+  // Keep the URL in sync with the selection → link is always shareable/embeddable
   function syncUrl() {
     const qs = currentParams().toString();
     history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
@@ -214,17 +214,17 @@
       '🎯 ' + escapeHtml(data.task.title) +
       ' <span class="font-normal text-gray-500">' + _('{n} pts.', { n: data.task.max_points }) + '</span>';
     document.getElementById('submitted-count').textContent = data.submitted + ' / ' + data.count;
-    // Chevron + klickbarer Titel nur bei vorhandener Beschreibung —
-    // bei jedem Refresh, damit der Toggle z. B. nach einem zu engen
-    // Filter wieder erscheint.
+    // Chevron + clickable title only if a description exists —
+    // on every refresh, so that the toggle reappears e.g. after a too-narrow
+    // filter.
     const desc = (data.task.description || '').trim();
     setDescInteractive(!!desc);
-    // Beschreibung selbst: nur bei Aufgabenwechsel neu rendern (Markdown/LaTeX)
+    // Description itself: re-render only on task change (Markdown/LaTeX)
     if (data.task.id !== lastDescTaskId) {
       lastDescTaskId = data.task.id;
       const descEl = document.getElementById('task-desc');
       if (desc) {
-        descEl.textContent = desc;  // Fallback, wird vom Renderer ersetzt
+        descEl.textContent = desc;  // fallback, replaced by the renderer
         renderMarkdown(desc, descEl).catch(() => {});
       } else {
         descEl.textContent = '';
@@ -238,23 +238,23 @@
     const card = document.createElement('div');
     card.className = 'bg-white rounded-xl shadow-sm border border-gray-200 p-5 mb-4';
     const multi = q.multi_select ? ' · ' + _('Multiple selection') : '';
-    // „Exakt richtig“-Zähler nur bei gezeigten Lösungen.
+    // "Exactly correct" counter only with solutions shown.
     let headerNote = _('No submissions yet');
     if (data.submitted > 0) {
       headerNote = showSolutions
         ? _('{n}/{m} exactly correct', { n: q.exact_correct, m: data.submitted })
         : '';
     }
-    // Balkenbreite relativ zur meistgewählten Option (nicht auf
-    // submitted normiert — bei Mehrfachauswahl summieren die Anteile
-    // über 100 % hinaus).
+    // Bar width relative to the most-chosen option (not normalized to
+    // submitted — with multiple selection the shares sum
+    // beyond 100 %).
     const maxVotes = Math.max(1, ...q.options.map(o => o.votes));
     const optionRows = q.options.map(o => {
-      // Lösungen ausgeblendet: neutrale Farbe, kein Häkchen/Kreuz,
-      // keine Verteilung — nichts verrät die richtige Antwort.
-      // Jede Option ist ein <li> (Bullet-Point); das innere Div macht
-      // die Zeile zum Flex-Container — display:flex direkt am <li>
-      // würde den List-Marker in Chromium ausblenden.
+      // Solutions hidden: neutral color, no check mark/cross,
+      // no distribution — nothing reveals the correct answer.
+      // Each option is an <li> (bullet point); the inner div makes
+      // the row a flex container — display:flex directly on the <li>
+      // would hide the list marker in Chromium.
       if (!showSolutions) {
         return (
           '<li class="py-1">' +
@@ -270,10 +270,10 @@
       return (
         '<li class="py-1">' +
           '<div class="flex items-center gap-3">' +
-            // Häkchen/Kreuz als eigener Flex-Bruder: der gerenderte
-            // Optionstext ist Block-HTML (.markdown-preview > p), ein
-            // Textknoten danach würde in die nächste Zeile rutschen.
-            // Absatz-Margins des Renderers: s. .mc-opt-cell in main.css.
+            // Check mark/cross as its own flex sibling: the rendered
+            // option text is block HTML (.markdown-preview > p), a
+            // text node afterwards would slip into the next line.
+            // Paragraph margins of the renderer: see .mc-opt-cell in main.css.
             '<div class="mc-opt-cell w-[42%] min-w-0 flex items-center gap-1.5 text-sm ' +
               (o.correct ? 'text-green-700' : 'text-red-700') + '">' +
               '<span class="mc-opt-text min-w-0"></span>' +
@@ -304,9 +304,9 @@
       '<div class="mc-q-text text-sm text-gray-800 mb-3"></div>' +
       '<ul class="mt-3 space-y-1 list-disc pl-5 marker:text-gray-400">' + optionRows + '</ul>';
 
-    // Fragetext + Options-Texte: Markdown/LaTeX via dem gemeinsamen
-    // Renderer (wie auf der MC-Aufgaben-Seite); davor steht bereits
-    // der Klartext als Fallback, falls der Render fehlschlägt.
+    // Question text + option texts: Markdown/LaTeX via the shared
+    // renderer (as on the MC task page); the plain text is already there
+    // as fallback in case the render fails.
     const qEl = card.querySelector('.mc-q-text');
     qEl.textContent = q.question;
     renderMarkdown(q.question, qEl).catch(() => {});
@@ -365,7 +365,7 @@
     }
   }
 
-  // ─── Filter-Events ──────────────────────────────────────────
+  // ─── Filter events ──────────────────────────────────────────
   let annotationTimeout;
   taskSelect.addEventListener('change', () => { syncUrl(); loadStats(false); });
   annotationFilter.addEventListener('input', () => {
@@ -377,32 +377,32 @@
     syncUrl();
     loadStats(false);
   });
-  // ─── Aufgabenstellung aufklappen ─────────────────────────────
+  // ─── Expand task description ─────────────────────────────
   const taskDesc = document.getElementById('task-desc');
   const taskDescToggle = document.getElementById('task-desc-toggle');
   const taskDescChevron = document.getElementById('task-desc-chevron');
   const taskTitle = document.getElementById('task-title');
 
-  // Chevron (ganz links) oder irgendwo auf der Überschrift klicken —
-  // beides blendet die Aufgabenstellung ein/aus.
+  // Click the chevron (far left) or anywhere on the heading —
+  // both toggle the task description.
   function toggleTaskDesc() {
-    if (taskDescToggle.classList.contains('hidden')) return; // keine Beschreibung
+    if (taskDescToggle.classList.contains('hidden')) return; // no description
     const isOpen = taskDesc.classList.toggle('hidden') === false;
     taskDescChevron.classList.toggle('rotate-180', isOpen);
     taskDescToggle.setAttribute('aria-expanded', String(isOpen));
   }
   function setDescInteractive(active) {
     taskDescToggle.classList.toggle('hidden', !active);
-    // Separate Calls: Mehr-Token-toggle() ist nicht in allen
-    // Browsern unterstützt (wirft sonst eine Exception).
+    // Separate calls: multi-token toggle() is not supported in all
+    // browsers (otherwise throws an exception).
     taskTitle.classList.toggle('cursor-pointer', active);
     taskTitle.classList.toggle('select-none', active);
   }
   taskDescToggle.addEventListener('click', toggleTaskDesc);
   taskTitle.addEventListener('click', toggleTaskDesc);
 
-  // Pro-Frage-Toggle: Event-Delegation, damit der Listener auch nach
-  // jedem Re-Render (Auto-Refresh, Task-Wechsel) erhalten bleibt.
+  // Per-question toggle: event delegation, so that the listener is kept after
+  // every re-render (auto-refresh, task switch).
   document.getElementById('questions').addEventListener('change', (e) => {
     const cb = e.target.closest('input[data-q-toggle]');
     if (!cb || !lastData || !lastData.available) return;
@@ -410,22 +410,22 @@
     const key = lastData.task.id + ':' + qi;
     if (cb.checked) solutionsShown.set(key, true);
     else solutionsShown.delete(key);
-    // Nur diese eine Karte neu bauen (kein neuer Fetch, kein Full-Rerender).
+    // Rebuild only this one card (no new fetch, no full re-render).
     const cards = document.getElementById('questions').children;
     if (cards[qi]) {
       cards[qi].replaceWith(buildQuestionCard(lastData.questions[qi], qi, lastData, cb.checked));
     }
   });
 
-  // ─── QR-Code: Studis → direkt zur aktuellen MC-Aufgabe ────────
+  // ─── QR code: students → directly to the current MC task ────────
   const qrModal = document.getElementById('qr-modal');
   document.getElementById('qr-btn').addEventListener('click', () => {
     if (!taskSelect.value) return;
     const url = location.origin + '/courses/' + courseId + '/tasks/' + taskSelect.value;
     const box = document.getElementById('qr-code');
     box.innerHTML = '';
-    // qrcodejs rendert Table+Img in den Container; H = 30 % Fehlerkorrektur
-    // — robust für Foto-Scans der Projektionsfläche.
+    // qrcodejs renders table+img into the container; H = 30 % error correction
+    // — robust for photo scans of the projection surface.
     new QRCode(box, { text: url, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.H });
     document.getElementById('qr-url').textContent = url;
     qrModal.classList.remove('hidden');
@@ -438,14 +438,14 @@
     if (e.key === 'Escape') qrModal.classList.add('hidden');
   });
 
-  // ─── Kopfzeilen-Buttons ─────────────────────────────────────
+  // ─── Header buttons ─────────────────────────────────────
   document.getElementById('refresh-btn').addEventListener('click', () => loadStats(false));
 
   document.getElementById('copy-snippet-btn').addEventListener('click', async () => {
     syncUrl();
-    // Markdown-Snippet für die Folien: absolute URL → wird vom Renderer
-    // als Iframe gerendert (allow-same-origin → Login/Cookies funktionieren
-    // im Embed); {height=…} fixiert die Iframe-Höhe.
+    // Markdown snippet for the slides: absolute URL → rendered by the renderer
+    // as an iframe (allow-same-origin → login/cookies work
+    // in the embed); {height=…} fixes the iframe height.
     const snippet = '![' + 'MC-Details](' + location.href + ') {height=600}';
     try {
       await navigator.clipboard.writeText(snippet);
@@ -455,7 +455,7 @@
     }
   });
 
-  // ─── Live: Auto-Refresh alle 10 s (nur im sichtbaren Tab) ───
+  // ─── Live: auto-refresh every 10 s (only in the visible tab) ───
   setInterval(() => {
     if (document.visibilityState === 'visible') loadStats(true);
   }, REFRESH_MS);

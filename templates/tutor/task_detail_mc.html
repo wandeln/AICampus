@@ -1,13 +1,13 @@
 {% extends "tutor/task_detail_base.html" %}
 
 {% block extra_head %}
-<!-- SortableJS (MIT) — Drag-and-Drop (wie in tasks_tutor.html) -->
+<!-- SortableJS (MIT) — drag and drop (as in tasks_tutor.html) -->
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.3/Sortable.min.js"></script>
 {% endblock %}
 
 {% block type_section %}
 
-  <!-- ─── [MC] Multiple-Choice-Fragen + Antworten + Feedback ─── -->
+  <!-- ─── [MC] Multiple-choice questions + answers + feedback ─── -->
   <div id="mc-section" data-mc-section class="card">
     <h2 class="font-semibold text-gray-800 mb-1">🎯 {{ _("Multiple-choice questions") }}</h2>
     <p class="text-xs text-gray-400 mb-4">
@@ -52,17 +52,17 @@
 
 {% block type_scripts %}
   // ══════════════════════════════════════════════════════════════
-  // MC-Typ: Fragen-Editor.
-  // State (mcState) ist die Quelle der Wahrheit; Re-Render NUR bei
-  // strukturellen Änderungen (Frage/Option anlegen/entfernen, Multi-
-  // Toggle) — Text-Input schreibt nur in den State (Focus bleibt).
+  // MC type: question editor.
+  // State (mcState) is the source of truth; re-render ONLY on
+  // structural changes (add/remove question/option, multi
+  // toggle) — text input only writes to the state (focus stays).
   // ══════════════════════════════════════════════════════════════
   const MC_DATA_INIT = {{ (task.mc_data if task else None) | tojson }};
   let mcState = (MC_DATA_INIT && Array.isArray(MC_DATA_INIT.questions))
     ? JSON.parse(JSON.stringify(MC_DATA_INIT))
     : { penalty_enabled: false, questions: [] };
   if (typeof mcState.penalty_enabled !== "boolean") mcState.penalty_enabled = false;
-  // Shuffle ist PER DEFAULT AN (alte Aufgaben ohne den Key bleiben gemischt)
+  // Shuffle is ON BY DEFAULT (old tasks without the key stay shuffled)
   if (typeof mcState.shuffle_options !== "boolean") mcState.shuffle_options = true;
 
   const mcListEl = document.getElementById("mc-questions-list");
@@ -79,23 +79,23 @@
   function mcSyncTotal() {
     const total = mcTotalPoints();
     mcTotalEl.textContent = _("{n} P total", { n: total });
-    // Max.-Punkte-Feld mitziehen (Server überschreibt es ohnehin mit der Summe)
+    // Keep the max. points field in sync (the server overwrites it with the sum anyway)
     const mp = document.querySelector('input[name="max_points"]');
-    // Mitziehen, solange Fragen vorhanden sind (Summe inkl. 0).
-    // Ohne Fragen (neue Aufgabe) bleibt das Feld unangetastet — sonst
-    // würde der Standard-Wert (10 P) sofort durch 0 überschrieben.
+    // Keep in sync as long as questions exist (sum incl. 0).
+    // Without questions (new task) the field is left untouched — otherwise
+    // the default value (10 P) would be immediately overwritten by 0.
     if (mp && mcState.questions.length > 0
         && parseInt(mp.value, 10) !== total) mp.value = total;
   }
 
-  // Clientseitige Prüfung — nur anzeige, der Server validiert beim Speichern.
+  // Client-side check — display only, the server validates on save.
   function mcClientErrors() {
     const errs = [];
     if (mcState.questions.length) {
       mcState.questions.forEach((q, qi) => {
         const lbl = _("Question {n}:", { n: qi + 1 });
-        // Fragetext/Options-Texte dürfen leer bleiben (Zwischenstand) —
-        // wird wie die Feedback-Felder nicht mehr clientseitig geprüft.
+        // Question text/option texts may stay empty (intermediate state) —
+        // like the feedback fields, no longer checked client-side.
         if (!(parseInt(q.points, 10) >= 0)) errs.push(lbl + " " + _("points ≥ 0 required"));
         if (q.options.length < 2) errs.push(lbl + " " + _("at least 2 options"));
         const nc = q.options.filter((o) => o.correct).length;
@@ -115,16 +115,16 @@
     mcValidationError.textContent = errs.join("  ·  ");
   }
 
-  // Auto-Save anstoßen (av wird erst nach diesem Block erzeugt — die
-  // Handler laufen aber immer erst nach vollständigem Script-Load).
+  // Trigger auto-save (av is only created after this block — the
+  // handlers always run only after the script has fully loaded).
   function mcAv() {
     if (typeof av !== "undefined" && av && av.onChange) av.onChange();
     mcShowErrors(mcClientErrors());
   }
 
-  // ─── Vorschau/Bearbeiten-Toggle: alle Textfelder (Fragen, Optionen,
-  // Feedbacks) als Markdown gerendert anzeigen. Re-Render der Liste —
-  // der State wird nicht angefasst, Drag-Handles bleiben aktiv. ───
+  // ─── Preview/edit toggle: show all text fields (questions, options,
+  // feedbacks) rendered as Markdown. Re-render of the list —
+  // the state is not touched, drag handles stay active. ───
   let mcPreview = false;
   mcPreviewBtn.addEventListener("click", () => {
     mcPreview = !mcPreview;
@@ -137,12 +137,12 @@
     mcRender();
   });
 
-  // Feedback-Rahmenfarben: grün = richtige Antwort, rot = falsche Antwort
+  // Feedback border colors: green = correct answer, red = wrong answer
   const MC_FB_GREEN = "border-green-400";
   const MC_FB_RED = "border-red-300";
   const mcFbBorderCls = (correct) => (correct ? MC_FB_GREEN : MC_FB_RED);
 
-  // Gerenderte Markdown-Box (Vorschau-Modus); leer → dezenter Platzhalter
+  // Rendered Markdown box (preview mode); empty → subtle placeholder
   function mcMdPreview(text, borderCls) {
     const d = document.createElement("div");
     d.className = "mc-md-preview border " + (borderCls || "border-gray-200") +
@@ -156,7 +156,7 @@
     return d;
   }
 
-  // Kleine Feld-Beschriftung für die Vorschau-Boxen
+  // Small field label for the preview boxes
   function mcFieldLabel(text) {
     const l = document.createElement("div");
     l.className = "text-[11px] text-gray-400 mt-1.5";
@@ -176,7 +176,7 @@
     };
   }
 
-  // Drag-Handle (6-Punkte-Grip wie in tasks_tutor.html)
+  // Drag handle (6-dot grip as in tasks_tutor.html)
   function mcGripHandle(cls, title) {
     const g = document.createElement("div");
     g.className = "cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none " + cls;
@@ -188,7 +188,7 @@
     return g;
   }
 
-  // ─── Render: eine Antwortoption-Zeile ─────────────────────────
+  // ─── Render: one answer option row ─────────────────────────
   function mcRenderOption(qi, oi) {
     const q = mcState.questions[qi];
     const opt = q.options[oi];
@@ -196,10 +196,10 @@
     const row = document.createElement("div");
     row.className = "flex items-start gap-2";
 
-    // Drag-Handle (Option per DnD umsortieren)
+    // Drag handle (reorder option via DnD)
     row.appendChild(mcGripHandle("mc-opt-drag mt-2", _("Drag to reorder the answer option")));
 
-    // Richtige-Antwort-Marker (Radio bei Single, Checkbox bei Multi)
+    // Correct-answer marker (radio for single, checkbox for multi)
     const label = document.createElement("label");
     label.className = "mt-2.5 flex items-center gap-1.5 text-xs font-bold text-gray-500 cursor-pointer";
     label.title = _("Mark as correct answer");
@@ -212,9 +212,9 @@
       if (q.multi_select) {
         opt.correct = chk.checked;
       } else {
-        // Objektvergleich statt Index — bleibt nach DnD-Reihenfolge gültig
+        // Object comparison instead of index — stays valid after DnD reordering
         q.options.forEach((o) => { o.correct = (o === opt); });
-        // Rahmenfarbe der Feedback-Felder folgt dem Correct-Flag
+        // Border color of the feedback fields follows the correct flag
         const cardEl = label.closest(".mc-question-card");
         if (cardEl) {
           const fbs = cardEl.querySelectorAll(".mc-opt-feedback");
@@ -255,15 +255,15 @@
     rm.title = _("Remove option");
     rm.textContent = "✕";
     rm.addEventListener("click", () => {
-      q.options.splice(q.options.indexOf(opt), 1);  // objektbasiert, DnD-sicher
+      q.options.splice(q.options.indexOf(opt), 1);  // object-based, DnD-safe
       mcRender();
       mcAv();
     });
     top.appendChild(rm);
 
-    // Feedback (optional — System-Default: „Richtig“/„Falsch“):
-    // Single-Select → 1 Feld (erscheint, wenn der Student die Option
-    // auswählt); Mehrfachauswahl → 2 Felder (korrekt / falsch beantwortet).
+    // Feedback (optional — system default: "Correct"/"Wrong"):
+    // single select → 1 field (appears when the student
+    // selects the option); multi select → 2 fields (answered correctly / wrongly).
     right.appendChild(top);
     if (mcPreview) {
       if (q.multi_select) {
@@ -278,8 +278,8 @@
     } else {
       const fb = document.createElement("textarea");
       fb.rows = 2;
-      // Grün = richtige Antwort, rot = falsche (Single-Select: folgt dem
-      // Correct-Flag der Option, live beim Radio-Wechsel aktualisiert)
+      // Green = correct answer, red = wrong (single select: follows the
+      // option's correct flag, updated live on radio change)
       fb.className = "mc-opt-feedback mt-1 w-full border " +
         mcFbBorderCls(q.multi_select ? true : !!opt.correct) +
         " rounded-lg px-3 py-1.5 text-xs focus:ring-2 focus:ring-blue-500";
@@ -306,7 +306,7 @@
     return row;
   }
 
-  // ─── Render: ganze Fragenliste (nur bei strukturellen Änderungen) ─
+  // ─── Render: whole question list (only on structural changes) ─
   function mcRender() {
     mcListEl.innerHTML = "";
     if (!mcState.questions.length) {
@@ -319,7 +319,7 @@
       const card = document.createElement("div");
       card.className = "mc-question-card border border-gray-200 rounded-lg p-4 bg-gray-50/60";
 
-      // Kopfzeile: Grip + „Frage N“ + Multi-Toggle + Punkte + Entfernen (über der Fragestellung)
+      // Header row: grip + "Question N" + multi toggle + points + remove (above the question text)
       const head = document.createElement("div");
       head.className = "flex items-center justify-between gap-3 flex-wrap mb-3";
 
@@ -345,12 +345,12 @@
       multi.addEventListener("change", () => {
         q.multi_select = multi.checked;
         if (!q.multi_select) {
-          // Single: die erste bisher richtige Antwort bleibt die eine richtige
+          // Single: the first previously correct answer stays the one correct answer
           const firstCorrect = q.options.findIndex((o) => o.correct);
           q.options.forEach((o, i) => { o.correct = (i === (firstCorrect >= 0 ? firstCorrect : 0)); });
-          // Multi→Single: im Single-Modus hat jede Option nur ein
-          // Feedback-Feld. Bei den (jetzt) falschen Optionen übernimmt das
-          // „wenn falsch beantwortet“-Feedback das (einzige) Feedback.
+          // Multi→single: in single mode each option has only one
+          // feedback field. For the (now) wrong options the
+          // "if answered wrongly" feedback takes over the (only) feedback.
           q.options.forEach((o) => {
             if (!o.correct && String(o.feedback_wrong || "").trim()) {
               o.feedback = o.feedback_wrong;
@@ -359,12 +359,12 @@
           });
         } else {
           if (q.options.length && q.options.every((o) => o.correct)) {
-            // Multi: mind. eine falsche Antwort nötig → letzte Option falsch
+            // Multi: at least one wrong answer needed → last option wrong
             q.options[q.options.length - 1].correct = false;
           }
-          // Single→Multi: im Single-Modus hat jede Option nur ein
-          // Feedback-Feld. Das Feedback der (jetzt) falschen Optionen wandert
-          // in das „wenn falsch beantwortet“-Feld, das der richtigen bleibt.
+          // Single→multi: in single mode each option has only one
+          // feedback field. The feedback of the (now) wrong options moves
+          // into the "if answered wrongly" field, the correct one keeps its own.
           q.options.forEach((o) => {
             if (!o.correct && String(o.feedback || "").trim()) {
               o.feedback_wrong = o.feedback;
@@ -401,7 +401,7 @@
       rmQ.title = _("Remove question");
       rmQ.textContent = "✕";
       rmQ.addEventListener("click", () => {
-        mcState.questions.splice(mcState.questions.indexOf(q), 1);  // objektbasiert, DnD-sicher
+        mcState.questions.splice(mcState.questions.indexOf(q), 1);  // object-based, DnD-safe
         mcRender();
         mcAv();
       });
@@ -453,15 +453,15 @@
     mcInitSortables();
   }
 
-  // ─── Drag-and-Drop: Fragen + Antwortoptionen umsortieren ──────
-  // SortableJS (wie in tasks_tutor.html): Ziehen am Grip. Nach dem
-  // Drop wird der State in DOM-Reihenfolge syncen + Autosave angestoßen
-  // — kein Re-Render (alle Listener sind objektbasiert, DnD-sicher).
+  // ─── Drag and drop: reorder questions + answer options ──────
+  // SortableJS (as in tasks_tutor.html): drag by the grip. After the
+  // drop the state is synced in DOM order + autosave triggered
+  // — no re-render (all listeners are object-based, DnD-safe).
   let mcQSortable = null;
   let mcOptSortables = [];
 
   function mcInitSortables() {
-    if (typeof Sortable === "undefined") return;  // CDN nicht erreichbar → ohne DnD
+    if (typeof Sortable === "undefined") return;  // CDN unreachable → without DnD
     if (mcQSortable) { mcQSortable.destroy(); mcQSortable = null; }
     mcOptSortables.forEach((s) => s.destroy());
     mcOptSortables = [];
@@ -475,7 +475,7 @@
       onEnd: (evt) => {
         const [moved] = mcState.questions.splice(evt.oldIndex, 1);
         mcState.questions.splice(evt.newIndex, 0, moved);
-        // Frage-Nummerierung nach dem Drop aktualisieren
+        // Update question numbering after the drop
         Array.from(mcListEl.children).forEach((el, i) => {
           const n = el.querySelector(".mc-q-num");
           if (n) n.textContent = _("Question {n}", { n: i + 1 });
@@ -484,8 +484,8 @@
       },
     });
 
-    // Pro Frage: Optionsliste sortierbar (DOM-Position = State-Position,
-    // da nach jedem Drop sofort gesyncht wird)
+    // Per question: option list sortable (DOM position = state position,
+    // since it is synced immediately after every drop)
     mcListEl.querySelectorAll(".mc-options").forEach((optsEl) => {
       mcOptSortables.push(Sortable.create(optsEl, {
         handle: ".mc-opt-drag",
@@ -520,10 +520,10 @@
     mcAv();
   });
 
-  // ─── Hooks für task_detail_base.html ───────────────────────────
+  // ─── Hooks for task_detail_base.html ───────────────────────────
 
-  // buildTaskBody: State → mc_data (JSON-String; leer = Aufgabe ohne
-  // Fragen, der Student sieht dann einen Hinweis). Max. Punkte = Summe.
+  // buildTaskBody: state → mc_data (JSON string; empty = task without
+  // questions, the student then sees a notice). Max. points = sum.
   window._mcEnvFields = function () {
     mcShowErrors(mcClientErrors());
     mcSyncTotal();
@@ -550,7 +550,7 @@
     };
   }
 
-  // applyPayload (Versions-Restore): Snapshot (String) → State → UI
+  // applyPayload (version restore): snapshot (string) → state → UI
   window._mcApplyEnv = function (p) {
     let data = (p && p.mc_data) ? p.mc_data : null;
     if (typeof data === "string") {
@@ -560,13 +560,13 @@
     mcRender();
   };
 
-  // LLM-Generierung: mc_data (serverseitig normalisiertes Dict) → UI
+  // LLM generation: mc_data (server-normalized dict) → UI
   window._mcAiApply = function (mc_data) {
     if (!mc_data || !Array.isArray(mc_data.questions)) return [];
     window._mcApplyEnv({ mc_data: mc_data });
     return [_("Questions + answers + feedback")];
   };
 
-  // Init: vorhandene Daten rendern (neue Aufgabe = leere Liste)
+  // Init: render existing data (new task = empty list)
   mcRender();
 {% endblock %}

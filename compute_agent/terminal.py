@@ -1,24 +1,24 @@
 """
-Terminal-Sessions für Workspace-Container (PTY um `docker exec`).
+Terminal sessions for workspace containers (PTY around `docker exec`).
 
-TerminalSession: pty.openpty() + TIOCSWINSZ (Default 160×40) →
-`docker exec -i -t … sh` im Container. Die docker-CLI erkennt die
-PTY und legt das Container-TTY in Client-TTY-Größe an. Resizes
-forwardet die CLI nur auf SIGWINCH — das Signal bekommt sie nie von
-alleine (kein controlling TTY, start_new_session) → resize() macht
-TIOCSWINSZ und feuert dann manuell SIGWINCH an die CLI.
+TerminalSession: pty.openpty() + TIOCSWINSZ (default 160×40) →
+`docker exec -i -t … sh` in the container. The docker CLI detects the
+PTY and creates the container TTY at the client TTY size. Resizes
+are only forwarded by the CLI on SIGWINCH — it never gets that signal
+on its own (no controlling TTY, start_new_session) → resize() does
+TIOCSWINSZ and then manually fires SIGWINCH at the CLI.
 
-Der Master-Fd ist nonblocking und hängt an loop.add_reader: Ausgabe
-→ on_output(bytes) (Binary-WS-Frames). EIO am Master = Shell beendet
-→ on_exit(code). Input/Resize laufen im Executor (os.write/ioctl).
+The master fd is nonblocking and attached to loop.add_reader: output
+→ on_output(bytes) (binary WS frames). EIO on the master = shell exited
+→ on_exit(code). Input/resize run in the executor (os.write/ioctl).
 
-Konstruktion MUSS im Event-Loop-Thread erfolgen (add_reader).
+Construction MUST happen in the event loop thread (add_reader).
 
-Orphan-Schutz: stirbt der docker-exec-Client, überlebt der Shell-Baum
-IM Container (bekanntes Docker-Verhalten). Die Shell notiert deshalb
-ihre PID in eine PID-Datei im Container-tmpfs; close() fällt den
-Prozessbaum im Container per /proc-Walk, bevor die CLI gestoppt wird
-(gleiches Muster wie runs.py).
+Orphan protection: if the docker-exec client dies, the shell tree survives
+INSIDE the container (known Docker behavior). The shell therefore writes
+its PID to a PID file in the container tmpfs; close() kills the
+process tree in the container via /proc walk before the CLI is stopped
+(same pattern as runs.py).
 """
 
 import asyncio
@@ -39,11 +39,11 @@ class TerminalSession:
                  on_output, on_exit,
                  script_path: str | None = None) -> None:
         """on_output(data: bytes) / on_exit(code: int | None) — sync
-        Callbacks; dürfen Tasks anlegen, blockieren aber nicht.
+        callbacks; may create tasks but don't block.
 
-        script_path: PTY startet das Skript direkt als Hauptprozess
-        (statt interaktiver Shell) — für die Play-Buttons im
-        Dateibaum. Ende → PTY schließt → on_exit."""
+        script_path: PTY starts the script directly as the main process
+        (instead of an interactive shell) — for the play buttons in the
+        file tree. End → PTY closes → on_exit."""
         self._key = key
         self._sid = uuid.uuid4().hex[:12]
         self._loop = loop
@@ -55,21 +55,21 @@ class TerminalSession:
         self._master = master
         fcntl.ioctl(master, termios.TIOCSWINSZ,
                     struct.pack("HHHH", 40, 160, 0, 0))
-        # PID-Datei: $$ ist die exec'de sh; „exec <shell>“ behält die PID,
-        # der interaktiven Shell gehört sie danach (der Close kann den
-        # ganzen Baum damit fällen).
-        # Vollwertige Session: bash, falls im Image vorhanden —
-        # interaktives bash liefert Tab-Completion (Readline), expandiert
-        # \u/\h/\w im Prompt und liest ~/.bashrc (HOME=/tmp, tmpfs).
-        # PS1 wird im Wrapper gesetzt, weil die Shell-Art erst dort
-        # bekannt ist: dash (Fallback) expandiert \w-Fluchtsequenzen
-        # NICHT (wuerde wortlaechlich angezeigt) → dort statisches
-        # Prompt. ${CONDA_DEFAULT_ENV:+…} zeigt eine aktive Conda-
-        # Env im Prompt an (wird vom bash je Prompt neu ausgewertet).
+        # PID file: $$ is the exec'd sh; "exec <shell>" keeps the PID,
+        # afterwards it belongs to the interactive shell (so close can kill the
+        # whole tree).
+        # Full session: bash if present in the image —
+        # interactive bash provides tab completion (readline), expands
+        # \u/\h/\w in the prompt and reads ~/.bashrc (HOME=/tmp, tmpfs).
+        # PS1 is set in the wrapper because the shell type is only
+        # known there: dash (fallback) does NOT expand \w escape sequences
+        # (would be displayed literally) → static prompt there.
+        # ${CONDA_DEFAULT_ENV:+…} shows an active conda
+        # env in the prompt (re-evaluated by bash on every prompt).
         pidfile = f"/tmp/.aicampus_term_{self._sid}.pid"
         if script_path:
-            # Einfache-Quote-Escape schützt vor ' im Pfad. exec erhält
-            # die sh-PID → Orphan-Kill (comm-Check) deckt bash ab.
+            # Single-quote escape protects against ' in the path. exec keeps
+            # the sh PID → orphan kill (comm check) covers bash.
             esc = script_path.replace("'", "'\\''")
             shell_cmd = f"echo $$ > {pidfile}; exec bash '{esc}'"
         else:
@@ -92,7 +92,7 @@ class TerminalSession:
         fcntl.fcntl(master, fcntl.F_SETFL, flags | os.O_NONBLOCK)
         loop.add_reader(master, self._on_readable)
 
-    # ── add_reader-Callback (Event-Loop-Thread) ───────────────────
+    # ── add_reader callback (event loop thread) ───────────────────
 
     def _on_readable(self) -> None:
         try:
@@ -101,7 +101,7 @@ class TerminalSession:
             return
         except OSError:
             data = b""
-        if not data:  # EIO: Kind-Prozess (docker exec) beendet
+        if not data:  # EIO: child process (docker exec) ended
             self.close()
             return
         try:
@@ -109,7 +109,7 @@ class TerminalSession:
         except Exception:
             pass
 
-    # ── Public API (async, Executor-basiert) ──────────────────────
+    # ── Public API (async, executor-based) ──────────────────────
 
     async def write_input(self, data: bytes) -> None:
         if self._closed or not data:
@@ -129,13 +129,13 @@ class TerminalSession:
         def _apply() -> None:
             fcntl.ioctl(self._master, termios.TIOCSWINSZ,
                         struct.pack("HHHH", rows, cols, 0, 0))
-            # Die CLI hat KEIN controlling TTY (start_new_session) → der
-            # Kernel liefert nie SIGWINCH. Wir feuern es manuell NACH dem
-            # TIOCSWINSZ: Der CLI-Handler liest dann die neue Größe von
-            # ihrem stdin (Client-TTY) und forwardet sie an den Daemon
-            # (exec-resize). Ohne diesen Schritt bleibt das Container-TTY
-            # auf der Attach-Zeit-Größe → bash/readline rechnet mit anderer
-            # Breite als xterm rendert → Wrap-/Cursor-Desync.
+            # The CLI has NO controlling TTY (start_new_session) → the
+            # kernel never delivers SIGWINCH. We fire it manually AFTER
+            # TIOCSWINSZ: the CLI handler then reads the new size from
+            # its stdin (client TTY) and forwards it to the daemon
+            # (exec-resize). Without this step the container TTY stays
+            # at the attach-time size → bash/readline computes with a different
+            # width than xterm renders → wrap/cursor desync.
             if self._proc.poll() is None:
                 try:
                     os.kill(self._proc.pid, signal.SIGWINCH)
@@ -148,12 +148,12 @@ class TerminalSession:
             pass
 
     def _kill_tree_in_container(self) -> None:
-        """Shell-Prozessbaum der Session im Container killen (best effort).
+        """Kill the session's shell process tree in the container (best effort).
 
-        Das Kommando liest die PID, räumt die Datei SOFORT ab und prüft
-        zusätzlich /proc/<pid>/comm — ein wiederverwendeter PID (Shell
-        ist normal raus + PID-Recycling, bevor der Close kam) trifft
-        so keinen fremden Prozess mehr.
+        The command reads the PID, removes the file IMMEDIATELY and additionally
+        checks /proc/<pid>/comm — a reused PID (shell
+        exited normally + PID recycling before close came) no longer
+        hits a foreign process.
         """
         from .runs import _TREE_KILL
         pf = f"/tmp/.aicampus_term_{self._sid}.pid"
@@ -167,12 +167,12 @@ class TerminalSession:
             docker_ops._docker("exec", docker_ops.container_name(self._key),
                                "sh", "-c", cmd, timeout=30, check=False)
         except Exception:
-            pass  # Container weg/Daemon-Problem → CLI-Kill greift noch
+            pass  # container gone / daemon problem → CLI kill still works
 
     def close(self) -> None:
-        """Idempotent: Reader abhaken, Shell-Baum im Container killen,
-        PTY zu, CLI-Prozess killen, on_exit feuern (mit Exit-Code,
-        falls bekannt)."""
+        """Idempotent: unregister reader, kill shell tree in the container,
+        close PTY, kill CLI process, fire on_exit (with exit code,
+        if known)."""
         if self._closed:
             return
         self._closed = True
@@ -180,12 +180,12 @@ class TerminalSession:
             self._loop.remove_reader(self._master)
         except Exception:
             pass
-        # Shell-Baum IM Container erst fällen (Executor, non-blocking),
-        # dann die CLI killen — umgekehrt würde der Baum verorphanen.
+        # kill the shell tree INSIDE the container first (executor, non-blocking),
+        # then the CLI — the other way round would orphan the tree.
         try:
             self._loop.run_in_executor(None, self._kill_tree_in_container)
         except RuntimeError:
-            pass  # Loop bereits beendet → nur CLI-Kill
+            pass  # loop already ended → CLI kill only
         try:
             os.close(self._master)
         except OSError:

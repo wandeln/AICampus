@@ -1,13 +1,13 @@
 """
-Docker-Operationen des Compute-Agenten (via docker-CLI, subprocess).
+Docker operations of the compute agent (via docker CLI, subprocess).
 
-Alle Funktionen sind synchron; FastAPI führt sie im Threadpool aus
-(sync-def-Endpoints). Container-Modell:
+All functions are synchronous; FastAPI runs them in the thread pool
+(sync-def endpoints). Container model:
 - Container `aicampus-{key}`, key = ws-{course}-{task}-{student}
-- Volume `aicampus-{key}` → /workspace (einziger schreibbarer Ort)
-- Read-only Root-FS, /tmp als tmpfs; je 🔒-Pfad (spec.readonly_paths)
-  ein ro-Bind-Mount aus dem geteilten Asset-Verzeichnis nach /workspace
-- Container ist ephemeral (Reaper), der State lebt im Volume
+- Volume `aicampus-{key}` → /workspace (the only writable place)
+- Read-only root FS, /tmp as tmpfs; for each 🔒 path (spec.readonly_paths)
+  a ro bind mount from the shared asset directory to /workspace
+- Container is ephemeral (reaper), state lives in the volume
 """
 
 import base64
@@ -34,7 +34,7 @@ _KEY_RE = re.compile(r"^ws-(\d+)-(\d+)-(\d+)$")  # ws-{course}-{task}-{student}
 
 
 class DockerError(Exception):
-    """Fehler mit HTTP-Status (409 = Zustand, 500 = Daemon-Fehler, …)."""
+    """Error with HTTP status (409 = state, 500 = daemon error, …)."""
 
     def __init__(self, message: str, status: int = 500):
         super().__init__(message)
@@ -62,11 +62,11 @@ def ws_network_name(key: str) -> str:
 
 
 def ensure_ws_network(key: str) -> None:
-    """Isoliertes Bridge-Netzwerk für den Workspace-Container (idempotent).
+    """Isolated bridge network for the workspace container (idempotent).
 
-    Nur für internet=true-Workspaces: Outbound ins Internet funktioniert
-    weiter (NAT), aber der Container ist für andere Container unsichtbar
-    — und umgekehrt (kein gegenseitiger Port-Zugriff zwischen Studenten).
+    Only for internet=true workspaces: outbound to the internet still
+    works (NAT), but the container is invisible to other containers
+    — and vice versa (no mutual port access between students).
     """
     proc = _docker("network", "create", ws_network_name(key),
                    check=False, timeout=30)
@@ -75,7 +75,7 @@ def ensure_ws_network(key: str) -> None:
 
 
 def remove_ws_network(key: str) -> None:
-    """Best effort: klappt nur, wenn kein Container mehr daran hängt."""
+    """Best effort: only works if no container is attached to it anymore."""
     _docker("network", "rm", ws_network_name(key), check=False, timeout=30)
 
 
@@ -84,11 +84,11 @@ def asset_dir(course: int, task: int) -> Path:
 
 
 def _daemon_path(p: str | Path) -> str:
-    """Bind-Mount-Quelle für den Docker-Daemon (läuft auf dem HOST).
+    """Bind mount source for the Docker daemon (runs on the HOST).
 
-    Läuft der Agent selbst im Container, ist ASSET_ROOT ein Container-
-    Pfad, den der Daemon nicht sieht (er würde ein leeres Verzeichnis
-    anlegen → leere Mounts). ASSET_ROOT_HOST übersetzt auf den Host-Pfad.
+    If the agent itself runs in a container, ASSET_ROOT is a container
+    path the daemon can't see (it would create an empty directory
+    → empty mounts). ASSET_ROOT_HOST translates to the host path.
     """
     s = str(p)
     if config.ASSET_ROOT_HOST:
@@ -98,7 +98,7 @@ def _daemon_path(p: str | Path) -> str:
     return s
 
 
-# ── Basis-CLI ─────────────────────────────────────────────────────
+# ── Base CLI ─────────────────────────────────────────────────────
 
 def _docker(*args, input_bytes: bytes | None = None, timeout: int = 60,
             check: bool = True) -> subprocess.CompletedProcess:
@@ -129,11 +129,11 @@ _GPU_CACHE: bool | None = None
 
 
 def gpu_available() -> bool:
-    """GPU + nvidia-container-toolkit auf diesem Host? Ergebnis wird gecacht.
+    """GPU + nvidia-container-toolkit on this host? Result is cached.
 
-    1) Host-nvidia-smi (falls der Agent systemd-nativ läuft),
-    2) Fallback: kleiner Test-Container (falls der Agent selbst
-       containerisiert läuft und kein /usr/bin/nvidia-smi sieht).
+    1) host nvidia-smi (if the agent runs systemd-native),
+    2) fallback: small test container (if the agent itself runs
+       containerized and doesn't see /usr/bin/nvidia-smi).
     """
     global _GPU_CACHE
     if config.GPU_ENABLED == "false":
@@ -150,10 +150,10 @@ def gpu_available() -> bool:
     except Exception:
         _GPU_CACHE = False
         return _GPU_CACHE
-    # Kein nvidia-smi (Agent läuft selbst containerisiert) → prüfe die
-    # nvidia-Docker-Runtime des Hosts. Bewusst KEIN Test-Container:
-    # der würde ein CUDA-Image (mehrere GB) pullen und den Health-Check
-    # Minuten lang blockieren.
+    # No nvidia-smi (agent itself runs containerized) → check the host's
+    # nvidia Docker runtime. Deliberately NO test container:
+    # it would pull a CUDA image (several GB) and block the health check
+    # for minutes.
     try:
         proc = _docker("info", "--format", "{{ json .Runtimes }}",
                        check=False, timeout=15)
@@ -176,11 +176,11 @@ def pull_image(image: str) -> None:
 
 
 def resolve_image(image: str) -> str:
-    """Image-Referenz prüfen (und bei Autopull nachziehen, wenn öffentlich).
+    """Check image reference (and pull if public and autopull is on).
 
-    AICampus-gelieferte Refs (aicampus/spec/*, kuratierte aicampus/*-Images)
-    werden NICHT gepullt — die installiert AICampus per Image-Spec auf der
-    Engine. Fehlt ein solches Image → klare 409-Meldung.
+    AICampus-supplied refs (aicampus/spec/*, curated aicampus/* images)
+    are NOT pulled — AICampus installs those on the engine via image spec.
+    If such an image is missing → clear 409 message.
     """
     if not image_exists(image) and config.AUTOPULL \
             and not image.startswith("aicampus/"):
@@ -202,17 +202,17 @@ def resolve_image(image: str) -> str:
     return image
 
 
-# ── GPU-Details (für Health/Status) ───────────────────────────
+# ── GPU details (for health/status) ───────────────────────────
 
 _GPU_INFO_CACHE: str | None = None
 
 
 def gpu_info() -> str:
-    """Besteffort-GPU-Beschriftung, z. B. „2× NVIDIA A40" (leer = unbekannt).
+    """Best-effort GPU label, e.g. "2× NVIDIA A40" (empty = unknown).
 
-    Funktioniert nur, wenn der Agent nvidia-smi direkt sieht (systemd-nativ
-    oder mit --gpus all containerisiert); sonst bleibt es leer — der
-    Boolean `gpu` im Health bleibt die Vertrauensquelle.
+    Only works if the agent sees nvidia-smi directly (systemd-native
+    or containerized with --gpus all); otherwise it stays empty — the
+    boolean `gpu` in health remains the source of truth.
     """
     global _GPU_INFO_CACHE
     if _GPU_INFO_CACHE is not None:
@@ -241,11 +241,11 @@ _GPU_LIST_CACHE: list[int] | None = None
 
 
 def gpu_list() -> list[int]:
-    """Indizes der verfügbaren GPUs (nvidia-smi -L) → [0, 1, …]; gecacht.
+    """Indices of the available GPUs (nvidia-smi -L) → [0, 1, …]; cached.
 
-    Containerisierter Agent ohne GPU-Sichtbarkeit (kein nvidia-smi) → [].
-    Die Engine-UI zeigt daraus die per-Engine erlaubten GPUs (Checkboxen);
-    die Regel gilt für ALLE Container auf der Engine.
+    Containerized agent without GPU visibility (no nvidia-smi) → [].
+    The engine UI uses this to show the GPUs allowed per engine (checkboxes);
+    the rule applies to ALL containers on the engine.
     """
     global _GPU_LIST_CACHE
     if config.GPU_ENABLED == "false":
@@ -266,15 +266,15 @@ def gpu_list() -> list[int]:
     return []
 
 
-# ── Image-Registry (Image-Specs installieren, s. Plan) ────────────
+# ── Image registry (install image specs, see plan) ────────────
 
-_BUILD_TIMEOUT = 3600  # 1 h harte Obergrenze je Build (Base-Pull inklusive)
+_BUILD_TIMEOUT = 3600  # 1 h hard limit per build (base pull included)
 _BUILDS: dict[str, dict] = {}   # ref → {status, start, error, log_tail}
 _BUILDS_LOCK = threading.Lock()
 
 
 def list_images() -> list[dict]:
-    """Lokale Images + laufende Builds (Spec-Metadaten aus Labels)."""
+    """Local images + running builds (spec metadata from labels)."""
     proc = _docker(
         "images", "--format",
         "{{.ID}}\t{{.Repository}}:{{.Tag}}\t{{.Size}}\t{{.CreatedSince}}",
@@ -293,9 +293,9 @@ def list_images() -> list[dict]:
             continue
         out.append({"id": img_id[:12], "ref": ref, "size": parts[2],
                     "created": parts[3], "spec_name": None, "spec_hash": None})
-    # Labels: `docker images` kennt {{.Label}} nicht → inspect in einem Zug
-    # (alle Image-IDs als Argumente). Neben den Spec-Labels werden die
-    # Task-Image-Labels (aicampus.task / aicampus.task.hash) mit ausgelesen.
+    # Labels: `docker images` doesn't know {{.Label}} → inspect in one go
+    # (all image IDs as arguments). Besides the spec labels, the
+    # task image labels (aicampus.task / aicampus.task.hash) are read too.
     ids_proc = _docker("images", "--format", "{{.ID}}", check=False, timeout=30)
     ids = ids_proc.stdout.decode().split()
     labels: dict[str, tuple[str | None, str | None, str | None, str | None]] = {}
@@ -312,7 +312,7 @@ def list_images() -> list[dict]:
             if not parts or not parts[0]:
                 continue
             full_id = parts[0].replace("sha256:", "")[:12]
-            # Fehlendes Label gibt das Go-Template als "<no value>" aus
+            # A missing label is printed by the Go template as "<no value>"
             labels[full_id] = tuple(
                 parts[i] if i < len(parts) and parts[i] != "<no value>" else None
                 for i in range(1, 5))
@@ -358,8 +358,8 @@ def _do_spec_build(ref: str, dockerfile: str,
         except Exception as e:  # noqa: BLE001
             out, ok = str(e), False
     if ok:
-        # Build-Reste entfernen (Build-Cache + Legacy-Zwischen-Images),
-        # sonst hinterlässt jeder Spec-Build GBs auf der Engine.
+        # Remove build leftovers (build cache + legacy intermediate images),
+        # otherwise every spec build leaves GBs on the engine.
         prune_after_spec_build()
     with _BUILDS_LOCK:
         b = _BUILDS.get(ref)
@@ -370,12 +370,12 @@ def _do_spec_build(ref: str, dockerfile: str,
 
 
 def install_spec_image(spec_dict: dict) -> dict:
-    """Image-Spec auf diesem Node installieren (idempotent).
+    """Install image spec on this node (idempotent).
 
     spec_dict: {name, dockerfile}.
-    No-op-Spec (nur FROM): Basis-Image muss existieren — bei expliziter
-    Admin-Handlung IMMER Pull-Versuch (nicht an AGENT_AUTOPULL gebunden).
-    Sonst: EIN Background-Build mit deterministischem Tag.
+    No-op spec (only FROM): base image must exist — on explicit
+    admin action ALWAYS try a pull (not tied to AGENT_AUTOPULL).
+    Otherwise: ONE background build with a deterministic tag.
     """
     from . import image_spec
     name = spec_dict["name"]
@@ -418,12 +418,12 @@ def install_spec_image(spec_dict: dict) -> dict:
 
 
 def spec_image_status(spec_dict: dict) -> dict:
-    """Installationsstatus einer Image-Spec auf diesem Node (für UI-Filter).
+    """Installation status of an image spec on this node (for UI filter).
 
-    Gleiche Ref-Auflösung wie install_spec_image: No-op-Spec → Basis-Image,
-    Build-Spec → deterministisches Spec-Tag. installed = Ref vorhanden
-    (sonst wäre ein erneutes Installieren nötig — ein erneuter Install-Call
-    wäre sonst ein No-op).
+    Same ref resolution as install_spec_image: no-op spec → base image,
+    build spec → deterministic spec tag. installed = ref present
+    (otherwise a new install would be needed — a repeated install call
+    would otherwise be a no-op).
     """
     from . import image_spec
     if not image_spec.has_build_content(spec_dict["dockerfile"]):
@@ -440,12 +440,12 @@ def spec_image_status(spec_dict: dict) -> dict:
 
 
 def remove_image(ref: str, force: bool = False) -> int:
-    """Image entfernen; liefert Anzahl gewaltsam beendeter Container.
+    """Remove image; returns number of forcibly terminated containers.
 
-    Sperrung: Core-Repos, laufender Build oder Container, die das Image
-    nutzen. Mit force: laufende Container werden gestoppt (graziös,
-    10 s) und alle abhängigen Container entfernt — Workspace-Dateien
-    bleiben in ihrem named Volume erhalten.
+    Blocked: core repos, running build or containers using the image.
+    With force: running containers are stopped (gracefully,
+    10 s) and all dependent containers removed — workspace files
+    stay in their named volume.
     """
     last = ref.rsplit("/", 1)[-1]
     repo = last.rsplit(":", 1)[0] if ":" in last else last
@@ -488,10 +488,10 @@ def remove_image(ref: str, force: bool = False) -> int:
     return removed
 
 
-# ── Container-Lifecycle ───────────────────────────────────────────
+# ── Container lifecycle ───────────────────────────────────────────
 
 def container_state(key: str) -> str | None:
-    """running / created / exited / … oder None (kein Container)."""
+    """running / created / exited / … or None (no container)."""
     proc = _docker("inspect", "-f", "{{.State.Status}}",
                    container_name(key), check=False)
     if proc.returncode != 0:
@@ -505,10 +505,10 @@ def volume_exists(key: str) -> bool:
 
 
 def _spec_gpus(spec: dict) -> str | list[int]:
-    """GPU-Modus der Workspace-Spec: "all" | "none" | [int, …].
+    """GPU mode of the workspace spec: "all" | "none" | [int, …].
 
-    Kommt aus der Engine-Regel "gpus" (von AICampus injiziert); ohne
-    Injektion: "none" (GPU-Fähigkeit folgt aus der Compute-Engine).
+    Comes from the engine rule "gpus" (injected by AICampus); without
+    injection: "none" (GPU capability follows from the compute engine).
     """
     gpus = spec.get("gpus")
     if gpus is None:
@@ -520,15 +520,15 @@ _NVIDIA_RUNTIME: bool | None = None
 
 
 def nvidia_runtime_available() -> bool:
-    """Hat der Daemon ein „nvidia“-Runtime registriert? (gecacht)
+    """Has the daemon registered an "nvidia" runtime? (cached)
 
-    Docker wechselt für --gpus-Requests nicht automatisch ins
-    nvidia-runtime (mindestens bis v28): Der Container läuft dann auf
-    runc — die /dev/nvidia*-Knoten sind mountet, aber die
-    Treiber-Bibliotheken (NVML/CUDA) fehlen und die GPU ist tot. Bei
-    registriertem nvidia-runtime wird es daher explizit mit --runtime
-    übergeben; ohne Registrierung bleibt das Flag weg (Legacy-Setups
-    injizieren über den Default-Runtime).
+    Docker doesn't switch to the nvidia runtime automatically for
+    --gpus requests (at least up to v28): the container then runs on
+    runc — the /dev/nvidia* nodes are mounted, but the
+    driver libraries (NVML/CUDA) are missing and the GPU is dead. With a
+    registered nvidia runtime it is therefore passed explicitly via --runtime;
+    without registration the flag is omitted (legacy setups
+    inject via the default runtime).
     """
     global _NVIDIA_RUNTIME
     if _NVIDIA_RUNTIME is None:
@@ -543,14 +543,14 @@ def nvidia_runtime_available() -> bool:
 
 
 def _gpu_args(spec: dict) -> list[str]:
-    """--gpus-Flags aus dem GPU-Modus (s. _spec_gpus).
+    """--gpus flags from the GPU mode (see _spec_gpus).
 
-    "all": GPU-Fähigkeit vorhanden → --gpus all, sonst still CPU.
-    [int, …]: explizite Devices — OHNE GPU-Fähigkeit = klarer Fehler
-    (Konfig-Fehler der Engine-Regel, kein stiller Fallback).
-    "none"/leer: kein Flag.
-    Bei registriertem nvidia-runtime zusätzlich --runtime nvidia
-    (s. nvidia_runtime_available).
+    "all": GPU capability present → --gpus all, otherwise silently CPU.
+    [int, …]: explicit devices — WITHOUT GPU capability = clear error
+    (config error of the engine rule, no silent fallback).
+    "none"/empty: no flag.
+    With a registered nvidia runtime additionally --runtime nvidia
+    (see nvidia_runtime_available).
     """
     gpus = _spec_gpus(spec)
     if not gpus or gpus == "none":
@@ -568,11 +568,11 @@ def _gpu_args(spec: dict) -> list[str]:
     return []
 
 
-# /tmp tmpfs: der Preview-Relay (/tmp/relay) muss dort ausführbar sein.
-# WICHTIG: `exec` explizit setzen — der Docker-Daemon ergänzt bei tmpfs
-# standardmäßig `noexec` (und `nodev`), und ohne explizites `exec`
-# gewinnt das Daemon-Default. Sicherheitsniveau bleibt gleich: der
-# Student hat auf /workspace ohnehin Exec-Rechte.
+# /tmp tmpfs: the preview relay (/tmp/relay) must be executable there.
+# IMPORTANT: set `exec` explicitly — the Docker daemon adds `noexec`
+# (and `nodev`) to tmpfs by default, and without an explicit `exec`
+# the daemon default wins. Security level stays the same: the
+# student has exec rights on /workspace anyway.
 _TMPFS_SPEC = "/tmp:rw,nosuid,exec,size=256m,mode=1777"
 
 
@@ -587,18 +587,18 @@ def _build_create_args(key: str, spec: dict, image: str) -> list[str]:
         "--read-only",
         "--tmpfs", _TMPFS_SPEC,
         "-v", f"{volume_name(key)}:/workspace",
-        # 1024 (war 256→512): ML-Kernels sind thread-hungrig — ein
-        # torch-Training ohne OMP_NUM_THREADS size OpenBLAS/OMP/CPU-Pools
-        # auf die Host-Core-Zahl (einziger Kernel: 200–300 Threads), dazu
-        # TB (~53) + Jupyter + Preview-Relays. 512 war bei Kernel + 2
-        # Preview-Apps zu knapp → EAGAIN („can't start new thread", Relays
-        # starben, Dateibaum leerte sich). 1024 gibt Luft; Fork-Bomb-Schutz
-        # bleibt: CPU-Limit + Memory-Limit begrenzen den Schaden, die Bomb
-        # pinnt den Container auf 1024 (≈1024 threads ≈ CPU-Spin, kein
-        # Host-Kern-Druck).
+        # 1024 (was 256→512): ML kernels are thread-hungry — a
+        # torch training without OMP_NUM_THREADS sizes OpenBLAS/OMP/CPU pools
+        # to the host core count (a single kernel: 200–300 threads), plus
+        # TB (~53) + Jupyter + preview relays. 512 was too tight with a kernel + 2
+        # preview apps → EAGAIN ("can't start new thread", relays
+        # died, file tree emptied). 1024 gives headroom; fork bomb protection
+        # remains: CPU limit + memory limit bound the damage, the bomb
+        # pins the container at 1024 (≈1024 threads ≈ CPU spin, no
+        # host kernel pressure).
         "--pids-limit", "1024",
-        # Isoliertes Netz pro Container (Outbound via NAT, KEINE
-        # Container-Sichtbarkeit) — nicht die geteilte Default-Bridge.
+        # Isolated network per container (outbound via NAT, NO
+        # container visibility) — not the shared default bridge.
         "--network", (ws_network_name(key) if spec["internet"] else "none"),
         "-w", spec["working_dir"],
         "-e", "PYTHONDONTWRITEBYTECODE=1",
@@ -611,40 +611,40 @@ def _build_create_args(key: str, spec: dict, image: str) -> list[str]:
         mem = str(limits["memory"])
         args += ["--memory", mem, "--memory-swap", mem]
     args += _gpu_args(spec)
-    # Geteilte read-only Bereiche (Zugriffs-Klasse 🔒): je Top-Level-Pfad
-    # ein ro-Bind-Mount aus dem Asset-Verzeichnis (Datei ODER Ordner).
-    # Bind-Mounts sind live — Tutor-Änderungen sind in laufenden
-    # Containern sofort sichtbar. Fehlende Quellen (noch kein Sync)
-    # werden übersprungen; der Mount-Hash (Label) zwingt beim Erscheinen
-    # die Container neu anzulegen (ensure_container).
+    # Shared read-only areas (access class 🔒): per top-level path
+    # a ro bind mount from the asset directory (file OR folder).
+    # Bind mounts are live — tutor changes are immediately visible in running
+    # containers. Missing sources (no sync yet)
+    # are skipped; the mount hash (label) forces the containers to be
+    # recreated when they appear (ensure_container).
     a_dir = asset_dir(course, _task)
     for rp in spec.get("readonly_paths") or []:
         src = a_dir / rp
         if src.exists():
             args += ["-v", f"{_daemon_path(src.resolve())}:/workspace/{rp}:ro"]
-    # Deterministischer Entry-Point (Images mit eigenem ENTRYPOINT wären
-    # sonst nicht für sleep-infinity tauglich)
+    # Deterministic entry point (images with their own ENTRYPOINT would
+    # otherwise not be suitable for sleep infinity)
     args += ["--entrypoint", "/bin/sh", image, "-c", "sleep infinity"]
     return args
 
 
 def _mounts_hash(spec: dict, course: int, task: int) -> str:
-    """Fingerprint des ro-Mount-Layouts (Pfad + Quellen-Status).
+    """Fingerprint of the ro mount layout (path + source status).
 
-    Ländet als Label `aicampus.mounts`; ändert sich das Layout (neuer 🔒-
-    Pfad, Quelle erscheint/verschwindet, 🔒-DATEI wird editiert), wird
-    der Container neu angelegt (Volume bleibt). Datei-Quellen brauchen
-    Size+Mtime im Hash: ein ro-File-Bind-Mount klebt auf der alten Inode,
-    wenn die Quelle ersetzt wird — ohne Fingerprint sähe ein laufender
-    Container ewig die alte Datei-Version. Ordner-Quellen sind live
-    (Inode stabil), da genügt Vorhandensein."""
+    Ends up as label `aicampus.mounts`; if the layout changes (new 🔒
+    path, source appears/disappears, 🔒 FILE is edited), the
+    container is recreated (volume stays). File sources need
+    size+mtime in the hash: a ro file bind mount sticks to the old inode
+    when the source is replaced — without a fingerprint a running
+    container would see the old file version forever. Folder sources are live
+    (inode stable), so presence is enough."""
     a_dir = asset_dir(course, task)
-    # `pvb:4` = PIDs-Limit 512→1024 (s. _build_create_args) — statischer
-    # Marker zwingt beim Agent-Update die einmalige Recreate aller
-    # bestehenden Container (die das alte Limit tragen). WICHTIG: Marker
-    # und Create-Args immer gemeinsam deployen, sonst stimmt der Hash nie
-    # und der Container wird bei jedem Access rekriert.
-    parts = [f"tmpfs:{_TMPFS_SPEC}", "pvb:4"]  # Spec-Wechsel zwingt einmalige Recreate
+    # `pvb:4` = PIDs limit 512→1024 (see _build_create_args) — a static
+    # marker forces a one-time recreate of all existing containers
+    # (which carry the old limit) on agent update. IMPORTANT: marker
+    # and create args always deploy together, otherwise the hash never matches
+    # and the container is recreated on every access.
+    parts = [f"tmpfs:{_TMPFS_SPEC}", "pvb:4"]  # Spec change forces a one-time recreate
     for rp in sorted(spec.get("readonly_paths") or []):
         src = a_dir / rp
         if src.is_dir():
@@ -670,14 +670,14 @@ def _container_label(key: str, label: str) -> str | None:
 
 
 def _desired_image(key: str, spec: dict) -> str:
-    """Lauffähiges Image der Aufgabe: Task-Commit-Image > Basis-Image
-    (falls der Init-Build das Image nicht verändert hat — Marker im
-    Asset-Dir, ersetzt das frühere Alias-Tag) > Spec-Image.
+    """Runnable image of the task: task commit image > base image
+    (if the init build didn't change the image — marker in the
+    asset dir, replaces the former alias tag) > spec image.
 
-    Fallback: task_image gesetzt, aber nichts auflösbar UND die Init-
-    Skripte sind nicht mehr da → Spec-Image, damit der Container
-    trotzdem startet. Bei vorhandenen Init-Skripten bleibt ein fehlendes
-    Image ein harter Fehler (409).
+    Fallback: task_image set, but nothing resolvable AND the init
+    scripts are gone → spec image, so the container
+    still starts. With init scripts present, a missing
+    image remains a hard error (409).
     """
     task_image = spec.get("task_image")
     if task_image:
@@ -688,12 +688,12 @@ def _desired_image(key: str, spec: dict) -> str:
             if resolved:
                 return resolved
         if task_has_init(course, task):
-            return task_image  # Build ausstehend → harter Fehler (409)
+            return task_image  # build pending → hard error (409)
     return spec["image"]
 
 
 def _container_image(key: str) -> str | None:
-    """Image-Referenz, mit der der Container angelegt wurde (None = kein Container)."""
+    """Image reference the container was created with (None = no container)."""
     proc = _docker("inspect", "-f", "{{.Config.Image}}",
                    container_name(key), check=False)
     if proc.returncode != 0:
@@ -702,8 +702,8 @@ def _container_image(key: str) -> str | None:
 
 
 def create_container(key: str, spec: dict) -> str:
-    """Container erzeugen (und starten). Liefert das aufgelöste Image."""
-    _gpu_args(spec)  # list[int] ohne GPU-Fähigkeit → klarer 409
+    """Create container (and start). Returns the resolved image."""
+    _gpu_args(spec)  # list[int] without GPU capability → clear 409
     if spec["internet"]:
         ensure_ws_network(key)
     image = resolve_image(_desired_image(key, spec))
@@ -714,14 +714,14 @@ def create_container(key: str, spec: dict) -> str:
 
 
 def ensure_container(key: str, spec: dict) -> dict:
-    """Container sicherstellen: läuft → ok; gestoppt → start; fehlt → create.
+    """Ensure container: running → ok; stopped → start; missing → create.
 
-    Idempotent. Starter-Dateien werden NUR geschrieben, wenn das Volume
-    noch frisch ist (erster Start des Studenten). Läuft der Container mit
-    anderem Image als gewünscht (z. B. Task-Image-Wechsel nach
-    .init.sh-Änderung) ODER mit einem anderen ro-Mount-Layout (Label
-    aicampus.mounts), wird der Container neu angelegt — das Volume
-    (Studenten-Dateien) bleibt erhalten.
+    Idempotent. Starter files are written ONLY if the volume
+    is still fresh (student's first start). If the container runs with
+    a different image than desired (e.g. task image change after
+    .init.sh change) OR with a different ro mount layout (label
+    aicampus.mounts), the container is recreated — the volume
+    (student files) is kept.
     """
     course, task, _ = key_parts(key)
     desired = _desired_image(key, spec)
@@ -729,8 +729,8 @@ def ensure_container(key: str, spec: dict) -> dict:
     if state is not None and (
             _container_image(key) not in (None, desired)
             or _container_label(key, "aicampus.mounts") != _mounts_hash(spec, course, task)):
-        # Image-/Mount-Mismatch → Container weg (Volume bleibt), neu anlegen
-        clean_phantom_mounts(key)  # Mount-Point-Reste VOR dem Rm räumen
+        # image/mount mismatch → remove container (volume stays), recreate
+        clean_phantom_mounts(key)  # clean up mount point leftovers BEFORE rm
         _docker("rm", "-f", container_name(key), timeout=60, check=False)
         state = None
     if state == "running":
@@ -739,48 +739,48 @@ def ensure_container(key: str, spec: dict) -> dict:
         if state != "created":
             _docker("start", container_name(key), timeout=60)
         return {"state": "running", "fresh": False}
-    # Neu anlegen (Volume bleibt erhalten)
+    # recreate (volume stays)
     had_volume = volume_exists(key)
     image = create_container(key, spec)
     return {"state": "running", "fresh": not had_volume, "image": image}
 
 
 def remove_workspace(key: str) -> None:
-    """Container entfernen (Volume bleibt!); mit force für laufende Jobs."""
+    """Remove container (volume stays!); with force for running jobs."""
     c = container_name(key)
     if container_state(key) is not None:
         _docker("rm", "-f", c, timeout=60, check=False)
     _docker("volume", "rm", volume_name(key), check=False)
     remove_ws_network(key)
-    _PORT_CONFIRMED.pop(key, None)  # frischer Container = frische Bestätigung
+    _PORT_CONFIRMED.pop(key, None)  # fresh container = fresh confirmation
 
 
 def remove_volume_only(key: str) -> None:
-    """Nur das /workspace-Volume entfernen (Sleep-Backup liegt auf dem
-    Server; Engine-Disk wird frei). Container/Netz sind dann schon weg."""
+    """Remove only the /workspace volume (sleep backup lives on the
+    server; engine disk is freed). Container/network are already gone then."""
     _docker("volume", "rm", volume_name(key), check=False)
 
 
 def stop_container_only(key: str) -> None:
-    """Nur Container entfernen (Idle-Kill des Reapers), Volume bleibt."""
+    """Remove only the container (idle kill by the reaper), volume stays."""
     if container_state(key) is not None:
-        clean_phantom_mounts(key)  # Mount-Point-Reste VOR dem Rm räumen
+        clean_phantom_mounts(key)  # clean up mount point leftovers BEFORE rm
         _docker("rm", "-f", container_name(key), timeout=60, check=False)
         remove_ws_network(key)
-    _PORT_CONFIRMED.pop(key, None)  # frischer Container = frische Bestätigung
+    _PORT_CONFIRMED.pop(key, None)  # fresh container = fresh confirmation
 
 
 def stop_container_soft(key: str) -> None:
-    """Container stoppen OHNE zu entfernen (manueller Stopp + Quota-Kill).
+    """Stop container WITHOUT removing it (manual stop + quota kill).
 
-    Der (exited) Container bleibt bestehen, damit Datei-/Port-Operationen
-    ihn per docker start wiederbeleben können (s. _ensure_running) —
-    Voraussetzung, dass ein Student nach einem Quota-Kill überhaupt noch
-    aufräumen kann. Der Idle-Reaper entfernt ihn nach IDLE_TIMEOUT.
-    Volume bleibt erhalten (in beiden Fällen)."""
+    The (exited) container stays, so that file/port operations
+    can revive it via docker start (see _ensure_running) —
+    prerequisite for a student to be able to clean up at all after a
+    quota kill. The idle reaper removes it after IDLE_TIMEOUT.
+    Volume is kept (in both cases)."""
     if container_state(key) in ("running", "created"):
         _docker("stop", container_name(key), timeout=60)
-    _PORT_CONFIRMED.pop(key, None)  # Prozesse tot = Bestätigung veraltet
+    _PORT_CONFIRMED.pop(key, None)  # processes dead = confirmation outdated
 
 
 def list_workspaces() -> list[dict]:
@@ -797,17 +797,17 @@ def list_workspaces() -> list[dict]:
                 key = part.split("=", 1)[1]
                 break
         if key:
-            # {{.State}} = sauberer Status (running/exited/created) —
-            # {{.Status}} wäre ein Menschentext ("Up 5 min") ohne
-            # maschinenlesbares State-Field.
+            # {{.State}} = clean status (running/exited/created) —
+            # {{.Status}} would be human text ("Up 5 min") without a
+            # machine-readable state field.
             out.append({"key": key, "state": state.strip() or "?"})
     return out
 
 
-# ── Datei-Operationen (via docker exec im Container) ──────────────
+# ── File operations (via docker exec in the container) ──────────────
 
 def safe_workspace_path(path: str) -> str:
-    """Pfad sanitieren: relativ, kein .., Ergebnis unter /workspace."""
+    """Sanitize path: relative, no .., result under /workspace."""
     p = path.replace("\\", "/").lstrip("/")
     if not p or p.startswith("..") or any(x.startswith("..") for x in p.split("/")):
         raise DockerError("Ungültiger Dateipfad", 400)
@@ -825,8 +825,8 @@ def safe_asset_path(path: str) -> str:
 
 
 def _is_readonly_workspace_path(rel: str, spec: dict | None) -> bool:
-    """Read-only-Pfade im Workspace (Zugriffs-Klasse 🔒): der Pfad selbst
-    oder etwas darunter (ro-Bind-Mounts aus dem Asset-Dir)."""
+    """Read-only paths in the workspace (access class 🔒): the path itself
+    or something below it (ro bind mounts from the asset dir)."""
     for rp in (spec or {}).get("readonly_paths") or []:
         if rel == rp or rel.startswith(rp + "/"):
             return True
@@ -839,10 +839,10 @@ def _ensure_running(key: str) -> None:
         return
     if state is None:
         raise DockerError("Workspace existiert nicht — erst POST /workspaces", 409)
-    # Gestoppter Workspace (hold "user" = manuell, "quota" = Watchdog):
-    # NICHT on-demand starten — der Stopp bleibt bestehen, Start läuft nur
-    # per ▶ Starten. (Quota: erst starten, DANN aufräumen per Dateibaum.)
-    from . import reaper  # Lazy: reaper importiert docker_ops (Zyklus)
+    # Stopped workspace (hold "user" = manual, "quota" = watchdog):
+    # do NOT start on demand — the stop stays in place, start only happens
+    # via ▶ Start. (Quota: start first, THEN clean up via the file tree.)
+    from . import reaper  # lazy: reaper imports docker_ops (cycle)
     hold = (reaper.REGISTRY.get(key) or {}).get("hold") or {}
     if hold.get("reason") == "user":
         raise DockerError("Arbeitsumgebung ist gestoppt — bitte erst starten (▶ Starten).", 409)
@@ -854,13 +854,13 @@ def _ensure_running(key: str) -> None:
     _docker("start", container_name(key), timeout=60)
 
 
-# ── Preview-Relay ───────────────────────────────────────────────
+# ── Preview relay ───────────────────────────────────────────────
 
-_RELAY_LOCAL_SHA: str | None = None  # SHA des lokalen Binaries (lazy, 1×)
+_RELAY_LOCAL_SHA: str | None = None  # SHA of the local binary (lazy, 1×)
 
 
 def _relay_local_sha() -> str:
-    """SHA-256 des lokalen Relay-Binaries (lazys — 2 MB nur 1× lesen)."""
+    """SHA-256 of the local relay binary (lazy — read 2 MB only once)."""
     global _RELAY_LOCAL_SHA
     if _RELAY_LOCAL_SHA is None:
         rel = Path(config.RELAY_PATH)
@@ -873,25 +873,25 @@ def _relay_local_sha() -> str:
 
 
 def ensure_relay(key: str) -> None:
-    """Relay-Binary im Container sicherstellen (/tmp/relay, on-demand).
+    """Ensure relay binary in the container (/tmp/relay, on demand).
 
-    IMMER In-Container-Check (SHA-256-Marker /tmp/.relay_sha), bewusst
-    KEIN In-Memory-Cache: /tmp (tmpfs) kann jederzeit leergefegt werden
-    (Container-Recreate, manuelles Aufräumen im Terminal) — ein
-    veralteter Cache würde dann ALLE Previews mit 502 blockieren,
-    bis der Agent neu startet (empirisch beobachtet). Der Check ist
-    ein kleiner `docker exec` (test -x + cat) — vernachlässigbar
-    gegenüber dem Relay-Spawn selbst.
+    ALWAYS in-container check (SHA-256 marker /tmp/.relay_sha), deliberately
+    NO in-memory cache: /tmp (tmpfs) can be wiped at any time
+    (container recreate, manual cleanup in the terminal) — a
+    stale cache would then block ALL previews with 502
+    until the agent restarts (observed empirically). The check is
+    a small `docker exec` (test -x + cat) — negligible
+    compared to the relay spawn itself.
 
-    KEIN docker cp: der Container hat read-only Rootfs, und der Daemon
-    lehnt cp-Ziele außerhalb der Volumes (hier: tmpfs /tmp) ab
-    („container rootfs is marked read-only") — das Binary wird
-    stattdessen per exec-stdin gestreamt (sh-Redirect schreibt in die
-    schreibbare tmpfs).
+    NO docker cp: the container has a read-only rootfs, and the daemon
+    rejects cp targets outside the volumes (here: tmpfs /tmp)
+    ("container rootfs is marked read-only") — the binary is
+    streamed via exec stdin instead (sh redirect writes into the
+    writable tmpfs).
 
-    Nach einem Agent-Image-Update (geändertes Relay-Binary) weicht der
-    SHA ab → das Binary wird in LAUFENDEN Containern automatisch
-    ersetzt.
+    After an agent image update (changed relay binary) the
+    SHA differs → the binary is replaced automatically in RUNNING
+    containers.
     """
     _ensure_running(key)
     want = _relay_local_sha()
@@ -901,12 +901,12 @@ def ensure_relay(key: str) -> None:
         timeout=30, cap=1024)
     have = out.decode("latin-1").strip()
     if code != 0 or have != want:
-        # Temp+Rename (atomares mv): /tmp/relay lässt sich NICHT
-        # überschreiben, solange ein Relay-Prozess mit dem alten Binary
-        # noch läuft (ETXTBSY „Text file busy") — bei aktivem
-        # Preview-Traffic wäre das Update sonst ein harter 500. Mit
-        # mv hält der alte Prozess sein altes Inode weiter (läuft
-        # sauber aus), neue Execs bekommen automatisch das neue Binary.
+        # temp+rename (atomic mv): /tmp/relay can NOT be
+        # overwritten while a relay process with the old binary
+        # is still running (ETXTBSY "Text file busy") — with active
+        # preview traffic the update would otherwise be a hard 500. With
+        # mv the old process keeps its old inode (finishes
+        # cleanly), new execs automatically get the new binary.
         rel = Path(config.RELAY_PATH)
         _docker("exec", "-i", container_name(key), "sh", "-c",
                 f"cat > /tmp/relay.new && chmod +x /tmp/relay.new "
@@ -919,14 +919,14 @@ def ensure_relay(key: str) -> None:
 def _run_capped(cmd: list[str], timeout: int, cap: int,
                 input_bytes: bytes | None = None,
                 on_progress: Callable[[bytes], None] | None = None) -> tuple[int, bytes, bytes, bool]:
-    """subprocess mit Timeout + Output-Cap.
+    """subprocess with timeout + output cap.
 
-    Liefert (exit_code, stdout, stderr, timed_out). Bei Cap-Überschreitung
-    wird der Rest verworfen (Pipe weitergelesen, Prozess blockiert nicht).
+    Returns (exit_code, stdout, stderr, timed_out). On cap overflow
+    the rest is discarded (pipe keeps being read, process doesn't block).
 
-    on_progress: optionaler Callback pro gelesenen Chunk — bekommt den
-    Tail (letzte ~8 KB) der kombinierten stdout+stderr-Ausgabe, für
-    Live-Logs (z. B. init-Build). Der Caller darf throttlen.
+    on_progress: optional callback per chunk read — gets the
+    tail (last ~8 KB) of the combined stdout+stderr output, for
+    live logs (e.g. init build). The caller may throttle.
     """
     proc = subprocess.Popen(
         cmd, stdin=subprocess.DEVNULL if input_bytes is None else subprocess.PIPE,
@@ -945,10 +945,10 @@ def _run_capped(cmd: list[str], timeout: int, cap: int,
     live = bytearray() if on_progress is not None else None
 
     def drain(pipe, buf: bytearray, flag: str) -> None:
-        # os.read (nicht pipe.read!): BufferedReader.read(n) auf einer
-        # Pipe blockiert, bis n Bytes o. EOD zusammenkommen — das würde
-        # den Live-Log (on_progress) erst beim Prozessende feuern.
-        # os.read liefert sofort, sobald Daten da sind.
+        # os.read (not pipe.read!): BufferedReader.read(n) on a
+        # pipe blocks until n bytes or EOD accumulate — that would fire
+        # the live log (on_progress) only at process end.
+        # os.read returns immediately as soon as data is there.
         try:
             while True:
                 chunk = os.read(pipe.fileno(), 65536)
@@ -996,7 +996,7 @@ def _run_capped(cmd: list[str], timeout: int, cap: int,
 
 def exec_sync(key: str, command: str, working_dir: str = "/workspace",
               timeout: int = 60, cap: int = 2_000_000) -> dict:
-    """Synchronen Lauf (kurze Befehle)."""
+    """Synchronous run (short commands)."""
     _ensure_running(key)
     code, out_b, err_b, timed_out = _run_capped(
         ["docker", "exec", "-i", "-w", working_dir, container_name(key),
@@ -1011,23 +1011,23 @@ def exec_sync(key: str, command: str, working_dir: str = "/workspace",
     }
 
 
-# ── Port-Erkennung / -Kill (Preview) ──────────────────────────────
+# ── Port detection / kill (preview) ──────────────────────────────
 
-# Einmaliger Scan im Container: erst die LISTEN-Sockets aus
-# /proc/net/tcp{,6} (Inode + Port-HEX + Bind-Adresse-HEX), dann der
-# fd-Walk (PID → Inode). Kein procps/ss nötig (fehlen in slim-Images);
-# mawk hat kein strtonum → Port-HEX kommt nach Python.
+# One-time scan in the container: first the LISTEN sockets from
+# /proc/net/tcp{,6} (inode + port hex + bind address hex), then the
+# fd walk (PID → inode). No procps/ss needed (missing in slim images);
+# mawk has no strtonum → port hex goes to Python.
 #
-# Die Bind-Adresse fliegt mit, weil der Preview-Relay IMMER
-# 127.0.0.1 dialt (s. relay/relay.go): nur Listener, die von dort aus
-# erreichbar sind, sind in der UI sinnvoll — also 0.0.0.0 / 127.0.0.1 /
-# :: (Dual-Stack) bzw. v4-mapped ::ffff:-Formen davon. Listener, die
-# ausschliesslich auf ::1 oder auf die NIC-IP (eth0) gebunden sind,
-# wären in der Liste sichtbar, aber per Preview NICHT antwortbar —
-# ebenso der Docker-Built-in-DNS (127.0.0.11, von dem der Daemon bei
-# User-Defined-Netzwerken Listener in den Container-Netns injiziert).
-# Gefiltert wird in _port_scan per Adress-Whitelist (little-endian-
-# HEX, s. _loopback_reachable).
+# The bind address is included because the preview relay ALWAYS
+# dials 127.0.0.1 (see relay/relay.go): only listeners reachable from
+# there make sense in the UI — i.e. 0.0.0.0 / 127.0.0.1 /
+# :: (dual stack) or v4-mapped ::ffff: forms thereof. Listeners bound
+# exclusively to ::1 or to the NIC IP (eth0)
+# would be visible in the list but NOT answerable via preview —
+# likewise the Docker built-in DNS (127.0.0.11, from which the daemon injects
+# listeners into the container netns for user-defined networks).
+# Filtering happens in _port_scan via an address whitelist (little-endian
+# hex, see _loopback_reachable).
 _PORT_SCAN_SCRIPT = (
     'echo "L"; '
     'awk \'FNR>1 && $4=="0A" {split($2,a,":"); '
@@ -1044,37 +1044,37 @@ _PORT_SCAN_SCRIPT = (
 )
 
 
-# /proc-Adressen sind little-endian: 127.0.0.1 → „0100007F“,
-# 127.0.0.11 (Docker-DNS) → „0B00007F“, 172.18.0.2 → „020012AC“.
+# /proc addresses are little-endian: 127.0.0.1 → "0100007F",
+# 127.0.0.11 (Docker DNS) → "0B00007F", 172.18.0.2 → "020012AC".
 _REACHABLE_V4 = ("00000000", "0100007F")  # 0.0.0.0, 127.0.0.1
 
 
 def _loopback_reachable(addr: str) -> bool:
-    """HEX-Bind-Adresse aus /proc/net/tcp{,6} → per 127.0.0.1 erreichbar?
+    """HEX bind address from /proc/net/tcp{,6} → reachable via 127.0.0.1?
 
-    True nur für die Adressen, an die der Preview-Relay (127.0.0.1) auch
-    wirklich connecten kann: v4-Wildcard, 127.0.0.1, v6-Wildcard
-    (Dual-Stack) sowie die seltenen expliziten v4-mapped-Binds
-    ::ffff:0.0.0.0 / ::ffff:127.0.0.1. ::1, NIC-IPs und 127.0.0.11
-    fallen raus → werden in der UI nicht gelistet.
+    True only for the addresses the preview relay (127.0.0.1) can
+    actually connect to: v4 wildcard, 127.0.0.1, v6 wildcard
+    (dual stack) and the rare explicit v4-mapped binds
+    ::ffff:0.0.0.0 / ::ffff:127.0.0.1. ::1, NIC IPs and 127.0.0.11
+    drop out → are not listed in the UI.
     """
     a = addr.upper()
     if len(a) == 8:
         return a in _REACHABLE_V4
     if len(a) == 32:
-        if a == "0" * 32:  # :: (Dual-Stack, v4-mapped-Connects angenommen)
+        if a == "0" * 32:  # :: (dual stack, v4-mapped connects assumed)
             return True
-        if a[16:24] == "FFFF0000":  # ::ffff:a.b.c.d → v4-Teil prüfen
+        if a[16:24] == "FFFF0000":  # ::ffff:a.b.c.d → check the v4 part
             return a[24:32] in _REACHABLE_V4
     return False
 
 
 def _port_scan(key: str) -> dict[int, set[str]]:
-    """Vom Preview-Relay erreichbare LISTEN-Ports: {port: {pid, …}}.
+    """LISTEN ports reachable by the preview relay: {port: {pid, …}}.
 
-    Sammelt ALLE PIDs, die den Socket-Inode halten (früher nur der
-    erste). Listener auf Bind-Adressen, an die 127.0.0.1 nicht
-    connecten kann (::1, NIC-IP, Docker-DNS), bleiben ausgeblendet.
+    Collects ALL PIDs holding the socket inode (formerly only the
+    first). Listeners on bind addresses 127.0.0.1 can't
+    connect to (::1, NIC IP, Docker DNS) stay hidden.
     """
     _ensure_running(key)
     code, out_b, _err, _ = _run_capped(
@@ -1111,43 +1111,43 @@ def _port_scan(key: str) -> dict[int, set[str]]:
     return ports
 
 
-# Anti-Flacker-Debounce (s. list_workspace_ports): letzter Scan je Key.
-# Wird in remove_workspace/stop_container_only geleert (frischer
-# Container = frische Bestätigung).
+# anti-flicker debounce (see list_workspace_ports): last scan per key.
+# Cleared in remove_workspace/stop_container_only (fresh
+# container = fresh confirmation).
 _PORT_CONFIRMED: dict[str, dict[int, set[str]]] = {}
 
-# Ports ab hier (Linux-Ephemeral-Bereich, Standard-Range 32768–60999)
-# sind in der Regel keine Web-Dienste, sondern interne Helfer-Listener
-# (v. a. Jupyter-Kernel-ZMQ-Kanäle shell/iopub/stdin/control, ML-
-# Helfer-Ports) → aus der Preview-Liste ausgeblendet. Direct-Preview
-# per URL (/preview/{task}/{port}) bleibt für jeden Port möglich.
+# Ports from here on (Linux ephemeral range, default range 32768–60999)
+# are usually not web services but internal helper listeners
+# (esp. Jupyter kernel ZMQ channels shell/iopub/stdin/control, ML
+# helper ports) → hidden from the preview list. Direct preview
+# via URL (/preview/{task}/{port}) stays possible for every port.
 _HIDDEN_PORT_MIN = 32768
 
 
 def list_workspace_ports(key: str) -> list[dict]:
-    """Im Container lauschende, BESTÄTIGTE Ports: [{port, pid}] (sortiert).
+    """CONFIRMED ports listening in the container: [{port, pid}] (sorted).
 
-    Bestätigt = in zwei aufeinanderfolgenden Scans gesehen (UI-Poll ist
-    ~8 s): echte Web-Dienste sind über Scans hinweg stabil und erscheinen
-    einen Poll später; kurzlebige Helfer-Listener (z. B. ephemale
-    localhost-Ports, die ML-Tools um ihren Hauptprozess aufmachen) wären
-    sonst als „Ghost-Port" in der UI sichtbar, bis der Prozess stirbt —
-    der Preview-Klick darauf endet dann in „connection refused".
-    Funktioniert auch bei network=none (Loopback existiert immer).
+    Confirmed = seen in two consecutive scans (UI poll is
+    ~8 s): real web services are stable across scans and appear
+    one poll later; short-lived helper listeners (e.g. ephemeral
+    localhost ports that ML tools open around their main process) would
+    otherwise be visible in the UI as a "ghost port" until the process dies —
+    the preview click on them then ends in "connection refused".
+    Also works with network=none (loopback always exists).
     """
     ports = _port_scan(key)
     prev = _PORT_CONFIRMED.get(key)
     _PORT_CONFIRMED[key] = ports
     if prev is None:
-        return []  # erster Scan: alles erst in Bestätigung
+        return []  # first scan: everything goes into confirmation first
     confirmed = {p: pids for p, pids in ports.items() if p in prev}
     return [{"port": p, "pid": min(pids) if pids else None}
             for p, pids in sorted(confirmed.items())
             if p < _HIDDEN_PORT_MIN]
 
 
-# Wie runs._TREE_KILL, aber Signal-Parameter (15/9): rekursiv den
-# Prozessbaum (Kinder zuerst, dann Wurzel) mit dem Signal versehen.
+# Like runs._TREE_KILL, but with a signal parameter (15/9): recursively send
+# the signal to the process tree (children first, then root).
 _TREE_SIGNAL = (
     'kt(){ r=$1; sig=$2; for d in /proc/[0-9]*; do p=${d#/proc/}; '
     '[ "$p" = "$r" ] && continue; s=$(cat "$d/stat" 2>/dev/null) || continue; '
@@ -1157,12 +1157,12 @@ _TREE_SIGNAL = (
 
 
 def _port_tree_signal(key: str, pids: set[str], sig: int) -> None:
-    """Signal an den Prozessbaum jedes PIDs senden.
+    """Send a signal to the process tree of each PID.
 
-    check=True: schlug der docker-exec-Spawn fehl (z. B. PIDs-Limit
-    EAGAIN), ist der Kill NICHT erfolgt → Fehler nach oben statt
-    stillen 200. Der Exit-Code selbst ist egal (verifiziert wird
-    per Re-Scan); deshalb am Ende `true`.
+    check=True: if the docker-exec spawn failed (e.g. PIDs limit
+    EAGAIN), the kill did NOT happen → raise the error instead of a
+    silent 200. The exit code itself doesn't matter (verification is
+    via re-scan); hence `true` at the end.
     """
     for p in pids:
         if not p.isdigit():
@@ -1173,13 +1173,13 @@ def _port_tree_signal(key: str, pids: set[str], sig: int) -> None:
 
 
 def kill_workspace_port(key: str, port: int, force: bool = False) -> None:
-    """Prozessbaum des Ports beenden und per Re-Scan VERIFIZIEREN.
+    """Kill the port's process tree and VERIFY via re-scan.
 
-    - ohne force: SIGTERM, bis zu 5 s warten. Port danach noch belegt
-      → 409 (UI kann den Force-Kill als zweiten Schritt anbieten).
-    - force: SIGKILL über den ganzen Baum. Danach noch belegt → 409
-      (Prozess z. B. in uninterruptible Sleep).
-    - Port nicht (mehr) belegt → 404.
+    - without force: SIGTERM, wait up to 5 s. If the port is still in use afterwards
+      → 409 (UI can offer the force kill as a second step).
+    - force: SIGKILL across the whole tree. Still in use afterwards → 409
+      (process e.g. in uninterruptible sleep).
+    - Port not (or no longer) in use → 404.
     """
     pids = _port_scan(key).get(port) or set()
     if not pids:
@@ -1208,9 +1208,9 @@ def list_files(key: str) -> list[dict]:
         timeout=30, cap=10_000_000,
     )
     if code != 0:
-        # exec scheitert u. a. am PIDs-Limit des Containers (EAGAIN). Vorher
-        # wurde still eine LEERE Liste geliefert → der Dateibaum im UI "leerte"
-        # sich ohne jeden Fehler (nur DB-gepflegte Ordner blieben sichtbar).
+        # exec fails e.g. because of the container's PIDs limit (EAGAIN). Previously
+        # an EMPTY list was silently returned → the file tree in the UI "emptied"
+        # itself without any error (only DB-maintained folders stayed visible).
         raise DockerError(
             "Dateilistung fehlgeschlagen — Container nicht antwortfähig "
             "(PIDs-/Ressourcen-Limit?)", 500)
@@ -1226,8 +1226,8 @@ def list_files(key: str) -> list[dict]:
 
 
 def list_dirs(key: str) -> list[str]:
-    """Alle Verzeichnisse unter /workspace (relativ, sortiert) — auch leere,
-    damit z. B. per Terminal/mkdir angelegte Ordner im Tree sichtbar sind."""
+    """All directories under /workspace (relative, sorted) — also empty ones,
+    so that e.g. folders created via terminal/mkdir are visible in the tree."""
     _ensure_running(key)
     code, out_b, _err, _ = _run_capped(
         ["docker", "exec", container_name(key),
@@ -1235,7 +1235,7 @@ def list_dirs(key: str) -> list[str]:
         timeout=30, cap=1_000_000,
     )
     if code != 0:
-        # s. list_files: keine stille Leere-Liste bei Executor-Fehlern.
+        # see list_files: no silent empty list on executor errors.
         raise DockerError(
             "Verzeichnisliste fehlgeschlagen — Container nicht "
             "antwortfähig (PIDs-/Ressourcen-Limit?)", 500)
@@ -1333,55 +1333,55 @@ def delete_path(key: str, path: str, spec: dict | None = None) -> None:
 
 def write_starter_files(key: str, files: list[dict],
                         folders: list[str] | None = None) -> int:
-    """Starter-Dateien (path + content_b64) + leere Ordner in ein FRISCHES
-    Volume schreiben.
+    """Write starter files (path + content_b64) + empty folders into a FRESH
+    volume.
 
-    Nutzt docker cp über einen Temp-Ordner (funktioniert auch bei
-    gestopptem/neuem Container, da /workspace der Volume-Mount ist).
+    Uses docker cp via a temp folder (also works with a
+    stopped/new container, since /workspace is the volume mount).
 
-    ``folders``: explizite Task-Ordner, die auch ohne Dateien existieren
-    müssen (z. B. ein leerer .solution/ — würde sonst im Volume fehlen,
-    weil Dateien den Ordner sonst erst erzeugen). docker cp ist
-    tar-basiert und behält leere Verzeichnisse bei. Gleiche Konvention
-    wie assets_sync (Host-Asset-Dir) und init_build (Build-Quellen).
+    ``folders``: explicit task folders that must exist even without files
+    (e.g. an empty .solution/ — would otherwise be missing in the volume,
+    because files otherwise create the folder first). docker cp is
+    tar-based and keeps empty directories. Same convention
+    as assets_sync (host asset dir) and init_build (build sources).
     """
     n = 0
     with tempfile.TemporaryDirectory(prefix="aicampus-starter-") as tmp:
         for d in folders or []:
-            rel = safe_workspace_path(str(d))  # wirft bei unsauberem Pfad
+            rel = safe_workspace_path(str(d))  # raises on an unclean path
             os.makedirs(os.path.join(tmp, os.path.relpath(rel, "/workspace")),
                         exist_ok=True)
         for f in files:
-            rel = safe_workspace_path(f["path"])  # werft bei unsauberem Pfad
+            rel = safe_workspace_path(f["path"])  # raises on an unclean path
             target = os.path.join(tmp, os.path.relpath(rel, "/workspace"))
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with open(target, "wb") as fh:
                 fh.write(base64.b64decode(f["content_b64"]))
             if os.path.basename(target).endswith(".sh"):
-                os.chmod(target, 0o755)  # Skripte ausführbar (Seed-Volumes)
+                os.chmod(target, 0o755)  # scripts executable (seed volumes)
             n += 1
         if n == 0 and not (folders or []):
             return 0
-        # Alles in einem Rutsch: docker cp (Quelle-Endung / → Inhalt kopieren)
+        # All in one go: docker cp (source ending in / → copy contents)
         _docker("cp", tmp + "/.", f"{container_name(key)}:/workspace", timeout=300)
     return n
 
 
 def clean_phantom_mounts(key: str) -> None:
-    """0-Byte-Platzhalter aus dem /workspace-Volume entfernen, die das
-    Docker-Runtime beim Container-Start für jede 🔒-Datei-Mount-Ziel anlegt
-    (Mount-Point, falls dort nichts existiert). Solange der ro-Mount
-    existiert, verstecken sie sich darunter; verschwindet der Mount
-    (Zugriffs-Klasse 🔒→✏️/👤, Datei gelöscht), würden sie als leere
-    Schatten-Dateien im Studenten-Volume sichtbar.
+    """Remove 0-byte placeholders from the /workspace volume that the
+    Docker runtime creates at container start for every 🔒 file mount target
+    (mount point, if nothing exists there). As long as the ro mount
+    exists they hide beneath it; if the mount disappears
+    (access class 🔒→✏️/👤, file deleted), they would become visible as empty
+    shadow files in the student volume.
 
-    VOR dem Container-Rm aufrufen (liest dessen Mounts + Image). Best-
-    effort: ein fehlgeschlagener Lauf ist harmlos (der nächste Rm räumt
-    erneut auf)."""
+    Call BEFORE the container rm (reads its mounts + image). Best
+    effort: a failed run is harmless (the next rm cleans
+    up again)."""
     proc = _docker("inspect", "-f", "{{json .Mounts}}",
                    container_name(key), check=False)
     if proc.returncode != 0:
-        return  # kein Container → nichts zu räumen
+        return  # no container → nothing to clean
     image = _container_image(key)
     if not image or not volume_exists(key):
         return
@@ -1396,8 +1396,8 @@ def clean_phantom_mounts(key: str) -> None:
         and str(m.get("Destination", "")).startswith("/workspace/"))
     if not phantoms:
         return
-    # Datei → rm -f; Ordner → rmdir (nur wenn leer — unter einem 🔒-Mount
-    # kann der Student nichts hineinlegen, ist also immer sicher).
+    # file → rm -f; folder → rmdir (only if empty — under a 🔒 mount
+    # the student can't put anything in, so it's always safe).
     script = "; ".join(
         f"if [ -d {q} ]; then rmdir {q} 2>/dev/null; else rm -f {q}; fi"
         for q in (shlex.quote(f"/ws/{p}") for p in phantoms))
@@ -1408,31 +1408,31 @@ def clean_phantom_mounts(key: str) -> None:
 
 def snapshot(key: str, cap: int | None = None,
             exclude_paths: list[str] | None = None) -> bytes:
-    """tar.gz des /workspace-Volumes (mit Größen-Cap).
+    """tar.gz of the /workspace volume (with size cap).
 
-    exclude_paths: 🔒-ro-Mounts (spec.readonly_paths). Die liegen NICHT
-    im Named-Volume (geteilte Asset-Region, z. B. Datasets aus .init.sh)
-    und zählen weder gegen die Disk-Quota noch zur Abgabe — von der
-    Container-Sicht aus würde tar sie aber trotzdem miterfassen und das
-    Snapshot um mehrere GB aufblähen, daher explizit ausschließen.
+    exclude_paths: 🔒 ro mounts (spec.readonly_paths). They do NOT live
+    in the named volume (shared asset region, e.g. datasets from .init.sh)
+    and count neither against the disk quota nor toward the submission — from the
+    container's point of view tar would still include them and inflate the
+    snapshot by several GB, hence explicitly excluded.
 
-    Bei Cap-Erreichung wird der Snapshot abgelehnt, statt still
-    abzuschneiden: ein abgeschnittenes tar.gz wäre bei der Korrektur
-    unlesbar und die Einreichung wäre unwiederbringlich beschädigt.
+    When the cap is reached the snapshot is rejected instead of being
+    silently truncated: a truncated tar.gz would be unreadable at grading
+    and the submission would be irrecoverably damaged.
     """
     _ensure_running(key)
     cap = cap or config.MAX_WORKSPACE_SIZE
     cmd = ["docker", "exec", container_name(key), "tar", "-czf", "-"]
-    # Verankert auf "./<pfad>": pruned exakt den ro-Mount, aber nie
-    # Student-Dateien mit gleichem Namen tiefer im Baum (z. B. src/data).
+    # Anchored on "./<path>": prunes exactly the ro mount, but never
+    # student files with the same name deeper in the tree (e.g. src/data).
     for rp in exclude_paths or []:
         cmd += ["--exclude", f"./{rp}"]
     cmd += ["-C", "/workspace", "."]
     code, out_b, _err, _ = _run_capped(cmd, timeout=600, cap=cap)
     if code != 0:
         raise DockerError("Snapshot fehlgeschlagen", 500)
-    # _run_capped bricht den Stream bei cap ab (Exit-Code bleibt 0, da der
-    # Pipe-Drain tar normal abschließen lässt) → Größen-Check als Guard.
+    # _run_capped aborts the stream at cap (exit code stays 0, since the
+    # pipe drain lets tar finish normally) → size check as a guard.
     if len(out_b) >= cap:
         raise DockerError(
             f"Workspace-Snapshot überschreitet das Größenlimit "
@@ -1443,15 +1443,15 @@ def snapshot(key: str, cap: int | None = None,
 
 
 def volume_backup_tar(key: str, cap: int) -> bytes | None:
-    """tar.gz des /workspace-Volumes, HOSTSEITIG (Sleep-Backup).
+    """tar.gz of the /workspace volume, HOST-SIDE (sleep backup).
 
-    Funktioniert auch bei gestopptem Container (Volume-Mountpoint).
-    Enthält exakt das Named-Volume — 🔒-ro-Mounts sind physikalisch
-    nicht darin (keine Doppel-Sicherung der Task-Datasets).
+    Also works with a stopped container (volume mountpoint).
+    Contains exactly the named volume — 🔒 ro mounts are physically
+    not in it (no double backup of the task datasets).
 
-    None = Volume nicht hostseitig erreichbar (Feature in dieser
-    Deployment nicht verfügbar) oder nach dem Tarren über `cap`
-    (Volume bleibt dann auf der Engine, s. backup.maybe_sleep_backup).
+    None = volume not reachable host-side (feature not available in this
+    deployment) or above `cap` after tarring
+    (the volume then stays on the engine, see backup.maybe_sleep_backup).
     """
     mp = _volume_mountpoint(key)
     if not mp or not os.path.isdir(mp):
@@ -1466,7 +1466,7 @@ def volume_backup_tar(key: str, cap: int) -> bytes | None:
                     try:
                         tar.add(p, arcname=rel, recursive=False)
                     except OSError:
-                        continue  # Datei im selben Moment weg → überspringen
+                        continue  # file gone at the same moment → skip
     except Exception:
         return None
     if len(buf.getvalue()) > cap:
@@ -1475,12 +1475,12 @@ def volume_backup_tar(key: str, cap: int) -> bytes | None:
 
 
 def restore_volume_tar(key: str, data: bytes) -> int:
-    """Sleep-Backup (tar.gz) in das /workspace-Volume entpacken (hostseitig).
+    """Unpack sleep backup (tar.gz) into the /workspace volume (host-side).
 
-    Liefert die Anzahl der wiederhergestellten Dateien. Bestehende
-    Dateien (Starter-Dateien im frischen Volume) werden vom Backup
-    überschrieben — der Student-Stand gewinnt. Pfad-Escape und
-    Device-Files werden abgelehnt; Symlinks sind erlaubt (venvs o.ä.).
+    Returns the number of restored files. Existing
+    files (starter files in the fresh volume) are overwritten by the backup
+    — the student's state wins. Path escapes and
+    device files are rejected; symlinks are allowed (venvs etc.).
     """
     mp = _volume_mountpoint(key)
     if not mp or not os.path.isdir(mp):
@@ -1501,8 +1501,8 @@ def restore_volume_tar(key: str, data: bytes) -> int:
 
 
 def _volume_mountpoint(key: str) -> str | None:
-    """Host-Mountpoint des /workspace-Named-Volumes (für die hostseitige
-    Disk-Messung + Aufräumen); None, wenn das Volume fehlt."""
+    """Host mountpoint of the /workspace named volume (for host-side
+    disk measurement + cleanup); None if the volume is missing."""
     proc = _docker("volume", "inspect", "-f", "{{.Mountpoint}}",
                    volume_name(key), check=False)
     if proc.returncode != 0:
@@ -1512,15 +1512,15 @@ def _volume_mountpoint(key: str) -> str | None:
 
 
 def workspace_disk_usage(key: str, exclude_paths: list[str] | None = None) -> int:
-    """Belegte Bytes im /workspace-Volume (Summe der Datei-Größen).
+    """Used bytes in the /workspace volume (sum of file sizes).
 
-    Primär HOSTSEITIG (os.walk über den Volume-Mountpoint) — funktioniert
-    auch bei gestopptem Container und ist vom Student-Container aus nicht
-    beeinflussbar (Quota-Safety-Net, s. plan + reaper._check_disk_quota).
-    Fallback: docker exec (nur mit laufendem Container). `exclude_paths`
-    (🔒-Top-Level-Mounts) werden immer ausgespart — geteilte Assets
-    zählen nicht gegen das Student-Quota. Liefert 0 bei Fehlschlag
-    (best effort; die Quota darf den Workspace nicht lahmlegen).
+    Primarily HOST-SIDE (os.walk over the volume mountpoint) — works
+    even with a stopped container and can't be influenced from the student
+    container (quota safety net, see plan + reaper._check_disk_quota).
+    Fallback: docker exec (only with a running container). `exclude_paths`
+    (🔒 top-level mounts) are always left out — shared assets
+    don't count against the student quota. Returns 0 on failure
+    (best effort; the quota must not cripple the workspace).
     """
     mp = _volume_mountpoint(key)
     if mp and os.path.isdir(mp):
@@ -1542,7 +1542,7 @@ def workspace_disk_usage(key: str, exclude_paths: list[str] | None = None) -> in
                         pass
             return total
         except Exception:
-            pass  # z. B. kein ro-Mount im Agent (Fremd-Data-Root) → Fallback
+            pass  # e.g. no ro mount in the agent (foreign data root) → fallback
     if container_state(key) != "running":
         return 0
     prune = ""
@@ -1570,15 +1570,15 @@ def workspace_disk_usage(key: str, exclude_paths: list[str] | None = None) -> in
 def purge_newest_files(key: str, target_bytes: int,
                        exclude_paths: list[str] | None = None
                        ) -> tuple[int, int]:
-    """Löscht die NEUESTEN Dateien im /workspace-Volume (hostseitig),
-    bis die Summe der restlichen Dateien ≤ target_bytes ist.
+    """Deletes the NEWEST files in the /workspace volume (host-side)
+    until the sum of the remaining files is ≤ target_bytes.
 
-    Heuristik: die Eigen-Dateien des Students sind „von Anfang an“ da
-    (alte mtime); das Volumen füllt sich typischerweise mit neuen
-    Artefakten (Logs, Checkpoints) → die werden zuerst weggenommen.
-    `exclude_paths` (🔒-Top-Level-Mounts) werden nicht angefasst. Liefert
-    (Anzahl gelöschter Dateien, freigegebene Bytes); (0, 0), wenn nichts
-    zu tun ist oder die Messung nicht geht (Fremd-Data-Root ohne Mount).
+    Heuristic: the student's own files have been there "from the beginning"
+    (old mtime); the volume typically fills with new
+    artifacts (logs, checkpoints) → those are removed first.
+    `exclude_paths` (🔒 top-level mounts) are not touched. Returns
+    (number of deleted files, freed bytes); (0, 0) if there is nothing
+    to do or measurement isn't possible (foreign data root without mount).
     """
     mp = _volume_mountpoint(key)
     if not (mp and os.path.isdir(mp)):
@@ -1604,7 +1604,7 @@ def purge_newest_files(key: str, target_bytes: int,
                 total += st.st_size
         if total <= target_bytes:
             return 0, 0
-        entries.sort(key=lambda e: e[0], reverse=True)  # neueste zuerst
+        entries.sort(key=lambda e: e[0], reverse=True)  # newest first
         freed = 0
         count = 0
         for _mtime, size, p in entries:
@@ -1628,11 +1628,11 @@ _MEM_UNIT_MULT = {
 
 
 def workspace_mem_usage(key: str) -> int | None:
-    """Aktueller RAM-Verbrauch des Containers in Bytes (docker stats).
+    """Current RAM usage of the container in bytes (docker stats).
 
-    Liest die erste Komponente von MemUsage („1.2GiB / 4GiB"); None,
-    wenn der Container nicht läuft oder die Messung fehlschlägt
-    (best effort — reine UI-Info).
+    Reads the first component of MemUsage ("1.2GiB / 4GiB"); None
+    if the container isn't running or the measurement fails
+    (best effort — pure UI info).
     """
     if container_state(key) != "running":
         return None
@@ -1653,10 +1653,10 @@ def workspace_mem_usage(key: str) -> int | None:
 
 
 def all_workspace_mem_usage() -> dict[str, int]:
-    """RAM-Verbrauch aller LAUFENDEN Workspaces in EINEM
-    docker-stats-Call (statt je ein Call pro Container, der 1–3 s
-    kostet). Liefert {key: bytes}; fehlgeschlagene Einträge fehlen
-    einfach (best effort — reine UI-Info)."""
+    """RAM usage of all RUNNING workspaces in ONE
+    docker-stats call (instead of one call per container, which takes
+    1–3 s). Returns {key: bytes}; failed entries are simply
+    missing (best effort — pure UI info)."""
     try:
         proc = _docker("stats", "--no-stream",
                        "--format", "{{.Name}} {{.MemUsage}}",
@@ -1680,23 +1680,23 @@ def all_workspace_mem_usage() -> dict[str, int]:
         return {}
 
 
-# ── Assets (geteilte public-Dateien je Aufgabe) ───────────────────
+# ── Assets (shared public files per task) ───────────────────
 
-# Reservierte Verzeichnisse im Asset-Dir (werden NIE gelistet, gesynced
-# oder gepurgt): .private/ = 👤-Init-Artefakte + .init_hidden.sh (private
-# Agenten-Region, nur Grading), .seeds/ = ✏️-Init-Artefakte (frische
-# Student-Volumes werden davon gepopuliert), .init_alias/ = Marker-Dateien
-# für Init-Builds ohne Image-Änderung (ersetzen die alten Alias-Tags auf
-# dem Basis-Image, s. task_image_alias). .init_tmp_* = Build-Temp.
+# Reserved directories in the asset dir (NEVER listed, synced
+# or purged): .private/ = 👤 init artifacts + .init_hidden.sh (private
+# agent region, grading only), .seeds/ = ✏️ init artifacts (fresh
+# student volumes are populated from it), .init_alias/ = marker files
+# for init builds without image change (replace the old alias tags on
+# the base image, see task_image_alias). .init_tmp_* = build temp.
 RESERVED_ASSET_DIRS = (".private", ".seeds", ".init_alias", ".init_backup")
 INIT_TMP_PREFIX = ".init_tmp_"
 INIT_MANIFEST_NAME = ".init_manifest.json"
-# Sync-Sidecar: Task-Dateien des letzten (Vollspiegel-)Syncs — der
-# Build-Cleansweep nutzt sie, um Task-Dateien von Init-Artefakten zu
-# unterscheiden. Dot-File → fällt durch Snapshots/Purge durch.
+# Sync sidecar: task files of the last (full mirror) sync — the
+# build clean sweep uses them to distinguish task files from
+# init artifacts. Dot file → falls through snapshots/purge.
 TASK_FILES_NAME = ".task_files.json"
-# Backup der alten Init-Artefakte (vom Cleansweep verlagert; Rollback
-# stellt sie her, Erfolg wird verworfen).
+# Backup of the old init artifacts (moved by the clean sweep; rollback
+# restores them, on success it is discarded).
 INIT_BACKUP_NAME = ".init_backup"
 
 
@@ -1705,8 +1705,8 @@ def _is_reserved_asset_part(part: str) -> bool:
 
 
 def _iter_asset_files(base: Path):
-    """Dateien des Asset-Dirs (ohne reservierte Verzeichnisse, ohne
-    Dot-Files und Build-Teildateien)."""
+    """Files of the asset dir (without reserved directories, without
+    dot files and partial build files)."""
     if not base.is_dir():
         return
     for root, dirs, files in os.walk(base):
@@ -1746,11 +1746,11 @@ def write_asset_file(course: int, task: int, relpath: str, data: bytes) -> int:
     base = asset_dir(course, task)
     target = base / safe_asset_path(relpath)
     _check_under(base, target)
-    # Unveränderte Inhalte NICHT neu schreiben: os.replace würde die
-    # Inode tauschen — ein 🔒-Datei-Bind-Mount in einem laufenden
-    # Container klebt auf der alten Inode (Stale-View), und der
-    # Mount-Hash (Datei-Mtime) würde bei JEDM Sync ein Container-
-    # Recreate auslösen.
+    # Do NOT rewrite unchanged contents: os.replace would swap the
+    # inode — a 🔒 file bind mount in a running
+    # container sticks to the old inode (stale view), and the
+    # mount hash (file mtime) would trigger a container
+    # recreate on EVERY sync.
     try:
         st = target.stat()
         if st.st_size == len(data) and _file_matches(target, data):
@@ -1762,8 +1762,8 @@ def write_asset_file(course: int, task: int, relpath: str, data: bytes) -> int:
     os.makedirs(target.parent, exist_ok=True)
     tmp = target.with_suffix(target.suffix + ".part")
     tmp.write_bytes(data)
-    # Skripte ausführbar — ro-Bind-Mounts zeigen die Bits live, der
-    # Student kann ./run.sh & Co. im Terminal direkt starten.
+    # scripts executable — ro bind mounts show the bits live, so the
+    # student can start ./run.sh & co. directly in the terminal.
     if target.name.endswith(".sh"):
         os.chmod(tmp, 0o755)
     os.replace(tmp, target)
@@ -1771,8 +1771,8 @@ def write_asset_file(course: int, task: int, relpath: str, data: bytes) -> int:
 
 
 def ensure_asset_dir(course: int, task: int, relpath: str) -> None:
-    """Expliziten Ordner im Asset-Dir anlegen (persistierte 🔒/👤-Ordner,
-    die auch leer bleiben dürfen)."""
+    """Create explicit folder in the asset dir (persisted 🔒/👤 folders
+    that may also stay empty)."""
     base = asset_dir(course, task)
     target = base / safe_asset_path(relpath)
     _check_under(base, target)
@@ -1796,12 +1796,12 @@ def remove_asset_tree(course: int, task: int) -> None:
 
 
 def _live_mount_sources(course: int, task: int) -> set[str]:
-    """Host-Quellpfade, die gerade als Bind-Mounts in laufenden
-    Workspace-Containern der Aufgabe hängen.
+    """Host source paths currently hanging as bind mounts in running
+    workspace containers of the task.
 
-    rmdir/Ersetzung einer solchen Quelle desynct den Mount auf der alten
-    Inode (Stale View im Container, ggf. Kernel-Hang) — Purge/Prune
-    dürfen aktive Quellen daher nicht räumen."""
+    rmdir/replacement of such a source desyncs the mount on the old
+    inode (stale view in the container, possibly kernel hang) — purge/prune
+    therefore must not clean active sources."""
     prefix = f"aicampus-ws-{course}-{task}-"
     out: set[str] = set()
     proc = _docker("ps", "--filter", f"label=aicampus.course={course}",
@@ -1822,11 +1822,11 @@ def _live_mount_sources(course: int, task: int) -> set[str]:
 
 def purge_missing_assets(course: int, task: int, keep_paths: list[str],
                          keep_dirs: list[str] | None = None) -> list[str]:
-    """Remote-Dateien löschen, die nicht mehr in keep_paths sind.
+    """Delete remote files that are no longer in keep_paths.
 
-    Init-generierte SHARED-Dateien (aus dem Manifest .init_manifest.json)
-    werden NIE gelöscht — die gehören zum Init-Build und werden nur per
-    Rebuild verwaltet. keep_dirs: explizite Ordner (auch leer) bleiben.
+    Init-generated SHARED files (from the manifest .init_manifest.json)
+    are NEVER deleted — they belong to the init build and are only managed
+    via rebuild. keep_dirs: explicit folders (even empty) are kept.
     """
     base = asset_dir(course, task)
     if not base.is_dir():
@@ -1835,8 +1835,8 @@ def purge_missing_assets(course: int, task: int, keep_paths: list[str],
     keep = set(keep_paths) | man["shared"]
     keep = {k for k in keep if not k.endswith("/")}
     keep_dirs = {d.strip().strip("/") for d in (keep_dirs or []) if d.strip()}
-    # Init-Ordner (Manifest) bleiben auch leer — sie sind nur per
-    # neuem Init-Build zu ändern.
+    # init folders (manifest) are kept even when empty — they can only be
+    # changed via a new init build.
     keep_dirs |= man["shared_dirs"]
     removed: list[str] = []
     for p in sorted(_iter_asset_files(base)):
@@ -1844,8 +1844,8 @@ def purge_missing_assets(course: int, task: int, keep_paths: list[str],
         if rel not in keep:
             p.unlink(missing_ok=True)
             removed.append(rel)
-    # Leergefegte Ordner aufräumen (von unten nach oben) — explizite
-    # Ordner (keep_dirs) bleiben, auch wenn sie leer sind.
+    # clean up swept-empty folders (bottom to top) — explicit
+    # folders (keep_dirs) stay, even when they are empty.
     dirs = [d for d in base.rglob("*") if d.is_dir()
             and not _is_reserved_asset_part(d.relative_to(base).parts[0])]
     live = _live_mount_sources(course, task)
@@ -1853,7 +1853,7 @@ def purge_missing_assets(course: int, task: int, keep_paths: list[str],
         if str(d.relative_to(base)) in keep_dirs:
             continue
         if d.resolve() in live:
-            continue  # aktiver 🔒-Mount → rmdir würde den Mount stale machen
+            continue  # active 🔒 mount → rmdir would make the mount stale
         try:
             if not any(d.iterdir()):
                 d.rmdir()
@@ -1862,33 +1862,33 @@ def purge_missing_assets(course: int, task: int, keep_paths: list[str],
     return removed
 
 
-# ── Task-Images (2-Phasen-Init-Build, 1× je (Task, init-Hash)) ─────
+# ── Task images (2-phase init build, 1× per (task, init hash)) ─────
 #
-# Phase 1 (.init.sh, 👤-Skript, public-Bereiche; Quelle: .private/, kommt
-# per Init-Request): Build-Container aus dem Basis-Image mit
-# /workspace = Host-Temp-Dir (rw, ✏️-Bereich) + je 🔒-Pfad rw-Bind (shared).
-# 👤-Pfade sind NICHT gemountet. Danach Commit → Zwischen-Image (oder
-# direkt Final-Image, wenn keine Phase 2).
-# Phase 2 (.init_hidden.sh, 👤): Container aus dem Phase-1-Commit + je
-# 👤-Pfad rw-Bind (private Region asset_dir/.private/). Commit → Final.
-# Das Task-Image ist reine Umgebung (Base + Pakete), enthält keine
-# Task-Dateien. Init-Artefakte: 🔒-Schreiber landen im shared Asset-Dir,
-# ✏️-Schreiber im Seed-Store (.seeds/), 👤-Schreiber in .private/ —
-# trackt .init_manifest.json {shared, seed, private} (Re-Init-Cleanup
-# + Purge-Schutz).
+# Phase 1 (.init.sh, 👤 script, public areas; source: .private/, comes
+# via init request): build container from the base image with
+# /workspace = host temp dir (rw, ✏️ area) + per 🔒 path an rw bind (shared).
+# 👤 paths are NOT mounted. Then commit → intermediate image (or
+# directly final image if there is no phase 2).
+# Phase 2 (.init_hidden.sh, 👤): container from the phase-1 commit + per
+# 👤 path an rw bind (private region asset_dir/.private/). Commit → final.
+# The task image is pure environment (base + packages), contains no
+# task files. Init artifacts: 🔒 writers end up in the shared asset dir,
+# ✏️ writers in the seed store (.seeds/), 👤 writers in .private/ —
+# tracked by .init_manifest.json {shared, seed, private} (re-init cleanup
+# + purge protection).
 #
-# Storage-Optimierung: Init-Skripte, die das Image NICHT verändern
-# (z. B. nur Datei-Downloads in /workspace), erzeugen KEIN Commit —
-# die Ref wird per docker tag als Alias des Basis-Images gesetzt
-# (Phasen-1-Image, wenn es ein Commit gibt). docker diff entscheidet
-# (Bind-Mount-Writes landen nicht in der Image-Schicht); die Ref
-# existiert danach immer → Status-/Workspace-Logik läuft unverändert.
+# Storage optimization: init scripts that do NOT change the image
+# (e.g. only file downloads into /workspace) produce NO commit —
+# the ref is set via docker tag as an alias of the base image
+# (phase-1 image if a commit exists). docker diff decides
+# (bind mount writes don't land in the image layer); the ref
+# always exists afterwards → status/workspace logic runs unchanged.
 
-INIT_BUILDS: dict[str, dict] = {}   # "{course}:{task}:{hash}" → Build-Status
+INIT_BUILDS: dict[str, dict] = {}   # "{course}:{task}:{hash}" → build status
 INIT_BUILDS_LOCK = threading.Lock()
-# Task-Locks: Builds derselben Aufgabe teilen sich den Build-Container-Namen
-# (aicampus-init-{c}-{t}) — parallele Builds derselben Aufgabe würden sich
-# gegenseitig per rm -f/create bekämpfen (Race bei schnellen Re-Klicks).
+# Task locks: builds of the same task share the build container name
+# (aicampus-init-{c}-{t}) — parallel builds of the same task would fight each
+# other via rm -f/create (race on fast re-clicks).
 INIT_TASK_LOCKS: dict[tuple[int, int], threading.Lock] = {}
 INIT_TASK_LOCKS_LOCK = threading.Lock()
 
@@ -1904,13 +1904,13 @@ def _init_task_lock(course: int, task: int) -> threading.Lock:
 
 @contextmanager
 def asset_sync_lock(course: int, task: int):
-    """Task-Lock für Asset-Sync-Schreibzugriffe (assets_sync-Endpoint).
+    """Task lock for asset sync write access (assets_sync endpoint).
 
-    Dieselbe Sperre wie der Init-Build (tlock): der Sync wartet, bis ein
-    laufender Build das Before-/After-Snapshot-Fenster verlassen hat.
-    Ohne Sperre könnte eine sync-te User-Datei zwischen die Snapshots
-    landen und fälschlich als Init-Artefakt (shared) ins Manifest
-    geraten — oder vom Build-Rollback als „neue Datei" gelöscht werden.
+    Same lock as the init build (tlock): the sync waits until a
+    running build has left the before/after snapshot window.
+    Without the lock a synced user file could land between the snapshots
+    and wrongly end up as an init artifact (shared) in the manifest
+    — or be deleted as a "new file" by the build rollback.
     """
     l = _init_task_lock(course, task)
     l.acquire()
@@ -1925,9 +1925,9 @@ def task_image_ref(course: int, task: int, init_hash: str) -> str:
 
 
 def task_image_alias(course: int, task: int, init_hash: str) -> str | None:
-    """Basis-Image-Ref, falls der Init-Build KEIN eigenes Image erzeugt
-    hat (Marker-Datei im Asset-Dir; ersetzt das frühere Alias-Tag, das
-    in docker images als voll große Zeile erschien); sonst None."""
+    """Base image ref if the init build did NOT produce its own image
+    (marker file in the asset dir; replaces the former alias tag, which
+    showed up in docker images as a full-size line); otherwise None."""
     p = asset_dir(course, task) / ".init_alias" / init_hash
     try:
         if p.is_file():
@@ -1939,9 +1939,9 @@ def task_image_alias(course: int, task: int, init_hash: str) -> str | None:
 
 
 def resolve_task_image(course: int, task: int, init_hash: str) -> str | None:
-    """Lauffähiges Image für (Task, Init-Hash): Commit > Alias-Marker.
+    """Runnable image for (task, init hash): commit > alias marker.
 
-    None = weder Commit-Image noch gültiger Marker vorhanden.
+    None = neither commit image nor valid marker present.
     """
     ref = task_image_ref(course, task, init_hash)
     if image_exists(ref):
@@ -1957,11 +1957,11 @@ def _init_id(course: int, task: int, init_hash: str) -> str:
 
 
 def init_build_running(course: int, task: int) -> bool:
-    """True, wenn für (course, task) gerade ein Init-Build läuft
-    (unabhängig vom Hash). Der Sync-Purge MUSS dann pausieren: das
-    Manifest (Purge-Schutz für Init-Artefakte) wird erst am ENDE des
-    Builds geschrieben — ein Purge dazwischen löscht laufende
-    Downloads und fertige Artefakte aus dem shared Asset-Dir."""
+    """True if an init build is currently running for (course, task)
+    (regardless of hash). The sync purge MUST pause then: the
+    manifest (purge protection for init artifacts) is only written at the END of the
+    build — a purge in between deletes running
+    downloads and finished artifacts from the shared asset dir."""
     prefix = f"{course}:{task}:"
     with INIT_BUILDS_LOCK:
         return any(k.startswith(prefix) and b.get("status") == "building"
@@ -1973,26 +1973,26 @@ def _init_container_name(course: int, task: int) -> str:
 
 
 def _init_tmp_dir(course: int, task: int, init_hash: str) -> Path:
-    """Build-Temp-Dir (✏️-Bereich; unter dem Asset-Root, damit der
-    Docker-Daemon sie sieht) — wird nach Erfolg/Abbruch entfernt."""
+    """Build temp dir (✏️ area; under the asset root so the
+    Docker daemon sees it) — removed after success/abort."""
     return asset_dir(course, task) / f"{INIT_TMP_PREFIX}{init_hash}"
 
 
 def task_has_init(course: int, task: int) -> bool:
-    """Task hat Init-Build nötig (👤-Skript-Quellen in .private/)."""
+    """Task needs an init build (👤 script sources in .private/)."""
     priv_dir = asset_dir(course, task) / ".private"
     return ((priv_dir / ".init.sh").is_file()
             or (priv_dir / ".init_hidden.sh").is_file())
 
 
 def _read_init_manifest(base: Path) -> dict:
-    """Init-Manifest (Pfad-Sets; leer bei Fehler).
+    """Init manifest (path sets; empty on error).
 
-    shared/seed/private = relative DATEI-Pfade je Store (Asset-Dir /
+    shared/seed/private = relative FILE paths per store (asset dir /
     .seeds/ / .private/); shared_dirs/seed_dirs/private_dirs =
-    relative ORDNER-Pfade (Vor-/Nach-Diff des Builds: exakt die
-    Ordner, die .init.sh angelegt hat — inkl. leerer). Schützt
-    Init-Artefakte vor dem Sync-Purge, read-only im Tutor-Baum."""
+    relative FOLDER paths (before/after diff of the build: exactly the
+    folders .init.sh created — incl. empty ones). Protects
+    init artifacts from the sync purge, read-only in the tutor tree."""
     m = base / INIT_MANIFEST_NAME
     try:
         data = json.loads(m.read_text(encoding="utf-8"))
@@ -2012,12 +2012,12 @@ def _read_init_manifest(base: Path) -> dict:
 
 
 def _asset_file_snapshot(base: Path) -> set[str]:
-    """Aktuelle (nicht reservierte) Asset-Dateien (relativ zum Asset-Dir)."""
+    """Current (non-reserved) asset files (relative to the asset dir)."""
     return {str(p.relative_to(base)) for p in _iter_asset_files(base)}
 
 
 def _asset_file_snapshot_meta(base: Path) -> dict[str, tuple[int, int]]:
-    """Asset-Dateien → (size, mtime_ns), relativ zum Asset-Dir."""
+    """Asset files → (size, mtime_ns), relative to the asset dir."""
     out: dict[str, tuple[int, int]] = {}
     for p in _iter_asset_files(base):
         try:
@@ -2029,8 +2029,8 @@ def _asset_file_snapshot_meta(base: Path) -> dict[str, tuple[int, int]]:
 
 
 def _asset_dir_snapshot(base: Path) -> set[str]:
-    """Asset-Ordner (ohne reservierte + Dot-Ordner), relativ zum
-    Asset-Dir — spiegelt die Datei-Semantik von _iter_asset_files."""
+    """Asset folders (without reserved + dot folders), relative to the
+    asset dir — mirrors the file semantics of _iter_asset_files."""
     out: set[str] = set()
     if not base.is_dir():
         return out
@@ -2047,9 +2047,9 @@ def _asset_dir_snapshot(base: Path) -> set[str]:
 
 
 def _dir_snapshot(d: Path) -> set[str]:
-    """Alle Ordner unter d (relativ zu d, inkl. Dot-Ordner); leer,
-    wenn d fehlt — für die .seeds/.private-Regionen (spiegelt die
-    Datei-Semantik von _dir_file_snapshot)."""
+    """All folders under d (relative to d, incl. dot folders); empty
+    if d is missing — for the .seeds/.private regions (mirrors the
+    file semantics of _dir_file_snapshot)."""
     out: set[str] = set()
     if not d.is_dir():
         return out
@@ -2060,10 +2060,10 @@ def _dir_snapshot(d: Path) -> set[str]:
 
 
 def read_task_files(base: Path) -> set[str]:
-    """Task-Dateien des letzten Asset-Syncs (Sidecar .task_files.json).
+    """Task files of the last asset sync (sidecar .task_files.json).
 
-    Der Sync schickt immer den Vollspiegel (delete_missing=True) → die
-    Liste ist exakt die aktuell gesyncten (studentensichtbaren) Dateien.
+    The sync always sends the full mirror (delete_missing=True) → the
+    list is exactly the currently synced (student-visible) files.
     """
     m = base / TASK_FILES_NAME
     try:
@@ -2084,16 +2084,16 @@ def write_task_files(base: Path, paths: list[str]) -> None:
 
 
 def _prepare_init_cleansweep(base: Path) -> tuple[dict, Path | None]:
-    """VOR dem Build: alte Init-Artefakte löschen (mit Backup).
+    """BEFORE the build: delete old init artifacts (with backup).
 
-    Manifest-Semantik: exakt das Ergebnis DIESES Builds — Artefakte
-    früherer Builds, die nicht mehr erzeugt werden, müssen verschwinden.
-    Das ist nur bestimmbar, wenn sie vor dem .init.sh-Lauf weg sind
-    (sonst sind „nicht mehr erzeugt“ und „deterministisch neu erzeugt“
-    am Dateisystem nicht unterscheidbar). Task-Dateien (Sync-Sidecar)
-    bleiben unberührt. Läuft unter der Task-Lock (kein anderer Writer).
+    Manifest semantics: exactly the result of THIS build — artifacts
+    of earlier builds that are no longer produced must disappear.
+    That is only determinable if they are gone before the .init.sh run
+    (otherwise "no longer produced" and "deterministically regenerated"
+    are indistinguishable on the file system). Task files (sync sidecar)
+    stay untouched. Runs under the task lock (no other writer).
 
-    Liefert (altes Manifest, Backup-Verzeichnis oder None).
+    Returns (old manifest, backup directory or None).
     """
     old = _read_init_manifest(base)
     stores = {"shared": base, "seed": base / ".seeds",
@@ -2106,18 +2106,18 @@ def _prepare_init_cleansweep(base: Path) -> tuple[dict, Path | None]:
         for rel in sorted(old.get(scope) or ()):
             target = store / rel
             if scope == "shared" and rel in task_files:
-                continue  # seltene Pfad-Kollision: Task-Datei gewinnt
+                continue  # rare path collision: task file wins
             if not target.is_file():
                 continue
             dst = backup / scope / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(target), str(dst))
             moved += 1
-    # Init-Ordner: leer → weg (der Build erzeugt sie ggf. neu),
-    # nicht leer (Task-/Fremd-Dateien überlebt den Datei-Cleansweep)
-    # → unangetastet lassen, die Daten dürfen nicht mit-rasirt werden.
-    # Kinder zuerst, damit Eltern nach dem Räumen ihrer Kinder leer
-    # sind und mit wegfallen.
+    # init folder: empty → gone (the build regenerates it if needed),
+    # not empty (task/foreign files survived the file clean sweep)
+    # → leave untouched, the data must not be shaved off too.
+    # Children first, so parents are empty after their children
+    # are cleaned and go away as well.
     for scope in ("shared", "seed", "private"):
         store = stores[scope]
         for rel in sorted(old.get(f"{scope}_dirs") or (),
@@ -2139,7 +2139,7 @@ def _prepare_init_cleansweep(base: Path) -> tuple[dict, Path | None]:
 
 def _restore_init_backup(base: Path, backup: Path | None,
                          old_manifest: dict | None) -> None:
-    """Rollback: alte Artefakte (Backup) + altes Manifest wiederherstellen."""
+    """Rollback: restore old artifacts (backup) + old manifest."""
     if backup and backup.is_dir():
         stores = {"shared": base, "seed": base / ".seeds",
                   "private": base / ".private"}
@@ -2156,8 +2156,8 @@ def _restore_init_backup(base: Path, backup: Path | None,
                     shutil.move(str(p), str(dst))
         shutil.rmtree(backup, ignore_errors=True)
     if old_manifest is not None:
-        # Alte Init-Ordner wieder anlegen (die Datei-Restellung oben
-        # bringt nur Dateien zurück) → exakter Vor-Build-Zustand.
+        # recreate old init folders (the file restore above
+        # only brings back files) → exact pre-build state.
         stores = {"shared": base, "seed": base / ".seeds",
                   "private": base / ".private"}
         for scope, store in stores.items():
@@ -2173,15 +2173,15 @@ def _restore_init_backup(base: Path, backup: Path | None,
 
 
 def _dir_file_snapshot(d: Path) -> set[str]:
-    """Alle Dateien unter d (relativ zu d); leer, wenn d fehlt."""
+    """All files under d (relative to d); empty if d is missing."""
     if not d.is_dir():
         return set()
     return {str(p.relative_to(d)) for p in d.rglob("*") if p.is_file()}
 
 
 def _prune_empty_dirs(base: Path, live: set[str] | None = None) -> None:
-    """Leere (nicht reservierte) Ordner von unten nach oben räumen.
-    `live`: aktive Bind-Mount-Quellen (s. _live_mount_sources) bleiben.
+    """Clean empty (non-reserved) folders from bottom to top.
+    `live`: active bind mount sources (see _live_mount_sources) stay.
     """
     dirs = [d for d in base.rglob("*") if d.is_dir()
             and not _is_reserved_asset_part(d.relative_to(base).parts[0])]
@@ -2199,10 +2199,10 @@ def _cleanup_init_writes(base: Path, before_shared: set[str],
                          before_private: set[str], tmp: Path,
                          backup: Path | None = None,
                          old_manifest: dict | None = None) -> None:
-    """Init-Schreiben eines fehlgeschlagenen/abgebrochenen Builds
-    zurückrollen (neu angelegte Dateien in shared + private Region,
-    Temp-Dir, geleerte Ordner) + Vor-Build-Zustand wiederherstellen
-    (Cleansweep-Backup der alten Artefakte, altes Manifest)."""
+    """Roll back init writes of a failed/aborted build
+    (newly created files in shared + private region,
+    temp dir, emptied folders) + restore pre-build state
+    (clean sweep backup of the old artifacts, old manifest)."""
     priv_dir = base / ".private"
     for p in sorted(_iter_asset_files(base),
                     key=lambda x: len(str(x)), reverse=True):
@@ -2235,10 +2235,10 @@ def _set_init_status(id_key: str, status: str,
                 b["log_tail"] = log_tail
 
 
-# Ephemere Pfade, die init-Skripte typischerweise beschmutzen, die aber
-# KEINE echte Image-Änderung sind (Paket-Manager-Caches, Logs, von
-# Docker verwaltete Bind-Dateien) — ohne Filter würde z. B. ein reines
-# "apt-get update" oder "pip download" einen fast leeren Commit auslösen.
+# Ephemeral paths that init scripts typically dirty but that are
+# NOT a real image change (package manager caches, logs, bind files
+# managed by Docker) — without a filter e.g. a plain
+# "apt-get update" or "pip download" would trigger an almost empty commit.
 _EPHEMERAL_IMAGE_PATHS = (
     "/root/.cache", "/root/.pip", "/root/.npm",
     "/var/cache", "/var/log", "/var/tmp", "/var/lib/apt",
@@ -2248,10 +2248,10 @@ _EPHEMERAL_IMAGE_PATHS = (
 
 
 def _compact_cr_log(log: str) -> str:
-    """tqdm-\r-Progress-Updates komprimieren (nur der Endstand je Zeile).
+    """Compress tqdm-\r progress updates (only the final state per line).
 
-    Ohne Kompression fressen die \r-Updates die letzten 4 KB des
-    Log-Tails und verdecken die eigentliche Skript-Ausgabe."""
+    Without compression the \r updates eat the last 4 KB of the
+    log tail and hide the actual script output."""
     out = []
     for line in log.split("\n"):
         parts = [p for p in line.split("\r") if p]
@@ -2260,30 +2260,30 @@ def _compact_cr_log(log: str) -> str:
 
 
 def _is_pycache_path(p: str) -> bool:
-    """Python-Import-Artefakt: .pyc-Datei oder __pycache__-Verzeichnis
-    (auch neu ANGELEGTE, d. h. ohne Trailing Slash im Pfad)."""
+    """Python import artifact: .pyc file or __pycache__ directory
+    (also newly CREATED ones, i.e. without trailing slash in the path)."""
     return p.endswith(".pyc") or "__pycache__" in p.split("/")
 
 
 def _image_changes(container: str) -> list[str] | None:
-    """Echte Image-Änderungen per docker diff (leer = Image unverändert).
+    """Real image changes via docker diff (empty = image unchanged).
 
-    Bind-Mount-Writes (der gesamte /workspace-Bereich) landen NICHT in
-    der Image-Schicht — der Filter ist eine Absicherung. Ephemere Pfade
-    (Caches, Logs, s. _EPHEMERAL_IMAGE_PATHS) werden ignoriert.
-    Python-Import-Artefakte (__pycache__/.pyc) sind KEINE echte Änderung:
-    ein reiner Datei-Download per `python -c` würde sonst einen
-    mehr-GB-Commit des kompletten Basis-Images auslösen. docker diff
-    markiert zusätzlich die komplette Vorfahren-Kette geänderter Pfade
-    als „C“ — ein „C“-Pfad, der nur __pycache__-Rauschen enthält,
-    ist damit ebenfalls Rauschen.
-    None = diff fehlgeschlagen (→ defensiv als "geändert" behandeln,
-    d. h. Commit nicht überspringen)."""
+    Bind mount writes (the entire /workspace area) do NOT land in
+    the image layer — the filter is a safeguard. Ephemeral paths
+    (caches, logs, see _EPHEMERAL_IMAGE_PATHS) are ignored.
+    Python import artifacts (__pycache__/.pyc) are NOT a real change:
+    a plain file download via `python -c` would otherwise trigger a
+    multi-GB commit of the entire base image. docker diff
+    additionally marks the complete ancestor chain of changed paths
+    as "C" — a "C" path containing only __pycache__ noise
+    is thus noise as well.
+    None = diff failed (→ defensively treated as "changed",
+    i.e. don't skip the commit)."""
     proc = _docker("diff", container, check=False, timeout=60)
     if proc.returncode != 0:
         return None
-    # Zeilenformat: "A /pfad" (angelegt), "C /pfad" (geändert),
-    # "D /pfad" (gelöscht)
+    # line format: "A /path" (created), "C /path" (changed),
+    # "D /path" (deleted)
     entries: list[tuple[str, str]] = []
     for line in proc.stdout.decode().splitlines():
         if not line or line[0] not in "ACD":
@@ -2310,18 +2310,18 @@ def _do_init_build(id_key: str, course: int, task: int, init_hash: str,
                    image: str, deadline: str | None,
                    readonly_paths: list[str], hidden_paths: list[str],
                    folders: list[str]) -> None:
-    """2-Phasen-Init-Build + Aufräumen der alten Task-Image-Varianten."""
+    """2-phase init build + cleanup of the old task image variants."""
     _do_init_build_core(id_key, course, task, init_hash, image, deadline,
                         readonly_paths, hidden_paths, folders)
-    # Aufräumen NACH dem Build (der Build-Container ist dann in finally
-    # entfernt): jeder Hash-Wechsel (Skript-Edit, Access-Layout-Änderung)
-    # erzeugt sonst ein neues Task-Image bzw. einen Alias-Marker, der
-    # nie wieder referenziert wird (Stapel).
+    # Clean up AFTER the build (the build container is removed in finally
+    # by then): every hash change (script edit, access layout change)
+    # otherwise creates a new task image or an alias marker that is
+    # never referenced again (pile-up).
     ref = task_image_ref(course, task, init_hash)
     if image_exists(ref) or task_image_alias(course, task, init_hash):
         try:
             remove_task_images(course, task, keep=ref)
-        except Exception:  # noqa: BLE001 — Cleanup darf den Build nicht brechen
+        except Exception:  # noqa: BLE001 — cleanup must not break the build
             pass
 
 
@@ -2329,13 +2329,13 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
                         image: str, deadline: str | None,
                         readonly_paths: list[str], hidden_paths: list[str],
                         folders: list[str]) -> None:
-    """2-Phasen-Init-Build (s. Sektions-Header) + Artefakt-Sammlung.
+    """2-phase init build (see section header) + artifact collection.
 
-    Gemeinsames Zeitbudget (config.INIT_TIMEOUT) für beide Phasen;
-    gemeinsames Live-Log (Trennlinie vor Phase 2). Die 👤-Skript-Quellen
-    (.init.sh, .init_hidden.sh) sind in start_init_build VOR dem Start
-    in .private/ persistiert (Before-Snapshots enthalten sie → Rollback
-    löscht sie nicht).
+    Shared time budget (config.INIT_TIMEOUT) for both phases;
+    shared live log (separator line before phase 2). The 👤 script sources
+    (.init.sh, .init_hidden.sh) are persisted in .private/ in start_init_build BEFORE the start
+    (before snapshots contain them → rollback
+    doesn't delete them).
     """
     ref = task_image_ref(course, task, init_hash)
     p1_ref = ref + "-p1"
@@ -2344,16 +2344,16 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
     priv_dir = base / ".private"
     tmp = _init_tmp_dir(course, task, init_hash)
 
-    # Task-Lock VOR dem Before-Snapshot: der Asset-Sync hält dieselbe
-    # Sperre während seiner Schreibphase (asset_sync_lock) — so kann
-    # keine sync-te User-Datei zwischen Before- und After-Snapshot
-    # landen und fälschlich als Init-Artefakt (shared) ins Manifest
-    # geraten (Rollback-Fall: als „neue Datei" gelöscht werden).
+    # Task lock BEFORE the before snapshot: the asset sync holds the same
+    # lock during its write phase (asset_sync_lock) — so no
+    # synced user file can land between the before and after snapshot
+    # and wrongly end up as an init artifact (shared) in the manifest
+    # (rollback case: be deleted as a "new file").
     tlock = _init_task_lock(course, task)
     tlock.acquire()
-    # Cleansweep: alte Init-Artefakte weg (mit Backup) → Manifest =
-    # exakt das Ergebnis DIESES Builds (s. _prepare_init_cleansweep).
-    # Läuft unter der Task-Lock → kein Sync-Race beim Verschieben.
+    # Clean sweep: old init artifacts gone (with backup) → manifest =
+    # exactly the result of THIS build (see _prepare_init_cleansweep).
+    # Runs under the task lock → no sync race while moving.
     old_manifest, backup = _prepare_init_cleansweep(base)
     before_meta = _asset_file_snapshot_meta(base)
     before_shared = set(before_meta)
@@ -2371,13 +2371,13 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True, exist_ok=True)
 
-    # Ordner-Struktur der Aufgabe in den Host-Quellen vorlegen: die
-    # ✏️-Build-Umgebung ist sonst leer (frische Temp-Dir), und 🔒/👤-
-    # Subordner existieren nur, falls ein Sync sie schon geschrieben hat.
-    # .init.sh kann so auch in bestehende Ordner schreiben. Routing je
-    # Region; Vorfahren eines 👤-Tops bleiben NICHT in tmp (Phase 1 darf
-    # 👤-Nachbarschaft nicht sehen — Docker legt den Ordner in Phase 2
-    # selbst als Mount-Eltern an).
+    # Lay out the task's folder structure in the host sources: the
+    # ✏️ build environment is otherwise empty (fresh temp dir), and 🔒/👤
+    # subfolders only exist if a sync has already written them.
+    # This way .init.sh can also write into existing folders. Routing per
+    # region; ancestors of a 👤 top do NOT stay in tmp (phase 1 must not
+    # see the 👤 neighborhood — Docker creates the folder in phase 2
+    # itself as mount parent).
     for d in sorted(folders):
         if any(d == hp or d.startswith(hp + "/") for hp in hidden_paths):
             target = priv_dir / d
@@ -2389,33 +2389,33 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
             target = tmp / d
         target.mkdir(parents=True, exist_ok=True)
 
-    # Mount-Quellen für alle 🔒-Top-Level-Pfade sicherstellen: fehlt die
-    # Host-Quelle, würde der rw-Mount stillschweigend weggelassen und
-    # .init.sh in die Temp-Dir schreiben — die Artefakte gingen dann beim
-    # Build-Cleanup verloren (kein Mount, kein Manifest-Eintrag). Eine
-    # Datei kann an einer fehlenden Stelle nicht liegen (noch nicht
-    # gesynct) → Ordner anlegen ist die einzig sinnvolle Default.
+    # Ensure mount sources for all 🔒 top-level paths: if the
+    # host source is missing, the rw mount would silently be omitted and
+    # .init.sh would write into the temp dir — the artifacts would then be lost on
+    # build cleanup (no mount, no manifest entry). A
+    # file can't be at a missing location (not yet
+    # synced) → creating a folder is the only sensible default.
     for rp in readonly_paths:
         src = base / rp
         if not src.exists():
             src.mkdir(parents=True, exist_ok=True)
 
-    # Ordner-Before-Snapshots NACH dem Vorlegen der Ordner-Struktur
-    # (Tutor-Layout) + der Mount-Quellen: nur Ordner, die .init.sh
-    # SELBST anlegt, landen als [init]-Ordner im Manifest (Diff zum
-    # After-Snapshot) — das Tutor-Layout zählt nicht dazu.
+    # Folder before snapshots AFTER laying out the folder structure
+    # (tutor layout) + the mount sources: only folders that .init.sh
+    # creates ITSELF end up as [init] folders in the manifest (diff to the
+    # after snapshot) — the tutor layout doesn't count.
     before_dirs = _asset_dir_snapshot(base)
     before_tmp_dirs = _dir_snapshot(tmp)
     before_priv_dirs = _dir_snapshot(priv_dir)
 
-    # Gemeinsames Zeitbudget für beide Phasen
+    # Shared time budget for both phases
     deadline_ts = time.time() + config.INIT_TIMEOUT
     phase_logs: list[str] = []
     live_tail = {"cur": ""}
     last_live = 0.0
 
     def _live() -> None:
-        # Live-Log für die UI — Throttle: max. 1 Update/s (kombinierter Tail)
+        # Live log for the UI — throttle: max. 1 update/s (combined tail)
         nonlocal last_live
         now = time.time()
         if now - last_live < 1.0:
@@ -2440,11 +2440,11 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
             args += ["--label", f"aicampus.task.deadline={deadline}"]
         args += ["--network", "bridge", "--pids-limit", "1024",
                  "--tmpfs", "/tmp:rw,noexec,nosuid,size=256m,mode=1777"]
-        # ✏️-Bereich = Host-Temp-Dir (rw); 🔒-Bereiche = shared Asset-Dir
-        # (rw, damit .init.sh schreiben darf). 👤-Pfade NUR in Phase 2
-        # (rw aus der privaten Region) — Mount-Enforcement.
-        # /tmp als tmpfs (wie Student-Container): .init.sh-Scratch landet
-        # nicht im Image-Commit (Diff-Skip-Logik, s. Sektions-Header).
+        # ✏️ area = host temp dir (rw); 🔒 areas = shared asset dir
+        # (rw, so .init.sh may write). 👤 paths ONLY in phase 2
+        # (rw from the private region) — mount enforcement.
+        # /tmp as tmpfs (like the student container): .init.sh scratch doesn't
+        # land in the image commit (diff skip logic, see section header).
         args += ["-v", f"{_daemon_path(tmp.resolve())}:/workspace:rw"]
         for rp in readonly_paths:
             src = base / rp
@@ -2461,9 +2461,9 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
         _docker("start", name, timeout=60)
 
     def _commit(target_ref: str) -> None:
-        # docker commit unterstützt KEINE Labels-Flags — die Cleanup-Labels
-        # (aicampus.task, .hash, .deadline) kommen als Create-Labels des
-        # Build-Containers und werden vom Commit vererbt.
+        # docker commit does NOT support label flags — the cleanup labels
+        # (aicampus.task, .hash, .deadline) come as create labels of the
+        # build container and are inherited by the commit.
         _docker("stop", name, timeout=60)
         _docker("commit", "--change", 'CMD ["sleep", "infinity"]',
                 name, target_ref, timeout=600)
@@ -2474,9 +2474,9 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
             raise DockerError(
                 f"Init-Timeout ({config.INIT_TIMEOUT} s gesamt) — das "
                 "Zeitbudget ist aufgebraucht", 504)
-        # stdbuf: bash/echo puffern stdout blockweise auf Pipes (docker-
-        # Exec-Socket) — ohne Line-Buffering würde die init-Ausgabe erst
-        # beim Exit erscheinen und der Live-Log in der UI leer bleiben.
+        # stdbuf: bash/echo buffer stdout in blocks on pipes (docker
+        # exec socket) — without line buffering the init output would only appear
+        # at exit and the live log in the UI would stay empty.
         _init_cmd = (
             f"if command -v stdbuf >/dev/null 2>&1; then "
             f"exec stdbuf -oL -eL bash /workspace/{script_name}; "
@@ -2504,29 +2504,29 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
         has_p1 = init_p.is_file()
         has_p2 = priv_p.is_file()
         if not has_p1 and not has_p2:
-            # Skripte wurden während des Builds gelöscht (Sync-Race) →
-            # sauber abbrechen; kein "failed", da kein Fehler aufgetreten ist.
+            # scripts were deleted during the build (sync race) →
+            # abort cleanly; no "failed", since no error occurred.
             _set_init_status(
                 id_key, "none",
                 log_tail=".init.sh/.init_hidden.sh nicht mehr vorhanden — "
                          "Build abgebrochen.")
-            # Vor-Build-Zustand wiederherstellen (Cleansweep wurde schon
-            # durchgeführt) → keine Artefakte verloren.
+            # restore pre-build state (clean sweep was already
+            # performed) → no artifacts lost.
             _restore_init_backup(base, backup, old_manifest)
             return
 
-        # ── Phase 1: .init.sh (public: darf in ✏️+🔒, NICHT in 👤) ──
-        p1_ref_image: str | None = None   # Phase-1-Commit (nur wenn nötig)
+        # ── Phase 1: .init.sh (public: may write to ✏️+🔒, NOT to 👤) ──
+        p1_ref_image: str | None = None   # phase-1 commit (only if needed)
         if has_p1:
             _make_container(image, private_phase=False)
             shutil.copy2(init_p, tmp / ".init.sh")
             phase_logs.append(_compact_cr_log(_run_script(".init.sh")))
-            # Commit NUR bei echten Image-Änderungen (Pakete installieren
-            # etc.) — reine Datei-Downloads in /workspace (Bind-Mounts)
-            # lassen das Image unverändert (s. _image_changes).
+            # Commit ONLY on real image changes (installing packages
+            # etc.) — plain file downloads into /workspace (bind mounts)
+            # leave the image unchanged (see _image_changes).
             changes = _image_changes(name)
             if changes is None or changes:
-                # Commit: Phase-2-Zwischen-Image ODER direkt Final-Image
+                # Commit: phase-2 intermediate image OR directly final image
                 _commit(p1_ref if has_p2 else ref)
                 if has_p2:
                     p1_ref_image = p1_ref
@@ -2538,7 +2538,7 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
                 phase_logs.append("(Keine Image-Änderungen — Commit übersprungen.)")
             _docker("rm", "-f", name, check=False, timeout=60)
 
-        # ── Phase 2: .init_hidden.sh (👤, aus dem Phase-1-Commit) ──
+        # ── Phase 2: .init_hidden.sh (👤, from the phase-1 commit) ──
         if has_p2:
             live_tail["cur"] = "\n── .init_hidden.sh ──\n"
             phase_logs.append("── .init_hidden.sh ──")
@@ -2549,19 +2549,19 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
             if changes is None or changes:
                 _commit(ref)
             elif p1_ref_image:
-                # Phase 2 hat das Image nicht verändert → Phasen-1-Image
-                # als Final-Image übernehmen (Tag statt neuem Commit).
+                # Phase 2 didn't change the image → take the phase-1 image
+                # as the final image (tag instead of a new commit).
                 _docker("tag", p1_ref, ref, timeout=60)
                 phase_logs.append(
                     "(Keine Image-Änderungen — Phasen-1-Image wird verwendet.)")
 
-        # ── Ref sichern: Commit fehlt (Image unverändert) → Alias-Marker ──
+        # ── Secure the ref: commit missing (image unchanged) → alias marker ──
         if not image_exists(ref):
-            # Keine Phase hat das Image geändert (z. B. nur Datei-Downloads
-            # in /workspace) → Task-Image = Basis-Image. Ein Marker im
-            # Asset-Dir dokumentiert das (kein Alias-Tag mehr: das würde
-            # in docker images als voll große Zeile erscheinen); Container
-            # laufen direkt auf dem Basis-Image.
+            # No phase changed the image (e.g. only file downloads
+            # into /workspace) → task image = base image. A marker in the
+            # asset dir documents that (no alias tag anymore: it would
+            # show up in docker images as a full-size line); containers
+            # run directly on the base image.
             alias_dir = base / ".init_alias"
             alias_dir.mkdir(parents=True, exist_ok=True)
             (alias_dir / init_hash).write_text(image, encoding="utf-8")
@@ -2569,18 +2569,18 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
                 "(Keine Image-Änderungen — Task-Image ist das "
                 "Basis-Image.)")
 
-        # ── Artefakte sammeln + Manifest schreiben ──
-        # Manifest = exakt das Ergebnis DIESES Builds: alte Artefakte
-        # wurden vorab gecleanswept (s. _prepare_init_cleansweep) →
-        # alles, was jetzt neu/verändert ist, stammt aus diesem Lauf,
-        # und was nicht mehr erzeugt wurde, ist weg.
+        # ── Collect artifacts + write manifest ──
+        # Manifest = exactly the result of THIS build: old artifacts
+        # were cleaned-swept beforehand (see _prepare_init_cleansweep) →
+        # everything that is new/changed now comes from this run,
+        # and whatever is no longer produced is gone.
         after_meta = _asset_file_snapshot_meta(base)
         after_private = _dir_file_snapshot(priv_dir)
         after_dirs = _asset_dir_snapshot(base)
         after_priv_dirs = _dir_snapshot(priv_dir)
         mount_paths = list(readonly_paths) + list(hidden_paths)
-        # ✏️-Schreiber = Temp-Dir-Inhalt (minus Skripten; Mount-Overlays
-        # existieren dort physisch nicht — Filter als Absicherung).
+        # ✏️ writers = temp dir contents (minus scripts; mount overlays
+        # don't physically exist there — filter as a safeguard).
         seed: set[str] = set()
         seed_dirs: set[str] = set()
         for p in tmp.rglob("*"):
@@ -2600,29 +2600,29 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
             dst = seeds_dir / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(src), str(dst))
-        # Leere Seed-Ordner ebenfalls anlegen (exist_ok: Ordner mit
-        # Dateien sind oben mit-entstanden) → .seeds spiegelt die
-        # Init-Struktur exakt, auch für leere Verzeichnisse.
+        # Also create empty seed folders (exist_ok: folders with
+        # files were already created above) → .seeds mirrors the
+        # init structure exactly, including empty directories.
         for rel in sorted(seed_dirs):
             (seeds_dir / rel).mkdir(parents=True, exist_ok=True)
-        # .seeds = exakt das Ergebnis dieses Builds: ältere Seeds früherer
-        # Builds löschen (sie würden sonst weiterhin in frische Student-
-        # Volumes wandern, ohne im Baum sichtbar zu sein).
+        # .seeds = exactly the result of this build: delete older seeds of earlier
+        # builds (they would otherwise keep flowing into fresh student
+        # volumes without being visible in the tree).
         for rel in sorted(_dir_file_snapshot(seeds_dir) - seed):
             (seeds_dir / rel).unlink(missing_ok=True)
-        # private = Schreib-Diff: alte Artefakte wurden gecleanswept, die
-        # Skript-Quellen .init.sh/.init_hidden.sh sind im Before-Snapshot
-        # (persistiert VOR dem Build) → Diff = exakt die neuen Artefakte.
+        # private = write diff: old artifacts were clean-swept, the
+        # script sources .init.sh/.init_hidden.sh are in the before snapshot
+        # (persisted BEFORE the build) → diff = exactly the new artifacts.
         private = sorted(after_private - before_private)
-        # shared = neu/verändert seit dem Before-Snapshot (nach dem
-        # Cleansweep): unveränderte Task-Dateien des Syncs fallen raus,
-        # überschriebene Task-Dateien (Pfad-Kollision) gewinnt init →
+        # shared = new/changed since the before snapshot (after the
+        # clean sweep): unchanged task files of the sync drop out,
+        # overwritten task files (path collision) → init wins →
         # read-only.
         shared = sorted(p for p, m in after_meta.items()
                         if before_meta.get(p) != m)
-        # [init]-Ordner = Vor-/Nach-Diff je Store: exakt die Ordner,
-        # die .init.sh angelegt hat (inkl. leerer). Access erbt den
-        # Ziel-Ordner (Store): shared→🔒, seed→✏️ (Root), private→👤.
+        # [init] folders = before/after diff per store: exactly the folders
+        # that .init.sh created (incl. empty ones). Access inherits the
+        # target folder (store): shared→🔒, seed→✏️ (root), private→👤.
         shared_dirs = sorted(after_dirs - before_dirs)
         seed_dirs = sorted(seed_dirs - before_tmp_dirs)
         private_dirs = sorted(after_priv_dirs - before_priv_dirs)
@@ -2637,14 +2637,14 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
         (base / INIT_MANIFEST_NAME).write_text(
             json.dumps(manifest, indent=1, ensure_ascii=False),
             encoding="utf-8")
-        # Build erfolgreich → Cleansweep-Backup verwerfen.
+        # Build successful → discard clean sweep backup.
         if backup is not None:
             shutil.rmtree(backup, ignore_errors=True)
         _set_init_status(id_key, "ready",
                          log_tail=("\n".join(phase_logs))[-4000:])
-    except Exception as e:  # noqa: BLE001 — Build-Thread darf nie sterben
-        # Rollback: neue Dateien in shared + private Region, Temp-Dir,
-        # Phase-1-Zwischen-Image, Cleansweep-Backup + altes Manifest.
+    except Exception as e:  # noqa: BLE001 — build thread must never die
+        # Rollback: new files in shared + private region, temp dir,
+        # phase-1 intermediate image, clean sweep backup + old manifest.
         _cleanup_init_writes(base, before_shared, before_private, tmp,
                              backup=backup, old_manifest=old_manifest)
         with INIT_BUILDS_LOCK:
@@ -2661,14 +2661,14 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
 def _persist_init_scripts(course: int, task: int,
                           init_b64: str | None,
                           init_private_b64: str | None) -> None:
-    """👤-Skript-Quellen (.init.sh, .init_hidden.sh) in der privaten Region
-    persistieren — sie sind hidden (nicht Teil des Asset-Syncs) und kommen
-    NUR per Init-Request vom Backend (b64).
+    """Persist 👤 script sources (.init.sh, .init_hidden.sh) in the private region
+    — they are hidden (not part of the asset sync) and come
+    ONLY via init request from the backend (b64).
 
-    LÄUFT VOR dem task_has_init-Check in start_init_build (die Quellen
-    müssen existieren, bevor der Check sie sieht). None → alte Datei
-    entfernen (Task hat das Skript nicht mehr). Legacy-Namen werden
-    mitgeräumt, damit alte Orphans task_has_init nicht täuschen.
+    RUNS BEFORE the task_has_init check in start_init_build (the sources
+    must exist before the check sees them). None → remove old file
+    (task no longer has the script). Legacy names are cleaned up
+    too, so old orphans don't fool task_has_init.
     """
     base = asset_dir(course, task)
     priv_dir = base / ".private"
@@ -2694,11 +2694,11 @@ def start_init_build(course: int, task: int, init_hash: str, image: str,
                      init_private_b64: str | None = None,
                      folders: list[str] | None = None,
                      force: bool = False) -> dict:
-    """Task-Image-Build starten (idempotent: vorhanden → ready).
+    """Start task image build (idempotent: present → ready).
 
-    force=True überspringt die Existenzprüfung (manuelles „Sync & Init“):
-    das Skript läuft komplett neu und die alten Init-Artefakte werden
-    gelöscht + neu erzeugt (Cleansweep im Build-Kern).
+    force=True skips the existence check (manual "Sync & Init"):
+    the script runs completely anew and the old init artifacts are
+    deleted + regenerated (clean sweep in the build core).
     """
     _persist_init_scripts(course, task, init_b64, init_private_b64)
     if not task_has_init(course, task):
@@ -2725,14 +2725,14 @@ def start_init_build(course: int, task: int, init_hash: str, image: str,
 
 
 def init_build_status(course: int, task: int, init_hash: str) -> dict:
-    """Status: none (kein init-Skript) | ready | building | failed | idle."""
+    """Status: none (no init script) | ready | building | failed | idle."""
     if not task_has_init(course, task):
         return {"status": "none"}
     ref = task_image_ref(course, task, init_hash)
     id_key = _init_id(course, task, init_hash)
     if image_exists(ref) or task_image_alias(course, task, init_hash):
-        # Finaler Log-Tail (sofern noch in Memory) — die UI zeigt ihn
-        # auch nach dem Build weiter an.
+        # final log tail (if still in memory) — the UI keeps showing it
+        # after the build as well.
         with INIT_BUILDS_LOCK:
             tail = (INIT_BUILDS.get(id_key) or {}).get("log_tail") or ""
         out = {"status": "ready", "ref": ref}
@@ -2750,19 +2750,19 @@ def init_build_status(course: int, task: int, init_hash: str) -> dict:
     return {"status": "idle", "ref": ref}
 
 
-# Max. Dateigröße für den Einlesen aus der Agenten-Region (5 MB, base64-
-# codierte Antwort ≈ 6,7 MB) — entspricht der Editor-Begrenzung.
+# Max. file size for reading from the agent region (5 MB, base64-
+# encoded response ≈ 6.7 MB) — matches the editor limit.
 _ARTIFACT_FILE_MAX_BYTES = 5 * 1024 * 1024
 
 
 def init_artifacts(course: int, task: int, scope: str = "all") -> dict:
-    """Init-Artefakte je Scope (shared|seed|private|all) — aus dem
-    Manifest, Größen von der Disk.
+    """Init artifacts per scope (shared|seed|private|all) — from the
+    manifest, sizes from disk.
 
-    Pfade sind Workspace-relativ (der Ziel-Pfad im Tutor-/Grading-Baum):
+    Paths are workspace-relative (the target path in the tutor/grading tree):
     shared → asset_dir/<path>, seed → .seeds/<path>, private → .private/<path>.
-    Liefert {files: [...], dirs: [...]} — dirs = Ordner, die .init.sh
-    im letzten Build angelegt hat (Manifest-Vor-/Nach-Diff, inkl. leerer).
+    Returns {files: [...], dirs: [...]} — dirs = folders that .init.sh
+    created in the last build (manifest before/after diff, incl. empty ones).
     """
     if scope not in ("shared", "seed", "private", "all"):
         raise DockerError("scope muss shared|seed|private|all sein", 400)
@@ -2803,7 +2803,7 @@ def init_artifacts(course: int, task: int, scope: str = "all") -> dict:
 
 def init_artifact_file(course: int, task: int, scope: str,
                        path: str) -> tuple[int, bytes]:
-    """Inhalt eines Init-Artefakts (binary-safe, 5-MB-Cap)."""
+    """Content of an init artifact (binary-safe, 5 MB cap)."""
     if scope not in ("shared", "seed", "private"):
         raise DockerError("scope muss shared|seed|private sein", 400)
     p_rel = str(path).replace("\\", "/").lstrip("/")
@@ -2824,13 +2824,13 @@ def init_artifact_file(course: int, task: int, scope: str,
 
 
 def remove_init_artifact(course: int, task: int, relpath: str) -> dict:
-    """Manifest-Eintrag (shared/seed/private) + Datei entfernen.
+    """Remove manifest entry (shared/seed/private) + file.
 
-    Heilung für getarnte Task-Dateien: ein Upload, der während eines
-    laufenden Init-Builds sync-te wurde, ist fälschlich im Manifest
-    gelandet (After-Snapshot hat die sync-te Datei erfasst). Der nächste
-    Init-Build schreibt das Manifest neu; Dateien, die .init.sh wirklich
-    erzeugt, entstehen beim Rebuild erneut (und werden neu gelistet).
+    Healing for disguised task files: an upload that was synced during a
+    running init build wrongly landed in the manifest (the after snapshot
+    captured the synced file). The next init build rewrites the manifest;
+    files that .init.sh really produces are created again on rebuild
+    (and listed anew).
     """
     p_rel = str(relpath or "").replace("\\", "/").lstrip("/")
     if not p_rel or any(x in ("", "..") for x in p_rel.split("/")):
@@ -2863,11 +2863,11 @@ def remove_init_artifact(course: int, task: int, relpath: str) -> dict:
 
 
 def seed_volume(key: str, course: int, task: int) -> int:
-    """Frisches Student-Volume mit den ✏️-Init-Artefakt-Seeds (.seeds/) befüllen.
+    """Fill a fresh student volume with the ✏️ init artifact seeds (.seeds/).
 
-    Wird bei workspace_create VOR den Starter-Dateien aufgerufen — bei
-    Kollision gewinnen die Starter-Dateien (die nach den Seeds kopiert
-    werden). Liefert die Anzahl der kopierten Dateien.
+    Called on workspace_create BEFORE the starter files — on
+    collision the starter files win (they are copied after the
+    seeds). Returns the number of copied files.
     """
     base = asset_dir(course, task)
     manifest = _read_init_manifest(base)
@@ -2888,14 +2888,14 @@ def seed_volume(key: str, course: int, task: int) -> int:
             n += 1
         if n == 0:
             return 0
-        # Alles in einem Rutsch: docker cp (Quelle-Endung / → Inhalt kopieren)
+        # All in one go: docker cp (source ending in / → copy contents)
         _docker("cp", tmp + "/.", f"{container_name(key)}:/workspace", timeout=300)
     return n
 
 
 def stop_init_build(course: int, task: int, init_hash: str) -> dict:
-    """Aktiven Init-Build abbrechen (docker rm -f) + Init-Schreiben
-    zurückrollen (shared/private-Diffs, Temp-Dir, Phase-1-Image)."""
+    """Abort active init build (docker rm -f) + roll back init
+    writes (shared/private diffs, temp dir, phase-1 image)."""
     id_key = _init_id(course, task, init_hash)
     with INIT_BUILDS_LOCK:
         b = INIT_BUILDS.get(id_key)
@@ -2925,16 +2925,16 @@ def stop_init_build(course: int, task: int, init_hash: str) -> dict:
 
 def remove_task_images(course: int, task: int,
                        keep: str | None = None) -> list[str]:
-    """Alle Task-Images der Aufgabe löschen (Label-Filter + Namensraum,
-    force) sowie alte Alias-Marker (Image-Commit-Skip-Builds).
-    `keep` (aktuelle Task-Image-Ref) bleibt erhalten — ebenso der Marker
-    des dazugehörigen Hashes."""
+    """Delete all task images of the task (label filter + namespace,
+    force) as well as old alias markers (image commit skip builds).
+    `keep` (current task image ref) is kept — as is the marker
+    of the corresponding hash."""
     proc = _docker("images", "--filter", f"label=aicampus.task={course}/{task}",
                    "--format", "{{.Repository}}:{{.Tag}}", check=False, timeout=30)
     refs = [l.strip() for l in proc.stdout.decode().splitlines() if l.strip()]
-    # Legacy: Alias-Tags auf dem Basis-Image (vor der Marker-Umstellung)
-    # vererben KEINE Task-Labels — zusätzlich per Namensraum fangen (nur
-    # der Tag wird entfernt, das Basis-Image bleibt über eigene Tags).
+    # legacy: alias tags on the base image (before the marker switch)
+    # do NOT inherit task labels — additionally catch via namespace (only
+    # the tag is removed, the base image stays via its own tags).
     proc = _docker("images", "--filter",
                    f"reference=aicampus/task/{course}-{task}:*",
                    "--format", "{{.Repository}}:{{.Tag}}", check=False,
@@ -2951,8 +2951,8 @@ def remove_task_images(course: int, task: int,
         err = p.stderr.decode(errors="replace")
         if p.returncode == 0 or "No such image" in err:
             removed.append(ref)
-    # Alias-Marker (reserviert, daher nicht vom Sync-Purge berührt) mit
-    # demselben Lebenszyklus räumen.
+    # clean alias markers (reserved, hence not touched by the sync purge) with
+    # the same lifecycle.
     keep_hash = keep.rsplit(":", 1)[-1] if keep else None
     alias_dir = asset_dir(course, task) / ".init_alias"
     try:
@@ -2966,10 +2966,10 @@ def remove_task_images(course: int, task: int,
 
 
 def cull_deadline_images() -> int:
-    """Task-Images mit abgelaufener Deadline räumen (lazy, Reaper-Loop).
+    """Clean task images with an expired deadline (lazy, reaper loop).
 
-    Nur Images ohne (laufende oder gestoppte) nutzung; der Rest wird im
-    nächsten Durchlauf erneut geprüft. Fehler werden still geschluckt.
+    Only images without (running or stopped) usage; the rest is checked again
+    in the next pass. Errors are silently swallowed.
     """
     proc = _docker("images", "--filter", "label=aicampus.task.deadline",
                    "--format", "{{.Repository}}:{{.Tag}}", check=False, timeout=30)
@@ -2996,19 +2996,19 @@ def cull_deadline_images() -> int:
         usage = _docker("ps", "-a", "--filter", f"ancestor={ref}",
                         "--format", "{{.ID}}", check=False, timeout=30)
         if usage.stdout.decode().strip():
-            continue  # noch in Nutzung → nächster Durchlauf
+            continue  # still in use → next pass
         if _docker("rmi", ref, check=False, timeout=60).returncode == 0:
             removed += 1
     return removed
 
 
 def prune_after_spec_build() -> None:
-    """Komplettes Aufräumen nach erfolgreichem Spec-Build.
+    """Full cleanup after a successful spec build.
 
-    Beide Build-Pfade hinterlassen Reste: BuildKit → Build-Cache, Legacy
-    Builder → ungetaggte Zwischen-Images. Das neue Image ist getaggt, und
-    noch genutzte Artefakte (Container, parallele Builds) werden von
-    Docker automatisch geschützt.
+    Both build paths leave leftovers: BuildKit → build cache, legacy
+    builder → untagged intermediate images. The new image is tagged, and
+    artifacts still in use (containers, parallel builds) are
+    automatically protected by Docker.
     """
     try:
         _docker("builder", "prune", "-f", check=False, timeout=300)
@@ -3018,12 +3018,12 @@ def prune_after_spec_build() -> None:
 
 
 def prune_build_artifacts() -> None:
-    """Periodischer (Reaper-)Cleanup, bewusst moderat.
+    """Periodic (reaper) cleanup, deliberately moderate.
 
-    - Build-Cache: nur Einträge älter als 24 h (frische Dev-/Compose-
-      Rebuilds bleiben schnell).
-    - Dangling Images: nur älter als 1 h (frische, kurzzeitig
-      ungetaggte Task-Commits bleiben unangetastet).
+    - Build cache: only entries older than 24 h (fresh dev/compose
+      rebuilds stay fast).
+    - Dangling images: only older than 1 h (fresh, briefly
+      untagged task commits stay untouched).
     """
     try:
         _docker("builder", "prune", "-f", "--filter", "until=24h",

@@ -1,33 +1,33 @@
 """
-Kurs-Forum: Chat in Kanälen pro Kurs.
+Course forum: chat in channels per course.
 
-Alle Kurs-Rollen (Student/Tutor/PROF) können in allen Kanälen lesen und
-schreiben. Kanäle anlegen dürfen alle Mitglieder; umbenennen/löschen nur
-der Ersteller oder Tutor/PROF. Nachrichten löschen: eigene für alle,
-beliebige für Tutor/PROF.
+All course roles (student/tutor/PROF) can read and write in all channels.
+All members may create channels; rename/delete only
+the creator or tutor/PROF. Delete messages: own ones for everyone,
+any for tutor/PROF.
 
-Kanäle:
+Channels:
 - GET    /courses/{course_id}/forum/channels
 - POST   /courses/{course_id}/forum/channels
 - PATCH  /courses/{course_id}/forum/channels/{channel_id}
 - DELETE /courses/{course_id}/forum/channels/{channel_id}
 
-Nachrichten (im Kanal):
+Messages (in the channel):
 - GET    /courses/{course_id}/forum/channels/{channel_id}/messages
-         - ?after_id=N: nur Nachrichten neuer als N (für Polling)
+         - ?after_id=N: only messages newer than N (for polling)
 - POST   /courses/{course_id}/forum/channels/{channel_id}/messages
 - DELETE /courses/{course_id}/forum/channels/{channel_id}/messages/{message_id}
 
-Emoji-Reaktionen (Messenger-Stil, Toggle):
+Emoji reactions (messenger style, toggle):
 - POST   /courses/{course_id}/forum/channels/{channel_id}/messages/{message_id}/reactions
-         - Body {emoji}: eigene Reaktion setzen/entfernen, liefert neue Liste
+         - Body {emoji}: set/remove own reaction, returns new list
 - GET    /courses/{course_id}/forum/channels/{channel_id}/messages/{message_id}/reactions
 
-Gelesen-Status (für Ungelesen-Zähler):
+Read status (for unread counter):
 - POST   /courses/{course_id}/forum/channels/{channel_id}/read
-         - ?up_to_id=N: Kanal als gelesen bis Nachricht N markieren
+         - ?up_to_id=N: mark channel as read up to message N
 
-Muten (persönlich, keine Glocke-Benachrichtigungen mehr aus dem Kanal):
+Mute (personal, no more bell notifications from the channel):
 - POST   /courses/{course_id}/forum/channels/{channel_id}/mute
 - DELETE /courses/{course_id}/forum/channels/{channel_id}/mute
 """
@@ -62,7 +62,7 @@ from services.timeutil import campus_date, utc_iso
 
 router = APIRouter(prefix="/api", tags=["Forum"])
 
-# Forum ist für alle Kurs-Mitglieder (Student/Tutor/PROF) + Admins offen.
+# The forum is open to all course members (student/tutor/PROF) + admins.
 _ALL_COURSE_ROLES = (CourseRole.PROF, CourseRole.TUTOR, CourseRole.STUDENT)
 
 FORUM_PAGE_SIZE = 200
@@ -71,7 +71,7 @@ DEFAULT_CHANNEL_NAME = "Allgemein"
 
 
 def _role_in_course(session: Session, user: User, course_id: int) -> Optional[str]:
-    """Rolle des Users im Kurs (als String) oder None bei keiner Membership."""
+    """Role of the user in the course (as a string) or None if no membership."""
     uc = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -83,7 +83,7 @@ def _role_in_course(session: Session, user: User, course_id: int) -> Optional[st
 
 
 def _is_staff(session: Session, user: User, course_id: int) -> bool:
-    """Admin (global) oder Tutor/PROF im Kurs."""
+    """Admin (global) or tutor/PROF in the course."""
     if user.role == GlobalUserRole.ADMIN:
         return True
     return _role_in_course(session, user, course_id) in (
@@ -93,7 +93,7 @@ def _is_staff(session: Session, user: User, course_id: int) -> bool:
 
 
 def _get_channel(session: Session, course_id: int, channel_id: int) -> ForumChannel:
-    """Kanal im Kurs laden oder 404."""
+    """Load channel in the course or 404."""
     ch = session.exec(
         select(ForumChannel)
         .where(ForumChannel.id == channel_id)
@@ -111,7 +111,7 @@ def _channel_dict(
     unread_count: int = 0,
     muted: bool = False,
 ) -> dict[str, Any]:
-    """Kanal als API-/Template-Dict (inkl. letzter Nachricht + Rechte)."""
+    """Channel as API/template dict (incl. last message + permissions)."""
     return {
         "id": ch.id,
         "name": ch.name,
@@ -131,7 +131,7 @@ def _message_dict(
     can_delete: bool,
     reactions: Optional[list[dict[str, Any]]] = None,
 ) -> dict[str, Any]:
-    """Eine Nachricht als Template-/API-JSON (inkl. Sender-Infos + Reaktionen)."""
+    """A message as template/API JSON (incl. sender info + reactions)."""
     return {
         "id": msg.id,
         "channel_id": msg.channel_id,
@@ -148,10 +148,10 @@ def _message_dict(
 
 
 def load_unread_counts(session: Session, course_id: int, user_id: int) -> dict[int, int]:
-    """Ungelesene Nachrichten pro Kanal (eine Query für den ganzen Kurs).
+    """Unread messages per channel (one query for the whole course).
 
-    Ungelesen = Nachrichten mit id > letzter gelesener Stand des Users
-    (forum_channel_read_state; ohne Eintrag → alle sind ungelesen).
+    Unread = messages with id > last read state of the user
+    (forum_channel_read_state; without an entry → all are unread).
     """
     sql = """
         SELECT m.channel_id, COUNT(*) AS cnt
@@ -169,7 +169,7 @@ def load_unread_counts(session: Session, course_id: int, user_id: int) -> dict[i
 
 
 def muted_channel_ids(session: Session, user_id: int) -> set[int]:
-    """Kanäle, die der User gemutet hat (forum_channel_mutes)."""
+    """Channels the user has muted (forum_channel_mutes)."""
     return set(
         session.exec(
             select(ForumChannelMute.channel_id).where(ForumChannelMute.user_id == user_id)
@@ -183,7 +183,7 @@ def load_channels_payload(
     viewer: User,
     viewer_role: Optional[str],
 ) -> list[dict[str, Any]]:
-    """Alle Kanäle des Kurses (Anlage-Reihenfolge) + letzte Nachricht + Ungelesen-Zähler."""
+    """All channels of the course (creation order) + last message + unread counter."""
     channels = session.exec(
         select(ForumChannel)
         .where(ForumChannel.course_id == course_id)
@@ -209,8 +209,8 @@ def load_channels_payload(
             ch,
             last_msgs.get(ch.id),
             can_manage=is_staff or ch.created_by == viewer.id,
-            # Ungelesen-Zähler bleibt auch bei gemuteten Kanälen sichtbar (Frontend
-            # zeigt ihn grau); abgemeldet sind nur Glocke + Forum-Tab-Badge.
+            # The unread counter stays visible even for muted channels (frontend
+            # shows it in gray); only the bell + forum tab badge are unsubscribed.
             unread_count=unread.get(ch.id, 0),
             muted=ch.id in muted,
         )
@@ -226,10 +226,10 @@ def load_forum_payload(
     viewer_role: Optional[str],
     after_id: Optional[int] = None,
 ) -> list[dict[str, Any]]:
-    """Lädt Forum-Nachrichten eines Kanals chronologisch + Sender-Infos (ohne N+1).
+    """Loads forum messages of a channel chronologically + sender info (no N+1).
 
-    after_id: None → letzte FORUM_PAGE_SIZE Nachrichten (Initial-Load),
-              sonst nur Nachrichten mit id > after_id (Polling).
+    after_id: None → last FORUM_PAGE_SIZE messages (initial load),
+              otherwise only messages with id > after_id (polling).
     """
     msgs = session.exec(
         select(ForumMessage)
@@ -237,7 +237,7 @@ def load_forum_payload(
         .where(ForumMessage.channel_id == channel_id)
         .order_by(ForumMessage.id.desc())  # type: ignore[attr-defined]
     ).all()
-    msgs = list(reversed(msgs))  # chronologisch (älteste zuerst)
+    msgs = list(reversed(msgs))  # chronological (oldest first)
     if after_id is not None:
         msgs = [m for m in msgs if m.id > after_id]
     else:
@@ -276,7 +276,7 @@ def load_forum_payload(
     ]
 
 
-# ─── Kanäle ────────────────────────────────────────────────────────
+# ─── Channels ────────────────────────────────────────────────────────
 
 
 @router.get("/courses/{course_id}/forum/channels")
@@ -285,7 +285,7 @@ async def list_forum_channels(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Alle Kanäle des Kurses (inkl. letzter Nachricht pro Kanal)."""
+    """All channels of the course (incl. last message per channel)."""
     viewer, _ = viewer_and_course
     role = _role_in_course(session, viewer, course_id)
     return load_channels_payload(session, course_id, viewer, role)
@@ -298,7 +298,7 @@ async def create_forum_channel(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Neuen Forum-Kanal anlegen (alle Kurs-Mitglieder dürfen)."""
+    """Create a new forum channel (all course members may)."""
     viewer, _ = viewer_and_course
     name = data.name.strip()
     if not name:
@@ -335,7 +335,7 @@ async def update_forum_channel(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Kanal umbenennen/Beschreibung ändern (Ersteller oder Tutor/PROF)."""
+    """Rename channel/change description (creator or tutor/PROF)."""
     viewer, _ = viewer_and_course
     ch = _get_channel(session, course_id, channel_id)
 
@@ -374,7 +374,7 @@ async def delete_forum_channel(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Kanal inkl. aller Nachrichten löschen (Ersteller oder Tutor/PROF)."""
+    """Delete channel incl. all messages (creator or tutor/PROF)."""
     viewer, _ = viewer_and_course
     ch = _get_channel(session, course_id, channel_id)
 
@@ -409,7 +409,7 @@ async def delete_forum_channel(
     return {"message": tr("Channel \"{name}\" deleted.", name=ch.name)}
 
 
-# ─── Nachrichten (pro Kanal) ───────────────────────────────────────
+# ─── Messages (per channel) ───────────────────────────────────────
 
 
 @router.get("/courses/{course_id}/forum/channels/{channel_id}/messages")
@@ -420,12 +420,12 @@ async def list_forum_messages(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Forum-Nachrichten des Kanals (chronologisch, älteste zuerst).
+    """Forum messages of the channel (chronological, oldest first).
 
-    Nebenwirkung (Glocke): Der Aufruf markiert die eigenen, ungelesenen
-    forum_message-Benachrichtigungen dieses Kanals als gelesen — wer den
-    Kanal aufruft, sieht die Nachrichten ja im Chat (Auto-Read; auch aus
-    gedrosselten Hintergrund-Tabs heraus, dann höchstens ~1 min später).
+    Side effect (bell): the call marks the own unread
+    forum_message notifications of this channel as read — whoever opens the
+    channel sees the messages in the chat anyway (auto-read; also from
+    throttled background tabs, then at most ~1 min later).
     """
     viewer, _ = viewer_and_course
     _get_channel(session, course_id, channel_id)
@@ -441,7 +441,7 @@ async def list_forum_messages(
             .values(read_at=datetime.now())
         )
         session.commit()
-        if result.rowcount:  # Glocke sofort updaten (alle Tabs), statt Poll abzuwarten
+        if result.rowcount:  # Update the bell immediately (all tabs) instead of waiting for the poll
             notifications.notify_read(viewer.id)  # type: ignore[arg-type]
     except Exception:
         session.rollback()
@@ -456,7 +456,7 @@ async def create_forum_message(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Neue Forum-Nachricht im Kanal schreiben."""
+    """Write a new forum message in the channel."""
     viewer, _ = viewer_and_course
     ch = _get_channel(session, course_id, channel_id)
     content = data.content.strip()
@@ -473,9 +473,9 @@ async def create_forum_message(
     session.commit()
     session.refresh(msg)
 
-    # Glocke: alle anderen Kurs-Mitglieder benachrichtigen
+    # Bell: notify all other course members
     notifications.notify_forum_message(session, course_id, ch.id, ch.name, viewer, content)  # type: ignore[arg-type]
-    # Live: offene Forum-Seiten sofort updaten (statt 4-s-Poll abzuwarten)
+    # Live: update open forum pages immediately (instead of waiting for the 4 s poll)
     notifications.push_forum_message(session, course_id, ch.id, msg.id)  # type: ignore[arg-type]
 
     role = _role_in_course(session, viewer, course_id) or "STUDENT"
@@ -503,8 +503,8 @@ async def toggle_forum_message_reaction(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Eigene Emoji-Reaktion auf die Nachricht setzen — oder entfernen, wenn sie
-    schon da ist (Toggle wie in Messengern). Liefert die neue Reaktionsliste."""
+    """Set own emoji reaction on the message — or remove it if it
+    already exists (toggle as in messengers). Returns the new reaction list."""
     viewer, _ = viewer_and_course
     ch = _get_channel(session, course_id, channel_id)
     msg = _get_message(session, course_id, ch.id, message_id)
@@ -526,7 +526,7 @@ async def get_forum_message_reactions(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Aktuelle Reaktionen der Nachricht (z. B. nach einem Live-Reaktions-Event)."""
+    """Current reactions of the message (e.g. after a live reaction event)."""
     viewer, _ = viewer_and_course
     ch = _get_channel(session, course_id, channel_id)
     msg = _get_message(session, course_id, ch.id, message_id)
@@ -542,7 +542,7 @@ async def delete_forum_message(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Forum-Nachricht löschen (eigene; Tutor/PROF dürfen alle löschen)."""
+    """Delete forum message (own; tutor/PROF may delete all)."""
     viewer, _ = viewer_and_course
     msg = _get_message(session, course_id, channel_id, message_id)
 
@@ -564,10 +564,10 @@ async def mark_forum_channel_read(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Kanal als gelesen markieren (Stand: letzte vom User gesehene Nachricht).
+    """Mark channel as read (state: last message seen by the user).
 
-    Der Stand rückt nur vor, nie zurück (z. B. nach Nachricht-Löschung).
-    Ohne up_to_id: alles im Kanal bis zur letzten Nachricht als gelesen.
+    The state only advances, never backwards (e.g. after message deletion).
+    Without up_to_id: everything in the channel up to the last message as read.
     """
     viewer, _ = viewer_and_course
     ch = _get_channel(session, course_id, channel_id)
@@ -584,7 +584,7 @@ async def mark_forum_channel_read(
 
 
 def latest_message_id(session: Session, course_id: int, channel_id: int) -> int:
-    """ID der letzten Nachricht im Kanal (0, wenn keine)."""
+    """ID of the last message in the channel (0 if none)."""
     last = session.exec(
         select(func.max(ForumMessage.id))  # type: ignore[call-overload]
         .where(ForumMessage.course_id == course_id)
@@ -594,10 +594,10 @@ def latest_message_id(session: Session, course_id: int, channel_id: int) -> int:
 
 
 def advance_channel_read_state(session: Session, user_id: int, channel_id: int, target: int) -> None:
-    """Gelesen-Stand eines Kanals vorrücken (nie zurück) bis ``target``.
+    """Advance the read state of a channel (never backwards) up to ``target``.
 
-    Der Commit bleibt beim Aufrufer. Wird vom Read-Endpoint und von der
-    Glocke (Read-All markiert betroffene Kanäle mit als gelesen) genutzt.
+    The commit stays with the caller. Used by the read endpoint and by the
+    bell (read-all also marks affected channels as read).
     """
     if target <= 0:
         return
@@ -619,7 +619,7 @@ def advance_channel_read_state(session: Session, user_id: int, channel_id: int, 
         session.add(rs)
 
 
-# ─── Muten (persönliche Spam-Abmeldung) ───────────────────────────
+# ─── Mute (personal spam opt-out) ───────────────────────────
 
 
 def _mute_state(session: Session, user_id: int, channel_id: int) -> Optional[ForumChannelMute]:
@@ -637,11 +637,11 @@ async def mute_forum_channel(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Kanal für den eigenen User muten (keine Glocke-Benachrichtigungen mehr).
+    """Mute channel for the own user (no more bell notifications).
 
-    Persönliche Einstellung — andere User sind nicht betroffen. Bestehende,
-    ungelesene forum_message-Benachrichtigungen des Kanals werden als gelesen
-    markiert, damit die Glocke sofort sauber wird.
+    Personal setting — other users are not affected. Existing,
+    unread forum_message notifications of the channel are marked as read
+    so that the bell is clean immediately.
     """
     viewer, _ = viewer_and_course
     ch = _get_channel(session, course_id, channel_id)
@@ -661,7 +661,7 @@ async def mute_forum_channel(
         .values(read_at=datetime.now())
     )
     session.commit()
-    if result.rowcount:  # Glocke sofort updaten (alle Tabs), statt Poll abzuwarten
+    if result.rowcount:  # Update the bell immediately (all tabs) instead of waiting for the poll
         notifications.notify_read(viewer.id)  # type: ignore[arg-type]
     return {"ok": True, "muted": True}
 
@@ -673,7 +673,7 @@ async def unmute_forum_channel(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Kanal für den eigenen User unmuten (Benachrichtigungen wieder an)."""
+    """Unmute channel for the own user (notifications on again)."""
     viewer, _ = viewer_and_course
     ch = _get_channel(session, course_id, channel_id)
     state = _mute_state(session, viewer.id, ch.id)  # type: ignore[arg-type]

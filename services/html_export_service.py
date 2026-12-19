@@ -1,14 +1,14 @@
 """
-HTML-Export (ZIP) für Skript-Kapitel / ganzes Skript / Slide-Decks.
+HTML export (ZIP) for script chapters / whole script / slide decks.
 
-Der Browser schickt einen fertig gerenderten DOM-Snapshot (komplettes
-HTML-Dokument). Hier werden alle Verweise auf `/static/...` und
-`/media/{course_id}/...` eingesammelt, als Dateien ins ZIP gelegt und auf
-relative Pfade umgeschrieben → `index.html` lässt sich offline (file://)
-öffnen. Rekursiv: CSS (url(...), z. B. KaTeX-Fonts) und HTML-/SVG-Applets
-(eingebundene /static/vendor-Libs) werden genauso behandelt.
+The browser sends a fully rendered DOM snapshot (complete
+HTML document). Here all references to `/static/...` and
+`/media/{course_id}/...` are collected, put into the ZIP as files and rewritten to
+relative paths → `index.html` can be opened offline (file://).
+Recursive: CSS (url(...), e.g. KaTeX fonts) and HTML/SVG applets
+(embedded /static/vendor libs) are handled the same way.
 
-Siehe docs/LLM-plans/html-export.md.
+See docs/LLM-plans/html-export.md.
 """
 
 import base64
@@ -28,16 +28,16 @@ from services import i18n, media_service
 
 STATIC_DIR = (BASE_DIR / "static").resolve()
 
-# Absolute Asset-Verweise in HTML/CSS: vor dem Pfad steht ein Anführungszeichen,
-# „(“ (url(...)) oder &quot; (url() im style-Attribut). ?v=…-Cache-Buster fällt weg.
+# Absolute asset references in HTML/CSS: the path is preceded by a quote,
+# "(" (url(...)) or &quot; (url() in the style attribute). The ?v=… cache buster is dropped.
 _ABS_RE = re.compile(
     r"""(["'(]|&quot;)\s*(/(?:static|media)/[^"'()\s<>?#&]+)(?:\?[^"'()\s<>#&]*)?"""
 )
 # Relative url(...) in CSS-Dateien (z. B. katex.min.css → fonts/KaTeX_….woff2)
 _CSS_REL_RE = re.compile(r"""url\(\s*['"]?(?!data:|https?:|/|#)([^'")?#\s]+)""")
-# url(...) in CSS-Custom-Properties (z. B. --slides-logo): relative URLs löst der
-# Browser relativ zum NUTZENDEN Stylesheet auf (static/css/slides.css) → als
-# data:-URL einbetten (ortsunabhängig).
+# url(...) in CSS custom properties (e.g. --slides-logo): the browser resolves relative
+# URLs relative to the USING stylesheet (static/css/slides.css) → embed as
+# data: URL (location-independent).
 _VAR_URL_RE = re.compile(
     r"""(--[\w-]+\s*:[^;{}"]*?url\(\s*(?:["']|&quot;)?)(/(?:static|media)/[^"'()\s<>?#&]+)(?:\?[^"'()\s<>#&]*)?"""
 )
@@ -54,7 +54,7 @@ class _Packer:
         self.files: dict[str, Path | bytes] = {}  # ZIP-Pfad → Quelle
 
     def _source(self, url: str) -> tuple[str, Path] | None:
-        """Absolute URL → (ZIP-Pfad, Datei) oder None (nicht erlaubt/fehlt)."""
+        """Absolute URL → (ZIP path, file) or None (not allowed/missing)."""
         if url.startswith("/static/"):
             p = (STATIC_DIR / url[len("/static/"):]).resolve()
             if p.is_relative_to(STATIC_DIR) and p.is_file():
@@ -62,7 +62,7 @@ class _Packer:
             return None
         m = _MEDIA_RE.match(url)
         if not m or int(m.group(1)) != self.course_id:
-            return None  # fremder Kurs → bleibt (online) unverändert
+            return None  # other course → stays unchanged (online)
         fname = m.group(2)
         exists = self.session.exec(
             select(CourseMedia.id).where(CourseMedia.file_path == f"course_{self.course_id}/{fname}")
@@ -103,7 +103,7 @@ class _Packer:
         return _VAR_URL_RE.sub(repl, text)
 
     def rewrite(self, text: str, from_zpath: str) -> str:
-        """Absolute Asset-URLs → relativ zu from_zpath; Dateien einsammeln."""
+        """Absolute asset URLs → relative to from_zpath; collect files."""
         text = self._inline_var_urls(text)
         start = posixpath.dirname(from_zpath) or "."
 
@@ -130,7 +130,7 @@ def _inline_i18n(html: str) -> str:
 
 
 def build_zip(session: Session, course_id: int, html: str, extra: dict[str, str] | None = None):
-    """index.html + Assets als ZIP (SpooledTemporaryFile, auf Position 0)."""
+    """index.html + assets as ZIP (SpooledTemporaryFile, at position 0)."""
     packer = _Packer(session, course_id)
     index = packer.rewrite(_inline_i18n(html), "index.html")
     out = tempfile.SpooledTemporaryFile(max_size=50 * 1024 * 1024)
@@ -142,7 +142,7 @@ def build_zip(session: Session, course_id: int, html: str, extra: dict[str, str]
             if isinstance(src, bytes):
                 zf.writestr(zpath, src)
             else:
-                # Bilder/Videos sind schon komprimiert → nur speichern
+                # images/videos are already compressed → store only
                 zf.write(src, zpath, compress_type=zipfile.ZIP_STORED)
     out.seek(0)
     return out

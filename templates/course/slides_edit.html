@@ -2,41 +2,41 @@
 {% from "partials/icons.html" import download_icon, eye_icon, trash_icon %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Kurs-Tab "Folien" – Slide-Deck-Seite.
+   Course tab "Slides" – slide deck page.
 
-   Die Route /courses/{id}/slides/{deck_id} liefert immer
-   material = {id, title, material_type, is_visible} (sonst 404).
-   Titel + Content werden per API geladen
-   (GET /api/courses/{id}/materials/{material_id}), damit keine
-   JSON-Escape-Probleme im Template entstehen.
+   The route /courses/{id}/slides/{deck_id} always supplies
+   material = {id, title, material_type, is_visible} (otherwise 404).
+   Title + content are loaded via API
+   (GET /api/courses/{id}/materials/{material_id}) so that no
+   JSON escape problems arise in the template.
 
-   Tutor/PROF: 2-Spalten-Layout (responsive)
-     links:  LLM-Box (Deck generieren/überarbeiten) + Slide-Preview
-             (echte eingebettete Reveal.js-Mini-Präsentation, live beim
-              Tippen aktualisiert, per Pfeil-Buttons durchklickbar)
-     rechts: Titel + Markdown-Editor (Folien)
-     mobil:  LLM-Box → Vorschau → Titel/Editor
-   (Studenten werden von der Route direkt auf die Präsentation umgeleitet.)
+   Tutor/PROF: 2-column layout (responsive)
+     left:  LLM box (generate/revise deck) + slide preview
+             (real embedded Reveal.js mini presentation, updated live
+              while typing, clickable via arrow buttons)
+     right: title + Markdown editor (slides)
+     mobile: LLM box → preview → title/editor
+   (Students are redirected by the route directly to the presentation.)
 
-   Folien-Format:
-     - Folien werden durch eine eigene Zeile "---" getrennt
-     - optionale Direktiven am Blockanfang: layout: center|topleft,
+   Slide format:
+     - Slides are separated by a dedicated line "---"
+     - optional directives at the start of a block: layout: center|topleft,
        transition: fade|slide|zoom|none|autoanimate (Default: autoanimate),
-       class: <kennung>, notes: <text>
-     - Spalten: @startcolumn[:gewicht] … @nextcolumn[:gewicht] … @endcolumn
-       (Marker je eigene Zeile; Renderer-Seite, s. markdown-renderer.js)
-     - Fragments: {#fragment}, {#fragment:id} (gleichzeitig),
-       {#Fragment} (Groß: Element + alle folgenden Inhalte in einem Schritt)
+       class: <identifier>, notes: <text>
+     - Columns: @startcolumn[:weight] … @nextcolumn[:weight] … @endcolumn
+       (markers each on their own line; renderer side, see markdown-renderer.js)
+     - Fragments: {#fragment}, {#fragment:id} (simultaneous),
+       {#Fragment} (uppercase: element + all following contents in one step)
    ───────────────────────────────────────────────────────────────────── #}
 
 {% block extra_head %}
-{# reveal.css vor slides.css: reveal.css ist auf .reveal beschränkt; als Reset
-   reicht Tailwinds Preflight (kein eigenes reset.css nötig). #}
+{# reveal.css before slides.css: reveal.css is scoped to .reveal; as a reset
+   Tailwind's preflight is enough (no separate reset.css needed). #}
 <link rel="stylesheet" href="{{ asset('vendor/reveal/reveal.css') }}">
 <link rel="stylesheet" href="{{ asset('css/slides.css') }}">
-{# Pro-Kurs-Theme-Werte MÜSSEN nach slides.css geladen werden, da slides.css
-   eigene :root-Defaults definiert und bei gleicher Spezifität die
-   Source-Order gewinnt. #}
+{# Per-course theme values MUST be loaded after slides.css, since slides.css
+   defines its own :root defaults and with equal specificity the
+   source order wins. #}
 <style>:root { {{ slides_theme_css | safe }} }</style>
 <script src="{{ asset('vendor/reveal/reveal.js') }}"></script>
 <script src="{{ asset('js/slides.js') }}"></script>
@@ -44,7 +44,7 @@
 <script src="{{ asset('js/slide-notes-print.js') }}"></script>
 <script src="{{ asset('js/download-menu.js') }}"></script>
 <script src="{{ asset('js/deck-access-menu.js') }}"></script>
-{# Highlight-Plugin (RevealHighlight): global in base.html geladen #}
+{# Highlight plugin (RevealHighlight): loaded globally in base.html #}
 {% endblock %}
 
 {% block course_content %}
@@ -58,7 +58,7 @@
                 class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
           ✅ {{ _("Done") }}
         </button>
-        {# Autosave + Versions-History: window.AV (course/base.html) befüllt den Slot #}
+        {# Autosave + version history: window.AV (course/base.html) fills the slot #}
         <span id="av-slides-slot" class="inline-flex items-center gap-2"></span>
         {% endif %}
       </div>
@@ -77,10 +77,10 @@
       {% endif %}
     </div>
     <div class="flex gap-2 shrink-0 flex-wrap">
-      {# Split-Button: Haupt-Teil = Präsentation ab AKTUELLER Folie
-         (Vorschau-Position); Dropdown = von Beginn / von Beginn mit
-         Speaker-View (?speaker=1 → Present-Seite öffnet die Speaker-
-         Window; Popup-Blocker → dort Ein-Klick-Button). #}
+      {# Split button: main part = presentation from the CURRENT slide
+         (preview position); dropdown = from the start / from the start with
+         speaker view (?speaker=1 → present page opens the speaker
+         window; popup blocker → one-click button there). #}
       <div class="relative inline-flex" id="present-split">
         <button type="button" id="present-now-btn"
                 data-base="/courses/{{ course.id }}/slides/{{ material.id }}/present"
@@ -122,9 +122,9 @@
   </div>
 
   <script>
-  // „Präsentieren"-Split-Button: Haupt-Button startet ab der AKTUELLEN
-  // Folie (Index der eingebetteten Vorschau), das Dropdown ab Folie 1 —
-  // optional mit Speaker-View (?speaker=1).
+  // "Present" split button: main button starts from the CURRENT
+  // slide (index of the embedded preview), the dropdown from slide 1 —
+  // optionally with speaker view (?speaker=1).
   (function () {
     const wrap = document.getElementById("present-split");
     if (!wrap) return;
@@ -136,7 +136,7 @@
       try {
         const i = window.__aicampusPreviewReveal && window.__aicampusPreviewReveal.getIndices();
         if (i) return i;
-      } catch (e) { /* Vorschau noch nicht bereit */ }
+      } catch (e) { /* preview not ready yet */ }
       return null;
     };
     const go = (mode) => {
@@ -153,10 +153,10 @@
       menu.classList.toggle("hidden", !open);
       menuBtn.setAttribute("aria-expanded", String(open));
       if (open) {
-        // Default (CSS right-0): das Menü ragt nach LINKS. Steht die
-        // Button-Gruppe auf schmalen Viewports (Handy) am linken Rand,
-        // wird es dort abgeschnitten → dann an der linken Kante ankeren.
-        // (256px Breite passt in jede Richtung auf jedem Viewport ≥ 272px.)
+        // Default (CSS right-0): the menu extends to the LEFT. If the
+        // button group sits at the left edge on narrow viewports (phone),
+        // it gets clipped there → then anchor at the left edge.
+        // (256px width fits in any direction on any viewport ≥ 272px.)
         menu.style.left = "";
         menu.style.right = "";
         if (menu.getBoundingClientRect().left < 8) {
@@ -178,14 +178,14 @@
   </script>
 
   {% if is_tutor or is_admin %}
-  <!-- ═══ Tutor/PROF: 2-Spalten-Layout (links LLM+Preview, rechts Titel+Editor) ═══
-       Mobil: linke Spalte zuerst (LLM-Box → Vorschau → Titel/Editor). -->
+  <!-- ═══ Tutor/PROF: 2-column layout (left LLM+preview, right title+editor) ═══
+       Mobile: left column first (LLM box → preview → title/editor). -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
 
-    <!-- Linke Spalte: LLM-Box + Slide-Preview -->
+    <!-- Left column: LLM box + slide preview -->
     <div class="space-y-4 min-w-0">
 
-      <!-- LLM-Box -->
+      <!-- LLM box -->
       <div data-llm-box class="bg-purple-50 border-2 border-purple-300 rounded-xl p-4">
         <h3 class="font-semibold text-gray-800 mb-3 text-sm">🤖 {{ _("Generate LLM deck") }}</h3>
         <div class="flex flex-wrap gap-x-4 gap-y-2 mb-3">
@@ -227,22 +227,22 @@
         </div>
       </div>
 
-      <!-- Slide-Preview (gerenderte Folien) -->
+      <!-- Slide preview (rendered slides) -->
       <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
         <div class="flex items-center justify-between px-4 py-2.5 border-b border-gray-100">
           <h3 class="text-sm font-semibold text-gray-700">{{ _("Preview") }}</h3>
           <span id="slide-count" class="text-xs text-gray-400"></span>
         </div>
         <div class="p-3">
-          {# Echte eingebettete Reveal-Präsentation als Miniatur; leerer
-             Zustand als Overlay (#slide-preview-empty). #}
+          {# Real embedded Reveal presentation as a thumbnail; empty
+             state as overlay (#slide-preview-empty). #}
           <div class="slides-preview-shell" id="slide-preview-shell">
             <div class="reveal{% if slides_theme.template %} theme-{{ slides_theme.template }}{% endif %}{% if slides_has_logo %} slides-has-logo slides-logo-{{ slides_theme.logo_position }}{% endif %}"
                  id="slide-preview-reveal">
               <div class="slides" id="slide-preview-slides"></div>
-              {# Overview-Button (unten links, spiegelbildlich zu Reveal's
-                 < > Controls unten rechts). Als Kind von .reveal und AUSSERHALB
-                 von .slides → Reveal's Klick-Navigation greift nicht (s. CSS). #}
+              {# Overview button (bottom left, mirroring Reveal's
+                 < > controls at the bottom right). As a child of .reveal and OUTSIDE
+                 of .slides → Reveal's click navigation does not apply (see CSS). #}
               <button type="button" class="slides-overview-btn" title="{{ _('Toggle slide overview') }}" aria-label="{{ _('Toggle slide overview') }}">
                 <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
                   <rect x="1" y="1" width="6" height="6" rx="1.2"></rect>
@@ -257,7 +257,7 @@
               {{ _("No slides yet. Separate slides with a line containing only") }} <code>---</code>.
             </div>
           </div>
-          {# Sprechernotiz der aktuellen Vorschau-Folie (per JS gefüllt) #}
+          {# Speaker note of the current preview slide (filled via JS) #}
           <div id="slide-notes" class="hidden mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
             <div class="text-xs font-semibold text-amber-700">🎤 {{ _("Speaker note") }}</div>
             <div id="slide-notes-text" class="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-gray-700"></div>
@@ -267,7 +267,7 @@
 
     </div>
 
-    <!-- Rechte Spalte: Titel + Markdown-Editor -->
+    <!-- Right column: title + Markdown editor -->
     <div class="min-w-0">
       <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
         <label class="block text-sm font-medium text-gray-700 mb-1" for="material-title-input">{{ _("Title") }}</label>
@@ -312,20 +312,20 @@
 <script src="{{ asset('js/content-live.js') }}"></script>
 <script>
 (function () {
-  // Hinweis (Jinja2): In JS-Kommentaren dieser Datei nie „geschweifte
-  // Klammer + Raute“ schreiben — das Template wird pro Request neu
-  // geparsed und bricht mit einem Jinja-Kommentar im JS-Code ab (500).
+  // Note (Jinja2): never write "curly brace + hash" in JS comments of this
+  // file — the template is re-parsed on every request and aborts
+  // with a Jinja comment in the JS code (500).
   const material = {{ material | tojson }};  // {id, title, material_type, is_visible}
   const courseName = {{ course.name | tojson }};
-  const theme = {{ slides_theme | tojson }}; // aufgelöstes Folien-Theme
+  const theme = {{ slides_theme | tojson }}; // resolved slides theme
   let currentVisible = material.is_visible;
 
-  // Geladene (gespeicherte) Werte — Basis für den "Abbrechen"-Dirty-Check
+  // Loaded (saved) values — basis for the "Cancel" dirty check
   let loadedContent = "";
   let loadedTitle = "";
   let loadedSummary = "";
 
-  // Abbrechen: zurück zur Folien-Übersicht; bei ungespeicherten Änderungen fragen
+  // Cancel: back to the slide overview; ask if there are unsaved changes
   window.cancelEdit = function () {
     const ta = document.getElementById("material-textarea");
     const ti = document.getElementById("material-title-input");
@@ -337,7 +337,7 @@
 
   {% if is_tutor or is_admin %}
 
-  // ═══ Tutor/PROF: Editor (Titel + Markdown) mit Live-Preview + LLM ═══
+  // ═══ Tutor/PROF: editor (title + Markdown) with live preview + LLM ═══
 
   const titleInput = document.getElementById("material-title-input");
   const textarea = document.getElementById("material-textarea");
@@ -349,11 +349,11 @@
   const notesEl = document.getElementById("slide-notes");
   const notesTextEl = document.getElementById("slide-notes-text");
 
-  // Fußzeile wie in der Präsentation (Theme-Default: aus → null)
+  // Footer as in the presentation (theme default: off → null)
   const FOOTER_TEXT = {{ slides_footer_text | tojson }};
   const FOOTER_ENABLED = {{ "true" if slides_theme.footer else "false" }};
 
-  // ─── Laden ──────────────────────────────────────────────────
+  // ─── Loading ──────────────────────────────────────────────────
 
   async function loadContent() {
     try {
@@ -361,21 +361,21 @@
       if (!res.ok) throw new Error("Nicht geladen");
       const data = await res.json();
       titleInput.value = data.title || material.title;
-      // Erster Inhalt: Editor ist noch leer → setInitialContent() baut
-      // einen frischen State (History beginnt mit dem geladenen Inhalt,
-      // Strg-Z radert nicht den ganzen Inhalt aus). contentSet() bleibt
-      // für Updates (LLM) mit setValue()-Semantik.
+      // First content: the editor is still empty → setInitialContent() builds
+      // a fresh state (history starts with the loaded content,
+      // Ctrl-Z does not erase the whole content). contentSet() remains
+      // for updates (LLM) with setValue() semantics.
       if (cmContent) cmContent.setInitialContent(data.content || "");
       else textarea.value = data.content || "";
       summarySet(data.summary || "");
       loadedTitle = titleInput.value;
       loadedContent = contentGet();
       loadedSummary = summaryGet();
-      // Die initiale Ladung (setValue/setInitialContent feuern Change-Events)
-      // ist keine Änderung → Baseline auf den geladenen Stand setzen.
+      // The initial load (setValue/setInitialContent fire change events)
+      // is not a change → set the baseline to the loaded state.
       av.setBaseline(avPayload());
-      // „Unverändert“-Vergleichs-Basis für ?new=1-Decks (finishEdit):
-      // erst hier bekannt — die Inputs sind beim Parse noch leer.
+      // "Unchanged" comparison basis for ?new=1 decks (finishEdit):
+      // only known here — the inputs are still empty at parse time.
       initialDeckPayload = avPayload();
       renderPreview(contentGet());
     } catch (e) {
@@ -384,7 +384,7 @@
     }
   }
 
-  // ─── Live-Preview (gerenderte Folien, debounce 500 ms) ───────
+  // ─── Live preview (rendered slides, debounce 500 ms) ───────
 
   let previewTimer = null;
   window.schedulePreview = function () {
@@ -392,21 +392,21 @@
     previewTimer = setTimeout(() => renderPreview(contentGet()), 500);
   };
 
-  // ─── Slide→Zeilen-Mapping (Editor-Jump bei Slide-Wechsel) ─────────
-  // Zeilenpositionen der Folien im Markdown (0-basiert): die Zeile des
-  // Separators (--- bzw. --), mit dem der Block/die Unterfolie beginnt
-  // (Folie 1 → Zeile 0, kein Separator). Spiegel von _splitSlideBlocks()
-  // aus slides.js (fence-aware), nur mit Zeilen-Zählung statt String-Join —
-  // die Reihenfolge bleibt dadurch exakt mit den von parseSlides() gebauten
-  // <section>-Elementen synchron.
+  // ─── Slide→line mapping (editor jump on slide change) ─────────
+  // Line positions of the slides in the Markdown (0-based): the line of the
+  // separator (--- or --) that starts the block/sub-slide
+  // (slide 1 → line 0, no separator). Mirror of _splitSlideBlocks()
+  // from slides.js (fence-aware), only with line counting instead of string join —
+  // the order thus stays exactly in sync with the
+  // <section> elements built by parseSlides().
 
-  /** css_class eines Segments lesen — Parität mit _parseSlideBlock() in
-   *  slides.js: nur Direktiven direkt am Segmentanfang zählen, ungültige
-   *  oder doppelte Direktiven beenden die Sequenz. */
+  /** Read the css_class of a segment — parity with _parseSlideBlock() in
+   *  slides.js: only count directives directly at the segment start, invalid
+   *  or duplicate directives end the sequence. */
   function segCssClass(lines, start) {
     const seen = new Set();
     let i = start;
-    // Der Segmentstart zeigt auf den ---/--) Separator selbst → überspringen
+    // The segment start points at the ---/--) separator itself → skip it
     while (i < lines.length) {
       const t = lines[i].trim();
       if (t !== "" && t !== "---" && t !== "--") break;
@@ -434,20 +434,20 @@
     return null;
   }
 
-  /** Pro überlebendem Folien-Block { line, subs }: line/subs = Zeilen des
-   *  Separators, der den Block bzw. die Unterfolien (`--`-Segmente) beginnen
-   *  lässt. Eintrag[i] gehört zum i-ten <section> der Vorschau; Quellen-
-   *  Folien werden wie von parseSlides() verworfen (alte Import-Formate),
-   *  die auto-Quellen-Folie am Ende hat keinen Eintrag. */
+  /** Per surviving slide block { line, subs }: line/subs = lines of the
+   *  separator that starts the block or the sub-slides (`--` segments).
+   *  Entry[i] belongs to the i-th <section> of the preview; sources
+   *  slides are discarded as by parseSlides() (old import formats),
+   *  the auto sources slide at the end has no entry. */
   function computeSlideLineMap(content) {
     const lines = (content || "").split(/\r?\n/);
     const map = [];
-    let segStarts = []; // Separator-Zeile je Segment (0 für Folie 1)
-    let segStart = 0;   // Start des aktiven Segments (Separator-Zeile)
+    let segStarts = []; // separator line per segment (0 for slide 1)
+    let segStart = 0;   // start of the active segment (separator line)
     let fenceChar = "", fenceLen = 0;
     const pushBlock = () => {
       const kept = segStarts.filter((start) => segCssClass(lines, start) !== "quellen");
-      // Nicht-Stack-Block mit "class: quellen" → parseSlides() verwirft ihn
+      // Non-stack block with "class: quellen" → parseSlides() discards it
       if (segStarts.length <= 1 && kept.length === 0) return;
       map.push({ line: kept[0] != null ? kept[0] : segStarts[0], subs: kept });
     };
@@ -465,7 +465,7 @@
         segStarts.push(segStart);
         pushBlock();
         segStarts = [];
-        segStart = lineNo; // das nächste Segment beginnt bei diesem Separator
+        segStart = lineNo; // the next segment starts at this separator
         continue;
       }
       if (t === "--") {
@@ -481,93 +481,93 @@
     return map;
   }
 
-  // Zeile exakt an den oberen Rand des Editors scrollen (z. B. den
-  // ---/--) einer Folie. In CM6 passiert das per cm.scrollToLineTop():
-  // ein einzelner Dispatch (Selection an Zeilenanfang + scrollIntoView
-  // y:"start") — kein Frame-Loop wie in CM5 mehr nötig.
+  // Scroll a line exactly to the top edge of the editor (e.g. the
+  // ---/--) of a slide). In CM6 this is done via cm.scrollToLineTop():
+  // a single dispatch (selection at line start + scrollIntoView
+  // y:"start") — no frame loop as in CM5 needed anymore.
 
-  // Render-Schutz: überlappende Renders (schnelles Tippen) dürfen sich
-  // nicht mischen — nur der neueste Render darf weiterarbeiten.
+  // Render guard: overlapping renders (fast typing) must not
+  // mix — only the newest render may continue.
   let previewSeq = 0;
-  // Render-Queue: ein neuer Render startet erst, wenn der VORHERIGE
-  // vollständig fertig ist (inkl. Reveal's asynchroner initialize()).
-  // Ohne Serialisierung kann der Build-Loop des überholten Renders ein
-  // <section> NACH seinem await in das gerade geleerte DOM des neuen
-  // Renders hängen → doppelte Folie (z. B. Titel 2×, alles danach um
-  // eine Folie verschoben → Editor-Jump ein Folie zu weit). Und
-  // destroy() würde eine Instanz treffen, deren initialize() noch läuft.
-  // Überholte Renders skippt renderPreviewInner per seq-Check.
+  // Render queue: a new render only starts once the PREVIOUS one
+  // is completely done (incl. Reveal's asynchronous initialize()).
+  // Without serialization the build loop of the superseded render can attach a
+  // <section> AFTER its await into the just-emptied DOM of the new
+  // render → duplicate slide (e.g. title 2×, everything after it shifted by
+  // one slide → editor jump one slide too far). And
+  // destroy() would hit an instance whose initialize() is still running.
+  // Superseded renders are skipped by renderPreviewInner via a seq check.
   let previewRenderQueue = Promise.resolve();
-  // Inkrementeller Rebuild: saubere Section-HTML (post-Build, VOR Fit und
-  // Reveal → ohne Reveal-Zustand) pro Slide-Signatur aus dem VORHERIGEN
-  // Render. Treffer werden per innerHTML wiederbelebt statt neu geparsed —
-  // spart den KaTeX/Code-Markdown-Aufwand für unveränderte Folien.
-  // Pro Render wird newCache gefüllt und NACH dem Swap ersetzt; ein
-  // überholter Render überschreibt die Map nicht (Signatur-Hits sind
-  // inhaltsgebunden und damit auch mit älteren Einträgen korrekt).
+  // Incremental rebuild: clean section HTML (post-build, BEFORE fit and
+  // Reveal → without Reveal state) per slide signature from the PREVIOUS
+  // render. Hits are revived via innerHTML instead of being re-parsed —
+  // saves the KaTeX/code-Markdown effort for unchanged slides.
+  // Per render newCache is filled and replaced AFTER the swap; a
+  // superseded render does not overwrite the map (signature hits are
+  // content-bound and thus also correct with older entries).
   let _slideBuildCache = new Map();
   let _slideFitW = 0, _slideFitH = 0;
-  // Inhalt des gerade laufenden Renders (null = keiner): ein
-  // gleich-contentiger Render dahinter würde ihn nur überholen und den
-  // Position-Restore verlieren (s. renderPreview).
+  // Content of the currently running render (null = none): a
+  // render with the same content behind it would only supersede it and lose the
+  // position restore (see renderPreview).
   let previewRenderContent = null;
 
   function renderPreview(content, force = false) {
-    // Gleicher Inhalt wie das bereits laufende/gerenderte Deck → nicht
-    // erneut queuen (force umgeht den Skip — z. B. Quellen-Änderung:
-    // Inhalt unverändert, aber die Refmap hat sich geändert). WICHTIG:
-    // Der LLM-Flow feuert pro Antwort ZWEI Renders (direktes
-    // renderPreview(data.content) + das vom setValue-Change-Event kommende
-    // debounced schedulePreview). Ohne diesen Skip würde das Debounce bei
-    // größeren Decks (>500 ms Build) mitten im Build den ersten Render
-    // überholen — dessen prevIndex (Position-Restore nach dem Re-Render)
-    // ginge verloren, die Vorschau landete auf Folie 1, der Editor auf der
-    // alten Zeile.
+    // Same content as the already running/rendered deck → do not
+    // queue again (force bypasses the skip — e.g. sources change:
+    // content unchanged, but the refmap has changed). IMPORTANT:
+    // the LLM flow fires TWO renders per response (direct
+    // renderPreview(data.content) + the debounced schedulePreview coming from the
+    // setValue change event). Without this skip the debounce would, with
+    // larger decks (>500 ms build), overtake the first render in the middle of the build —
+    // its prevIndex (position restore after the re-render)
+    // would be lost, the preview would land on slide 1, the editor on the
+    // old line.
     if (!force && content === lastRenderedContent && (previewRenderContent !== null || previewReveal)) {
-      // Läuft aktuell KEIN Render (Deck schon fertig), ist das Ausrichten
-      // obsolet → Flag löschen. Läuft noch einer, verbraucht der es selbst.
+      // If NO render is currently running (deck already done), the alignment is
+      // obsolete → clear the flag. If one is still running, it consumes it itself.
       if (previewRenderContent === null) alignEditorContentFor = null;
       return;
     }
     const seq = ++previewSeq;
     previewRenderQueue = previewRenderQueue
-      .catch(() => {}) // fehlgeschlagener Vorgänger blockiert die Queue nicht
+      .catch(() => {}) // a failed predecessor does not block the queue
       .then(() => renderPreviewInner(content, seq, force))
       .catch((e) => console.error("Preview-Render fehlgeschlagen:", e));
   }
 
   let previewReveal = null;
-  // Debug-Hook (Web-Konsole): aktuelle Preview-Instanz für Fehleranalyse
-  // (getIndices(), getSlides(), getCurrentSlide()) — s. AGENTS.md Debugging.
+  // Debug hook (web console): current preview instance for error analysis
+  // (getIndices(), getSlides(), getCurrentSlide()) — see AGENTS.md Debugging.
   window.__aicampusPreviewReveal = null;
-  // Overview der Vorschau: Mausrad/Touch-Drag navigieren durch das Deck (nur innerhalb der Vorschau)
+  // Preview overview: mouse wheel/touch drag navigate through the deck (only within the preview)
   aicampusOverviewNav({ get: () => window.__aicampusPreviewReveal, scoped: true });
-  // Overview-Button in der Preview: liest die aktuelle Instanz zur Klickzeit
-  // → überlebt die Re-Render-Remounts. blur(): ein fokussierter Button würde
-  // sonst Space (Fragment/Weiter) doppel auslösen — Reveal's Keydown-Filter
-  // schließt Buttons nicht aus.
+  // Overview button in the preview: reads the current instance at click time
+  // → survives the re-render remounts. blur(): a focused button would
+  // otherwise trigger Space (fragment/next) twice — Reveal's keydown filter
+  // does not exclude buttons.
   document.querySelector("#slide-preview-reveal .slides-overview-btn")?.addEventListener("click", (e) => {
     e.stopPropagation();
     e.currentTarget.blur();
     if (window.__aicampusPreviewReveal) window.__aicampusPreviewReveal.toggleOverview();
   });
 
-  // Tastatur für die Preview: Die Preview läuft mit keyboard:false (darf
-  // die globalen Tasten für den Markdown-Editor nicht abgreifen) → eigener
-  // Handler. "inEditor" = Fokus in einem editierbaren Element (CodeMirror =
-  // contenteditable): dort müssen Buchstaben/Leerzeichen/Zeilenumbrüche
-  // immer ins Dokument. In der Overview ist das "markierte" Slide das
-  // aktuelle:
-  //  - O öffnet/schließt die Overview (analog Präsentationsmodus), nur
-  //    außerhalb des Editors.
-  //  - Pfeile verschieben das markierte Slide IMMER (auch bei Editor-Fokus):
-  //    Die Slide-Synchronisation kann den Editor fokussieren, und eine
-  //    neutrale Klickfläche zur "Preview-Fokussierung" gibt es nicht (Klick
-  //    auf Slide = navigieren) → ohne Regel müsste man umständlich
-  //    umfokussieren. preventDefault bewegt den Text-Cursor nicht mit.
-  //  - Space/Enter gehen in das markierte Slide (slidechanged → Editor-Jump
-  //    wie gewohnt) — nur außerhalb des Editors.
-  //  - Esc schließt auch aus dem Editor (dort ohnehin ohne Wirkung).
+  // Keyboard for the preview: the preview runs with keyboard:false (must not
+  // grab the global keys for the Markdown editor) → own
+  // handler. "inEditor" = focus in an editable element (CodeMirror =
+  // contenteditable): there letters/spaces/line breaks must
+  // always go into the document. In the overview the "marked" slide is the
+  // current one:
+  //  - O opens/closes the overview (like presentation mode), only
+  //    outside the editor.
+  //  - Arrows ALWAYS move the marked slide (also with editor focus):
+  //    slide synchronization can focus the editor, and there is no
+  //    neutral click area for "focusing the preview" (click
+  //    on slide = navigate) → without a rule one would have to refocus
+  //    awkwardly. preventDefault does not move the text cursor.
+  //  - Space/Enter go into the marked slide (slidechanged → editor jump
+  //    as usual) — only outside the editor.
+  //  - Esc also closes from the editor (has no effect there anyway).
   document.addEventListener("keydown", (e) => {
     const inst = window.__aicampusPreviewReveal;
     if (!inst) return;
@@ -586,8 +586,8 @@
         case "Escape":
           inst.toggleOverview(); e.preventDefault(); break;
         case "o":
-          // O = schalten (analog Präsentationsmodus). Mit Editor-Fokus
-          // wäre es ein Tipp-Buchstabe → dort stattdessen Esc.
+          // O = toggle (like presentation mode). With editor focus
+          // it would be a typed letter → use Esc there instead.
           if (inEditor) return;
           inst.toggleOverview(); e.preventDefault(); break;
       }
@@ -598,12 +598,12 @@
       e.preventDefault();
     }
   });
-  // Verworfen vom slidechanged-Listener: die Wiederherstellung der
-  // vorherigen Folie nach einem Re-Render (unten in renderPreview) ist
-  // keine bewusste Navigation und darf den Editor nicht springen lassen.
+  // Discarded by the slidechanged listener: restoring the
+  // previous slide after a re-render (below in renderPreview) is
+  // not a deliberate navigation and must not make the editor jump.
   let pendingSkipSlide = null;
-  // Start-Folie aus der URL (Edit-Link der Präsentation: ?slide=<h>&v=<v>)
-  // → Preview UND Editor öffnen direkt auf dieser Folie.
+  // Start slide from the URL (edit link of the presentation: ?slide=<h>&v=<v>)
+  // → preview AND editor open directly on this slide.
   const urlSlideSeed = (() => {
     const q = new URLSearchParams(window.location.search);
     const h = parseInt(q.get("slide"), 10);
@@ -612,26 +612,26 @@
       ? { h, v: Number.isFinite(v) && v > 0 ? v : 0 }
       : null;
   })();
-  // Letzte Nutzer-Navigation (vorheriges Deck): Fallback für den
-  // Position-Restore, wenn die alte Preview-Instanz schon weg ist, weil
-  // der Render, der ihren Index erfasst hat, im Build überholt wurde.
-  // Beim Erstladen evtl. durch den URL-Seed vorbelegt.
+  // Last user navigation (previous deck): fallback for the
+  // position restore if the old preview instance is already gone because
+  // the render that captured its index was superseded during the build.
+  // On first load possibly preset by the URL seed.
   let lastViewedIndex = urlSlideSeed
     ? { h: urlSlideSeed.h, v: urlSlideSeed.v }
     : { h: 0, v: 0 };
-  // Content, zu dem der Editor nach dem Re-Render auf die Zeile der
-  // aktuellen Folie ausgerichtet werden soll (LLM-Update). Content-Vergleich
-  // statt Boolean, weil der Render, für den die Ausrichtung gedacht ist,
-  // von einem neueren überholt werden kann — nur der Render mit exakt
-  // diesem Content führt sie aus (am Ende von renderPreviewInner).
+  // Content for which the editor should be aligned to the line of the
+  // current slide after the re-render (LLM update). Content comparison
+  // instead of boolean, because the render the alignment is meant for
+  // can be superseded by a newer one — only the render with exactly
+  // this content performs it (at the end of renderPreviewInner).
   let alignEditorContentFor = null;
-  // Letzter gerendeter Inhalt: doppelte Requests mit gleichem Inhalt
-  // (CM's setValue() feuert change → schedulePreview) rendern nicht erneut.
+  // Last rendered content: duplicate requests with the same content
+  // (CM's setValue() fires change → schedulePreview) do not render again.
   let lastRenderedContent = null;
 
-  // Sprechernotiz der aktuellen Vorschau-Folie unter der Preview anzeigen.
-  // Liest das aside.notes des aktuellen <section> (bei Stacks der aktiven
-  // Unterfolie) — plain text via textContent, kein HTML.
+  // Show the speaker note of the current preview slide below the preview.
+  // Reads the aside.notes of the current <section> (for stacks the active
+  // sub-slide) — plain text via textContent, no HTML.
   function updatePreviewNotes() {
     let section = null;
     if (previewReveal) {
@@ -641,7 +641,7 @@
         section = top && top.classList.contains("slides-stack")
           ? (top.children[idx.v] || null)
           : (top || null);
-      } catch (e) { /* Instanz im Umbau */ }
+      } catch (e) { /* instance being rebuilt */ }
     }
     const notes = section ? section.querySelector(":scope > .notes") : null;
     const text = notes ? notes.textContent : "";
@@ -654,38 +654,38 @@
   }
 
   async function renderPreviewInner(content, seq, force = false) {
-    // Render-Zustand merken (Enqueue-Skip in renderPreview) und bei
-    // jedem Ausweg (Return/Abbruch/Fehler) wieder räumen:
+    // Remember render state (enqueue skip in renderPreview) and clear it
+    // on every exit (return/abort/error):
     previewRenderContent = content;
     try {
 
-      // Von neuem Render überholt (liefert in der Queue hinter ihm) → skippen;
-      // das leert die Queue nach schnellem Tippen auch zügig.
+      // Superseded by a newer render (queued behind it) → skip;
+      // this also drains the queue quickly after fast typing.
       if (seq !== previewSeq) return;
-      // Doppelte Anfrage mit unverändertem Inhalt → kein zweiter Re-Render
-      // (force = bewusstes Re-Render, z. B. nach Quellen-Änderung)
+      // Duplicate request with unchanged content → no second re-render
+      // (force = deliberate re-render, e.g. after a sources change)
       if (!force && previewReveal && content === lastRenderedContent) return;
       lastRenderedContent = content;
-      // Aktuelle Folie merken: nach einem Live-Update macht die Vorschau dort
-      // weiter, wo der Tutor gerade war (statt zurück zu Folie 1 zu springen).
+      // Remember the current slide: after a live update the preview continues where
+      // the tutor was (instead of jumping back to slide 1).
       let prevIndex = null;
       if (previewReveal) {
-        try { prevIndex = previewReveal.getIndices(); } catch (e) { /* ältere Instanz */ }
+        try { prevIndex = previewReveal.getIndices(); } catch (e) { /* older instance */ }
       }
-      // Nur der eigene Restore am Ende dieses Renders darf einen Jump
-      // unterdrücken — Reste aus überlappenden Renders zurücksetzen.
+      // Only the own restore at the end of this render may suppress a
+      // jump — reset leftovers from overlapping renders.
       pendingSkipSlide = null;
       const slides = await parseSlides(content || "");
-      // Zeilen-Mapping für den Editor-Jump (Slide-Wechsel in der Vorschau)
+      // Line mapping for the editor jump (slide change in the preview)
       const lineMap = computeSlideLineMap(content || "");
-      // Blatt-Folien zählen (Stack zählt seine Unterfolien, wie Reveal's Zähler).
+      // Count leaf slides (a stack counts its sub-slides, like Reveal's counter).
       const total = countSlides(slides);
       countEl.textContent = !total ? "" : total === 1 ? _("1 slide") : _("{n} slides", { n: total });
       if (slides.length === 0) {
         if (previewReveal) {
-          // Vorherige Instanz zurückbauen (Reveal 4: destroy() entfernt die
-          // viewport-Klasse, Inline-Styles und alle Komponenten).
-          try { previewReveal.destroy(); } catch (e) { /* ältere Instanz */ }
+          // Tear down the previous instance (Reveal 4: destroy() removes the
+          // viewport class, inline styles and all components).
+          try { previewReveal.destroy(); } catch (e) { /* older instance */ }
           previewReveal = null;
           window.__aicampusPreviewReveal = null;
         }
@@ -697,26 +697,26 @@
         return;
       }
       previewEmptyEl.classList.add("hidden");
-      // Gleiche Logik-Größe wie die Präsentation: Reveal skaliert das Deck
-      // (960 × 960/Ratio) auf die Größe des Preview-Fensters.
+      // Same logical size as the presentation: Reveal scales the deck
+      // (960 × 960/ratio) to the size of the preview window.
       const ratio = (theme && theme.aspect_value) || 16 / 9;
       const W = 960;
       const H = Math.round(W / ratio);
-      // Staging: neues Deck OFFSCREEN bauen + fiten, altes Deck bleibt
-      // sichtbar, bis das neue komplett ist. Mit den Yields pro Folie
-      // (Editor bedienbar halten) würde der Browser sonst den
-      // Zwischenzustand malen: layout-* setzt display:flex !important →
-      // alle Sections wären sichtbar und gestapelt (keine Reveal-Instanz).
-      // Gleiche Klassen wie die Preview-Root (Theme/Logo): die
-      // Font-Size-Kette (.reveal → section → body) muss identisch sein,
-      // damit die Fit-Messung stimmt.
+      // Staging: build + fit the new deck OFFSCREEN, the old deck stays
+      // visible until the new one is complete. With the per-slide yields
+      // (keep the editor usable) the browser would otherwise paint the
+      // intermediate state: layout-* sets display:flex !important →
+      // all sections would be visible and stacked (no Reveal instance).
+      // Same classes as the preview root (theme/logo): the
+      // font-size chain (.reveal → section → body) must be identical,
+      // so the fit measurement is correct.
       const stagingReveal = document.createElement("div");
       stagingReveal.className = revealRootEl.className;
       stagingReveal.style.cssText = "position:fixed;left:-99999px;top:0;visibility:hidden;";
       const stagingSlides = document.createElement("div");
       stagingSlides.className = "slides";
       stagingSlides.style.cssText = `width:${W}px;height:${H}px;`;
-      // Footer am Canvas-Element (wandert nicht mit den Slide-Transitions)
+      // Footer on the canvas element (does not move with the slide transitions)
       if (FOOTER_ENABLED && FOOTER_TEXT) stagingSlides.setAttribute("data-footer", FOOTER_TEXT);
       else stagingSlides.removeAttribute("data-footer");
       stagingReveal.appendChild(stagingSlides);
@@ -724,19 +724,19 @@
        try {
          const prevCache = _slideBuildCache;
          const newCache = new Map();
-         // Skala-Übernahme nur bei gleicher Logik-Größe (Format-Wechsel im
-         // Theme → alle Skalen veraltet → neu fiten).
+         // Scale carry-over only with the same logical size (format change in the
+         // theme → all scales outdated → fit again).
           const sameWH = _slideFitW === W && _slideFitH === H;
-          // Pro Top-Folie: Cache-Treffer? (Für die Skala-Übernahme unten —
-          // nur bei Treffer ist die alte Skala weiterhin gültig.)
+          // Per top slide: cache hit? (For the scale carry-over below —
+          // only on a hit is the old scale still valid.)
           const cacheHits = [];
           for (let i = 0; i < slides.length; i++) {
-            if (seq !== previewSeq) return; // neuerer Render hat übernommen
+            if (seq !== previewSeq) return; // a newer render has taken over
             const footer = FOOTER_ENABLED && FOOTER_TEXT ? FOOTER_TEXT : null;
-            // Inkrementeller Rebuild: unveränderte Folie (Inhalt + Position
-            // + Footer identisch) aus dem sauberen HTML-Cache statt neu
-            // parsen. Footer als Key-Suffix: er sitzt im data-footer-Attribut
-            // der Sectionen.
+            // Incremental rebuild: unchanged slide (content + position
+            // + footer identical) from the clean HTML cache instead of
+            // re-parsing. Footer as key suffix: it sits in the data-footer attribute
+            // of the sections.
             const sig = slideSignature(slides[i], i) + "\u0000" + (footer || "");
             const hit = prevCache.get(sig);
             cacheHits.push(!!hit);
@@ -745,50 +745,50 @@
              const holder = document.createElement("div");
              holder.innerHTML = hit;
              section = holder.firstElementChild;
-             newCache.set(sig, hit); // in der neuen Map behalten
+             newCache.set(sig, hit); // keep in the new map
            } else {
-             // Folien-Position (S-Nummern unlabeled Subfigure-Komplexe):
+             // Slide position (S numbers of unlabeled subfigure compounds):
              section = await buildSlideSection(slides[i], footer, { deckId: material.id, h: i });
-             // Nach dem await erneut prüfen: ein während des Baus überholter
-             // Render darf sein Section nicht ins neue DOM hängen (sonst
-             // doppelte Folie).
+             // Check again after the await: a render superseded during the build
+             // must not attach its section to the new DOM (otherwise
+             // duplicate slide).
              if (seq !== previewSeq) return;
              newCache.set(sig, section.outerHTML);
            }
            stagingSlides.appendChild(section);
-           // Yield: ohne Macrotask-Abgabe läuft der Deck-Build als
-           // Microtask-Kette (gecachte Fetch) durch und CodeMirror bekommt
-           // bis zum Deck-Ende keine Eingabe-Events.
+           // Yield: without handing over a macrotask the deck build runs through
+           // as a microtask chain (cached fetch) and CodeMirror gets
+           // no input events until the end of the deck.
            await yieldToMain();
          }
-        // KaTeX-Webfonts VOR dem Fit fertig laden: die Build-Phase
-        // (KaTeX-Rendering) hat die Fonts angefordert — misst der Fit mit
-        // Fallback-Fonts, ist die Skala falsch und jeder spätere
-        // Font-Load-Batch fitet per loadingdone neu → sichtbare
-        // Skala-Stufen beim Laden. Alle @font-face-Faces EXPLIZIT parallel
-        // laden (face.load()): der Status-Poll allein reicht nicht — das
-        // ~800-ms-Budget reicht im Netzwerk nicht, und zwischen
-        // Load-Requests ist der Status kurz "loaded" (Race). Max. 2500 ms:
-        // ein verhängener Load blockiert die Vorschau nicht.
+        // Finish loading the KaTeX web fonts BEFORE the fit: the build phase
+        // (KaTeX rendering) has requested the fonts — if the fit measures with
+        // fallback fonts, the scale is wrong and every later
+        // font-load batch refits via loadingdone → visible
+        // scale steps while loading. Load all @font-face faces EXPLICITLY in parallel
+        // (face.load()): the status poll alone is not enough — the
+        // ~800 ms budget is not enough on the network, and between
+        // load requests the status is briefly "loaded" (race). Max. 2500 ms:
+        // a hanging load does not block the preview.
         try {
-          // FontFaceSet ist iterabel, hat aber KEIN forEach → values() nutzen.
+          // FontFaceSet is iterable but has NO forEach → use values().
           const _faces = [...document.fonts.values()];
           await Promise.race([
             Promise.all(_faces.map((f) => f.load().catch(() => null))),
             new Promise((r) => setTimeout(r, 2500)),
           ]);
-        } catch (e) { /* Font-Status-Probleme dürfen den Render nicht brechen */ }
-        if (seq !== previewSeq) return; // neuer Render während Font-Wait überholt
-        // Auto-Fit: NUR die Folie fiten, die nach dem Swap sichtbar wird —
-        // der Rest ist Reveal-seitig ausgeblendet und wird im Hintergrund
-        // nachgefitet (fitQueue unten) bzw. lazy beim ersten Ankommen
-        // (slidechanged-Handler). Spart den Bisektions-Aufwand (~10 Reflows
-        // pro Folie) für den Erstanblick → große Decks laden deutlich
-        // schneller.
+        } catch (e) { /* font status problems must not break the render */ }
+        if (seq !== previewSeq) return; // superseded by a new render during font wait
+        // Auto-fit: fit ONLY the slide that becomes visible after the swap —
+        // the rest is hidden on the Reveal side and is fitted afterwards in the background
+        // (fitQueue below) or lazily on first arrival
+        // (slidechanged handler). Saves the bisection effort (~10 reflows
+        // per slide) for the first view → large decks load noticeably
+        // faster.
         stagingSlides.dataset.slideFitW = String(W);
         stagingSlides.dataset.slideFitH = String(H);
-        // Ziel = die Folie, zu der der Restore springt (derselbe Ausdruck
-        // wie unten; Snapshot hier, da der Build dazwischen Zeit kostet).
+        // Target = the slide the restore jumps to (same expression
+        // as below; snapshot here because the build takes time in between).
         const fitIdx = prevIndex || ((lastViewedIndex.h > 0 || lastViewedIndex.v > 0) ? lastViewedIndex : null);
         const rh = Math.min(fitIdx ? fitIdx.h : 0, slides.length - 1);
         const subCount = (slides[rh] && slides[rh].children && slides[rh].children.length) || 1;
@@ -796,18 +796,18 @@
         const targetSection = subCount > 1
           ? (stagingSlides.children[rh] && stagingSlides.children[rh].children[rv])
           : stagingSlides.children[rh];
-        // Ziel-Folie synchron fiten (nach dem Swap sichtbar). Caches
-        // überlebende Folien behalten ihre Skala (gleicher Inhalt,
-        // gleiche Größe → Messung weiterhin gültig) und brauchen kein
-        // (Background-)Refit; alles andere markieren + lazy fiten.
-        // WICHTIG: die Skala-Übernahme gilt NUR für Cache-Treffer — eine
-        // REBUILD-Folie (Inhalt geändert) würde sonst die Skala der ALTEN
-        // (anderen) Inhaltshöhe erben und nie neu gefitet werden (kein
-        // fitPending, Background-Queue und Lazy-Fit schlagen nicht an) →
-        // Auto-Scale "manchmal" veraltet, bis eine asynchrone Refit-Quelle
-        // (Font-Batch/Bild-Load/Applet-Message) zufällig nachhilft.
-        // Die Skala kommt vom LEBENDEN alten Deck (gleicher Index),
-        // nicht vom Cache (der hält Pre-Fit-Snapshots).
+        // Fit the target slide synchronously (visible after the swap). Surviving
+        // cached slides keep their scale (same content,
+        // same size → measurement still valid) and need no
+        // (background) refit; mark everything else + fit lazily.
+        // IMPORTANT: the scale carry-over applies ONLY to cache hits — a
+        // REBUILD slide (content changed) would otherwise inherit the scale of the OLD
+        // (different) content height and never be refitted (no
+        // fitPending, background queue and lazy fit do not trigger) →
+        // auto-scale "sometimes" outdated until an asynchronous refit source
+        // (font batch/image load/applet message) happens to help.
+        // The scale comes from the LIVE old deck (same index),
+        // not from the cache (which holds pre-fit snapshots).
         const oldTops = previewSlidesEl.children;
         for (let ti = 0; ti < stagingSlides.children.length; ti++) {
           const top = stagingSlides.children[ti];
@@ -827,18 +827,18 @@
           }
         }
         if (seq !== previewSeq) return;
-        // Map ERSETZEN (nicht mergen): newCache enthält genau die Folien
-        // dieses Decks — verwaiste Einträge (gelöschte/geänderte Folien)
-        // fallen damit aus dem Cache.
+        // REPLACE the map (do not merge): newCache contains exactly the slides
+        // of this deck — orphaned entries (deleted/changed slides)
+        // thus drop out of the cache.
         _slideBuildCache = newCache;
         _slideFitW = W;
         _slideFitH = H;
-        // ── Atomarer Swap: ab hier keine Yields bis die neue Instanz
-        //    läuft — sonst sähe der Nutzer das alte Deck zurückkommen.
+        // ── Atomic swap: from here no yields until the new instance
+        //    is running — otherwise the user would see the old deck come back.
         if (previewReveal) {
-          // Vorherige Instanz zurückbauen (Reveal 4: destroy() entfernt
-          // die viewport-Klasse, Inline-Styles und alle Komponenten).
-          try { previewReveal.destroy(); } catch (e) { /* ältere Instanz */ }
+          // Tear down the previous instance (Reveal 4: destroy() removes
+          // the viewport class, inline styles and all components).
+          try { previewReveal.destroy(); } catch (e) { /* older instance */ }
           previewReveal = null;
           window.__aicampusPreviewReveal = null;
         }
@@ -847,19 +847,19 @@
         stagingReveal.remove();
         if (FOOTER_ENABLED && FOOTER_TEXT) previewSlidesEl.setAttribute("data-footer", FOOTER_TEXT);
         else previewSlidesEl.removeAttribute("data-footer");
-        // Refit-Hooks (Bild-Load, Font-Load) lesen W/H aus dem Container:
+        // Refit hooks (image load, font load) read W/H from the container:
         previewSlidesEl.dataset.slideFitW = String(W);
         previewSlidesEl.dataset.slideFitH = String(H);
-        // Reveal-Initialisierung überbrücken: ohne die Instanz wären die
-        // neuen Sections nicht laid out (stapeln sich für einen Moment).
+        // Bridge the Reveal initialization: without the instance the
+        // new sections would not be laid out (they stack for a moment).
         revealRootEl.style.visibility = "hidden";
       } finally {
-        // Überholter Render: Staging-Container nicht im DOM lassen.
+        // Superseded render: do not leave the staging container in the DOM.
         if (stagingReveal.isConnected) stagingReveal.remove();
       }
       const inst = new Reveal(revealRootEl, {
         embedded: true,
-        keyboard: false, // Mini-Vorschau greift keine globalen Tasten ab
+        keyboard: false, // mini preview does not grab global keys
         controls: true,
         controlsTutorial: false,
         progress: false,
@@ -871,53 +871,53 @@
         width: W,
         height: H,
         autoAnimateMatcher: aicampusAutoAnimateMatcher,
-        // Code-Blöcke: s. slides_present.html (escapeHTML: false — der
-        // Renderer liefert bereits HTML-escapten Code).
+        // Code blocks: see slides_present.html (escapeHTML: false — the
+        // renderer already delivers HTML-escaped code).
         highlight: { escapeHTML: false },
         plugins: [RevealHighlight],
       });
-      // Code-LaTeX nach Reveal's Highlight-Pass
+      // Code LaTeX after Reveal's highlight pass
       aicampusWireCodeMath(inst);
       previewReveal = inst;
       window.__aicampusPreviewReveal = inst;
       try {
         await inst.initialize();
       } finally {
-        // Swap-Hidden immer zurücknehmen (auch bei Abbruch/Fehler).
+        // Always undo the swap-hidden (also on abort/error).
         revealRootEl.style.visibility = "";
       }
-      // Zitations-Links → auto-Quellen-Folie (Click-Handler in slides.js)
+      // Citation links → auto sources slide (click handler in slides.js)
       aicampusRegisterSlideReveal(revealRootEl, inst);
-      // MCP (get_user_focus): aktuelle Folie bei Folien-Wechsel melden
+      // MCP (get_user_focus): report the current slide on slide change
       if (window.aicMcpWireReveal) aicMcpWireReveal(inst, previewSlidesEl);
-      // Slide-Wechsel in der Vorschau (Pfeile/Pointer) → Editor springt zur
-      // passenden Stelle im Markdown (Slide-Anfang an den oberen Rand).
-      // Das initiale slidechanged feuert während initialize() — VOR dieser
-      // Registrierung (s. slides.js).
+      // Slide change in the preview (arrows/pointer) → editor jumps to the
+      // matching spot in the Markdown (slide start to the top edge).
+      // The initial slidechanged fires during initialize() — BEFORE this
+      // registration (see slides.js).
       inst.on("slidechanged", (ev) => {
-        // Indexe je nach Reveal-Version im Event selbst oder in ev.detail
+        // Indices in the event itself or in ev.detail depending on the Reveal version
         const h = ev.indexh ?? (ev.detail && ev.detail.indexh);
         const v = ev.indexv ?? (ev.detail && ev.detail.indexv);
-        // Ereignisse einer älteren Instanz (überlappende Renders) ignorieren
+        // Ignore events of an older instance (overlapping renders)
         if (seq !== previewSeq) return;
         updatePreviewNotes();
-        // Unsere eigene Folien-Wiederherstellung nach einem Re-Render (unten)
-        // ist keine bewusste Navigation → keinen Jump. v kann je nach
-        // Reveal-Version fehlen (undefined) → dann nur h vergleichen.
+        // Our own slide restore after a re-render (below)
+        // is not a deliberate navigation → no jump. v may be missing
+        // (undefined) depending on the Reveal version → then compare only h.
         if (pendingSkipSlide) {
           const skip = pendingSkipSlide;
           pendingSkipSlide = null;
           if (h === skip.h && (v == null || v === skip.v)) {
-            // Restored (ggf. clampeter) Zustand merken — Fallback für den
-            // nächsten Re-Render.
+            // Remember restored (possibly clamped) state — fallback for the
+            // next re-render.
             lastViewedIndex = { h, v: v || 0 };
             return;
           }
         }
         lastViewedIndex = { h, v: v || 0 };
-        // Lazy-Fit: eine Folie, die vor dem Anzeigen nicht gefitet wurde,
-        // bekommt ihre Skala beim ersten Ankommen (~150 ms; überfließender
-        // Inhalt springt einmalig von Skala 1 auf die Zielskala).
+        // Lazy fit: a slide that was not fitted before display
+        // gets its scale on first arrival (~150 ms; overflowing
+        // content jumps once from scale 1 to the target scale).
         const fitTop = previewSlidesEl.children[h];
         const fitSec = fitTop && fitTop.classList.contains("slides-stack")
           ? (fitTop.children[v || 0] || null)
@@ -927,19 +927,19 @@
           fitSlideSection(fitSec, W, H);
         }
         if (!cmContent) return;
-        // Kein Eintrag = auto-generierte Quellen-Folie → nichts zu springen
+        // No entry = auto-generated sources slide → nothing to jump to
         const entry = lineMap[h];
         if (!entry) return;
         const line = v != null && v < entry.subs.length ? entry.subs[v] : entry.line;
         if (line == null) return;
-        // Folien mit Fragment-Markern: „Weiter" blendet zuerst Fragments
-        // ein (kein slidechanged-Event → kein Editor-Jump, korrekt so).
-        // Cursor an den Slide-Anfang (--- bzw. --) + exakt an den oberen
-        // Rand des Editors scrollen (CM6: einziger Dispatch).
+        // Slides with fragment markers: "Next" first reveals fragments
+        // (no slidechanged event → no editor jump, correct that way).
+        // Cursor to the slide start (--- or --) + scroll exactly to the top
+        // edge of the editor (CM6: single dispatch).
         cmContent.scrollToLineTop(Math.min(line, cmContent.lastLine()));
       });
       if (seq !== previewSeq) {
-        // Nur zurückbauen, wenn sie noch die aktuelle Instanz ist
+        // Only tear down if it is still the current instance
         if (previewReveal === inst) {
           try { inst.destroy(); } catch (e) { /* ignore */ }
           previewReveal = null;
@@ -947,33 +947,33 @@
         window.__aicampusPreviewReveal = null;
         return;
       }
-      // Visuelle Fragment-Reihenfolge (KaTeX-Underbraces): s. slides_present.html
+      // Visual fragment order (KaTeX underbraces): see slides_present.html
       wireKatexFragmentResort(inst, previewSlidesEl);
-      // Folien-Hintergrund-Zoom ({zoom=X} bei Applet-/Website-Backgrounds)
+      // Slide background zoom ({zoom=X} for applet/website backgrounds)
       wireBgZoom(inst);
-      // Zur vorherigen Folie zurückkehren. prevIndex fehlt, wenn die alte
-      // Instanz schon weg war (ihr Render wurde im Build überholt) → dann
-      // die zuletzt angezeigte Folie aus dem alten Deck nehmen (Reveal
-      // clampet bei kürzerem Deck selbst).
+      // Return to the previous slide. prevIndex is missing if the old
+      // instance was already gone (its render was superseded during the build) → then
+      // take the last displayed slide from the old deck (Reveal
+      // clamps itself for a shorter deck).
       const restoreIdx = prevIndex || ((lastViewedIndex.h > 0 || lastViewedIndex.v > 0) ? lastViewedIndex : null);
       if (restoreIdx && (restoreIdx.h > 0 || restoreIdx.v > 0 || (restoreIdx.f || 0) > 0)) {
-        // Auf die Grenzen des NEUEN Decks clampen, damit der Skip-Marker
-        // genau dem (geclampten) slidechanged-Event entspricht — sonst
-        // feuert ein geschrumpftes Deck ein nicht verworfenes Event →
-        // falscher Editor-Jump.
+        // Clamp to the bounds of the NEW deck so the skip marker
+        // matches exactly the (clamped) slidechanged event — otherwise
+        // a shrunken deck fires an undiscarded event →
+        // wrong editor jump.
         const rh = Math.min(restoreIdx.h, slides.length - 1);
         const subCount = (slides[rh] && slides[rh].children && slides[rh].children.length) || 1;
         const rv = Math.min(restoreIdx.v || 0, subCount - 1);
-        // Editor-Jump unterdrücken: das ist nur die Wiederherstellung der
-        // vorherigen Folie, keine bewusste Navigation (transition:none →
-        // ohne Flash). AUSNAHME: URL-Seed beim Erstladen (kein prevIndex) —
-        // genau diese Folie soll im Editor sichtbar werden.
+        // Suppress editor jump: this is only the restore of the
+        // previous slide, not a deliberate navigation (transition:none →
+        // no flash). EXCEPTION: URL seed on first load (no prevIndex) —
+        // exactly this slide should become visible in the editor.
         if (prevIndex || !urlSlideSeed) pendingSkipSlide = { h: rh, v: rv };
         try { inst.slide(rh, rv, restoreIdx.f); } catch (e) { /* ignore */ }
-        // URL-Seed beim Erstladen: verzögert NACHLANDET. Beim unmittelbaren
-        // Jump ist der Editor auf langsamen Netzen (Mobile) manchmal noch
-        // nicht voll einsatzbereit (CM6-Modul/Fonts) → der Scroll geht
-        // verloren. Falls bis dahin nicht navigiert wurde, erneut springen.
+        // URL seed on first load: land again with a DELAY. On an immediate
+        // jump the editor is sometimes not fully ready on slow networks (mobile)
+        // (CM6 module/fonts) → the scroll gets lost. If no navigation happened
+        // by then, jump again.
         if (!prevIndex && urlSlideSeed) {
           setTimeout(() => {
             if (seq !== previewSeq) return;
@@ -988,18 +988,18 @@
           }, 1500);
         }
       }
-      // Per-Slide-Transition (transition: fade|slide|zoom|none): pro Instanz,
-      // NACH dem Restore-Jump oben — der Restore (Programm-Navigation nach
-      // Re-Render) bleibt so transition:none/ohne Flash, echte
-      // Nutzer-Navigtionen zeigen die Transition der ZIEL-Folie.
+      // Per-slide transition (transition: fade|slide|zoom|none): per instance,
+      // AFTER the restore jump above — the restore (programmatic navigation after
+      // re-render) thus stays transition:none/without flash, real
+      // user navigations show the transition of the TARGET slide.
       wirePerSlideTransitions(inst, revealRootEl);
-      // Das initiale slidechanged feuert vor der Listener-Registrierung und
-      // der Restore-Jump oben wird per pendingSkipSlide verworfen → Notiz-Panel
-      // hier einmalig auf den aktuellen Stand bringen.
+      // The initial slidechanged fires before the listener registration and
+      // the restore jump above is discarded via pendingSkipSlide → bring the notes panel
+      // up to date once here.
       updatePreviewNotes();
-      // LLM-Re-Render abgeschlossen: Editor zur (restorierten) aktuellen
-      // Folie ausrichten, statt an der alten Pixel-Position zu bleiben
-      // (contentSet's Scroll-Restore würde sonst „mitten drin" stehen).
+      // LLM re-render finished: align the editor to the (restored) current
+      // slide instead of staying at the old pixel position
+      // (contentSet's scroll restore would otherwise end up "in the middle").
       if (alignEditorContentFor === content && cmContent) {
         alignEditorContentFor = null;
         try {
@@ -1009,15 +1009,15 @@
             const line = idx.v != null && idx.v < entry.subs.length ? entry.subs[idx.v] : entry.line;
             if (line != null) cmContent.scrollToLineTop(Math.min(line, cmContent.lastLine()));
           }
-        } catch (e) { /* Instanz im Umbau */ }
+        } catch (e) { /* instance being rebuilt */ }
       }
-      // Hintergrund-Fit: die nicht vor dem Anzeigen gefiteten Folien
-      // (fitPending) nachliefern — Yield pro Folie, Editor bleibt
-      // bedienbar. Laufend (nicht in der Render-Queue): darf den nächsten
-      // Render nicht blockieren. seq-Check: ein neuerer Render hat andere
-      // Sections im DOM → Queue stoppt. Lazy-Fit (slidechanged) und
-      // Font-Refit können Marken vorziehen — dieselbe fitPending-Marke →
-      // keine Doppelarbeit.
+      // Background fit: deliver the slides not fitted before display
+      // (fitPending) — yield per slide, editor stays
+      // usable. Running (not in the render queue): must not block the next
+      // render. seq check: a newer render has other
+      // sections in the DOM → queue stops. Lazy fit (slidechanged) and
+      // font refit can pull marks forward — same fitPending mark →
+      // no duplicate work.
       (async () => {
         const pending = [...previewSlidesEl.querySelectorAll("section[data-fit-pending]")];
         for (const sec of pending) {
@@ -1029,18 +1029,18 @@
         }
       })();
     } finally {
-      // Nur räumen, wenn dieser (noch aktuelle) Render das Flag gesetzt
-      // hat — ein überholter Render darf das Flag des Nachfolgers
-      // nicht löschen.
+      // Only clean up if this (still current) render set the flag
+      // — a superseded render must not clear the flag of its
+      // successor.
       if (seq === previewSeq) {
         previewRenderContent = null;
-        // Sicherheitsnetz: ein Fehler zwischen Swap und initialize() darf
-        // die Preview nicht permanent hidden lassen.
+        // Safety net: an error between swap and initialize() must not
+        // leave the preview permanently hidden.
         revealRootEl.style.visibility = "";
       }
     }
   }
-  // ─── LLM: Deck generieren / überarbeiten ────────────────────
+  // ─── LLM: generate / revise deck ────────────────────
 
   const aiBtn = document.getElementById("slide-ai-btn");
   const topicInput = document.getElementById("slide-topic");
@@ -1066,7 +1066,7 @@
     aiBtn.textContent = "⏳ " + _("Generating…");
     progress.classList.remove("hidden");
 
-    // Timer + animierte Progressbar (asymptotisch bis ~95 %, dann 100 % bei Fertig)
+    // Timer + animated progress bar (asymptotic up to ~95 %, then 100 % when done)
     let seconds = 0;
     pTimer.textContent = "0s";
     const aiTimer = setInterval(() => { seconds++; pTimer.textContent = seconds + "s"; }, 1000);
@@ -1094,8 +1094,8 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || _("LLM generation failed."));
 
-      // Nicht aktivierte Felder kommen gar nicht im Response → bleiben unverändert.
-      // Leere Felder im Response = LLM hat das Feld nicht geändert.
+      // Fields that were not enabled are not in the response at all → stay unchanged.
+      // Empty fields in the response = LLM did not change the field.
       const changed = [], unchanged = [];
       if (generateFields.title) {
         if (data.title) { titleInput.value = data.title; syncTitle(); changed.push(_("Title")); }
@@ -1112,8 +1112,8 @@
       if (generateFields.summary) {
         if (data.summary) {
           summarySet(data.summary);
-          // Sofort rendern + in den Preview-Modus wechseln, damit das
-          // Ergebnis sichtbar ist (analog Skript-Edit).
+          // Render immediately + switch to preview mode so the
+          // result is visible (like script edit).
           if (summaryEditor) {
             (async () => {
               await renderMarkdown(data.summary, summaryEditor.previewDiv, { preview: true });
@@ -1123,8 +1123,8 @@
           changed.push(_("Summary"));
         } else unchanged.push(_("Summary"));
       }
-      // LLM-Änderungen sind ebenfalls Änderungen → Auto-Save-Trigger
-      // (Titel-Set ohne input-Event hiermit zusätzlich abdecken)
+      // LLM changes are changes too → autosave trigger
+      // (additionally covers setting the title without an input event)
       av.onChange();
       let msg = _("LLM deck generated");
       if (data.edits_applied > 0) msg += " (" + (data.edits_applied === 1 ? _("1 local change applied") : _("{n} local changes applied", { n: data.edits_applied })) + ")";
@@ -1142,7 +1142,7 @@
     }
   };
 
-  // ─── Markdown-Hilfe ein-/ausblenden ─────────────────────────
+  // ─── Show/hide Markdown help ─────────────────────────
 
   const mdHelpBtn = document.getElementById("md-help-btn");
   const mdHelpPanel = document.getElementById("md-help");
@@ -1151,7 +1151,7 @@
     mdHelpBtn.textContent = open ? _("Hide help") : "❓ " + _("Markdown help");
   };
 
-  // ─── Speichern / Sichtbarkeit / Löschen ─────────────────────
+  // ─── Save / visibility / delete ─────────────────────
 
   window.saveMaterial = async function () {
     const title = titleInput.value.trim();
@@ -1172,7 +1172,7 @@
         showToast(data.detail || _("Error saving."), "error");
         return;
       }
-      // Nach erfolgreichem Speichern zurück zur Folien-Übersicht
+      // After a successful save back to the slide overview
       window.location.href = `/courses/${courseId}/slides`;
     } catch (err) {
       showToast(_("Error: {msg}", { msg: err.message }), "error");
@@ -1193,28 +1193,28 @@
       .catch(err => showToast(err.message, "error"));
   };
 
-  // CodeMirror (Markdown/GFM, helles CM-Default-Theme mit weißem
-  // Hintergrund) für den Folien-Editor. Solange der Editor aktiv ist,
-  // enthält das versteckte Textarea NICHT den Inhalt → Werte immer über
-  // contentGet()/contentSet() (hoisted, daher oben frei verwendbar) zugreifen.
+  // CodeMirror (Markdown/GFM, light CM default theme with white
+  // background) for the slides editor. As long as the editor is active,
+  // the hidden textarea does NOT contain the content → always access values via
+  // contentGet()/contentSet() (hoisted, so freely usable above).
   function contentGet() { return cmContent ? cmContent.getValue() : textarea.value; }
   function contentSet(v) {
     if (cmContent) {
       const cm = cmContent;
-      // setValue() setzt Cursor UND Scroll-Position auf den Anfang zurück —
-      // bei LLM-Updates/Reloads die aktuelle Ansicht beibehalten:
+      // setValue() resets cursor AND scroll position to the start —
+      // for LLM updates/reloads keep the current view:
       const focused = cm.getWrapperElement().contains(document.activeElement);
       const savedCursor = focused ? cm.getCursor() : null;
       const savedScrollTop = cm.getScrollerElement().scrollTop;
       cm.setValue(v);
       if (savedCursor) {
-        // Cursor war im Text (Tipp-Position): dorthin zurück, Scroll folgt.
-        // options als 3. Argument — setCursor(line, ch, options).
+        // Cursor was in the text (typing position): go back there, scroll follows.
+        // options as 3rd argument — setCursor(line, ch, options).
         cm.setCursor(savedCursor.line, savedCursor.ch, { scroll: true });
       } else {
-        // Nur die Scroll-Position wiederherstellen. Direkt am Scroller und
-        // zusätzlich im nächsten Frame — CM5's setValue() legt den Scroll
-        // erst in seinem (asynchronen) Layout-Pass auf den Anfang.
+        // Only restore the scroll position. Directly on the scroller and
+        // additionally in the next frame — CM5's setValue() only resets the scroll
+        // to the start in its (asynchronous) layout pass.
         const restore = () => { cm.getScrollerElement().scrollTop = savedScrollTop; };
         restore();
         requestAnimationFrame(restore);
@@ -1223,10 +1223,10 @@
     }
     textarea.value = v;
   }
-  // Zusammenfassungs-Editor (createMarkdownEditor, analog zum
-  // Skript-Kapitel-Editor): solange CodeMirror aktiv ist, enthält das
-  // versteckte Textarea NICHT den Inhalt → Werte immer über
-  // summaryGet()/summarySet() zugreifen.
+  // Summary editor (createMarkdownEditor, analogous to the
+  // script chapter editor): as long as CodeMirror is active, the
+  // hidden textarea does NOT contain the content → always access values via
+  // summaryGet()/summarySet().
   let summaryEditor = null;
   function summaryGet() { return summaryEditor ? summaryEditor.getValue() : summaryInput.value; }
   function summarySet(v) {
@@ -1238,13 +1238,13 @@
     ? (CodeMirror.modes.gfm ? "gfm" : (CodeMirror.modes.markdown ? "markdown" : null))
     : null;
   if (cmMode) {
-    // GFM/Markdown-Basismode + AICampus-Annotationen (Formeln, Boxen,
-    // Labels, Referenzen) — s. codemirror6-setup.js (StateField).
-    // Wichtig: NamensSTRING übergeben — das Setup-Modul mappt den Namen
-    // auf die CM6-Language-Extension.
+    // GFM/Markdown base mode + AICampus annotations (formulas, boxes,
+    // labels, references) — see codemirror6-setup.js (StateField).
+    // Important: pass the name STRING — the setup module maps the name
+    // to the CM6 language extension.
     const mode = CodeMirror.modes["aicampus-markdown"] ? "aicampus-markdown" : cmMode;
-    // Feste Höhe = Originalhöhe des Textareas (keine Größen-Sprünge bei
-    // der Initialisierung); bei größeren Inhalten scrollt der Editor intern.
+    // Fixed height = original height of the textarea (no size jumps on
+    // initialization); with larger content the editor scrolls internally.
     const h = textarea.offsetHeight || Math.round(window.innerHeight * 0.55);
     cmContent = CodeMirror.fromTextArea(textarea, {
       mode: mode,
@@ -1256,31 +1256,31 @@
     const w = cmContent.getWrapperElement();
     w.classList.add("md-codemirror", "w-full");
     w.style.height = h + "px";
-    // Browser-Scroll-Anchoring (overflow-anchor) deaktivieren: CM rendert
-    // nach jedem programmatischen Jump den View neu (DOM-Änderung) — der
-    // Browser „korrigiert“ sonst die Scroll-Position, um die verankerte
-    // Zeile stabil zu halten → kleine, inhaltsabhängige Positionsfehler
-    // beim Slide-Navigation-Jump (CM5 setzt das selbst nicht).
+    // Disable browser scroll anchoring (overflow-anchor): CM re-renders
+    // the view after every programmatic jump (DOM change) — the
+    // browser would otherwise "correct" the scroll position to keep the anchored
+    // line stable → small, content-dependent position errors
+    // on the slide navigation jump (CM5 does not set this itself).
     cmContent.getScrollerElement().style.overflowAnchor = "none";
-    cmContent.on("change", schedulePreview); // Live-Preview beim Tippen
-    // Debug-Hook (Web-Konsole): aktueller Editor (CM6-Impl per ._impl) für
-    // Fehleranalyse — s. AGENTS.md Debugging.
+    cmContent.on("change", schedulePreview); // live preview while typing
+    // Debug hook (web console): current editor (CM6 impl via ._impl) for
+    // error analysis — see AGENTS.md Debugging.
     window.__aicampusCmContent = cmContent;
   } else {
-    textarea.addEventListener("input", schedulePreview); // Live-Preview beim Tippen
+    textarea.addEventListener("input", schedulePreview); // live preview while typing
   }
 
-  // Autosave + Versions-History (generisches Modul aus course/base.html).
-  // Das Deck existiert immer bereits (Neu-Anlage läuft vorher) → entityId ist
-  // gesetzt; pro Bearbeitungs-Session entsteht eine Version, die durch die
-  // Auto-Saves live geupdatet wird. „Fertig“ (finishEdit) flusht und verlässt
-  // die Seite — Abbrechen/Speichern gibt es damit nicht mehr.
+  // Autosave + version history (generic module from course/base.html).
+  // The deck always exists already (creation happens beforehand) → entityId is
+  // set; per editing session one version is created, which is updated live
+  // by the autosaves. "Done" (finishEdit) flushes and leaves
+  // the page — Cancel/Save no longer exist.
   const avPayload = () => ({
     title: titleInput.value,
     content: contentGet(),
     summary: summaryGet(),
   });
-  // Titel live synchron halten: Kopfzeile + Browser-Tab
+  // Keep the title in sync live: header + browser tab
   const titleHeading = document.getElementById("material-title-heading");
   const originalTab = document.title;
   const syncTitle = AV.bindTitleSync(titleInput, (v) => {
@@ -1300,15 +1300,15 @@
     },
     hostEl: document.getElementById("av-slides-slot"),
   });
-  // Auto-Save-Trigger neben der Live-Preview:
+  // Autosave trigger next to the live preview:
   if (cmContent) cmContent.on("change", () => av.onChange());
   else textarea.addEventListener("input", () => av.onChange());
   titleInput.addEventListener("input", () => av.onChange());
-  // Zusammenfassungs-Editor: Markdown mit Edit/Preview-Toggle (analog zum
-  // Skript-Kapitel-Editor). startInPreview: die LLM-Zusammenfassung ist
-  // Markdown — gerendert besser lesbar. Der Toggle-Button wird per
-  // buttonAnchor in die Zeile über dem Editor gehängt; onValueChange deckt
-  // auch den Fallback ohne CodeMirror ab (Input-Event-Listener).
+  // Summary editor: Markdown with edit/preview toggle (like the
+  // script chapter editor). startInPreview: the LLM summary is
+  // Markdown — more readable rendered. The toggle button is attached via
+  // buttonAnchor in the row above the editor; onValueChange also covers
+  // the fallback without CodeMirror (input event listener).
   summaryEditor = createMarkdownEditor("slide-summary-container", {
     buttonAnchor: "slide-summary-anchor",
     textareaId: "material-summary-input",
@@ -1316,14 +1316,14 @@
     onValueChange: () => av.onChange(),
   });
 
-  // Neues Deck (per „Neues Deck“ mit ?new=1 geöffnet): „Fertig“
-  // ohne jede Änderung verwirft es still (ohne Confirm — es ist leer,
-  // nichts zu verlieren), statt ein leeres Deck in der Liste zu
-  // hinterlassen (Konsistenz mit Skript-Kapiteln/Applets, die erst
-  // mit der ersten Änderung angelegt werden). Die Baseline kommt aus
-  // loadContent() — beim Parse sind die Inputs noch leer (Titel/Content/
-  // Summary werden per API geladen), ein Parse-Zeitpunkt-Snapshot wäre
-  // immer „unverändert ≠ leer“ falsch.
+  // New deck (opened via "New deck" with ?new=1): "Done"
+  // without any change silently discards it (without confirm — it is empty,
+  // nothing to lose), instead of leaving an empty deck in the
+  // list (consistent with script chapters/applets, which are only created
+  // with the first change). The baseline comes from
+  // loadContent() — at parse time the inputs are still empty (title/content/
+  // summary are loaded via API), a parse-time snapshot would
+  // always wrongly be "unchanged ≠ empty".
   const isNewDeck = new URLSearchParams(window.location.search).has("new");
   let initialDeckPayload = null;
 
@@ -1356,38 +1356,38 @@
 
   loadContent();
 
-  // ─── Live-Update: Deck extern bearbeitet (MCP, anderer Tab) → neu laden ─
-  // Eigener Auto-Save (Server-Stand = letzter gespeicherter Stand) wird
-  // still ignoriert — sonst würde jede Save-Iteration den Editor neu setzen
-  // (Cursor-Position verloren). Ungespeicherte Änderungen nicht
-  // überschreiben — nur hinweisen; der Nutzer aktualisiert bewusst.
+  // ─── Live update: deck edited externally (MCP, other tab) → reload ─
+  // Own autosave (server state = last saved state) is
+  // silently ignored — otherwise every save iteration would reset the editor
+  // (cursor position lost). Do not overwrite unsaved changes
+  // — only notify; the user refreshes deliberately.
   aicampusWatchContent(courseId, async (data) => {
-    // Resync (verpasste Events unbekannt): Refmap prüfen + eigenes Deck wie ein normales Update
+    // Resync (missed events unknown): check refmap + treat own deck like a normal update
     if (data.resync) {
       if (await refreshCourseRefMapChanged()) renderPreview(contentGet(), true);
       data = { entity_type: "slide_deck", entity_id: material.id };
     }
-    // Quelle oder Aufgabe angelegt/geändert (UI, anderer Tab oder MCP):
-    // gecachte Refmap aktualisieren + Previews neu rendern, damit
-    // @cite:/@task: sofort auflöst.
+    // Source or task created/changed (UI, other tab or MCP):
+    // update the cached refmap + re-render previews so that
+    // @cite:/@task: resolve immediately.
     if (data.entity_type === "reference" || data.entity_type === "task") {
-      // Nur, wenn der (evtl. ungespeicherte) Editor-Inhalt sie verwendet.
+      // Only if the (possibly unsaved) editor content uses them.
       const c = contentGet();
       const uses = data.entity_type === "task"
         ? new RegExp("@task(?:_mc|_applet)?:" + data.entity_id + "(?!\\d)").test(c)
         : c.includes("@cite");
       if (!uses) return;
-      // force: Inhalt ist unverändert — ohne Skip-Umgehung würde der
-      // Re-Render übersprungen und @cite: bliebe ❓.
+      // force: content is unchanged — without bypassing the skip the
+      // re-render would be skipped and @cite: would stay ❓.
       await refreshCourseRefMap();
       renderPreview(contentGet(), true);
       if (summaryEditor && summaryEditor.isPreview()) summaryEditor.renderPreview();
       return;
     }
     if (data.entity_type !== "slide_deck" || data.entity_id !== material.id) return;
-    // Aufgabe/Quelle eingebettet: oben schon (Draft-basiert) behandelt
+    // Task/source embedded: already handled above (draft-based)
     if (data.embedded && (data.origin_type === "task" || data.origin_type === "reference")) return;
-    const force = !!data.embedded;  // Medium geändert, Markdown identisch
+    const force = !!data.embedded;  // medium changed, Markdown identical
     const res = await fetch(`/api/courses/${courseId}/materials/${material.id}`, { credentials: "same-origin" });
     if (!res.ok) return;
     const m = await res.json();

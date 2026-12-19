@@ -1,12 +1,12 @@
-"""Username-Regeln und -Suche (case-insensitiv eindeutig).
+"""Username rules and lookup (case-insensitively unique).
 
-Neue Usernamen: 2–30 Zeichen, beginnt mit Buchstabe, erlaubt sind Buchstaben,
-Ziffern, '.', '_' und '-' ('.'/'-' nicht am Ende, kein '..'). Bestehende
-Accounts (auch mit Leerzeichen/@) bleiben unverändert; LDAP-Namen werden
-übernommen wie geliefert.
+New usernames: 2–30 characters, starting with a letter, allowed are letters,
+digits, '.', '_' and '-' ('.'/'-' not at the end, no '..'). Existing
+accounts (also with spaces/@) remain unchanged; LDAP names are
+taken over as delivered.
 
-Groß-/Kleinschreibung: Es gibt Alt-Duplikate (z. B. 'max1' und 'Max1'), daher
-sucht `find_user_by_username` erst exakt und erst dann case-insensitiv.
+Case: there are legacy duplicates (e.g. 'max1' and 'Max1'), therefore
+`find_user_by_username` first searches exactly and only then case-insensitively.
 """
 
 import re
@@ -19,8 +19,8 @@ from database.models import User
 from services.i18n import N_, tr
 
 USERNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{0,28}[A-Za-z0-9_]$")
-# Username, der als Markdown-Verweis (@username / @profile:username) erkannt wird —
-# Parität zu markdown-renderer.js ('.'/'-' nicht am Ende)
+# Username recognized as a Markdown reference (@username / @profile:username) —
+# parity with markdown-renderer.js ('.'/'-' not at the end)
 MENTION_RE = re.compile(r"[A-Za-z0-9_.-]*[A-Za-z0-9_]")
 USERNAME_RULE = N_(
     "Username: 2–30 characters, starting with a letter; allowed are letters, "
@@ -28,14 +28,14 @@ USERNAME_RULE = N_(
 )
 
 
-# Markdown-Befehle ohne Doppelpunkt (@endbox, @startcolumn-2 …): Usernamen, die
-# damit BEGINNEN, sind gesperrt — die Befehls-Regexe haben keine Wortgrenze.
-# Neue Markdown-Befehle bekommen immer einen Doppelpunkt (@kind:…).
+# Markdown commands without a colon (@endbox, @startcolumn-2 …): usernames that
+# BEGIN with them are blocked — the command regexes have no word boundary.
+# New Markdown commands always get a colon (@kind:…).
 RESERVED_PREFIXES = ("startbox", "endbox", "startcolumn", "nextcolumn", "endcolumn")
 
 
 def username_error(username: str) -> Optional[str]:
-    """Fehlermeldung, falls der Username nicht den Regeln für NEUE Accounts entspricht."""
+    """Error message if the username does not meet the rules for NEW accounts."""
     if not USERNAME_RE.match(username) or ".." in username:
         return tr(USERNAME_RULE)
     if username.lower().startswith(RESERVED_PREFIXES):
@@ -44,7 +44,7 @@ def username_error(username: str) -> Optional[str]:
 
 
 def find_user_by_username(session: Session, username: str) -> Optional[User]:
-    """Exakter Treffer, sonst case-insensitiv (bei mehreren: kleinste ID)."""
+    """Exact match, otherwise case-insensitive (with several: smallest ID)."""
     user = session.exec(select(User).where(User.username == username)).first()
     if user:
         return user
@@ -56,14 +56,14 @@ def find_user_by_username(session: Session, username: str) -> Optional[User]:
 
 
 def username_taken(session: Session, username: str) -> bool:
-    """Eindeutigkeit für Neuanlage: case-insensitiv."""
+    """Uniqueness for new creation: case-insensitive."""
     return session.exec(
         select(User.id).where(func.lower(User.username) == username.lower())
     ).first() is not None
 
 
 def sanitize_username(base: str) -> str:
-    """Freitext (z. B. OIDC-Claim) → regelkonformer Username-Stamm (ohne Eindeutigkeit)."""
+    """Free text (e.g. OIDC claim) → rule-compliant username stem (without uniqueness)."""
     base = base.split("@")[0]
     base = re.sub(r"[^A-Za-z0-9._-]", "", base)
     base = re.sub(r"\.{2,}", ".", base)

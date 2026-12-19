@@ -3,7 +3,7 @@
 {% block title %} - {{ _("Confirm MCP access") }}{% endblock %}
 
 {% block extra_head %}
-{# Kein Indexierungswert (kein öffentlicher Content) — doppelt mit robots.txt #}
+{# Nothing worth indexing (no public content) — duplicated in robots.txt #}
 <meta name="robots" content="noindex, nofollow">
 {% endblock %}
 
@@ -25,8 +25,8 @@
       </div>
       {% else %}
 
-      {# HTMX im Formular deaktiviert (wie Login-Formular): Proxies würden #}
-      {# den POST an eine falsche URL senden → normales HTML-Formular.      #}
+      {# HTMX disabled in the form (like the login form): proxies would #}
+      {# send the POST to a wrong URL → normal HTML form.               #}
       <form method="post" action="/mcp/oauth/authorize" hx-disable>
         <input type="hidden" name="session" value="{{ code }}">
 

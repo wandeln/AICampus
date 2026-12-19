@@ -1,9 +1,9 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Folien (Reveal.js): Theme-Variablen, Folien-Layout, Typografie,
-   Kacheln (Deck-Übersicht), Präsentations-Shell + PDF-Druck.
+   Slides (Reveal.js): theme variables, slide layout, typography,
+   tiles (deck overview), presentation shell + PDF print.
 
-   Die Theme-Variablen (--slides-*) werden pro Seite inline gesetzt
-   (<style>:root { … }</style>, siehe main._slides_theme_ctx()).
+   The theme variables (--slides-*) are set inline per page
+   (<style>:root { … }</style>, see main._slides_theme_ctx()).
    ═══════════════════════════════════════════════════════════════════ */
 
 :root {
@@ -14,10 +14,10 @@
   --slides-font-scale: 1;
   --slides-padding-scale: 1;
   --slides-footer-scale: 1;
-  --slides-aspect: 1.7778; /* 16:9 — pro Kurs per Theme überschrieben */
+  --slides-aspect: 1.7778; /* 16:9 — overridden per course by the theme */
 }
 
-/* ─── Reveal-Basis (Canvas 960×700 wird von Reveal gemaßstabskalibriert) ─── */
+/* ─── Reveal base (canvas 960×700 is scaled by Reveal) ─── */
 
 .reveal {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
@@ -32,55 +32,55 @@
   font-family: Georgia, "Times New Roman", serif;
 }
 
-/* Folien-Sections: volle Höhe + Innenabstand.
-   Reveal läuft mit center:false — es wird kein inline style.top gesetzt und
-   der Inhalt bleibt oben angedockt (konstante Titel-Höhe auf allen Folien).
-   height:100% sorgt zusätzlich dafür, dass die Fußzeile (position:absolute,
-   bottom) immer am Folien-Rand sitzt.
-   Auch die unteren Folien von „--“-Stacks (children von .slides-stack):
-   Reveal positioniert sie absolute (width:100%, keine Höhe) → ohne
-   height:100% wäre justify-content:center in der Zentrierungsregel unten
-   wirkungslos (Section wäre nur so hoch wie der Inhalt). */
+/* Slide sections: full height + inner padding.
+   Reveal runs with center:false — no inline style.top is set and
+   the content stays docked at the top (constant title height on all slides).
+   height:100% additionally ensures that the footer (position:absolute,
+   bottom) always sits at the slide edge.
+   Also the lower slides of "--" stacks (children of .slides-stack):
+   Reveal positions them absolute (width:100%, no height) → without
+   height:100% justify-content:center in the centering rule below
+   would have no effect (the section would only be as tall as the content). */
  .reveal .slides > section,
  .reveal .slides section.slides-stack > section {
    height: 100% !important;
-   /* Innenabstand pro Kurs skalierbar (--slides-padding-scale, Default 1).
-      Unten größer als oben (2.4em): die Fußzeile (bottom 0.45em, bis ~0.9em)
-      und ein unten stehendes Logo (bis ~2.7em) sollen frei bleiben. */
+   /* Inner padding scalable per course (--slides-padding-scale, default 1).
+      Larger at the bottom than at the top (2.4em): the footer (bottom 0.45em, up to ~0.9em)
+      and a logo at the bottom (up to ~2.7em) should stay free. */
    padding: calc(1.5em * var(--slides-padding-scale, 1))
             calc(2.5em * var(--slides-padding-scale, 1))
             calc(2.4em * var(--slides-padding-scale, 1));
    box-sizing: border-box;
-   text-align: left; /* Default-Layout (topleft): linksbündig */
+   text-align: left; /* default layout (topleft): left-aligned */
  }
 
-/* Der Stack-Container braucht KEIN linkes/rechtes Padding: Die Unterfolien
-   sind position:absolute OHNE left (Reveal-Basisregel) → sie sitzen an der
-   statischen Position, d. h. VERSCHOBEN um das Container-Padding. Reveal's
-   .stack-Regel setzt nur padding-top/bottom auf 0 — ohne diesen Reset
-   wären alle Unterfolien 2.5em nach rechts verschoben (und ohne rechten
-   Rand). print-pdf: reveal.css setzt dort ohnehin padding:0!important. */
+/* The stack container needs NO left/right padding: the sub-slides
+   are position:absolute WITHOUT left (Reveal base rule) → they sit at the
+   static position, i.e. SHIFTED by the container padding. Reveal's
+   .stack rule only sets padding-top/bottom to 0 — without this reset
+   all sub-slides would be shifted 2.5em to the right (and without a right
+   margin). print-pdf: reveal.css sets padding:0!important there anyway. */
 .reveal .slides > section.slides-stack {
   padding-left: 0;
   padding-right: 0;
 }
 
-/* layout: center (Titelfolien) — vertikal + horizontal zentriert.
-   Für ALLE Zustände (nicht nur .present): Die display-Umschaltung
-   block↔flex beim past/present-Klassenwechsel würde die Zentrierung
-   erst ZU Beginn der Transition umlegen → der Inhalt sprang während des
-   Übergangs in die Ecke (und beim Ausgangs-Slide zurück), ein sichtbarer
-   „komischer Übergang“. Immer-flex entfernt den Reflow; inaktive Folien
-   bleiben unsichtbar (reveal.css: opacity:0 + pointer-events:none, der
-   z-index unter .present).
-   display:flex braucht !important: Reveal's SlideContent.load() setzt
-   inline „display:block“ auf jede geladene Folie (config.display-Default)
-   — nur !important schlägt das Inline. Folien außerhalb der viewDistance
-   (unload: inline display:none) werden damit zwar nicht mehr ausgeblendet,
-   aber sie sind opacity:0/pointer-events:none und Center-Folien sind kurze
-   Titelfolien ohne eingebettete Inhalte → Layout-Aufwand vernachlässigbar.
-   .slides-stack > section: „--“-Unterfolien — der Child-Selektor „> section"
-   allein trifft sie nicht (ihr Parent ist der Stack-Container). */
+/* layout: center (title slides) — centered vertically + horizontally.
+   For ALL states (not only .present): the display switch
+   block↔flex on the past/present class change would only apply the centering
+   AT THE START of the transition → the content jumped into the corner during the
+   transition (and back on the outgoing slide), a visible
+   "weird transition". Always-flex removes the reflow; inactive slides
+   stay invisible (reveal.css: opacity:0 + pointer-events:none, the
+   z-index below .present).
+   display:flex needs !important: Reveal's SlideContent.load() sets
+   inline "display:block" on every loaded slide (config.display default)
+   — only !important beats the inline style. Slides outside the viewDistance
+   (unload: inline display:none) are thus no longer hidden,
+   but they are opacity:0/pointer-events:none and center slides are short
+   title slides without embedded content → layout cost negligible.
+   .slides-stack > section: "--" sub-slides — the child selector "> section"
+   alone does not match them (their parent is the stack container). */
 .reveal .slides > section.layout-center,
 .reveal .slides section.slides-stack > section.layout-center {
   display: flex !important;
@@ -90,17 +90,17 @@
   text-align: center;
 }
 
-/* Listen im Center-Layout: Shrink-to-fit + zentriert → Bullet-Punkte
-   stehen direkt neben dem (zentrierten) Text statt linksbündig.
-   Das <li> muss MITSCHRUMPEN: sonst behält der kürzere Eintrag die Breite
-   der ganzen Liste und der Bullet steht detached links neben dem
-   zentrierten Text. */
+/* Lists in the center layout: shrink-to-fit + centered → bullets
+   sit directly next to the (centered) text instead of left-aligned.
+   The <li> must SHRINK ALONG: otherwise the shorter entry keeps the width
+   of the whole list and the bullet sits detached on the left next to the
+   centered text. */
 :is(.reveal .slides > section.layout-center, .reveal .slides section.slides-stack > section.layout-center, .slides-canvas.layout-center, html.print-pdf .reveal .slides .pdf-page > section.layout-center) .markdown-preview ul,
 :is(.reveal .slides > section.layout-center, .reveal .slides section.slides-stack > section.layout-center, .slides-canvas.layout-center, html.print-pdf .reveal .slides .pdf-page > section.layout-center) .markdown-preview ol {
   width: fit-content;
   margin-inline: auto;
-  /* !important: schlägt die generische Slide-Listenregel (padding-left: 1.4em
-     !important) — das asymmetrische Padding würde die Zentrierung verschieben. */
+  /* !important: beats the generic slide list rule (padding-left: 1.4em
+     !important) — the asymmetric padding would shift the centering. */
   padding-inline: 0 !important;
 }
 
@@ -109,63 +109,63 @@
   margin-inline: auto;
 }
 
-/* .markdown-preview: als Flex-Item der center-Folie (align-items:center)
-   shrink-to-fit → max-content-Breite. Medien (Applet-Iframes width:100%,
-   Bilder) zählen in dieser Berechnung als unresolved Percentages →
-   intrinsische Breite (~300 px) → center-Folien mit Applet/Bild liefen
-   schmal. Explizite volle Breite (Pre-existing-Issue, s. Default-Layout-
-   Figuren-Fix unten): Text bleibt unverändert zentriert (text-align:
-   center je Zeile), Listen bleiben fit-content (Regel oben), Medien
-   können die Folienbreite nutzen. In Thumbnails ist das Canvas-Basis-
-   Layout bereits gestreckt (align-items stretch) → dort no-op. */
+/* .markdown-preview: as a flex item of the center slide (align-items:center)
+   shrink-to-fit → max-content width. Media (applet iframes width:100%,
+   images) count as unresolved percentages in this calculation →
+   intrinsic width (~300 px) → center slides with applet/image ran
+   narrow. Explicit full width (pre-existing issue, see default layout
+   figure fix below): text stays centered unchanged (text-align:
+   center per line), lists stay fit-content (rule above), media
+   can use the slide width. In thumbnails the canvas base
+   layout is already stretched (align-items stretch) → no-op there. */
 :is(.reveal .slides > section.layout-center, .reveal .slides section.slides-stack > section.layout-center, .slides-canvas.layout-center, html.print-pdf .reveal .slides .pdf-page > section.layout-center) > .markdown-preview {
   width: 100%;
 }
 
-/* Reveal's Defaultregel für Fragments (reveal.css: .reveal .fragment {
-   transition: all .2s ease }) animiert damit auch die geerbte Fontsize:
-   ändert sich --slides-body-scale, läuft die Fragment-Fontsize 200 ms
-   über. fitSlideSection misst body.scrollHeight aber SYNCHRON (gleicher
-   JS-Task) → liest die Höhe mit der ALTEN Fontsize (gemessen: 365 px
-   statt 640 px bei Skala 1) → wählt zu große Skala → Überlauf, und zwar
-   nur auf Folien MIT Fragments. Auf die eigentlichen Animationseffekte
-   (Sichtbar-/Unsichtbar-Schalter + grow/shrink/zoom/fade-Classes)
-   wirken nur opacity, visibility und transform → Transition genau auf
-   diese Eigenschaften begrenzen. .custom bleibt Reveal's Kontrakt überlassen
-   (eigene Transitionen vom Autor). */
+/* Reveal's default rule for fragments (reveal.css: .reveal .fragment {
+   transition: all .2s ease }) thereby also animates the inherited font size:
+   if --slides-body-scale changes, the fragment font size transitions
+   over 200 ms. fitSlideSection however measures body.scrollHeight SYNCHRONOUSLY (same
+   JS task) → reads the height with the OLD font size (measured: 365 px
+   instead of 640 px at scale 1) → picks too large a scale → overflow, and only
+   on slides WITH fragments. For the actual animation effects
+   (visible/invisible switch + grow/shrink/zoom/fade classes)
+   only opacity, visibility and transform matter → limit the transition to exactly
+   these properties. .custom is left to Reveal's contract
+   (own transitions by the author). */
 :is(.reveal .slides, .slides-canvas) .fragment:not(.custom) {
   transition-property: opacity, visibility, transform;
   transition-duration: .2s;
   transition-timing-function: ease;
 }
 
-/* ─── Auto-Fit (fitSlideSection in slides.js) ──────────────────────────
-   Der Folienkörper (alles NACH der ersten Überschrift; renderSlideInto
-   hüllt ihn in .aicampus-slide-body) wird per --slides-body-scale (Default
-   1, inline pro Folie gesetzt) auf die Folie herunterskaliert — der Titel
-   (erste Überschrift, direktes Kind von .markdown-preview) bleibt in
-   voller Größe. Skalierung über die Body-Fontsize: alle Typografie und
-   Medien-Caps im Körper sind em-basiert → skalieren mit, und die
-   Layout-Höhe schrumpft wirklich (transform: scale() würde sie nicht
-   ändern → Reveal's setupPDF blätterte die Folie im PDF auf).
-   display:flex auch für layout:topleft (Block-Default): kein Margin-
-   Collapsing → body.scrollHeight ist exakt messbar. */
+/* ─── Auto-fit (fitSlideSection in slides.js) ──────────────────────────
+   The slide body (everything AFTER the first heading; renderSlideInto
+   wraps it in .aicampus-slide-body) is scaled down to the slide via --slides-body-scale (default
+   1, set inline per slide) — the title
+   (first heading, direct child of .markdown-preview) stays at
+   full size. Scaling via the body font size: all typography and
+   media caps in the body are em-based → scale along, and the
+   layout height really shrinks (transform: scale() would not
+   change it → Reveal's setupPDF would split the slide across pages in the PDF).
+   display:flex also for layout:topleft (block default): no margin
+   collapsing → body.scrollHeight is exactly measurable. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview > .aicampus-slide-body {
   display: flex;
   flex-direction: column;
   font-size: calc(1em * var(--slides-body-scale, 1));
 }
 
-/* layout: default (Standard-Layout) — wie topleft (linksbündig, volle
-   Breite, Titel oben), aber der Folienkörper (alles NACH der ersten
-   Überschrift; renderSlideInto hüllt ihn in .aicampus-slide-body) wird im
-   verbleibenden Folienraum vertikal zentriert.
-   display:flex !important für ALLE Zustände: s. layout-center-Kommentar
-   (Reveal's SlideContent.load() setzt inline „display:block“; die
-   block↔flex-Umschaltung beim past/present-Wechsel würde den Inhalt
-   während der Transition in die Ecke springen lassen).
-   aside.notes ist display:none → kein Flex-Item; das print-pdf-Bg ist
-   position:absolute → ebenfalls kein Flex-Item. */
+/* layout: default (standard layout) — like topleft (left-aligned, full
+   width, title at the top), but the slide body (everything AFTER the first
+   heading; renderSlideInto wraps it in .aicampus-slide-body) is centered vertically in the
+   remaining slide space.
+   display:flex !important for ALL states: see layout-center comment
+   (Reveal's SlideContent.load() sets inline "display:block"; the
+   block↔flex switch on the past/present change would make the content
+   jump into the corner during the transition).
+   aside.notes is display:none → not a flex item; the print-pdf bg is
+   position:absolute → likewise not a flex item. */
 :is(.reveal .slides > section.layout-default, .reveal .slides section.slides-stack > section.layout-default, .slides-canvas.layout-default, html.print-pdf .reveal .slides .pdf-page > section.layout-default) {
   display: flex !important;
   flex-direction: column;
@@ -184,40 +184,40 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  /* Bei Überlauf (Inhalt höher als der Folienraum) statt Centering nach
-     oben ausrichten — „safe“ wird von neueren Browsern unterstützt,
-     die Zeile davor ist der Fallback. */
+  /* On overflow (content taller than the slide space) align to the top
+     instead of centering — "safe" is supported by newer browsers,
+     the line before is the fallback. */
   justify-content: center;
   justify-content: safe center;
 }
-/* Medien-/Applet-Figuren: main.css gibt .aicampus-figure
-   „margin: 1.25rem auto“ — in Block-Layout (topleft) harmlos, aber im
-   Flex-Container .aicampus-slide-body schlagen die Auto-Margen in der
-   Querachse dem align-items:stretch entgegen (CSS-Flexbox §6.3.1): die
-   Figure würde nicht gedehnt, sondern mit ihrer Inhaltsbreite zentriert
-   → Applet/Bild sieht schmal aus. Explizite volle Breite → die Auto-
-   Margen lösen auf 0 auf, das Medium (width:100% bei Applets) füllt.
-    (Code-/Tabellen-Figuren haben „margin: 1.25rem 0“ → nicht betroffen.)
-    Layout-unabhängig: der Body ist in ALLEN Layouts Flex-Container. */
+/* Media/applet figures: main.css gives .aicampus-figure
+   "margin: 1.25rem auto" — harmless in block layout (topleft), but in the
+   flex container .aicampus-slide-body the auto margins in the cross axis
+   counteract align-items:stretch (CSS Flexbox §6.3.1): the
+   figure would not be stretched but centered at its content width
+   → applet/image looks narrow. Explicit full width → the auto
+   margins resolve to 0, the medium (width:100% for applets) fills.
+    (Code/table figures have "margin: 1.25rem 0" → not affected.)
+    Layout-independent: the body is a flex container in ALL layouts. */
 :is(.reveal .slides > section, .reveal .slides section.slides-stack > section, .slides-canvas, html.print-pdf .reveal .slides .pdf-page > section) .aicampus-slide-body > .aicampus-figure {
   width: 100%;
 }
 
-/* ─── Overview-Button (unten links, spiegelbildlich zu Reveal's
-   < > Controls unten rechts) ────────────────────────────────────
-   Überblick/Folien-Übersicht umschalten (toggleOverview) — in der
-   Präsentation (slides_present.html) und der Editor-Vorschau
-   (slides_edit.html). Der Button ist als Kind von .reveal und
-   AUSSERHALB von .slides platziert: Reveal's Klick-Navigation hängt
-   ihren Click-Listener an .slides (onSlidesClicked) → kein
-   "Previous"-Zone-Konflikt, stopPropagation ist nur Absicherung.
-   Schlicht wie die Arrows: transparent, schwarzes Gitter-Glyph,
-   dezent sichtbar, bei Hover voll. display:none im PDF (wie
-   Reveal's eigene Controls). */
+/* ─── Overview button (bottom left, mirror image of Reveal's
+   < > controls at the bottom right) ────────────────────────────
+   Toggle overview/slide overview (toggleOverview) — in the
+   presentation (slides_present.html) and the editor preview
+   (slides_edit.html). The button is placed as a child of .reveal and
+   OUTSIDE of .slides: Reveal's click navigation attaches
+   its click listener to .slides (onSlidesClicked) → no
+   "Previous" zone conflict, stopPropagation is only a safeguard.
+   Plain like the arrows: transparent, black grid glyph,
+   subtly visible, full on hover. display:none in the PDF (like
+   Reveal's own controls). */
  .reveal :is(.slides-overview-btn, .slides-pen-btn, .slides-fullscreen-btn, .slides-speaker-btn) {
    position: absolute;
    left: 12px;
-   z-index: 11; /* wie .controls */
+   z-index: 11; /* like .controls */
    display: flex;
    align-items: center;
    justify-content: center;
@@ -241,23 +241,23 @@
  }
  .reveal .slides-speaker-btn {
     left: auto;
-    top: 62px; /* 12 + 44 (Fullscreen) + 6 (Abstand) */
+    top: 62px; /* 12 + 44 (fullscreen) + 6 (gap) */
     right: 12px;
-    /* Default: versteckt — nur sichtbar, wenn ?speaker=1 war und der
-       Popup-Blocker das Auto-Open verhindert hat (JS setzt display). */
+    /* Default: hidden — only visible if ?speaker=1 was set and the
+       popup blocker prevented the auto-open (JS sets display). */
     display: none;
   }
  .reveal .slides-pen-btn {
-   bottom: 62px; /* 12 + 44 (Button) + 6 (Abstand) */
-   /* PEN-Modus: der notescanvas (inline z-index 24) deckt z-11 ab und
-      fängt den Klick zum Ausschalten → über beide Overlays (wie der
-      Laser-Punkt, z-40). Zeichnen in der Button-Ecke ist der Trade-off. */
+   bottom: 62px; /* 12 + 44 (button) + 6 (gap) */
+   /* PEN mode: the notescanvas (inline z-index 24) covers z-11 and
+      catches the click to switch off → above both overlays (like the
+      laser dot, z-40). Drawing in the button corner is the trade-off. */
    z-index: 40;
  }
- /* PEN-Modus: wie der Stift-Button — die Navigationspfeile (rechts unten),
-    die 2x2-Kachel (links unten) und der Fullscreen-Button (rechts oben)
-    müssen über den Chalkboard-Overlays (inline z-index 24/26) bleiben, um
-    im Zeichnungsmodus bedienbar zu sein (saßen auf z-11). */
+ /* PEN mode: like the pen button — the navigation arrows (bottom right),
+    the 2x2 tile (bottom left) and the fullscreen button (top right)
+    must stay above the chalkboard overlays (inline z-index 24/26) to remain
+    operable in drawing mode (they sat on z-11). */
  .reveal :is(.controls, .slides-overview-btn, .slides-fullscreen-btn) {
    z-index: 40;
  }
@@ -269,10 +269,10 @@
    outline: 2px solid #2563eb;
    outline-offset: 1px;
  }
-/* Studierende: Stift-Button = Notizen an/aus; aus → blass + diagonal durchgestrichen */
+/* Students: pen button = notes on/off; off → faded + struck through diagonally */
  .reveal .slides-pen-btn.slive-off { opacity: 0.3; }
  .reveal .slides-pen-btn.slive-off:hover { opacity: 0.6; }
- /* Strich unterbricht den Stift nur oberhalb (kleine, dezente Lücke wie beim durchgestrichenen Auge) */
+ /* The stroke interrupts the pen only above (small, subtle gap like the struck-through eye) */
  .reveal .slides-pen-btn.slive-off svg {
    -webkit-mask-image: linear-gradient(45deg, #000 50%, transparent 50%, transparent calc(50% + 2.5px), #000 calc(50% + 2.5px));
    mask-image: linear-gradient(45deg, #000 50%, transparent 50%, transparent calc(50% + 2.5px), #000 calc(50% + 2.5px));
@@ -285,17 +285,17 @@
    display: none;
  }
 
-/* ─── Fußzeile & Logo ─────────────────────────────────────────── */
+/* ─── Footer & logo ───────────────────────────────────────────── */
 
-/* Fußzeile am .slides-Canvas statt am Section: Reveal skaliert das
-   .slides-Element selbst (Transform + width/height), während Sections bei
-   Transitions transformiert werden — so wandert der Footer nie mit.
-   Die Sections behalten data-footer für den PDF-Export (s. print-pdf unten). */
+/* Footer on the .slides canvas instead of the section: Reveal scales the
+   .slides element itself (transform + width/height), while sections are
+   transformed during transitions — so the footer never moves along.
+   The sections keep data-footer for the PDF export (see print-pdf below). */
 .reveal .slides[data-footer]::after {
   content: attr(data-footer);
   position: absolute;
   bottom: 0.45em;
-  /* Mit dem horizontalen Folien-Padding ausgerichtet (skaliert mit). */
+  /* Aligned with the horizontal slide padding (scales along). */
   left: calc(2.5em * var(--slides-padding-scale, 1));
   right: calc(2.5em * var(--slides-padding-scale, 1));
   font-size: calc(0.5em * var(--slides-footer-scale, 1));
@@ -306,14 +306,14 @@
   pointer-events: none;
 }
 
-/* On-Screen: Section-::after aus (das Canvas-::after zeigt den Footer) */
+/* On screen: section ::after off (the canvas ::after shows the footer) */
 .reveal .slides > section[data-footer]::after {
   content: none;
 }
 
-/* PDF-Export: .slides wird static und die Sections in .pdf-page-Boxen
-   umgehängt → Canvas-::after fehlplatziert; Footer wieder am Section
-   (.pdf-page ist position:relative → Bezugspunkt für die absolute Position). */
+/* PDF export: .slides becomes static and the sections are moved into .pdf-page boxes
+   → canvas ::after misplaced; footer back on the section
+   (.pdf-page is position:relative → reference point for the absolute position). */
 html.print-pdf .reveal .slides[data-footer]::after {
   content: none;
 }
@@ -331,41 +331,41 @@ html.print-pdf .reveal .slides .pdf-page > section[data-footer]::after {
   pointer-events: none;
 }
 
-/* Logo (Section-::before): Größe per --slides-logo-scale (Theme), Ecke per
-   .slides-logo-<ecke>-Klasse auf .reveal (Theme logo_position, Default:
-   oben rechts). Das Logo liegt hinter dem Folieninhalt (s. z-Index-Regel).
-   Die html.print-pdf-Variante gilt für den PDF-Export, wo die Sections in
-   .pdf-page-Boxen hängen (setupPDF) und ".slides > section" nicht matcht. */
+/* Logo (section ::before): size via --slides-logo-scale (theme), corner via
+   .slides-logo-<corner> class on .reveal (theme logo_position, default:
+   top right). The logo sits behind the slide content (see z-index rule).
+   The html.print-pdf variant applies to the PDF export, where the sections
+   hang in .pdf-page boxes (setupPDF) and ".slides > section" does not match. */
  .reveal.slides-has-logo .slides > section::before,
  html.print-pdf .reveal.slides-has-logo .slides .pdf-page > section::before {
    content: "";
    position: absolute;
    top: 0.144em;
-   /* Hor. Rand wie die Fußzeile (2.5em × padding-scale) — nicht größer
-      herausragen als der Footer. */
+   /* Horizontal margin like the footer (2.5em × padding-scale) — do not protrude
+      further than the footer. */
    right: calc(2.5em * var(--slides-padding-scale, 1));
    width: calc(2.6em * var(--slides-logo-scale, 1));
    height: calc(2.6em * var(--slides-logo-scale, 1));
    background: var(--slides-logo) top right / contain no-repeat;
    pointer-events: none;
-   z-index: 1; /* im PDF über dem Folien-Hintergrund (.aicampus-slide-bg, z-index:0); live: natives Bg liegt hinter .slides */
+   z-index: 1; /* in the PDF above the slide background (.aicampus-slide-bg, z-index:0); live: native bg sits behind .slides */
  }
 
-/* Folieninhalt über dem Logo (Logo ganz im Hintergrund).
-   WICHTIG: :not(section) — bei Stack-Folien sind die direkten Children die
-   nested Unterfolien-Sections; die MÜSSEN position:absolute bleiben
-   (Reveal-Stack-Layout). Hätten sie position:relative, würden sie zu
-   Flow-Elementen und die aktuelle Unterfolie würde hinter den
-   (opacity-0) Past-Siblings unterhalb des Canvases rendern. */
+/* Slide content above the logo (logo completely in the background).
+   IMPORTANT: :not(section) — for stack slides the direct children are the
+   nested sub-slide sections; they MUST stay position:absolute
+   (Reveal stack layout). If they were position:relative, they would become
+   flow elements and the current sub-slide would render behind the
+   (opacity-0) past siblings below the canvas. */
 .reveal.slides-has-logo .slides > section > :not(section),
 html.print-pdf .reveal.slides-has-logo .slides .pdf-page > section > :not(section) {
   position: relative;
   z-index: 1;
 }
 
-/* Eckpositionen (Default = oben rechts, s. Basisregel). Alle Eck-Varianten
-   sitzen auf derselben Ränder-Distanz wie die Footer-Zeile (0.144em
-   vertikal, horizontal 2.5em × padding-scale). */
+/* Corner positions (default = top right, see base rule). All corner variants
+   sit at the same margin distance as the footer line (0.144em
+   vertical, horizontal 2.5em × padding-scale). */
 .reveal.slides-logo-top-left .slides > section::before,
 html.print-pdf .reveal.slides-logo-top-left .slides .pdf-page > section::before {
    top: 0.144em;
@@ -390,28 +390,28 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
    background-position: bottom left;
 }
 
-/* ─── Folien-Hintergrund (Richtlinie background: ![Titel](…)) ─────
-   Präsentation/Vorschau: Reveal's natives Hintergrund-System
-   (data-background-image / data-background-iframe) → deckt den ganzen
-    Viewport ab, auch die Letterbox. .html-Applets sind per
-    data-background-interactive klickbar (Reveal blendet dafür die
-    Pointer-Interaktion mit dem Folieninhalt auf dieser Folie aus).
-    ?print-pdf: Reveal's Bg-System ist im Druck ausgeblendet → dort liegt
-    das Bg als Element in der Folie (pro PDF-Seite, object-fit: cover;
-    .html = interaktives Applet, damit vor dem Druck Einstellungen
-    angepasst werden können). Absolute Position → nicht Flex-Item der
-    Zentrierung (layout: center).
-    VOR setupPDFs .pdf-page-Wrap liegt die Section noch direkt in .slides
-    (Selector unten matcht dort nicht): Das Bg MUSS dort unsichtbar sein —
-    in-flow ODER als abs-Element mit Größe bläht es die gemessene
-    Section-Height auf (abs-Elemente zählen ins scrollable Overflow des
-    containing Blocks → scrollHeight) → Reveal misst "2 Seiten" pro
-    Bg-Folie → fixPdfLayout springt ab → Folie + Bg bleiben auf
-    Inhaltshöhe ("flach" im PDF). width/height:0 + overflow:hidden
-    (Clip-Wrapper: zoomtes Applet-Bg mit Inline-Größe einkapseln).
-    Diese Regel greift NUR in der Vor-Phase (nach dem Wrap gewinnt die
-    Regel darunter mit höherer Spezifität — die auch gegen die Logo-Regel
-    gewinnt). */
+/* ─── Slide background (directive background: ![Title](…)) ─────
+   Presentation/preview: Reveal's native background system
+   (data-background-image / data-background-iframe) → covers the whole
+    viewport, including the letterbox. .html applets are clickable via
+    data-background-interactive (Reveal hides the pointer interaction
+    with the slide content on this slide for that).
+    ?print-pdf: Reveal's bg system is hidden in print → there the
+    bg lies as an element in the slide (per PDF page, object-fit: cover;
+    .html = interactive applet, so that settings can be
+    adjusted before printing). Absolute position → not a flex item of the
+    centering (layout: center).
+    BEFORE setupPDF's .pdf-page wrap the section still lies directly in .slides
+    (selector below does not match there): the bg MUST be invisible there —
+    in-flow OR as an abs element with a size it inflates the measured
+    section height (abs elements count toward the scrollable overflow of the
+    containing block → scrollHeight) → Reveal measures "2 pages" per
+    bg slide → fixPdfLayout bails out → slide + bg stay at
+    content height ("flat" in the PDF). width/height:0 + overflow:hidden
+    (clip wrapper: encapsulate zoomed applet bg with inline size).
+    This rule applies ONLY in the pre-phase (after the wrap the
+    rule below wins with higher specificity — which also
+    wins against the logo rule). */
  html.print-pdf .reveal .slides section.slides-has-bg > :is(.aicampus-slide-bg, .aicampus-slide-bg-clip) {
    position: absolute;
    width: 0;
@@ -419,7 +419,7 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
    overflow: hidden;
  }
 
-/* Bg-Geometrie nach dem Wrap: */
+/* Bg geometry after the wrap: */
  html.print-pdf .reveal .slides .pdf-page > section.slides-has-bg > .aicampus-slide-bg {
   position: absolute;
   inset: 0;
@@ -430,10 +430,10 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   z-index: 0;
 }
 
-/* Gezoomtes Applet-Bg ({zoom=X}, s. buildSlideSection in slides.js):
-   Sections sind im print-pdf-Mode overflow:visible → bei z<1 (Box größer
-   als die Folie) in einem foliengroßen Clip-Wrapper abschneiden, sonst
-   würde das Bg in die Nachbar-PDF-Seiten bluten. */
+/* Zoomed applet bg ({zoom=X}, see buildSlideSection in slides.js):
+   sections are overflow:visible in print-pdf mode → at z<1 (box larger
+   than the slide) cut off in a slide-sized clip wrapper, otherwise
+   the bg would bleed into the neighboring PDF pages. */
  html.print-pdf .reveal .slides .pdf-page > section.slides-has-bg > .aicampus-slide-bg-clip {
   position: absolute;
   inset: 0;
@@ -441,8 +441,8 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   z-index: 0;
 }
 
-/* Bg im Clip-Wrapper: relativ zum (foliengroßen) Wrapper positioniert —
-   die Inline-Styles (calc(100%/z) + transform) bleiben wirksam. */
+/* Bg in the clip wrapper: positioned relative to the (slide-sized) wrapper —
+   the inline styles (calc(100%/z) + transform) stay effective. */
  html.print-pdf .reveal .slides .pdf-page > section.slides-has-bg > .aicampus-slide-bg-clip > .aicampus-slide-bg {
   position: absolute;
   inset: 0;
@@ -451,20 +451,20 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   border: 0;
 }
 
-/* Folieninhalt über dem Hintergrund (ein positioniertes Element würde
-   sonst in-flow-Content übermalen). */
+/* Slide content above the background (a positioned element would
+   otherwise paint over in-flow content). */
  html.print-pdf .reveal .slides .pdf-page > section.slides-has-bg > *:not(.aicampus-slide-bg):not(.aicampus-slide-bg-clip) {
   position: relative;
   z-index: 1;
 }
 
-/* ─── Highlight-Box (@box:highlight) ────────────────────────────────
-   Headless-Variante der Hinweis-Boxen (kein Icon/Überschrift-Kopf),
-   z. B. um Titel auf Deckslides hervorzuheben: transparente Box in der
-   Primärfarbe + Blur. @boxcolor:<farbe> übersteuert die Farbe per
-   Inline-Style (background-color), das hier diese Regel überlagert.
-   backdrop-filter übersteht echte PDF-Drucke nicht — der Farbton
-   (30 % Alpha) bleibt sichtbar. */
+/* ─── Highlight box (@box:highlight) ────────────────────────────────
+   Headless variant of the note boxes (no icon/heading header),
+   e.g. to emphasize titles on deck slides: transparent box in the
+   primary color + blur. @boxcolor:<color> overrides the color via
+   inline style (background-color), which this rule overlays.
+   backdrop-filter does not survive real PDF prints — the color tone
+   (30 % alpha) stays visible. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview .aicampus-callbox-highlight {
   border: 0;
   border-radius: 0.6em;
@@ -475,10 +475,10 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   backdrop-filter: blur(8px);
 }
 
-/* ─── Typografie innerhalb der Folien ─────────────────────────────
-   Überschreibt die hellen rem-basierten .markdown-preview-Regeln aus
-   main.css — hier: em-basiert (skaliert mit --slides-font-scale) und
-   theme-farben via CSS-Variablen (funktioniert für alle Templates). */
+/* ─── Typography inside the slides ─────────────────────────────
+   Overrides the light rem-based .markdown-preview rules from
+   main.css — here: em-based (scales with --slides-font-scale) and
+   theme colors via CSS variables (works for all templates). */
 
 :is(.reveal .slides, .slides-canvas) .markdown-preview {
   font-size: 1em !important;
@@ -510,7 +510,7 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   margin-bottom: 0.35em !important;
 }
 
-/* h4–h6: einheitlich kleiner Zwischentitel (Text-Farbe). */
+/* h4–h6: uniformly small subtitle (text color). */
 :is(.reveal .slides, .slides-canvas) .markdown-preview :is(h4, h5, h6) {
   font-size: 1.3em !important;
   font-weight: 700 !important;
@@ -519,8 +519,8 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   margin-bottom: 0.3em !important;
 }
 
-/* Übertitel (parseSlides/_assignCrumbs, _crumbsEl): klein über dem Titel von
-   Unterkapitel-Folien, mit schmalem Akzent-Balken links (nicht im Center-Layout). */
+/* Overtitle (parseSlides/_assignCrumbs, _crumbsEl): small above the title of
+   subchapter slides, with a narrow accent bar on the left (not in the center layout). */
 :is(.reveal .slides, .slides-canvas) .markdown-preview .aicampus-crumbs {
   display: block;
   font-size: 0.5em;
@@ -572,9 +572,9 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   color: var(--slides-accent, #2563eb) !important;
 }
 
-/* Auto-Quellen-Folie (Direktive "class: quellen" + @bibentry:-Bullets): Design wie
-   das Quellenverzeichnis am Kapitelende im Skript — ohne Listendiscs (die [N]-Nummer
-   übernimmt die Einordnung), etwas kompakter als der normale Folientext. */
+/* Auto sources slide (directive "class: quellen" + @bibentry: bullets): design like
+   the bibliography at the end of a chapter in the script — without list discs (the [N] number
+   takes over the classification), somewhat more compact than the normal slide text. */
 :is(.reveal .slides, .slides-canvas) section.quellen .markdown-preview ul {
   list-style: none !important;
   padding-left: 0.15em !important;
@@ -583,25 +583,25 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   font-size: 0.78em;
   line-height: 1.5;
   border-radius: 4px;
-  /* Fade-out des Zitations-Flash: Klasse wird nach 1.5 s vom slides.js-
-     Click-Handler entfernt, der Übergang läuft hier. */
+  /* Fade-out of the citation flash: class is removed by the slides.js
+     click handler after 1.5 s, the transition runs here. */
   transition: background-color 1s ease;
 }
 :is(.reveal .slides, .slides-canvas) .markdown-preview .aicampus-bibentry.ref-flash {
   background-color: color-mix(in srgb, var(--slides-accent, #2563eb) 20%, transparent);
-  transition: none; /* sofort ein, langsam aus (siehe oben) */
+  transition: none; /* fade in instantly, out slowly (see above) */
 }
 
-/* Formel-Nummern-Links (.aicampus-eq-num) ausgenommen — die sehen wie
-   normale (nicht verlinkte) Formel-Nummern aus, s. u. */
+/* Formula number links (.aicampus-eq-num) excluded — they look like
+   normal (unlinked) formula numbers, see below */
 :is(.reveal .slides, .slides-canvas) .markdown-preview a:not(.aicampus-eq-num) {
   color: var(--slides-accent, #2563eb) !important;
 }
 
-/* Abbildungs-/Code-Nummern-Links in Captions (Klick → Skript): wie
-   normale Nummern (kein Accent, keine Underline) — der Verweis ist erst
-   beim Hover erkennbar (wie .aicampus-eq-num). Muss nach der a-Regel
-   stehen: gleiche Selektorstärke + !important → Source-Order gewinnt. */
+/* Figure/code number links in captions (click → script): like
+   normal numbers (no accent, no underline) — the link is only recognizable
+   on hover (like .aicampus-eq-num). Must come after the a rule:
+   same selector strength + !important → source order wins. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview :is(.aicampus-figure, .aicampus-code-figure, .aicampus-table-figure) a {
   color: inherit !important;
   text-decoration: none !important;
@@ -611,11 +611,11 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   text-decoration: underline !important;
 }
 
-/* Code in echten Slides (.reveal .slides): native Reveal.js-Darstellung
-   (hljs-Theme + reveal.css) — bewusst KEINE eigenen code/pre-Regeln hier,
-   sonst kaputt sie die Zeilennummern-Tabelle/Per-Line-Reveal-Clones. Die
-   Regeln gelten nur noch für .slides-canvas (Kachel-Thumbnails, kein
-   Reveal-Plugin → kein natives Code-Styling dort). */
+/* Code in real slides (.reveal .slides): native Reveal.js rendering
+   (hljs theme + reveal.css) — deliberately NO own code/pre rules here,
+   otherwise they break the line number table/per-line reveal clones. The
+   rules now only apply to .slides-canvas (tile thumbnails, no
+   Reveal plugin → no native code styling there). */
 .slides-canvas .markdown-preview code {
   font-size: 0.8em !important;
   background: rgba(127, 127, 127, 0.15) !important;
@@ -637,24 +637,24 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   padding: 0.9em 1.1em !important;
 }
 
-/* Flexibles Applet (body{height:100%}, meldet fillsBox) in Slides OHNE
-   explizite {.height}: die Figure füllt die verbleibende Höhe — direkt im
-   Folienkörper oder in einer @startcolumn-Spalte. Die Spaltenzeile
-   (CSS-Grid) wächst dafür auf den Folienraum (nur im layout-default ist
-   der Body eine feste Größe; in topleft/center ist das ein no-op), die
-   Spalte wird Flex-Säule, das Iframe füllt die Figure (die Caption
-   behält ihre Größe). Die Klasse .aicampus-applet-fill setzt der
-   Message-Handler in markdown-renderer.js zur Laufzeit (nur für
-   fillsBox-Applets ohne {.height}) → :has() hält die Regel auf sie
-   beschränkt. Der Auto-Fit misst neutralisiert (fitSlideSection:
-   body flex:0 0 auto) → gemessen wird nur die flex-basis (gemeldete
-   Inhaltshöhe), nicht die gefüllte Höhe → kein Feedback-Loop. */
-/* (Kein „:is(> …)“: relative Selektoren sind in :is() ungültig → der
-   Body-Zweig wurde verworfen, die Figure füllte/schrumpfte nie.)
-   Basis: Figure auto (= Caption + Iframe-Basis), Iframe 0 bis der
-   Message-Handler die gemeldete Inhaltshöhe als Inline-flex-basis setzt —
-   NICHT die Iframe-Default-Höhe (420 px), sonst misst der Auto-Fit das
-   Applet mit 420 px und skaliert die Folie unnötig klein. */
+/* Flexible applet (body{height:100%}, reports fillsBox) in slides WITHOUT
+   explicit {.height}: the figure fills the remaining height — directly in the
+   slide body or in a @startcolumn column. The column row
+   (CSS grid) grows to the slide space for that (only in layout-default is
+   the body a fixed size; in topleft/center this is a no-op), the
+   column becomes a flex column, the iframe fills the figure (the caption
+   keeps its size). The class .aicampus-applet-fill is set by the
+   message handler in markdown-renderer.js at runtime (only for
+   fillsBox applets without {.height}) → :has() keeps the rule restricted to them.
+   The auto-fit measures neutralized (fitSlideSection:
+   body flex:0 0 auto) → only the flex-basis (reported
+   content height) is measured, not the filled height → no feedback loop. */
+/* (No ":is(> …)": relative selectors are invalid in :is() → the
+   body branch was discarded, the figure never filled/shrank.)
+   Base: figure auto (= caption + iframe basis), iframe 0 until the
+   message handler sets the reported content height as inline flex-basis —
+   NOT the iframe default height (420 px), otherwise the auto-fit measures the
+   applet at 420 px and shrinks the slide unnecessarily. */
 :is(.reveal .slides, .slides-canvas) .aicampus-slide-body > .aicampus-applet-fill,
 :is(.reveal .slides, .slides-canvas) .aicampus-slide-body .aicampus-col > .aicampus-applet-fill {
   flex: 1 1 auto;
@@ -684,9 +684,9 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   height: 100%;
 }
 
-/* Code-Box (@box:code) in Slides: das <pre> sitzt nahtlos in der dunklen
-   Box (s. main.css) — die generischen Slide-Regeln (margin/padding) dürfen
-   dort nicht greifen. */
+/* Code box (@box:code) in slides: the <pre> sits seamlessly in the dark
+   box (see main.css) — the generic slide rules (margin/padding) must not
+   apply there. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview .aicampus-callbox-code pre {
   margin: 0 !important;
 }
@@ -694,52 +694,52 @@ html.print-pdf .reveal.slides-logo-bottom-left .slides .pdf-page > section::befo
   padding: 0.5em 1em 0.7em !important;
 }
 
-/* Code-Padding in echten Slides: reveal.css gibt 20px (links 0 wegen
-   Zeilennummern, main.css) → oben/unten/rechts auf 10px reduziert. */
+/* Code padding in real slides: reveal.css gives 20px (left 0 because of
+   line numbers, main.css) → reduced to 10px at top/bottom/right. */
 .reveal .slides .markdown-preview pre code {
   padding-top: 10px;
   padding-bottom: 10px;
   padding-right: 10px;
 }
 
-/* {.height=auto} (Slides-Default, Klasse vom Renderer): volle Höhe, der
-   Auto-Fit verkleinert die Folie. Passt die Folie selbst auf Minimal-Skala nicht, verkleinert slides.js
-   (fitSlideSection) die Code-Schrift weiter (analog {.zoom=auto}). */
+/* {.height=auto} (slides default, class from the renderer): full height, the
+   auto-fit shrinks the slide. If the slide does not fit even at minimum scale, slides.js
+   (fitSlideSection) shrinks the code font further (analogous to {.zoom=auto}). */
 html :is(.reveal .slides, .slides-canvas) .markdown-preview pre.aicampus-code-hauto {
   max-height: none !important;
-  /* volle Höhe → nie y-Scroll (sonst Subpixel-Rest bei px-Fontgrößen
-     aus dem Shrink); x-Scroll bleibt möglich (overflow-x: auto oben) */
+  /* full height → never y scroll (otherwise subpixel remainder with px font sizes
+     from the shrink); x scroll stays possible (overflow-x: auto above) */
   overflow-y: hidden !important;
 }
 
-/* Scrolling/Zeilennummern: gemeinsame Regeln mit dem Skript in main.css
-   (".markdown-preview pre" = einziger Scroll-Container). Slides: der
-   Scrollbar-Gutter gehört zum <pre> (nicht zum dunklen <code>) → das
-   <pre> selbst dunkel, sonst schimmert dort der Folienhintergrund durch. */
+/* Scrolling/line numbers: shared rules with the script in main.css
+   (".markdown-preview pre" = only scroll container). Slides: the
+   scrollbar gutter belongs to the <pre> (not to the dark <code>) → the
+   <pre> itself dark, otherwise the slide background shows through there. */
 html:not(.print-pdf) :is(.reveal .slides, .slides-canvas) .markdown-preview pre {
   background: #282c34;
 }
 
-/* PDF-Export: Vertikale Cap weg — Code muss im PDF vollständig stehen
-   bleiben (internes Scrollen ist dort nicht bedienbar). Horizontal: Cap
-   BLEIBT (Code-Figuren max-width:100%, s. unten) + overflow:hidden als
-   Sicherheit, dass nichts die Druckseite verlässt — der Print-JS-Fit
-   (fitPrintCodeBoxes) senkt bei Bedarf die Code-Fontgröße, damit die
-   längste Zeile ohne Clipping in die Box passt. */
+/* PDF export: vertical cap removed — code must remain complete in the PDF
+   (internal scrolling is not operable there). Horizontal: cap
+   STAYS (code figures max-width:100%, see below) + overflow:hidden as
+   a safeguard that nothing leaves the print page — the print JS fit
+   (fitPrintCodeBoxes) lowers the code font size if needed so that the
+   longest line fits into the box without clipping. */
 html.print-pdf .reveal .slides .markdown-preview pre {
   max-height: none !important;
   overflow: hidden !important;
 }
 
-/* Per-Line-Reveal-Clones (Code-Blöcke mit {#lines:…}): reveal.css positioniert
-   die Clone absolut (top:0/left:0) relativ zum nächsten positioned Vorgänger.
-   Ohne diese Regel wäre das der Folieninhalt bzw. (mit Logo) .markdown-preview
-   → die Clone-Tabelle schwebt als Ghost-Overlay über dem Folieninhalt.
-   Mit position:relative am <pre> (padding 0: UA-Default; das hljs-Theme
-   padding sitzt auf code, identisch bei Basis und Clone) decken sich Clone
-   und Basis exakt. :has() → nur pre MIT Clones wird positioniert, alle
-   anderen Code-Blöcke bleiben unverändert (wichtig für die
-   AutoAnimate-BBox-Messung via offsetParent). */
+/* Per-line reveal clones (code blocks with {#lines:…}): reveal.css positions
+   the clone absolutely (top:0/left:0) relative to the nearest positioned ancestor.
+   Without this rule that would be the slide content or (with logo) .markdown-preview
+   → the clone table floats as a ghost overlay above the slide content.
+   With position:relative on the <pre> (padding 0: UA default; the hljs theme
+   padding sits on code, identical for base and clone) clone
+   and base coincide exactly. :has() → only pre WITH clones is positioned, all
+   other code blocks stay unchanged (important for the
+   AutoAnimate bbox measurement via offsetParent). */
 :is(.reveal .slides, .slides-canvas) pre:has(> code.fragment) {
   position: relative;
 }
@@ -759,10 +759,10 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   margin: 0.8em 0 !important;
 }
 
-/* :not(.hljs-ln) — die Code-Zeilennummern-Tabelle (highlight.js-Plugin) ist
-   KEINE Datentabelle: padding:0/border:0 gehören zum Code-Layout.
-   --tab-zoom ({zoom=X} in der Tabellen-Label-Zeile, s. 1j2/4b in
-   markdown-renderer.js) skaliert die 0.85em-Basisgröße. */
+/* :not(.hljs-ln) — the code line number table (highlight.js plugin) is
+   NOT a data table: padding:0/border:0 belong to the code layout.
+   --tab-zoom ({zoom=X} in the table label line, see 1j2/4b in
+   markdown-renderer.js) scales the 0.85em base size. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview table:not(.hljs-ln) {
   font-size: calc(0.85em * var(--tab-zoom, 1)) !important;
 }
@@ -780,37 +780,37 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   padding: 0.4em 0.7em !important;
 }
 
-/* Figuren-Ränder im Folien-Kontext em-basiert und enger als im Skript
-   (main.css: 1.25rem = konstant): mit dem Auto-Fit müssen auch die
-   Abstände skalieren, und vertikal ist im Folienraum knapp — enge Ränder
-   lassen den Fit auf größeren Skalen laufen. */
+/* Figure margins in the slide context em-based and tighter than in the script
+   (main.css: 1.25rem = constant): with the auto-fit the
+   spacings must scale too, and vertical space is tight in the slide space — tight margins
+   let the fit run at larger scales. */
  :is(.reveal .slides, .slides-canvas) .markdown-preview :is(.aicampus-figure, .aicampus-code-figure, .aicampus-table-figure) {
    margin: 0.5em auto;
-   /* max-width:100% ist essentiell: die auto-Margins deaktivieren das
-      Flex-Stretch in .aicampus-slide-body → das Figure wird shrink-to-fit
-      gemessen. Lange Code-Zeilen (white-space:pre) treiben die
-      min-content-Breite → das Figure wuchert über die Folienkante hinaus.
-      Mit der Cap bleibt es in der Spalte, und der <pre> (overflow:auto)
-      bekommt seine Horizontal-Scrollbar. */
+   /* max-width:100% is essential: the auto margins disable the
+      flex stretch in .aicampus-slide-body → the figure is measured
+      shrink-to-fit. Long code lines (white-space:pre) drive the
+      min-content width → the figure sprawls beyond the slide edge.
+      With the cap it stays in the column, and the <pre> (overflow:auto)
+      gets its horizontal scrollbar. */
    max-width: 100%;
  }
   html.print-pdf :is(.reveal .slides, .slides-canvas) .markdown-preview :is(.aicampus-figure, .aicampus-table-figure) {
-    /* PDF-Export: Cap weg. Code-Figuren BLEIBEN begrenzt (max-width:100%
-       der Grundregel): wie in der Präsentation liegt die Box in der
-       Folie — überbreite Zeilen schrumpft fitPrintCodeBoxes per
-       Fontgröße (s. pre-Regel oben), statt die Box aus der Folie
-       wuchern zu lassen. */
+    /* PDF export: cap removed. Code figures STAY limited (max-width:100%
+       of the base rule): as in the presentation the box lies in the
+       slide — overly wide lines are shrunk by fitPrintCodeBoxes via
+       font size (see pre rule above), instead of letting the box sprawl
+       out of the slide. */
     max-width: none;
   }
 :is(.reveal .slides, .slides-canvas) .markdown-preview :is(.aicampus-figure, .aicampus-code-figure, .aicampus-table-figure) figcaption {
   margin-top: 0.5em;
 }
 
-/* Vertikaler Rhythmus im Folien-Kontext: em statt rem. main.css fixiert
-   den Text-Rhythmus in rem (konstante px) — im Folien-Canvas schrumpft
-   der Auto-Fit den Text, die rem-Abstände blieben gleich groß → dichte
-   Folien brauchten unnötig kleine Skalen. em skaliert proportional mit
-   der Body-Größe; bei Skala 1.0 sind die Werte ≈ wie im Skript. */
+/* Vertical rhythm in the slide context: em instead of rem. main.css fixes
+   the text rhythm in rem (constant px) — in the slide canvas the auto-fit
+   shrinks the text, the rem spacings stayed the same size → dense
+   slides needed needlessly small scales. em scales proportionally with
+   the body size; at scale 1.0 the values are ≈ like in the script. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview p {
   margin-bottom: 0.45em !important;
 }
@@ -835,7 +835,7 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   padding: 0 1.25rem 0.25em;
 }
 
-/* Leere Absätze (z. B. um Figuren in @startcolumn-Grids): keine Marge. */
+/* Empty paragraphs (e.g. around figures in @startcolumn grids): no margin. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview p:empty {
   margin: 0 !important;
 }
@@ -847,9 +847,9 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   border-radius: 0.3em !important;
 }
 
-/* mp4-Videos: eigenes (größerer als das Bild-Cap) Default-Cap — ohne
-   {.height=X} bleibt das Video auf max. 16em Höhe (Breite proportional,
-   bei 16:9 ≈ 28em). Explizite {.height=X} gewinnt (Inline-!important). */
+/* mp4 videos: own default cap (larger than the image cap) — without
+   {.height=X} the video stays at max. 16em height (width proportional,
+   at 16:9 ≈ 28em). Explicit {.height=X} wins (inline !important). */
 :is(.reveal .slides, .slides-canvas) .markdown-preview video {
   max-width: 100% !important;
   height: auto !important;
@@ -857,13 +857,13 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   border-radius: 0.3em !important;
 }
 
-/* Figure-/Applet-/Code-/Tabellen-Captions: in Slides größer als im Skript
-   (0.875rem) — em-basiert, damit sie mit dem Textgrößen-Slider
-   (--slides-font-scale, Basis 28px) skalieren; 0.7em = 19.6px bei 1.0×
-   (vorher 1.2rem = 19.2px, starr).
-   Subfigure-Teil-Captions bleiben kleiner (0.5em ≈ 14px bei 1.0×, wie
-   0.875rem im Skript) — sie liegen tiefer in der Figure, brauchen eine
-   eigene Regel. */
+/* Figure/applet/code/table captions: larger in slides than in the script
+   (0.875rem) — em-based so that they scale with the text size slider
+   (--slides-font-scale, base 28px); 0.7em = 19.6px at 1.0×
+   (previously 1.2rem = 19.2px, fixed).
+   Subfigure part captions stay smaller (0.5em ≈ 14px at 1.0×, like
+   0.875rem in the script) — they sit deeper in the figure, need
+   their own rule. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview :is(.aicampus-figure, .aicampus-code-figure, .aicampus-table-figure) figcaption {
   font-size: 0.7em;
 }
@@ -871,51 +871,51 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   font-size: 0.5em;
 }
 
-/* Subfiguren: max. 3 pro Reihe. Im Skript fließen sie nach natürlicher
-   Breite; in der schmalen Slide-Spalte würden sonst z. B. 6 Bilder zu
-   2×3 Zeilen brichen (paar px zu breit für 3) und die Folie per Auto-Fit
-   auf kleine Skalen drücken. basis 1/3 + grow: 2 Bilder füllen je 1/2,
-   3 füllen die Reihe, 6 = 2 Reihen. */
+/* Subfigures: max. 3 per row. In the script they flow by natural
+   width; in the narrow slide column e.g. 6 images would otherwise
+   wrap into 2×3 rows (a few px too wide for 3) and push the slide via auto-fit
+   to small scales. basis 1/3 + grow: 2 images fill 1/2 each,
+   3 fill the row, 6 = 2 rows. */
 :is(.reveal .slides, .slides-canvas) .markdown-preview .aicampus-subfig-row > .aicampus-subfig-item {
   flex: 1 1 calc(33.333% - 0.67rem);
   min-width: 0;
 }
 
-/* Applet-Iframes: volle Breite, Höhe dämpfen (Renderer setzt inline
-   150–600 px). Videos (YouTube) ausgenommen: ihre Höhe folgt dem
-   16:9-Format (aspect-ratio in main.css) oder der expliziten {.height}. */
+/* Applet iframes: full width, dampen height (renderer sets inline
+   150–600 px). Videos (YouTube) excluded: their height follows the
+   16:9 format (aspect-ratio in main.css) or the explicit {.height}. */
 :is(.reveal .slides, .slides-canvas) .aicampus-applet {
   width: 100% !important;
   border-radius: 0.4em;
 }
 
-/* Fill-Applets (.aicampus-applet-fill > *) ausgenommen: ihre Höhe kommt
-   aus der Flex-Füllung (s. oben), die 9em-Cap wäre der Deckel. Ebenso
-   @task_applet:-Widgets (.tapp-frame, task-applet.js): Höhe = gemeldete
-   Inhalts-/Wunschhöhe (Message-Handler), der Auto-Fit skaliert die Folie. */
+/* Fill applets (.aicampus-applet-fill > *) excluded: their height comes
+   from the flex fill (see above), the 9em cap would be the lid. Likewise
+   @task_applet: widgets (.tapp-frame, task-applet.js): height = reported
+   content/desired height (message handler), the auto-fit scales the slide. */
 :is(.reveal .slides, .slides-canvas) .aicampus-applet:not(.aicampus-video):not(.aicampus-applet-fill iframe):not(.tapp-frame iframe) {
   max-height: 9em !important;
 }
 
-/* Gezoomtes Applet OHNE explizites {.height}: dieselbe Default-Max-Höhe
-   wie ohne Zoom (9em). Die Cap gilt für die Iframe-Layout-Box; transform:
-   scale(--tz) vergrößert sie sichtbar, daher Teilung durch den Faktor
-   (--tz setzt der Renderer inline). Ergebnis: sichtbare Höhe = 9em,
-   identisch zum zoomlosen Default; darüber scrollt das Applet intern. */
+/* Zoomed applet WITHOUT explicit {.height}: same default max height
+   as without zoom (9em). The cap applies to the iframe layout box; transform:
+   scale(--tz) enlarges it visibly, hence division by the factor
+   (--tz is set inline by the renderer). Result: visible height = 9em,
+   identical to the zoomless default; beyond that the applet scrolls internally. */
 :is(.reveal .slides, .slides-canvas) .aicampus-applet[data-zoom]:not([data-max-h]):not(.aicampus-video):not(.aicampus-applet-fill iframe) {
   max-height: calc(9em / var(--tz, 1)) !important;
 }
 
-/* Wrapper für gezoomte Applets ({.zoom=X}): transform skaliert den Iframe-
-   Inhalt, der Wrapper schneidet auf die sichtbare (geskalte) Höhe ab, die
-   das Auto-Sizing (postMessage) live aktualisiert. line-height:0 verhindert
-   den Baseline-Spalt unter dem Iframe.
-   Das Element ist ein <span> (kein div, s. markdown-renderer.js): erst
-   parse-inline bleibt er im umgebenden <p> (CSS display wirkt nicht auf
-   das Parsing) und erbt dessen font-size (0.95em) — die em-basierte
-   Default-Max-Höhe (9em) entspricht damit exakt der zoomlosen Default-
-   Höhe am selben Ort. display:inline-block + width:100% füllt trotzdem
-   die gesamte Spaltenbreite, wie ein block-Element. */
+/* Wrapper for zoomed applets ({.zoom=X}): transform scales the iframe
+   content, the wrapper clips to the visible (scaled) height, which
+   the auto-sizing (postMessage) updates live. line-height:0 prevents
+   the baseline gap below the iframe.
+   The element is a <span> (not a div, see markdown-renderer.js): only
+   parse-inline keeps it in the surrounding <p> (CSS display does not affect
+   the parsing) and inherits its font-size (0.95em) — the em-based
+   default max height (9em) thus corresponds exactly to the zoomless default
+   height at the same place. display:inline-block + width:100% still fills
+   the whole column width, like a block element. */
 .aicampus-applet-zoom {
   display: inline-block;
   width: 100%;
@@ -927,17 +927,17 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   margin: 0.5em 0 !important;
 }
 
-/* Gleichungs-Nummer: skaliert mit der Folie (em statt rem aus main.css) */
+/* Equation number: scales with the slide (em instead of rem from main.css) */
 :is(.reveal .slides, .slides-canvas) .aicampus-equation .aicampus-eq-num {
   font-size: 0.9em;
   color: var(--slides-text, #1f2937);
   opacity: 0.7;
 }
 
-/* … und als Link, wenn das Label im Skript existiert (Klick → Skript).
-   Sieht exakt wie eine normale (nicht verlinkte) Formel-Nummer aus —
-   der Verweis ist erst beim Hover erkennbar. (!important gegen die
-   globale Skript-Regel .markdown-preview a aus main.css) */
+/* … and as a link if the label exists in the script (click → script).
+   Looks exactly like a normal (unlinked) formula number. The
+   link is only recognizable on hover. (!important against the
+   global script rule .markdown-preview a from main.css) */
 :is(.reveal .slides, .slides-canvas) .aicampus-equation a.aicampus-eq-num {
   color: var(--slides-text, #1f2937) !important;
   opacity: 0.7;
@@ -955,9 +955,9 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   max-height: calc(8em * var(--mmd-zoom, 1)) !important;
 }
 
-/* ─── Kacheln (Deck-Übersicht + Design-Vorschau) ─────────────────
-   Vorschau: Folie wird in 960×(960/Ratio) gerendert und per transform
-   auf die Kachelbreite skaliert (slides.js). */
+/* ─── Tiles (deck overview + design preview) ─────────────────
+   Preview: slide is rendered at 960×(960/ratio) and scaled via transform
+   to the tile width (slides.js). */
 
 .slides-thumb {
   position: relative;
@@ -987,9 +987,9 @@ html.print-pdf .reveal .slides .markdown-preview pre {
    box-sizing: border-box;
    text-align: center;
    font-size: calc(28px * var(--slides-font-scale, 1));
-  /* Basis-Font wie in der Präsentation (.reveal-Regel oben): das Canvas ist
-     kein .reveal-Element und würde sonst die Seiten-Schriftart erben.
-     Die serif-Variante (.slides-canvas.theme-serif) hat höhere Spezifität. */
+  /* Base font as in the presentation (.reveal rule above): the canvas is
+     not a .reveal element and would otherwise inherit the page font.
+     The serif variant (.slides-canvas.theme-serif) has higher specificity. */
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
 }
@@ -1003,16 +1003,16 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   width: 100%;
 }
 
-/* Deck-Editor (course/slides_edit.html): Zweispaltige Vorschau-Karte */
+/* Deck editor (course/slides_edit.html): two-column preview card */
 .slides-card-cols {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.5rem;
 }
 
-/* ─── Editor-Vorschau (course/slides_edit.html) ──────────────────
-   Echte eingebettete Reveal-Präsentation (Mini-Fenster, klickbar
-   durchblättern) statt scrollender Thumbnail-Liste. */
+/* ─── Editor preview (course/slides_edit.html) ──────────────────
+   Real embedded Reveal presentation (mini window, clickable
+   paging) instead of a scrolling thumbnail list. */
 
 .slides-preview-shell {
   position: relative;
@@ -1029,7 +1029,7 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   height: 100%;
 }
 
-/* Steuerelemente/Foliennummer im kleinen Preview-Fenster dezenter */
+/* Controls/slide number in the small preview window more subtle */
 .slides-preview-shell .reveal .controls {
   opacity: 0.5;
 }
@@ -1042,23 +1042,23 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   font-size: 0.28em;
 }
 
-/* Kacheln in slides.html (Deck-Übersicht): echte Reveal-Mini-Präsentation
-   (.slides-preview-shell) + Empty-State für leere Decks. */
-/* Vorschau füllt die Kachel bis an die Kante — keine eigenen Rundungen
-   (an den Seitenrand attacht wäre sonst doppelt abgerundet).
-   isolation: die Kachel ist ein geschlossener Stacking-Kontext — die
-   PEN-Modus-z-40 der .controls (s. oben) wirkt sonst im Root-Kontext und
-   malt beim Scrollen über die sticky Tab-Bar (z-30) hinaus. */
+/* Tiles in slides.html (deck overview): real Reveal mini presentation
+   (.slides-preview-shell) + empty state for empty decks. */
+/* Preview fills the tile up to the edge — no own rounding
+   (attached to the page edge it would otherwise be doubly rounded).
+   isolation: the tile is a closed stacking context — the
+   PEN mode z-40 of the .controls (see above) would otherwise apply in the root context and
+   paint beyond the sticky tab bar (z-30) when scrolling. */
 .deck-preview {
   border-radius: 0;
   isolation: isolate;
 }
 
-/* Semitransparentes Lade-Overlay während des Mini→Voll-Upgrades
-   (wireFullDeckUpgrade in slides.html): deckt die Vorschau INKL. der
-   Reveal-Controls ab (z-index > Reveal's internen Max 31) → kein
-   Blättern während des Upgrades, die aktuelle Folie bleibt durch die
-   Transparenz sichtbar. */
+/* Semi-transparent loading overlay during the mini→full upgrade
+   (wireFullDeckUpgrade in slides.html): covers the preview INCLUDING the
+   Reveal controls (z-index > Reveal's internal max 31) → no
+   paging during the upgrade, the current slide stays visible through the
+   transparency. */
 .deck-preview-loading {
   position: absolute;
   inset: 0;
@@ -1092,18 +1092,18 @@ html.print-pdf .reveal .slides .markdown-preview pre {
   display: none;
 }
 
-/* ─── Präsentations-Shell (course/slides_present.html) ─────────── */
+/* ─── Presentation shell (course/slides_present.html) ──────────── */
 
 body.present-mode {
   overflow: hidden;
-  /* Mobile (z. B. Android): Tailwinds min-h-screen (100vh = „großer" Viewport
-     OHNE Browser-Leiste) macht den body höher als die aktuell sichtbare
-     Fläche → main (flex-1) und .present-shell (flex-grow:1) dehnen sich auf
-     den großen Viewport → Reveal zentriert im zu hohen Container und der
-     untere Rand des Decks (u. a. die Navigations-Pfeile) wird abgeschnitten.
-     100dvh = dynamischer Viewport = aktuelle sichtbare Höhe (folgt der
-     Browser-Leiste live); min-height:0 hebt min-h-screen auf. 100vh als
-     Fallback für Browser ohne dvh-Unterstützung. */
+  /* Mobile (e.g. Android): Tailwind's min-h-screen (100vh = "large" viewport
+     WITHOUT browser bar) makes the body taller than the currently visible
+     area → main (flex-1) and .present-shell (flex-grow:1) stretch to
+     the large viewport → Reveal centers in the too-tall container and the
+     bottom edge of the deck (among others the navigation arrows) is cut off.
+     100dvh = dynamic viewport = currently visible height (follows the
+     browser bar live); min-height:0 cancels min-h-screen. 100vh as
+     fallback for browsers without dvh support. */
   min-height: 0;
   height: 100vh;
   height: 100dvh;
@@ -1114,7 +1114,7 @@ body.present-mode > footer {
   display: none;
 }
 
-/* Vollbild-Button in der Toolbar */
+/* Fullscreen button in the toolbar */
 body.present-mode .present-toolbar #fullscreen-btn {
   background: none;
   border: 1px solid rgba(255, 255, 255, 0.25);
@@ -1141,9 +1141,9 @@ body.present-mode main {
 
 body.present-mode .present-toolbar {
   flex: 0 0 3rem;
-  /* Standard: ausgeblendet — die Leiste erscheint nur in der Reveal-Overview
-     (Esc), damit die Präsentation sauber nur die Folien zeigt. Das
-     Toggling macht slides_present.html (overviewshown/overviewhidden). */
+  /* Default: hidden — the bar only appears in the Reveal overview
+     (Esc), so that the presentation cleanly shows only the slides. The
+     toggling is done by slides_present.html (overviewshown/overviewhidden). */
   display: none;
   align-items: center;
   gap: 0.5rem;
@@ -1190,34 +1190,34 @@ body.present-mode .present-shell .reveal {
   inset: 0;
   width: 100%;
   height: 100%;
-  /* Stacking-Context: die Reveal-internen z-Indices (u. a. das Blackout-
-     Overlay mit z-index 1000) bleiben damit hier drin, das Shortcuts-Panel
-     (z-index 10, gleicher Parent) liegt dadurch sicher darüber. */
+  /* Stacking context: the Reveal-internal z-indices (among others the blackout
+     overlay with z-index 1000) stay in here thereby, the shortcuts panel
+     (z-index 10, same parent) lies safely above them. */
   z-index: 1;
 }
 
-/* Chalkboard (nur Tutoren/Profs): Die Overlay-Container des Plugins
-   (#notescanvas = Stift, #chalkboard = Whiteboard, inline z-index 24/26)
-   werden von Reveal.js erst zur Laufzeit in #reveal-root gehängt. Die
-   z-index 30 der present-toolbar (Schwester von .present-shell, kein
-   Stacking-Context) würde sonst deren Ebene komplett überdecken →
-   Toolbar auf 20 senken: sie bleibt über den Folien (z ≤ 1000), liegt
-   aber sicher unter den Overlays. (position: relative + z-index: auto
-   allein reicht nicht, das wäre dieselbe Vergleichsebene wie die
-   Overlays.) */
+/* Chalkboard (tutors/profs only): the overlay containers of the plugin
+   (#notescanvas = pen, #chalkboard = whiteboard, inline z-index 24/26)
+   are only attached to #reveal-root by Reveal.js at runtime. The
+   z-index 30 of the present-toolbar (sibling of .present-shell, no
+   stacking context) would otherwise cover their layer completely →
+   lower the toolbar to 20: it stays above the slides (z ≤ 1000), but
+   safely below the overlays. (position: relative + z-index: auto
+   alone is not enough, that would be the same comparison level as the
+   overlays.) */
  body.present-mode .present-toolbar {
    position: relative;
    z-index: 20;
 }
 
-/* Palette-Action-Leiste (unter den Farbfeldern, gestapelt): Undo (Strg+Z),
-   Redo (Strg+Y), Mülleimer (Entf). Die Buttons werden von slides_present.html
-   pro Mount in die .palette des Chalkboard-Plugins gehängt (s. bind()) und
-   erben Sichtbarkeit/pointer-events vom Container (Picker an → bedienbar). */
-/* Flex-Spalte: Buttons (width: fit-content) mittig. Die Palette hat
-   padding-left 4px (Bar 0..48, Content 4..48) → padding-right 4px
-   ausgleichen, damit die Symbole exakt auf der Balkenmitte (24px)
-   sitzen, wie die Farbfelder (23,2px). */
+/* Palette action bar (below the color swatches, stacked): undo (Ctrl+Z),
+   redo (Ctrl+Y), trash (Del). The buttons are attached by slides_present.html
+   per mount into the .palette of the chalkboard plugin (see bind()) and
+   inherit visibility/pointer-events from the container (picker on → operable). */
+/* Flex column: buttons (width: fit-content) centered. The palette has
+   padding-left 4px (bar 0..48, content 4..48) → compensate padding-right 4px
+   so that the symbols sit exactly on the bar center (24px),
+   like the color swatches (23.2px). */
 .palette .cb-actions {
    display: flex;
    flex-direction: column;
@@ -1247,9 +1247,9 @@ body.present-mode .present-shell .reveal {
    outline-offset: 1px;
 }
 
-/* Shortcuts-Panel: erscheint in der Reveal-Overview (Esc) oben rechts
-   unterhalb der dunklen Toolbar. Das Toggling macht slides_present.html
-   (overviewshown/overviewhidden, gemeinsam mit .present-toolbar). */
+/* Shortcuts panel: appears in the Reveal overview (Esc) at the top right
+   below the dark toolbar. The toggling is done by slides_present.html
+   (overviewshown/overviewhidden, together with .present-toolbar). */
 body.present-mode .present-shortcuts {
   display: none;
   position: absolute;
@@ -1268,8 +1268,8 @@ body.present-mode .present-shortcuts {
   line-height: 1.3;
 }
 
-/* Flex-Spalte + max-height: bei niedrigem Fenster scrollt die Liste
-   (Titelzeile bleibt stehen) statt unten abgeschnitten zu werden. */
+/* Flex column + max-height: with a low window the list scrolls
+   (title line stays) instead of being cut off at the bottom. */
 body.present-mode .present-shortcuts.visible {
   display: flex;
   flex-direction: column;
@@ -1283,7 +1283,7 @@ body.present-mode .present-shortcuts-list {
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
 
-/* Titelzeile = Ein-/Ausklapp-Button (Chevron rechts, wie „Challenges“ in der Aufgabenliste) */
+/* Title line = expand/collapse button (chevron on the right, like "Challenges" in the task list) */
 body.present-mode .present-shortcuts .present-shortcuts-title {
   display: flex;
   align-items: center;
@@ -1304,7 +1304,7 @@ body.present-mode .present-shortcuts .present-shortcuts-title:hover {
 
 body.present-mode .present-shortcuts-chevron {
   transition: transform 0.2s;
-  transform: rotate(180deg);   /* aufgeklappt: Chevron zeigt nach oben */
+  transform: rotate(180deg);   /* expanded: chevron points up */
 }
 
 body.present-mode .present-shortcuts.collapsed .present-shortcuts-chevron {
@@ -1352,13 +1352,13 @@ body.present-mode .present-shortcuts kbd {
   text-align: center;
 }
 
-/* Folien-Nummer (slideNumber: true) — themenkonform statt Reveal-Default
-   (Default: 12px weiß auf rgba(0,0,0,.4)). Fixe px (kein em): em bezog
-   sich auf die Body-Fontsize (16 px → 0.34em ≈ 5 px, kaum lesbar); in der
-   Präsentation sitzt das Element am .reveal-Root (Letterbox-Region, nicht
-   mit .slides skaliert) → px bleibt über die Letterbox-Skala hinweg
-   konstant. Im Print trifft die Regel die .slide-number-pdf (15 px ≈
-   Reveal-Default 12 px, s. Rand-Kommentar in slides_present.html). */
+/* Slide number (slideNumber: true) — theme-conformant instead of Reveal default
+   (default: 12px white on rgba(0,0,0,.4)). Fixed px (no em): em referred
+   to the body font size (16 px → 0.34em ≈ 5 px, hardly legible); in the
+   presentation the element sits at the .reveal root (letterbox region, not
+   scaled with .slides) → px stays constant across the letterbox scale.
+   In print the rule hits .slide-number-pdf (15 px ≈
+   Reveal default 12 px, see margin comment in slides_present.html). */
 .reveal .slide-number {
   right: 8px;
   bottom: 8px;
@@ -1369,7 +1369,7 @@ body.present-mode .present-shortcuts kbd {
   padding: 0.2em 0.4em;
 }
 
-/* Fehler-/Leer-Meldungen in der Präsentation */
+/* Error/empty messages in the presentation */
 .present-message {
   position: absolute;
   inset: 0;
@@ -1382,56 +1382,56 @@ body.present-mode .present-shortcuts kbd {
   font-size: 1.1rem;
 }
 
-/* Lade-Meldung: viewport-fix — auch im ?print-pdf-Fenster gilt die
-   Print-CSS (Shell position:static), wo absolute inset:0 nicht mehr am
-   Shell-Block auflösen würde. Entfernt vor window.print() → nie im PDF. */
+/* Loading message: viewport-fixed — in the ?print-pdf window the
+   print CSS applies too (shell position:static), where absolute inset:0 would no longer
+   resolve against the shell block. Removed before window.print() → never in the PDF. */
 #present-loading {
   position: fixed;
   z-index: 20;
 }
 
-/* ─── PDF-Druck (?print-pdf) ─────────────────────────────────────
-   Reveal setzt html.print-pdf, erzwingt Body 960×700 (+margin) und
-   injiziert @page. Wir müssen nur die App-Chrome-Elemente ausblenden
-   und die Shell entfixieren. */
+/* ─── PDF print (?print-pdf) ─────────────────────────────────────
+   Reveal sets html.print-pdf, forces body 960×700 (+margin) and
+   injects @page. We only need to hide the app chrome elements
+   and un-fix the shell. */
 
-/* PDF-Export: In print-pdf hängen die Sections in .pdf-page-Boxen
-   (setupPDF in reveal.js) → die ".slides > section"-Regeln oben matchen
-   nicht. Entsprechung: Seitenrand + Textausrichtung. (Die exakte
-   Seiten-/Folien-Geometrie — Höhe, Zentrierung — setzt fixPdfLayout() in
-   slides_present.html, weil Reveal sie aus gemessenen Scroll-Heights
-   rechnet und den Sections keine feste Höhe gibt.) */
+/* PDF export: in print-pdf the sections hang in .pdf-page boxes
+   (setupPDF in reveal.js) → the ".slides > section" rules above do not
+   match. Counterpart: page margin + text alignment. (The exact
+   page/slide geometry — height, centering — is set by fixPdfLayout() in
+   slides_present.html, because Reveal computes it from measured scroll heights
+   and gives the sections no fixed height.) */
  html.print-pdf .reveal .slides .pdf-page > section {
    padding: calc(1.5em * var(--slides-padding-scale, 1))
             calc(2.5em * var(--slides-padding-scale, 1))
-            calc(2.4em * var(--slides-padding-scale, 1)) !important; /* reveal.css: padding:0 !important — wie on-screen (section) */
+            calc(2.4em * var(--slides-padding-scale, 1)) !important; /* reveal.css: padding:0 !important — like on-screen (section) */
    text-align: left;
    box-sizing: border-box;
  }
 
-/* print-pdf: Top-Level-Sections in Inhaltshöhe messen lassen. Mit
-   height:100% (Basisregel oben) würde setupPDF's scrollHeight-Messung
-   gegen den VIEWPORT laufen: im Print-Modus sind alle Zwischenebenen
-   (slides/reveal/present-shell) position:static → 100% auflöst am
-   Initial Containing Block. Jede Folie wäre dann "zu hoch" → unnötig
-   2 PDF-Seiten pro Folie + verzerrte Zentrierungs-Berechnung.
-   (Stack-Eltern sind per section.stack-Regel von reveal.css bereits
-   height:auto; die Children messen korrekt, weil ihr Parent positioniert ist.) */
+/* print-pdf: let top-level sections be measured at content height. With
+   height:100% (base rule above) setupPDF's scrollHeight measurement
+   would run against the VIEWPORT: in print mode all intermediate levels
+   (slides/reveal/present-shell) are position:static → 100% resolves at the
+   initial containing block. Every slide would then be "too tall" → needlessly
+   2 PDF pages per slide + distorted centering calculation.
+   (Stack parents are already height:auto via reveal.css's section.stack rule;
+   the children measure correctly because their parent is positioned.) */
 html.print-pdf .reveal .slides > section {
   height: auto !important;
 }
 
-/* Feste Folienbreite schon bei Reveal's Höhenmessung (schmale Fenster, z. B. Handy). */
+/* Fixed slide width already at Reveal's height measurement (narrow windows, e.g. phone). */
 html.print-pdf .reveal .slides section:not(.stack) { width: var(--pdf-slide-w, 960px); }
 
-/* Letzte Seite ohne Umbruch danach → keine Leerseite am Ende des PDFs. */
+/* Last page without a break after it → no blank page at the end of the PDF. */
 html.print-pdf .reveal .slides .pdf-page:last-child {
   page-break-after: auto;
 }
 
-/* layout: center im PDF: wie on-screen vertikal + horizontal zentriert.
-   display:flex !important schlägt html.print-pdf .reveal .slides section
-   (display:block !important) — beide !important, hier höhere Spezifität. */
+/* layout: center in the PDF: like on-screen centered vertically + horizontally.
+   display:flex !important beats html.print-pdf .reveal .slides section
+   (display:block !important) — both !important, higher specificity here. */
 html.print-pdf .reveal .slides .pdf-page > section.layout-center {
   display: flex !important;
   flex-direction: column;
@@ -1440,19 +1440,19 @@ html.print-pdf .reveal .slides .pdf-page > section.layout-center {
   text-align: center;
 }
 
-/* print-pdf am Bildschirm: Seiten stapeln sich im normalen Flow → die
-   Seite ist nach unten scrollbar, damit Applets (Hintergründe, Folien)
-   interaktiv bedient/gestimmt werden können, bevor gedruckt wird.
-   Override nötig: body.present-mode { overflow:hidden } und
+/* print-pdf on screen: pages stack in the normal flow → the
+   page is scrollable downwards so that applets (backgrounds, slides) can
+   be operated/tuned interactively before printing.
+   Override needed: body.present-mode { overflow:hidden } and
    html.print-pdf .reveal { overflow:hidden!important } (reveal.css,
-   !important) würden alles in die erste Viewport-Höhe clippen; hier
-   jeweils höhere Spezifität. (setupPDF setzt body height inline auf eine
-   Seite — das clippt nur bei overflow:hidden, daher harmlos.) */
+   !important) would clip everything to the first viewport height; here
+   each with higher specificity. (setupPDF sets body height inline to one
+   page — that only clips with overflow:hidden, hence harmless.) */
 html.print-pdf body.present-mode {
   display: block;
   overflow: visible !important;
-  /* Viewport-Höhe aufheben: im Druck-Modus stapeln die Seiten sich im
-     normalen Flow (body wächst mit dem Inhalt). */
+  /* Disable viewport height: in print mode the pages stack in the
+     normal flow (body grows with the content). */
   min-height: 0;
   height: auto;
 }
@@ -1513,30 +1513,30 @@ html.print-pdf body.present-mode .present-shell .reveal {
     height: auto;
   }
 
-  /* Chalkboard-Plugin (nur Tutoren/Profs): Zeichen-Overlays nie drucken —
-     Whiteboard-Drawings kommen bei Bedarf als eigene PDF-Seiten über das
-     Plugin (createPrintout), Stift-Annotationen (Notescanvas) fließen
-     bewusst nicht ins PDF. */
+  /* Chalkboard plugin (tutors/profs only): never print drawing overlays —
+     whiteboard drawings come as their own PDF pages via the
+     plugin (createPrintout) if needed, pen annotations (notescanvas) deliberately
+     do not flow into the PDF. */
   body.present-mode #notescanvas,
   body.present-mode #chalkboard {
     display: none !important;
   }
 }
 
-/* ─── Live-Notizen (static/js/slide-live-viewer.js) ───────────────────
-   Student-Overlay (Stift + Whiteboard), Laser anderer Tutoren, Toggle-/
-   Folgen-Leiste. Z-Indizes wie das Chalkboard-Plugin (24/26), Laser/UI
-   darüber. Nie im PDF. */
+/* ─── Live notes (static/js/slide-live-viewer.js) ───────────────────
+   Student overlay (pen + whiteboard), laser of other tutors, toggle/
+   follow bar. Z-indices like the chalkboard plugin (24/26), laser/UI
+   above. Never in the PDF. */
 .reveal .slive-root { position: absolute; inset: 0; pointer-events: none; z-index: 24; }
 .reveal .slive-root canvas { position: absolute; left: 0; top: 0; }
 .reveal .slive-wb { position: absolute; inset: 0; z-index: 26; background-repeat: repeat; }
 .reveal .slive-wb .boardhandle { pointer-events: auto; }
 .reveal .slive-laser-box { position: absolute; inset: 0; pointer-events: none; z-index: 41; overflow: hidden; }
-/* Overview: Notizen-/Whiteboard-Ebenen (Dozent: Chalkboard-Plugin, Student: Viewer) liegen
-   seitenfüllend über allen Folien-Kacheln → in der Overview ausblenden. */
+/* Overview: notes/whiteboard layers (lecturer: chalkboard plugin, student: viewer) lie
+   full-page above all slide tiles → hide in the overview. */
 .reveal.overview :is(#notescanvas, #chalkboard, .slive-root, .slive-laser-box) { display: none !important; }
-/* Overview: Klick auf eine Kachel öffnet das Slide — Inhalte (Applets/Iframes, SVG, Links, Videos)
-   sind dort nicht bedienbar und fangen den Klick nicht ab. Die Sections selbst bleiben klickbar. */
+/* Overview: click on a tile opens the slide — contents (applets/iframes, SVG, links, videos)
+   are not operable there and do not intercept the click. The sections themselves stay clickable. */
 .reveal.overview .slides section *:not(section) { pointer-events: none !important; }
 .reveal .slive-trail { position: absolute; left: 0; top: 0; }
 .reveal .slive-laser {
@@ -1546,7 +1546,7 @@ html.print-pdf body.present-mode .present-shell .reveal {
   display: none;
 }
 .reveal .slive-ui {
-  position: absolute; left: 12px; top: 12px; z-index: 40;   /* links oben (Tutor + Student) */
+  position: absolute; left: 12px; top: 12px; z-index: 40;   /* top left (tutor + student) */
   display: flex; align-items: center; gap: 6px;
 }
 .reveal .slive-btn {
@@ -1554,7 +1554,7 @@ html.print-pdf body.present-mode .present-shell .reveal {
   border: 0; border-radius: 50%; background: transparent; color: #000; cursor: pointer; opacity: 0.55;
   transition: opacity 0.2s ease, background-color 0.2s ease;
 }
-.reveal .slive-board-btn { position: absolute; left: 12px; bottom: 112px; z-index: 40; }   /* 62 (Stift-Button) + 44 + 6 */
+.reveal .slive-board-btn { position: absolute; left: 12px; bottom: 112px; z-index: 40; }   /* 62 (pen button) + 44 + 6 */
 .reveal .slive-btn:focus, .reveal .slive-btn:focus-visible { outline: none; }
 .reveal .slive-btn:hover { opacity: 1; background: rgba(0, 0, 0, 0.06); }
 .reveal .slive-btn.slive-off { opacity: 0.35; }
@@ -1572,14 +1572,14 @@ html.print-pdf body.present-mode .present-shell .reveal {
 }
 html.print-pdf .reveal :is(.slive-root, .slive-ui, .slive-laser-box, .slive-toast, .slive-board-btn) { display: none; }
 
-/* Folien NICHT layouten, die (a) noch nicht gefitet sind (Lazy-Fit,
-   fitPending, s. fitSlidesLazy in slides.js) oder (b) von Reveal außerhalb
-   der viewDistance ausgeblendet wurden (inline display:none). (b) hebeln die
-   display:flex-!important-Layoutregeln oben sonst aus → bei großen Decks
-   würden immer ALLE Folien (100k+ DOM-Knoten) gelayoutet: sekundenlange
-   Font-/Init-/Fit-Layouts. Der Fit misst per Inline-display:block
-   !important (schlägt diese Regel, und der style-Selektor matcht dann
-   nicht mehr). :not(#_) hebt die Spezifität über die :is(…)-Layoutregeln. */
+/* Do NOT lay out slides that (a) are not fitted yet (lazy fit,
+   fitPending, see fitSlidesLazy in slides.js) or (b) were hidden by Reveal outside
+   the viewDistance (inline display:none). (b) override the
+   display:flex !important layout rules above otherwise → with large decks
+   ALL slides (100k+ DOM nodes) would always be laid out: seconds-long
+   font/init/fit layouts. The fit measures via inline display:block
+   !important (beats this rule, and the style selector then no longer
+   matches). :not(#_) raises the specificity above the :is(…) layout rules. */
 .reveal .slides section:is([data-fit-pending], [style*="display: none"]):not(#_) {
   display: none !important;
 }

@@ -89,9 +89,9 @@ let data=null;
 
 function scheduleRender(){if(!rafId){rafId=requestAnimationFrame(function(){rafId=null;render();})}}
 
-// Pixel→Komplexe-Ebene, konsistent mit render() (s=min(w,h), dx=dy=2*scale/s).
-// Beide Achsen um (centerX,centerY) symmetrisch — so bleibt der Fraktal-
-// Schwerpunkt mittig auch auf weiten (nicht-quadratischen) Canvases.
+// Pixel→complex plane, consistent with render() (s=min(w,h), dx=dy=2*scale/s).
+// Both axes symmetric about (centerX,centerY) — so the fractal's
+// centroid stays centered even on wide (non-square) canvases.
 function mouseComplex(mx,my){
 const s=Math.min(state.width,state.height);
 const d=2*state.scale/s;

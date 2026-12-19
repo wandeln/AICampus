@@ -1,27 +1,27 @@
 /*
- * User-Verweise im Markdown (@name / @profile:name).
+ * User references in markdown (@name / @profile:name).
  *
- * Der Renderer (markdown-renderer.js) setzt statische Platzhalter
- * (.aicampus-user / .aicampus-usercard mit data-username, Text „@name“) und
- * ruft danach aicampusUserMentions.hydrate(root) auf. Hier: EIN Batch-Request
- * an /api/users/lookup (Cache je Username, die Editor-Vorschau rendert bei
- * jedem Tippen neu) → Name, Profilbild, DM-Icon.
+ * The renderer (markdown-renderer.js) sets static placeholders
+ * (.aicampus-user / .aicampus-usercard with data-username, text "@name") and
+ * then calls aicampusUserMentions.hydrate(root). Here: ONE batch request
+ * to /api/users/lookup (cache per username, the editor preview re-renders on
+ * every keystroke) → name, profile picture, DM icon.
  *
- * - Inline: Name + 💬; Klick öffnet nur das DM-Panel (Seite bleibt). Unbekannt →
- *   „@name“ bleibt normaler Text (z. B. @Eric, @property).
- * - Kachel: Klick → Profil (neuer Tab), 💬 rechts → DM-Panel.
- * - Gäste: Name + Profilbild, aber keine DMs und kein Profil-Link.
- * - Druck/PDF/HTML-Export: keine DM-Icons.
+ * - Inline: name + 💬; click only opens the DM panel (page stays). Unknown →
+ *   "@name" stays normal text (e.g. @Eric, @property).
+ * - Card: click → profile (new tab), 💬 on the right → DM panel.
+ * - Guests: name + profile picture, but no DMs and no profile link.
+ * - Print/PDF/HTML export: no DM icons.
  */
 (function () {
-  const known = new Map();    // Username → User | null (null = unbekannt/gelöscht)
-  const pending = new Map();  // Username → Promise (laufender Request)
+  const known = new Map();    // username → User | null (null = unknown/deleted)
+  const pending = new Map();  // username → promise (running request)
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const isStatic = () =>
     /print-pdf/.test(location.search) || /\/(print|html)$/.test(location.pathname);
-  // dmStartChat gibt es nur für eingeloggte User (dm-panel.js)
+  // dmStartChat only exists for logged-in users (dm-panel.js)
   const canDm = (u) => u && !u.self && typeof window.dmStartChat === "function" && !isStatic();
   const DM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -34,7 +34,7 @@
       .then((d) => d.users || {});
     names.forEach((n) => pending.set(n, req.then(
       (users) => { known.set(n, users[n] || null); pending.delete(n); },
-      () => { pending.delete(n); },  // Netzfehler: Fallback „@name“ bleibt, nächster Render versucht es erneut
+      () => { pending.delete(n); },  // network error: fallback "@name" stays, next render retries
     )));
   }
 
@@ -52,13 +52,13 @@
       `<button type="button" class="aicampus-user-dm" data-username="${esc(name)}" ` +
       `title="${_("Message to {name}", { name: esc(u.name) })}">${inner}${DM_ICON}</button>`;
     if (el.classList.contains("aicampus-user")) {
-      // Inline: ganzer Name ist der DM-Knopf (kein Profil-Link)
+      // Inline: the whole name is the DM button (no profile link)
       const label = `<span class="aicampus-user-name">${esc(u.name)}</span>`;
       el.innerHTML = canDm(u) ? dmBtn(label) : label;
       return;
     }
     const dm = canDm(u) ? dmBtn("") : "";
-    // Kachel: Profil-Link nur für eingeloggte (u.username fehlt bei Gästen)
+    // Card: profile link only for logged-in users (u.username is missing for guests)
     const link = u.username && !isStatic()
       ? `<a class="aicampus-usercard-link" href="/u/${encodeURIComponent(u.username)}" target="_blank" ` +
         `title="${_("Profile of {name}", { name: esc(u.name) })}" aria-label="${_("Profile of {name}", { name: esc(u.name) })}"></a>`
@@ -79,12 +79,12 @@
     for (let i = 0; i < missing.length; i += 50) fetchBatch(missing.slice(i, i + 50));
     els.forEach((el) => {
       const n = el.dataset.username;
-      if (known.has(n)) fill(el, known.get(n));  // sofort → kein Flackern in der Editor-Vorschau
+      if (known.has(n)) fill(el, known.get(n));  // immediately → no flicker in the editor preview
       else pending.get(n)?.then(() => { if (known.has(n) && el.isConnected) fill(el, known.get(n)); });
     });
   }
 
-  // 💬 → DM-Panel öffnen (Seite bleibt); nicht die Kachel/den Profil-Link auslösen
+  // 💬 → open DM panel (page stays); do not trigger the card/profile link
   document.addEventListener("click", (e) => {
     const btn = e.target.closest && e.target.closest(".aicampus-user-dm");
     if (!btn) return;

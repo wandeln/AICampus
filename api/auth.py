@@ -1,9 +1,9 @@
 """
-Auth-Endpoints: Login, Logout, Session-Status.
+Auth endpoints: login, logout, session status.
 
-- POST /api/auth/login  → JWT in httpOnly-Cookie setzen
-- POST /api/auth/logout → Cookie löschen
-- GET  /api/auth/me     → Aktueller User
+- POST /api/auth/login  → set JWT in httpOnly cookie
+- POST /api/auth/logout → delete cookie
+- GET  /api/auth/me     → current user
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -38,8 +38,8 @@ async def login(
     """
     Login via Username + Password.
     
-    Setzt JWT-Token in httpOnly-Cookie.
-    Prüft LDAP (wenn aktiviert) oder DB-Hash.
+    Sets JWT token in httpOnly cookie.
+    Checks LDAP (if enabled) or DB hash.
     """
     body = await request.json()
     username = body.get("username", "").strip()
@@ -74,7 +74,7 @@ async def login(
             detail=tr("Invalid username or password."),
         )
     
-    # JWT-Token erstellen und in Cookie setzen (kein role im Token)
+    # Create JWT token and set it in cookie (no role in the token)
     token_data = {
         "sub": user.id,
         "username": user.username,
@@ -83,7 +83,7 @@ async def login(
     
     set_auth_cookie(response, token)
     
-    # Rolle anzeigen: Admin bleibt "Admin", User zeigt generisch "User"
+    # Show role: admin stays "Admin", user shows generic "User"
     display_role = global_role_label(user)
     return {
         "message": tr("Successfully logged in."),
@@ -98,14 +98,14 @@ async def login(
 
 @router.post("/logout")
 async def logout(response: Response):
-    """Löscht das Session-Cookie."""
+    """Deletes the session cookie."""
     response.delete_cookie(key="access_token", path="/")
     return {"message": tr("Successfully logged out.")}
 
 
 @router.get("/me")
 async def get_me(user: User = Depends(get_current_user)):
-    """Gibt den aktuellen User zurück."""
+    """Returns the current user."""
     display_role = global_role_label(user)
     return {
         "id": user.id,
@@ -120,14 +120,14 @@ async def get_me(user: User = Depends(get_current_user)):
 async def register(
     data: UserCreate,
     session: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),  # Nur Admin kann registrieren
+    current_user: User = Depends(get_current_user),  # Only admin can register
 ):
     """
-    Neue User registrieren (nur für Admin).
+    Register new users (admin only).
     
-    Bei LDAP: Nur Username, Email, Name, Role speichern (kein Password).
+    With LDAP: only store username, email, name, role (no password).
     """
-    # Prüfen, ob Username schon existiert
+    # Check whether the username already exists
     from services.username_service import username_error, username_taken
     if err := username_error(data.username):
         raise HTTPException(400, err)

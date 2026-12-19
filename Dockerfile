@@ -1,11 +1,11 @@
-# AICampus Web-App (FastAPI)
+# AICampus web app (FastAPI)
 #
 # Build:  docker build -t aicampus-app .
-# Lauf:   siehe deploy/compose.local.yml (lokal) bzw. deploy/README.md
+# Run:    see deploy/compose.local.yml (local) or deploy/README.md
 #
-# Die App erwartet ihre Laufzeit-Daten (DB, Uploads, Workspaces,
-# Submissions) im Verzeichnis /app/data — bitte als Volume mounten,
-# sonst gehen die Daten mit dem Container verloren.
+# The app expects its runtime data (DB, uploads, workspaces,
+# submissions) in the directory /app/data — please mount it as a volume,
+# otherwise the data is lost along with the container.
 
 FROM python:3.12-slim
 
@@ -16,8 +16,8 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Dependencies zuerst (Bilde-Cache)
-# libcairo2: System-Bibliothek für cairosvg (SVG-Rasterung im Import)
+# Dependencies first (build cache)
+# libcairo2: system library for cairosvg (SVG rasterization during import)
 COPY requirements.txt .
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libcairo2 \
@@ -27,12 +27,12 @@ RUN apt-get update \
 # Code
 COPY . .
 
-# Laufzeit-Daten (DB, Uploads, …) — per Volume überlagern
+# Runtime data (DB, uploads, …) — overlay via volume
 RUN mkdir -p /app/data
 
 EXPOSE 8000
 
-# timeout-graceful-shutdown: bei Reload/Neustart dürfen offene SSE-Streams
-# (Glocke-Livestream) den Shutdown nicht endlos blockieren — nach 5 s
-# werden verbliebene Verbindungen forciert geschlossen, Clients reconnecten.
+# timeout-graceful-shutdown: on reload/restart, open SSE streams
+# (bell livestream) must not block the shutdown forever — after 5 s
+# remaining connections are closed forcibly, clients reconnect.
 CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "5"]

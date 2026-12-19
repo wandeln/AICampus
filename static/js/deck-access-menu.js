@@ -1,19 +1,19 @@
 // ─────────────────────────────────────────────────────────────────────
-// Zugriffsstufe eines Slide-Decks (Übersicht-Kachel + Editor): ein Button mit
-// EINEM Icon; Klick öffnet ein kleines Menü mit den drei Stufen + Erklärung.
+// Access level of a slide deck (overview tile + editor): one button with
+// ONE icon; click opens a small menu with the three levels + explanation.
 //   <button data-deck-access data-course="1" data-deck="2" data-level="hidden|visible|notes">
-// Setzt per PUT /api/courses/{c}/slides/{d}/access (Sichtbarkeit + Notizen-Freigabe)
-// und lädt danach die Seite neu. Siehe docs/LLM-plans/slide-access-levels-plan.md.
-// data-no-reload (Einladungs-Popup, Taste I): kein Reload, stattdessen Event
-// "access-change" (detail.level) am Button. Die Stufe gilt auch für Gäste mit Einladungslink.
+// Sets via PUT /api/courses/{c}/slides/{d}/access (visibility + notes release)
+// and then reloads the page. See docs/LLM-plans/slide-access-levels-plan.md.
+// data-no-reload (invitation popup, key I): no reload, instead an event
+// "access-change" (detail.level) on the button. The level also applies to guests with an invitation link.
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   const SVG = (inner) => '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + "</svg>";
-  // Auge-Pfade: partials/icons.html (eye_paths) → window.AICAMPUS_ICONS (base.html)
+  // Eye paths: partials/icons.html (eye_paths) → window.AICAMPUS_ICONS (base.html)
   const ICONS = window.AICAMPUS_ICONS || {};
   const EYE = ICONS.eye || "";
   const EYE_OFF = ICONS.eyeOff || "";
-  // Auge (links oben, verkleinert) + kleiner Stift (rechts unten)
+  // Eye (top left, scaled down) + small pencil (bottom right)
   const EYE_PEN = '<g transform="translate(1.5 .5) scale(.8)">' + EYE + '</g><g transform="translate(11 11) scale(.5)" stroke-width="3.4"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></g>';
 
   const LEVELS = [
@@ -87,7 +87,7 @@
     const w = menu.offsetWidth;
     menu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + "px";
     const h = menu.offsetHeight;
-    // unterhalb des Buttons; passt es nicht in den Viewport → darüber
+    // below the button; if it does not fit in the viewport → above
     menu.style.top = (r.bottom + 6 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px";
     document.addEventListener("keydown", onKey, true);
   }
@@ -103,7 +103,7 @@
     });
   }
   document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target)) closeMenu(); });
-  // Live-Update (z. B. MCP): Stufe aller Zugriffs-Buttons eines Decks setzen
+  // Live update (e.g. MCP): set the level of all access buttons of a deck
   function update(deckId, level) {
     document.querySelectorAll(`[data-deck-access][data-deck="${deckId}"]`).forEach((btn) => {
       btn.dataset.level = level;

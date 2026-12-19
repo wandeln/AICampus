@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
 """
-Erzeugt eine Beispiel-Workspace-Aufgabe (Preset "python-ml") zum Testen.
+Creates an example workspace task (preset "python-ml") for testing.
 
-Aufgabe: Kleiner Neuronaler-Netze-Klassifikator auf einem synthetischen
-3-Klassen-Dataset (20 Features). Die Studenten trainieren ein MLP,
-evaluieren es und schreiben Artefakte (results.json, loss.png).
+Task: small neural-network classifier on a synthetic
+3-class dataset (20 features). Students train an MLP,
+evaluate it and write artifacts (results.json, loss.png).
 
-Dateien (Zugriffsklassen):
-  data/  (Ordner 🔒)           → Dataset (read-only, im Container /workspace/data/)
-  main.py, train.py            → ✏️ starter (editierbar)
-  run.sh (🔒)                 → „▶ Ausführen“-Skript (führt main.py aus)
-  test.py + test.sh (🔒)      → öffentliche Self-Check-Tests („🧪 Test“, Wurzel)
-  .tests/test_solution.py (👤)  → privat (pytest-Tests für die Bewertung)
-  .solution/solution.py (👤)    → privat (Musterlösung, spiegelt die editierbaren Pfade)
-  .test_private.sh (👤)         → Judge (wird bei der Bewertung ausgeführt)
-  .test_solution.sh (👤)        → Tutor-Testlauf (Musterlösung + beide Tests)
-  .init_hidden.sh (👤)          → private Init-Phase (hier: no-op)
+Files (access classes):
+  data/  (folder 🔒)           → dataset (read-only, in the container at /workspace/data/)
+  main.py, train.py            → ✏️ starter (editable)
+  run.sh (🔒)                 → "▶ Run" script (runs main.py)
+  test.py + test.sh (🔒)      → public self-check tests ("🧪 Test", root)
+  .tests/test_solution.py (👤)  → private (pytest tests for grading)
+  .solution/solution.py (👤)    → private (model solution, mirrors the editable paths)
+  .test_private.sh (👤)         → judge (run during grading)
+  .test_solution.sh (👤)        → tutor test run (model solution + both tests)
+  .init_hidden.sh (👤)          → private init phase (here: no-op)
 
-Aufruf (vom Projekt-Root):
-    python scripts/create_workspace_example.py <course_id> [--title TITEL] [--dry-run]
+Usage (from the project root):
+    python scripts/create_workspace_example.py <course_id> [--title TITLE] [--dry-run]
 
-Nach dem Anlegen wird on_task_saved() angestoßen (Asset-Sync zu den
-Compute-Agenten). Liegt kein Agent/Server online, wird das gemeldet —
-die Aufgabe ist trotzdem erstellt; der Sync kann später über die
-Tutor-UI (🔄 Sync) nachgeholt werden.
+After creation on_task_saved() is triggered (asset sync to the
+compute agents). If no agent/server is online, this is reported —
+the task is created anyway; the sync can be caught up later via the
+tutor UI (🔄 Sync).
 """
 
 import argparse
@@ -57,7 +57,7 @@ DATASET_CLASSES = 3
 
 
 def generate_dataset_csv() -> str:
-    """3 gut getrennte Gaußsche Wolken → kleines MLP reicht für >90 %."""
+    """3 well-separated Gaussian clouds → a small MLP suffices for >90 %."""
     rng = np.random.default_rng(DATASET_SEED)
     means = rng.normal(0.0, 1.5, size=(DATASET_CLASSES, DATASET_FEATURES))
     per_class = DATASET_SAMPLES // DATASET_CLASSES
@@ -463,9 +463,9 @@ def main() -> int:
         ".test_solution.sh": TEST_SOLUTION_SH,
         ".init_hidden.sh": INIT_HIDDEN_SH,
     }
-    # Zugriffsklassen: Ordner (Erbung auf alle Dateien darunter) +
-    # test.py (System-Skripte wie run.sh/test.sh bekommen ihre Klasse
-    # automatisch per system_file_access)
+    # Access classes: folder (inherited by all files below) +
+    # test.py (system scripts like run.sh/test.sh get their class
+    # automatically via system_file_access)
     file_access = {"test.py": "readonly"}
     folder_access = {
         "data": "readonly",
@@ -476,7 +476,7 @@ def main() -> int:
     if args.dry_run:
         # Nur lokal ausgeben, DB/Task bleiben unangetastet
         from services.workspace_service import task_workspace_dir
-        # dry-run nutzt die Task-ID 0 als Scratch-Verzeichnis
+        # dry-run uses task ID 0 as scratch directory
         base = task_workspace_dir(0)
         for path, content in files.items():
             p = base / path
@@ -489,7 +489,7 @@ def main() -> int:
     with Session(engine) as session:
         course = session.get(Course, args.course_id)
         if course is None:
-            print(f"Kurs {args.course_id} existiert nicht.", file=sys.stderr)
+            print(f"Course {args.course_id} does not exist.", file=sys.stderr)
             return 1
 
         task = Task(
@@ -524,7 +524,7 @@ def main() -> int:
             workspace_service.set_folder_access(session, task, path, acc)
             print(f"  📁 {path} → {acc}")
 
-        # Image + Assets + Init-Build zu den Agenten synchronisieren (best effort)
+        # Sync image + assets + init build to the agents (best effort)
         try:
             result = workspace_service.on_task_saved(session, task)
             for a in result.get("assets", []):
@@ -534,15 +534,15 @@ def main() -> int:
                     f"assets={a.get('assets', {}).get('status', '?')} "
                     f"task_image={a.get('task_image', {}).get('status', '?')}")
         except Exception as e:  # noqa: BLE001
-            print(f"  Hinweis: Asset-Sync fehlgeschlagen ({e}). "
-                  f"Agent offline? Später in der Tutor-UI: 🔄 Sync.",
+            print(f"  Note: asset sync failed ({e}). "
+                  f"Agent offline? Later in the tutor UI: 🔄 Sync.",
                   file=sys.stderr)
 
         status = json.loads(task.workspace_assets_status or "{}")
         print(f"  workspace_assets_status: {json.dumps(status, ensure_ascii=False)}")
         print(f"\nFertig. Task-ID: {task.id}")
-        print("Testen: Tutor-UI → Aufgabe öffnen (Workspace-Ansicht), "
-              "danach Student-Ansicht der Aufgabe (as_student).")
+        print("Test: tutor UI → open the task (workspace view), "
+              "then the student view of the task (as_student).")
     return 0
 
 

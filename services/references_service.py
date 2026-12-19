@@ -1,4 +1,4 @@
-"""Hilfsfunktionen für das Kurs-Quellenverzeichnis (CourseReference)."""
+"""Helpers for the course reference list (CourseReference)."""
 
 from sqlmodel import Session, select
 
@@ -6,9 +6,9 @@ from database.models import CourseReference
 
 
 def build_references_text(session: Session, course_id: int) -> str:
-    """Quellenverzeichnis des Kurses (Key, Autoren, Titel, Kernpunkte) als Text.
+    """Course reference list (key, authors, title, key points) as text.
 
-    Leeres Verzeichnis → "" (aufrufseitig als „kein Quellenverzeichnis“ behandeln).
+    Empty list → "" (callers should treat it as "no reference list").
     """
     rows = session.exec(
         select(CourseReference)

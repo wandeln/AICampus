@@ -1,11 +1,11 @@
 """
-Grading-Service: Koordination zwischen LLM und Feedback-Speicherung.
+Grading service: coordination between LLM and feedback storage.
 
-Orchestriert den kompletten Korrektur-Workflow:
-1. Workspace-Aufgaben -> frischer Einweg-Container (Tests)
-2. LLM korrigiert (Text: direkt, Workspace: mit Test-Output)
-3. Feedback + Punkte in DB speichern
-4. Ergebnis an Frontend zurueckgeben
+Orchestrates the complete grading workflow:
+1. Workspace tasks -> fresh one-shot container (tests)
+2. LLM grades (text: directly, workspace: with test output)
+3. Store feedback + points in DB
+4. Return result to the frontend
 """
 
 import asyncio
@@ -27,14 +27,14 @@ from services.i18n import tr
 
 
 def max_grading_seconds(task: Task, llm_timeout: Optional[int] = None) -> int:
-    """Maximaler Zeitrahmen (Sekunden) für ein LLM-Grading — deckt den
-    serverseitigen Worst-Case ab, damit das Frontend-Polling erst danach
-    aufgibt (früheres Aufgeben erlaubte Nachreichungen neben dem noch
-    laufenden Grading-Job → parallele LLM-Calls → Pileup/Timeouts).
+    """Maximum time frame (seconds) for an LLM grading — covers the
+    server-side worst case, so that frontend polling only gives up
+    afterwards (giving up earlier allowed resubmissions alongside the still
+    running grading job → parallel LLM calls → pileup/timeouts).
 
-    Text/Upload: LLM-Call mit Deadline LLM_TIMEOUT.
-    Workspace: zusätzlich Testlauf (max. 2 Skripte à workspace_timeout).
-    + 60 s Puffer (Workspace-Setup, DB, Retry-Pausen).
+    Text/upload: LLM call with deadline LLM_TIMEOUT.
+    Workspace: plus test run (max. 2 scripts of workspace_timeout each).
+    + 60 s buffer (workspace setup, DB, retry pauses).
     """
     total = llm_timeout if llm_timeout is not None else LLM_TIMEOUT
     if task.task_type.value == "workspace":
@@ -43,14 +43,14 @@ def max_grading_seconds(task: Task, llm_timeout: Optional[int] = None) -> int:
 
 
 class GradingError(RuntimeError):
-    """LLM-Grading fehlgeschlagen (z. B. Timeout). Der Caller
-    (z. B. _run_grading_background) fängt das ab und wirft die
-    Einreichung weg, damit sie nicht als Versuch zählt."""
+    """LLM grading failed (e.g. timeout). The caller
+    (e.g. _run_grading_background) catches this and discards the
+    submission so that it does not count as an attempt."""
 
 
 class GradingService:
     """
-    Koordiniert den kompletten Korrektur-Workflow.
+    Coordinates the complete grading workflow.
 
     Usage:
         grading = GradingService()
@@ -62,10 +62,10 @@ class GradingService:
 
     @staticmethod
     def _require_success(llm_result: dict) -> dict:
-        """Gibt das geparste LLM-JSON zurück. Liefert der LLM-Aufruf
-        success=False (Timeout/Fehler), wird GradingError geworfen —
-        sonst würde ein Timeout stumm als 0-Punkte-Bewertung mit
-        „Kein Feedback generiert.“ gespeichert und als Versuch zählen."""
+        """Returns the parsed LLM JSON. If the LLM call returns
+        success=False (timeout/error), GradingError is raised —
+        otherwise a timeout would be silently stored as a 0-point grade
+        with "No feedback generated." and count as an attempt."""
         if not llm_result.get("success"):
             raise GradingError(tr(
                 "LLM grading failed: {error}",
@@ -74,8 +74,8 @@ class GradingService:
 
     @staticmethod
     def _previous_feedback_text(task: Task, submission: Submission, session: Session) -> str:
-        """LLM-Feedback der früheren Versuche dieses Studenten (Kontext für
-        konsistentes Grading). Leerstring, wenn noch keines existiert."""
+        """LLM feedback on this student's earlier attempts (context for
+        consistent grading). Empty string if there is none yet."""
         prev = session.exec(
             select(Submission)
             .where(Submission.task_id == task.id)
@@ -111,14 +111,14 @@ class GradingService:
         custom_prompt: Optional[str] = None,
     ) -> dict:
         """
-        Korrigiert eine Einreichung.
+        Grades a submission.
 
         Returns:
             {
                 "points": float,
                 "max_points": int,
-                "feedback": Feedback,   # Feedback-Objekt (DB)
-                "comment": str,         # Der Feedback-Text als String (fuer Frontend)
+                "feedback": Feedback,   # Feedback object (DB)
+                "comment": str,         # The feedback text as a string (for the frontend)
             }
         """
         if task.task_type.value == "workspace":
@@ -181,20 +181,20 @@ class GradingService:
         custom_prompt: Optional[str] = None,
     ) -> dict:
         """
-        Workspace-Aufgabe: 1) Einweg-Container mit Student-Snapshot +
-        hidden-Dateien aufsetzen und die Test-Skripte ausfuehren
-        (oeffentliche test.sh + hiddenes Judge .test_private.sh,
-        je falls hinterlegt),
-        2) LLM korrigiert (Dateien + Test-Output).
-        Ohne Test-Skripte: Grading OHNE Test-Ausgaben.
+        Workspace task: 1) set up a one-shot container with the student snapshot +
+        hidden files and run the test scripts
+        (public test.sh + hidden judge .test_private.sh,
+        each if present),
+        2) LLM grades (files + test output).
+        Without test scripts: grading WITHOUT test output.
         """
         from services.workspace_service import (
             workspace_service, TEST_SCRIPT, ensure_fresh_workspace)
         from services.compute_client import ComputeAgentError, ComputeAgentUnavailable
 
         judge = workspace_service.judge_script_path(session, task)
-        # Testlauf-Schritte: öffentliche test.sh (Konvention, falls
-        # hinterlegt) + privater Judge — beide Outputs gehen ans LLM.
+        # Test run steps: public test.sh (convention, if
+        # present) + private judge — both outputs go to the LLM.
         task_file_paths = {
             f.path for f in workspace_service.task_files(session, task)}
         steps: list[tuple[str, str]] = []
@@ -211,7 +211,7 @@ class GradingService:
         client = workspace_service.client_for(agent)
         key = workspace_service.grading_key(task, submission.id)
 
-        # Lauf-Historie: WorkspaceRun-Row (Tutor sieht den Grading-Lauf in der Review)
+        # Run history: WorkspaceRun row (tutor sees the grading run in the review)
         from services.workspace_service import MAX_LOG_CHARS
         run = WorkspaceRun(
             run_id=f"grade-{submission.id}-{int(time.time() * 1000)}",
@@ -245,9 +245,9 @@ class GradingService:
 
         test_output = ""
         try:
-            # Einweg-Workspace: Student-Snapshot + hidden-Dateien (frisch
-            # von der Disk), garantiert frisches Volume (Alt-Überreste
-            # würden den Snapshot stumm überschreiben lassen).
+            # One-shot workspace: student snapshot + hidden files (fresh
+            # from disk), guaranteed fresh volume (old leftovers
+            # would silently overwrite the snapshot).
             starter = workspace_service.grading_starter_files(
                 session, task, submission)
             folders = workspace_service.materialize_folders(
@@ -340,9 +340,9 @@ class GradingService:
         self, task: Task, submission: Submission, session: Session,
         custom_prompt: Optional[str] = None,
     ) -> dict:
-        """Upload-Aufgabe: LLM korrigiert Musterlösung (+ Dateien) +
-        hochgeladene Studenten-Dateien (Binarys/Übergroßes aussortiert,
-        Jupyter-Outputs gestrippt — s. upload_service.collect_upload_texts)."""
+        """Upload task: LLM grades sample solution (+ files) +
+        uploaded student files (binaries/oversized ones filtered out,
+        Jupyter outputs stripped — see upload_service.collect_upload_texts)."""
         from services import upload_service
 
         student_path = upload_service.submission_upload_file(
@@ -390,7 +390,7 @@ class GradingService:
 
     @staticmethod
     def _format_files(files: dict[str, str]) -> str:
-        """Datei-Verzeichnis (Pfad → Text) für den LLM-Prompt."""
+        """File directory (path → text) for the LLM prompt."""
         if not files:
             return "(Keine Dateien hintergelegt)"
         parts = []
@@ -400,7 +400,7 @@ class GradingService:
 
     @staticmethod
     def _format_workspace_run(result: dict, label: str = "") -> str:
-        """Testlauf (Agent-Exec) als lesbaren Text für den LLM."""
+        """Test run (agent exec) as readable text for the LLM."""
         lines = []
         if label:
             lines.append(f"── {label} ──")

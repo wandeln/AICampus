@@ -1,14 +1,14 @@
   (function () {
 // ══════════════════════════════════════════════════════════════
-  // Workspace-Mini-IDE
-  // IIFE: alle Zustände sind instanzlokal → mehrere IDEs pro Seite
-  // möglich (ws_inst). Element-IDs tragen den Instanz-Suffix
-  // (ws-split-handle/-fullscreen-btn ausgenommen — Wrapper-Scope).
+  // Workspace mini IDE
+  // IIFE: all state is instance-local → multiple IDEs per page
+  // possible (ws_inst). Element IDs carry the instance suffix
+  // (ws-split-handle/-fullscreen-btn excluded — wrapper scope).
   // ══════════════════════════════════════════════════════════════
   const WS_INST = {{ ws_inst | default("") | tojson }};
    const $w = (name) =>
      document.getElementById(name + (WS_INST ? "-" + WS_INST : ""));
-   // escapeHtml ist seitenabhängig nicht garantiert → Fallback.
+   // escapeHtml is not guaranteed depending on the page → fallback.
    const wsEsc = (typeof escapeHtml === "function")
      ? escapeHtml
      : (s) => String(s == null ? "" : s).replace(
@@ -16,28 +16,28 @@
          { "&": "&amp;", "<": "&lt;", ">": "&gt;",
            '"': "&quot;", "'": "&#39;" }[c]));
   const WS_API = {{ ws_api | tojson }};
-  // Review-Workspace: null = normaler Live-Workspace, sonst
-  // Submission-Id — der Preview-Proxy wird über ?review=<id> darauf
-  // umgelenkt (separater Container, Zustand aus dem Snapshot).
+  // Review workspace: null = normal live workspace, otherwise
+  // submission id — the preview proxy is redirected to it via ?review=<id>
+  // (separate container, state from the snapshot).
   const WS_REVIEW_ID = {{ ws_review_id | default(none, true) | tojson }};
-  // false = Cold-Instanz (eingebettete Abgabe-Ansicht): der Container
-  // entsteht erst per ▶ Starten; bis dahin zeigt der Dateibaum die
-  // Snapshot-Dateien (read-only) aus dem Einreichungs-Snapshot.
+  // false = cold instance (embedded submission view): the container
+  // is only created via ▶ Start; until then the file tree shows the
+  // snapshot files (read-only) from the submission snapshot.
   const WS_AUTO_START = {{ ws_auto_start | default(true) | tojson }};
   const WS_MAIN_FILE = {{ task.workspace_main_file | tojson }};
-  // Preview-Proxy auf dem Haupt-Port (same-origin → kein Mixed Content)
+  // Preview proxy on the main port (same-origin → no mixed content)
   const PREVIEW_BASE = "";
-  // Subdomain-Modus (gesetzt = PREVIEW_BASE_DOMAIN): jede App-Port hat
-  // eine eigene Subdomain, die Apps laufen auf / — der Handoff-Endpoint
-  // (302-Kette) setzt beim Erstbesuch den Cookie auf der Subdomain.
+  // Subdomain mode (set = PREVIEW_BASE_DOMAIN): each app port has
+  // its own subdomain, the apps run on / — the handoff endpoint
+  // (302 chain) sets the cookie on the subdomain on first visit.
   const PREVIEW_DOMAIN = {{ preview_base_domain | tojson }};
 
-  // ─── Section-Collapse (Terminals / Ports) ─────────────────
-  // Chevron links in der Bar: Liste ein-/ausklappen (Design wie
-  // Image-Specs: Chevron kippt, solange die Liste geöffnet ist).
-  // Der Status-Poll rendert die Listen regelmäßig neu — daher wird
-  // der Collapse-State hier gehalten und in wsSecSync re-angewendet.
-  const wsSecs = { terminals: false, ports: false, taskdesc: false };  // per Default einklappen
+  // ─── Section collapse (terminals / ports) ─────────────────
+  // Chevron on the left in the bar: collapse/expand the list (design like
+  // image specs: chevron flips while the list is open).
+  // The status poll re-renders the lists regularly — therefore the
+  // collapse state is kept here and re-applied in wsSecSync.
+  const wsSecs = { terminals: false, ports: false, taskdesc: false };  // collapsed by default
   const WS_SEC_IDS = {
     terminals: { list: "ws-terminals-list", btn: "ws-terminals-toggle" },
     ports: { list: "ws-ports-list", btn: "ws-ports-toggle" },
@@ -49,23 +49,23 @@
     const btn = $w(ids.btn);
     if (!list || !btn) { return; }
     list.classList.toggle("hidden", !wsSecs[sec]);
-    // Einklappen: untere Bar-Border weg, sonst Doppelborder
+    // Collapsing: remove lower bar border, otherwise double border
     const bar = list.previousElementSibling;
     if (bar) { bar.classList.toggle("border-b", wsSecs[sec]); }
     const chev = btn.querySelector("svg");
-    // Listen wachsen nach oben (Sektionen sind unten fixiert) →
-    // Chevron zeigt geöffnet nach unten, zugeklappt nach oben.
+    // Lists grow upwards (sections are pinned to the bottom) →
+    // chevron points down when open, up when collapsed.
     if (chev) { chev.style.transform = wsSecs[sec] ? "" : "rotate(180deg)"; }
     btn.title = wsSecs[sec] ? _("Collapse list") : _("Expand list");
-    // (Re)Render = Sektionshöhe kann sich geändert haben → Snap/Flush
-    // der Aufgabenstellung nachziehen (idempotent, Doppelaufruf über
-    // wsSecToggle/wsLoadStatus ist beabsichtigt).
+    // (Re)render = section height may have changed → update snap/flush
+    // of the task description (idempotent, double call via
+    // wsSecToggle/wsLoadStatus is intentional).
     wsTaskDescApplyDefault();
   }
-  // Aufgabenstellung: die Base rendert das Markdown bereits für die linke
-  // Spalte — hier lazy ein zweites Mal für den Sidebar-Dropdown (erster
-  // Klick), damit der (teils LaTeX-lastige) Text nicht doppelt am
-  // Seitenanfang gerendert wird.
+  // Task description: the base already renders the markdown for the left
+  // column — here lazily a second time for the sidebar dropdown (first
+  // click), so that the (partly LaTeX-heavy) text is not rendered twice
+  // at the top of the page.
   let wsTaskDescDone = false;
   function wsTaskDescEnsure() {
     if (wsTaskDescDone) return;
@@ -84,11 +84,11 @@
     wsSecs[sec] = !wsSecs[sec];
     if (sec === "taskdesc" && wsSecs.taskdesc) wsTaskDescEnsure();
     wsSecSync(sec);
-    wsTaskDescApplyDefault();  // Snap/Flush nach Öffnen/Schließen
+    wsTaskDescApplyDefault();  // snap/flush after open/close
   }
-  // Ganze Bar (inkl. Heading) klickbar; die Buttons inside optieren per
-  // stopPropagation aus, sonst würden sie doppelt toggeln bzw. beim
-  // Terminal-Öffnen unbeabsichtigt einklappen.
+  // Whole bar (incl. heading) clickable; the buttons inside opt out via
+  // stopPropagation, otherwise they would toggle twice or collapse
+  // unintentionally when opening a terminal.
   $w("ws-terminals-toggle").addEventListener("click", (e) => {
     e.stopPropagation(); wsSecToggle("terminals");
   });
@@ -101,35 +101,35 @@
       e.stopPropagation(); wsSecToggle("taskdesc");
     });
   }
-  // Bar-Klick UND vertikales Drag (verstellt die Aufgabenstellung, wenn
-  // diese geöffnet ist) kommen für alle drei Bars per wsTaskDescDragOn
-  // unten — hier kein generischer Bar-Klick-Listener, sonst doppelt
-  // toggeln.
-  // Initialer Collapse-State (Chevrons/Borders) wird unten NACH der
-  // Geometrie-Init gesetzt: wsSecSync zieht Snap/Flush nach, und das
-  // setzt die Konstanten (WS_TASKDESC_MIN, …) voraus. (TDZ!)
+  // Bar click AND vertical drag (adjusts the task description if
+  // it is open) come for all three bars via wsTaskDescDragOn
+  // below — no generic bar click listener here, otherwise they would
+  // toggle twice.
+  // Initial collapse state (chevrons/borders) is set below AFTER the
+  // geometry init: wsSecSync updates snap/flush, and that
+  // requires the constants (WS_TASKDESC_MIN, …). (TDZ!)
 
-  // ─── Aufgabenstellung: Bar = Klick (Toggle) ODER Drag (Höhe) ──
-  // Ambiguität per Schwellwert: erst ab CLICK_SLOP px vertikaler
-  // Bewegung ist es ein Drag (Höhe verstellen); sonst läuft der
-  // Click-Event normal durch (ein-/ausklappen). Der Click nach einem
-  // Drag wird per „consumed“ geschluckt. Pointer-Capture schon beim
-  // pointerdown, damit schnelle Drags die Bar nicht verlassen und
-  // das Dragging verlieren. Der eigene Wert wird (wie wsorder-)
-  // pro Nutzer+Task in localStorage gehalten; bei jedem Layout-Change
-  // (Vollbild, Split, Resize) wird nur auf den verfügbaren Raum
-  // geklammert — die Liste darf bis ganz nach oben wachsen: der
-  // Dateibaum schrumpft und "snapped" bei < 10 px Restplatz weg, die
-  // Sektionen (inkl. Aufgabenstellung) rücken an die Toolbar (s.
-  // WS_TREE_SNAP). Ab dort ist die Bar oben fixiert.
+  // ─── Task description: bar = click (toggle) OR drag (height) ──
+  // Ambiguity via threshold: only from CLICK_SLOP px of vertical
+  // movement is it a drag (adjust height); otherwise the
+  // click event passes through normally (expand/collapse). The click after a
+  // drag is swallowed via "consumed". Pointer capture already on
+  // pointerdown, so that fast drags do not leave the bar and
+  // lose dragging. The custom value is kept (like wsorder-)
+  // per user+task in localStorage; on every layout change
+  // (fullscreen, split, resize) it is only clamped to the
+  // available space — the list may grow all the way up: the
+  // file tree shrinks and "snaps" away at < 10 px of remaining space, the
+  // sections (incl. task description) move up to the toolbar (see
+  // WS_TREE_SNAP). From there on the bar is pinned at the top.
   const WS_TASKDESC_MIN = 96;
   const WS_TASKDESC_DEF = 320;
-  // Der Dateibaum trägt p-1 (4+4 px): sinkt sein Flex-Restplatz unter
-  // WS_TREE_SNAP, bestünde er nur noch aus dem (durchscheinenden)
-  // Padding-Strippen → er wird ausgeblendet und die Sektionen (u. a.
-  // die Aufgabenstellung) rücken um genau diese Rest-Pixel an die
-  // Toolbar — das 8-px-Strippen wird so unsichtbar, und ws-flush-top
-  // vermeidet den Doppelborder an der Toolbar.
+  // The file tree has p-1 (4+4 px): if its flex remainder drops below
+  // WS_TREE_SNAP, it would consist only of the (translucent)
+  // padding strip → it is hidden and the sections (incl.
+  // the task description) move up to the toolbar by exactly these remaining pixels
+  // — the 8 px strip thus becomes invisible, and ws-flush-top
+  // avoids the double border at the toolbar.
   const WS_TREE_SNAP = 10;
   const wsTaskDescKey = "wstaskdesc-h-" + {{ current_user.id }} + "-" + {{ task.id }} +
     (WS_INST ? "-" + WS_INST : "");
@@ -137,19 +137,19 @@
   try {
     const v = parseInt(localStorage.getItem(wsTaskDescKey), 10);
     if (Number.isFinite(v) && v >= WS_TASKDESC_MIN) wsTaskDescCustom = v;
-  } catch (err) { /* localStorage nicht verfügbar */ }
-  // Einzige Geometrie-Quelle (Drag, Init, Layout-Change, Toggle):
-  // klammert h_want auf den verfügbaren Raum ein und blendet den Baum
-  // bei < WS_TREE_SNAP Restplatz aus. Der Baum ist der einzige
-  // flex-1-Child: ohne ihn stapeln die Sektionen an der Toolbar —
-  // die Aufgabenstellung "snapped" mitsamt Terminals/Ports nach oben
-  // (um exakt die Rest-Pixel des Baums). Ab dort steht die Bar am
-  // oberen Anschlag: weiter Ziehen vergrößert nur noch die Liste
-  // (die Restfläche liegt unten), die Bar rückt nicht weiter. Die
-  // oberste Sektion unter der Toolbar verliert ihren border-top
-  // (ws-flush-top, sonst Doppelborder). Der Baum-Zustand ist
-  // abgeleitet (nicht gespeichert): bei Reload/Resize rekonstruiert
-  // sich alles aus der Listenhöhe.
+  } catch (err) { /* localStorage not available */ }
+  // Single geometry source (drag, init, layout change, toggle):
+  // clamps h_want to the available space and hides the tree
+  // at < WS_TREE_SNAP remaining space. The tree is the only
+  // flex-1 child: without it the sections stack at the toolbar —
+  // the task description "snaps" up together with terminals/ports
+  // (by exactly the remaining pixels of the tree). From there the bar sits
+  // at the upper stop: dragging further only enlarges the list
+  // (the remaining area is at the bottom), the bar does not move further. The
+  // topmost section below the toolbar loses its border-top
+  // (ws-flush-top, otherwise double border). The tree state is
+  // derived (not stored): on reload/resize everything is
+  // reconstructed from the list height.
   function wsTaskDescApply(h_want, persist) {
     const sec = $w("ws-taskdesc-sec");
     const list = $w("ws-taskdesc-list");
@@ -163,8 +163,8 @@
     const auxEls = ["ws-terminals-sec", "ws-ports-sec"]
       .map($w)
       .filter(Boolean);
-    // used = sichtbare Geschwister (Toolbar + Terminals/Ports; ohne
-    // Container sind die Aux-Sektionen hidden → 0).
+    // used = visible siblings (toolbar + terminals/ports; without
+    // container the aux sections are hidden → 0).
     let used = 0, auxSecs = 0;
     for (const el of col.children) {
       if (el === sec || el === tree || el.classList.contains("hidden")) continue;
@@ -172,23 +172,23 @@
       used += h;
       if (auxEls.includes(el)) auxSecs += h;
     }
-    // Restplatz für den Baum (bzw. Restfläche unten, wenn der Baum
-    // ausgeblendet ist), wenn die Liste h_want hoch wäre:
+    // Remaining space for the tree (or remaining area at the bottom if the tree
+    // is hidden) if the list were h_want high:
     const share = C - used - 1 - barH - (open ? h_want : 0);
     const treeHidden = open && share < WS_TREE_SNAP;
-    // Ohne Terminals/Ports steht die Sektion selbst direkt an der
-    // Toolbar → flush, und die Liste nimmt den 1-px-Vorteil mit.
+    // Without terminals/ports the section itself sits directly at the
+    // toolbar → flush, and the list takes the 1 px advantage along.
     const descFlush = open && treeHidden && auxSecs <= 0.5;
     const maxH = Math.max(WS_TASKDESC_MIN, C - used - barH - (descFlush ? 0 : 1));
     const h = Math.max(WS_TASKDESC_MIN, Math.min(h_want, maxH));
-    // Feste Höhe (nicht nur max-height): das Panel belegt exakt die
-    // eingestellte Größe — auch bei kurzem Inhalt. Inline max-height
-    // überschreibt die Tailwind-Fallback-Klasse max-h-56.
+    // Fixed height (not just max-height): the panel occupies exactly the
+    // set size — even with short content. Inline max-height
+    // overrides the Tailwind fallback class max-h-56.
     list.style.height = h + "px";
     list.style.maxHeight = h + "px";
     tree.classList.toggle("hidden", treeHidden);
-    // Border-T: oberste Sektion unter der Toolbar = flush, sonst
-    // Doppelborder mit der Toolbar-Border-b.
+    // Border-T: topmost section below the toolbar = flush, otherwise
+    // double border with the toolbar border-b.
     const topAux = auxEls.find((el) => !el.classList.contains("hidden"));
     for (const el of auxEls) {
       el.classList.toggle("ws-flush-top", treeHidden && el === topAux);
@@ -203,18 +203,18 @@
   function wsTaskDescApplyDefault() {
     wsTaskDescApply(wsTaskDescCustom == null ? WS_TASKDESC_DEF : wsTaskDescCustom);
   }
-  // Bar-Geste für alle drei Sektions-Bars (Terminals, Ports,
-  // Aufgabenstellung): Klick = eigene Sektion toggeln, vertikales Drag
-  // (ab WS_DRAG_SLOP px Bewegung) = Höhe der Aufgabenstellung verstellen
-  // — aber nur, wenn sie geöffnet ist (sonst bleibt es ein Klick). Der
-  // Ambiguitäts-Entscheid und Pointer-Capture laufen wie bei einer Bar;
-  // der Click nach einem Drag wird per „consumed“ geschluckt, damit die
-  // Sektion nicht zusätzlich toggelt.
-  const WS_DRAG_SLOP = 5;  // px vertikale Toleranz, bevor es ein Drag ist
+  // Bar gesture for all three section bars (terminals, ports,
+  // task description): click = toggle own section, vertical drag
+  // (from WS_DRAG_SLOP px of movement) = adjust task description height
+  // — but only if it is open (otherwise it stays a click). The
+  // ambiguity decision and pointer capture work as with a single bar;
+  // the click after a drag is swallowed via "consumed", so that the
+  // section does not additionally toggle.
+  const WS_DRAG_SLOP = 5;  // px vertical tolerance before it counts as a drag
   function wsTaskDescDragOn(bar, secId) {
-    // Bar-Klick (Toggle) braucht KEINE taskdesc-Sektion — nur der
-    // Höhen-Drag (list). Auch ohne Aufgabenstellung müssen die
-    // Terminal-/Port-Bars klickbar bleiben.
+    // Bar click (toggle) needs NO taskdesc section — only the
+    // height drag (list). Even without a task description the
+    // terminal/port bars must stay clickable.
     if (!bar) return;
     const list = $w("ws-taskdesc-list");
     let consumed = false;
@@ -225,7 +225,7 @@
     if (!list) return;
     bar.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (!wsSecs.taskdesc) return;  // zugeklappt: nur regulärer Klick
+      if (!wsSecs.taskdesc) return;  // collapsed: regular click only
       const startY = e.clientY;
       const startH = parseFloat(list.style.height) || WS_TASKDESC_DEF;
       let dragging = false;
@@ -244,7 +244,7 @@
         bar.removeEventListener("pointercancel", onUp);
         document.body.classList.remove("ws-split-drag", "ws-split-drag-v");
         if (dragging) {
-          consumed = true;  // der nachfolgende Click darf nicht toggeln
+          consumed = true;  // the following click must not toggle
           wsTaskDescApply(parseFloat(list.style.height) || WS_TASKDESC_DEF, true);
         }
       }
@@ -263,11 +263,11 @@
   wsSecSync("ports");
   wsSecSync("taskdesc");
 
-  // Gemeinsame Baum/Editor-Komponente (workspace.js). Student-Config:
-  // nur Bereiche der effektiven Klasse ✏️ edit sind editierbar;
-  // Skript-Runs/Terminals bleiben hier. Ordner-Umbenennen/-Löschen nur
-  // für editierbare Ordner ohne fixe Zugriffs-Klasse (dirOpGate
-  // blockiert 🔒/👤-Inhalt und explizite Ordner-Klassen).
+  // Shared tree/editor component (workspace.js). Student config:
+  // only areas of the effective class ✏️ edit are editable;
+  // script runs/terminals stay here. Folder rename/delete only
+  // for editable folders without a fixed access class (dirOpGate
+  // blocks 🔒/👤 content and explicit folder classes).
   const wsUI = WorkspaceUI.init({
     treeEl: $w("ws-filetree"),
     editorEl: $w("ws-editor"),
@@ -280,12 +280,12 @@
     canDelete: true,
     canMove: true,
     canUpload: true,
-    canReorder: true,  // nur lokal (localStorage) — eigene Ansicht
+    canReorder: true,  // local only (localStorage) — own view
     localOrderKey: "wsorder-" + {{ current_user.id }} + "-" + {{ task.id }} +
       (WS_INST ? "-" + WS_INST : ""),
-    allowBulk: true,  // editierbare Ordner umbenennen/löschen (dirOpGate)
-    folderApi: true,  // Ordner on-disk verwalten (anlegen/verschieben/
-                      // löschen — auch leere bleiben nach Reload sichtbar)
+    allowBulk: true,  // rename/delete editable folders (dirOpGate)
+    folderApi: true,  // manage folders on disk (create/move/
+                      // delete — even empty ones stay visible after reload)
     saveStateEl: $w("ws-save-state"),
     moveGate: (src, dst) =>
       (wsUI.accessOf(src) === "edit" && wsUI.accessOf(dst) === "edit")
@@ -294,22 +294,22 @@
     onViewChanged: (view) => wsSetView(view),
     onRunScript: wsRunScript,
     onStopScript: wsStopScript,
-    runDisabled: wsRunBlocked,  // ▶ im Baum blockieren, Container läuft nicht
+    runDisabled: wsRunBlocked,  // block ▶ in the tree, container not running
   });
-  // Container-Status (Datei-/Editor-Status lebt in wsUI)
+  // Container status (file/editor state lives in wsUI)
   const wsState = { status: null };
-  // Cold-Instanz (eingebettete Abgabe-Ansicht): Review-Workspace noch
-  // nie gestartet (state "absent") → Snapshot-Dateien (read-only) aus
-  // dem Einreichungs-Snapshot, Schreibaktionen deaktiviert; ▶ Starten
-  // legt den Container aus dem Snapshot an.
+  // Cold instance (embedded submission view): review workspace never
+  // started yet (state "absent") → snapshot files (read-only) from
+  // the submission snapshot, write actions disabled; ▶ Start
+  // creates the container from the snapshot.
   function wsIsCold() {
     return WS_REVIEW_ID != null && !WS_AUTO_START &&
       !(wsState.status && wsState.status.container &&
         wsState.status.container.state === "running");
   }
 
-  // Gestoppt/slept mit Sleep-Backup: Dateien werden read-only aus dem
-  // Backup serviert (Baum + Inhalte) — alle Schreibaktionen blockiert.
+  // Stopped/slept with sleep backup: files are served read-only from the
+  // backup (tree + contents) — all write actions blocked.
   function wsFromBackup() {
     const s = wsState.status;
     return !!(s && !s.degraded && s.container &&
@@ -317,20 +317,20 @@
               s.container.files_from_backup);
   }
 
-  // ▶-Buttons im Baum blockieren: Status noch unbekannt, Agent down oder
-  // Container nicht (laufend) — sonst wäre der Run ein PTY-Fehler.
+  // Block ▶ buttons in the tree: status still unknown, agent down or
+  // container not (running) — otherwise the run would be a PTY error.
   function wsRunBlocked() {
     const s = wsState.status;
     if (!s || s.degraded) return true;
     return !(s.container && s.container.state === "running");
   }
 
-  // ─── View-Schalter (Editor | Medien | Terminal | Preview) ────────
-  // Die rechte Fläche zeigt genau eine Ansicht; workspace.js meldet
-  // „editor“/„media“, Terminal/Preview werden hier gewechselt.
-  // Global genau EIN fokussiertes Element über Verzeichnis/Terminals/
-  // Ports: die aktuelle View entscheidet, welche Liste ihre
-  // Aktive-Markierung zeigt (Datei-Highlight via setFileFocused).
+  // ─── View switch (editor | media | terminal | preview) ────────
+  // The right area shows exactly one view; workspace.js reports
+  // "editor"/"media", terminal/preview are switched here.
+  // Globally exactly ONE focused element across directory/terminals/
+  // ports: the current view decides which list shows its
+  // active marker (file highlight via setFileFocused).
   let wsView = "editor";
   function wsSetView(view) {
     wsView = view;
@@ -343,9 +343,9 @@
     wsUI.setFileFocused(view === "editor" || view === "media");
     wsTerm.focused = view === "terminal";
     wsPrev.focused = view === "preview";
-    wsPortsRender();  // rendert Port-Liste + Terminal-Liste (neue Markierung)
+    wsPortsRender();  // renders port list + terminal list (new marker)
     if (view === "editor" || view === "media") {
-      wsUI.refreshEditor();  // CodeMirror war versteckt → neu vermessen
+      wsUI.refreshEditor();  // CodeMirror was hidden → re-measure
     }
     if (view === "terminal" && wsTerm.active) {
       const act = wsTerm.active;
@@ -357,14 +357,14 @@
     }
   }
 
-  // ─── Status-Banner ────────────────────────────────────────
-  // opts.refreshFiles = false: nur Banner/Ports/Buttons (8-s-Poll) —
-  // den Baum NICHT rerendern (D&D/Kontextmenü blieben ungestört).
+  // ─── Status banner ────────────────────────────────────────
+  // opts.refreshFiles = false: only banner/ports/buttons (8 s poll) —
+  // do NOT re-render the tree (D&D/context menu stay undisturbed).
   async function wsLoadStatus(opts) {
     const refreshFiles = !opts || opts.refreshFiles !== false;
     const banner = $w("ws-banner");
     try {
-      // Cold-Instanz: Status ohne Ensure (kein Auto-Start des Containers)
+      // Cold instance: status without ensure (no auto-start of the container)
       const res = await fetch(
         WS_API + "/status" + (WS_AUTO_START ? "" : "?ensure=false"),
         { credentials: "same-origin" });
@@ -372,15 +372,15 @@
       wsState.status = data;
       wsRenderBanner();
       wsPortsRender();
-      // Terminals/Ports-Sektionen können (de)appear/en → Baum-Snap und
-      // Flush-Border müssen nachgezogen werden.
+      // Terminals/ports sections can (dis)appear → tree snap and
+      // flush border must be updated.
       wsTaskDescApplyDefault();
       if (!data.degraded) {
-        // Gestoppt (hold „user“/„quota“): kein Auto-Start. Mit Sleep-
-        // Backup kommen die Dateien read-only aus dem Backup (Baum +
-        // Inhalte); ohne Backup (Idle-Sweep lief noch nicht) zeigt der
-        // Baum statt des ewigen „Dateien werden geladen …“-Placeholders
-        // eine klare Meldung. (Cold-Instanz: eigene Snapshot-Pipeline.)
+        // Stopped (hold "user"/"quota"): no auto-start. With sleep
+        // backup the files come read-only from the backup (tree +
+        // contents); without backup (idle sweep has not run yet) the
+        // tree shows a clear message instead of the eternal "Loading files …"
+        // placeholder. (Cold instance: own snapshot pipeline.)
         const c = data.container;
         const stopped = !wsIsCold() && !!(c && c.state && c.state !== "running");
         const fromBackup = stopped && !!c.files_from_backup;
@@ -394,8 +394,8 @@
             await wsUI.refresh();
           }
         } else if (fromBackup && !wsState.backupTreeShown) {
-          // Backup ist inzwischen entstanden (Idle-Sweep) → Baum einmal
-          // füllen; die Backup-Inhalte ändern sich nicht (gestoppt).
+          // Backup has meanwhile been created (idle sweep) → fill the tree once;
+          // the backup contents do not change (stopped).
           wsState.backupTreeShown = true;
           await wsUI.refresh();
         }
@@ -412,14 +412,14 @@
     }
   }
 
-  // Icons für den Start/Stop-Toggle (SVG statt Emoji — geräteunabhängig).
+  // Icons for the start/stop toggle (SVG instead of emoji — device independent).
   const WS_PLAY_SVG = '<svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   const WS_STOP_SVG = '<svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
 
-  // Busy-State für den Start/Stop-Toggle: während des Requests bleibt
-  // der Button deaktiviert (Label „Stoppt …“/„Startet …“). Ohne den
-  // Guard würde der 8-s-Status-Poll (wsRenderBanner) ihn reaktivieren,
-  // obwohl der Agent noch stoppt/startet.
+  // Busy state for the start/stop toggle: during the request the
+  // button stays disabled (label "Stopping …"/"Starting …"). Without the
+  // guard the 8 s status poll (wsRenderBanner) would re-enable it
+  // although the agent is still stopping/starting.
   let wsToggling = false;
 
   function wsRenderBanner() {
@@ -468,7 +468,7 @@
     }
     wsRenderUsage();
     setWsToolbarEnabled(!s.degraded && !wsIsCold(), !wsFromBackup());
-    wsUI.setRunDisabled(wsRunBlocked());  // ▶ im Baum folgt dem Container-Status
+    wsUI.setRunDisabled(wsRunBlocked());  // ▶ in the tree follows the container status
     const toggle = $w("ws-toggle-btn");
     if (toggle && !wsToggling) {
       const running = !s.degraded && s.container && s.container.state === "running";
@@ -483,7 +483,7 @@
     }
   }
 
-  // RAM/Disk-Nutzung in der Status-Leiste (dezent, tabellarische Ziffern).
+  // RAM/disk usage in the status bar (subtle, tabular figures).
   function wsRenderUsage() {
     const el = $w("ws-usage");
     if (!el) return;
@@ -513,9 +513,9 @@
   }
 
   function setWsToolbarEnabled(enabled, create = enabled) {
-    // create: Datei-/Umfeld-Erstellung (neue Datei/Ordner, Upload, Reset,
-    // Terminal) — im Backup-Modus (gestoppt + Backup) gesperrt, obwohl
-    // Submit/Refresh weiter erlaubt bleiben.
+    // create: file/environment creation (new file/folder, upload, reset,
+    // terminal) — blocked in backup mode (stopped + backup), although
+    // submit/refresh remain allowed.
     ["submit-btn", "ws-tree-refresh-btn"].forEach(id => {
       const el = $w(id);
       if (el) el.disabled = !enabled;
@@ -527,17 +527,17 @@
     });
   }
 
-  // ─── Terminals (xterm.js → WS → Agent → docker-exec-PTY) ────────
-  // Sessions: {id, label, ws, term, fit, holder, dead}. Die xterm-
-  // Instanzen leben in #ws-term-host (display-Toggle je Session —
-  // NIE Container leeren, sonst wären andere Sessions weg).
+  // ─── Terminals (xterm.js → WS → agent → docker-exec PTY) ────────
+  // Sessions: {id, label, ws, term, fit, holder, dead}. The xterm
+  // instances live in #ws-term-host (display toggle per session —
+  // NEVER empty the container, otherwise other sessions would be gone).
   const wsTerm = { sessions: [], seq: 0, active: null, focused: false };
-  // WS-Protokoll: Binary = rohes Terminal-Input, Text = Kontrolle (resize).
+  // WS protocol: binary = raw terminal input, text = control (resize).
   const wsTermEncoder = new TextEncoder();
 
-  // Auto-Refresh des Dateibaums, solange ≥1 Terminal lebt (mkdir/rm etc.
-  // erscheinen ohne manuellen „Aktualisieren“-Klick). Nur bei echtem
-  // Daten-Change (Signatur = Pfade+Größen + Ordner-Pfade).
+  // Auto-refresh of the file tree while ≥1 terminal is alive (mkdir/rm etc.
+  // appear without a manual "Refresh" click). Only on a real
+  // data change (signature = paths+sizes + folder paths).
   const wsTreeAutoRefresh = { timer: null, sig: null };
   function wsTreeAutoRefreshUpdate() {
     const active = wsTerm.sessions.some((s) => !s.dead);
@@ -562,7 +562,7 @@
         await wsUI.refresh();
       }
       wsTreeAutoRefresh.sig = sig;
-    } catch (err) { /* Status-Poll meldet */ }
+    } catch (err) { /* status poll reports */ }
   }
 
   function wsTermRenderList() {
@@ -603,9 +603,9 @@
 
   function wsTermClose(s) {
     wsTermClearRun(s);
-    // Handler abkoppeln + xterm-Instanz entsorgen (kein Leck pro
-    // geschlossenem Terminal; onmessage könnte sonst noch auf die
-    // disposed Instanz schreiben).
+    // Detach handlers + dispose xterm instance (no leak per
+    // closed terminal; onmessage could otherwise still write to the
+    // disposed instance).
     try { s.ws.onopen = null; s.ws.onmessage = null; s.ws.onclose = null; } catch (err) { /* ignore */ }
     try { s.ws.close(); } catch (err) { /* ignore */ }
     try { s.term.dispose(); } catch (err) { /* ignore */ }
@@ -652,8 +652,8 @@
     s.term.open(s.holder);
 
     const wsProto = location.protocol === "https:" ? "wss://" : "ws://";
-    // ?cmd=<pfad>: PTY startet das Skript direkt als Hauptprozess
-    // (statt interaktiver Shell) — für die Play-Buttons im Baum.
+    // ?cmd=<path>: PTY starts the script directly as the main process
+    // (instead of an interactive shell) — for the play buttons in the tree.
     s.ws = new WebSocket(wsProto + location.host + WS_API + "/terminal"
       + ((opts && opts.cmd) ? "?cmd=" + encodeURIComponent(opts.cmd) : ""));
     s.ws.binaryType = "arraybuffer";
@@ -671,7 +671,7 @@
       if (ctrl && ctrl.type === "exit") {
         s.dead = true;
         wsTermClearRun(s);
-        if (s.scriptPath) wsUI.refresh();  // Skript-Artefakte im Baum
+        if (s.scriptPath) wsUI.refresh();  // script artifacts in the tree
         s.term.write("\r\n[" + _("Process ended") + (ctrl.code != null ? " (exit " + ctrl.code + ")" : "") + "]\r\n");
         wsTermRenderList();
         wsTreeAutoRefreshUpdate();
@@ -694,10 +694,10 @@
       wsTermRenderList();
       wsTreeAutoRefreshUpdate();
     };
-    // WICHTIG: Methoden-Form „term.onData(cb)“ — KEINE Property-Zuweisung!
-    // In dieser xterm-Version ist Terminal.onData (wie onResize) ein
-    // getter-only-Accessor ohne Setter: „term.onData = fn“ schlägt in
-    // Non-Strict-JS stillfehend fehl und der Handler wird nie registriert.
+    // IMPORTANT: method form "term.onData(cb)" — NO property assignment!
+    // In this xterm version Terminal.onData (like onResize) is a
+    // getter-only accessor without setter: "term.onData = fn" fails silently in
+    // non-strict JS and the handler is never registered.
     s.term.onData((data) => {
       if (s.ws.readyState !== WebSocket.OPEN) return;
       try {
@@ -710,7 +710,7 @@
       }
     });
     wsTerm.sessions.push(s);
-    wsSecs.terminals = true;  // neue Session soll in der Liste sichtbar sein
+    wsSecs.terminals = true;  // new session should be visible in the list
     wsTermRenderList();
     wsTermSelect(s);
     requestAnimationFrame(() => { try { s.fit.fit(); } catch (err) { /* ignore */ } });
@@ -718,15 +718,15 @@
     return s;
   }
 
-  // ─── Terminal-Input-Fallback (Focus-unabhängig) ─────────────
-  // xterms term.onData feuert NUR, wenn das versteckte Hilfs-Textarea
-  // (xterm-helper-textarea) den DOM-Fokus hat — der geht hier leicht
-  // verloren (Klicks auf Buttons/Body/Baum) → ohne Fallback erscheint
-  // nichts im PTY. Solange die Terminal-View aktiv ist und der Fokus
-  // auf einem „harmlosen" Element liegt, werden die Tasten hier an
-  // die aktive (sichtbare) Session weitergeleitet. Liegt der Fokus
-  // auf xterms Textarea, ist der xterm-eigene onData-Weg zuständig
-  // (→ hier überspringen, keine doppelte Eingabe).
+  // ─── Terminal input fallback (focus independent) ─────────────
+  // xterm's term.onData fires ONLY if the hidden helper textarea
+  // (xterm-helper-textarea) has DOM focus — which is easily
+  // lost here (clicks on buttons/body/tree) → without fallback nothing
+  // appears in the PTY. As long as the terminal view is active and focus
+  // is on a "harmless" element, the keys are forwarded here to
+  // the active (visible) session. If focus is
+  // on xterm's textarea, xterm's own onData path is responsible
+  // (→ skip here, no double input).
   const WS_TERM_KEYS = {
     Enter: "\r", Backspace: "\x7f", Tab: "\t", Escape: "\x1b",
     ArrowUp: "\x1b[A", ArrowDown: "\x1b[B",
@@ -746,12 +746,12 @@
               t.closest("input, textarea, select") ||
               (t.classList && t.classList.contains("xterm-helper-textarea")));
   }
-  // Fallback darf nur greifen, wenn der Fokus „irgendwo harmlos" liegt:
-  // auf <body> oder im xterm-Bereich der aktiven Session. Auf Buttons
-  // oder anderen Fokus-Elementen gehören die Keys dem Browser (Enter
-  // aktiviert den Button, nicht \r im PTY), und bei aktiver Text-
-  // selektion muss Strg-C & Co. kopieren — nicht in das Terminal
-  // wandern.
+  // The fallback may only kick in if focus is "somewhere harmless":
+  // on <body> or in the xterm area of the active session. On buttons
+  // or other focus elements the keys belong to the browser (Enter
+  // activates the button, not \r in the PTY), and with an active text
+  // selection Ctrl-C & co. must copy — not
+  // go to the terminal.
   function wsTermFallbackBlocked() {
     const sel = window.getSelection ? window.getSelection() : null;
     if (sel && sel.type === "Range" && sel.toString().length > 0) return true;
@@ -762,21 +762,21 @@
   }
   function wsTermKeyFallback(e) {
     if (wsView !== "terminal" || !wsTerm.active || wsTerm.active.dead) return;
-    if (e.metaKey || e.defaultPrevented) return;  // Browser-Shortcuts (Ctrl+S = workspace.js-Save)
-    if (wsTermEditableTarget(e.target)) return;   // xterm-Weg bzw. echte Eingabefelder
+    if (e.metaKey || e.defaultPrevented) return;  // browser shortcuts (Ctrl+S = workspace.js save)
+    if (wsTermEditableTarget(e.target)) return;   // xterm path or real input fields
     if (document.querySelector(".ws-ctx-menu")) return;
     if (wsTermFallbackBlocked()) return;
     let data = null;
     if (e.ctrlKey) {
       const k = (e.key || "").toLowerCase();
-      if (k === "v") return;  // → paste-Event (wsTermPasteFallback)
+      if (k === "v") return;  // → paste event (wsTermPasteFallback)
       if (k.length === 1 && k >= "a" && k <= "z") {
         data = String.fromCharCode(k.charCodeAt(0) - 96);  // Ctrl+C → \x03 …
       } else if (e.key === "Enter") {
         data = "\r";
       }
     } else if (e.altKey && e.key.length === 1) {
-      data = "\x1b" + e.key;  // Alt+Leiter → ESC-Präfix
+      data = "\x1b" + e.key;  // Alt+key → ESC prefix
     } else if (e.key in WS_TERM_KEYS) {
       data = WS_TERM_KEYS[e.key];
     } else if (e.key.length === 1) {
@@ -800,22 +800,22 @@
   document.addEventListener("keydown", wsTermKeyFallback);
   document.addEventListener("paste", wsTermPasteFallback);
 
-  // Fokus-Verstärkung: Klick in den Terminal-Bereich → aktive Session
-  // scharf fokussieren (xterm macht das am Screen-Element, hier die
-  // Holder-Ebene zusätzlich abdecken, z. B. Rand-Pixel/Padding).
+  // Focus reinforcement: click into the terminal area → focus the active session
+  // sharply (xterm does this on the screen element, here additionally cover
+  // the holder level, e.g. edge pixels/padding).
   $w("ws-term-host").addEventListener("mousedown", () => {
     if (wsTerm.active) {
       requestAnimationFrame(() => { try { wsTerm.active.term.focus(); } catch (err) { /* ignore */ } });
     }
   });
 
-  // ─── Play/Stop für .sh-Skripte im Baum (▶ zwischen Access-Icon ──
-  // und Name, s. workspace.js fileRow) ──────────────────────────────
-  // Ein Terminal pro Skript (wiederverwendbar). Die PTY startet das
-  // Skript direkt als Hauptprozess (WS-Query-Param ?cmd=<pfad>); bei
-  // Skript-Ende schließt die PTY → {"type":"exit"} dreht den Button
-  // um (wsTermClearRun). Stop = Ctrl+C (SIGINT an Foreground-Prozess).
-  // Der Zustand wird per wsUI.setScriptRun im Baum umgeflaggt (▶↔⏹).
+  // ─── Play/stop for .sh scripts in the tree (▶ between access icon ──
+  // and name, see workspace.js fileRow) ──────────────────────────────
+  // One terminal per script (reusable). The PTY starts the
+  // script directly as the main process (WS query param ?cmd=<path>); when the
+  // script ends the PTY closes → {"type":"exit"} flips the button
+  // back (wsTermClearRun). Stop = Ctrl+C (SIGINT to foreground process).
+  // The state is re-flagged in the tree via wsUI.setScriptRun (▶↔⏹).
   function wsTermClearRun(s) {
     if (s && s.runActive) {
       s.runActive = false;
@@ -841,14 +841,14 @@
     wsUI.setScriptRun(path, false);
   }
 
-  // Fenster-Resize → aktives Terminal neu fitten. Der Fit MUSS im
-  // requestAnimationFrame laufen (nicht synchron im Resize-Event!):
-  // term.resize() triggert xterms interne Zell-Neumessung, die erst
-  // im Folgeramen fertig ist — synchron danach gemessen ist die
-  // Zellgröße noch 0 → FitAddon liefert still null (kein Resize-
-  // Message an das PTY) → die Shell behält die alte Breite → ihr
-  // Zeilenumbruch weicht vom Rendering ab → Backspace über den
-  // Zeilenumbruch bricht ab.
+  // Window resize → re-fit the active terminal. The fit MUST run in
+  // requestAnimationFrame (not synchronously in the resize event!):
+  // term.resize() triggers xterm's internal cell re-measurement, which is only
+  // finished in the following frame — measured synchronously afterwards the
+  // cell size is still 0 → FitAddon silently returns null (no resize
+  // message to the PTY) → the shell keeps the old width → its
+  // line wrapping deviates from the rendering → backspace across the
+  // line break breaks.
   window.addEventListener("resize", () => {
     const act = wsTerm.active;
     if (act && !act.dead && wsView === "terminal") {
@@ -858,9 +858,9 @@
     }
   });
 
-  // Layout-Change OHNE Fenster-Resize (Split-Handle losgelassen,
-  // Fullscreen-Wechsel — workspace.js feuert „ws-layout-changed“)
-  // → aktives Terminal neu fitten (gleiche rAF-Logik wie oben).
+  // Layout change WITHOUT window resize (split handle released,
+  // fullscreen switch — workspace.js fires "ws-layout-changed")
+  // → re-fit the active terminal (same rAF logic as above).
   document.addEventListener("ws-layout-changed", () => {
     const act = wsTerm.active;
     if (act && !act.dead && wsView === "terminal") {
@@ -870,7 +870,7 @@
     }
   });
 
-  // ─── Ports (Preview: iframe auf den Preview-Proxy) ──────────
+  // ─── Ports (preview: iframe on the preview proxy) ──────────
   const wsPrev = { port: null, url: null, sub: "/", focused: false };
 
   function wsPortsRender() {
@@ -878,7 +878,7 @@
     const avail = !!(s && !s.degraded);
     $w("ws-terminals-sec").classList.toggle("hidden", !avail);
     $w("ws-ports-sec").classList.toggle("hidden", !avail);
-    wsTermRenderList();  // Terminal-Liste aktuell halten (Placeholder „Keine Terminals")
+    wsTermRenderList();  // keep terminal list current (placeholder "No terminals")
     if (!avail) return;
     const list = $w("ws-ports-list");
     const ports = s.ports || [];
@@ -911,15 +911,15 @@
     wsSecSync("ports");
   }
 
-  // Adresse = Subdomain (Handoff, s. PREVIEW_DOMAIN) ODER
-  // /preview/{task}/{port} + Subpath. In der Leiste zeigt nur das
-  // „wichtige Ende“ (Subpath, z. B. /greet/world) — die volle URL
-  // liefert „↗ In neuem Tab öffnen“.
+  // Address = subdomain (handoff, see PREVIEW_DOMAIN) OR
+  // /preview/{task}/{port} + subpath. In the bar only the
+  // "important end" (subpath, e.g. /greet/world) is shown — the full URL
+  // is provided by "↗ Open in new tab".
   function wsPrevUrl(sub) {
     if (PREVIEW_DOMAIN) {
-      // Subdomain-Modus: Label kennt nur der Server → immer über den
-      // Handoff (setzt Cookie, 302 auf die App). Subpath als path-Param.
-      // Review: review-Param → eigener Review-Label (…-r<id>…).
+      // Subdomain mode: only the server knows the label → always via the
+      // handoff (sets cookie, 302 to the app). Subpath as path param.
+      // Review: review param → own review label (…-r<id>…).
       return "/preview-handoff/" + {{ task.id }} + "?port=" + wsPrev.port +
              (sub && sub !== "/" ? "&path=" + encodeURIComponent(sub) : "") +
              (WS_REVIEW_ID != null ? "&review=" + WS_REVIEW_ID : "");
@@ -945,9 +945,9 @@
     wsPrevApplySub("/", true);
     wsSetView("preview");
   }
-  // Leiste editierbar: Enter navigiert. Relative Pfade ("greet/world"),
-  // absolute Pfade ("/greet/world") und Querystrings ("/search?q=1")
-  // werden gegen den Origin geparst → nur Pfad + Query bleiben.
+  // Bar editable: Enter navigates. Relative paths ("greet/world"),
+  // absolute paths ("/greet/world") and query strings ("/search?q=1")
+  // are parsed against the origin → only path + query remain.
   $w("ws-preview-url").addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !wsPrev.port) return;
     e.preventDefault();
@@ -956,11 +956,11 @@
     catch (err) { return; }
     wsPrevApplySub(u.pathname + u.search || "/", true);
   });
-  // App-interne Navigation im iframe (same-origin) → Leiste + ↗ mitführen,
-  // ohne laufende Eingaben zu überschreiben.
+  // App-internal navigation in the iframe (same-origin) → follow bar + ↗,
+  // without overwriting ongoing input.
   $w("ws-preview-frame").addEventListener("load", () => {
     if (wsView !== "preview" || !wsPrev.port) return;
-    // Subdomain: Cross-Origin, keine Sync möglich.
+    // Subdomain: cross-origin, no sync possible.
     if (PREVIEW_DOMAIN) return;
     const input = $w("ws-preview-url");
     if (document.activeElement === input) return;
@@ -970,8 +970,8 @@
       const prefix = "/preview/" + {{ task.id }} + "/" + wsPrev.port;
       if (!loc.pathname.startsWith(prefix)) return;
       let search = loc.search || "";
-      // Review-Param ist Infrastruktur (Proxy-Target), kein Teil der
-      // App-URL → aus der Leiste herausfiltern.
+      // Review param is infrastructure (proxy target), not part of the
+      // app URL → filter it out of the bar.
       if (WS_REVIEW_ID != null) {
         const q = new URLSearchParams(search);
         q.delete("review");
@@ -986,11 +986,11 @@
         input.value = sub;
         $w("ws-preview-open-btn").href = wsPrev.url;
       }
-    } catch (err) { /* Cross-Origin/Fehlerseite — ignorieren */ }
+    } catch (err) { /* cross-origin/error page — ignore */ }
   });
 
-  // 1. Klick = Stop-Versuch (SIGTERM, Agent wartet 5 s); Prozess hängt
-  // danach noch (409) → 2. Schritt: erzwungene Beendigung (SIGKILL).
+  // 1st click = stop attempt (SIGTERM, agent waits 5 s); if the process still hangs
+  // afterwards (409) → 2nd step: forced termination (SIGKILL).
   async function wsPortKill(port, force) {
     const msg = force
       ? _("Port {port} does not respond to the stop attempt.", { port }) + "\n"
@@ -1004,9 +1004,9 @@
       if (res.ok) {
         if (force) showToast(_("Port {port} force-killed", { port }), "success");
       } else if (res.status === 404) {
-        /* Port ist (inzwischen) frei — nichts zu tun */
+        /* port is (meanwhile) free — nothing to do */
       } else if (res.status === 409 && !force) {
-        wsPortKill(port, true);  // 2. Klick: erzwungene Beendigung
+        wsPortKill(port, true);  // 2nd click: forced termination
         return;
       } else {
         const data = await res.json().catch(() => ({}));
@@ -1025,7 +1025,7 @@
     wsLoadStatus({ refreshFiles: false });
   }
 
-  // „512m" / "4g" → GB (1 Dezimalstelle, ohne Nachtrag bei Ganzzahlen).
+  // "512m" / "4g" → GB (1 decimal place, without suffix for integers).
   function wsMemGb(str) {
     const m = String(str || "").match(/^(\d+(?:\.\d+)?)\s*([mgMG])?/);
     if (!m) return String(str);
@@ -1037,9 +1037,9 @@
     if (n == null) return "";
     return (+((n / 1073741824).toFixed(1))) + " GB";
   }
-  // Ein Toggle-Button: läuft → /stop, sonst → /start. Während des
-  // Requests: deaktiviert + „Stoppt …“/„Startet …“ (wsToggling). Danach
-  // stellt wsRenderBanner (via finally) Label/Icon/Disabled ein.
+  // One toggle button: running → /stop, otherwise → /start. During the
+  // request: disabled + "Stopping …"/"Starting …" (wsToggling). Afterwards
+  // wsRenderBanner (via finally) sets label/icon/disabled.
   async function wsToggleWorkspace() {
     const btn = $w("ws-toggle-btn");
     if (!btn || btn.disabled) return;
@@ -1092,21 +1092,21 @@
     }
   }
 
-  // ─── Submit (Base-JS) bekommt eine Kurzbeschreibung des Snapshots ─
+  // ─── Submit (base JS) gets a short description of the snapshot ─
   window._workspaceSubmitLabel = () => {
     const n = wsUI.files.length;
     return "📦 Workspace: " + n + " Datei(en)";
   };
-  // Ausstehenden (debounced) Autosave vor der Einreichung synchron
-  // speichern — Liefert true, wenn der Workspace aktuell ist.
+  // Synchronously save a pending (debounced) autosave before submission —
+  // returns true if the workspace is up to date.
   window._workspaceFlush = () => wsUI.saveFile();
 
   // ─── Buttons ──────────────────────────────────────────────────
   $w("ws-tree-refresh-btn").addEventListener("click", () => wsUI.refresh());
   $w("ws-new-file-btn").addEventListener("click", () => wsUI.newFileIn(""));
   $w("ws-new-folder-btn").addEventListener("click", () => wsUI.newFolderIn(""));
-  // Upload: Dateien oder Ordner (inkl. Struktur) per Drop-down;
-  // alternativ per Drag & Drop auf einen Ordner im Baum.
+  // Upload: files or folders (incl. structure) via drop-down;
+  // alternatively via drag & drop onto a folder in the tree.
   $w("ws-upload-btn").addEventListener("click", (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     wsUI.uploadMenu(r.left, r.bottom + 4, "");
@@ -1123,8 +1123,8 @@
   });
   // ─── Init ─────────────────────────────────────────────
   wsLoadStatus();
-  // Leichter Status-Poll (Banner + Ports, OHNE Baum-Refresh) — verborgene
-  // Tabs pausieren. Offene Terminals/Previews keepalive-en den Container.
+  // Light status poll (banner + ports, WITHOUT tree refresh) — hidden
+  // tabs pause. Open terminals/previews keep the container alive.
   setInterval(() => {
     if (document.hidden) return;
     wsLoadStatus({ refreshFiles: false });

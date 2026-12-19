@@ -1,14 +1,14 @@
 // ─────────────────────────────────────────────────────────────────────
-// PDF-Export mit Notizen (Stift-Notizen auf den Folien + Whiteboard-Seiten).
-//   probe(courseId, deckId)  → { slides, board } | null  (gibt es druckbare Notizen?
-//                               Studierende: nur wenn freigegeben, sonst null)
-//   apply(opts)              → zeichnet die Notizen auf die Druckseiten (.pdf-page) und
-//                               hängt die Whiteboard-Seiten hinten an.
-// Nutzt dieselbe Zeichenfunktion wie der Student-Viewer (slide-live-viewer.js).
-// Siehe docs/LLM-plans/slide-annotations-live-share.md.
+// PDF export with notes (pen notes on the slides + whiteboard pages).
+//   probe(courseId, deckId)  → { slides, board } | null  (are there printable notes?
+//                               students: only if shared, otherwise null)
+//   apply(opts)              → draws the notes onto the print pages (.pdf-page) and
+//                               appends the whiteboard pages at the end.
+// Uses the same drawing function as the student viewer (slide-live-viewer.js).
+// See docs/LLM-plans/slide-annotations-live-share.md.
 // ─────────────────────────────────────────────────────────────────────
 (function () {
-  const WB = "_wb";   // Pseudo-Folie des globalen Whiteboards (mode 1, f = Seite)
+  const WB = "_wb";   // pseudo slide of the global whiteboard (mode 1, f = page)
   const hasInk = (r) => r.events.some((e) => e.type === "draw");
 
   async function load(courseId, deckId) {
@@ -29,7 +29,7 @@
     return slides || board ? { slides, board } : null;
   }
 
-  // Events in ein Canvas (CSS-Größe W×H, Config-Raum 1:1, 2× Auflösung) zeichnen
+  // Draw events onto a canvas (CSS size W×H, config space 1:1, 2× resolution)
   function paint(canvas, events, mode, white, W, H) {
     canvas.width = W * 2;
     canvas.height = H * 2;
@@ -61,7 +61,7 @@
 
   /**
    * opts: { courseId, deckId, slidesEl, slideW, slideH, board ("whiteboard"|"chalkboard"), boardBg (URL) }
-   * Voraussetzung: Reveal hat das Druck-Layout gebaut (.pdf-page je Folie bzw. Fragment-Schritt).
+   * Prerequisite: Reveal has built the print layout (.pdf-page per slide or fragment step).
    */
   async function apply(opts) {
     const rows = await load(opts.courseId, opts.deckId);
@@ -70,8 +70,8 @@
     const { slideW: W, slideH: H, slidesEl } = opts;
     const byKey = new Map(rows.map((r) => [r.uid + "|" + r.mode + "|" + r.f, r]));
 
-    // Folien: Reveal legt je Folie eine Seite an, bei Fragmenten je Schritt eine weitere
-    // (Reihenfolge: ohne Fragment = f -1, danach f 0, 1, …).
+    // Slides: Reveal creates one page per slide, and one more per step for fragments
+    // (order: without fragment = f -1, then f 0, 1, …).
     const seen = new Map();
     for (const page of slidesEl.querySelectorAll(":scope > .pdf-page")) {
       const sec = page.querySelector("section[data-slide-uid]");
@@ -89,7 +89,7 @@
       page.appendChild(box);
     }
 
-    // Whiteboard-Seiten hinten anhängen (je Seite eine PDF-Seite, aufsteigend)
+    // Append whiteboard pages at the end (one PDF page per page, ascending)
     const pages = rows.filter((r) => r.uid === WB && r.mode === 1 && hasInk(r)).sort((a, b) => a.f - b.f);
     for (const r of pages) {
       const page = document.createElement("div");
@@ -102,7 +102,7 @@
       drawGrid(grid, W, H, window.aicampusLiveViewer.GRIDS[white ? "whiteboard" : "chalkboard"]);
       const ink = document.createElement("canvas");
       paint(ink, r.events, 1, white, W, H);
-      // Seite ohne sichtbare Tinte (alles gelöscht/außerhalb) weglassen
+      // Omit page without visible ink (everything erased/outside)
       const px = ink.getContext("2d").getImageData(0, 0, ink.width, ink.height).data;
       if (!px.some((v, i) => i % 4 === 3 && v)) continue;
       const label = document.createElement("div");
@@ -114,10 +114,10 @@
     }
   }
 
-  // ── PDF-Links (Deck-Liste, Editor, Präsentation): gibt es druckbare Notizen
-  // (Studierende: freigegeben), erst fragen: mit / ohne Notizen.
+  // ── PDF links (deck list, editor, presentation): if there are printable notes
+  // (students: shared), ask first: with / without notes.
   function open(url) {
-    if (!window.open(url, "_blank")) location.href = url;   // Popup-Blocker → im selben Tab
+    if (!window.open(url, "_blank")) location.href = url;   // popup blocker → same tab
   }
 
   function ask(url, info) {
@@ -153,7 +153,7 @@
   document.addEventListener("click", async (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
     const a = e.target.closest && e.target.closest("a[href]");
-    // PDF (?print-pdf) und HTML-Export (/html, static/js/slides-html-export.js)
+    // PDF (?print-pdf) and HTML export (/html, static/js/slides-html-export.js)
     const m = a && a.getAttribute("href").match(/^\/courses\/(\d+)\/slides\/(\d+)\/(?:present\?print-pdf|html)$/);
     if (!m) return;
     e.preventDefault();

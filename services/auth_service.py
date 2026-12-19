@@ -1,11 +1,11 @@
 """
-Authentifizierungs-Service.
+Authentication service.
 
-Unterstützt zwei Auth-Modi:
-1. DB-Auth: Username + bcrypt-Hashed-Password (Default)
-2. LDAP-Auth: Username + Passwort gegen LDAP-Server
+Supports two auth modes:
+1. DB auth: username + bcrypt-hashed password (default)
+2. LDAP auth: username + password against an LDAP server
 
-JWT-Tokens werden in httpOnly-Cookies gespeichert.
+JWT tokens are stored in httpOnly cookies.
 """
 
 import time
@@ -30,10 +30,10 @@ from contextvars import ContextVar
 
 logger = logging.getLogger(__name__)
 
-# ─── Current-User-Kontext (z. B. für das LLM-Debug-Log) ───────────
-# Wird von den Auth-Dependencies gesetzt. Propagiert automatisch auf
-# daraus gestartete asyncio-Tasks (Import-, Grading-Jobs, …), sodass jeder
-# LLM-Call dem User zugeordnet werden kann, der ihn ausgelöst hat.
+# ─── Current-user context (e.g. for the LLM debug log) ───────────
+# Set by the auth dependencies. Propagates automatically to
+# asyncio tasks started from it (import, grading jobs, …), so that every
+# LLM call can be attributed to the user who triggered it.
 _current_user_id: ContextVar[Optional[int]] = ContextVar("current_user_id", default=None)
 
 
@@ -44,9 +44,9 @@ def set_current_user_id(user_id: Optional[int]) -> None:
 def get_current_user_id() -> Optional[int]:
     return _current_user_id.get()
 
-# ─── Password Hashing (SHA-256 + salt, kein passlib nötig) ─────
+# ─── Password hashing (SHA-256 + salt, no passlib needed) ─────
 def hash_password(password: str) -> str:
-    """Hashes ein Password mit SHA-256 + random salt.
+    """Hashes a password with SHA-256 + random salt.
     Format: sha256${salt}${hash}
     """
     salt = secrets.token_hex(16)
@@ -55,7 +55,7 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verifiziert ein Password gegen den Hash."""
+    """Verifies a password against the hash."""
     try:
         _, salt, stored_hash = hashed_password.split("$")
     except ValueError:
@@ -68,9 +68,9 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     """
-    Erzeugt JWT-Token.
+    Creates a JWT token.
     
-    Wichtig: 'sub' MUSS ein String sein (pyjwt >= 2.0 Requirement).
+    Important: 'sub' MUST be a string (pyjwt >= 2.0 requirement).
     """
     to_encode = data.copy()
     # pyjwt >= 2.0: 'sub' must be str
@@ -91,14 +91,14 @@ def set_auth_cookie(response, token: str) -> None:
     )
 
 
-SESSION_REFRESH_AFTER_S = 3600  # Sliding Session: Token höchstens 1×/h erneuern
+SESSION_REFRESH_AFTER_S = 3600  # Sliding session: renew token at most once per hour
 
 
 def refreshed_token(token: str) -> Optional[str]:
-    """Sliding Session: neues Token, wenn das gültige Token älter als 1 h ist.
+    """Sliding session: new token if the valid token is older than 1 h.
 
-    Nur normale Session-Tokens (sub + username) — Spezial-Tokens
-    (z. B. Preview-Tickets mit 'pv') werden nie verlängert.
+    Only normal session tokens (sub + username) — special tokens
+    (e.g. preview tickets with 'pv') are never extended.
     """
     payload = decode_access_token(token)
     if not payload or not payload.get("sub") or set(payload) - {"sub", "username", "exp"}:
@@ -111,13 +111,13 @@ def refreshed_token(token: str) -> Optional[str]:
 
 def decode_access_token(token: str) -> Optional[dict]:
     """
-    Decodiert JWT-Token.
-    Gibt dict mit Payload zurück, oder None bei ungültigem Token.
+    Decodes a JWT token.
+    Returns a dict with the payload, or None for an invalid token.
     """
     import jwt
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        # 'sub' kommt als String zurück, konvertieren zu int
+        # 'sub' comes back as a string, convert to int
         if "sub" in payload:
             try:
                 payload["sub"] = int(payload["sub"])
@@ -144,15 +144,15 @@ async def authenticate_user(
     ldap_user_search: Optional[str] = None,
 ) -> Optional[User]:
     """
-    Authenticiert einen User via DB ODER LDAP.
-    Gibt den User zurueck, oder None bei Fehler.
+    Authenticates a user via DB OR LDAP.
+    Returns the user, or None on failure.
 
-    Bei aktiviertem LDAP: Falls User nicht in DB existiert, wird er automatisch
-    erstellt, wenn die LDAP-Auth erfolgreich ist (ohne password_hash, d.h. er
-    muss sich danach immer per LDAP anmelden).
+    With LDAP enabled: if the user does not exist in the DB, it is created
+    automatically when LDAP auth succeeds (without password_hash, i.e. the
+    user must always log in via LDAP afterwards).
     """
-    # 1. User aus DB laden
-    # exakt, sonst case-insensitiv (LDAP-Bind ignoriert Groß/klein → sonst Duplikat-Accounts)
+    # 1. Load user from DB
+    # exact match, otherwise case-insensitive (LDAP bind ignores case → otherwise duplicate accounts)
     from services.username_service import find_user_by_username
     user = find_user_by_username(session, username)
 
@@ -168,7 +168,7 @@ async def authenticate_user(
                 ldap_user_search=ldap_user_search,
             )
             if user_dn:
-                logger.info(f"[Auth] Neuer LDAP-User '{username}' wird in DB angelegt.")
+                logger.info(f"[Auth] New LDAP user '{username}' is created in the DB.")
                 user = User(
                     username=username,
                     email=f"{username}@ldap",
@@ -185,20 +185,20 @@ async def authenticate_user(
                 logger.warning(f"[Auth] LDAP-Auth fuer '{username}' fehlgeschlagen.")
                 return None
         else:
-            logger.warning(f"[Auth] User '{username}' nicht in DB gefunden.")
+            logger.warning(f"[Auth] User '{username}' not found in DB.")
             return None
 
-    # 2. Reine SSO-Konten (OIDC, ohne Passwort/LDAP-DN): kein Passwort-Login —
-    #    sonst könnte ein gleichnamiger LDAP-Account das Konto übernehmen.
+    # 2. Pure SSO accounts (OIDC, without password/LDAP DN): no password login —
+    #    otherwise an LDAP account of the same name could take over the account.
     if not user.password_hash and not user.ldap_dn:
         from services.oidc_service import has_identity
         if has_identity(session, user.id):
-            logger.warning(f"[Auth] Passwort-Login für SSO-Konto '{username}' abgelehnt.")
+            logger.warning(f"[Auth] Password login for SSO account '{username}' rejected.")
             return None
 
     # 3. Auth-Modus waehlen
     if use_ldap and not user.password_hash:
-        # LDAP-User (kein DB-Password) -> nur LDAP
+        # LDAP user (no DB password) -> LDAP only
         user_dn = try_ldap_auth(
             user.username, password,
             ldap_server=ldap_server,
@@ -208,7 +208,7 @@ async def authenticate_user(
             ldap_user_search=ldap_user_search,
         )
         if user_dn and user.ldap_dn != user_dn:
-            # DN hat sich geaendert (z.B. User im LDAP verschoben)
+            # DN changed (e.g. user moved in LDAP)
             user.ldap_dn = user_dn
             session.add(user)
             session.commit()
@@ -237,17 +237,17 @@ def try_ldap_auth(
     ldap_user_search: Optional[str] = None,
 ) -> Optional[str]:
     """
-    LDAP-Auth mit ldap3: Bind mit Service-Account, User suchen, dann User-DN+PW authentifizieren.
+    LDAP auth with ldap3: bind with service account, search user, then authenticate user DN + password.
 
-    Gibt den user_dn zurueck, wenn Auth erfolgreich, sonst None.
-    (Kein DB-User erforderlich — eignet sich fuer automatische Registrierung.)
+    Returns the user_dn if auth succeeded, otherwise None.
+    (No DB user required — suitable for automatic registration.)
 
-    Falls course-spezifische Parameter uebergeben wurden, nutzen diese.
-    Sonst fallback zu globalen LDAP-Config aus .env.
+    If course-specific parameters were passed, they are used.
+    Otherwise falls back to the global LDAP config from .env.
     """
     from ldap3 import Server, Connection, SUBTREE, ALL
 
-    # Course-spezifische Settings oder globale Config
+    # Course-specific settings or global config
     server = ldap_server or LDAP_SERVER
     base_dn = ldap_base_dn or LDAP_BASE_DN
     bind_dn = ldap_bind_dn or LDAP_BIND_DN
@@ -263,30 +263,30 @@ def try_ldap_auth(
         ldap_conn = None
         try:
             ldap_server_obj = Server(server, get_info=ALL)
-            # Zuerst mit Bind-DN verbinden (Service-Account)
+            # First connect with bind DN (service account)
             if bind_dn and bind_pw:
-                logger.info(f"[LDAP] Bind als Service-Account: {bind_dn}")
+                logger.info(f"[LDAP] Bind as service account: {bind_dn}")
                 ldap_conn = Connection(ldap_server_obj, user=bind_dn, password=bind_pw, auto_bind=True)
             else:
-                logger.info("[LDAP] Anonymes Bind (kein Bind-DN konfiguriert)")
+                logger.info("[LDAP] Anonymous bind (no bind DN configured)")
                 ldap_conn = Connection(ldap_server_obj, auto_bind=True)
         except Exception as e:
-            logger.error(f"[LDAP] Bind mit Service-Account fehlgeschlagen: {e}")
+            logger.error(f"[LDAP] Bind with service account failed: {e}")
             return None
 
-        # 2. User im LDAP suchen
+        # 2. Search user in LDAP
         user_filter = search_filter.format(username=username)
-        logger.info(f"[LDAP] Suche User '{username}' mit Filter '{user_filter}' in {base_dn}")
+        logger.info(f"[LDAP] Searching user '{username}' with filter '{user_filter}' in {base_dn}")
 
         result = ldap_conn.search(base_dn, user_filter, search_scope=SUBTREE)
         entries = ldap_conn.entries
 
         if not result or not entries:
-            logger.error(f"[LDAP] User '{username}' nicht gefunden.")
+            logger.error(f"[LDAP] User '{username}' not found.")
             ldap_conn.unbind()
             return None
 
-        # ldap3: entry_dn gibt den DN zurueck (auch bei AD)
+        # ldap3: entry_dn returns the DN (also for AD)
         user_dn = entries[0].entry_dn
         logger.info(f"[LDAP] Gefunden: {user_dn}")
 
@@ -305,10 +305,10 @@ def try_ldap_auth(
 
         return user_dn
     except ImportError:
-        logger.error("[LDAP] Modul 'ldap3' nicht installiert.")
+        logger.error("[LDAP] Module 'ldap3' not installed.")
         return None
     except Exception as e:
-        logger.error(f"[LDAP] Fehler bei Auth fuer '{username}': {e}")
+        logger.error(f"[LDAP] Error during auth for '{username}': {e}")
         return None
 
 
@@ -320,8 +320,8 @@ async def get_current_user(
     session: Session = Depends(get_session),
 ) -> User:
     """
-    Liest JWT aus Cookie, decodiert, lädt User aus DB.
-    Wird als dependency in alle geschützten Routen verwendet.
+    Reads the JWT from the cookie, decodes it, loads the user from the DB.
+    Used as a dependency in all protected routes.
     """
     token = request.cookies.get("access_token")
     if not token:
@@ -353,7 +353,7 @@ async def get_optional_user(
     request: Request,
     session: Session = Depends(get_session),
 ) -> Optional[User]:
-    """Wie get_current_user, aber None statt 401 (Endpunkte mit Gast-Zugang, s. slide_invite_service)."""
+    """Like get_current_user, but None instead of 401 (endpoints with guest access, see slide_invite_service)."""
     token = request.cookies.get("access_token")
     payload = decode_access_token(token) if token else None
     user = session.get(User, payload.get("sub")) if payload and payload.get("sub") else None
@@ -363,14 +363,14 @@ async def get_optional_user(
 
 
 def can_create_courses(user: User) -> bool:
-    """Darf Kurse anlegen/duplizieren: globale Rolle ADMIN oder STAFF."""
+    """May create/duplicate courses: global role ADMIN or STAFF."""
     return user.role in (GlobalUserRole.ADMIN, GlobalUserRole.STAFF)
 
 
 def require_global_admin(*, allow_staff: bool = False):
     """
-    Dependency-Factory: Prüft, ob der User global ADMIN ist
-    (mit allow_staff=True auch STAFF, z. B. fürs Anlegen von Kursen).
+    Dependency factory: checks whether the user is a global ADMIN
+    (with allow_staff=True also STAFF, e.g. for creating courses).
     
     Usage:
         @router.get("/admin/stuff")
@@ -417,12 +417,12 @@ _COURSE_ID_CACHE = {}
 
 def require_course_access(*allowed_roles: CourseRole):
     """
-    Dependency-Factory: Prüft Kurs-Zugehörigkeit + Rolle im Kurs.
+    Dependency factory: checks course membership + role in the course.
     
-    Die course_id wird automatisch vom URL-Path extrahiert (z.B. /courses/{course_id}/...).
-    Kein manueller Parameter nötig!
+    The course_id is extracted automatically from the URL path (e.g. /courses/{course_id}/...).
+    No manual parameter needed!
     
-    Global-Admin hat immer Zugriff auf alle Kurse.
+    Global admin always has access to all courses.
     
     Usage:
         @router.get("/courses/{course_id}/tasks")
@@ -437,7 +437,7 @@ def require_course_access(*allowed_roles: CourseRole):
         user: User = Depends(get_current_user),
         session: Session = Depends(get_session),
     ) -> tuple[User, int]:
-        # course_id aus Path-Parametern extrahieren
+        # Extract course_id from path parameters
         course_id = request.path_params.get("course_id")
         if course_id is None:
             raise HTTPException(
@@ -446,20 +446,20 @@ def require_course_access(*allowed_roles: CourseRole):
             )
         course_id = int(course_id)
 
-        # Kurs muss existieren: veraltete Seiten dürfen nicht in gelöschte
-        # Kurse schreiben (sonst entstehen verwaiste Zeilen, die bei
-        # ID-Wiederverwendung in einen neuen Kurs wandern).
+        # The course must exist: stale pages must not write into deleted
+        # courses (otherwise orphaned rows arise that move into a new course
+        # on ID reuse).
         if session.get(Course, course_id) is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=tr("Course not found (probably deleted). Please reload the page."),
             )
 
-        # Global-Admin hat überall Zugriff
+        # Global admin has access everywhere
         if user.role == GlobalUserRole.ADMIN:
             return user, course_id
         
-        # Prüfen, ob User Mitglied des Kurses ist
+        # Check whether the user is a member of the course
         statement = (
             select(UserCourse)
             .where(UserCourse.user_id == user.id)
@@ -483,5 +483,5 @@ def require_course_access(*allowed_roles: CourseRole):
     return course_check
 
 def global_role_label(user: User) -> str:
-    """Anzeige der globalen Rolle (Header/Dashboard): Admin, Staff oder User."""
+    """Display of the global role (header/dashboard): Admin, Staff or User."""
     return {GlobalUserRole.ADMIN: "Admin", GlobalUserRole.STAFF: "Staff"}.get(user.role, "User")

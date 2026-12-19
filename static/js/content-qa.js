@@ -1,32 +1,32 @@
 /*
- * Fragen + private Notizen/Markierungen zu Kursinhalten (Skript, Folien).
+ * Questions + private notes/highlights on course content (script, slides).
  *
- * Gemeinsamer Code für templates/course/script.html und slides_present.html.
- * HTML/CSS (Buttons + Dialoge): templates/partials/content_qa.html.
- * Klassisches Script (globale Funktionen sq…, sn…): die Seiten rufen u. a.
+ * Shared code for templates/course/script.html and slides_present.html.
+ * HTML/CSS (buttons + dialogs): templates/partials/content_qa.html.
+ * Classic script (global functions sq…, sn…): the pages call among others
  * sqLoad, sqOpenDialog, sqApplyMarks, sqApplyMarksToRoot, sqScrollToQuestion.
  *
- * Die Seite definiert VOR qaInit() ein globales QA_CFG:
- *   me                         aktueller Nutzer {name, role, avatar}
- *   keyPrefix                  localStorage-Präfix ('aicampus-script' …)
- *   listQuery                  Query für GET-Listen ('' | '?deck_id=5')
- *   inContent / ofContent      Texte („im Skript“ / „zum Skript“)
- *   readingRoot()              Element mit dem Inhalt (Auswahl, Klicks)
+ * The page defines a global QA_CFG BEFORE qaInit():
+ *   me                         current user {name, role, avatar}
+ *   keyPrefix                  localStorage prefix ('aicampus-script' …)
+ *   listQuery                  query for GET lists ('' | '?deck_id=5')
+ *   inContent / ofContent      texts ("in the script" / "about the script")
+ *   readingRoot()              element with the content (selection, clicks)
  *   selectionTarget(range)     → {root, key, ctx, label} | null
- *                              root = Inhalts-Wurzel für die Text-Karte,
- *                              ctx = API-Felder (section_id | deck_id, slide_*)
- *   defaultCtx()               API-Felder ohne Auswahl (optional)
- *   forEachRoot(fn(el, key))   alle aktuell gerenderten Inhalts-Wurzeln
- *   itemKey(item)              Wurzel-Schlüssel einer Frage/Notiz (null = alle)
- *   canJump(item), itemLabel(item), sortKey(item) → Zahlen-Array
- *   jumpTo(item, kind)         zur Stelle springen (kind 'sq' | 'sn')
- *   iconContainer(root, mark)  Container für das 📝-Rand-Icon einer Markierung (oder null)
- *   enabled(kind)              Ebene an? kind 'sq' | 'sn', ohne = eine von beiden
- *                              (optional; Folien: Taste M / Overview-Buttons)
- *   keepOpenSelector           Klicks hierauf schließen keinen Dialog (optional)
+ *                              root = content root for the text map,
+ *                              ctx = API fields (section_id | deck_id, slide_*)
+ *   defaultCtx()               API fields without selection (optional)
+ *   forEachRoot(fn(el, key))   all currently rendered content roots
+ *   itemKey(item)              root key of a question/note (null = all)
+ *   canJump(item), itemLabel(item), sortKey(item) → number array
+ *   jumpTo(item, kind)         jump to the location (kind 'sq' | 'sn')
+ *   iconContainer(root, mark)  container for the 📝 margin icon of a highlight (or null)
+ *   enabled(kind)              layer on? kind 'sq' | 'sn', without = either one
+ *                              (optional; slides: key M / overview buttons)
+ *   keepOpenSelector           clicks on this do not close a dialog (optional)
  */
 
-let sqMe = null; // aktueller Nutzer (QA_CFG.me, gesetzt in qaInit)
+let sqMe = null; // current user (QA_CFG.me, set in qaInit)
 
 const SQ_ROLE_STYLES = {
   PROF: 'bg-red-100 text-red-700',
@@ -36,18 +36,18 @@ const SQ_ROLE_STYLES = {
   LLM: 'bg-purple-100 text-purple-700',
 };
 
-let sqData = [];        // Fragen (neueste zuerst)
+let sqData = [];        // questions (newest first)
 let sqSelection = null; // { quote, quoteCtx, quoteOff, quotePos, key, ctx, label }
 let sqLoaded = false;
 let sqPolling = false;
-let sqActiveTab = 'mine'; // Aktiver Tab ('mine' | 'all') – steuert den Markierungs-Modus
-let sqSeenAt = null; // Gelesen-Zeitpunkt (ms) für die rote Zahl am „?“-Button
-let sqFilter = 'all'; // Status-Filter der Fragenliste ('all' | 'open' | 'addressed')
+let sqActiveTab = 'mine'; // active tab ('mine' | 'all') – controls the highlight mode
+let sqSeenAt = null; // read time (ms) for the red number on the "?" button
+let sqFilter = 'all'; // status filter of the question list ('all' | 'open' | 'addressed')
 
 const sqDialog = document.getElementById('sq-dialog');
-// localStorage-Schlüssel pro Seite (Skript/Folien) und Kurs
+// localStorage keys per page (script/slides) and course
 function sqKey(name) { return QA_CFG.keyPrefix + '-' + name + '-' + courseId; }
-// Private Notizen (eigener Dialog, gelb) — Logik unten bei „Notizen“
+// Private notes (own dialog, yellow) — logic below under "Notes"
 let snData = [];
 const snDialog = document.getElementById('sn-dialog');
 
@@ -66,13 +66,13 @@ function sqAvatarHtml(u, sizeCls) {
   const size = sizeCls || 'w-8 h-8';
   if (u.avatar) return `<img src="${u.avatar}" alt="" class="${size} rounded-full object-cover shrink-0">`;
   const isLLM = u.role === 'LLM';
-  // Emoji groß genug, dass es die Scheibe wie ein Foto füllt
+  // Emoji large enough to fill the disc like a photo
   const emojiCls = size === 'w-7 h-7' ? 'text-base' : 'text-lg';
   return `<div class="${size} rounded-full ${isLLM ? 'bg-purple-100' : 'bg-gray-200'} flex items-center justify-center shrink-0 ${emojiCls}">${isLLM ? '🤖' : '👤'}</div>`;
 }
 
-// Status-Chip: für Fragesteller/Staff ein Dropdown (offen / behandelt),
-// sonst ein reiner Anzeigechip — farbcodiert wie die Rollen-Dropdowns.
+// Status chip: a dropdown for the asker/staff (open / addressed),
+// otherwise a plain display chip — color-coded like the role dropdowns.
 function sqStatusBadge(q) {
   const addressed = q.status === 'addressed';
   if (!q.can_set_status) {
@@ -87,14 +87,14 @@ function sqStatusBadge(q) {
     `</select>`;
 }
 
-// ─── Laden + Rendern ──────────────────────────────────────────
+// ─── Load + render ────────────────────────────────────────────
 async function sqLoad() {
   try {
     const res = await fetch(`/api/courses/${courseId}/script-questions${QA_CFG.listQuery || ''}`, { credentials: "same-origin" });
     if (!res.ok) return;
     sqData = await res.json();
   } catch {
-    return; // kein Netz — nächster Poll
+    return; // no network — next poll
   }
   const mineBody = document.getElementById('sq-body-mine');
   const allBody = document.getElementById('sq-body-all');
@@ -104,16 +104,16 @@ async function sqLoad() {
   sqUpdateBadge();
 }
 
-// ─── Ungelesen-Zahl am „?“-Button ─────────────────────────────
-// Neu = Fragen anderer (ohne Antworten) seit dem letzten Öffnen des Dialogs
-// (Zeitpunkt in der DB → geräteübergreifend). Bei offenem Dialog keine Zahl.
+// ─── Unread count on the "?" button ───────────────────────────
+// New = questions from others (without answers) since the dialog was last opened
+// (timestamp in the DB → across devices). No number while the dialog is open.
 async function sqMarkSeen(init = false) {
   const q = QA_CFG.listQuery || '';
   try {
     const res = await fetch(`/api/courses/${courseId}/script-questions/seen${q}${init ? (q ? '&' : '?') + 'init=true' : ''}`,
       { method: 'POST', credentials: 'same-origin' });
     if (res.ok) sqSeenAt = Date.parse((await res.json()).seen_at);
-  } catch { /* kein Netz — Zahl bleibt */ }
+  } catch { /* no network — number stays */ }
   sqUpdateBadge();
 }
 
@@ -123,7 +123,7 @@ function sqUpdateBadge() {
     const isNew = (x) => !x.is_mine && Date.parse(x.created_at) > sqSeenAt;
     n = sqData.filter(isNew).length;
   }
-  // „?“-Button + ggf. Overview-Toggle der Präsentation (auch wenn ausgegraut)
+  // "?" button + possibly the presentation overview toggle (even if grayed out)
   document.querySelectorAll('.sq-unread-badge').forEach((badge) => {
     badge.textContent = n > 99 ? '99+' : String(n);
     badge.classList.toggle('hidden', n === 0);
@@ -131,7 +131,7 @@ function sqUpdateBadge() {
   });
 }
 
-// Tab nur neu rendern, wenn dort kein eingegebener Text verloren ginge
+// Re-render the tab only if no entered text would be lost there
 function sqTabHasDirtyInput(tabEl) {
   if (!tabEl) return true;
   return Array.from(tabEl.querySelectorAll('input, textarea')).some((el) => el.value.trim().length > 0);
@@ -139,7 +139,7 @@ function sqTabHasDirtyInput(tabEl) {
 
 async function sqRenderTab(which) {
   const list = which === 'mine' ? document.getElementById('sq-body-mine') : document.getElementById('sq-body-all');
-  const scrollTop = list.scrollTop; // Sonst springt die Liste beim Re-Render (Status ändern, Polling) nach oben
+  const scrollTop = list.scrollTop; // otherwise the list jumps to the top on re-render (status change, polling)
   list.innerHTML = '';
   let items = which === 'mine' ? sqData.filter((q) => q.is_mine) : sqData;
   if (sqFilter !== 'all') items = items.filter((q) => q.status === sqFilter);
@@ -164,15 +164,15 @@ async function sqThreadEl(q) {
   const jumpable = QA_CFG.canJump(q);
   const jumpCls = jumpable ? ' cursor-pointer transition' : '';
   const jumpTitle = jumpable ? ' title="' + _('Jump to location') + '"' : '';
-  // Anonyme Frage: für alle (auch die/der Autor:in — deren Payload hat
-  // noch die echten Daten) 👤-Avatar + „anonym". Umschaltbar nur von der/
-  // dem Autor:in selbst: Hover über Avatar, Name ODER Rolle blendet ein
-  // 🎭-Overlay auf dem Avatar ein, Klick wechselt.
+  // Anonymous question: for everyone (also the author — their payload
+  // still has the real data) 👤 avatar + "anonymous". Toggleable only by the
+  // author: hovering avatar, name OR role shows a
+  // 🎭 overlay on the avatar, click toggles.
   const isAnon = !!q.student.anonymous;
   const avatarHtml = sqAvatarHtml(isAnon ? { avatar: null, role: 'STUDENT' } : q.student, 'w-8 h-8');
-  // Eigene Frage: kein title auf dem Namen (sonst würde der Klarnamen
-  // als Tooltip doppelte angezeigt) — der Wrapper-Title „Anonymisieren
-  // — Name ausblenden" gilt für Avatar, Name und Rolle.
+  // Own question: no title on the name (otherwise the real name
+  // would be shown twice as a tooltip) — the wrapper title "Anonymize
+  // — hide name" applies to avatar, name and role.
   const nameHtml = isAnon
     ? '<span class="text-sm font-semibold text-gray-500 min-w-0 truncate">' + _('anonymous') + '</span>'
     : `<span class="text-sm font-semibold text-gray-800 min-w-0 truncate"${q.student.can_toggle_anonymous ? '' : ` title="${sqEscapeHtml(q.student.name)}"`}>${sqEscapeHtml(q.student.name)}</span>`;
@@ -202,9 +202,9 @@ async function sqThreadEl(q) {
       <button type="button" class="sq-answer-send shrink-0 w-9 h-9 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-lg flex items-center justify-center transition" data-id="${q.id}" title="${_('Send answer')}">➤</button>
     </div>
   `;
-  // Frage: Markdown + LaTeX (breaks: Zeilenumbrüche bleiben erhalten);
-  // Fallback: Rohtext bei Renderer-Fehler. Klick-Ziel (Springen) bleibt
-  // der Container — das Rendering ersetzt nur seinen Inhalt.
+  // Question: markdown + LaTeX (breaks: line breaks are kept);
+  // fallback: raw text on renderer error. The click target (jump) stays
+  // the container — the rendering only replaces its content.
   const qTextEl = el.querySelector('.sq-question-text');
   await renderMarkdown(q.question || '', qTextEl, { breaks: true }).catch((e) => {
     console.warn('Failed to render question markdown:', e);
@@ -213,8 +213,8 @@ async function sqThreadEl(q) {
   const respList = el.querySelector('.sq-responses');
   for (const r of q.responses) respList.appendChild(await sqResponseEl(r));
   if (jumpable) {
-    // Klick auf Frage oder Zitat → zur markierten Stelle springen
-    // (Folien: auch Fragen ohne Zitat → kein Zitat-Block vorhanden)
+    // Click on question or quote → jump to the highlighted location
+    // (slides: also questions without a quote → no quote block present)
     el.querySelectorAll('.sq-quote-block, .sq-question-text')
       .forEach((x) => x.addEventListener('click', () => sqScrollToQuestion(q)));
   }
@@ -264,7 +264,7 @@ async function sqTempThreadEl(tempId, question, selection) {
   return el;
 }
 
-// ─── Neue Frage stellen (optimistischer Temp-Thread) ──────────
+// ─── Ask a new question (optimistic temp thread) ──────────────
 async function sqSend() {
   const input = document.getElementById('sq-input');
   const question = input.value.trim();
@@ -279,7 +279,7 @@ async function sqSend() {
   list.prepend(await sqTempThreadEl(tempId, question, sqSelection));
   sqSwitchTab('mine');
 
-  // Die KI-Antwort kommt asynchron im Hintergrund und erscheint per Polling.
+  // The AI answer arrives asynchronously in the background and appears via polling.
   try {
     const res = await fetch(`/api/courses/${courseId}/script-questions`, {
       method: 'POST',
@@ -308,20 +308,20 @@ async function sqSend() {
   }
 }
 
-// ─── Antworten + Löschen (Event-Delegation in beiden Tabs) ────
-// Antwort-Textarea wächst mit dem Inhalt (max. 120 px) — wie die
-// Frage-Eingabe.
+// ─── Reply + delete (event delegation in both tabs) ───────────
+// Reply textarea grows with its content (max. 120 px) — like the
+// question input.
 function sqAnswerGrow(input) {
   input.style.height = 'auto';
   input.style.height = Math.min(input.scrollHeight, 120) + 'px';
 }
 for (const container of [document.getElementById('sq-body-mine'), document.getElementById('sq-body-all')]) {
-  // Auto-Grow der Antwort-Textareas (Event-Delegation: Threads werden
-  // dynamisch neu gebaut)
+  // Auto-grow of the reply textareas (event delegation: threads are
+  // rebuilt dynamically)
   container.addEventListener('input', (e) => {
     if (e.target.classList && e.target.classList.contains('sq-answer-input')) sqAnswerGrow(e.target);
   });
-  // Status-Dropdown (offen / behandelt) — Chip selbst ist das Select
+  // Status dropdown (open / addressed) — the chip itself is the select
   container.addEventListener('change', async (e) => {
     const sel = e.target.closest('.sq-status-select');
     if (!sel) return;
@@ -398,9 +398,9 @@ for (const container of [document.getElementById('sq-body-mine'), document.getEl
     if (!content) return;
     input.value = '';
     input.style.height = 'auto';
-    // Hinweis: Der Server prüft im Hintergrund, ob die KI auf die Nachricht
-    // antworten soll (Folgefrage an sie, …) — die Antwort erscheint ggf.
-    // kurz darauf per Polling, ohne dass die Eingabe blockiert wird.
+    // Note: the server checks in the background whether the AI should
+    // answer the message (follow-up question to it, …) — the answer may appear
+    // shortly after via polling, without blocking the input.
     try {
       const res = await fetch(`/api/script-questions/${sendBtn.dataset.id}/responses`, {
         method: 'POST',
@@ -432,12 +432,12 @@ for (const container of [document.getElementById('sq-body-mine'), document.getEl
   });
 }
 
-// ─── Dialog: öffnen/schließen, Tabs ───────────────────────────
-// focusInput: nur der "?"-Button fokussiert den Input (sonst springt auf
-// mobilen Geräten bei Markierungsklick die Tastatur auf)
-// Glocke: Antworten auf Skript-Fragen auto-readen, wenn der Dialog offen
-// ist (Ansehen = Gesehen; hält die Glocke auch von LLM-Antworten frei,
-// die im Dialog schon sichtbar waren)
+// ─── Dialog: open/close, tabs ─────────────────────────────────
+// focusInput: only the "?" button focuses the input (otherwise on
+// mobile devices the keyboard pops up on a highlight click)
+// Bell: auto-read answers to script questions while the dialog is open
+// (viewing = seen; keeps the bell free of LLM answers
+// that were already visible in the dialog)
 function sqAutoReadAnswerNotifs() {
   fetch('/api/notifications/read-type', {
     method: 'POST',
@@ -448,11 +448,11 @@ function sqAutoReadAnswerNotifs() {
 }
 
 function sqOpenDialog(focusInput = false) {
-  snDialog.classList.add('hidden'); // immer nur ein Dialog offen
+  snDialog.classList.add('hidden'); // only one dialog open at a time
   sqDialog.classList.remove('hidden');
-  // Bei jedem Öffnen frisch laden: Antworten können in der Schließphase
-  // reingekommen sein (wie beim DM-Panel, sonst zeigt das zuletzt
-  // gerenderte Bild bis zum nächsten Poll).
+  // Reload on every open: answers may have arrived during the
+  // closed phase (as with the DM panel, otherwise the last
+  // rendered state shows until the next poll).
   sqLoaded = true;
   sqLoad();
   sqMarkSeen();
@@ -461,20 +461,20 @@ function sqOpenDialog(focusInput = false) {
   if (focusInput) setTimeout(() => document.getElementById('sq-input').focus(), 50);
 }
 
-// Dialog schließen (✕, Button, Klick daneben) = Auswahl verwerfen →
-// vorläufige Markierung weg, taucht beim Wiederöffnen nicht mehr auf
+// Close dialog (✕, button, click beside) = discard selection →
+// provisional highlight gone, does not show up again on reopening
 function sqCloseDialog(dlg) {
-  if (dlg === sqDialog && !dlg.classList.contains('hidden')) sqMarkSeen(); // was offen lag, ist gelesen
+  if (dlg === sqDialog && !dlg.classList.contains('hidden')) sqMarkSeen(); // what was open is read
   dlg.classList.add('hidden');
   sqSelection = null;
   sqUpdateQuoteChip();
   sqApplyMarks();
 }
 
-// Klick daneben schließt den offenen Dialog — außer beim Markieren von
-// Text (Auswahl nicht leer) oder Klick auf Buttons/Markierungen, die
-// selbst einen Dialog öffnen. composedPath: Ziel kann während des Klicks
-// schon aus dem DOM entfernt worden sein (Re-Render im Dialog).
+// Click beside closes the open dialog — except when selecting
+// text (selection not empty) or clicking buttons/highlights that
+// themselves open a dialog. composedPath: the target may already have been
+// removed from the DOM during the click (re-render in the dialog).
 document.addEventListener('click', (e) => {
   const dlg = !sqDialog.classList.contains('hidden') ? sqDialog
     : !snDialog.classList.contains('hidden') ? snDialog : null;
@@ -488,7 +488,7 @@ document.addEventListener('click', (e) => {
   sqCloseDialog(dlg);
 });
 
-// "?"-Button togglet den Dialog (zweiter Klick blendet ihn wieder aus)
+// "?" button toggles the dialog (second click hides it again)
 document.getElementById('script-question-fab').addEventListener('click', () => {
   if (sqDialog.classList.contains('hidden')) sqOpenDialog(true);
   else sqCloseDialog(sqDialog);
@@ -497,7 +497,7 @@ document.getElementById('sq-close').addEventListener('click', () => sqCloseDialo
 
 function sqSwitchTab(which) {
   const mine = which === 'mine';
-  sqActiveTab = which; // Markierungs-Modus hängt vom aktiven Tab ab
+  sqActiveTab = which; // highlight mode depends on the active tab
   localStorage.setItem(sqKey('tab'), which);
   const tabMine = document.getElementById('sq-tab-mine');
   const tabAll = document.getElementById('sq-tab-all');
@@ -507,12 +507,12 @@ function sqSwitchTab(which) {
   tabAll.className = !mine ? activeCls : idleCls;
   document.getElementById('sq-body-mine').classList.toggle('hidden', !mine);
   document.getElementById('sq-body-all').classList.toggle('hidden', mine);
-  sqApplyMarks(); // Modus wechselt mit dem Tab → Markierungen aktualisieren
+  sqApplyMarks(); // mode changes with the tab → update highlights
 }
 document.getElementById('sq-tab-mine').addEventListener('click', () => sqSwitchTab('mine'));
 document.getElementById('sq-tab-all').addEventListener('click', () => sqSwitchTab('all'));
 
-// Status-Filter für beide Fragenlisten (offen / behandelt / alle)
+// Status filter for both question lists (open / addressed / all)
 const sqFilterSelect = document.getElementById('sq-status-filter');
 sqFilterSelect.addEventListener('change', async () => {
   sqFilter = sqFilterSelect.value;
@@ -520,16 +520,16 @@ sqFilterSelect.addEventListener('change', async () => {
   const allBody = document.getElementById('sq-body-all');
   if (!sqTabHasDirtyInput(mineBody)) await sqRenderTab('mine');
   if (!sqTabHasDirtyInput(allBody)) await sqRenderTab('all');
-  sqApplyMarks(); // Status-Filter wirkt auch auf die Markierungen im Skript
+  sqApplyMarks(); // status filter also applies to the highlights in the script
 });
 
-// ─── Markierungen: Toggle an/aus (persistiert pro Kurs) ────────
-// Ob nur eigene oder alle Fragen markiert werden, hängt vom aktiven
-// Tab ("Meine Fragen" = 'mine' / "Alle Fragen" = 'all') ab.
+// ─── Highlights: toggle on/off (persisted per course) ─────────
+// Whether only own or all questions are highlighted depends on the active
+// tab ("My questions" = 'mine' / "All questions" = 'all').
 function sqMarkKey() { return sqKey('mark'); }
 function sqMarksOn() {
   const v = localStorage.getItem(sqMarkKey());
-  // Standard: an. Legacy: 'none' => aus, 'mine'/'all' => on.
+  // Default: on. Legacy: 'none' => off, 'mine'/'all' => on.
   return v !== 'off' && v !== 'none';
 }
 function sqMarkMode() {
@@ -542,8 +542,8 @@ sqMarkToggle.addEventListener('change', () => {
   sqApplyMarks();
 });
 
-// ─── Composer: Anonym-Chip (persistiert pro Kurs) ─────────────
-// Wer einmal anonym fragt, will es vermutlich beim nächsten Mal auch.
+// ─── Composer: anonymous chip (persisted per course) ──────────
+// Anyone who asks anonymously once will probably want to next time too.
 const sqAnonChip = document.getElementById('sq-anon-chip');
 function sqAnonOn() { return localStorage.getItem(sqKey('anon')) === 'on'; }
 function sqAnonChipStyle() {
@@ -560,8 +560,8 @@ sqAnonChip.addEventListener('click', () => {
   sqAnonChipStyle();
 });
 
-// ─── Composer: Auswahl-Bezug (Quote) ──────────────────────────
-// Auswahl gilt für beide Composer (Fragen „sq“ + Notizen „sn“)
+// ─── Composer: selection reference (quote) ────────────────────
+// The selection applies to both composers (questions "sq" + notes "sn")
 function sqUpdateQuoteChip() {
   sqUpdateMarkFab();
   const has = sqSelection && sqSelection.quote;
@@ -577,7 +577,7 @@ for (const k of ['sq', 'sn']) {
   document.getElementById(k + '-quote-clear').addEventListener('click', () => {
     sqSelection = null;
     sqUpdateQuoteChip();
-    sqApplyMarks(); // vorläufige Markierung entfernen
+    sqApplyMarks(); // remove provisional highlight
   });
 }
 
@@ -587,26 +587,26 @@ sqInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sqSend(); }
 });
 sqInput.addEventListener('input', () => {
-  // Basis-Höhe 86px (= Button-Säule rechts) beibehalten, wachsen bis 120px
+  // Keep base height 86px (= button column on the right), grow up to 120px
   sqInput.style.height = 'auto';
   sqInput.style.height = Math.min(Math.max(sqInput.scrollHeight, 86), 120) + 'px';
 });
 
-// Text-Auswahl im Skript erfassen (nur neue, nicht-leere Auswahl —
-// ein Klick ins Dialog würde die Auswahl sonst wegwerfen). Zusätzlich
-// wird ein Kontext um die Auswahl gespeichert, damit die Stelle auch
-// dann eindeutig gefunden wird, wenn der Text mehrfach vorkommt.
+// Capture text selection in the script (only new, non-empty selection —
+// a click into the dialog would otherwise discard the selection). In addition
+// a context around the selection is stored so that the location is still
+// found unambiguously when the text occurs multiple times.
 document.addEventListener('selectionchange', () => {
   const sel = window.getSelection();
   if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
   const range = sel.getRangeAt(0);
-  // Auswahl in Formularfeldern (Tutor-Edit-Modus) ignorieren
+  // Ignore selection in form fields (tutor edit mode)
   const anc = range.commonAncestorContainer;
   if (anc.nodeType === Node.ELEMENT_NODE && (anc.tagName === 'TEXTAREA' || anc.tagName === 'INPUT')) return;
   if (QA_CFG.enabled && !QA_CFG.enabled()) return;
   const reading = QA_CFG.readingRoot();
   if (!reading || !reading.contains(range.commonAncestorContainer)) return;
-  // Seite liefert Inhalts-Wurzel (Text-Karte), Schlüssel, API-Felder, Label
+  // Page provides content root (text map), key, API fields, label
   const target = QA_CFG.selectionTarget(range);
   if (!target) return;
   const md = target.root;
@@ -614,12 +614,12 @@ document.addEventListener('selectionchange', () => {
   let quote = '';
   let quoteCtx = null;
   let quoteOff = 0;
-  let quotePos = 0; // Position im Kapiteltext (Sortierung der Notizen)
+  let quotePos = 0; // position in the chapter text (sorting of the notes)
   if (md) {
-    // Konsistent mit der späteren DOM-Suche extrahieren (inkl. Offsets)
+    // Extract consistently with the later DOM search (incl. offsets)
     const info = sqSelectionInfo(md, range);
     if (info) {
-      // Trimmen im normierten Raum (norm = Whitespace auf ' ' kollabiert)
+      // Trim in normalized space (norm = whitespace collapsed to ' ')
       let s = info.inv[info.start];
       let e = info.inv[info.end - 1] + 1;
       while (s < e && info.norm[s] === ' ') s++;
@@ -629,7 +629,7 @@ document.addEventListener('selectionchange', () => {
         quotePos = s;
         const cStart = Math.max(0, s - 120);
         const cEnd = Math.min(info.norm.length, e + 120);
-        // Sehr lange Auswahl: Kontext weglassen (Quote ist dann eindeutig)
+        // Very long selection: omit context (quote is then unambiguous)
         if (cEnd - cStart <= 1990) {
           quoteCtx = info.norm.slice(cStart, cEnd);
           quoteOff = s - cStart;
@@ -637,7 +637,7 @@ document.addEventListener('selectionchange', () => {
       }
     }
   }
-  // Fallback ohne Kontext (z. B. Auswahl außerhalb geladenen Inhalts)
+  // Fallback without context (e.g. selection outside loaded content)
   if (!quote) quote = (sel.toString() || '').replace(/\s+/g, ' ').trim();
   if (!quote) return;
   sqSelection = {
@@ -645,21 +645,21 @@ document.addEventListener('selectionchange', () => {
     quoteCtx,
     quoteOff,
     quotePos,
-    key: target.key || null,   // Inhalts-Wurzel der Auswahl (für die vorläufige Markierung)
-    ctx: target.ctx || {},     // API-Felder (section_id bzw. deck_id/slide_*)
+    key: target.key || null,   // content root of the selection (for the provisional highlight)
+    ctx: target.ctx || {},     // API fields (section_id or deck_id/slide_*)
     label: target.label || null,
   };
   sqUpdateQuoteChip();
-  // Dialog schon offen: neue Auswahl nach kurzer Ruhe direkt einfärben
-  // (nicht während die Maus noch gedrückt ist)
+  // Dialog already open: color the new selection directly after a short pause
+  // (not while the mouse is still pressed)
   clearTimeout(sqPendingTimer);
   if (sqPendingKind()) sqPendingTimer = setTimeout(sqShowPendingWhenIdle, 500);
 });
 
-// ─── Vorläufige Markierung der aktuellen Auswahl ─────────────
-// Solange ein Dialog offen ist, wird die gewählte Stelle (sqSelection)
-// schon in dessen Farbe eingefärbt (blau = Frage, gelb = Notiz).
-// Teil von sqApplyMarksToRoot → überlebt Re-Renders/Polling.
+// ─── Provisional highlight of the current selection ───────────
+// As long as a dialog is open, the chosen location (sqSelection)
+// is already colored in its color (blue = question, yellow = note).
+// Part of sqApplyMarksToRoot → survives re-renders/polling.
 let sqPendingTimer = null;
 let sqPointerDown = false;
 document.addEventListener('pointerdown', () => { sqPointerDown = true; });
@@ -678,22 +678,22 @@ function sqPendingKind() {
 }
 function sqShowPending() {
   if (!sqSelection || !sqSelection.quote || !sqSelection.key) return;
-  // Browser-Auswahl aufheben: DOM wird umgebaut, die Farbe ersetzt sie
+  // Clear browser selection: the DOM is rebuilt, the color replaces it
   const sel = window.getSelection();
   if (sel) sel.removeAllRanges();
   sqApplyMarks();
 }
 
-// ─── Markierungen der Fragen im Skript ────────────────────────
+// ─── Highlights of the questions in the script ────────────────
 function sqNormalize(text) {
   return (text || '').replace(/\s+/g, ' ').trim();
 }
 
-// Unsichtbarer Hilfs-Text (KaTeX-MathML, Mermaid-SVG): wird bei der
-// Quote-Extraktion UND bei der DOM-Suche identisch ignoriert → beide
-// Seiten nutzen exakt dieselbe Textgrundlage (unabhängig davon, wie
-// der Browser sel.toString() berechnet).
-const SQ_AUX_SELECTOR = '.katex-mathml, svg, aside.notes, .sn-icon'; // aside.notes = Sprechernotizen (Folien, nur Dozenten); .sn-icon = 📝-Icons
+// Invisible helper text (KaTeX MathML, Mermaid SVG): ignored identically
+// in the quote extraction AND in the DOM search → both
+// sides use exactly the same text basis (independent of how
+// the browser computes sel.toString()).
+const SQ_AUX_SELECTOR = '.katex-mathml, svg, aside.notes, .sn-icon'; // aside.notes = speaker notes (slides, lecturers only); .sn-icon = 📝 icons
 function sqAuxTextFilter(node) {
   if (node.nodeType !== Node.TEXT_NODE) return NodeFilter.FILTER_SKIP;
   const p = node.parentElement;
@@ -701,9 +701,9 @@ function sqAuxTextFilter(node) {
   return NodeFilter.FILTER_ACCEPT;
 }
 
-// Text-Karte des Abschnitts (nur sichtbarer Text): alle Text-Node in
-// Dokumentreihenfolge + Volltext + normierter Volltext mit
-// Offset-Karte (normalisierter Index → Originalindex).
+// Text map of the section (visible text only): all text nodes in
+// document order + full text + normalized full text with
+// offset map (normalized index → original index).
 function sqBuildTextMap(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, sqAuxTextFilter);
   const nodes = [];
@@ -726,15 +726,15 @@ function sqBuildTextMap(root) {
   return { nodes, full, norm, pos };
 }
 
-// Whitespace + unsichtbare Zeichen (ZWSP, Invisible-Function, …):
-// werden im Fallback-Match ignoriert, weil ältere Quotes (via
-// Browser-sel.toString() erfasst) u. a. bei Formeln andere
-// Leerzeichen enthalten können als der aktuelle DOM-Text.
+// Whitespace + invisible characters (ZWSP, invisible function, …):
+// ignored in the fallback match because older quotes (captured via
+// browser sel.toString()) can contain different spaces than the current DOM text,
+// e.g. with formulas.
 const SQ_NS_RE = /[\s\u200b\u200c\u200d\u2060\u2061\u2062\u2063\u2064\ufeff]/;
 const SQ_NS_RE_G = new RegExp(SQ_NS_RE.source, 'g');
 
-// Range in Volltext-Koordinaten (Anfang/Ende im sqBuildTextMap-Volltext)
-// in Start-/End-Node + Offset umwandeln.
+// Convert range in full-text coordinates (start/end in the sqBuildTextMap full text)
+// into start/end node + offset.
 function sqRangeFromFull(nodes, fullStart, fullEnd) {
   let offset = 0;
   let start = null;
@@ -752,27 +752,27 @@ function sqRangeFromFull(nodes, fullStart, fullEnd) {
   return { start, end };
 }
 
-// Suche die Quote im Abschnitts-Text (Whitespace-tolerant, best-effort).
-// innerStart/innerLen: nur einen Teilbereich des Treffers zurückgeben
-// (wenn die „Quote“ ein größerer Kontext ist, der die eigentliche
-// Auswahl enthält); ohne innerLen wird der ganze Treffer markiert.
+// Search the quote in the section text (whitespace-tolerant, best effort).
+// innerStart/innerLen: return only a sub-range of the match
+// (when the "quote" is a larger context that contains the actual
+// selection); without innerLen the whole match is highlighted.
 function sqFindQuoteIn(root, quote, innerStart = 0, innerLen = 0) {
   const target = sqNormalize(quote);
   if (!target) return null;
-  // Beim Trimmen entfernte führende Leerzeichen (Kontext beginnt z. B. mit
-  // „ “) aus dem Inner-Offset herausrechnen — sonst verrutscht die Markierung
+  // Subtract leading spaces removed by trimming (context starts e.g. with
+  // " ") from the inner offset — otherwise the highlight shifts
   innerStart -= (quote || '').replace(/\s+/g, ' ').length - (quote || '').replace(/\s+/g, ' ').trimStart().length;
   const { nodes, norm, pos } = sqBuildTextMap(root);
 
-  // Inner-Range normalisieren: ohne innerLen ist das ganze Ziel die
-  // Quote (ältere Fragen ohne Kontext).
+  // Normalize inner range: without innerLen the whole target is the
+  // quote (older questions without context).
   const iStart = Math.max(0, Math.min(innerStart, target.length));
   const iLen = innerLen > 0
     ? Math.min(innerLen, target.length - iStart)
     : target.length - iStart;
-  // Projektion des Inner-Range auf NS-Koordinaten (für den Fallback):
-  // nsStart = Anzahl Nicht-NS-Zeichen vor dem Range, nsLen = Anzahl
-  // Nicht-NS-Zeichen im Range.
+  // Projection of the inner range onto NS coordinates (for the fallback):
+  // nsStart = number of non-NS characters before the range, nsLen = number of
+  // non-NS characters in the range.
   let nsStart = 0;
   let nsLen = 0;
   for (let i = 0; i < target.length; i++) {
@@ -785,7 +785,7 @@ function sqFindQuoteIn(root, quote, innerStart = 0, innerLen = 0) {
   let origEnd = null;
   const idx = norm.indexOf(target);
   if (idx >= 0) {
-    // Exakter Treffer: 1:1-Mapping, Inner-Range direkt verwendbar
+    // Exact match: 1:1 mapping, inner range directly usable
     const from = idx + iStart;
     const to = from + iLen;
     if (to > from) {
@@ -793,11 +793,11 @@ function sqFindQuoteIn(root, quote, innerStart = 0, innerLen = 0) {
       origEnd = pos[to - 1] + 1;
     }
   } else {
-    // Fallback: Whitespace/Unsichtbar-Zeichen ignorieren (repariert
-    // ältere Quotes, deren Leerzeichen vom DOM-Text abweichen).
-    // Der Inner-Range wird über die NS-Projektion auf den Treffer
-    // gemappt – ohne das würde der komplette Kontext (statt der Quote)
-    // markiert.
+    // Fallback: ignore whitespace/invisible characters (repairs
+    // older quotes whose spaces differ from the DOM text).
+    // The inner range is mapped onto the match via the NS projection
+    // – without it the whole context (instead of the quote) would be
+    // highlighted.
     const targetNs = target.replace(SQ_NS_RE_G, '');
     if (targetNs.length >= 8) {
       let normNs = '';
@@ -822,24 +822,24 @@ function sqFindQuoteIn(root, quote, innerStart = 0, innerLen = 0) {
   return sqRangeFromFull(nodes, origStart, origEnd);
 }
 
-// ── Robuste Range-Grenzenlogik ─────────────────────────────────
-// compareBoundaryPoints(how, other) wird bewusst NICHT verwendet:
-// die Operandenreihenfolge ist unzuverlässig dokumentiert und hat
-// hier zu einem Bug geführt (Overlap-Test hat nie gematcht).
-// Stattdessen nur eindeutige Primitives: intersectsNode() +
+// ── Robust range boundary logic ────────────────────────────────
+// compareBoundaryPoints(how, other) is deliberately NOT used:
+// the operand order is unreliably documented and caused
+// a bug here (overlap test never matched).
+// Instead only unambiguous primitives: intersectsNode() +
 // compareDocumentPosition().
 
-// Ist ein Range invertiert (Ende vor Start, z. B. rechts→links gezogen)?
+// Is a range inverted (end before start, e.g. dragged right→left)?
 function sqRangeInverted(r) {
   const sc = r.startContainer, so = r.startOffset;
   const ec = r.endContainer, eo = r.endOffset;
   if (sc === ec) return eo < so;
   const rel = ec.compareDocumentPosition(sc);
-  if (rel & Node.DOCUMENT_POSITION_FOLLOWING) return true; // sc liegt nach ec
+  if (rel & Node.DOCUMENT_POSITION_FOLLOWING) return true; // sc lies after ec
   if (rel & Node.DOCUMENT_POSITION_CONTAINS) {
-    // ec: Element, das sc (tiefer) enthält. Ende (ec, eo) liegt zwischen
-    // den ec-Kindern; Start liegt im Unterbaum des Kinds c, das sc trägt.
-    // Invertiert, wenn das Ende vor c beginnt (eo <= Index von c).
+    // ec: element that contains sc (deeper). The end (ec, eo) lies between
+    // the ec children; the start lies in the subtree of the child c that holds sc.
+    // Inverted if the end begins before c (eo <= index of c).
     let c = sc;
     while (c.parentNode !== ec && c.parentNode) c = c.parentNode;
     let k = 0;
@@ -847,30 +847,30 @@ function sqRangeInverted(r) {
     return eo <= k;
   }
   if (rel & Node.DOCUMENT_POSITION_CONTAINED_BY) {
-    // sc: Element, das ec (tiefer) enthält. Start (sc, so) liegt zwischen
-    // den sc-Kindern; Ende liegt im Unterbaum des Kinds c, das ec trägt.
-    // Invertiert, wenn der Start nach c liegt (so > Index von c).
+    // sc: element that contains ec (deeper). The start (sc, so) lies between
+    // the sc children; the end lies in the subtree of the child c that holds ec.
+    // Inverted if the start lies after c (so > index of c).
     let c = ec;
     while (c.parentNode !== sc && c.parentNode) c = c.parentNode;
     let k = 0;
     for (let x = sc.firstChild; x !== null && x !== c; x = x.nextSibling) k++;
     return so > k;
   }
-  return false; // sc liegt vor ec
+  return false; // sc lies before ec
 }
 
-// Beginnt Node n am/nach dem Ende des Bereichs? (für Walk-Abbruch)
+// Does node n begin at/after the end of the range? (for walk abort)
 function sqNodeAtOrAfterRangeEnd(n, R) {
   const q = R.endContainer;
   if (n === q) return R.endOffset === 0;
   return !!(n.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_PRECEDING);
 }
 
-// Auswahl-Text mit derselben Filterlogik extrahieren wie sqFindQuoteIn,
-// damit die gespeicherte Quote später exakt im DOM auffindbar ist.
-// Liefert zusätzlich die Offsets der Auswahl innerhalb des rohen
-// Abschnitts-Volltexts. Invertierte Auswahl (rechts→links gezogen) wird
-// zuerst normalisiert — der Overlap-Check funktioniert nur für start < end.
+// Extract selection text with the same filter logic as sqFindQuoteIn,
+// so that the stored quote can later be found exactly in the DOM.
+// Additionally returns the offsets of the selection within the raw
+// section full text. An inverted selection (dragged right→left) is
+// normalized first — the overlap check only works for start < end.
 function sqSelectionInfo(root, range) {
   let sc = range.startContainer;
   let so = range.startOffset;
@@ -884,8 +884,8 @@ function sqSelectionInfo(root, range) {
   nr.setEnd(ec, eo);
 
   const { nodes, full, norm, pos } = sqBuildTextMap(root);
-  // Inverse Offset-Karte: roher Index → normierter Index (weitere
-  // Whitespace-Zeichen eines Laufs erben den Index des ersten)
+  // Inverse offset map: raw index → normalized index (further
+  // whitespace characters of a run inherit the index of the first)
   const inv = new Array(full.length);
   for (let i = 0; i < pos.length; i++) inv[pos[i]] = i;
   for (let i = 1; i < full.length; i++) if (inv[i] === undefined) inv[i] = inv[i - 1];
@@ -913,15 +913,15 @@ function sqSelectionInfo(root, range) {
   return { text, start, end, norm, inv };
 }
 
-// Atomare Strukturen (KaTeX inkl. Display-Formeln): die internen
-// Spans sind positioniert und dürfen NICHT angefasst werden —
-// Aufteilen/Verlegen würde das Rendering zerstören (Formel kollabiert
-// zu einer Reihe von Zeichen). Berührt ein Mark-Bereich so ein
-// Element, wird das ganze Element markiert (Bereich leicht geweitet).
+// Atomic structures (KaTeX incl. display formulas): the internal
+// spans are positioned and must NOT be touched —
+// splitting/moving would destroy the rendering (formula collapses
+// into a row of characters). If a mark range touches such an
+// element, the whole element is marked (range slightly widened).
 const SQ_ATOMIC_SELECTOR = '.katex, .katex-display';
-// Inline-Elemente dürfen als Ganzes umwrapt werden (auch bei nur
-// teilweiser Abdeckung — Bereich wird auf das Element geweitet).
-// Blockelemente werden stattdessen betreten (→ ggf. mehrere Marks).
+// Inline elements may be wrapped as a whole (even with only
+// partial coverage — range is widened to the element).
+// Block elements are entered instead (→ possibly several marks).
 const SQ_INLINE_TAGS = new Set([
   'A', 'ABBR', 'B', 'BR', 'BUTTON', 'CANVAS', 'CODE', 'DEL', 'EM',
   'EMBED', 'IMG', 'I', 'IFRAME', 'INS', 'KBD', 'LABEL', 'MARK', 'METER',
@@ -929,16 +929,16 @@ const SQ_INLINE_TAGS = new Set([
   'SVG', 'TIME', 'U', 'VAR', 'VIDEO',
 ]);
 
-// Container, in denen Text-Node nur Formatierungs-Whitespace sind.
+// Containers in which text nodes are only formatting whitespace.
 const SQ_STRUCT_TAGS = new Set([
   'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'COLGROUP', 'UL', 'OL', 'DL',
 ]);
 
-// Inline-Element als Ganzes umwrappen? Nur wenn es komplett im Bereich
-// liegt oder keinen markierbaren Text enthält (img, br, svg, …). Teilweise
-// abgedeckte Elemente mit Text (em, strong, a, …) werden betreten → nur
-// der ausgewählte Teil wird markiert. Eigene Markierungen werden immer
-// betreten (Notiz- und Frage-Markierungen verschachteln sich exakt).
+// Wrap inline element as a whole? Only if it lies completely in the range
+// or contains no markable text (img, br, svg, …). Partially
+// covered elements with text (em, strong, a, …) are entered → only
+// the selected part is marked. Own marks are always
+// entered (note and question marks nest exactly).
 function sqWrapWhole(n, R) {
   if (n.matches('mark.sq-mark, mark.sn-mark')) return false;
   if (!(n.textContent || '').trim() || n.tagName.toUpperCase() === 'SVG') return true;
@@ -948,18 +948,18 @@ function sqWrapWhole(n, R) {
     && R.compareBoundaryPoints(Range.END_TO_END, nr) >= 0;
 }
 
-// Wrappt den Bereich [start, end) in <mark class="sq-mark"> (Frage) bzw.
-// <mark class="sn-mark"> (Notiz, kind 'sn').
-// Zerlegt den Bereich in Pieces: Plain-Text-Node (an den Bereichs-
-// grenzen aufgeteilt — sicher, gleicher Parent) und ganze Elemente
-// (atomar/inline). Blockelemente werden nie als Ganzes umwrapt.
+// Wraps the range [start, end) in <mark class="sq-mark"> (question) or
+// <mark class="sn-mark"> (note, kind 'sn').
+// Splits the range into pieces: plain text nodes (split at the range
+// boundaries — safe, same parent) and whole elements
+// (atomic/inline). Block elements are never wrapped as a whole.
 function sqWrapRange(root, start, end, qid, kind = 'sq') {
   const R = document.createRange();
   R.setStart(start.node, start.offset);
   R.setEnd(end.node, end.offset);
 
-  // Phase 1: Entscheidungen in Dokumentreihenfolge sammeln (keine
-  // DOM-Änderungen — sonst sähe der Live-TreeWalker die neuen Node)
+  // Phase 1: collect decisions in document order (no
+  // DOM changes — otherwise the live TreeWalker would see the new nodes)
   const decisions = [];
   const collected = new Set();
   const walker = document.createTreeWalker(
@@ -977,40 +977,40 @@ function sqWrapRange(root, start, end, qid, kind = 'sq') {
   );
   let n = walker.nextNode();
   while (n) {
-    // Schon durch ein gesammeltes Anker-Element abgedeckt?
+    // Already covered by a collected anchor element?
     let covered = false;
     for (let anc = n.parentElement; anc && anc !== root; anc = anc.parentElement) {
       if (collected.has(anc)) { covered = true; break; }
     }
     if (!covered) {
       if (R.intersectsNode(n)) {
-        // n überlappt den Mark-Bereich
+        // n overlaps the mark range
         if (n.nodeType === Node.TEXT_NODE) {
-          // Whitespace direkt in Tabellen-/Listen-Struktur (zwischen
-          // <tr>/<td>/<li>) nie wrappen — ein <mark> dort erzeugt eine
-          // anonyme Tabellenzelle (→ "neue Zellen") bzw. kaputtes Layout.
+          // Never wrap whitespace directly in table/list structure (between
+          // <tr>/<td>/<li>) — a <mark> there creates an
+          // anonymous table cell (→ "new cells") or broken layout.
           if (SQ_STRUCT_TAGS.has(n.parentNode.nodeName)) { n = walker.nextNode(); continue; }
           const len = n.nodeValue.length;
           const a = R.startContainer === n ? R.startOffset : 0;
           const b = R.endContainer === n ? R.endOffset : len;
           decisions.push({ node: n, a, b });
         } else if (n.matches('.aicampus-eq-num')) {
-          // Gleichungsnummer nie mit-markieren: sie muss Flex-Geschwister
-          // der Formel bleiben (sonst rutscht sie unter die Formel)
+          // Never mark the equation number along: it must remain a flex sibling
+          // of the formula (otherwise it slips below the formula)
           collected.add(n);
         } else if (n.matches(SQ_ATOMIC_SELECTOR) || (SQ_INLINE_TAGS.has(n.tagName.toUpperCase()) && sqWrapWhole(n, R))) {
           decisions.push({ elem: n });
           collected.add(n);
         }
-        // sonst: Blockelement → hinein (Kinder werden separat processed)
+        // otherwise: block element → enter (children are processed separately)
       } else if (sqNodeAtOrAfterRangeEnd(n, R)) {
-        break; // n beginnt ab/nach Bereichsende → n und alle Folgenden liegen hinter dem Bereich
+        break; // n begins at/after the range end → n and all following lie behind the range
       }
     }
     n = walker.nextNode();
   }
 
-  // Phase 2: Text-Node aufteilen, Pieces-Liste bauen (Dokumentenreihenfolge)
+  // Phase 2: split text nodes, build pieces list (document order)
   const pieces = [];
   for (const d of decisions) {
     if (d.elem) {
@@ -1020,16 +1020,16 @@ function sqWrapRange(root, start, end, qid, kind = 'sq') {
     let mid = d.node;
     if (d.a > 0) mid = mid.splitText(d.a);
     const midLen = mid.nodeValue.length;
-    // splitText() liefert den REST nach dem Offset — mid behält das Stück
-    // [0, d.b - d.a). Deshalb NICHT zuweisen (sonst würde der Rest nach
-    // der Auswahl statt der Auswahl selbst markiert).
+    // splitText() returns the REST after the offset — mid keeps the piece
+    // [0, d.b - d.a). Therefore do NOT assign (otherwise the rest after
+    // the selection would be marked instead of the selection itself).
     if (d.b - d.a < midLen) mid.splitText(d.b - d.a);
     if (mid.nodeValue.length > 0) pieces.push(mid);
   }
   if (!pieces.length) return;
 
-  // Phase 3: pro zusammenhängendem Piece-Lauf mit gleichem Parent
-  // genau ein Mark (für Bereiche über mehrere Blöcke hinweg)
+  // Phase 3: per contiguous piece run with the same parent
+  // exactly one mark (for ranges across several blocks)
   let i = 0;
   while (i < pieces.length) {
     const parent = pieces[i].parentNode;
@@ -1044,7 +1044,7 @@ function sqWrapRange(root, start, end, qid, kind = 'sq') {
   }
 }
 
-// Vorherige Markierungen entfernen (unwrappen) + Text-Node normalisieren
+// Remove previous highlights (unwrap) + normalize text nodes
 function sqUnwrapMarks(contentEl) {
   contentEl.querySelectorAll('mark.sq-mark, mark.sn-mark').forEach((m) => {
     const parent = m.parentNode;
@@ -1054,14 +1054,14 @@ function sqUnwrapMarks(contentEl) {
   });
 }
 
-// Zitierte Stelle einer Frage im Abschnitt suchen.
-// Mit Kontext: gefunden, wenn der Kontext (exakt oder whitespace-
-// tolerant) noch im Skript vorkommt. Ist der Kontext veraltet (Skript
-// wurde geändert), wird die Quote anhand des gespeicherten Umfelds
-// wieder verortet (sqFindStaleQuote) – unmarkiert bleibt die Stelle
-// nur, wenn die Quote mehrdeutig und kein Umfeld eindeutig genug ist,
-// damit nie eine falsche Stelle markiert wird.
-// Ohne Kontext (ältere Fragen): bare Quote.
+// Find the quoted location of a question in the section.
+// With context: found if the context (exact or whitespace-
+// tolerant) still occurs in the script. If the context is stale (script
+// was changed), the quote is relocated using the stored surroundings
+// (sqFindStaleQuote) — the location stays unmarked
+// only if the quote is ambiguous and no surrounding is unambiguous enough,
+// so that a wrong location is never marked.
+// Without context (older questions): bare quote.
 function sqFindQuestionQuote(contentEl, q) {
   if (!q.quote) return null;
   if (q.quote_ctx) {
@@ -1072,12 +1072,12 @@ function sqFindQuestionQuote(contentEl, q) {
   return sqFindQuoteIn(contentEl, q.quote);
 }
 
-// Veralteter Kontext (Skript wurde seit der Frage-Anerstellung
-// geändert): Die Quote selbst suchen und über das gespeicherte Umfeld
-// (je 120 Zeichen vor/nach der Quote im Kontext) die wahrscheinlichste
-// Stelle bestimmen. Markiert wird nur, wenn die Quote eindeutig ist
-// ODER das beste Umfeld deutlich besser passt als ein zufälliger
-// Treffer (LCS-Ähnlichkeit ≥ SQ_STALE_CTX_MIN_SIMILARITY).
+// Stale context (script was changed since the question was
+// created): search the quote itself and determine the most likely
+// location via the stored surroundings
+// (120 characters before/after the quote in the context). Marked only if the quote is unambiguous
+// OR the best surrounding fits clearly better than a random
+// match (LCS similarity ≥ SQ_STALE_CTX_MIN_SIMILARITY).
 const SQ_STALE_CTX_MIN_SIMILARITY = 0.75;
 function sqFindStaleQuote(contentEl, q) {
   const t = sqNormalize(q.quote);
@@ -1093,9 +1093,9 @@ function sqFindStaleQuote(contentEl, q) {
   if (occ.length === 1) {
     return sqRangeFromFull(nodes, pos[occ[0]], pos[occ[0] + t.length - 1] + 1);
   }
-  const ctx = (q.quote_ctx || '').replace(/\s+/g, ' '); // nicht trimmen: quote_off zählt ab Kontextanfang
+  const ctx = (q.quote_ctx || '').replace(/\s+/g, ' '); // do not trim: quote_off counts from the context start
   const off = Math.max(0, Math.min(q.quote_off || 0, Math.max(0, ctx.length - t.length)));
-  if (ctx.slice(off, off + t.length) !== t) return null; // inkonsistente Daten
+  if (ctx.slice(off, off + t.length) !== t) return null; // inconsistent data
   let best = null;
   let bestScore = 0;
   for (const i of occ) {
@@ -1106,9 +1106,9 @@ function sqFindStaleQuote(contentEl, q) {
   return sqRangeFromFull(nodes, pos[best], pos[best + t.length - 1] + 1);
 }
 
-// Ähnlichkeit (LCS-Anteil) zwischen gespeichertem Umfeld (Kontext je
-// 120 Zeichen vor/nach der Quote) und dem tatsächlichen Umfeld an
-// einer Vorkommnis-Stelle im Abschnittstext.
+// Similarity (LCS share) between the stored surroundings (context of
+// 120 characters before/after the quote) and the actual surroundings at
+// an occurrence in the section text.
 function sqCtxWindowSimilarity(ctx, off, quoteLen, norm, occIdx) {
   const W = 120;
   const bLen = Math.min(W, off, occIdx);
@@ -1122,7 +1122,7 @@ function sqCtxWindowSimilarity(ctx, off, quoteLen, norm, occIdx) {
   return (sqLcsLen(beforeC, beforeD) + sqLcsLen(afterC, afterD)) / total;
 }
 
-// Länge der längsten gemeinsamen Teilsequenz (DP; Fenster ≤ 120 Zeichen).
+// Length of the longest common subsequence (DP; window ≤ 120 characters).
 function sqLcsLen(a, b) {
   if (!a.length || !b.length) return 0;
   let prev = new Array(b.length + 1).fill(0);
@@ -1138,10 +1138,10 @@ function sqLcsLen(a, b) {
   return prev[b.length];
 }
 
-// Markierungen (Fragen blau, Notizen gelb, vorläufige Auswahl) in einer
-// Inhalts-Wurzel neu setzen. key: Schlüssel der Wurzel (QA_CFG.itemKey).
+// Re-set highlights (questions blue, notes yellow, provisional selection) in a
+// content root. key: key of the root (QA_CFG.itemKey).
 function sqApplyMarksToRoot(contentEl, key) {
-  if (sqFlashState && sqFlashState.mdEl === contentEl) return; // aktives Flash
+  if (sqFlashState && sqFlashState.mdEl === contentEl) return; // active flash
   sqUnwrapMarks(contentEl);
   if (QA_CFG.enabled && !QA_CFG.enabled()) { snPlaceIcons(contentEl); return; }
   const mode = sqMarkMode();
@@ -1149,13 +1149,13 @@ function sqApplyMarksToRoot(contentEl, key) {
   for (const q of (mode === 'none' || !qaOn('sq') ? [] : sqData)) {
     if (!q.quote) continue;
     if (mode === 'mine' && !q.is_mine) continue;
-    if (sqFilter !== 'all' && q.status !== sqFilter) continue; // Status-Filter aus dem Dialog gilt auch für die Markierung
+    if (sqFilter !== 'all' && q.status !== sqFilter) continue; // status filter from the dialog also applies to the highlight
     const k = QA_CFG.itemKey(q);
-    if (k != null && k !== key) continue; // null = in jeder Wurzel suchen (Alt-Fragen)
+    if (k != null && k !== key) continue; // null = search in every root (legacy questions)
     const found = sqFindQuestionQuote(contentEl, q);
     if (found) sqWrapRange(contentEl, found.start, found.end, q.id);
   }
-  // Private Notizen (gelb) — nach den Fragen, verschachteln sich ggf.
+  // Private notes (yellow) — after the questions, nest if applicable
   if (snMarksOn() && qaOn('sn')) {
     for (const n of snData) {
       if (!n.quote || QA_CFG.itemKey(n) !== key) continue;
@@ -1163,7 +1163,7 @@ function sqApplyMarksToRoot(contentEl, key) {
       if (found) sqWrapRange(contentEl, found.start, found.end, n.id, 'sn');
     }
   }
-  // Vorläufige Markierung der aktuellen Auswahl (Dialog offen)
+  // Provisional highlight of the current selection (dialog open)
   const pk = sqPendingKind();
   if (pk && sqSelection && sqSelection.quote && sqSelection.key === key) {
     const found = sqFindQuestionQuote(contentEl, {
@@ -1178,10 +1178,10 @@ function sqApplyMarks() {
   QA_CFG.forEachRoot((el, key) => sqApplyMarksToRoot(el, key));
 }
 
-// ─── Navigation zwischen Skript und Fragen ───────────────────
+// ─── Navigation between script and questions ─────────────────
 function sqFlashEl(el, block = 'start') {
-  // 'start' (Default): Anfang des Elements sichtbar (Fragen-Liste im Dialog);
-  // 'center': Markierte Stelle im Zentrum (Richtung Skript)
+  // 'start' (default): start of the element visible (question list in the dialog);
+  // 'center': highlighted location in the center (towards the script)
   el.scrollIntoView({ behavior: 'smooth', block });
   el.style.outline = '2px solid #60a5fa';
   el.style.outlineOffset = '2px';
@@ -1196,13 +1196,13 @@ function sqFindMark(qid, scope = document, kind = 'sq') {
   return null;
 }
 
-// Aktives temporäres Flash (sqTemporaryFlash), falls eines läuft
+// Active temporary flash (sqTemporaryFlash), if one is running
 let sqFlashState = null;
 
-// Genau diese Stelle kurzzeitig markieren (unabhängig vom Markierungs-
-// Modus, z. B. bei "keine markieren"), aufblitzen und danach den
-// gewohnten Markierungs-Zustand wiederherstellen.
-// show(mark): Markierung sichtbar machen (Default: hinscrollen + aufblitzen)
+// Highlight exactly this location briefly (independent of the highlight
+// mode, e.g. with "highlight none"), flash it and then restore
+// the usual highlight state.
+// show(mark): make the highlight visible (default: scroll there + flash)
 function sqTemporaryFlash(mdEl, key, q, onNotFound, kind = 'sq', show = (m) => sqFlashEl(m, 'center')) {
   if (sqFlashState) {
     clearTimeout(sqFlashState.timer);
@@ -1226,11 +1226,11 @@ function sqTemporaryFlash(mdEl, key, q, onNotFound, kind = 'sq', show = (m) => s
   sqFlashState = { mdEl, key, timer };
 }
 
-// Klick auf Frage/Notiz im Dialog → zur Stelle im Inhalt (Seiten-Hook)
+// Click on question/note in the dialog → to the location in the content (page hook)
 function sqScrollToQuestion(q, kind = 'sq') { QA_CFG.jumpTo(q, kind); }
 
-// Klick auf Markierung → Frage-Dialog öffnen + Thread hervorheben
-// (innerste Markierung zählt; Notiz-Markierung/-Icon → Notizen-Dialog)
+// Click on highlight → open question dialog + highlight thread
+// (innermost highlight counts; note highlight/icon → notes dialog)
 function sqOnContentClick(e) {
   const mark = e.target.closest('mark.sq-mark, mark.sn-mark, .sn-icon');
   if (!mark) return;
@@ -1245,21 +1245,21 @@ function sqOnContentClick(e) {
   const qid = parseInt(first);
   const q = sqData.find((x) => x.id === qid);
   if (!q) return;
-  // Nur wechseln, wenn die Frage im aktiven Tab nicht sichtbar ist
-  // (im Tab „Alle Fragen“ sind alle Fragen sichtbar → dort bleiben)
+  // Switch only if the question is not visible in the active tab
+  // (in the "All questions" tab all questions are visible → stay there)
   if (sqActiveTab === 'mine' && !q.is_mine) sqSwitchTab('all');
   setTimeout(() => {
-    // Nur im aktiven Tab suchen: Die eigene Frage steht in beiden Listen,
-    // sqDialog.querySelector fände sonst ggf. die (versteckte) im anderen Tab
+    // Search only in the active tab: the own question is in both lists,
+    // sqDialog.querySelector would otherwise possibly find the (hidden) one in the other tab
     const list = sqActiveTab === 'mine' ? document.getElementById('sq-body-mine') : document.getElementById('sq-body-all');
     const el = list.querySelector(`.sq-thread[data-sq-id="${qid}"]`);
     if (el) sqFlashEl(el);
   }, 80);
 }
 
-// ─── Private Notizen / Markierungen (nur für einen selbst) ─────
-// Verortung im Text wie bei den Fragen (quote/quote_ctx/quote_off).
-// Leerer Text = reine Markierung; ohne Auswahl = Notiz ohne Markierung.
+// ─── Private notes / highlights (only for oneself) ─────────────
+// Location in the text as with the questions (quote/quote_ctx/quote_off).
+// Empty text = pure highlight; without selection = note without highlight.
 function snMarksOn() { return localStorage.getItem(sqKey('notemark')) !== 'off'; }
 const snMarkToggle = document.getElementById('sn-mark-toggle');
 snMarkToggle.addEventListener('change', () => {
@@ -1272,18 +1272,18 @@ snSort.addEventListener('change', () => {
   snRender();
 });
 
-// 📝-Icons am rechten Rand des Kapitels auf Höhe der jeweils ersten
-// Markierung einer Notiz mit Text (nur Leseansicht, nicht Edit-Preview).
-// Ein ResizeObserver hält sie bei Layout-Änderungen (Bilder, Resize) aktuell.
+// 📝 icons at the right edge of the chapter at the height of the respective first
+// Highlight of a note with text (reading view only, not edit preview).
+// A ResizeObserver keeps it current on layout changes (images, resize).
 const snIconObserver = new ResizeObserver((entries) => {
   for (const e of entries) snPositionIcons(e.target);
 });
-// 📝-Icons: pro Notiz mit Text ein kleines Icon am rechten Rand des
-// Containers (QA_CFG.iconContainer(root, mark): Skript = Kapitel-Body,
-// Folien = die Folie) auf Höhe der ersten Markierung. Die Icons liegen ggf.
-// innerhalb der Inhalts-Wurzel → per SQ_AUX_SELECTOR aus der Text-Karte
-// ausgenommen. Positionen in Container-Koordinaten (Skalierung, z. B. durch
-// Reveal, wird herausgerechnet).
+// 📝 icons: per note with text a small icon at the right edge of the
+// container (QA_CFG.iconContainer(root, mark): script = chapter body,
+// slides = the slide) at the height of the first highlight. The icons may lie
+// inside the content root → excluded from the text map via SQ_AUX_SELECTOR.
+// Positions in container coordinates (scaling, e.g. by
+// Reveal, is factored out).
 function snPlaceIcons(contentEl) {
   (contentEl._snIcons || []).forEach((i) => i.remove());
   contentEl._snIcons = [];
@@ -1316,7 +1316,7 @@ function snPositionIcons(contentEl) {
     byBox.get(icon.parentElement).push(icon);
   }
   for (const [box, icons] of byBox) {
-    if (!box || !box.offsetHeight) continue; // unsichtbar (z. B. andere Folie) → später
+    if (!box || !box.offsetHeight) continue; // invisible (e.g. other slide) → later
     const b = box.getBoundingClientRect();
     const scale = b.height / box.offsetHeight || 1;
     let lastTop = -1e9;
@@ -1325,7 +1325,7 @@ function snPositionIcons(contentEl) {
       const r = icon._mark.getBoundingClientRect();
       const h = r.height / scale;
       const top = Math.round((r.top - b.top) / scale + Math.max(0, (Math.min(h, 24) - 20) / 2));
-      // Mehrere Notizen auf gleicher Höhe → nach links versetzen
+      // Several notes at the same height → shift to the left
       shift = Math.abs(top - lastTop) < 18 ? shift + 1 : 0;
       lastTop = top;
       icon.style.top = top + 'px';
@@ -1346,12 +1346,12 @@ async function snLoad() {
   sqApplyMarks();
 }
 
-// Sortierung: nach Position im Text (Kapitel-Reihenfolge, dann Position;
-// Notizen ohne Kapitel zuerst) oder neueste zuerst
+// Sorting: by position in the text (chapter order, then position;
+// notes without chapter first) or newest first
 function snSorted() {
   const items = snData.slice();
   if (snSort.value === 'new') return items.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  // Seite liefert Sortierschlüssel (Zahlen-Array), dann Anlege-Zeitpunkt
+  // The page provides the sort key (number array), then creation time
   const keys = new Map(items.map((n) => [n, QA_CFG.sortKey(n)]));
   const cmp = (a, b) => {
     const ka = keys.get(a), kb = keys.get(b);
@@ -1366,7 +1366,7 @@ function snSorted() {
 
 async function snRender() {
   const list = document.getElementById('sn-body');
-  if (list.querySelector('.sn-edit-input')) return; // laufende Bearbeitung nicht verwerfen
+  if (list.querySelector('.sn-edit-input')) return; // do not discard ongoing editing
   const scrollTop = list.scrollTop;
   list.innerHTML = '';
   if (!snData.length) {
@@ -1397,12 +1397,12 @@ async function snItemEl(n) {
   if (n.content) {
     await renderMarkdown(n.content, c, { breaks: true }).catch(() => { c.textContent = n.content; });
   } else {
-    c.classList.add('hidden'); // reine Markierung: nur das Zitat anzeigen
+    c.classList.add('hidden'); // pure highlight: show only the quote
   }
   return el;
 }
 
-// Notiz im Dialog anzeigen + kurz hervorheben
+// Show note in the dialog + briefly highlight
 function snHighlight(id) {
   setTimeout(() => {
     const el = document.querySelector(`#sn-body .sn-item[data-sn-id="${id}"]`);
@@ -1412,7 +1412,7 @@ function snHighlight(id) {
 
 function snOpenDialog(focusInput = false) {
   if (!sqDialog.classList.contains('hidden')) sqMarkSeen();
-  sqDialog.classList.add('hidden'); // immer nur ein Dialog offen
+  sqDialog.classList.add('hidden'); // only one dialog open at a time
   snDialog.classList.remove('hidden');
   sqShowPending();
   if (focusInput) setTimeout(() => document.getElementById('sn-input').focus(), 50);
@@ -1441,9 +1441,9 @@ async function snApi(url, method, body) {
   }
 }
 
-// Neue Notiz / Markierung
+// New note / highlight
 const snInput = document.getElementById('sn-input');
-// Notiz/Markierung zur aktuellen Auswahl (sqSelection) anlegen
+// Create note/highlight for the current selection (sqSelection)
 async function snCreate(content) {
   const sel = sqSelection && sqSelection.quote ? sqSelection : null;
   const created = await snApi(`/api/courses/${courseId}/script-notes`, 'POST', {
@@ -1472,8 +1472,8 @@ async function snSend() {
   snHighlight(created.id);
 }
 
-// Markier-Button: nur sichtbar bei Text-Auswahl im Skript (oder offenem
-// Dialog mit vorläufig eingefärbter Auswahl); setzt direkt eine Markierung
+// Highlight button: only visible with a text selection in the script (or with an open
+// dialog with a provisionally colored selection); sets a highlight directly
 function sqUpdateMarkFab() {
   const fab = document.getElementById('script-mark-fab');
   const sel = window.getSelection();
@@ -1489,7 +1489,7 @@ document.getElementById('script-mark-fab').addEventListener('click', async () =>
     showToast(_('Please select text first.'), 'error');
     return;
   }
-  // Markierungen ggf. einschalten, sonst wäre die neue unsichtbar
+  // Turn highlights on if applicable, otherwise the new one would be invisible
   if (!snMarksOn()) { localStorage.setItem(sqKey('notemark'), 'on'); snMarkToggle.checked = true; }
   const created = await snCreate('');
   if (created && !snDialog.classList.contains('hidden')) snHighlight(created.id);
@@ -1503,7 +1503,7 @@ snInput.addEventListener('input', () => {
   snInput.style.height = Math.min(Math.max(snInput.scrollHeight + 2, 40), 160) + 'px';
 });
 
-// Liste: Springen, Bearbeiten, Löschen (Event-Delegation)
+// List: jump, edit, delete (event delegation)
 const snBody = document.getElementById('sn-body');
 snBody.addEventListener('click', async (e) => {
   const item = e.target.closest('.sn-item');
@@ -1540,7 +1540,7 @@ snBody.addEventListener('click', async (e) => {
     const content = ta.value.trim();
     if (!content && !n.quote) { showToast(_('A note without a highlight must not be empty — delete it if necessary.'), 'error'); return; }
     if (await snApi('/api/script-notes/' + n.id, 'PATCH', { content })) {
-      ta.remove(); // Bearbeitung beendet → Re-Render erlaubt
+      ta.remove(); // editing finished → re-render allowed
       await snLoad();
     }
     return;
@@ -1555,8 +1555,8 @@ snBody.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); item.querySelector('.sn-edit-cancel').click(); }
 });
 
-// API-Felder für neue Fragen/Notizen: Auswahl (Quote + Kontext) oder
-// ohne Auswahl der Seiten-Default (Folien: aktuelle Folie)
+// API fields for new questions/notes: selection (quote + context) or
+// without a selection the page default (slides: current slide)
 function sqSelPayload() {
   const s = sqSelection && sqSelection.quote ? sqSelection : null;
   return {
@@ -1567,25 +1567,25 @@ function sqSelPayload() {
   };
 }
 
-// ─── Start (nach Definition von QA_CFG durch die Seite) ───────
+// ─── Start (after QA_CFG was defined by the page) ────────────
 function qaInit() {
   sqMe = QA_CFG.me;
   sqMarkToggle.checked = sqMarksOn();
   sqAnonChipStyle();
   snMarkToggle.checked = snMarksOn();
   snSort.value = localStorage.getItem(sqKey('notesort')) === 'new' ? 'new' : 'pos';
-  // Tab-Wahl pro Kurs persistieren (Default: „Alle Fragen“)
+  // Persist tab choice per course (default: "All questions")
   sqSwitchTab(localStorage.getItem(sqKey('tab')) === 'mine' ? 'mine' : 'all');
   QA_CFG.readingRoot().addEventListener('click', sqOnContentClick);
 
-  // Fragen + Notizen direkt laden → Markierungen sind sofort sichtbar
+  // Load questions + notes directly → highlights are visible immediately
   snLoad();
   sqLoaded = true;
   sqLoad();
   sqMarkSeen(true);
 
-  // Live (SSE, content-live.js): Fragen/Antworten geändert → nachladen;
-  // in einem anderen Tab/Gerät gelesen → Zeitpunkt neu holen
+  // Live (SSE, content-live.js): questions/answers changed → reload;
+  // read in another tab/device → fetch the time again
   if (window.aicampusWatchContent) aicampusWatchContent(courseId, async (data) => {
     if (data.resync || data.entity_type === 'script_question_seen') sqMarkSeen(true);
     if ((data.resync || data.entity_type === 'script_question') && !sqPolling) {
@@ -1594,8 +1594,8 @@ function qaInit() {
     }
   });
 
-  // Polling bei sichtbarem Tab: alle 6 s bei offenem Dialog, sonst alle
-  // 5 min als Fallback, falls der SSE-Stream hängt (Zahl am „?“-Button)
+  // Polling with visible tab: every 6 s with an open dialog, otherwise every
+  // 5 min as a fallback in case the SSE stream hangs (number on the "?" button)
   let sqLastPoll = Date.now();
   setInterval(async () => {
     const open = !sqDialog.classList.contains('hidden');

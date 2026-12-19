@@ -1,32 +1,32 @@
 """
-Roh-HTTP-Primitives für die Preview-Proxys (Agent + Backend).
+Raw HTTP primitives for the preview proxies (agent + backend).
 
-Browser ⇄ Backend-Proxy (ASGI, Backend-Haupt-Port) ⇄ Agent-Proxy
-         (TCP :8701) ⇄ docker-exec-Relay (Pipes) ⇄ Ziel-Server im
-         Container
+Browser ⇄ backend proxy (ASGI, backend main port) ⇄ agent proxy
+         (TCP :8701) ⇄ docker-exec relay (pipes) ⇄ target server in the
+         container
 
-Der Agent-Proxy tunnelt rohes HTTP/1.1 (inkl. 101-WS-Upgrade) durch
-eine TCP-Verbindung: Uvicorn/ASGI können kein HTTP→WS-Upgrade
-weiterreichen (WS-Requests werden in den ASGI-WebSocket-Fluss
-umgewandelt), daher läuft er als roher asyncio-Server. Der
-Backend-Proxy ist dagegen eine ASGI-Brücke auf dem Backend-Haupt-Port
-(same-origin → kein Mixed Content hinter HTTPS-Reverse-Proxy) mit
-eigenem RFC-6455-Frame-Codec für die Agent-Leiste (s. preview_proxy.py).
-Geteilt werden: Head-Parsing, Hop-by-Hop-Filter, Error-Antworten und
-das bidirektionale Pumpen.
+The agent proxy tunnels raw HTTP/1.1 (incl. 101 WS upgrade) through
+a TCP connection: Uvicorn/ASGI cannot pass on an HTTP→WS upgrade
+(WS requests are converted into the ASGI WebSocket flow), so it runs as a
+raw asyncio server. The backend proxy, on the other hand, is an ASGI bridge
+on the backend main port (same-origin → no mixed content behind an
+HTTPS reverse proxy) with its own RFC 6455 frame codec for the agent
+bar (see preview_proxy.py).
+Shared: head parsing, hop-by-hop filter, error responses and
+bidirectional pumping.
 """
 
 import asyncio
 
 
 class HeadError(Exception):
-    """Head unvollständig, zu groß oder defekt."""
+    """Head incomplete, too large or broken."""
 
 
-# WICHTIG: bytes! Header-Namen sind überall bytes (s. parse_*_head) —
-# ein str-Frozenset würde nie matchen und Hop-by-Hop-Header (u. a.
-# connection) ungefiltert durchlassen (→ doppelte Connection-Header,
-# Upgrade-Erkennung tot, App hält Connection offen → Relay-Leaks).
+# IMPORTANT: bytes! Header names are bytes everywhere (see parse_*_head) —
+# a str frozenset would never match and let hop-by-hop headers (incl.
+# connection) through unfiltered (→ duplicate connection headers,
+# upgrade detection dead, app keeps connection open → relay leaks).
 HOP_BY_HOP = frozenset({
     b"connection", b"keep-alive", b"proxy-authenticate",
     b"proxy-authorization", b"te", b"trailer", b"transfer-encoding",
@@ -35,8 +35,8 @@ HOP_BY_HOP = frozenset({
 
 
 def parse_request_head(head: bytes) -> tuple[str, str, list[tuple[bytes, bytes]]]:
-    """Request-Head → (method, target, headers). Target = Pfad+Query (raw,
-    percent-encoding bleibt erhalten). Header-Namen klein, Werte gestrippt."""
+    """Request head → (method, target, headers). Target = path+query (raw,
+    percent-encoding is preserved). Header names lowercase, values stripped."""
     try:
         line, _, rest = head.partition(b"\r\n")
         parts = line.decode("latin-1").split(" ")
@@ -57,7 +57,7 @@ def parse_request_head(head: bytes) -> tuple[str, str, list[tuple[bytes, bytes]]
 
 
 def parse_response_head(head: bytes) -> tuple[int, list[tuple[bytes, bytes]]]:
-    """Response-Head → (status, headers)."""
+    """Response head → (status, headers)."""
     try:
         line, _, rest = head.partition(b"\r\n")
         parts = line.decode("latin-1").split(" ", 2)
@@ -78,18 +78,18 @@ def parse_response_head(head: bytes) -> tuple[int, list[tuple[bytes, bytes]]]:
 
 
 def filter_hop_by_hop(headers):
-    """Hop-by-Hop-Header trennen.
+    """Separate hop-by-hop headers.
 
-    Liefert (rest, upgrade_wanted, upgrade_value): `upgrade_wanted` ist
-    True, wenn die Connection-Header `upgrade` enthielt (dann wird der
-    Upgrade im Upstream-Request beibehalten).
+    Returns (rest, upgrade_wanted, upgrade_value): `upgrade_wanted` is
+    True if the connection header contained `upgrade` (then the
+    upgrade is kept in the upstream request).
     """
     out: list[tuple[bytes, bytes]] = []
     upgrade_wanted = False
     upgrade_value = b""
     for name, value in headers:
         if name in HOP_BY_HOP:
-            # WICHTIG: bytes-Vergleich (Name kommt von parse_*_head als bytes)
+            # IMPORTANT: bytes comparison (name comes from parse_*_head as bytes)
             if name == b"connection":
                 tokens = [t.lower().strip() for t in value.split(b",")]
                 upgrade_wanted = b"upgrade" in tokens
@@ -103,8 +103,8 @@ def filter_hop_by_hop(headers):
 def build_request_head(method: str, target: str,
                        headers: list[tuple[bytes, bytes]],
                        extra: list[tuple[bytes, bytes]] | None = None) -> bytes:
-    """Upstream-Request-Head bauen (Hop-by-Hop ersetzt durch
-    `connection: close` bzw. `connection: upgrade`)."""
+    """Build upstream request head (hop-by-hop replaced by
+    `connection: close` or `connection: upgrade`)."""
     rest, upgrade, upgrade_value = filter_hop_by_hop(headers)
     lines = [f"{method} {target} HTTP/1.1".encode("latin-1")]
     for name, value in rest:
@@ -121,8 +121,8 @@ def build_request_head(method: str, target: str,
 
 def build_response_head(status: int,
                         headers: list[tuple[bytes, bytes]]) -> bytes:
-    """Response-Head fürs Gegenüber: Connection-Header normalisieren
-    (101: upgrade beibehalten; sonst connection: close)."""
+    """Response head for the peer: normalize connection header
+    (101: keep upgrade; otherwise connection: close)."""
     lines = [f"HTTP/1.1 {status}".encode("latin-1")]
     for name, value in headers:
         if name in (b"connection", b"keep-alive"):
@@ -136,7 +136,7 @@ def build_response_head(status: int,
 
 
 def build_error(status: int, message: str = "") -> bytes:
-    """Klare Fehler-Antwort (Head + Body, connection: close)."""
+    """Clear error response (head + body, connection: close)."""
     text = {
         400: "Bad Request", 401: "Unauthorized", 403: "Forbidden",
         404: "Not Found", 411: "Length Required", 413: "Payload Too Large",
@@ -155,7 +155,7 @@ def build_error(status: int, message: str = "") -> bytes:
 
 
 async def read_head(reader, cap: int = 65536) -> tuple[bytes, bytes]:
-    """TCP-Head lesen bis \r\n\r\n. Liefert (head, leftover-Body-Bytes)."""
+    """Read TCP head until \r\n\r\n. Returns (head, leftover body bytes)."""
     buf = bytearray()
     while b"\r\n\r\n" not in buf:
         chunk = await reader.read(65536)
@@ -169,8 +169,8 @@ async def read_head(reader, cap: int = 65536) -> tuple[bytes, bytes]:
 
 
 async def _pump(read, write, timeout: float | None = None) -> None:
-    """read() → bytes (b'' = EOF) bis write(bytes); stoppt bei
-    EOF/Fehler/Idle-Timeout (Gegenstelle totstill ohne FIN/RST)."""
+    """read() → bytes (b'' = EOF) until write(bytes); stops on
+    EOF/error/idle timeout (peer dead silent without FIN/RST)."""
     while True:
         try:
             if timeout is not None:
@@ -189,10 +189,10 @@ async def _pump(read, write, timeout: float | None = None) -> None:
 
 async def pump_pair(read_a, write_a, read_b, write_b,
                     idle_timeout: float | None = None) -> None:
-    """Zwei Richtungen parallel pumpen; endet, wenn eine Richtung
-    EOF/Fehler/Idle-Timeout erreicht (dann wird die andere abgebrochen).
+    """Pump two directions in parallel; ends when one direction hits
+    EOF/error/idle timeout (the other is then cancelled).
 
-    read_x: async, liefert bytes (b'' = EOF) · write_x: async(bytes).
+    read_x: async, returns bytes (b'' = EOF) · write_x: async(bytes).
     """
     t1 = asyncio.create_task(_pump(read_a, write_a, idle_timeout))
     t2 = asyncio.create_task(_pump(read_b, write_b, idle_timeout))
@@ -203,15 +203,15 @@ async def pump_pair(read_a, write_a, read_b, write_b,
         try:
             await t
         except (asyncio.CancelledError, Exception):
-            pass  # Abbruch ist der normale Endzustand
+            pass  # cancellation is the normal end state
 
 
 class _ChunkedFraming:
-    """Erkennt das Ende eines chunked-Transfers.
+    """Detects the end of a chunked transfer.
 
-    Die Bytes werden UNVERÄNDERT durchgereicht (Pass-through) — hier
-    wird nur das Framing gezählt (Size-zeile, Chunk-Daten, CRLF,
-    Trailer bis Leerzeile).
+    The bytes are passed through UNCHANGED (pass-through) — only
+    the framing is counted here (size line, chunk data, CRLF,
+    trailer up to the empty line).
     """
 
     def __init__(self) -> None:
@@ -220,7 +220,7 @@ class _ChunkedFraming:
         self.buf = b""
 
     def feed(self, data: bytes) -> bool:
-        """Neue Bytes einreichen; True = Transfer komplett (EOD)."""
+        """Submit new bytes; True = transfer complete (EOD)."""
         self.buf += data
         while True:
             if self.state == "SIZE":
@@ -238,7 +238,7 @@ class _ChunkedFraming:
                 self.state = "BODY" if self.chunk else "TRAIL"
             elif self.state == "BODY":
                 n = min(self.chunk, len(self.buf))
-                self.buf = self.buf[n:]  # bytes: kein Slice-Del möglich
+                self.buf = self.buf[n:]  # bytes: slice-del not possible
                 self.chunk -= n
                 if self.chunk == 0:
                     self.state = "BODYCRLF"
@@ -247,7 +247,7 @@ class _ChunkedFraming:
                     break
                 self.buf = self.buf[2:]
                 self.state = "SIZE"
-            else:  # TRAIL: Trailer enden mit Leerzeile
+            else:  # TRAIL: trailers end with an empty line
                 idx = self.buf.find(b"\r\n")
                 if idx < 0:
                     if len(self.buf) > 8192:
@@ -259,10 +259,10 @@ class _ChunkedFraming:
 
 
 class ResponseBody:
-    """Verfolgt das Ende des Response-Body (nur Zählen, kein Dekodieren).
+    """Tracks the end of the response body (counting only, no decoding).
 
-    Modus: none (kein Body) | length (Content-Length) | chunked
-    (Transfer-Encoding) | close (Body bis Pipe-EOF).
+    Mode: none (no body) | length (Content-Length) | chunked
+    (Transfer-Encoding) | close (body until pipe EOF).
     """
 
     NONE = "none"
@@ -291,7 +291,7 @@ class ResponseBody:
             self.mode = self.CLOSE
 
     def feed(self, data: bytes) -> bool:
-        """Durchgereichte Body-Bytes einreichen; True = EOD erreicht."""
+        """Submit passed-through body bytes; True = EOD reached."""
         if not data:
             return False
         if self.mode == self.LENGTH:

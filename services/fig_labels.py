@@ -1,39 +1,39 @@
 r"""
-Serverseitiges Erkennen nummerierter Figuren und ihrer {#fig:…}-Labels.
+Server-side detection of numbered figures and their {#fig:…}-labels.
 
-Single Source of Truth für api/script.py (Refmap, Abbildungsverzeichnis,
-Previews), api/slides.py (S-Nummern der Folien) und services/content_edits.py
-(LLM-Edit-Label-Warnungen): Die Erkennung muss exakt die Figuren treffen, die
-auch der Client-Renderer (static/js/markdown-renderer.js, Schritte 1e/1e0)
-nummeriert — sonst driftet die Refmap davon ab und der Client fällt auf die
-pro-Rendern-S-Zählung zurück (jede Folie zeigt dann „Abb. S1“).
+Single source of truth for api/script.py (refmap, list of figures,
+previews), api/slides.py (S-numbers of the slides) and services/content_edits.py
+(LLM edit label warnings): detection must match exactly the figures that the
+client renderer (static/js/markdown-renderer.js, steps 1e/1e0) also
+numbers — otherwise the refmap drifts apart and the client falls back to the
+per-render S-count (every slide then shows "Fig. S1").
 
-Regeln (Spiegelbild des Clients):
-- Alt-Text: Beliebig, bis zu ZWEI Ebenen verschachtelter Klammern sind
-  erlaubt ([[x]] geht, [[[x]]] nicht) — Parität zu IMG_REF im Client.
-- Einfache Abbildung: ![Alt](src) + Token-Tail. Tail = aufeinanderfolgende
-  {…}-Blöcke, durch Leerraum oder genau einen Zeilenumbruch (keine Leerzeile)
-  getrennt. Token-Typen (je max. einmal, in BELIEBIGER Reihenfolge):
-  {#fig:label}, {#fragment}/{#fragment:id} (auch {#Fragment}), {#aaid:label},
-  {.?height=X} (Suffix ∅ oder "px"), {.?zoom=X} (Zoom nur bei einfachen
-  Abbildungen/Applets, NICHT bei Subfigure-Komplexen) und
-  {.?autoplay=…}/{.?controls=…}/{.?loop=…}/{.?muted=…} (true/false, führender
-  Punkt optional — nur wenn die Src ein internes mp4/webm-Video ist).
-  Unbekanntes Token oder Duplikat → die Abbildung bleibt literal (wird nicht
-  nummeriert, kein Label).
-- Subfigure-Komplex: ![Gesamt]( inner inner ) + gleicher Tail (ohne zoom,
-  ohne Video-Attribute).
-  Je Inner erlaubt der Client nur {height=X} und/oder {#fig:label} und — bei
-  Video-Innern — die Video-Playback-Attribute (je max. einmal, beliebige
-  Reihenfolge). Gültig = Innere UND Tail valide; nur dann
-  zählt der Komplex als EINE Abbildung (nummeriert bei äußerm {#fig:label}
-  ODER mindestens einem gelabelten Inner), und die inneren ![…](…) zählen
-  nicht als eigene Figuren. Ungültiger Komplex → bleibt literal: die inneren
-  Abbildungen werden dann wie normale Bilder geparst (und zählen ggf. als
-  solche).
-- Code-Blöcke (fenced + inline) werden vorher entfernt — Labels darin zählen
-  nicht. [\w-] ≈ JS [\p{L}0-9_-] (Unicode-Buchstaben, Ziffern, Unterstrich,
-  Bindestrich).
+Rules (mirror of the client):
+- Alt text: arbitrary, up to TWO levels of nested brackets are
+  allowed ([[x]] works, [[[x]]] does not) — parity with IMG_REF in the client.
+- Simple figure: ![Alt](src) + token tail. Tail = consecutive
+  {…} blocks, separated by whitespace or exactly one line break (no blank line).
+  Token types (each at most once, in ANY order):
+  {#fig:label}, {#fragment}/{#fragment:id} (also {#Fragment}), {#aaid:label},
+  {.?height=X} (suffix ∅ or "px"), {.?zoom=X} (zoom only for simple
+  figures/applets, NOT for subfigure complexes) and
+  {.?autoplay=…}/{.?controls=…}/{.?loop=…}/{.?muted=…} (true/false, leading
+  dot optional — only if the src is an internal mp4/webm video).
+  Unknown token or duplicate → the figure stays literal (is not
+  numbered, no label).
+- Subfigure complex: ![Overall]( inner inner ) + same tail (without zoom,
+  without video attributes).
+  For each inner the client allows only {height=X} and/or {#fig:label} and — for
+  video inners — the video playback attributes (each at most once, any
+  order). Valid = inners AND tail valid; only then
+  the complex counts as ONE figure (numbered with outer {#fig:label}
+  OR at least one labeled inner), and the inner ![…](…) do not
+  count as figures of their own. Invalid complex → stays literal: the inner
+  figures are then parsed like normal images (and count as
+  such, if applicable).
+- Code blocks (fenced + inline) are removed beforehand — labels in them do not
+  count. [\w-] ≈ JS [\p{L}0-9_-] (Unicode letters, digits, underscore,
+  hyphen).
 """
 
 import re
@@ -42,8 +42,8 @@ from typing import Optional
 _CODE_FENCED_RE = re.compile(r"```[\s\S]*?```")
 _CODE_INLINE_RE = re.compile(r"`[^`]+`")
 
-# Leerraum zwischen Referenz und Token: Leerzeichen/Tab oder genau EIN
-# Zeilenumbruch (keine Leerzeile) — identisch zum JS-ATTR_BLOCK.
+# Whitespace between reference and token: space/tab or exactly ONE
+# line break (no blank line) — identical to JS ATTR_BLOCK.
 _GAP = r"[ \t]*(?:\r?\n[ \t]*)?"
 _ATTR_BLOCK_RE = re.compile(_GAP + r"\{([^{}]*)\}")
 
@@ -57,30 +57,30 @@ _TOK_VIDEO_RE = re.compile(r"\.?(autoplay|controls|loop|muted)=(true|false)", re
 
 
 def _is_video_src(src: str) -> bool:
-    """Internes mp4/webm-Video (Parität: isVideoSrc in markdown-renderer.js)."""
+    """Internal mp4/webm video (parity: isVideoSrc in markdown-renderer.js)."""
     return not re.match(r"https?://", src, re.IGNORECASE) and bool(
         re.search(r"\.(mp4|webm)$", re.split(r"[?#]", src)[0], re.IGNORECASE)
     )
 
-# Alt-Text: [^\[\]] oder bis zu ZWEI Ebenen geklammerte Gruppen — Parität mit
-# IMG_REF in markdown-renderer.js. Ohne die Klammern bricht
-# ![…$(\phi = [\phi_0, \phi_1])$…] beim ersten ] ab → Figur nicht erkannt
+# Alt text: [^\[\]] or up to TWO levels of bracketed groups — parity with
+# IMG_REF in markdown-renderer.js. Without the brackets,
+# ![…$(\phi = [\phi_0, \phi_1])$…] breaks at the first ] → figure not recognized
 # (unnummeriert, Caption fehlt, {#fig:label} bleibt literal).
 _ALT = r"((?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*)"
 
-# Einfache Abbildung (JS IMG_REF): Src = [^)\s]+ (bewusst auch `!` erlaubt —
-# bei unmaskierten ungültigen Komplexen matcht damit der äußere Kopf auf das
-# erste Inner; der Client hat denselben Fall (src.startsWith('!')-Guard),
-# beide Seiten zählen exakt dieselben Labels.
+# Simple figure (JS IMG_REF): src = [^)\s]+ (deliberately also allows `!` —
+# for unmasked invalid complexes the outer head thus matches the
+# first inner; the client has the same case (src.startsWith('!') guard),
+# both sides count exactly the same labels.
 _IMG_RE = re.compile(r"!\[" + _ALT + r"\]\(([^)\s]+)\)")
 
-# Subfigure-Komplex (JS SUBFIG_RE): je Inner ![Alt](src) + bis zu sechs
-# beliebige {…}-Blöcke (Src schließt `!` aus, damit der äußere Kopf
-# ![Gesamt]( nicht auf das erste Inner matcht). Die Validierung der Innere
-# (nur height/fig erlaubt) passiert in _subfig_inners() — wie im Client
+# Subfigure complex (JS SUBFIG_RE): per inner ![Alt](src) + up to six
+# arbitrary {…} blocks (src excludes `!` so that the outer head
+# ![Overall]( does not match the first inner). The validation of the inners
+# (only height/fig allowed) happens in _subfig_inners() — as in the client
 # (SUBFIG_RE matcht lose, _parseSubfigInners validiert streng).
-# Inner-Alt: Klammern wie _ALT, aber NICHT capturend (die
-# Gruppen-Nummern von _SUBFIG_ANY_RE bleiben stabil: 1 = äußere Caption,
+# Inner alt: brackets like _ALT, but NOT capturing (the
+# group numbers of _SUBFIG_ANY_RE stay stable: 1 = outer caption,
 # 2 = Inner-Sequenz).
 _INNER_SRC = r"!\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\]]*\])*\])*\]\([^)\s!]+\)(?:" + _GAP + r"\{[^{}]*\}){0,6}"
 _SUBFIG_ANY_RE = re.compile(
@@ -96,7 +96,7 @@ _INNER_WS_RE = re.compile(r"[ \t\r\n]+")
 
 
 def strip_code(content: str) -> str:
-    """Fenced + inline Code-Blöcke entfernen (Labels in Code zählen nicht)."""
+    """Remove fenced + inline code blocks (labels in code do not count)."""
     text = _CODE_FENCED_RE.sub("", content or "")
     return _CODE_INLINE_RE.sub("", text)
 
@@ -104,12 +104,12 @@ def strip_code(content: str) -> str:
 def _parse_attr_tail(
     text: str, pos: int, allow_zoom: bool, video: bool = False
 ) -> tuple[bool, Optional[str], int, int]:
-    """Verbraucht aufeinanderfolgende {…}-Tokens hinter einer Medien-Referenz
-    (pos = Position KURZ nach dem schließenden „)“ der Referenz).
+    """Consumes consecutive {…} tokens after a media reference
+    (pos = position JUST after the closing ")" of the reference).
 
-    Liefert (valid, fig-Label oder None, Label-Pos, End-Pos). valid=False bei
-    unbekanntem Token oder Duplikat — der Client lässt das Medium dann
-    literal stehen (keine Nummer, kein Label).
+    Returns (valid, fig label or None, label pos, end pos). valid=False on
+    unknown token or duplicate — the client then leaves the medium
+    literal (no number, no label).
     """
     label: Optional[str] = None
     label_pos = -1
@@ -141,16 +141,16 @@ def _parse_attr_tail(
 
 
 def _subfig_inners(inner_text: str) -> Optional[list[tuple[int, Optional[str], str]]]:
-    """Innere eines Subfigure-Komplexes auflösen (Parität: JS _parseSubfigInners).
+    """Resolve the inners of a subfigure complex (parity: JS _parseSubfigInners).
 
-    Liefert [(Label-Pos, fig-Label oder None, Caption)] relativ zu inner_text,
-    oder None wenn der Komplex ungültig ist: Inner mit anderem Token als
-    height/fig, Duplikat, Lücke mit Nicht-Leerraum oder <2 Innere. Der Client
-    lässt ihn dann literal stehen (die Innere werden als normale Bilder geparst).
+    Returns [(label pos, fig label or None, caption)] relative to inner_text,
+    or None if the complex is invalid: inner with a token other than
+    height/fig, duplicate, gap with non-whitespace or <2 inners. The client
+    then leaves it literal (the inners are parsed as normal images).
     """
     inners: list[tuple[int, Optional[str], str]] = []
     rest = inner_text
-    off = 0  # bereits verbrauchtes Präfix (für absolute Label-Positionen)
+    off = 0  # prefix already consumed (for absolute label positions)
     while True:
         hm = _INNER_HEAD_RE.match(rest)
         if not hm:
@@ -193,7 +193,7 @@ def _subfig_inners(inner_text: str) -> Optional[list[tuple[int, Optional[str], s
             break
         gm = _INNER_WS_RE.match(rest)
         if not gm:
-            return None  # Lücke ist nicht reiner Leerraum
+            return None  # gap is not pure whitespace
         rest = rest[gm.end() :]
         off += gm.end()
     return inners if len(inners) >= 2 else None
@@ -202,13 +202,13 @@ def _subfig_inners(inner_text: str) -> Optional[list[tuple[int, Optional[str], s
 def _complex_info(
     text: str, m: "re.Match[str]"
 ) -> Optional[tuple[Optional[str], int, list[tuple[int, Optional[str], str]], int]]:
-    """Gültiger Subfigure-Komplex (Parität: JS 1e0) →
-    (äußeres Label oder None, Label-Pos,
-    [(Inner-Label-Pos, Inner-Label, Inner-Caption)], Ende des gültigen
-    äußeren Token-Tails) — alles absolute Positionen in text.
+    """Valid subfigure complex (parity: JS 1e0) →
+    (outer label or None, label pos,
+    [(inner label pos, inner label, inner caption)], end of the valid
+    outer token tail) — all absolute positions in text.
 
-    None wenn Innere oder Tail ungültig sind — der Client lässt den Komplex
-    dann literal stehen (die Innere werden als normale Bilder geparst).
+    None if inners or tail are invalid — the client then leaves the complex
+    literal (the inners are parsed as normal images).
     """
     inners = _subfig_inners(m.group(2))
     if inners is None:
@@ -221,13 +221,13 @@ def _complex_info(
 
 
 def mask_subfigs(text: str) -> str:
-    """GÜLTIGE Subfigure-Komplexe (inkl. gültigem äußeren Token-Tail)
-    längentreu maskieren — exakt die Komplexe, die der Client (JS 1e0)
-    maskiert, damit die inneren ![…](…) und ihre {#fig:}-Labels nicht als
-    eigene Figuren aufgesammelt werden. Ungültige Komplexe bleiben stehen:
-    ihre Innere werden dann über den einfachen-Bild-Pfad gezählt (Parität).
+    """VALID subfigure complexes (incl. valid outer token tail)
+    masked length-preserving — exactly the complexes that the client (JS 1e0)
+    masks, so that the inner ![…](…) and their {#fig:}-labels are not
+    collected as figures of their own. Invalid complexes stay in place:
+    their inners are then counted via the simple-image path (parity).
 
-    text muss code-gereinigt sein (s. strip_code).
+    text must be code-cleaned (see strip_code).
     """
 
     def _sub(m: "re.Match[str]") -> str:
@@ -242,24 +242,24 @@ def mask_subfigs(text: str) -> str:
 def _numbered_figure_events(
     text: str,
 ) -> list[tuple[int, tuple[str, Optional[str], int, list[tuple[int, Optional[str], str]]]]]:
-    """Alle Figuren, die der Client (JS 1e/1e0) nummeriert, als
-    (Position, (Caption, Label, Label-Pos,
-    [(Inner-Label-Pos, Inner-Label, Inner-Caption)])) in Textreihenfolge.
-    text muss code-gereinigt sein (s. strip_code).
+    """All figures that the client (JS 1e/1e0) numbers, as
+    (position, (caption, label, label pos,
+    [(inner label pos, inner label, inner caption)])) in text order.
+    text must be code-cleaned (see strip_code).
 
-    Nummeriert = einfache Abbildung mit {#fig:label} im (voll gültigen)
-    Token-Tail; Subfigure-Komplex mit äußerm {#fig:label} ODER mindestens
-    einem gelabelten Inner (dann darf Label None sein). Inners zählen nicht
-    als eigene Figuren (s. mask_subfigs).
+    Numbered = simple figure with {#fig:label} in the (fully valid)
+    token tail; subfigure complex with outer {#fig:label} OR at least
+    one labeled inner (then the label may be None). Inners do not count
+    as figures of their own (see mask_subfigs).
     """
     found: list[tuple[int, tuple[str, Optional[str], int, list[tuple[int, Optional[str], str]]]]] = []
     for m in _SUBFIG_ANY_RE.finditer(text):
         info = _complex_info(text, m)
         if info is None:
-            continue  # ungültig → literal; die Innere zählen über den Bild-Pfad
+            continue  # invalid → literal; the inners count via the image path
         label, label_pos, inners, _tail_end = info
         if label is None and not any(l is not None for _p, l, _c in inners):
-            continue  # kein Label irgendwo → keine Nummer
+            continue  # no label anywhere → no number
         found.append((m.start(), (m.group(1), label, label_pos, inners)))
     masked = mask_subfigs(text)
     for m in _IMG_RE.finditer(masked):
@@ -275,15 +275,15 @@ def _numbered_figure_events(
 def scan_figures(
     content: str,
 ) -> list[tuple[str, Optional[str], Optional[list[tuple[Optional[str], str]]]]]:
-    """(Caption, Label, Inners) nummerierter Figuren in Reihenfolge des
-    Vorkommens (Code-Blöcke ignoriert).
+    """(Caption, label, inners) of numbered figures in order of
+    occurrence (code blocks ignored).
 
-    Nummeriert = einfache Abbildung mit {#fig:label} im gültigen Token-Tail
-    (Tokens in beliebiger Reihenfolge, s. Modul-Docstring) oder gültiger
-    Subfigure-Komplex mit äußerm {#fig:label} ODER mindestens einem gelabelten
-    Inner (dann darf Label None sein — Parität JS 1e0). Inners eines Komplexes
-    zählen nicht als eigene Figuren (s. mask_subfigs); Inners =
-    [(fig-Label oder None, Inner-Caption)], sonst None.
+    Numbered = simple figure with {#fig:label} in the valid token tail
+    (tokens in any order, see module docstring) or valid
+    subfigure complex with outer {#fig:label} OR at least one labeled
+    inner (then the label may be None — parity JS 1e0). Inners of a complex
+    do not count as figures of their own (see mask_subfigs); inners =
+    [(fig label or None, inner caption)], otherwise None.
     """
     out: list[tuple[str, Optional[str], Optional[list[tuple[Optional[str], str]]]]] = []
     for _pos, (cap, label, _label_pos, inners) in _numbered_figure_events(strip_code(content)):
@@ -292,11 +292,11 @@ def scan_figures(
 
 
 def scan_fig_labels(content: str) -> list[str]:
-    """Alle {#fig:…}-Labels nummerierbarer Figuren in Reihenfolge des
-    Vorkommens (Code-Blöcke ignoriert): äußere Komplex-Labels, Labels ihrer
-    Inners (ebenfalls fig-Labels) und Labels einfacher Abbildungen.
-    Ungültige Token-Tails (Duplikat/unbekanntes Token) liefern kein Label —
-    der Client zählt sie nicht (Refmap-Parität).
+    """All {#fig:…}-labels of numberable figures in order of
+    occurrence (code blocks ignored): outer complex labels, labels of their
+    inners (also fig labels) and labels of simple figures.
+    Invalid token tails (duplicate/unknown token) yield no label —
+    the client does not count them (refmap parity).
     """
     found: list[tuple[int, str]] = []
     for _pos, (_cap, label, label_pos, inners) in _numbered_figure_events(strip_code(content)):

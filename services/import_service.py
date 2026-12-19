@@ -116,7 +116,7 @@ def _job_task_done(t: asyncio.Task) -> None:
     if not t.cancelled():
         exc = t.exception()
         if exc is not None:
-            logger.error("Import-Job-Task unerwartet mit Fehler beendet: %s", exc)
+            logger.error("Import job task ended unexpectedly with error: %s", exc)
 
 
 def spawn_job(coro) -> asyncio.Task:
@@ -1594,7 +1594,7 @@ async def _transcribe_pdf_pages(
                     list(range(1, page_count_by_path.get(path, 0) + 1)),
                 )
             except Exception as exc:
-                logger.warning("Import %s: Textschicht konnte nicht geladen werden (%s): %s", import_id, path, exc)
+                logger.warning("Import %s: text layer could not be loaded (%s): %s", import_id, path, exc)
                 texts_cache[path] = {}
         return texts_cache[path]
 
@@ -3157,7 +3157,7 @@ async def _backfill_descriptions(
                 )
                 if not res["success"]:
                     logger.warning(
-                        "Import %s: Backfill-Beschreibung fehlgeschlagen für %s: %s",
+                        "Import %s: backfill description failed for %s: %s",
                         import_id, file_path, res.get("error"),
                     )
                     continue
@@ -4139,7 +4139,7 @@ async def run_planner_job(course_id: int, import_id: int) -> None:
         set_chapter_plan(import_id, chapters)
         set_stage_status(import_id, "plan", "done")
         set_progress(import_id, current=tr("Chapter suggestions created."))
-        logger.info("Import %s: plan abgeschlossen (%d Vorschläge)", import_id, len(chapters))
+        logger.info("Import %s: plan completed (%d suggestions)", import_id, len(chapters))
     except Exception as exc:
         logger.exception("Import %s: plan Job fehlgeschlagen", import_id)
         append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="plan", error=exc)])
@@ -4215,7 +4215,7 @@ async def run_slides_planner_job(course_id: int, import_id: int) -> None:
         set_slides_plan(import_id, decks)
         set_stage_status(import_id, "slides_plan", "done")
         set_progress(import_id, current=tr("Deck suggestions created."))
-        logger.info("Import %s: slides_plan abgeschlossen (%d Vorschläge)", import_id, len(decks))
+        logger.info("Import %s: slides_plan completed (%d suggestions)", import_id, len(decks))
     except Exception as exc:
         logger.exception("Import %s: slides_plan Job fehlgeschlagen", import_id)
         append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="slides_plan", error=exc)])
@@ -4295,7 +4295,7 @@ async def run_tasks_planner_job(course_id: int, import_id: int) -> None:
         set_tasks_plan(import_id, tasks)
         set_stage_status(import_id, "tasks_plan", "done")
         set_progress(import_id, current=tr("Task suggestions created."))
-        logger.info("Import %s: tasks_plan abgeschlossen (%d Vorschläge)", import_id, len(tasks))
+        logger.info("Import %s: tasks_plan completed (%d suggestions)", import_id, len(tasks))
     except Exception as exc:
         logger.exception("Import %s: tasks_plan Job fehlgeschlagen", import_id)
         append_report(import_id, errors=[tr("{job} job failed internally: {error}", job="tasks_plan", error=exc)])
@@ -4913,7 +4913,7 @@ async def _gather_sources(
             )
         if not res["success"]:
             logger.warning(
-                "Import %s: Quellen-Sammlung für „%s“ fehlgeschlagen: %s", import_id, title, res.get("error")
+                "Import %s: source collection for \"%s\" failed: %s", import_id, title, res.get("error")
             )
             return None
         action = res["data"] or {}

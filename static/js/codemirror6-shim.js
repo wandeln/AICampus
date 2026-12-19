@@ -1,28 +1,28 @@
-// CodeMirror 6 Shim — stellt window.CodeMirror (die CM5-kompatible Fassade,
-// die alle Templates nutzen) sofort bereit.
+// CodeMirror 6 shim — provides window.CodeMirror (the CM5-compatible facade
+// used by all templates) immediately.
 //
-// Die Templates initialisieren Editoren aus klassischen Inline-Skripts per
-// CodeMirror.fromTextArea(...). Der CM6-Kern steht erst nach dem Laden des
-// ES-Modules (codemirror6-setup.js, deferred) zur Verfügung. Deshalb:
+// The templates initialize editors from classic inline scripts via
+// CodeMirror.fromTextArea(...). The CM6 core is only available after the
+// ES module (codemirror6-setup.js, deferred) has loaded. Therefore:
 //
-//  - Solang das Modul noch nicht geladen ist, erzeugt fromTextArea() einen
-//    leichten Platzhalter: Das Original-Textarea wird in ein Wrapper-
-//    <div> verschoben und bleibt editierbar — die Seite bleibt voll
-//    funktionsfähig, selbst wenn das CDN-Modul nie ankommt (Offline).
-//  - Wenn das Modul lädt, werden alle Platzhalter am Ort upgraded: Der
-//    echte CM6Editor übernimmt (DOM bleibt an derselben Stelle), die
-//    registrierten Handler werden übertragen. Template-Closures halten
-//    die Platzhalter-Referenz weiter und funktionieren dadurch unverändert.
-//  - Editoren, die NACH dem Modul-Load erzeugt werden (z. B. Skript-
-//    Sektionen dynamisch per Klick), erhalten direkt den echten
-//    CM6Editor.
+//  - As long as the module is not yet loaded, fromTextArea() creates a
+//    lightweight placeholder: the original textarea is moved into a wrapper
+//    <div> and stays editable — the page remains fully
+//    functional even if the CDN module never arrives (offline).
+//  - When the module loads, all placeholders are upgraded in place: the
+//    real CM6Editor takes over (DOM stays at the same spot), the
+//    registered handlers are transferred. Template closures keep
+//    holding the placeholder reference and thus work unchanged.
+//  - Editors created AFTER the module load (e.g. script
+//    sections dynamically on click) get the real
+//    CM6Editor directly.
 (function () {
   "use strict";
   if (window.CodeMirror) return;
 
-  const pending = []; // Platzhalter, die auf das Upgrade warten
+  const pending = []; // placeholders waiting for the upgrade
 
-  // ── Helfer: CM5-0-basierte {line, ch} ⇄ Zeichenindex ───────────────
+  // ── Helpers: CM5 0-based {line, ch} ⇄ character index ──────────────
   function lineOf(str, idx) {
     let n = 0, i = 0;
     while (i < idx && i < str.length) { if (str.charCodeAt(i) === 10) n++; i++; }
@@ -38,7 +38,7 @@
     return Math.min(str.length, lineStart + Math.max(0, ch));
   }
 
-  // ── Platzhalter (Fallback + Vor-Upgrade) ───────────────────────────
+  // ── Placeholder (fallback + pre-upgrade) ───────────────────────────
   class Placeholder {
     constructor(ta, cfg) {
       this.ta = ta;
@@ -67,7 +67,7 @@
     setValue(v) {
       if (this._impl) return this._impl.setValue(v);
       v = String(v == null ? "" : v);
-      if (this.ta.value === v) return; // CM5-Verhalten: kein change-Event bei identischem Wert
+      if (this.ta.value === v) return; // CM5 behavior: no change event for an identical value
       this.ta.value = v;
       this._fireChange();
     }
@@ -139,7 +139,7 @@
 
     getWrapperElement() { return this._impl ? this._impl.getWrapperElement() : this.wrapper; }
     getScrollerElement() { return this._impl ? this._impl.getScrollerElement() : this.ta; }
-    save() { if (this._impl) this._impl.save(); } // Platzhalter: ta ist immer synchron
+    save() { if (this._impl) this._impl.save(); } // placeholder: ta is always in sync
 
     toTextArea() {
       if (this._impl) return this._impl.toTextArea();
@@ -153,17 +153,17 @@
       try { this.ta.setSelectionRange(idx, idx); } catch (err) { /* ignore */ }
     }
 
-    // Einmaliges Upgrade auf den echten CM6Editor (wird von __connect aufgerufen).
+    // One-time upgrade to the real CM6Editor (called by __connect).
     _upgrade(EditorClass) {
       if (!this.wrapper.isConnected || !this.wrapper.contains(this.ta) || !this.ta.isConnected) return null;
       const impl = new EditorClass(this.ta, this.cfg, this.wrapper);
-      impl._handlers = this._handlers; // registrierte Listener übertragen
-      // Cursor aus der Fallback-Phase übernehmen: ein Folien-Jump
-      // (scrollToLineTop) kann im Platzhalter-Textarea angewendet worden
-      // sein, bevor das CM6-Modul geladen war — sonst würde der Upgrade
-      // (frischer State, Cursor/Scroll oben) den Jump verwerfen. Auf
-      // Mobilnetzen ist das CM6-Modul (CDN) oft langsamer als der lokale
-      // Content-Fetch → genau dieses Race.
+      impl._handlers = this._handlers; // transfer registered listeners
+      // Take over the cursor from the fallback phase: a slide jump
+      // (scrollToLineTop) may have been applied in the placeholder textarea
+      // before the CM6 module loaded — otherwise the upgrade
+      // (fresh state, cursor/scroll at top) would discard the jump. On
+      // mobile networks the CM6 module (CDN) is often slower than the local
+      // content fetch → exactly this race.
       const sel = this.ta.selectionStart;
       if (sel != null && sel > 0) {
         try { impl.scrollToLineTop(lineOf(this.ta.value, sel)); } catch (err) { /* ignore */ }
@@ -175,11 +175,11 @@
     }
   }
 
-  // ── Öffentliche API (CM5-kompatibler Teilmenge) ─────────────────────
+  // ── Public API (CM5-compatible subset) ──────────────────────────────
   const CodeMirror = {
     __cm6Ready: false,
     __CM6EditorClass: null,
-    // Modus-Registrierung — Templates prüfen Verfügbarkeit hier
+    // Mode registration — templates check availability here
     // (workspace.js cmModeForPath, markdown-renderer.js, slides_edit.html).
     modes: {
       python: true, javascript: true, htmlmixed: true, xml: true,
@@ -200,7 +200,7 @@
       return ph;
     },
 
-    // Wird von codemirror6-setup.js aufgerufen, sobald der CM6-Kern geladen ist.
+    // Called by codemirror6-setup.js as soon as the CM6 core is loaded.
     __connect(EditorClass) {
       CodeMirror.__CM6EditorClass = EditorClass;
       CodeMirror.__cm6Ready = true;

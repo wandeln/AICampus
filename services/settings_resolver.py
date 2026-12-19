@@ -1,11 +1,11 @@
 """
-Settings-Resolver: Bestimmt die effektive Konfiguration fuer LLM und LDAP.
+Settings resolver: determines the effective configuration for LLM and LDAP.
 
-Prioritaet ( hoechste → tiefste ):
-    1. course_settings   (Kurs-Override)
-    2. global_settings    (Admin-Dashboard Systemeinstellungen)
-    3. .env / Umgebungsvariablen
-    4. config.py Default  (hardcoded Fallback)
+Priority ( highest → lowest ):
+    1. course_settings   (course override)
+    2. global_settings    (admin dashboard system settings)
+    3. .env / environment variables
+    4. config.py default  (hardcoded fallback)
 """
 
 import json
@@ -30,7 +30,7 @@ def get_effective_llm_config(
     course_id: Optional[int] = None,
 ) -> dict:
     """
-    Gibt die effektive LLM-Konfiguration zurueck.
+    Returns the effective LLM configuration.
 
     Returns:
         {
@@ -39,17 +39,17 @@ def get_effective_llm_config(
             "model": str,
             "grading_prompt": str | None,
             "source": "course" | "global" | "env",
-            # Public Endpoint (nicht-sensitive Aufgaben)
+            # Public endpoint (non-sensitive tasks)
             "api_url_public": str,
             "api_key_public": str,
             "model_public": str,
-            # Image-Endpoint (Bilder erstellen/editieren; nur global, kein Kurs-Override)
+            # Image endpoint (create/edit images; global only, no course override)
             "api_url_image": str,
             "api_key_image": str,
             "model_image": str,
         }
     """
-    # Start: config.py Defaults (.env + hardcoded)
+    # Start: config.py defaults (.env + hardcoded)
     api_url = LLM_API_URL
     api_key = LLM_API_KEY
     model = LLM_MODEL
@@ -62,7 +62,7 @@ def get_effective_llm_config(
     grading_prompt = None
     source = "env"
 
-    # Ebene 2: global_settings
+    # Level 2: global_settings
     gs = session.exec(select(GlobalSettings)).first()
     if gs:
         if gs.llm_api_url:
@@ -87,7 +87,7 @@ def get_effective_llm_config(
         if gs.llm_image_model:
             model_image = gs.llm_image_model
 
-    # Ebene 1: course_settings (Override)
+    # Level 1: course_settings (override)
     if course_id:
         cs = session.exec(
             select(CourseSettings).where(CourseSettings.course_id == course_id)
@@ -107,11 +107,11 @@ def get_effective_llm_config(
         "model": model,
         "grading_prompt": grading_prompt,
         "source": source,
-        # Public Endpoint (leer = Fallback auf Private Endpoint)
+        # Public endpoint (empty = fall back to private endpoint)
         "api_url_public": api_url_public,
         "api_key_public": api_key_public,
         "model_public": model_public,
-        # Image-Endpoint (Bilder erstellen/editieren)
+        # Image endpoint (create/edit images)
         "api_url_image": api_url_image,
         "api_key_image": api_key_image,
         "model_image": model_image,
@@ -119,7 +119,7 @@ def get_effective_llm_config(
 
 
 def _parse_agent_list(raw) -> list[dict]:
-    """JSON-Agent-Liste parsen (ungültig/leer → [])."""
+    """Parse a JSON agent list (invalid/empty → [])."""
     if not raw:
         return []
     try:
@@ -132,10 +132,10 @@ def _parse_agent_list(raw) -> list[dict]:
 
 
 def _merge_agents(base: list[dict], override: list[dict]) -> list[dict]:
-    """Engine-Listen vereinigen (Merge statt Replace): Override-Engines
-    ersetzen bei Namensgleichheit die Base-Engine an derselben Position,
-    neue Namen werden angehängt. Basis: global/.env, Override: Kurs —
-    so bleiben globale Engines auch für Kurse verfügbar."""
+    """Merge engine lists (merge instead of replace): override engines
+    replace the base engine of the same name at the same position,
+    new names are appended. Base: global/.env, override: course —
+    so global engines stay available for courses too."""
     def _name(a: dict) -> str:
         return str(a.get("name") or a.get("url") or "")
 
@@ -149,30 +149,30 @@ def _merge_agents(base: list[dict], override: list[dict]) -> list[dict]:
     return merged
 
 
-# ─── Compute Config (Workspace-Aufgaben) ─────────────────────────
+# ─── Compute Config (workspace tasks) ─────────────────────────
 
 def get_effective_compute_config(
     session: Session,
     course_id: Optional[int] = None,
 ) -> dict:
     """
-    Effektive Compute-Konfiguration (per-Student-Docker-Container).
+    Effective compute configuration (per-student Docker container).
 
-    Engines werden gemergt: globale Engines (Admin) sind immer verfügbar,
-    Kurs-Engines ergänzen sie; bei Namenskonflikt hat der Kurs Vorrang.
-    .env-Local-Engine gilt nur, solange keine globalen Engines gesetzt sind.
-    Jeder Agent trägt sein Herkunftsfeld `scope` ("global" | "course" | "env")
-    für die UI (read-only-Anzeige).
+    Engines are merged: global engines (admin) are always available,
+    course engines add to them; on a name conflict the course wins.
+    The .env local engine only applies as long as no global engines are set.
+    Each agent carries its origin field `scope` ("global" | "course" | "env")
+    for the UI (read-only display).
 
-    Workspace-Aufgaben sind immer verfügbar (kein Feature-Flag mehr);
-    ohne erreichbare Engine degradieren die Views sauber.
+    Workspace tasks are always available (no feature flag anymore);
+    without a reachable engine the views degrade gracefully.
 
     Returns:
         {
-            "enabled": bool,        # immer True (kompatibel für alte Aufrufer)
-            "gpu_enabled": bool,    # Legacy (UI/Routing ignoriert es)
-            "agents": list[dict],   # roh (name,url,key,gpus,scope) — Normalisierung in workspace_service
-            "source": "course" | "global" | "env",   # höchste beteiligte Schicht
+            "enabled": bool,        # always True (compatible for old callers)
+            "gpu_enabled": bool,    # legacy (UI/routing ignores it)
+            "agents": list[dict],   # raw (name,url,key,gpus,scope) — normalization in workspace_service
+            "source": "course" | "global" | "env",   # highest contributing layer
         }
     """
     enabled = True
@@ -222,7 +222,7 @@ def get_effective_ldap_config(
     course_id: Optional[int] = None,
 ) -> dict:
     """
-    Gibt die effektive LDAP-Konfiguration zurueck.
+    Returns the effective LDAP configuration.
 
     Returns:
         {
@@ -234,7 +234,7 @@ def get_effective_ldap_config(
             "ldap_user_search": str | None,
         }
     """
-    # Start: config.py Defaults (.env + hardcoded)
+    # Start: config.py defaults (.env + hardcoded)
     use_ldap = LDAP_ENABLED
     server = LDAP_SERVER if LDAP_ENABLED else None
     base_dn = LDAP_BASE_DN if LDAP_ENABLED else None
@@ -242,7 +242,7 @@ def get_effective_ldap_config(
     bind_pw = LDAP_BIND_PW if LDAP_ENABLED else None
     user_search = LDAP_USER_SEARCH if LDAP_ENABLED else None
 
-    # Ebene 2: global_settings
+    # Level 2: global_settings
     gs = session.exec(select(GlobalSettings)).first()
     if gs:
         if gs.use_ldap:
@@ -258,7 +258,7 @@ def get_effective_ldap_config(
             if gs.ldap_user_search:
                 user_search = gs.ldap_user_search
 
-    # Ebene 1: course_settings (Override)
+    # Level 1: course_settings (override)
     if course_id:
         cs = session.exec(
             select(CourseSettings).where(CourseSettings.course_id == course_id)

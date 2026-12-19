@@ -44,10 +44,10 @@
     </div>
   </div>
 
-  <!-- Task List (Kacheln wie Skript-Kapitel; space-y nur ab sm: mobil
-       haben die Kacheln keinen Vertikalabstand) -->
+  <!-- Task List (tiles like script chapters; space-y only from sm: on mobile
+       the tiles have no vertical spacing) -->
   <div id="task-list-container" class="sm:space-y-4">
-    <!-- Wird dynamisch per JS gefüllt -->
+    <!-- Filled dynamically via JS -->
   </div>
 
   <!-- Action Buttons -->
@@ -87,7 +87,7 @@
 
       <!-- Report Content -->
       <div id="report-content" class="hidden">
-        <!-- Wird dynamisch per JS gefüllt -->
+        <!-- Filled dynamically via JS -->
       </div>
     </div>
   </div>
@@ -113,9 +113,9 @@
   <script src="{{ asset('js/challenge-card.js') }}"></script>
   <script>
     // ─── Filter Helpers ─────────────────────────────────────────
-    // Facetten-Chips: Status (Bearbeitet / Nicht bearbeitet, Single-Select)
-    // und "Noch bearbeitbar" (eigene Facette, UND-verknüpft) teilen sich eine
-    // Zeile. Typ (Multi-Select). Innerhalb einer Facette OR, zwischen Facetten UND.
+    // Facet chips: status (Done / Not done, single-select)
+    // and "Still editable" (separate facet, AND-combined) share one
+    // row. Type (multi-select). OR within a facet, AND between facets.
     const chipApi = initFilterChips(document.getElementById('filter-chips'), [
       { id: 'processed', row: 'status', label: _('Status'), multi: false, values: [
         { value: 'processed', label: _('Worked on') },
@@ -139,7 +139,7 @@
       return {
         text: document.getElementById('filter-input').value,
         type: chips.type.join(','),
-        status: [...chips.open, ...chips.processed].join(','), // UND-verknüpft (serverseitig)
+        status: [...chips.open, ...chips.processed].join(','), // AND-combined (server-side)
       };
     }
 
@@ -149,8 +149,8 @@
     }
 
   // ─── Load Data ──────────────────────────────────────────────
-  // quiet: Live-Update-Refetch im Hintergrund — kein Lade-State, die Liste
-  // bleibt sichtbar und wird nach dem Fetch still neu gerendert.
+  // quiet: live-update refetch in the background — no loading state, the list
+  // stays visible and is silently re-rendered after the fetch.
   async function loadData(filterText = '', typeFilter = '', status = '', quiet = false) {
     const loading = document.getElementById('loading-state');
     const taskContainer = document.getElementById('task-list-container');
@@ -238,10 +238,10 @@
     `;
   }
 
-  // Challenges: benannte Aufgaben-Filter mit eigener Statistik (serverseitig
-  // berechnet über die je Challenge matchenden Tasks, s. /my-points).
-  // Klick auf eine Challenge setzt ihren Filter (Suche + Typ-Chips);
-  // erneuter Klick hebt ihn auf (wie in der Tutor-View).
+  // Challenges: named task filters with their own statistics (computed
+  // server-side over the tasks matching each challenge, see /my-points).
+  // Clicking a challenge applies its filter (search + type chips);
+  // clicking again removes it (as in the tutor view).
   let challengesData = [];
 
   function isChallengeActive(ch) {
@@ -259,7 +259,7 @@
       input.value = '';
       chipApi.setMany({ type: [] });
     } else {
-      // Status-Filter wird beim Aktivieren einer Challenge zurückgesetzt
+      // Status filter is reset when a challenge is activated
       input.value = ch.filter_text || '';
       chipApi.setMany({
         open: [], processed: [],
@@ -308,8 +308,8 @@
       </div>`;
   }
 
-  // Challenges ein-/ausklappen (Default: aufgeklappt). Zustand bleibt beim
-  // Neu-Rendern der Übersicht erhalten, daher als Variable statt nur im DOM.
+  // Expand/collapse challenges (default: expanded). State survives
+  // re-rendering of the overview, hence a variable instead of only the DOM.
   let challengesOpen = true;
   function toggleChallenges(btn) {
     challengesOpen = !challengesOpen;
@@ -349,17 +349,17 @@
       const graded = task.has_feedback || false;
       let pointColor, pointDisplay;
       if (submitted && !graded) {
-        // Abgegeben, aber noch nicht korrigiert
+        // Submitted, but not yet graded
         pointColor = 'text-gray-400';
         pointDisplay = '?/' + task.max_points;
       } else {
         pointDisplay = task.my_points + '/' + task.max_points;
-        pointColor = 'text-gray-400'; // noch nicht bearbeitet
+        pointColor = 'text-gray-400'; // not yet worked on
         if (graded && task.max_points > 0) {
           if (pct >= 0.8) pointColor = 'text-green-600';
           else if (pct >= 0.5) pointColor = 'text-yellow-600';
           else if (task.my_points > 0) pointColor = 'text-orange-600';
-          else pointColor = 'text-red-600'; // tatsächlich mit 0 Punkten bewertet
+          else pointColor = 'text-red-600'; // actually graded with 0 points
         }
       }
 
@@ -389,9 +389,9 @@
         deadlineHtml = ` · ⏰ <span${dlCls}>${_('Deadline')} ${dl}</span>`;
       }
 
-      // Kachel analog zu den Skript-Kapiteln: mobil full-bleed (-mx-4 hebt
-      // das px-4 des Main-Containers auf, keine Rundung/Seitenränder),
-      // ab sm: gewöhnliche Karte.
+      // Tile like the script chapters: full-bleed on mobile (-mx-4 cancels
+      // the main container's px-4, no rounding/side margins),
+      // from sm: regular card.
       html += `
         <div class="flex items-center justify-between gap-4 px-4 sm:px-6 py-4 bg-white border border-gray-200 shadow-sm -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl overflow-clip">
           <div class="flex-1 min-w-0">
@@ -456,12 +456,12 @@
     filterTimeout = setTimeout(applyFilterChips, 300);
   });
 
-  // ─── Filter-Panel ein-/ausblenden ───────────────────────────
+  // ─── Show/hide filter panel ─────────────────────────────────
   initFilterToggle(document.getElementById('filter-toggle-btn'), document.getElementById('filter-panel'));
 
   document.getElementById('clear-filter-btn').addEventListener('click', () => {
     document.getElementById('filter-input').value = '';
-    chipApi.clear(); // löst applyFilterChips aus
+    chipApi.clear(); // triggers applyFilterChips
   });
 
   // ─── Report Modal ───────────────────────────────────────────
@@ -598,7 +598,7 @@
   });
 
   // ─── Initial Load ───────────────────────────────────────────
-  // ?challenge=<id> (Link vom Dashboard): nach dem ersten Laden deren Filter setzen
+  // ?challenge=<id> (link from the dashboard): apply its filter after the first load
   const initChallengeId = parseInt(new URLSearchParams(location.search).get('challenge'));
   loadData().then(() => {
     if (!initChallengeId) return;
@@ -607,8 +607,8 @@
     if (ch && !isChallengeActive(ch)) applyChallenge(initChallengeId);
   });
 
-  // ─── Live-Update (MCP): Aufgabe extern bearbeitet → Liste neu laden ──
-  // Mit aktuellem Filter re-rendern (kein Page-Reload).
+  // ─── Live update (MCP): task edited externally → reload list ──
+  // Re-render with the current filter (no page reload).
   aicampusWatchContent(courseId, (data) => {
     if (!data.resync && data.entity_type !== "task" && data.entity_type !== "challenge") return;
     const f = currentFilters();

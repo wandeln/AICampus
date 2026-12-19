@@ -1,19 +1,19 @@
 """
-Folien-Index + Notizen-Persistenz (Stift/Whiteboard).
+Slide index + notes persistence (pen/whiteboard).
 
-Notizen hängen an einer stabilen ``slide_uid`` statt am Folien-Index. Die
-Zuordnung folge→uid führt der Server pro Deck (``SlideIndex``) und gleicht sie
-über Inhalts-Hashes der Blatt-Folien ab (kein ``id:`` im Markdown):
+Notes are attached to a stable ``slide_uid`` instead of the slide index. The
+mapping slide→uid is maintained by the server per deck (``SlideIndex``) and reconciled
+via content hashes of the leaf slides (no ``id:`` in the Markdown):
 
-  verschoben → Notizen wandern mit · kopiert → Notizen werden geklont ·
-  eingefügt/gelöscht → andere unberührt · editiert → Notizen entfallen
-  (bleiben aber ≤ 30 Tage als Orphan und kommen zurück, wenn derselbe
-  Inhalt wieder auftaucht: Edit-Undo / Version-Restore).
+  moved → notes move along · copied → notes are cloned ·
+  inserted/deleted → others untouched · edited → notes are dropped
+  (but remain as orphans for ≤ 30 days and come back when the same
+  content reappears: edit undo / version restore).
 
-Der Abgleich läuft lazy (``get_slide_uids``) bei jedem Zugriff, egal über
-welchen Speicherpfad (Autosave, MCP, LLM, Import, Restore) der Inhalt kam.
+Reconciliation runs lazily (``get_slide_uids``) on every access, no matter
+via which storage path (autosave, MCP, LLM, import, restore) the content arrived.
 
-Siehe docs/LLM-plans/slide-annotations-live-share.md.
+See docs/LLM-plans/slide-annotations-live-share.md.
 """
 
 import difflib
@@ -38,7 +38,7 @@ from services.i18n import N_
 from services.slides_service import _DIRECTIVE, _split_slides, _split_vertical
 
 ORPHAN_DAYS = 30
-WB_UID = "_wb"  # Pseudo-Folie des globalen Whiteboards: mode 1, f = Seitennummer (0-basiert)
+WB_UID = "_wb"  # pseudo slide of the global whiteboard: mode 1, f = page number (0-based)
 MAX_EVENTS_PER_OP = 600
 MAX_EVENTS_PER_ROW = 20000
 EVENT_TYPES = {"draw", "erase", "strokeend", "clear"}
@@ -50,11 +50,11 @@ _locks: dict[int, threading.Lock] = defaultdict(threading.Lock)
 # ─── Hashing ────────────────────────────────────────────────────────
 
 def leaf_hashes(content: str) -> list[str]:
-    """Inhalts-Hash je Blatt-Folie in Reveal-Reihenfolge (``--`` einzeln).
+    """Content hash per leaf slide in Reveal order (``--`` individually).
 
-    Fehlertolerant (lenient Splitter, kein striktes parse_slides). Ohne
-    ``notes:``/``transition:`` und whitespace-normalisiert — beides ändert nicht,
-    was gezeichnet wurde."""
+    Fault tolerant (lenient splitter, no strict parse_slides). Without
+    ``notes:``/``transition:`` and whitespace-normalized — neither changes
+    what was drawn."""
     if not content or not content.strip():
         return []
     out: list[str] = []
@@ -83,20 +83,20 @@ def _new_uid() -> str:
     return secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")[:8]
 
 
-# ─── Abgleich (rein, ohne DB — testbar) ─────────────────────────────
+# ─── Reconciliation (pure, no DB — testable) ─────────────────────────────
 
 def reconcile(old_uids: list[str], old_hashes: list[str], new_hashes: list[str],
               orphans: list[dict]) -> tuple[list[str], list[tuple[str, str]], list[tuple[str, str]], list[str]]:
-    """Ordnet neuen Folien uids zu.
+    """Assigns uids to new slides.
 
-    Rückgabe: (new_uids, clones[(src_uid, new_uid)], dropped[(uid, hash)], revived[uid])
-    ``dropped`` = alte Folien ohne Gegenstück (werden ggf. Orphans); ``revived`` =
-    Orphan-uids, die wieder zugeordnet wurden."""
+    Returns: (new_uids, clones[(src_uid, new_uid)], dropped[(uid, hash)], revived[uid])
+    ``dropped`` = old slides without a counterpart (become orphans if applicable); ``revived`` =
+    orphan uids that were reassigned."""
     n = len(new_hashes)
     new_uids: list[Optional[str]] = [None] * n
     used_old: set[int] = set()
 
-    # 1) gleiche Blöcke (deckt Einfügen/Löschen; identische Folien paaren sich positionstreu)
+    # 1) same blocks (covers insert/delete; identical slides pair up position-faithfully)
     sm = difflib.SequenceMatcher(None, old_hashes, new_hashes, autojunk=False)
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
@@ -104,7 +104,7 @@ def reconcile(old_uids: list[str], old_hashes: list[str], new_hashes: list[str],
                 new_uids[j1 + k] = old_uids[i1 + k]
                 used_old.add(i1 + k)
 
-    # 2) verschoben: übrige neue Folie == übrige alte Folie
+    # 2) moved: remaining new slide == remaining old slide
     pool: dict[str, deque] = defaultdict(deque)
     for i, h in enumerate(old_hashes):
         if i not in used_old:
@@ -115,7 +115,7 @@ def reconcile(old_uids: list[str], old_hashes: list[str], new_hashes: list[str],
             new_uids[j] = old_uids[i]
             used_old.add(i)
 
-    # 3) kopiert / wiederbelebt / neu (in Reihenfolge, damit Kopien von Kopien klappen)
+    # 3) copied / revived / new (in order so that copies of copies work)
     orphan_pool: dict[str, deque] = defaultdict(deque)
     for o in orphans:
         orphan_pool[o["hash"]].append(o["uid"])
@@ -146,8 +146,8 @@ def reconcile(old_uids: list[str], old_hashes: list[str], new_hashes: list[str],
 # ─── Index (DB) ─────────────────────────────────────────────────────
 
 def get_slide_uids(session: Session, deck: CourseMaterial) -> list[str]:
-    """uids der Blatt-Folien des Decks (gleiche Reihenfolge wie Reveal);
-    gleicht den Index bei geändertem Inhalt zuerst ab."""
+    """uids of the deck's leaf slides (same order as Reveal);
+    reconciles the index first if the content changed."""
     new_hashes = leaf_hashes(deck.content)
     idx = session.get(SlideIndex, deck.id)
     if idx is not None and idx.hashes == new_hashes:
@@ -162,7 +162,7 @@ def get_slide_uids(session: Session, deck: CourseMaterial) -> list[str]:
             idx = SlideIndex(deck_id=deck.id, uids=[], hashes=[], orphans=[])
         new_uids, clones, dropped, revived = reconcile(idx.uids, idx.hashes, new_hashes, idx.orphans)
 
-        # Kopien: Zeilen der Quelle klonen
+        # copies: clone the source's rows
         for src, dst in clones:
             for row in session.exec(select(SlideAnnotation).where(
                     SlideAnnotation.deck_id == deck.id, SlideAnnotation.slide_uid == src)).all():
@@ -170,7 +170,7 @@ def get_slide_uids(session: Session, deck: CourseMaterial) -> list[str]:
                     deck_id=deck.id, mode=row.mode, slide_uid=dst, f=row.f,
                     events=json.loads(json.dumps(row.events)), rev=1, updated_at=now))
 
-        # Orphans: bestehende (ohne wiederbelebte, ohne abgelaufene) + neu verwaiste
+        # orphans: existing (without revived, without expired) + newly orphaned
         cutoff = now - timedelta(days=ORPHAN_DAYS)
         keep: list[dict] = []
         expired: list[str] = []
@@ -201,7 +201,7 @@ def get_slide_uids(session: Session, deck: CourseMaterial) -> list[str]:
         return list(new_uids)
 
 
-# ─── Freigabe ───────────────────────────────────────────────────────
+# ─── Release ───────────────────────────────────────────────────────
 
 def is_shared(session: Session, deck_id: int) -> bool:
     row = session.get(SlideAnnotationShare, deck_id)
@@ -217,14 +217,14 @@ def set_shared(session: Session, deck_id: int, shared: bool, user_id: Optional[i
     session.commit()
 
 
-# ─── Notizen laden / ändern ─────────────────────────────────────────
+# ─── Load / change notes ─────────────────────────────────────────
 
 def row_dict(r: SlideAnnotation) -> dict:
     return {"uid": r.slide_uid, "mode": r.mode, "f": r.f, "rev": r.rev, "events": r.events}
 
 
 def load_all(session: Session, deck: CourseMaterial) -> list[dict]:
-    """Alle Zeilen der aktuell vorhandenen Folien + des globalen Whiteboards (Orphans ausgenommen)."""
+    """All rows of the currently existing slides + the global whiteboard (orphans excluded)."""
     uids = get_slide_uids(session, deck) + [WB_UID]
     rows = session.exec(select(SlideAnnotation).where(
         SlideAnnotation.deck_id == deck.id, SlideAnnotation.slide_uid.in_(uids))).all()  # type: ignore[attr-defined]
@@ -242,7 +242,7 @@ def _num(v) -> bool:
 
 
 def clean_event(e) -> Optional[dict]:
-    """Whitelist + Typprüfung eines Chalkboard-Events (Server vertraut dem Client nicht)."""
+    """Whitelist + type check of a chalkboard event (the server does not trust the client)."""
     if not isinstance(e, dict) or e.get("type") not in EVENT_TYPES:
         return None
     t = e["type"]
@@ -266,8 +266,8 @@ def clean_event(e) -> Optional[dict]:
 
 
 def _last_group(events: list) -> Optional[str]:
-    """sid der zuletzt ABGESCHLOSSENEN Gruppe (strokeend/clear) — ein gerade laufender
-    Strich eines anderen Dozenten wird so nicht mitten im Zeichnen entfernt."""
+    """sid of the last COMPLETED group (strokeend/clear) — a stroke currently in progress
+    by another lecturer is thus not removed mid-drawing."""
     for e in reversed(events):
         if e.get("type") in ("strokeend", "clear") and e.get("sid"):
             return e["sid"]
@@ -275,21 +275,21 @@ def _last_group(events: list) -> Optional[str]:
 
 
 def _what(group: list) -> str:
-    """Art einer Gruppe für den Hinweis „… von X rückgängig“ — englischer i18n-Key
-    (geht per WebSocket raus, der Client übersetzt mit _())."""
+    """Kind of a group for the hint "… undone by X" — English i18n key
+    (sent out via WebSocket, the client translates with _())."""
     types = {e.get("type") for e in group}
     return N_("Drawing") if "draw" in types else N_("Erasure") if "erase" in types else N_("Deletion")
 
 
 def apply_op(session: Session, deck_id: int, op: dict, redo: dict) -> Optional[dict]:
-    """Wendet einen Client-Op an und persistiert ihn.
+    """Applies a client op and persists it.
 
-    kind: append (events) | undo | redo | reset_all. Undo/Redo bilden EINE gemeinsame
-    History je Zeile (Folie/Fragment/Whiteboard-Seite) für alle Dozenten; ``redo`` ist
-    der flüchtige Redo-Puffer des Raums ({(uid, mode, f): [Gruppen]}), jedes append leert ihn.
-    Rückgabe: bereinigter Op inkl. ``rev`` (bei reset_all ohne rev; undo → kind "remove",
-    redo → kind "append") oder None bei ungültigem Op / nichts zu tun.
-    Aufrufer serialisiert pro Deck (asyncio.Lock)."""
+    kind: append (events) | undo | redo | reset_all. Undo/redo form ONE shared
+    history per row (slide/fragment/whiteboard page) for all lecturers; ``redo`` is
+    the room's ephemeral redo buffer ({(uid, mode, f): [groups]}), every append clears it.
+    Returns: sanitized op incl. ``rev`` (without rev for reset_all; undo → kind "remove",
+    redo → kind "append") or None for an invalid op / nothing to do.
+    Caller serializes per deck (asyncio.Lock)."""
     kind = op.get("kind")
     if kind == "reset_all":
         session.exec(delete(SlideAnnotation).where(SlideAnnotation.deck_id == deck_id))
@@ -318,7 +318,7 @@ def apply_op(session: Session, deck_id: int, op: dict, redo: dict) -> Optional[d
         if len(row.events) + len(events) > MAX_EVENTS_PER_ROW:
             return None
         row.events = list(row.events) + events
-        redo.pop(key, None)                       # neue Striche → Redo verfällt
+        redo.pop(key, None)                       # new strokes → redo expires
         out_kind, out_extra = "append", {"events": events}
     elif kind == "undo":
         sid = _last_group(row.events) if row else None

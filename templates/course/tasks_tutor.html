@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block course_content %}
-  <!-- Challenges (benannte Aufgaben-Filter; Klick = Filter in Suche/Typ übernehmen) -->
+  <!-- Challenges (named task filters; click = apply filter to search/type) -->
   <div class="card mb-6">
     <div class="border border-gray-200 bg-gray-50/60 rounded-xl p-3">
       <div class="flex items-center justify-between mb-3 px-1">
@@ -54,19 +54,19 @@
     </div>
   </div>
 
-  {# Aufgabe-Liste + Empty-State (Markup zentral in
-     task_list_fragment_tutor.html — identisch beim Quiet-Live-Update). #}
+  {# Task list + empty state (markup centralized in
+     task_list_fragment_tutor.html — identical for the quiet live update). #}
   <div id="task-list-region">
     {% include "course/task_list_fragment_tutor.html" %}
   </div>
 
-  <!-- Keine Treffer (nur bei aktivem Filter, per JS eingeblendet) -->
+  <!-- No matches (only with an active filter, shown via JS) -->
   <div id="filter-no-results" class="hidden text-center py-6">
     <div class="text-4xl mb-3">🔍</div>
     <p class="text-gray-500 text-sm">{{ _("No tasks found — adjust or clear the filters.") }}</p>
   </div>
 
-  <!-- Neue Aufgabe: schwebender +-Button unten rechts (wie Startseite) -->
+  <!-- New task: floating +-button at the bottom right (like the start page) -->
   <a id="new-task-link" href="/courses/{{ course.id }}/tasks/new" title="{{ _('New task') }}" aria-label="{{ _('New task') }}"
      class="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-[14px] bg-blue-600 text-white shadow-lg hover:bg-blue-700 transition flex items-center justify-center">
     {{ plus_icon("h-7 w-7") }}
@@ -148,12 +148,12 @@
 <script src="{{ asset('js/content-live.js') }}"></script>
 <script src="{{ asset('js/task-filter.js') }}"></script>
 <script>
-  // ─── Filter (client-seitig: nur die Liste wird gefiltert, keine Reload) ───
+  // ─── Filter (client-side: only the list is filtered, no reload) ───
   let taskListEl = document.getElementById('task-list');
   let sortableInstance = null;
 
-  // Filter-State über Live-Reloads hinweg (location.reload bei
-  // Aufgabenänderung): Suchfeld + Chips bleiben erhalten.
+  // Filter state across live reloads (location.reload on
+  // task change): search field + chips are preserved.
   const filterStoreKey = 'tutor-task-filter-' + courseId;
   let storedFilter = {};
   try { storedFilter = JSON.parse(sessionStorage.getItem(filterStoreKey) || '{}'); } catch { storedFilter = {}; }
@@ -198,13 +198,13 @@
     const active = isFilterActive();
     document.getElementById('filter-no-results').classList.toggle('hidden', !(active && visibleCount === 0));
     markActiveChallenge();
-    // Für den nächsten Live-Reload merken
+    // Remember for the next live reload
     try {
       sessionStorage.setItem(filterStoreKey, JSON.stringify({
         text: document.getElementById('filter-input').value,
         chips: chipApi.get(),
       }));
-    } catch { /* sessionStorage nicht verfügbar */ }
+    } catch { /* sessionStorage not available */ }
   }
 
   let filterTimeout;
@@ -227,15 +227,15 @@
     });
     document.getElementById('clear-filter-btn').addEventListener('click', () => {
       document.getElementById('filter-input').value = '';
-      chipApi.clear(); // löst applyTaskFilter aus
+      chipApi.clear(); // triggers applyTaskFilter
     });
     initFilterToggle(document.getElementById('filter-toggle-btn'), document.getElementById('filter-panel'));
   });
 
-  // ─── Drag-and-Drop Reihenfolge ───
-  // Mit aktivem Filter liegen ausgeblendete Zeilen dazwischen: die gezogene
-  // Aufgabe landet direkt hinter ihrer sichtbaren Vorgängerin (ganz oben:
-  // direkt vor der sichtbaren Nachfolgerin).
+  // ─── Drag-and-drop order ───
+  // With an active filter, hidden rows lie in between: the dragged
+  // task lands directly after its visible predecessor (at the very top:
+  // directly before the visible successor).
   function isShown(el) { return el && !el.classList.contains('hidden'); }
   function snapToVisibleNeighbor(item) {
     let prev = item.previousElementSibling;
@@ -277,7 +277,7 @@
           const data = await res.json();
           if (!res.ok) {
             showToast(data.detail || _('Error while moving.'), 'error');
-            location.reload(); // Reihenfolge zuruecksetzen bei Fehler
+            location.reload(); // Reset order on error
             return;
           }
 
@@ -292,8 +292,8 @@
 
   document.addEventListener('DOMContentLoaded', initSortable);
 
-  // Neue Aufgabe mit aktivem Filter: hinter der letzten gefilterten Aufgabe
-  // einfügen (keine Treffer → ganz am Anfang).
+  // New task with an active filter: insert after the last filtered task
+  // (no matches → at the very beginning).
   document.getElementById('new-task-link').addEventListener('click', (e) => {
     if (!isFilterActive() || !taskListEl) return;
     const shown = [...taskListEl.querySelectorAll('[data-task-id]')].filter(isShown);
@@ -301,10 +301,10 @@
     e.currentTarget.href = '/courses/' + courseId + '/tasks/new?after_task_id=' + after;
   });
 
-  // ─── Quiet-Live-Update: Aufgabe geändert (Titel, Punkte, ...) →
-  // servergerendertes List-Fragment einbinden, statt Page-Reload.
-  // Suche + Chips bleiben erhalten (außerhalb der Region); Filter wird
-  // danach neu angewendet. Fallback: kompletter Reload.
+  // ─── Quiet live update: task changed (title, points, ...) →
+  // embed the server-rendered list fragment instead of a page reload.
+  // Search + chips are preserved (outside the region); the filter is
+  // re-applied afterwards. Fallback: full reload.
   async function refreshTaskListQuiet() {
     try {
       const res = await fetch('/api/courses/' + courseId + '/tasks/list-html', { credentials: 'same-origin' });
@@ -339,8 +339,8 @@
 
       showToast(data.message || _('Task deleted.'), 'success');
 
-      // Eintrag mit Fade-Out entfernen (danach Filter-State aktualisieren,
-      // z. B. für die "Keine Aufgaben gefunden"-Meldung)
+      // Remove entry with fade-out (then update filter state,
+            // e.g. for the "No tasks found" message)
       const row = document.getElementById('task-row-' + taskId);
       if (row) {
         row.style.opacity = '0';
@@ -438,8 +438,8 @@
          return;
        }
 
-       // Sofort lokal anwenden (das SSE-Event pflegt die anderen Tabs);
-       // Challenge-Badges (matched_count) parallel nachladen.
+       // Apply locally right away (the SSE event updates the other tabs);
+              // reload challenge badges (matched_count) in parallel.
        const row = button.closest('[data-task-id]');
        if (row) applyVisibilityToRow(row, data.is_visible);
        applyTaskFilter();
@@ -451,19 +451,19 @@
      }
    }
 
-    // SSE: Sichtbarkeit geändert (auch in anderen Tabs) → Zeile quiet
-    // aktualisieren, statt die Seite zu reloaden.
+    // SSE: visibility changed (also in other tabs) → update row quietly
+        // instead of reloading the page.
     async function updateTaskRowVisibility(taskId) {
       try {
         const res = await fetch('/api/tasks/' + taskId, { credentials: 'same-origin' });
         if (!res.ok) return;
         const task = await res.json();
         const row = taskListEl.querySelector('[data-task-id="' + taskId + '"]');
-        if (!row) { location.reload(); return; } // Zeile fehlt (sonstige Änderung)
+        if (!row) { location.reload(); return; } // Row missing (other change)
         applyVisibilityToRow(row, task.is_visible);
         applyTaskFilter();
         loadChallenges();
-      } catch { /* Event verpufft — nächster Change holt es ein */ }
+      } catch { /* Event fizzles — the next change catches up */ }
     }
 
    // ─── Challenges (benannte Aufgaben-Filter, inline) ────────────
@@ -482,7 +482,7 @@
    const challengesDoneListEl = document.getElementById('challenges-done-list');
    const challengesDoneBtn = document.getElementById('challenges-done-btn');
    let challengesData = [];
-   // Erledigte Challenges (alle Deadlines vorbei): Default eingeklappt
+   // Completed challenges (all deadlines passed): collapsed by default
    let doneOpen = false, doneTouched = false;
    function setDoneOpen(open) {
      doneOpen = open;
@@ -531,10 +531,10 @@
      return parts.join(' · ');
    }
 
-   // Drag & Drop der Challenges (Reihenfolge = Anzeige auch bei Studenten).
-   // Aktive und erledigte werden getrennt sortiert; die Gesamtreihenfolge
-   // bleibt verschränkt: die neu sortierte Liste füllt die Plätze, die ihre
-   // Elemente in der bisherigen Gesamtreihenfolge belegten.
+   // Drag & drop of challenges (order = display order, also for students).
+      // Active and completed ones are sorted separately; the overall order
+      // stays interleaved: the re-sorted list fills the slots that its
+      // elements occupied in the previous overall order.
    function sortableChallenges(listEl) { Sortable.create(listEl, {
      handle: '[data-ch-drag]',
      animation: 150,
@@ -608,21 +608,21 @@
      return div;
    }
 
-   // True, wenn Suche + Typ-Chips genau dem Challenge-Filter entsprechen.
+   // True if search + type chips exactly match the challenge filter.
    function isChallengeActive(ch) {
      const filterValue = document.getElementById('filter-input').value.trim();
      const chips = chipApi.get();
      const curTypes = chips.type.slice().sort().join(',');
      const chTypes = (ch.type_filter || '').split(',').filter(Boolean).sort().join(',');
      if ((ch.filter_text || '') !== filterValue || chTypes !== curTypes) return false;
-     // Challenge ohne Filter matcht alles → erst mit aktivem „Sichtbar"-Chip
-     // (dem sichtbaren Effekt des Klicks) als aktiv erkennen.
+     // A challenge without a filter matches everything → only treat it as active with an active
+          // "Visible" chip (the visible effect of the click).
      if (!ch.filter_text && !ch.type_filter) return chips.visibility.join(',') === 'visible';
      return true;
    }
 
-   // Klick auf eine Challenge: Filter (Suche + Typ-Chips + „Sichtbar") in der
-   // Task-Liste übernehmen; erneut anklicken → Filter wieder aufheben.
+   // Click on a challenge: apply its filter (search + type chips + "Visible") to the
+      // task list; click again → remove the filter.
    function applyChallenge(ch) {
      if (isChallengeActive(ch)) {
        document.getElementById('filter-input').value = '';
@@ -634,7 +634,7 @@
      chipApi.set('visibility', ['visible']);
    }
 
-   // Zeile hervorheben, deren Filter genau dem aktuellen Seiten-Filter entspricht.
+   // Highlight the row whose filter exactly matches the current page filter.
    function markActiveChallenge() {
      // Filter einer erledigten Challenge aktiv → Sektion einmalig aufklappen
      if (!doneTouched && !doneOpen && challengesData.some(ch => ch.completed && isChallengeActive(ch))) setDoneOpen(true);
@@ -660,7 +660,7 @@
      document.getElementById('challenge-modal-title').textContent = ch ? _('Edit challenge') : _('New challenge');
      document.getElementById('challenge-id').value = ch ? ch.id : '';
      document.getElementById('challenge-name').value = ch ? ch.name : '';
-     // Prefill: beim Anlegen aus dem aktuellen Seiten-Filter übernehmen
+     // Prefill: when creating, take over the current page filter
      document.getElementById('challenge-filter-text').value =
        ch ? ch.filter_text : (document.getElementById('filter-input').value || '');
      const initialTypes = ch && ch.type_filter
@@ -676,8 +676,8 @@
      document.getElementById('challenge-name').focus();
    }
 
-   // Live-Vorschau: wieviele Tasks der Seite matchen — wie serverseitig
-   // nur die sichtbaren (Studenten sehen Challenge-Punkte nur dafür).
+   // Live preview: how many tasks on the page match — as on the server,
+      // only the visible ones (students only see challenge points for those).
    function updateChallengePreview() {
      const text = document.getElementById('challenge-filter-text').value;
      const types = formChips ? formChips.get().type : [];
@@ -729,23 +729,23 @@
     showToast(id ? _('Challenge updated.') : _('Challenge created.'), 'success');
     closeChallengeForm();
     if (!id) {
-      // Neu angelegt: der Filter stand beim Anlegen auf der Seite (Prefill)
-      // → zurücksetzen, damit die Zeile inaktiv ist und Klick = anwenden.
+      // Newly created: the filter was set on the page when creating (prefill)
+            // → reset it so the row is inactive and click = apply.
       document.getElementById('filter-input').value = '';
       chipApi.clear();
     }
     loadChallenges();
   });
 
-  // ─── Live-Update (MCP) ───
-  // Challenge geändert/angelegt/gelöscht (auch selbst) → nur die
-  // Challenge-Liste neu laden. Aufgabe geändert → komplettes Reload
-  // (übersprungen, solange ein Modal offen ist).
+  // ─── Live update (MCP) ───
+    // Challenge changed/created/deleted (also by oneself) → reload only the
+    // challenge list. Task changed → full reload
+    // (skipped while a modal is open).
   aicampusWatchContent(courseId, (data) => {
     if (data.entity_type === "challenge") { loadChallenges(); return; }
     if (data.entity_type !== "task" && !data.resync) return;
-    // Sichtbarkeits-Änderung: quiet (Zeile + Badges), auch im eigenen Tab
-    // — die lokale Update ist idempotent.
+    // Visibility change: quiet (row + badges), also in the own tab
+        // — the local update is idempotent.
     if (data.origin_type === "visibility") { updateTaskRowVisibility(data.entity_id); return; }
     if (!document.getElementById('duplicate-task-modal').classList.contains('hidden')) return;
     if (!document.getElementById('challenge-modal').classList.contains('hidden')) return;

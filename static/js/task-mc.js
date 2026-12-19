@@ -1,30 +1,30 @@
 /*
- * @task_mc:{id} — interaktive Multiple-Choice-Aufgabe in Skript/Folien.
+ * @task_mc:{id} — interactive multiple-choice task in script/slides.
  *
- * Der Renderer (markdown-renderer.js) setzt <div class="aicampus-taskmc"
- * data-task-id> um die normale Aufgaben-Box (Fallback für Druck/Export/
- * Fehler) und ruft danach aicampusTaskMc.hydrate(root) auf.
+ * The renderer (markdown-renderer.js) wraps the normal task box in <div class="aicampus-taskmc"
+ * data-task-id> (fallback for print/export/
+ * errors) and then calls aicampusTaskMc.hydrate(root).
  *
- * - Eine Frage sichtbar, blättern per ‹ › / Punkte (alle Fragen liegen im
- *   selben Grid-Feld → Höhe = höchste Frage, die Folie springt nicht).
- * - Student: beantworten + einreichen (POST /api/student/tasks/{id}/submit),
- *   danach Ergebnis je Frage, „Erneut versuchen“ solange erlaubt.
- * - Tutor/Prof: „📊 Live“ (Antwortverteilung aus live-mc-stats, Polling
- *   solange sichtbar) und „✓ Auflösen“ je Frage (Default: verdeckt).
- * Zustand (Frage, Auswahl, Toggles) überlebt Re-Renders (Map je Aufgabe).
+ * - One question visible, paging via ‹ › / dots (all questions sit in the
+ *   same grid cell → height = tallest question, the slide does not jump).
+ * - Student: answer + submit (POST /api/student/tasks/{id}/submit),
+ *   then result per question, "Try again" as long as allowed.
+ * - Tutor/Prof: "📊 Live" (answer distribution from live-mc-stats, polling
+ *   while visible) and "✓ Resolve" per question (default: hidden).
+ * State (question, selection, toggles) survives re-renders (map per task).
  */
 (function () {
-  const TTL = 15000;      // Daten-Cache (Editor-Preview rendert bei jedem Tippen neu)
-  const POLL = 5000;      // Live-Statistik
+  const TTL = 15000;      // data cache (editor preview re-renders on every keystroke)
+  const POLL = 5000;      // live statistics
   const cache = new Map();   // taskId → { at, promise }
-  const states = new Map();  // taskId → Widget-Zustand
+  const states = new Map();  // taskId → widget state
   let uid = 0;
-  const ICONS = window.AICAMPUS_ICONS || {};  // Standard-Chevrons (partials/icons.html, base.html)
+  const ICONS = window.AICAMPUS_ICONS || {};  // standard chevrons (partials/icons.html, base.html)
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (msg, type) => (window.showToast ? window.showToast(msg, type) : alert(msg));
-  // Druck/PDF/HTML-Export: statische Aufgaben-Box behalten
+  // Print/PDF/HTML export: keep the static task box
   const isStatic = () =>
     /print-pdf/.test(location.search) || /\/(print|html)$/.test(location.pathname);
 
@@ -51,18 +51,18 @@
     return Promise.resolve();
   }
 
-  // Folien: Höhe hat sich nach dem initialen Auto-Fit geändert → neu fiten (slides.js)
+  // Slides: height changed after the initial auto-fit → re-fit (slides.js)
   const refit = (w) => window.aicampusRefitSlideOf && w.isConnected && window.aicampusRefitSlideOf(w);
 
   function hydrate(root) {
     if (isStatic()) return;
     root.querySelectorAll(".aicampus-taskmc[data-task-id]:not([data-hydrated])").forEach((el) => {
       el.dataset.hydrated = "1";
-      load(el.dataset.taskId).then((d) => build(el, d)).catch(() => { /* Fallback-Box bleibt */ });
+      load(el.dataset.taskId).then((d) => build(el, d)).catch(() => { /* fallback box stays */ });
     });
   }
 
-  // ── Aufbau ─────────────────────────────────────────────────────────
+  // ── Build ─────────────────────────────────────────────────────────
   function build(el, d) {
     const st = stateFor(String(d.id));
     const qs = d.questions || [];
@@ -128,8 +128,8 @@
       actions = `<span class="tmc-info">${d.course_archived ? "🗄️ " + _("Course archived") : d.deadline_expired ? "⏰ " + _("Deadline expired") : _("No attempts left")}</span>`;
     }
 
-    // Frisches Element je Aufbau → keine gestapelten Listener/Polls
-    const hidden = d.is_tutor && d.is_visible === false;  // Auge → freischalten (markdown-renderer.js)
+    // Fresh element per build → no stacked listeners/polls
+    const hidden = d.is_tutor && d.is_visible === false;  // eye → unlock (markdown-renderer.js)
     const w = document.createElement("div");
     w.className = "tmc" + (hidden ? " tmc-hidden" : "");
     w.innerHTML =
@@ -142,7 +142,7 @@
       `<div class="tmc-foot">${nav}<span class="tmc-spacer"></span>${actions}</div>`;
     el.replaceChildren(w);
 
-    // Markdown/LaTeX in Aufgabenstellung, Fragen, Optionen, Feedback
+    // Markdown/LaTeX in task text, questions, options, feedback
     const renders = [];
     const md = (target, text) => renders.push(mdRender(target, text));
     if (d.description) md(w.querySelector(".tmc-desc"), d.description);
@@ -164,13 +164,13 @@
 
     wire(w, el, d, st);
     update(w, d, st);
-    Promise.all(renders).then(() => { if (w.parentElement === el) { sizer(w); refit(w); } });  // nicht, wenn inzwischen neu aufgebaut
+    Promise.all(renders).then(() => { if (w.parentElement === el) { sizer(w); refit(w); } });  // not if rebuilt in the meantime
   }
 
-  // Unsichtbare Kopie der Box mit ALLEN Fragen gestapelt, im selben Grid-Feld
-  // wie die Box (CSS .tmc-sizer): reserviert die Höhe der höchsten Frage —
-  // die sichtbare Box ist nur so hoch wie die aktuelle Frage. Echtes Layout
-  // → skaliert mit dem Folien-Auto-Fit und wird von ihm mitgemessen.
+  // Invisible copy of the box with ALL questions stacked, in the same grid cell
+  // as the box (CSS .tmc-sizer): reserves the height of the tallest question —
+  // the visible box is only as tall as the current question. Real layout
+  // → scales with the slide auto-fit and is measured by it.
   function sizer(w) {
     const el = w.parentElement;
     if (!el) return;
@@ -178,8 +178,8 @@
     c.classList.add("tmc-sizer");
     c.setAttribute("aria-hidden", "true");
     c.inert = true;
-    // keine doppelten IDs/Radio-Gruppen (ein geklontes checked-Radio mit
-    // gleichem name würde das Original abwählen), keine doppelten Applets
+    // no duplicate IDs/radio groups (a cloned checked radio with the
+    // same name would deselect the original), no duplicate applets
     c.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
     c.querySelectorAll("input[name]").forEach((n) => n.removeAttribute("name"));
     c.querySelectorAll("iframe").forEach((f) => {
@@ -191,10 +191,10 @@
     el.appendChild(c);
   }
 
-  // ── Interaktion ────────────────────────────────────────────────────
+  // ── Interaction ────────────────────────────────────────────────────
   function wire(w, el, d, st) {
     const qs = d.questions;
-    // Tasten/Wischgesten nicht an reveal.js durchreichen (würden die Folie wechseln)
+    // Do not pass keys/swipe gestures through to reveal.js (they would change the slide)
     ["keydown", "touchstart", "touchmove"].forEach((ev) =>
       w.addEventListener(ev, (e) => e.stopPropagation()));
     const go = (qi) => { st.qi = (qi + qs.length) % qs.length; update(w, d, st); };
@@ -235,12 +235,12 @@
     if (d.is_tutor && st.live) poll(w, d, st);
   }
 
-  // Sichtbare Frage, Punkte, Buttons, (Tutor) Markierungen + Balken
+  // Visible question, dots, buttons, (tutor) markers + bars
   function update(el, d, st) {
-    const outer = el.parentElement || el;  // Wrapper (Höhe = Box mit höchster Frage)
+    const outer = el.parentElement || el;  // wrapper (height = box with the tallest question)
     const h0 = outer.offsetHeight;
     _update(el, d, st);
-    if (!el.classList.contains("tmc-sizer")) sizer(el);  // Kopie aktuell halten (Live-Balken, Auswahl)
+    if (!el.classList.contains("tmc-sizer")) sizer(el);  // keep the copy current (live bars, selection)
     if (outer.offsetHeight !== h0) refit(el);
   }
 
@@ -262,7 +262,7 @@
     if (!d.is_tutor) return;
 
     el.querySelector(".tmc-live").classList.toggle("tmc-active", st.live);
-    el.classList.toggle("tmc-live-on", st.live);  // Gruppen-Dropdown nur im Live-Modus
+    el.classList.toggle("tmc-live-on", st.live);  // group dropdown only in live mode
     el.querySelector(".tmc-reveal").classList.toggle("tmc-active", st.reveal.has(st.qi));
     const stats = st.live ? st.stats : null;
     if (info) {
@@ -291,9 +291,9 @@
     });
   }
 
-  // Live-Statistik: pollt, solange Live an und Widget im DOM (Folien werden
-  // ggf. erst nach dem Render eingehängt → Ende erst nach dem Aushängen);
-  // abgefragt nur, wenn sichtbar (Reveal blendet andere Folien aus).
+  // Live statistics: polls while live is on and the widget is in the DOM (slides are
+  // possibly attached only after the render → end only after detaching);
+  // queried only when visible (Reveal hides other slides).
   function poll(el, d, st) {
     if (el._tmcPoll) return;
     const tick = async () => {
@@ -317,7 +317,7 @@
     } catch (e) {
       stats = { error: _("Statistics not available") };
     }
-    if ((st.group || "") !== group) return;  // Gruppe inzwischen gewechselt → veraltet
+    if ((st.group || "") !== group) return;  // group changed in the meantime → stale
     st.stats = stats;
     if (el.isConnected) update(el, d, st);
   }
@@ -340,9 +340,9 @@
       d.attempts_used += 1;
       cache.delete(String(d.id));
       st.retry = false; st.answers = {}; st.qi = 0; st.t0 = null;
-      if (typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();  // Punkte in @task:-Karten
+      if (typeof invalidateCourseRefMap === "function") invalidateCourseRefMap();  // points in @task:-cards
       build(el, d);
-      // Motivations-Popup (motivation.js); Feedback steht farbcodiert in der Box
+      // Motivation popup (motivation.js); feedback is color-coded in the box
       if (window.AICampusMotivation && j.points != null) {
         AICampusMotivation.show({
           points: j.points, maxPoints: d.max_points,
@@ -355,7 +355,7 @@
     }
   }
 
-  // Live-Update (content-live.js): geänderte Aufgabe → beim nächsten Render neu laden
-  const invalidate = (id) => (id == null ? cache.clear() : cache.delete(String(id)));  // ohne id: alle (resync)
+  // Live update (content-live.js): changed task → reload on next render
+  const invalidate = (id) => (id == null ? cache.clear() : cache.delete(String(id)));  // without id: all (resync)
   window.aicampusTaskMc = { hydrate, invalidate };
 })();

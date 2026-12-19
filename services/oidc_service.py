@@ -1,11 +1,11 @@
 """
-OIDC-Login (Shibboleth der Uni via OpenID Connect) — Authorization Code Flow + PKCE.
+OIDC login (university Shibboleth via OpenID Connect) — authorization code flow + PKCE.
 
-Ohne Zusatz-Library: httpx (Discovery/Token/Userinfo) + pyjwt (id_token via JWKS).
-Konfiguration ausschließlich über GlobalSettings (Admin-Konsole → OIDC-Einrichtung).
+Without extra libraries: httpx (discovery/token/userinfo) + pyjwt (id_token via JWKS).
+Configuration exclusively via GlobalSettings (admin console → OIDC setup).
 
-Zuordnung IdP-Account → AICampus-User NUR über UserIdentity(provider, subject);
-neue Nutzer werden mit freiem Username angelegt (nie Auto-Linking per Name).
+Mapping IdP account → AICampus user ONLY via UserIdentity(provider, subject);
+new users are created with a free username (never auto-linking by name).
 """
 
 import base64
@@ -29,11 +29,11 @@ DEFAULT_LABEL = N_("Sign in with university ID")
 CALLBACK_PATH = "/auth/oidc/callback"
 
 _cache: dict[str, tuple[float, dict]] = {}   # discovery_url → (ts, metadata)
-_jwks: dict[str, jwt.PyJWKClient] = {}        # jwks_uri → Client (cacht Keys selbst)
+_jwks: dict[str, jwt.PyJWKClient] = {}        # jwks_uri → client (caches keys itself)
 
 
 class OIDCError(Exception):
-    """Fehler mit nutzerfreundlicher Meldung (wird auf /login angezeigt)."""
+    """Error with a user-friendly message (shown on /login)."""
 
 
 def get_config(session: Session) -> dict:
@@ -53,7 +53,7 @@ def get_config(session: Session) -> dict:
 
 
 async def discover(discovery_url: str, force: bool = False) -> dict:
-    """Provider-Metadaten laden (1 h gecacht)."""
+    """Load provider metadata (cached for 1 h)."""
     hit = _cache.get(discovery_url)
     if hit and not force and time.time() - hit[0] < 3600:
         return hit[1]
@@ -73,7 +73,7 @@ def _b64url(data: bytes) -> str:
 
 
 def new_flow() -> dict:
-    """state, nonce und PKCE-Verifier für einen Login-Vorgang."""
+    """state, nonce and PKCE verifier for a login attempt."""
     return {
         "state": secrets.token_urlsafe(24),
         "nonce": secrets.token_urlsafe(24),
@@ -97,14 +97,14 @@ def authorization_url(meta: dict, cfg: dict, flow: dict, redirect_uri: str) -> s
 
 
 async def exchange_code(meta: dict, cfg: dict, flow: dict, code: str, redirect_uri: str) -> dict:
-    """Code → Tokens, id_token prüfen, Claims (id_token + userinfo) zurückgeben."""
+    """Code → tokens, verify id_token, return claims (id_token + userinfo)."""
     data = {
         "grant_type": "authorization_code",
         "code": code,
         "redirect_uri": redirect_uri,
         "code_verifier": flow["verifier"],
     }
-    # client_secret_basic ist Standard; Fallback client_secret_post
+    # client_secret_basic is the default; fallback client_secret_post
     methods = meta.get("token_endpoint_auth_methods_supported") or ["client_secret_basic"]
     auth = None
     if "client_secret_basic" in methods:
@@ -116,7 +116,7 @@ async def exchange_code(meta: dict, cfg: dict, flow: dict, code: str, redirect_u
         r = await client.post(meta["token_endpoint"], data=data, auth=auth,
                               headers={"Accept": "application/json"})
         if r.status_code != 200:
-            logger.warning("[OIDC] Token-Endpoint %s: %s", r.status_code, r.text[:500])
+            logger.warning("[OIDC] token endpoint %s: %s", r.status_code, r.text[:500])
             raise OIDCError(tr("Sign-in with the identity provider failed."))
         tokens = r.json()
 
@@ -134,7 +134,7 @@ async def exchange_code(meta: dict, cfg: dict, flow: dict, code: str, redirect_u
         if claims.get("nonce") != flow["nonce"]:
             raise OIDCError(tr("Invalid sign-in (nonce)."))
 
-        # Shibboleth liefert Attribute oft nur über den Userinfo-Endpoint
+        # Shibboleth often delivers attributes only via the userinfo endpoint
         if meta.get("userinfo_endpoint") and tokens.get("access_token"):
             u = await client.get(meta["userinfo_endpoint"],
                                  headers={"Authorization": f"Bearer {tokens['access_token']}"})
@@ -146,7 +146,7 @@ async def exchange_code(meta: dict, cfg: dict, flow: dict, code: str, redirect_u
 
 
 def _affiliations(claims: dict) -> set[str]:
-    """eduPerson-Affiliations ohne Scope (student@uni-bonn.de → student)."""
+    """eduPerson affiliations without scope (student@uni-bonn.de → student)."""
     out: set[str] = set()
     for key in ("eduperson_scoped_affiliation", "eduperson_affiliation",
                 "eduPersonScopedAffiliation", "eduPersonAffiliation", "affiliation"):
@@ -169,8 +169,8 @@ def _free_username(session: Session, base: str) -> str:
 
 def get_or_create_user(session: Session, cfg: dict, claims: dict) -> User:
     sub = str(claims.get("sub") or "")
-    # Provider = Issuer (geprüft im id_token) → IDs verschiedener IdPs (Google,
-    # Shibboleth, später SAML) kollidieren nie, Wechsel des IdP ist sicher.
+    # Provider = issuer (verified in the id_token) → IDs from different IdPs (Google,
+    # Shibboleth, later SAML) never collide, switching the IdP is safe.
     provider = str(claims.get("iss") or "")
     if not sub or not provider:
         raise OIDCError(tr("The identity provider did not return a user ID."))
@@ -178,7 +178,7 @@ def get_or_create_user(session: Session, cfg: dict, claims: dict) -> User:
     if cfg["affiliations"]:
         affs = _affiliations(claims)
         if not affs & set(cfg["affiliations"]):
-            logger.info("[OIDC] Login abgelehnt (Affiliation %s) für sub=%s", affs, sub)
+            logger.info("[OIDC] Login rejected (affiliation %s) for sub=%s", affs, sub)
             raise OIDCError(tr("Your account is not enabled for AICampus."))
 
     ident = session.exec(select(UserIdentity).where(
@@ -204,7 +204,7 @@ def get_or_create_user(session: Session, cfg: dict, claims: dict) -> User:
     session.add(UserIdentity(user_id=user.id, provider=provider, subject=sub))
     session.commit()
     session.refresh(user)
-    logger.info("[OIDC] Neuer User '%s' (id=%s) angelegt.", user.username, user.id)
+    logger.info("[OIDC] New user '%s' (id=%s) created.", user.username, user.id)
     return user
 
 

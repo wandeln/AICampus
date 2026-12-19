@@ -1,21 +1,21 @@
 """
-Gemeinsame Mehr-Schlagwort-Filter-Logik.
+Shared multi-keyword filter logic.
 
-Wird für alle Filter über Leerzeichen-getrennte Begriffe genutzt —
-Aufgaben-Titel (Aufgabenliste Student/Tutor, Punkteübersicht,
-Live-Dashboard, Excel-Export, Reports) und Studenten-Annotations
-(Punkteübersicht, Excel-Export, Reports). So bleibt die Semantik
-in allen Ansichten identisch.
+Used for all filters over whitespace-separated terms —
+task titles (task list student/tutor, points overview,
+live dashboard, Excel export, reports) and student annotations
+(points overview, Excel export, reports). This keeps the semantics
+identical across all views.
 """
 
 def multi_keyword_matches(text: str | None, filter_text: str) -> bool:
-    """True, wenn alle per Leerzeichen getrennten Begriffe des Filters in
-    `text` vorkommen (AND-Verknüpfung, Groß-/Kleinschreibung egal).
+    """True if all whitespace-separated terms of the filter occur in
+    `text` (AND combination, case-insensitive).
 
-    Ein Begriff matcht, wenn er als Teilzeichenfolge irgendwo in `text`
-    vorkommt. So matcht "ÜG" auch "ÜG1"/"ÜG-1", "Blatt rek" auch
-    "Blatt 4: Rekursion" — und "1" auch "Jahrgang 2001".
-    Leerer Filter matcht alles.
+    A term matches if it occurs as a substring anywhere in `text`.
+    So "ÜG" also matches "ÜG1"/"ÜG-1", "Blatt rek" also matches
+    "Blatt 4: Rekursion" — and "1" also matches "Jahrgang 2001".
+    An empty filter matches everything.
     """
     terms = [t.casefold() for t in filter_text.split()]
     if not terms:
@@ -27,15 +27,15 @@ def multi_keyword_matches(text: str | None, filter_text: str) -> bool:
 
 
 def parse_type_filter(raw: str) -> list[str]:
-    """Aufgaben-Typ-Filter parsen: Comma-separierte Liste (OR) —
+    """Parse the task type filter: comma-separated list (OR) —
     'workspace' → ['workspace'], 'text,mc' → ['text', 'mc'], '' → [].
     """
     return [t.strip() for t in raw.split(",") if t.strip()]
 
 
 def task_matches_challenge(task, filter_text: str, type_filter: str) -> bool:
-    """Matcht `task` den Challenge-Filter? (AND: Titelsuche + Typen,
-    gleiche Semantik wie die Aufgabenlisten-Filter.)"""
+    """Does `task` match the challenge filter? (AND: title search + types,
+    same semantics as the task list filters.)"""
     if not multi_keyword_matches(task.title, filter_text):
         return False
     type_values = parse_type_filter(type_filter)

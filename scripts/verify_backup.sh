@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Restore-Drill: stellt das letzte Backup in ein Temp-Verzeichnis wieder her und
-# prüft, ob die DB eine Integrity-Check besteht. Führt KEINE echte Daten-Übernahme durch.
+# Restore drill: restores the latest backup into a temp directory and
+# checks whether the DB passes an integrity check. Does NOT take over any real data.
 #
 # Aufruf: scripts/verify_backup.sh
 set -euo pipefail
 
-# cron hat einen minimalen PATH — Tools sicher verfügbar machen
+# cron has a minimal PATH — make tools reliably available
 export PATH="/home/wandel/anaconda3/bin:/home/wandel/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,7 +14,7 @@ JQ="/home/wandel/anaconda3/bin/jq"
 
 cd "$PROJECT_DIR"
 
-# Config-Keys aus .env parsen (kein source — robust gegen Sonderzeichen)
+# Parse config keys from .env (no source — robust against special characters)
 BACKUP_REPO="$(grep -E '^BACKUP_REPO=' .env | tail -1 | cut -d= -f2-)"
 BACKUP_PASSWORD="$(grep -E '^BACKUP_PASSWORD=' .env | tail -1 | cut -d= -f2-)"
 [ -n "$BACKUP_REPO" ] && [ -n "$BACKUP_PASSWORD" ] || { echo "FEHLER: BACKUP_REPO / BACKUP_PASSWORD fehlen in .env"; exit 1; }
@@ -31,7 +31,7 @@ trap 'rm -rf "$TARGET"' EXIT
 echo "Restore nach $TARGET ..."
 "$RESTIC_BIN" restore "$SNAP" --target "$TARGET"
 
-# --- DB-Prüfung -------------------------------------------------------------
+# --- DB check ---------------------------------------------------------------
 DB_FILE="$(find "$TARGET" -name aicampus-consistent.db | head -1)"
 [ -n "$DB_FILE" ] || { echo "FEHLER: aicampus-consistent.db nicht im Snapshot gefunden"; exit 1; }
 
@@ -44,7 +44,7 @@ for t in users courses tasks course_materials course_script_sections; do
   printf "  %-24s %s\n" "$t" "$(sqlite3 "$DB_FILE" "SELECT count(*) FROM $t;")"
 done
 
-# --- Datei-Zählvergleich gegen live data/ ------------------------------------
+# --- File count comparison against live data/ --------------------------------
 RESTORED="$(find "$TARGET/data" -type f | wc -l)"
 LIVE="$(find "$PROJECT_DIR/data" -type f | wc -l)"
 LIVE_DB_FILES=0

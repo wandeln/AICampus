@@ -1,13 +1,13 @@
 """
-HMAC-Op-Tokens: jede Anfrage aus AICampus trägt ein kurzlebiges Token
-(Payload {task_id, student_id, op, exp=60s} + HMAC-SHA256-Signatur).
+HMAC op tokens: every request from AICampus carries a short-lived token
+(payload {task_id, student_id, op, exp=60s} + HMAC-SHA256 signature).
 
 Format: <base64url(payload)>.<base64url(signature)>
-Der Agent verifiziert Signatur + Expiry und prüft je Endpoint den
-erwarteten `op` (Scope), z.B. "ws:ws-1-2-3" oder "task:1:7".
+The agent verifies signature + expiry and checks the expected `op` (scope)
+per endpoint, e.g. "ws:ws-1-2-3" or "task:1:7".
 
-Zusätzlich: Der Agent bindet nur auf 127.0.0.1 — ohne gültiges Token
-reicht der Netzwerkpfad nicht aus, ohne Tunnel erreicht niemand den Port.
+Additionally: the agent only binds to 127.0.0.1 — without a valid token
+the network path is not enough, without a tunnel nobody reaches the port.
 """
 
 import base64
@@ -35,8 +35,8 @@ def _b64d(text: str) -> bytes:
 
 def make_token(key: str, op: str, task_id: int | None = None,
                student_id: int | None = None, ttl: int = 60) -> str:
-    """Token signieren (wird auf der AICampus-Seite in compute_client genutzt;
-    hier definiert, damit beide Seiten die exakt selbe Logik haben)."""
+    """Sign token (used on the AICampus side in compute_client;
+    defined here so both sides have the exact same logic)."""
     payload = {"op": op, "task_id": task_id, "student_id": student_id,
                "exp": int(time.time()) + ttl}
     raw = _b64e(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode())
@@ -45,17 +45,17 @@ def make_token(key: str, op: str, task_id: int | None = None,
 
 
 def verify_token_raw(token: str | None) -> dict:
-    """Token verifizieren (Signatur + Expiry) OHNE Request-Objekt.
+    """Verify token (signature + expiry) WITHOUT a request object.
 
-    Wird von der FastAPI-Dependency und vom WS-/Preview-Code geteilt
-    (die haben keinen Header-Mechanismus). Wirft ValueError bei
-    fehlendem/defektem/ungültigem/abgelaufenem Token.
+    Shared by the FastAPI dependency and the WS/preview code
+    (which have no header mechanism). Raises ValueError on a
+    missing/defective/invalid/expired token.
     """
     global _WARNED_NO_KEY
     if not config.AGENT_KEY:
         if not _WARNED_NO_KEY:
             logger.warning(
-                "AGENT_KEY leer — Auth deaktiviert (nur für Entwicklung)!")
+                "AGENT_KEY empty — auth disabled (development only)!")
             _WARNED_NO_KEY = True
         return {"op": "*", "task_id": None, "student_id": None}
     if not token or token.count(".") != 1:
@@ -75,11 +75,11 @@ def verify_token_raw(token: str | None) -> dict:
 
 
 def verify_token_with_key(token: str | None, key: str) -> dict | None:
-    """Token gegen ein EXPLIZITES Key verifizieren (Signatur + Expiry).
+    """Verify token against an EXPLICIT key (signature + expiry).
 
-    Für die AICampus-Seite: Dort kommt der Agent-Callback mit dem Key der
-    jeweiligen Engine — da die Engine nicht bekannt ist, wird jeder
-    registrierte Engine-Key einmal versucht. None = ungültig/abgelaufen.
+    For the AICampus side: there the agent callback arrives with the key of the
+    respective engine — since the engine is not known, every
+    registered engine key is tried once. None = invalid/expired.
     """
     if not token or not key or token.count(".") != 1:
         return None
@@ -98,7 +98,7 @@ def verify_token_with_key(token: str | None, key: str) -> dict | None:
 
 def verify_token(request: Request,
                  token: str | None = Header(default=None, alias="X-Agent-Token")):
-    """FastAPI-Dependency: liefert das verifizierte Payload-Dict."""
+    """FastAPI dependency: returns the verified payload dict."""
     try:
         return verify_token_raw(token)
     except ValueError:
@@ -106,6 +106,6 @@ def verify_token(request: Request,
 
 
 def require_op(payload: dict, op: str) -> None:
-    """Scope-Prüfung: das Token darf nur für genau diese Operation gelten."""
+    """Scope check: the token may only be valid for exactly this operation."""
     if payload.get("op") not in ("*", op):
         raise HTTPException(status_code=403, detail="Token-Scope passt nicht")

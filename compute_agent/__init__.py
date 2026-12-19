@@ -1,1 +1,1 @@
-"""AICampus Compute-Agent — verwaltet die Workspace-Container auf einem Node."""
+"""AICampus compute agent — manages the workspace containers on a node."""

@@ -1,26 +1,26 @@
-// ─── Applet-Host: State pro User + Aufgaben-Modus ────────────────────────
-// Gegenstück zur injizierten Applet-API (window.AICampus, main.py). Gilt für
-// ALLE iframe.aicampus-applet der Seite (Skript, Folien, Aufgaben, Studio).
+// ─── Applet host: per-user state + task mode ────────────────────────────
+// Counterpart to the injected applet API (window.AICampus, main.py). Applies to
+// ALL iframe.aicampus-applet on the page (script, slides, tasks, studio).
 //   Applet → Host: aicampus-task-hello / aicampus-state-load {id} /
 //                  aicampus-state-save {state} / aicampus-task-submit {id, points, feedback, state?}
 //   Host → Applet: aicampus-task-init {task} / aicampus-reply {id, …|error}
-// State: pro User, Applet-Datei und ctx gespeichert (/api/student/courses/…/applet-state);
-// ctx = "task:<id>" (cfg.stateCtx) oder der Parameter-Hash der Applet-URL.
-// Ohne Server-Zuordnung (srcdoc, Test, kein Login) nur im Speicher.
-// AppletTask.mount(container, src, cfg) erzeugt ein Aufgaben-Iframe:
+// State: stored per user, applet file and ctx (/api/student/courses/…/applet-state);
+// ctx = "task:<id>" (cfg.stateCtx) or the parameter hash of the applet URL.
+// Without a server mapping (srcdoc, test, no login) only in memory.
+// AppletTask.mount(container, src, cfg) creates a task iframe:
 //   cfg.info() → {mode: "solve"|"practice"|"review", maxPoints, attemptsLeft}
-//   cfg.stateCtx   — ctx für den Arbeitsstand (z. B. "task:12")
-//   cfg.state      — review: State der Abgabe (loadState liefert ihn, save = No-op)
-//   cfg.memoryState — true: State nur im Speicher (Test-Vorschau)
+//   cfg.stateCtx   — ctx for the work state (e.g. "task:12")
+//   cfg.state      — review: state of the submission (loadState returns it, save = no-op)
+//   cfg.memoryState — true: state only in memory (test preview)
 //   cfg.onSubmit({points, feedback, state}) → Promise {points, maxPoints, attemptsLeft, mode}
 (function () {
   const SAVE_DELAY = 1000;
-  const cache = new Map();    // key → zuletzt bekannter State
+  const cache = new Map();    // key → last known state
   const pending = new Map();  // key → {timer, url, state}
-  const dead = new Set();     // keys ohne Server-Zugriff (401/403/404)
+  const dead = new Set();     // keys without server access (401/403/404)
 
   function post(f, msg) {
-    try { f.contentWindow.postMessage(msg, "*"); } catch (e) { /* Iframe weg */ }
+    try { f.contentWindow.postMessage(msg, "*"); } catch (e) { /* iframe gone */ }
   }
   function sendInit(f) {
     if (f.__appletTask) post(f, { source: "aicampus-task-init", task: f.__appletTask.info() });
@@ -33,7 +33,7 @@
     return !!(cfg && cfg.info().mode === "review");
   }
 
-  // Server-Ziel des States: {key, url} oder null (nur Speicher)
+  // Server target of the state: {key, url} or null (memory only)
   function stateTarget(f) {
     const cfg = f.__appletTask || {};
     if (cfg.memoryState || !f.getAttribute("src")) return null;
@@ -56,7 +56,7 @@
       const r = await fetch(t.url, { credentials: "same-origin" });
       if (!r.ok) { dead.add(t.key); return null; }
       const state = (await r.json()).state ?? null;
-      if (!cache.has(t.key)) cache.set(t.key, state);  // inzwischen gespeichert → neuer gewinnt
+      if (!cache.has(t.key)) cache.set(t.key, state);  // saved in the meantime → newer wins
       return cache.get(t.key);
     } catch (e) {
       return null;
@@ -71,7 +71,7 @@
       credentials: "same-origin",
       keepalive: !!keepalive,
     }).then((r) => { if (!r.ok) console.warn("Applet-State nicht gespeichert:", r.status); })
-      .catch(() => { /* offline → nächster Save */ });
+      .catch(() => { /* offline → next save */ });
   }
   function flush(keepalive) {
     for (const [key, p] of pending) {
@@ -131,7 +131,7 @@
   });
 
   window.AppletTask = {
-    /** Applet-Iframe in container erzeugen und als Aufgaben-Host anmelden. */
+    /** Create an applet iframe in container and register it as task host. */
     mount(container, src, cfg) {
       const f = document.createElement("iframe");
       f.className = "aicampus-applet";
@@ -144,19 +144,19 @@
       container.replaceChildren(f);
       return f;
     },
-    /** Host-Config an ein bestehendes Iframe hängen (z. B. Studio-Vorschau). */
+    /** Attach host config to an existing iframe (e.g. studio preview). */
     attach(f, cfg) {
       f.__appletTask = cfg;
       f.addEventListener("load", () => sendInit(f));
     },
-    /** Review-Ansicht einer Abgabe (read-only, mit dem eingereichten State). */
+    /** Review view of a submission (read-only, with the submitted state). */
     review(container, src, state, maxPoints) {
       return this.mount(container, src, {
         title: _("Submission"), lazy: true, state,
         info: () => ({ mode: "review", maxPoints, attemptsLeft: 0 }),
       });
     },
-    /** Test-Host (Studio/Tutor-Editor): Einreichungen nur anzeigen, nicht speichern. */
+    /** Test host (studio/tutor editor): only display submissions, do not save. */
     testConfig(getMaxPoints) {
       return {
         memoryState: true,

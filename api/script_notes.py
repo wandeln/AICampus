@@ -1,15 +1,15 @@
 """
-Private Skript-Notizen: jede:r kann im Skript Text markieren (gelb) und/oder
-Notizen schreiben — sichtbar ausschließlich für den/die Ersteller:in (auch
-nicht für Staff/Admins).
+Private script notes: anyone can highlight text (yellow) in the script and/or
+write notes — visible exclusively to the creator (not even
+to staff/admins).
 
-Verortung im Text wie bei den Skript-Fragen (quote + quote_ctx/quote_off).
-Leerer content = reine Markierung; leere quote = Notiz ohne Markierung.
+Placement in the text as with script questions (quote + quote_ctx/quote_off).
+Empty content = pure highlight; empty quote = note without highlight.
 
-Notizen zu Folien (Präsentation) tragen deck_id + Folie; GET mit ?deck_id=
-liefert nur diese, ohne nur die Skript-Notizen.
+Notes on slides (presentation) carry deck_id + slide; GET with ?deck_id=
+returns only those, without the script notes.
 
-Endpoints (alle strikt owner-only):
+Endpoints (all strictly owner-only):
 - GET    /courses/{course_id}/script-notes
 - POST   /courses/{course_id}/script-notes
 - PATCH  /script-notes/{note_id}
@@ -41,7 +41,7 @@ class ScriptNoteCreate(SQLModel):
     quote_ctx: Optional[str] = Field(default=None, max_length=2000)
     quote_off: int = Field(default=0, ge=0)
     pos: int = Field(default=0, ge=0)
-    # Notiz zu Folien (Präsentation) statt zum Skript
+    # Note on slides (presentation) instead of the script
     deck_id: Optional[int] = None
     slide_uid: Optional[str] = Field(default=None, max_length=64)
     slide_h: int = Field(default=0, ge=0)
@@ -85,9 +85,9 @@ async def list_script_notes(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Eigene Notizen im Kurs (neueste zuerst; Sortierung nach Textposition macht das Frontend).
+    """Own notes in the course (newest first; sorting by text position is done by the frontend).
 
-    Ohne ``deck_id``: Skript-Notizen; mit: Notizen zu diesem Slide-Deck.
+    Without ``deck_id``: script notes; with it: notes on this slide deck.
     """
     viewer, _ = viewer_and_course
     if deck_id is not None:
@@ -108,7 +108,7 @@ async def list_script_notes(
     out = []
     for n in notes:
         sec = sections.get(n.section_id) if n.section_id is not None else None
-        # Kapitel inzwischen versteckt: für Studierende ausblenden (bleibt gespeichert)
+        # Chapter has meanwhile been hidden: hide for students (stays stored)
         if sec is not None and not sec.is_visible and not staff:
             continue
         out.append(_note_payload(n, sec.title if sec else None))
@@ -122,14 +122,14 @@ async def create_script_note(
     session: Session = Depends(get_session),
     viewer_and_course: tuple[User, int] = Depends(require_course_access(*_ALL_COURSE_ROLES)),
 ):
-    """Neue private Notiz (Text und/oder Markierung)."""
+    """New private note (text and/or highlight)."""
     viewer, _ = viewer_and_course
     content = (data.content or "").strip()
     quote = (data.quote or "").strip()[:1000]
     if not content and not quote:
         raise HTTPException(400, tr("Note is empty — write some text or highlight a passage in the lecture notes."))
 
-    # Kontext nur übernehmen, wenn die Quote exakt darin enthalten ist
+    # Only keep the context if the quote is contained in it exactly
     quote_ctx: Optional[str] = None
     quote_off = 0
     if data.quote_ctx and quote:
@@ -174,7 +174,7 @@ async def update_script_note(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Notiz-Text ändern (nur eigene). Leerer Text ist erlaubt, solange eine Markierung existiert."""
+    """Change note text (own only). Empty text is allowed as long as a highlight exists."""
     n = _own_note(session, note_id, user)
     content = (data.content or "").strip()
     if not content and not n.quote:
@@ -192,7 +192,7 @@ async def delete_script_note(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Eigene Notiz löschen."""
+    """Delete own note."""
     n = _own_note(session, note_id, user)
     session.delete(n)
     session.commit()

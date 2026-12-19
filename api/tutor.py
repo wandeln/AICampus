@@ -1,7 +1,7 @@
 """
-Tutor-Endpoints: Aufgaben-Management + Korrektur + Übersicht.
+Tutor endpoints: task management + grading + overview.
 
-Rollen: Tutor und PROF (im Kurs), Admin (global)
+Roles: tutor and PROF (in the course), admin (global)
 """
 
 import asyncio
@@ -110,11 +110,11 @@ llm_service = LLMService()
 
 
 def _normalize_deadline(raw: Optional[str], tz_name: Optional[str] = None) -> Optional[str]:
-    """Deadline-Eingabe → ISO-UTC (Z) für die DB.
+    """Deadline input → ISO-UTC (Z) for the DB.
 
-    raw ist ein lokaler Wall-Clock-Wert (datetime-local, z. B. "2025-02-15T23:59");
-    tz_name ist die IANA-Zone des Browsers des Anlegers (body.deadline_tz).
-    Ohne Zone gilt die Campus-Zone. Leerer Wert → None (Deadline entfernen).
+    raw is a local wall-clock value (datetime-local, e.g. "2025-02-15T23:59");
+    tz_name is the IANA zone of the creator's browser (body.deadline_tz).
+    Without a zone the campus zone applies. Empty value → None (remove deadline).
     """
     if raw in (None, ""):
         return None
@@ -128,9 +128,9 @@ logger = logging.getLogger(__name__)
 
 def _check_course_role(user: User, course_id: int, session: Session):
     """
-    Prüft, ob der User im Kurs PROF oder TUTOR ist.
-    Global-Admin hat immer Zugriff.
-    Hebt HTTPException 403, falls keine Berechtigung.
+    Checks whether the user is PROF or TUTOR in the course.
+    Global admin always has access.
+    Raises HTTPException 403 if there is no permission.
     """
     if user.role == GlobalUserRole.ADMIN:
         return
@@ -144,15 +144,15 @@ def _check_course_role(user: User, course_id: int, session: Session):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# WORKSPACE-AUFGABEN (Helfer)
+# WORKSPACE TASKS (helpers)
 # ═══════════════════════════════════════════════════════════════════
-# Umgebungsfelder/Engine-Liste/Image-Spec/Validierung + Sync-Scheduling
-# leben in services/workspace_service.py (alias-importiert oben), damit
-# auch version_service.py (Versions-Wiederherstellung) sie nutzen kann.
+# Environment fields/engine list/image spec/validation + sync scheduling
+# live in services/workspace_service.py (alias-imported above), so that
+# version_service.py (version restore) can use them too.
 
 
 def _task_pool_agents(session: Session, task: Task) -> list[dict]:
-    """Agenten des Engine-Pools der Aufgabe (None → alle registrierten)."""
+    """Agents of the task's engine pool (None → all registered)."""
     agents = workspace_service.get_agents(session, task.course_id)
     engine_names = workspace_service.task_engine_names(task)
     if engine_names:
@@ -166,7 +166,7 @@ async def _load_workspace_task(
     session: Session,
     user: User,
 ) -> Task:
-    """Task laden + PROF/Tutor-Zugriff prüfen (course_id nicht im Path)."""
+    """Load task + check PROF/tutor access (course_id not in the path)."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -175,7 +175,7 @@ async def _load_workspace_task(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# AUFGABEN
+# TASKS
 # ═══════════════════════════════════════════════════════════════════
 
 @router.get("/courses/{course_id}/tasks")
@@ -185,7 +185,7 @@ async def list_tasks(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Alle Aufgaben eines Kurses auflisten."""
+    """List all tasks of a course."""
     tasks = list(session.exec(
         select(Task)
         .where(Task.course_id == course_id)
@@ -217,19 +217,19 @@ async def create_task(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Neue Aufgabe erstellen."""
+    """Create a new task."""
     user, _ = user_and_course
     body = await request.json()
 
-    # Position: Default am Ende der Liste. after_task_id (Tutor-Liste mit
-    # aktivem Filter): direkt hinter dieser Aufgabe; 0 = ganz am Anfang.
+    # Position: default at the end of the list. after_task_id (tutor list with
+    # active filter): directly after this task; 0 = at the very beginning.
     existing_tasks = session.exec(
         select(Task)
         .where(Task.course_id == course_id)
         .order_by(Task.display_order.desc())  # type: ignore[attr-defined]
     ).all()
     next_order = existing_tasks[0].display_order + 1 if existing_tasks else 0
-    # Unbekannte/fremde ID (z. B. inzwischen gelöscht) → Default (Ende).
+    # Unknown/foreign ID (e.g. meanwhile deleted) → default (end).
     after_id = str(body.get("after_task_id") or "")
     after = next((t for t in existing_tasks if str(t.id) == after_id), None)
     if after or (after_id == "0" and existing_tasks):
@@ -240,12 +240,12 @@ async def create_task(
                 session.add(other)
 
     model_solution = body.get("model_solution")
-    # model_solution kann None sein (optional)
+    # model_solution may be None (optional)
     if model_solution == "":
         model_solution = None
 
     text_template = body.get("text_template")
-    # text_template ist optional (Antwort-Gerüst für Text-Aufgaben)
+    # text_template is optional (answer skeleton for text tasks)
     if text_template == "":
         text_template = None
 
@@ -262,10 +262,10 @@ async def create_task(
     if max_points < 0:
         raise HTTPException(400, tr("Max. points must be at least 0."))
 
-    # Multiple-Choice: mc_data validieren; bei Fragen wird max_points aus
-    # der Punkte-Summe berechnet (Tutor gibt nur Fragen-Punkte ein).
-    # Leere mc_data erlaubt (Aufgabe noch nicht konfiguriert — ist
-    # standardmäßig versteckt, Submit lehnt ab).
+    # Multiple choice: validate mc_data; with questions max_points is computed from
+    # the sum of points (tutor only enters question points).
+    # Empty mc_data allowed (task not yet configured — is hidden
+    # by default, submit rejects).
     mc_data_value: Optional[str] = None
     if task_type == TaskType.MC:
         raw_mc = body.get("mc_data")
@@ -300,7 +300,7 @@ async def create_task(
         text_template=text_template,
         mc_data=mc_data_value,
         applet_src=applet_src,
-        is_visible=body.get("is_visible", False),  # Default: für Studenten versteckt
+        is_visible=body.get("is_visible", False),  # Default: hidden for students
         hints_enabled=body.get("hints_enabled", True),
         auto_grading_enabled=body.get("auto_grading_enabled", True),
         solution_release=solution_release_value(body.get("solution_release")),
@@ -318,20 +318,20 @@ async def create_task(
     session.refresh(task)
     sync_media_usages(session, course_id)
     if task_type == TaskType.UPLOAD:
-        # Stale-Dir-Schutz: falls unter der neuen Task-ID noch alte
-        # Upload-Dateien liegen (ID-Wiederverwendung), muss der Task leer starten.
+        # Stale-dir protection: if old upload files still lie under the new task ID
+        # (ID reuse), the task must start empty.
         upload_service.cleanup_task(task.id)
     if task_type == TaskType.WORKSPACE:
-        # Stale-Dir-Schutz: falls unter der neuen Task-ID noch ein alter
-        # Workspace-Ordner liegt (ID-Wiederverwendung), muss der Task leer starten.
+        # Stale-dir protection: if an old workspace folder still lies under the new
+        # task ID (ID reuse), the task must start empty.
         old_dir = task_workspace_dir(task.id)
         if old_dir.is_dir():
             shutil.rmtree(old_dir, ignore_errors=True)
-        # Stub-Skripte sofort (leerer Datei-Baum) — ohne Warten auf den
-        # lauffähigen Zustand (Image/Engine); on_task_saved heilt nach.
+        # Stub scripts immediately (empty file tree) — without waiting for the
+        # runnable state (image/engine); on_task_saved heals afterwards.
         try:
             workspace_service.ensure_system_stubs(session, task)
-        except Exception as e:  # noqa: BLE001 — Stubs dürfen die Anlage nicht blockieren
+        except Exception as e:  # noqa: BLE001 — stubs must not block creation
             logger.warning("System-Stubs (task %s): %s", task.id, e)
         _schedule_workspace_sync(task.id)
 
@@ -353,7 +353,7 @@ async def get_task(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Einzelne Aufgabe laden."""
+    """Load a single task."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -392,8 +392,8 @@ async def get_task(
         "auto_grading_enabled": task.auto_grading_enabled,
     }
 
-    # Multiple-Choice: Studenten sehen NUR Options-Texte (kein Correct-Flag,
-    # kein Feedback) — sonst wäre die Lösung im DevTools erkennbar.
+    # Multiple choice: students see ONLY option texts (no correct flag,
+    # no feedback) — otherwise the solution would be recognizable in DevTools.
     if task.task_type.value == "mc" and task.mc_data:
         try:
             mc_parsed = parse_mc_data(task.mc_data)
@@ -405,8 +405,8 @@ async def get_task(
                 else _mc_student_view(
                     mc_parsed, task_id=task.id, user_id=user.id))
 
-    # Workspace-Aufgabe: Preset/GPU für alle (UI-Badges, Editor-Modus),
-    # Spec/Dateien nur für Tutoren
+    # Workspace task: preset/GPU for everyone (UI badges, editor mode),
+    # spec/files only for tutors
     if task.task_type.value == "workspace":
         result["workspace_main_file"] = task.workspace_main_file
         try:
@@ -451,12 +451,12 @@ async def update_task(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Aufgabe bearbeiten."""
+    """Edit task."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
     
-    # Manueler Kurs-Zugriffs-Check (course_id nicht im Path)
+    # Manual course access check (course_id not in the path)
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -499,8 +499,8 @@ async def update_task(
     if "auto_grading_enabled" in body: task.auto_grading_enabled = body["auto_grading_enabled"]
     if "solution_release" in body: task.solution_release = solution_release_value(body["solution_release"])
 
-    # Multiple-Choice: mc_data validieren; bei Fragen wird max_points aus
-    # der Punkte-Summe der Fragen berechnet (setzt eingegebene Punkte außer Kraft).
+    # Multiple choice: validate mc_data; with questions max_points is computed from
+    # the sum of the questions' points (overrides entered points).
     if "mc_data" in body:
         val = body["mc_data"]
         if val is None or (isinstance(val, str) and not val.strip()):
@@ -513,7 +513,7 @@ async def update_task(
             task.mc_data = json.dumps(mc_parsed, ensure_ascii=False)
             if task.task_type == TaskType.MC:
                 task.max_points = mc_total_points(mc_parsed)
-    # Applet: Medium (+ #Parameter) prüfen; bei anderen Typen leeren
+    # Applet: check medium (+ #parameters); clear for other types
     if "applet_src" in body and task.task_type == TaskType.APPLET:
         try:
             task.applet_src = applet_task_service.normalize_applet_src(
@@ -522,31 +522,31 @@ async def update_task(
             raise HTTPException(400, str(e))
     if task.task_type != TaskType.APPLET:
         task.applet_src = None
-    # Typ-Wechsel weg von MC: altes mc_data entsorgen
+    # Type change away from MC: dispose of old mc_data
     if "task_type" in body and task.task_type != TaskType.MC and task.mc_data:
         task.mc_data = None
-    # Typ-Wechsel weg von Text: altes text_template entsorgen
+    # Type change away from text: dispose of old text_template
     if "task_type" in body and task.task_type != TaskType.TEXT and task.text_template:
         task.text_template = None
-    # Typ-Wechsel weg von Workspace: Workspace-Rows/Dateien entsorgen, damit
-    # session.delete(task) später keine verwaisten NOT-NULL-FK-Rows hinterlässt.
-    # Version-Snapshots bleiben erhalten (alte Workspace-Versionen wiederherstellbar).
+    # Type change away from workspace: dispose of workspace rows/files so that
+    # session.delete(task) later leaves no orphaned NOT NULL FK rows.
+    # Version snapshots are retained (old workspace versions restorable).
     if "task_type" in body and old_task_type == TaskType.WORKSPACE \
             and task.task_type != TaskType.WORKSPACE:
         workspace_service.discard_workspace_content(session, task)
-    # Typ-Wechsel weg von Upload: Dateien + Felder entsorgen
+    # Type change away from upload: dispose of files + fields
     if "task_type" in body and old_task_type == TaskType.UPLOAD \
             and task.task_type != TaskType.UPLOAD:
         upload_service.remove_task_file(task.id, task.upload_template)
         upload_service.remove_task_file(task.id, task.upload_solution_file)
         task.upload_template = None
         task.upload_solution_file = None
-    # Typ-Wechsel zu Upload: Stale-Dir-Schutz (alte Dateien anderer Tasks)
+    # Type change to upload: stale-dir protection (old files of other tasks)
     if "task_type" in body and old_task_type != TaskType.UPLOAD \
             and task.task_type == TaskType.UPLOAD:
         upload_service.cleanup_task(task.id)
 
-    # Workspace-Felder (Umgebung + Dateien; nur explizit übergebene Keys)
+    # Workspace fields (environment + files; only explicitly passed keys)
     if task.task_type == TaskType.WORKSPACE:
         _apply_workspace_env_fields(task, body)
     if "workspace_engines" in body:
@@ -561,16 +561,16 @@ async def update_task(
     session.add(task)
     session.commit()
     session.refresh(task)
-    # Live-Update: offene Skript-/Slides-Previews aktualisieren die Refmap,
-    # damit @task:-Boxen (Titel/Punkte) ohne Reload neu gerendert werden.
+    # Live update: open script/slides previews update the refmap
+    # so that @task: boxes (title/points) are re-rendered without a reload.
     notifications.push_content_updated(session, task.course_id, "task", int(task.id))
     sync_media_usages(session, task.course_id)
     if task.task_type.value == "workspace":
-        # Selbstheilung: Stub-Skripte direkt anlegen, wenn der Datei-Baum
-        # leer ist (z. B. per Typ-Wechsel gerade erst Workspace geworden).
+        # Self-healing: create stub scripts directly if the file tree
+        # is empty (e.g. just became a workspace via type change).
         try:
             workspace_service.ensure_system_stubs(session, task)
-        except Exception as e:  # noqa: BLE001 — Stubs dürfen den Save nicht blockieren
+        except Exception as e:  # noqa: BLE001 — stubs must not block the save
             logger.warning("System-Stubs (task %s): %s", task.id, e)
         _schedule_workspace_sync(task.id)
 
@@ -583,17 +583,17 @@ async def delete_task(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Aufgabe in den Papierkorb legen (nur Tutor/Admin des Kurses).
+    """Move task to the trash (tutor/admin of the course only).
 
-    Reversibel: nur `deleted_at` wird gesetzt; Dateien, Workspace und
-    Einreichungen bleiben erhalten. Wiederherstellung: Kurs-Settings →
-    Papierkorb. Endgültige Löschung nur via CLI-Purge.
+    Reversible: only `deleted_at` is set; files, workspace and
+    submissions are retained. Restore: course settings →
+    trash. Permanent deletion only via CLI purge.
     """
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
     
-    # Prüfen, ob User den Kurs der Aufgabe bearbeiten darf
+    # Check whether the user may edit the task's course
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -605,21 +605,21 @@ async def delete_task(
     task_course_id = task.course_id
     task_title = task.title
     trash_service.soft_delete(session, task)
-    # Live-Update: @task:-Referenzen in offenen Previews zeigen jetzt ❓.
-    # (task_id aus dem Path — `task.id` wäre nach dem Commit expired)
+    # Live update: @task: references in open previews now show ❓.
+    # (task_id from the path — `task.id` would be expired after the commit)
     notifications.push_content_updated(session, task_course_id, "task", task_id)
     sync_media_usages(session, task_course_id)
     return {"message": tr("Task '{title}' moved to the trash.", title=task_title)}
 
 
 # ═══════════════════════════════════════════════════════════════════
-# CHALLENGES (benannte Aufgaben-Filter, s. Challenge-Modell)
+# CHALLENGES (named task filters, see Challenge model)
 # ═══════════════════════════════════════════════════════════════════
 
 def _validate_challenge_payload(
     body: dict, session: Session, course_id: int, exclude_id: Optional[int] = None
 ) -> dict:
-    """Name/filter_text/type_filter validieren → bereinigte Felder."""
+    """Validate name/filter_text/type_filter → sanitized fields."""
     name = str(body.get("name") or "").strip()
     if not name:
         raise HTTPException(400, tr("Challenge name must not be empty."))
@@ -658,7 +658,7 @@ def _challenge_payload(ch: Challenge, all_tasks: list[Task]) -> dict:
     return {
         **ChallengeRead.model_validate(ch).model_dump(mode="json"),
         "matched_count": len(matched),
-        # Abgeschlossen: Deadline aller matchenden Aufgaben verstrichen
+        # Completed: deadline of all matching tasks has passed
         "completed": bool(matched) and all(deadline_expired(t.deadline) for t in matched),
     }
 
@@ -669,7 +669,7 @@ def list_challenges(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Challenges des Kurses (mit Vorschau der matchenden Aufgaben)."""
+    """Challenges of the course (with preview of the matching tasks)."""
     _, _ = user_and_course
     if not session.get(Course, course_id):
         raise HTTPException(404, tr("Course not found."))
@@ -689,7 +689,7 @@ async def create_challenge(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Challenge anlegen (benannter Aufgaben-Filter)."""
+    """Create challenge (named task filter)."""
     _, _ = user_and_course
     if not session.get(Course, course_id):
         raise HTTPException(404, tr("Course not found."))
@@ -714,7 +714,7 @@ async def reorder_challenges(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Reihenfolge der Challenges setzen (Body: {challenge_ids: [...]})."""
+    """Set order of the challenges (body: {challenge_ids: [...]})."""
     _, _ = user_and_course
     ids = (await request.json()).get("challenge_ids") or []
     for idx, cid in enumerate(ids):
@@ -736,7 +736,7 @@ async def update_challenge(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Challenge umbenennen/Filter ändern."""
+    """Rename challenge/change filter."""
     _, _ = user_and_course
     ch = session.get(Challenge, challenge_id)
     if not ch or ch.course_id != course_id:
@@ -760,7 +760,7 @@ def delete_challenge(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Challenge löschen (reine Konfiguration — hart, kein Papierkorb)."""
+    """Delete challenge (pure configuration — hard delete, no trash)."""
     _, _ = user_and_course
     ch = session.get(Challenge, challenge_id)
     if not ch or ch.course_id != course_id:
@@ -779,18 +779,18 @@ async def duplicate_task(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Aufgabe duplizieren (nur Tutor/Admin des Kurses).
+    """Duplicate task (tutor/admin of the course only).
 
-    Kopiert alle Daten der Aufgabe (ohne Einreichungen, Feedback und Hints)
-    und fügt die Kopie direkt hinter dem Original ein.
-    Workspace-Aufgaben: zusätzlich Einstellungen, Dateien und Zugriffsklassen;
-    Asset-Sync + Init-Build laufen im Hintergrund für die Kopie.
+    Copies all data of the task (without submissions, feedback and hints)
+    and inserts the copy directly after the original.
+    Workspace tasks: additionally settings, files and access classes;
+    asset sync + init build run in the background for the copy.
     """
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
 
-    # Prüfen, ob User den Kurs der Aufgabe bearbeiten darf
+    # Check whether the user may edit the task's course
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -804,7 +804,7 @@ async def duplicate_task(
     if not new_title:
         raise HTTPException(400, tr("Title must not be empty."))
 
-    # Kopie direkt hinter dem Original: alle Aufgaben danach um eins nach hinten schieben
+    # Copy directly after the original: shift all later tasks back by one
     for other in session.exec(
         select(Task)
         .where(Task.course_id == task.course_id)
@@ -838,11 +838,11 @@ async def duplicate_task(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# UPLOAD-AUFGABEN (Template + Musterlösungs-Datei)
+# UPLOAD TASKS (template + sample solution file)
 # ═══════════════════════════════════════════════════════════════════
 
 def _load_upload_task(task_id: int, session: Session, user: User) -> Task:
-    """Task laden + Tutor-Zugriff + Upload-Typ (Guard für Datei-Endpoints)."""
+    """Load task + tutor access + upload type (guard for file endpoints)."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -860,8 +860,8 @@ def _load_upload_task(task_id: int, session: Session, user: User) -> Task:
 
 
 async def _save_upload_task_file(task: Task, kind: str, file: UploadFile) -> str:
-    """Template-/Musterlösungs-Datei speichern (1 Datei, ersetzt altes).
-    Liefert den neuen Dateinamen."""
+    """Save template/sample solution file (1 file, replaces the old one).
+    Returns the new file name."""
     data = await file.read()
     if len(data) > UPLOAD_MAX_FILE_BYTES:
         raise HTTPException(413, tr("File too large (max. {mb} MB).", mb=UPLOAD_MAX_FILE_BYTES // (1024*1024)))
@@ -889,7 +889,7 @@ async def upload_template_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Template-Datei hochladen (eine Datei; ersetzt die bisherige)."""
+    """Upload template file (one file; replaces the previous one)."""
     task = _load_upload_task(task_id, session, user)
     name = await _save_upload_task_file(task, "template", file)
     session.add(task)
@@ -906,7 +906,7 @@ async def delete_template_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Template-Datei entfernen."""
+    """Remove template file."""
     task = _load_upload_task(task_id, session, user)
     if task.upload_template:
         upload_service.remove_task_file(task.id, task.upload_template)
@@ -923,7 +923,7 @@ async def download_template_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Template-Datei herunterladen (Student zum Bearbeiten oder Tutor)."""
+    """Download template file (student for editing, or tutor)."""
     task = session.get(Task, task_id)
     if not task or task.task_type != TaskType.UPLOAD:
         raise HTTPException(404, tr("Task not found."))
@@ -951,7 +951,7 @@ async def upload_solution_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Musterlösungs-Datei hochladen (eine Datei; ersetzt die bisherige)."""
+    """Upload sample solution file (one file; replaces the previous one)."""
     task = _load_upload_task(task_id, session, user)
     name = await _save_upload_task_file(task, "solution", file)
     session.add(task)
@@ -968,7 +968,7 @@ async def delete_solution_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Musterlösungs-Datei entfernen."""
+    """Remove sample solution file."""
     task = _load_upload_task(task_id, session, user)
     if task.upload_solution_file:
         upload_service.remove_task_file(task.id, task.upload_solution_file)
@@ -985,7 +985,7 @@ async def download_solution_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Musterlösungs-Datei herunterladen (nur Tutor)."""
+    """Download sample solution file (tutor only)."""
     task = _load_upload_task(task_id, session, user)
     p = upload_service.task_upload_file(task.id, task.upload_solution_file)
     if not p:
@@ -1000,7 +1000,7 @@ async def download_submission_upload(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Eingereichte Datei herunterladen (Tutor oder der Student selbst)."""
+    """Download submitted file (tutor or the student themselves)."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -1028,12 +1028,12 @@ async def download_all_upload_submissions(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Alle Einreichungen als ein Zip herunterladen (nur Tutor/PROF/ADMIN):
-    je Student die neueste Abgabe, jeweils in einem Ordner nach dem
-    eindeutigen Username."""
+    """Download all submissions as one zip (tutor/PROF/ADMIN only):
+    per student the latest submission, each in a folder named after the
+    unique username."""
     task = _load_upload_task(task_id, session, user)
     subs = session.exec(select(Submission).where(Submission.task_id == task.id)).all()
-    # Neueste Einreichung pro Student (submitted_at, Fallback: id)
+    # Latest submission per student (submitted_at, fallback: id)
     latest: dict[int, Submission] = {}
     for s in subs:
         cur = latest.get(s.student_id)
@@ -1066,11 +1066,11 @@ async def download_all_upload_submissions(
     )
 
 
-# ─── Upload-Viewer (Dateiliste + Dateiinhalt, Tutor + Student) ──────
+# ─── Upload viewer (file list + file content, tutor + student) ──────
 
 def _load_submission_for_upload(submission_id: int, session: Session,
                                 user: User) -> tuple[Task, Submission]:
-    """Submission eines Upload-Tasks + Zugriff (Tutor oder eigener Student)."""
+    """Submission of an upload task + access (tutor or own student)."""
     submission = session.get(Submission, submission_id)
     if not submission:
         raise HTTPException(404, tr("Submission not found."))
@@ -1095,7 +1095,7 @@ async def list_submission_upload_files(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Dateiliste der eingereichten Datei (Zip → entpackter Baum)."""
+    """File list of the submitted file (zip → unpacked tree)."""
     _, submission = _load_submission_for_upload(submission_id, session, user)
     p = upload_service.submission_upload_file(submission.id, submission.upload_file)
     if not p:
@@ -1110,7 +1110,7 @@ async def read_submission_upload_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Inhalt einer Datei der eingereichten Datei (Viewer, max. 2 MB)."""
+    """Content of a file of the submitted file (viewer, max. 2 MB)."""
     _, submission = _load_submission_for_upload(submission_id, session, user)
     p = upload_service.submission_upload_file(submission.id, submission.upload_file)
     if not p:
@@ -1136,7 +1136,7 @@ async def toggle_task_visibility(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Sichtbarkeit einer Aufgabe umschalten (nur PROF/TUTOR)."""
+    """Toggle visibility of a task (PROF/TUTOR only)."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -1169,10 +1169,10 @@ async def reset_own_submissions(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Loescht alle eigenen Einreichungen fuer eine Aufgabe (nur PROF/TUTOR).
+    """Deletes all own submissions for a task (PROF/TUTOR only).
 
-    Ermoeoglicht Tutoren/PROFs, ihre eigenen Tests zurueckzusetzen, um
-    die Aufgabe ausfuehrlicher testen zu koennen (Student-View).
+    Enables tutors/PROFs to reset their own tests in order to
+    test the task more thoroughly (student view).
     """
     task = session.get(Task, task_id)
     if not task:
@@ -1186,7 +1186,7 @@ async def reset_own_submissions(
     if not membership or membership.role_in_course not in (CourseRole.PROF, CourseRole.TUTOR):
         raise HTTPException(403, tr("No permission."))
 
-    # Finde alle eigenen Einreichungen (inkl. Feedback)
+    # Find all own submissions (incl. feedback)
     own_subs = session.exec(
         select(Submission)
         .where(Submission.task_id == task_id)
@@ -1216,7 +1216,7 @@ async def reorder_tasks(
     user: User = Depends(get_current_user),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Reihenfolge der Aufgaben in einem Kurs aendern (nur PROF/TUTOR)."""
+    """Change the order of tasks in a course (PROF/TUTOR only)."""
     _user, _cid = user_and_course
 
     body = await request.json()
@@ -1225,13 +1225,13 @@ async def reorder_tasks(
     if not task_ids:
         return {"message": tr("No tasks to move specified.")}
 
-    # Bestaetige, dass alle Aufgaben zum Kurs gehoeren
+    # Confirm that all tasks belong to the course
     for tid in task_ids:
         task = session.get(Task, tid)
         if not task or task.course_id != course_id:
             raise HTTPException(400, tr("Task {id} does not belong to this course.", id=tid))
 
-    # Reihenfolge aktualisieren
+    # Update order
     for idx, tid in enumerate(task_ids):
         task = session.get(Task, tid)
         if task:
@@ -1244,8 +1244,8 @@ async def reorder_tasks(
 
 
 def _annotation_matches(annotation: Optional[str], filter_text: str) -> bool:
-    """Annotations-Filter: Semantik wie `multi_keyword_matches` (alle
-    leerzeichen-getrennten Begriffe müssen als Wort-Präfix matchten)."""
+    """Annotation filter: semantics like `multi_keyword_matches` (all
+    whitespace-separated terms must match as a word prefix)."""
     return multi_keyword_matches(annotation, filter_text)
 
 
@@ -1256,13 +1256,13 @@ def _overview_data(
     type_filter: str,
     annotation_filter: str,
 ):
-    """Gemeinsame Berechnung für Punkteübersicht + Live-Dashboard.
+    """Shared computation for points overview + live dashboard.
 
-    Liefert die sichtbaren Aufgaben (nach Titel/Typ gefiltert), die
-    Studenten (nach Annotation gefiltert) und die Punkte der jeweils
-    letzten Einreichung pro Student/Aufgabe.
+    Returns the visible tasks (filtered by title/type), the
+    students (filtered by annotation) and the points of the
+    latest submission per student/task.
     """
-    # Alle sichtbaren Aufgaben des Kurses
+    # All visible tasks of the course
     tasks = session.exec(
         select(Task)
         .where(Task.course_id == course_id)
@@ -1270,7 +1270,7 @@ def _overview_data(
         .order_by(Task.display_order.asc())  # type: ignore[attr-defined]
     ).all()
 
-    # Alle Studenten des Kurses (Annotations-Filter, z.B. Übungsgruppe)
+    # All students of the course (annotation filter, e.g. exercise group)
     memberships = session.exec(
         select(UserCourse)
         .where(UserCourse.course_id == course_id)
@@ -1279,23 +1279,23 @@ def _overview_data(
     if annotation_filter:
         memberships = [m for m in memberships if _annotation_matches(m.annotation, annotation_filter)]
 
-    # Aufgaben-Filter
+    # Task filter
     if filter_text:
         tasks = [t for t in tasks if multi_keyword_matches(t.title, filter_text)]
     type_values = parse_type_filter(type_filter)
     if type_values:
         tasks = [t for t in tasks if t.task_type.value in type_values]
 
-    # Scores berechnen — batched (2 Queries statt einer pro Student/Aufgabe-Paar).
-    # Früher: N×M Submission-Queries + N×M Lazy-Load-Queries für feedback_list.
+    # Compute scores — batched (2 queries instead of one per student/task pair).
+    # Previously: N×M submission queries + N×M lazy-load queries for feedback_list.
     task_ids = [t.id for t in tasks]
     student_ids = [m.user_id for m in memberships]
 
-    # Alle Einreichungen (nur nötige Spalten, keine solution-Texte) für die
-    # sichtbaren Aufgaben/Studenten in einer Query. Aufsteigend sortiert →
-    # das jeweils letzte Paar ist die neueste Einreichung (id als Tiebreak).
-    pair_solve: dict[tuple[int, int], float] = {}    # Summe solve_time je Paar
-    pair_latest: dict[tuple[int, int], int] = {}      # id der neuesten Einreichung je Paar
+    # All submissions (only needed columns, no solution texts) for the
+    # visible tasks/students in one query. Sorted ascending →
+    # the last pair is the newest submission (id as tiebreak).
+    pair_solve: dict[tuple[int, int], float] = {}    # Sum of solve_time per pair
+    pair_latest: dict[tuple[int, int], int] = {}      # id of the newest submission per pair
     if task_ids and student_ids:
         rows = session.execute(
             select(
@@ -1312,9 +1312,9 @@ def _overview_data(
         for _sid, _tid, _sub_id, _sub_at, _solve in rows:
             key = (_sid, _tid)
             pair_solve[key] = pair_solve.get(key, 0.0) + (_solve or 0.0)
-            pair_latest[key] = _sub_id  # aufsteigend → letztes gewinnt
+            pair_latest[key] = _sub_id  # ascending → last wins
 
-    # Feedback nur für die jeweils neuesten Einreichungen (1 Query).
+    # Feedback only for the newest submissions (1 query).
     fb_by_sub: dict[int, list[Feedback]] = {}
     latest_ids = list(pair_latest.values())
     if latest_ids:
@@ -1327,8 +1327,8 @@ def _overview_data(
     scores = {}  # { student_id: { task_id: points } }
     has_override = {}  # { student_id: { task_id: bool } }
     has_submitted = {}  # { student_id: { task_id: bool } }
-    has_feedback = {}  # { student_id: { task_id: bool } } — letzte Einreichung bereits bewertet
-    solve_time = {}  # { student_id: { task_id: seconds } } — Summe über alle Versuche
+    has_feedback = {}  # { student_id: { task_id: bool } } — latest submission already graded
+    solve_time = {}  # { student_id: { task_id: seconds } } — sum over all attempts
 
     for m in memberships:
         sid = m.user_id
@@ -1370,10 +1370,10 @@ def get_course_overview(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Übersichtstabelle: Alle Studenten x Aufgaben mit Punkten."""
+    """Overview table: all students x tasks with points."""
     _user, _ = user_and_course
 
-    # Filter aus Query-Parametern
+    # Filters from query parameters
     filter_text = request.query_params.get("filter_text", "").strip()
     type_filter = request.query_params.get("type_filter", "").strip()
     annotation_filter = request.query_params.get("annotation_filter", "").strip()
@@ -1385,10 +1385,10 @@ def get_course_overview(
     task_ids = [t.id for t in tasks]
     student_ids = [m.user_id for m in memberships]
 
-    # User in einer Query laden (statt m.user → N+1 Lazy-Loads)
+    # Load users in one query (instead of m.user → N+1 lazy loads)
     users = {u.id: u for u in session.exec(select(User).where(User.id.in_(student_ids))).all()} if student_ids else {}
 
-    # Gesamtprozent pro Student
+    # Total percentage per student
     student_list = []
     for m in memberships:
         student = users.get(m.user_id)
@@ -1403,7 +1403,7 @@ def get_course_overview(
             "annotation": m.annotation,
         })
 
-    # Anzahl Socratic-Hints pro Student/Aufgabe (alle Requests; leeres Dict = 0)
+    # Number of Socratic hints per student/task (all requests; empty dict = 0)
     hint_counts = {sid: {} for sid in student_ids}
     if task_ids and student_ids:
         for he in session.exec(
@@ -1441,7 +1441,7 @@ LIVE_HIST_LABELS = [f"{i * 10}–{i * 10 + 10}" for i in range(LIVE_HIST_BINS - 
 
 
 def _histogram_counts(percentages: list[float]) -> list[int]:
-    """Werte im Bereich [0, 1] in 10 Histogramm-Bins (0–10 %, 10–20 %, …)."""
+    """Values in the range [0, 1] into 10 histogram bins (0–10 %, 10–20 %, …)."""
     counts = [0] * LIVE_HIST_BINS
     for p in percentages:
         idx = min(LIVE_HIST_BINS - 1, max(0, int(p * LIVE_HIST_BINS)))
@@ -1456,10 +1456,10 @@ def get_course_live_stats(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Aggregierte Kennzahlen für das anonymisierte Live-Dashboard.
+    """Aggregated metrics for the anonymized live dashboard.
 
-    Bewusst ohne jede studentenidentifizierenden Daten (keine Namen, keine
-    IDs) — nur Summenwerte und Histogramme über den gefilterten Kreis.
+    Deliberately without any student-identifying data (no names, no
+    IDs) — only totals and histograms over the filtered group.
     """
     _user, _ = user_and_course
 
@@ -1472,7 +1472,7 @@ def get_course_live_stats(
     )
 
     count = len(memberships)
-    if count == 0:  # Filter matcht niemanden → keine Kennzahlen (Division durch 0)
+    if count == 0:  # Filter matches nobody → no metrics (division by 0)
         return {"available": False, "count": 0}
 
     totals = [sum(scores[m.user_id].get(t.id, 0) for t in tasks) for m in memberships]
@@ -1523,11 +1523,11 @@ async def get_course_live_applet_stats(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Anonymisierte Punkteverteilung einer Applet-Aufgabe (@task_applet-Widget).
+    """Anonymized points distribution of an applet task (@task_applet widget).
 
-    Punkte der jeweils letzten Einreichung der gefilterten Studenten (wie im
-    Live-Dashboard), als Histogramm: bis 20 Max.-Punkte ein Bin pro Punkt
-    (abgerundet, 2,5 → „2“), sonst 10 Prozent-Bins. Nur Aggregate.
+    Points of the latest submission of the filtered students (as in the
+    live dashboard), as a histogram: up to 20 max points one bin per point
+    (rounded down, 2.5 → "2"), otherwise 10 percent bins. Aggregates only.
     """
     annotation_filter = request.query_params.get("annotation_filter", "").strip()
     task_id_raw = request.query_params.get("task_id", "").strip()
@@ -1573,11 +1573,11 @@ async def get_course_live_mc_stats(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Anonymisierte Antwortverteilung einer MC-Aufgabe (Live-Dashboard).
+    """Anonymized answer distribution of an MC task (live dashboard).
 
-    Zählt je Antwortoption, wie oft sie in der jeweils letzten
-    Einreichung der gefilterten Studenten gewählt wurde — nur
-    Aggregate (Zähler), keine identifizierenden Daten.
+    Counts per answer option how often it was chosen in the latest
+    submission of the filtered students — aggregates
+    (counters) only, no identifying data.
     """
     _user, _ = user_and_course
 
@@ -1586,8 +1586,8 @@ async def get_course_live_mc_stats(
     annotation_filter = request.query_params.get("annotation_filter", "").strip()
     task_id_raw = request.query_params.get("task_id", "").strip()
 
-    # Aufgabe wird direkt ausgewählt (Dropdown) → gegen alle sichtbaren
-    # Aufgaben des Kurses auflösen, nicht über die Aufgaben-Suche.
+    # The task is selected directly (dropdown) → resolve against all visible
+    # tasks of the course, not via the task search.
     task = None
     if task_id_raw.isdigit():
         cand = session.get(Task, int(task_id_raw))
@@ -1611,11 +1611,11 @@ async def get_course_live_mc_stats(
     )
 
     count = len(memberships)
-    if count == 0:  # Filter matcht niemanden → keine Kennzahlen (Division durch 0)
+    if count == 0:  # Filter matches nobody → no metrics (division by 0)
         return {"available": False, "count": 0}
 
-    # Letztere Einreichung je Student für diese Aufgabe (aufsteigend
-    # sortiert → die jeweils letzte überschreibt die früheren).
+    # Latest submission per student for this task (sorted ascending
+    # → the last one overwrites the earlier ones).
     student_ids = [m.user_id for m in memberships]
     latest: dict[int, Submission] = {}
     if student_ids:
@@ -1702,13 +1702,13 @@ async def ai_generate_task(
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """
-    LLM generiert/ändert die angeforderten Felder einer Aufgabe (einheitlich).
+    LLM generates/changes the requested fields of a task (unified).
 
     Request:
         {
             "task_type": "text",
-            "topic": "Rekursion",
-            "difficulty": "mittel",
+            "topic": "Recursion",
+            "difficulty": "medium",
             "max_points": 10,
             "title": "...",
             "description": "...",
@@ -1718,12 +1718,12 @@ async def ai_generate_task(
                 "title": true,
                 "description": true,
                 "solution": true,
-                "text_template": true,   // nur Text-Aufgaben
+                "text_template": true,   // text tasks only
                 "applet_params" / "applet_title" / "applet_description" / "applet_code": true
             },
-            // nur Applet-Aufgaben: gewähltes Applet als Kontext
+            // applet tasks only: selected applet as context
             "applet_src": "/media/…/x.html#level=2",
-            "applet": {"title", "description", "code"}   // ungespeicherter Editor-Stand (PROF)
+            "applet": {"title", "description", "code"}   // unsaved editor state (PROF)
         }
     """
     body = await request.json()
@@ -1733,22 +1733,22 @@ async def ai_generate_task(
 
     gen_title = bool(gen.get("title"))
     gen_description = bool(gen.get("description"))
-    # Musterlösung gilt nicht für MC — dort definieren korrekte Antworten +
-    # Feedback + Punkte je Frage die Bewertung eindeutig.
+    # Sample solution does not apply to MC — there correct answers +
+    # feedback + points per question define the grading unambiguously.
     gen_solution = bool(gen.get("solution")) and task_type != "mc"
-    # Text-Vorlage (Antwort-Gerüst) gilt nur für Text-Aufgaben
+    # Text template (answer skeleton) applies to text tasks only
     gen_text_template = bool(gen.get("text_template")) and task_type == "text"
-    # Workspace-Aufgabe: Umgebung (Timeout/Limits/Internet/Artefakte)
-    # + Dateien. Ungespeicherte Aufgaben werden nach dem LLM-Call
-    # automatisch angelegt (Titel aus LLM/Formular/Thema).
+    # Workspace task: environment (timeout/limits/internet/artifacts)
+    # + files. Unsaved tasks are created automatically after the LLM call
+    # (title from LLM/form/topic).
     gen_env = bool(gen.get("env")) and task_type == "workspace"
     gen_files = bool(gen.get("files")) and task_type == "workspace"
-    # MC: Fragen inkl. Optionen + Feedback je Option
+    # MC: questions incl. options + feedback per option
     gen_questions = bool(gen.get("questions")) and task_type == "mc"
-    # Applet-Aufgabe: Hash-Parameter (#level=2 …) — Teil der Aufgabe, nicht des Applets
+    # Applet task: hash parameters (#level=2 …) — part of the task, not of the applet
     gen_applet_params = bool(gen.get("applet_params")) and task_type == "applet"
-    # Applet selbst (Medium; Frontend bietet das nur PROFs an — gespeichert wird
-    # erst über die Medien-API mit PROF-Recht)
+    # Applet itself (medium; the frontend offers this only to PROFs — it is saved
+    # only via the media API with PROF rights)
     gen_applet = [f for f in ("applet_title", "applet_description", "applet_code")
                   if gen.get(f) and task_type == "applet"]
 
@@ -1761,11 +1761,11 @@ async def ai_generate_task(
     current_solution = (body.get("model_solution") or "").strip()
     current_text_template = (body.get("text_template") or "").strip()
 
-    # EIN LLM-Call pro Aufgabe (Single-Prompt): alle angeforderten Felder
-    # entstehen in einem Durchlauf und passen automatisch zueinander.
-    # Reihenfolge der LLM-Keys = Abarbeitungsreihenfolge: Implementierung
-    # zuerst, dann Musterlösung/Kriterien (bezogen auf die konkrete
-    # Implementierung), dann Aufgabenstellung/Titel.
+    # ONE LLM call per task (single prompt): all requested fields
+    # arise in one pass and automatically fit together.
+    # Order of the LLM keys = processing order: implementation
+    # first, then sample solution/criteria (relating to the concrete
+    # implementation), then task description/title.
     llm_cfg = get_effective_llm_config(session, user_and_course[1])
 
     response = {
@@ -1776,16 +1776,16 @@ async def ai_generate_task(
         "mc_data": None,
     }
     latency_ms = 0
-    applet_ctx = None  # Applet-Aufgabe: gewähltes Medium + Parameter
+    applet_ctx = None  # Applet task: selected medium + parameters
 
-    # Kursweiter KURS-KONTEXT ganz vorne im Prompt — für alle Tutor-Flows des
-    # Kurses gleich (KV-Cache-Wiederverwendung, s. services/llm_context.py).
+    # Course-wide COURSE CONTEXT at the very front of the prompt — identical for all tutor flows of the
+    # course (KV cache reuse, see services/llm_context.py).
     course_context = tutor_course_context(session, course_id)
 
     if task_type in ("text", "upload", "extern"):
-        # ── Text-/Upload-/Extern-Aufgabe: Titel/Aufgabenstellung/Musterlösung ──
-        # (Upload/Extern: ohne text_template; der Musterlösungstext =
-        # Bewertungskriterien.)
+        # ── Text/upload/external task: title/task description/sample solution ──
+        # (upload/external: without text_template; the sample solution text =
+        # grading criteria.)
         text_fields = [f for f, active in (
             ("title", gen_title),
             ("description", gen_description),
@@ -1793,9 +1793,9 @@ async def ai_generate_task(
             ("model_solution", gen_solution),
         ) if active]
 
-        # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-        # Session sie die gesamte Generierung; s. database/base.py). Der
-        # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+        # Release DB connection before the long LLM call (otherwise the
+        # session holds it for the entire generation; see database/base.py). The
+        # rollback only ends the read transaction — ORM objects remain usable.
         session.rollback()
 
         result = await llm_service.generate_task_fields(
@@ -1818,7 +1818,7 @@ async def ai_generate_task(
         data = result.get("data") or {}
         latency_ms = result.get("latency_ms", 0)
 
-        # NUR angeforderte Felder aus der LLM-Antwort übernehmen.
+        # Take over ONLY requested fields from the LLM response.
         if gen_title:
             response["title"] = (data.get("title") or "").strip()
         if gen_description:
@@ -1829,9 +1829,9 @@ async def ai_generate_task(
             response["model_solution"] = (data.get("model_solution") or "").strip()
 
     elif task_type == "applet":
-        # ── Applet-Aufgabe: Aufgabe + Applet in EINEM Call (passen zusammen).
-        # Kontext = aktuell gewähltes Applet: ungespeicherter Editor-Stand
-        # (PROF) oder Datei des gewählten Applets (applet_src).
+        # ── Applet task: task + applet in ONE call (fit together).
+        # Context = currently selected applet: unsaved editor state
+        # (PROF) or file of the selected applet (applet_src).
         fields = [f for f, active in (
             ("applet_code", "applet_code" in gen_applet),
             ("applet_title", "applet_title" in gen_applet),
@@ -1857,7 +1857,7 @@ async def ai_generate_task(
                 path = MEDIA_DIR / m.file_path
                 ap_code = path.read_text(encoding="utf-8") if path.is_file() else ""
 
-        # DB-Connection vor dem langen LLM-Call freigeben (s. oben)
+        # Release DB connection before the long LLM call (see above)
         session.rollback()
 
         result = await llm_service.generate_applet_task_fields(
@@ -1898,9 +1898,9 @@ async def ai_generate_task(
                 response["applet_code"] = code
 
     elif task_type == "mc":
-        # ── MC-Aufgabe: Titel/Einleitung/Musterlösung/Fragen. Das LLM legt
-        # auch das Feedback je Option an (wird Studenten nach dem Einreichen
-        # angezeigt). penalty_enabled bleibt die manuelle Tutor-Einstellung.
+        # ── MC task: title/introduction/sample solution/questions. The LLM also
+        # creates the feedback per option (shown to students after
+        # submitting). penalty_enabled remains the manual tutor setting.
         mc_fields: list[str] = []
         if gen_questions:
             mc_fields.append("mc_questions")
@@ -1916,7 +1916,7 @@ async def ai_generate_task(
         if mc_task is not None and mc_task.course_id != course_id:
             mc_task = None
 
-        # Bestehende Fragen als JSON-Kontext (für Änderungs-Wünsche)
+        # Existing questions as JSON context (for change requests)
         current_questions = ""
         current_penalty = False
         if mc_task and mc_task.mc_data:
@@ -1928,9 +1928,9 @@ async def ai_generate_task(
             except McValidationError:
                 pass
 
-        # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-        # Session sie die gesamte Generierung; s. database/base.py). Der
-        # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+        # Release DB connection before the long LLM call (otherwise the
+        # session holds it for the entire generation; see database/base.py). The
+        # rollback only ends the read transaction — ORM objects remain usable.
         session.rollback()
 
         result = await llm_service.generate_mc_task_fields(
@@ -1971,10 +1971,10 @@ async def ai_generate_task(
             response["mc_data"] = mc_payload
 
     elif task_type == "workspace":
-        # ── Workspace-Aufgabe: ein LLM-Call für alle angeforderten Felder.
-        # Dateien/Umwelt werden direkt auf Disk/DB geschrieben; Titel/
-        # Aufgabenstellung/Lösungsskizze übernimmt die UI in das Formular.
-        # Ungespeicherte Aufgaben werden NACH dem LLM-Call angelegt.
+        # ── Workspace task: one LLM call for all requested fields.
+        # Files/environment are written directly to disk/DB; title/
+        # task description/solution outline are adopted into the form by the UI.
+        # Unsaved tasks are created AFTER the LLM call.
         ws_fields: list[str] = []
         if gen_files:
             ws_fields += ["files", "folders"]
@@ -1992,12 +1992,12 @@ async def ai_generate_task(
         if task is not None and task.course_id != course_id:
             task = None
 
-        # Image-/Engine-Wahl (workspace_image/-engines/proposed_image_spec):
-        # PFLICHT, wenn die Umgebung generiert wird oder die Aufgabe (noch)
-        # kein Image bzw. keine Engine hat (z. B. NEUE Aufgabe mit Dateien).
-        # Bei einer bestehenden, vollständig konfigurierten Aufgabe bleibt
-        # die Image-/Engine-Wahl unangetastet, wenn „env“ nicht angefordert
-        # ist — die LLM-Ausgabe zu diesen Feldern wird dann ignoriert.
+        # Image/engine choice (workspace_image/-engines/proposed_image_spec):
+        # REQUIRED if the environment is generated or the task has (yet) no
+        # image or no engine (e.g. NEW task with files).
+        # For an existing, fully configured task the
+        # image/engine choice stays untouched if "env" is not requested
+        # — the LLM output for these fields is then ignored.
         require_image_selection = gen_env or (
             gen_files
             and (task is None
@@ -2028,11 +2028,11 @@ async def ai_generate_task(
                         text = text[:20_000] + "\n(… truncated …)"
                     total_chars += len(text)
                     current_files.append({"path": row.path, "content": text})
-        # "delete_files" ist nur mit vorhandenen Dateien sinnvoll (sonst gibt
-        # es nichts zu löschen) — daher nur dann anfordern.
+        # "delete_files" only makes sense with existing files (otherwise there is
+        # nothing to delete) — so request it only then.
         if gen_files and current_files:
             ws_fields.append("delete_files")
-        # Aktuelle Umgebungsfelder als LLM-Kontext
+        # Current environment fields as LLM context
         current_env: dict | None = None
         if task is not None:
             current_env = {
@@ -2043,9 +2043,9 @@ async def ai_generate_task(
                 "workspace_internet": task.workspace_internet,
                 "workspace_main_file": task.workspace_main_file or "",
             }
-        # Engine-/Image-Spec-Kontext:
-        # das LLM wählt aus registrierten Engines + existierenden Specs oder
-        # schlägt eine neue Spec vor (proposed_image_spec, UI bestätigt).
+        # Engine/image spec context:
+        # the LLM chooses from registered engines + existing specs or
+        # proposes a new spec (proposed_image_spec, UI confirms).
         from services import image_spec_service
         from services.compute_client import ComputeAgentError
         ws_engines: list[dict] = []
@@ -2060,9 +2060,9 @@ async def ai_generate_task(
                             "settings (admin console or course) first."))
             ws_engine_names = {a["name"] for a in ws_engines}
             ws_specs = image_spec_service.list_specs(session, course_id)
-            # LLM-Kontext: pro Engine die installierten Image-Specs (mit
-            # Dockerfile), damit das LLM ein passendes Image+Engine-Paar wählt.
-            # Offline-Engine → installierte Images unbekannt (leer).
+            # LLM context: per engine the installed image specs (with
+            # Dockerfile), so that the LLM chooses a suitable image+engine pair.
+            # Offline engine → installed images unknown (empty).
             for a in ws_engines:
                 a["installed_specs"] = []
             if ws_specs:
@@ -2078,9 +2078,9 @@ async def ai_generate_task(
                             a["installed_specs"].append(
                                 {"name": s["name"], "dockerfile": s["dockerfile"]})
 
-        # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-        # Session sie die gesamte Generierung; s. database/base.py). Der
-        # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+        # Release DB connection before the long LLM call (otherwise the
+        # session holds it for the entire generation; see database/base.py). The
+        # rollback only ends the read transaction — ORM objects remain usable.
         session.rollback()
 
         ws_result = await llm_service.generate_workspace_task_fields(
@@ -2114,8 +2114,8 @@ async def ai_generate_task(
             response["model_solution"] = (ws_data.get("model_solution") or "").strip()
 
         try:
-            # Ausgabe zu Feldern, die das LLM NICHT bearbeiten darf (nicht
-            # in der ZULÄSSIGEN-FELDER-Liste), wird still ignoriert.
+            # Output for fields the LLM may NOT edit (not
+            # in the ALLOWED FIELDS list) is silently ignored.
             cleaned = validate_workspace_generation(
                 ws_data,
                 allowed=set(ws_fields) | (set(IMAGE_SELECTION_FIELDS)
@@ -2124,10 +2124,10 @@ async def ai_generate_task(
         except ValueError as e:
             raise HTTPException(422, tr("Invalid LLM output: {error}", error=e)) from e
 
-        # "From scratch"-Generierung: Aufgabe NACH dem LLM-Call anlegen,
-        # damit Titel/Aufgabenstellung/Lösungsskizze direkt aus der Antwort
-        # kommen. NUR wenn dafür eine Task-ID gebraucht wird (env/files) —
-        # reine Textfeld-Regenerierung ohne Aufgabe bleibt bei der UI.
+        # "From scratch" generation: create the task AFTER the LLM call,
+        # so that title/task description/solution outline come directly from the response.
+        # ONLY if a task ID is needed for it (env/files) —
+        # pure text-field regeneration without a task stays with the UI.
         task_created = False
         if task is None and (gen_env or gen_files):
             existing_tasks = session.exec(
@@ -2162,14 +2162,14 @@ async def ai_generate_task(
             version_service.mark_created(session, user_and_course[0], "task", task.id)
 
         if task is None:
-            # Nur Textfelder angefordert, keine bestehende Aufgabe → nichts
-            # zu schreiben; die UI übernimmt die Antwort in das Formular.
+            # Only text fields requested, no existing task → nothing
+            # to write; the UI adopts the response into the form.
             response["latency_ms"] = latency_ms
             return response
 
         ws_changed = False
-        # LLM kann „env“ auch null/{} liefern → nur anwenden, wenn ein
-        # nicht-leeres Objekt da ist (sonst bleiben die bestehenden Werte).
+        # The LLM may also return "env" as null/{} → apply only if a
+        # non-empty object is present (otherwise the existing values stay).
         if gen_env and cleaned.get("env"):
             _apply_workspace_env_fields(task, cleaned["env"])
             response["workspace_timeout"] = task.workspace_timeout
@@ -2189,7 +2189,7 @@ async def ai_generate_task(
                 is_edit = "edits" in f
                 applied = 0
                 if is_edit:
-                    # Stellenseitige Bearbeitung einer bestehenden Datei
+                    # Partial editing of an existing file
                     if workspace_service.get_task_file(session, task, p) is None:
                         raise HTTPException(
                             422, tr("LLM edits for “{path}” not possible: "
@@ -2220,8 +2220,8 @@ async def ai_generate_task(
                     edited.append(tr("{path} ({n} edits)", path=f['path'], n=applied))
                 else:
                     written.append(f["path"])
-            # Datei-Löschungen ("delete_files"): NUR echte Task-Dateien (DB-
-            # Zeilen) — Init-Artefakte (keine DB-Zeile) werden übersprungen.
+            # File deletions ("delete_files"): ONLY real task files (DB
+            # rows) — init artifacts (no DB row) are skipped.
             for p in cleaned.get("delete_files") or []:
                 sp = _safe_task_path(p)
                 if workspace_service.get_task_file(session, task, sp) is None:
@@ -2240,7 +2240,7 @@ async def ai_generate_task(
                 response["workspace_file_warnings"] = file_warnings
             if written or edited or deleted:
                 ws_changed = True
-            # Ordner-Zugriffsklassen (Erbung auf alle Dateien darunter)
+            # Folder access classes (inheritance to all files below)
             folders = cleaned.get("folders")
             if folders:
                 for p, a in folders.items():
@@ -2256,7 +2256,7 @@ async def ai_generate_task(
         if task_created:
             response["task_created"] = True
             response["task_id"] = task.id
-        # Engine + Image-Spec: LLM-Namen müssen existieren (sonst verwerfen)
+        # Engine + image spec: LLM names must exist (otherwise discard)
         if require_image_selection:
             if "workspace_image" in cleaned:
                 name = cleaned["workspace_image"]
@@ -2276,8 +2276,8 @@ async def ai_generate_task(
         if cleaned.get("proposed_image_spec"):
             response["proposed_image_spec"] = cleaned["proposed_image_spec"]
 
-    # Ergebnis serverseitig speichern — auch wenn die Seite inzwischen
-    # geschlossen wurde. Die offene Seite übernimmt Werte + Versions-IDs.
+    # Save result server-side — even if the page has meanwhile
+    # been closed. The open page adopts values + version IDs.
     req_id = body.get("task_id")
     saved_task = session.get(Task, req_id) if req_id else None
     if saved_task is not None and saved_task.course_id == course_id:
@@ -2289,9 +2289,9 @@ async def ai_generate_task(
 
 def _save_llm_task_result(session: Session, user: User, task: Task, response: dict,
                           applet_ctx: Optional[dict]) -> None:
-    """LLM-Ergebnis der Aufgaben-Generierung direkt speichern (wie ein
-    MCP-Edit): Felder in die Aufgabe, Applet anlegen/aktualisieren, je eine
-    Version „LLM“. Versions-IDs → response (Frontend: AV.adopt)."""
+    """Save LLM result of the task generation directly (like an
+    MCP edit): fields into the task, create/update applet, one
+    version "LLM" each. Version IDs → response (frontend: AV.adopt)."""
     for f in ("title", "description", "model_solution", "text_template"):
         if response.get(f):
             setattr(task, f, response[f])
@@ -2356,22 +2356,22 @@ async def get_task_students(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Gibt alle Studenten eines Kurses zurück, die für eine Aufgabe Einreichungen haben."""
-    # Zugriff prüfen
+    """Returns all students of a course who have submissions for a task."""
+    # Check access
     _check_course_role(user, course_id, session)
 
     task = session.get(Task, task_id)
     if not task or task.course_id != course_id:
         raise HTTPException(404, tr("Task not found."))
 
-    # Alle Studenten des Kurses
+    # All students of the course
     memberships = session.exec(
         select(UserCourse)
         .where(UserCourse.course_id == course_id)
         .where(UserCourse.role_in_course == CourseRole.STUDENT)
     ).all()
 
-    # Für jeden Student prüfen, ob Einreichungen existieren
+    # For each student check whether submissions exist
     result = []
     for m in memberships:
         student = m.user
@@ -2402,8 +2402,8 @@ async def get_task_students(
             "id": student.id,
             "name": student.name,
             "username": student.username,
-            # Annotations (Gruppe) der Membership — für den aus der
-            # Übersicht übernommenen Filter in der Bewertungsseite.
+            # Annotations (group) of the membership — for the filter adopted from the
+            # overview in the grading page.
             "annotation": m.annotation,
             "has_submissions": has_submissions,
             "latest_points": latest_points,
@@ -2424,8 +2424,8 @@ async def get_student_submissions(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Gibt alle Einreichungen eines Students für eine Aufgabe zurück (für Tutor-Bewertung)."""
-    # Zugriff prüfen
+    """Returns all submissions of a student for a task (for tutor grading)."""
+    # Check access
     _check_course_role(user, course_id, session)
 
     task = session.get(Task, task_id)
@@ -2436,7 +2436,7 @@ async def get_student_submissions(
     if not student:
         raise HTTPException(404, tr("Student not found."))
 
-    # Submissions laden
+    # Load submissions
     subs = session.exec(
         select(Submission)
         .where(Submission.task_id == task.id)
@@ -2469,9 +2469,9 @@ async def get_student_submissions(
             "id": sub.id,
             "solution": sub.solution,
             "mc_answers": sub.mc_answers,
-            # MC: persistiertes Grading-Ergebnis (JSON-String) — die
-            # Review-Seite rendert daraus dieselbe Karte wie die
-            # Student-View (bleibt stabil bei späteren Aufgaben-Edits).
+            # MC: persisted grading result (JSON string) — the
+            # review page renders the same card from it as the
+            # student view (stays stable on later task edits).
             "mc_result": sub.mc_result,
             "workspace_snapshot": bool(sub.workspace_snapshot),
             "upload_file": sub.upload_file,
@@ -2516,9 +2516,9 @@ async def add_feedback_to_submission(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Tutor gibt Feedback fuer eine Einreichung.
-    Wenn der Tutor bereits eine Bewertung fuer diese Einreichung hat, wird diese aktualisiert.
-    Ansonsten wird eine neue angelegt.
+    """Tutor gives feedback for a submission.
+    If the tutor already has a grading for this submission, it is updated.
+    Otherwise a new one is created.
     """
     submission = session.get(Submission, submission_id)
     if not submission or submission.id is None or submission.task_id != task_id:
@@ -2528,22 +2528,22 @@ async def add_feedback_to_submission(
     if not task:
         raise HTTPException(404, tr("Task not found."))
 
-    # Zugriff prüfen
+    # Check access
     _check_course_role(user, task.course_id, session)
 
     body = await request.json()
     points = float(body.get("points_earned", 0))
     comment = body.get("comment", "").strip()
 
-    # MC: Auto-Bewertung ohne Kommentar ist üblich → leeres Feedback erlaubt
+    # MC: auto-grading without a comment is usual → empty feedback allowed
     if not comment and task.task_type.value != "mc":
         raise HTTPException(400, tr("Feedback text must not be empty."))
 
     if points < 0 or points > task.max_points:
         raise HTTPException(400, tr("Points must be between 0 and {max}.", max=task.max_points))
 
-    # Pro Einreichung maximal eine Tutor-Bewertung.
-    # Wenn eine existiert: loeschen und neu erstellen (damit giver_id und created_at korrekt sind)
+    # At most one tutor grading per submission.
+    # If one exists: delete and recreate (so that giver_id and created_at are correct)
     existing_feedbacks = session.exec(
         select(Feedback)
         .where(Feedback.submission_id == submission.id)
@@ -2553,7 +2553,7 @@ async def add_feedback_to_submission(
     for existing in existing_feedbacks:
         session.delete(existing)
 
-    # Neue Bewertung anlegen
+    # Create new grading
     feedback = Feedback(
         submission_id=submission.id,
         source=FeedbackSource.HUMAN,
@@ -2563,20 +2563,20 @@ async def add_feedback_to_submission(
     )
     session.add(feedback)
 
-    # Status auf OVERRIDDEN setzen
+    # Set status to OVERRIDDEN
     submission.status = SubmissionStatus.OVERRIDDEN
     session.add(submission)
 
     session.commit()
     session.refresh(feedback)
 
-    # Glocke: Student über die (manuell überarbeitete) Korrektur informieren
+    # Bell: inform the student about the (manually revised) correction
     notifications.notify_human_feedback(
         session, task.course_id, submission.student_id, task.id, task.title,
         points, task.max_points, user.id, user.name,
     )
 
-    # Berechne latest_points des Students für diese Aufgabe (wie student.py)
+    # Compute latest_points of the student for this task (as in student.py)
     student_subs = session.exec(
         select(Submission)
         .where(Submission.task_id == task_id)
@@ -2616,10 +2616,10 @@ async def add_manual_feedback(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Tutor/Prof bewertet einen Student direkt — auch OHNE Student-Abgabe
-    (alle Aufgabentypen; z. B. vergessene Abgabe, Gruppenlösung oder
-    externe Notenübertragung). Der erste Call legt eine leere Submission
-    an, danach wird das HUMAN-Feedback auf der neuesten ersetzt.
+    """Tutor/prof grades a student directly — even WITHOUT a student submission
+    (all task types; e.g. forgotten submission, group solution or
+    external grade transfer). The first call creates an empty submission,
+    afterwards the HUMAN feedback on the newest one is replaced.
     Request: {"student_id": int, "points_earned": float, "comment": str}
     """
     body = await request.json()
@@ -2631,7 +2631,7 @@ async def add_manual_feedback(
     if not task:
         raise HTTPException(404, tr("Task not found."))
 
-    # Zugriff prüfen
+    # Check access
     _check_course_role(user, task.course_id, session)
 
     if not student_id:
@@ -2652,7 +2652,7 @@ async def add_manual_feedback(
     if points < 0 or points > task.max_points:
         raise HTTPException(400, tr("Points must be between 0 and {max}.", max=task.max_points))
 
-    # Leere Submission anlegen, wenn der Student noch keine hat (sonst neueste)
+    # Create an empty submission if the student has none yet (otherwise newest)
     assert task.id is not None
     assert student.id is not None
     submission = session.exec(
@@ -2673,7 +2673,7 @@ async def add_manual_feedback(
         session.refresh(submission)
     assert submission.id is not None
 
-    # HUMAN-Feedback ersetzen (gleiche Logik wie add_feedback_to_submission)
+    # Replace HUMAN feedback (same logic as add_feedback_to_submission)
     existing_feedbacks = session.exec(
         select(Feedback)
         .where(Feedback.submission_id == submission.id)
@@ -2697,13 +2697,13 @@ async def add_manual_feedback(
     session.commit()
     session.refresh(feedback)
 
-    # Glocke: Student über die Korrektur informieren
+    # Bell: inform the student about the correction
     notifications.notify_human_feedback(
         session, task.course_id, student.id, task.id, task.title,
         points, task.max_points, user.id, user.name,
     )
 
-    # latest_points des Students für diese Aufgabe (wie add_feedback_to_submission)
+    # latest_points of the student for this task (as in add_feedback_to_submission)
     student_subs = session.exec(
         select(Submission)
         .where(Submission.task_id == task_id)
@@ -2748,7 +2748,7 @@ async def export_excel(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Excel-Export der Übersichtstabelle: Alle Studenten x Aufgaben mit Punkten."""
+    """Excel export of the overview table: all students x tasks with points."""
     _, _ = user_and_course
 
     course = session.get(Course, course_id)
@@ -2759,7 +2759,7 @@ async def export_excel(
     filter_text = request.query_params.get("filter_text", "").strip()
     type_filter = request.query_params.get("type_filter", "").strip()
 
-    # Alle sichtbaren Aufgaben des Kurses
+    # All visible tasks of the course
     tasks = list(session.exec(
         select(Task)
         .where(Task.course_id == course_id)
@@ -2767,21 +2767,21 @@ async def export_excel(
         .order_by(Task.display_order.asc())  # type: ignore[attr-defined]
     ).all())
 
-    # Filter nach Suchbegriff
+    # Filter by search term
     if filter_text:
         tasks = [t for t in tasks if multi_keyword_matches(t.title, filter_text)]
     type_values = parse_type_filter(type_filter)
     if type_values:
         tasks = [t for t in tasks if t.task_type.value in type_values]
 
-    # Alle Studenten des Kurses
+    # All students of the course
     memberships = session.exec(
         select(UserCourse)
         .where(UserCourse.course_id == course_id)
         .where(UserCourse.role_in_course == CourseRole.STUDENT)
     ).all()
 
-    # Annotations-Filter (z.B. Übungsgruppe) — identisch zu get_course_overview
+    # Annotation filter (e.g. exercise group) — identical to get_course_overview
     annotation_filter = request.query_params.get("annotation_filter", "").strip()
     if annotation_filter:
         memberships = [m for m in memberships if _annotation_matches(m.annotation, annotation_filter)]
@@ -2789,7 +2789,7 @@ async def export_excel(
     students = [m.user for m in memberships]
     annotations = {m.user_id: m.annotation for m in memberships}
 
-    # Scores berechnen
+    # Compute scores
     scores = {}  # { student_id: { task_id: points } }
     for student in students:
         scores[student.id] = {}
@@ -2816,7 +2816,7 @@ async def export_excel(
             point_val = human_points if override_exists else llm_points
             scores[student.id][task.id] = point_val
 
-    # Excel-Datei generieren
+    # Generate Excel file
     excel_bytes = export_service.generate_overview_bytes(
         course_name=course.name,
         students=students,
@@ -2846,10 +2846,10 @@ async def generate_course_report(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Generiert einen detaillierten Performance-Report für den Kurs via LLM.
+    """Generates a detailed performance report for the course via LLM.
 
-    Sammelt alle Daten der gefilterten Aufgaben (Aufgaben, Submissions, Feedback,
-    Hinweise) und lässt das LLM einen strukturierten Markdown-Report erstellen.
+    Collects all data of the filtered tasks (tasks, submissions, feedback,
+    hints) and has the LLM create a structured Markdown report.
     """
     user, _ = user_and_course
 
@@ -2857,11 +2857,11 @@ async def generate_course_report(
     if not course:
         raise HTTPException(404, tr("Course not found."))
 
-    # Filter aus Query-Parametern (identisch zu get_course_overview)
+    # Filters from query parameters (identical to get_course_overview)
     filter_text = request.query_params.get("filter_text", "").strip()
     type_filter = request.query_params.get("type_filter", "").strip()
 
-    # Alle sichtbaren Aufgaben des Kurses
+    # All visible tasks of the course
     tasks = list(session.exec(
         select(Task)
         .where(Task.course_id == course_id)
@@ -2878,14 +2878,14 @@ async def generate_course_report(
     if not tasks:
         raise HTTPException(400, tr("No tasks found. Adjust the filter."))
 
-    # Alle Studenten des Kurses
+    # All students of the course
     memberships = session.exec(
         select(UserCourse)
         .where(UserCourse.course_id == course_id)
         .where(UserCourse.role_in_course == CourseRole.STUDENT)
     ).all()
 
-    # Annotations-Filter (z.B. Übungsgruppe) — identisch zu get_course_overview
+    # Annotation filter (e.g. exercise group) — identical to get_course_overview
     annotation_filter = request.query_params.get("annotation_filter", "").strip()
     if annotation_filter:
         memberships = [m for m in memberships if _annotation_matches(m.annotation, annotation_filter)]
@@ -2911,7 +2911,7 @@ async def generate_course_report(
 
         has_submissions = False
         for task in tasks:
-            # Alle Submissions für diesen Student bei dieser Aufgabe
+            # All submissions for this student for this task
             subs = session.exec(
                 select(Submission)
                 .where(Submission.task_id == task.id)
@@ -2927,14 +2927,14 @@ async def generate_course_report(
             total_attempts = len(subs)
             latest_sub = subs[-1]
 
-            # Punkte aus Feedback sammeln
+            # Collect points from feedback
             for fb in latest_sub.feedback_list:
                 if fb.source == FeedbackSource.HUMAN:
                     best_points = max(best_points, fb.points_earned)
                 else:
                     best_points = max(best_points, fb.points_earned)
 
-            # Solve-Zeiten
+            # Solve times
             solve_times = [s.solve_time_seconds for s in subs if s.solve_time_seconds > 0]
             avg_time = sum(solve_times) / len(solve_times) if solve_times else 0
             max_time = max(solve_times) if solve_times else 0
@@ -2981,15 +2981,15 @@ async def generate_course_report(
 
     students_data = "\n".join(students_lines)
 
-    # LLM-Config ermitteln
+    # Determine LLM config
     llm_config = get_effective_llm_config(session, course_id)
 
-    # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-    # Session sie die gesamte Generierung; s. database/base.py). Der
-    # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+    # Release DB connection before the long LLM call (otherwise the
+    # session holds it for the entire generation; see database/base.py). The
+    # rollback only ends the read transaction — ORM objects remain usable.
     session.rollback()
 
-    # Report generieren
+    # Generate report
     logger.info(f"Generate course report for {course.name}: {len(tasks)} tasks, {len(students)} students")
     result = await llm_service.generate_course_report(
         course_name=course.name,
@@ -3012,18 +3012,18 @@ async def generate_course_report(
 
 
 # ═══════════════════════════════════════════════════════════════
-# WORKSPACE DATEIEN (Tutor-Datei-Manager)
+# WORKSPACE FILES (tutor file manager)
 #
-# Der Dateibaum = die reale Container-Dateistruktur. Jede Datei/Ordner
-# hat eine Zugriffs-Klasse (s. docs/user-guide.md §3.3):
-#   ✏️ edit      → public, editierbar (im Student-Volume)
-#   🔒 readonly  → public, read-only (shared auf dem Agenten, ro-Mount)
-#   👤 hidden    → privat (Student sieht es nie, nur Grading)
-# Effektive Klasse = restriktivste von (eigene, Ordner-Vorfahren).
+# The file tree = the real container file structure. Each file/folder
+# has an access class (see docs/user-guide.md §3.3):
+#   ✏️ edit      → public, editable (in the student volume)
+#   🔒 readonly  → public, read-only (shared on the agent, ro mount)
+#   👤 hidden    → private (student never sees it, grading only)
+# Effective class = most restrictive of (own, folder ancestors).
 # ═══════════════════════════════════════════════════════════════════
 
 def _safe_task_path(path: str) -> str:
-    """Pfad validieren (relativ, kein ..). Liefert die bereinigte Form."""
+    """Validate path (relative, no ..). Returns the sanitized form."""
     p = str(path).replace("\\", "/").lstrip("/")
     if not p or any(x == ".." for x in p.split("/")):
         raise HTTPException(400, tr("Invalid file path."))
@@ -3036,9 +3036,9 @@ def _require_workspace_task(task: Task) -> None:
 
 
 def _init_artifact_data(session: Session, task: Task) -> dict | None:
-    """Roh-Response des Agenten ({files: [...], dirs: [...]}) — Manifest
-    vom ersten erreichbaren Pool-Agenten. None: kein Init oder Agent
-    nicht erreichbar (degradierter Modus: UI zeigt keine [init]-Einträge).
+    """Raw response of the agent ({files: [...], dirs: [...]}) — manifest
+    from the first reachable pool agent. None: no init or agent
+    not reachable (degraded mode: UI shows no [init] entries).
     """
     from services.compute_client import ComputeAgentError
     if not task_has_init(task):
@@ -3053,7 +3053,7 @@ def _init_artifact_data(session: Session, task: Task) -> dict | None:
 
 
 def _init_artifact_lookup(session: Session, task: Task) -> dict[str, dict]:
-    """Init-Artefakt-DATEIEN (Manifest) als Map
+    """Init artifact FILES (manifest) as a map
     {path: {scope, size, is_binary}}."""
     out: dict[str, dict] = {}
     for e in (_init_artifact_data(session, task) or {}).get("files", []):
@@ -3065,9 +3065,9 @@ def _init_artifact_lookup(session: Session, task: Task) -> dict[str, dict]:
 
 
 def _init_dir_lookup(session: Session, task: Task) -> dict[str, str]:
-    """Init-ORDNER (Manifest-Vor-/Nach-Diff des letzten Builds) als Map
-    {path: scope} — exakt die Ordner, die .init.sh angelegt hat
-    (inkl. leerer)."""
+    """Init FOLDERS (manifest before/after diff of the last build) as a map
+    {path: scope} — exactly the folders that .init.sh created
+    (incl. empty ones)."""
     out: dict[str, str] = {}
     for e in (_init_artifact_data(session, task) or {}).get("dirs", []):
         p = str(e.get("path") or "")
@@ -3078,13 +3078,13 @@ def _init_dir_lookup(session: Session, task: Task) -> dict[str, str]:
 
 def _drop_init_artifact_entries(session: Session, task: Task,
                                 paths: list[str]) -> None:
-    """Init-Manifest-Einträge auf ALLEN Pool-Agenten entfernen (bestrebt).
+    """Remove init manifest entries on ALL pool agents (best effort).
 
-    Heilt getarnte Task-Dateien: ein Upload, der während eines laufenden
-    Init-Builds sync-te wurde, ist fälschlich im Manifest gelandet — der
-    Eintrag (und die Datei auf dem Agenten) wird hier entfernt. Der
-    nächste Init-Build schreibt das Manifest neu; vom .init.sh wirklich
-    erzeugte Dateien entstehen beim Rebuild erneut.
+    Heals disguised task files: an upload that was synced during a running
+    init build wrongly ended up in the manifest — the
+    entry (and the file on the agent) is removed here. The
+    next init build rewrites the manifest; files really
+    created by .init.sh are created again on rebuild.
     """
     from services.compute_client import ComputeAgentError
     for p in paths:
@@ -3093,28 +3093,28 @@ def _drop_init_artifact_entries(session: Session, task: Task,
                 workspace_service.client_for(agent).remove_init_artifact(
                     task.course_id, task.id, p)
             except ComputeAgentError as e:
-                # 404 = auf diesem Agenten nicht gelistet; Agent
-                # unerreichbar = degradierter Modus (wie Lookup).
-                # Nicht still schlucken: ein 404 auf ALLEN Agenten bei
-                # vorher positivem Lookup deutet auf einen veralteten
-                # Agent-Code hin (Endpoint fehlt) — das Manifest wird
-                # dann nicht geheilt und die Datei bleibt „[init]“.
+                # 404 = not listed on this agent; agent
+                # unreachable = degraded mode (like lookup).
+                # Do not swallow silently: a 404 on ALL agents after a
+                # previously positive lookup indicates outdated
+                # agent code (endpoint missing) — the manifest is then
+                # not healed and the file remains "[init]".
                 logger.warning(
-                    "Init-Heilung (task %s, %s) auf %s fehlgeschlagen: %s (%s)",
+                    "Init healing (task %s, %s) on %s failed: %s (%s)",
                     task.id, p, agent["name"], e.status, e.message)
 
 
 def _reject_init_artifact(session: Session, task: Task, path: str) -> None:
-    """Mutationen auf [init]-Artefakte ablehnen (read-only).
+    """Reject mutations on [init] artifacts (read-only).
 
-    Init-Artefakte (Ergebnisse von .init.sh/.init_hidden.sh) liegen auf dem
-    Agenten und entstehen nur per neuem Init-Build — sie sind im
-    Tutor-Dateibaum virtuell und read-only.
+    Init artifacts (results of .init.sh/.init_hidden.sh) live on the
+    agent and only arise via a new init build — they are virtual and
+    read-only in the tutor file tree.
 
-    Ausnahme: echte Task-Dateien (DB-Row am selben Pfad). Ein
-    Manifest-Eintrag dazu ist ein Sync/Build-Race-Artefakt (Upload während
-    laufendem Build) — der Eintrag wird entfernt und die Mutation läuft
-    normal durch (der nächste Init-Build schreibt das Manifest neu).
+    Exception: real task files (DB row at the same path). A
+    manifest entry for it is a sync/build race artifact (upload during
+    a running build) — the entry is removed and the mutation goes through
+    normally (the next init build rewrites the manifest).
     """
     if path not in _init_artifact_lookup(session, task):
         return
@@ -3125,12 +3125,12 @@ def _reject_init_artifact(session: Session, task: Task, path: str) -> None:
 
 
 def _reject_init_dir(session: Session, task: Task, p: str) -> None:
-    """Mutationen an/in Init-Ordnern ablehnen (read-only): Datei/Ordner
-    anlegen, hinein verschieben, löschen, Zugriffs-Klasse ändern.
-    Init-Ordner = Manifest-Einträge aus dem Vor-/Nach-Diff des letzten
-    Builds — exakt die Ordner, die .init.sh angelegt hat (eine explizite
-    Tutor-Zeile dazu kann nicht entstehen: Anlegen ist hier blockt,
-    und der Build zählt nur Ordner, die vorher nicht existierten)."""
+    """Reject mutations on/in init folders (read-only): create file/folder,
+    move into, delete, change access class.
+    Init folders = manifest entries from the before/after diff of the last
+    build — exactly the folders that .init.sh created (an explicit
+    tutor row for it cannot arise: creating is blocked here,
+    and the build only counts folders that did not exist before)."""
     init_dirs = _init_dir_lookup(session, task)
     if not init_dirs:
         return
@@ -3143,7 +3143,7 @@ def _reject_init_dir(session: Session, task: Task, p: str) -> None:
 
 
 def _assert_path_free(session: Session, task: Task, p: str) -> None:
-    """Neuanlage blockieren, wenn Pfad bereits existiert (Datei ODER Ordner)."""
+    """Block creation if the path already exists (file OR folder)."""
     file_paths = {f.path for f in workspace_service.task_files(session, task)}
     disk = file_disk_path(task.id, p)
     if p in file_paths or disk.is_file():
@@ -3158,18 +3158,18 @@ _INIT_ACCESS_BY_SCOPE = {"shared": "readonly", "seed": "edit", "private": "hidde
 
 def _init_artifact_entries(session: Session, task: Task,
                            order_map: dict[str, int] | None = None) -> list[dict]:
-    """Init-Artefakte (vom Agenten-Manifest) als virtuelle [init]-Einträge
-    im Dateibaum — am REALEN Pfad (Ziel-Klasse entscheidet den Speicherort):
-    shared→🔒, seed→✏️, private→👤. Read-only, nur per neuem Init-Build
-    änderbar. Ohne Agenten: [] (Baum zeigt dann nur die DB-Dateien).
+    """Init artifacts (from the agent manifest) as virtual [init] entries
+    in the file tree — at the REAL path (target class decides the storage location):
+    shared→🔒, seed→✏️, private→👤. Read-only, changeable only via a new
+    init build. Without agents: [] (tree then shows only the DB files).
 
-    ``order_map``: gepflegte Anzeige-Reihenfolge (task_workspace_orders);
-    ohne Eintrag = Ende der Datei-Gruppe (sort_order None)."""
+    ``order_map``: maintained display order (task_workspace_orders);
+    without an entry = end of the file group (sort_order None)."""
     existing = {f.path for f in workspace_service.task_files(session, task)}
     out = []
     for p, info in sorted(_init_artifact_lookup(session, task).items()):
         if p in existing:
-            continue  # DB-Datei gewinnt (init-Artefakt wurde überschrieben)
+            continue  # DB file wins (init artifact was overwritten)
         acc = _INIT_ACCESS_BY_SCOPE.get(info.get("scope"), "readonly")
         out.append({
             "id": f"init:{info.get('scope')}:{p}",
@@ -3186,10 +3186,10 @@ def _init_artifact_entries(session: Session, task: Task,
 
 
 def _init_dir_entries(session: Session, task: Task) -> list[dict]:
-    """Init-Ordner (Manifest) als virtuelle [init]-Zeilen im Ordner-Baum
-    — Access erbt den Ziel-Ordner (Store): shared→🔒, seed→✏️ (Root =
-    editierbar), private→👤. Explizite Tutor-Zeilen gewinnen (dann kein
-    init-Flag → editierbar)."""
+    """Init folders (manifest) as virtual [init] rows in the folder tree
+    — access inherits the target folder (store): shared→🔒, seed→✏️ (root =
+    editable), private→👤. Explicit tutor rows win (then no
+    init flag → editable)."""
     fm = workspace_service.folder_map(session, task)
     out = []
     for p, scope in sorted(_init_dir_lookup(session, task).items()):
@@ -3202,8 +3202,8 @@ def _init_dir_entries(session: Session, task: Task) -> list[dict]:
 
 def _read_init_artifact(session: Session, task: Task, path: str,
                         scope: str) -> Response:
-    """Inhalt eines Init-Artefakts (raw bytes + MIME-Typ, damit Medien
-    wie PNGs in der Preview erscheinen). Pool-Agenten der Reihe nach."""
+    """Content of an init artifact (raw bytes + MIME type, so that media
+    like PNGs appear in the preview). Pool agents in order."""
     from services.compute_client import ComputeAgentError
     last_err: ComputeAgentError | None = None
     for agent in _task_pool_agents(session, task):
@@ -3222,7 +3222,7 @@ def _read_init_artifact(session: Session, task: Task, path: str,
 
 
 def _check_workspace_size(session: Session, task: Task, extra_bytes: int) -> None:
-    """Gesamtvolumen des Aufgaben-Workspaces begrenzen (512 MB)."""
+    """Limit the total volume of the task workspace (512 MB)."""
     existing = sum(f.size for f in workspace_service.task_files(session, task))
     if existing + extra_bytes > MAX_WORKSPACE_TOTAL_BYTES:
         raise HTTPException(
@@ -3235,12 +3235,12 @@ async def list_workspace_files(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Dateibaum der Workspace-Aufgabe (alle Klassen, inkl. hidden).
+    """File tree of the workspace task (all classes, incl. hidden).
 
-    ``files``: effektive Klasse ``access`` + explizite ``file_access``.
-    ``folders``: explizite Ordner-Klassen (effektiv + eigene Setzung).
-    Dazu die Init-Artefakte (.init.sh/.init_hidden.sh-Ergebnisse) als
-    virtuelle read-only [init]-Einträge am realen Pfad (ohne Agenten: leer)."""
+    ``files``: effective class ``access`` + explicit ``file_access``.
+    ``folders``: explicit folder classes (effective + own setting).
+    Plus the init artifacts (.init.sh/.init_hidden.sh results) as
+    virtual read-only [init] entries at the real path (without agents: empty)."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     files = workspace_service.task_files(session, task)
@@ -3263,13 +3263,13 @@ async def list_workspace_files(
         "own": fm.get(p),
     } for p in sorted(fm)]
     out_folders.extend(_init_dir_entries(session, task))
-    # no-store: nach Moves/Deletes darf der Browser keine gecachte (alte)
-    # Liste zeigen, sonst wirken Dateien scheinbar „dupliziert“.
+    # no-store: after moves/deletes the browser must not show a cached (old)
+    # list, otherwise files seem "duplicated".
     return JSONResponse(
         content={
             "files": out_files,
             "folders": out_folders,
-            "folder_order": om,  # Ordner + [init]-Artefakte (Anzeige nur)
+            "folder_order": om,  # Folders + [init] artifacts (display only)
             "total": sum(f["size"] for f in out_files),
         },
         headers={"Cache-Control": "no-store"},
@@ -3283,11 +3283,11 @@ async def read_workspace_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei-Inhalt laden (für den Editor). Binarys: als octet-stream.
+    """Load file content (for the editor). Binaries: as octet-stream.
 
-    Fehlende Disk-Dateien, die als [init]-Artefakt gelistet sind, kommen
-    vom Agenten (MIME-typisiert, damit Medien wie PNGs in der Preview
-    erscheinen)."""
+    Missing disk files that are listed as an [init] artifact come
+    from the agent (MIME-typed, so that media like PNGs
+    appear in the preview)."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     p = _safe_task_path(path)
@@ -3319,7 +3319,7 @@ async def write_workspace_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Textdatei speichern (Editor-Save)."""
+    """Save text file (editor save)."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     p = _safe_task_path(path)
@@ -3346,7 +3346,7 @@ async def create_workspace_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Neue Textdatei anlegen ({path, content})."""
+    """Create a new text file ({path, content})."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     body = await request.json()
@@ -3377,7 +3377,7 @@ async def move_workspace_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei verschieben/umbenennen ({src, dst}) — Klassen-Wechsel = Sichtbarkeit."""
+    """Move/rename file ({src, dst}) — class change = visibility."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     body = await request.json()
@@ -3392,8 +3392,8 @@ async def move_workspace_file(
         if any(q not in real for q in blocked):
             raise HTTPException(
                 403, tr("Init artifact is read-only (regenerate it with a new init build)."))
-    # DB-Datei in einen Init-Ordner zu verschieben würde ihn zu einem
-    # gemischten (editierbaren) Ordner machen → blocken.
+    # Moving a DB file into an init folder would turn it into a
+    # mixed (editable) folder → block.
     _reject_init_dir(session, task, dst)
     try:
         row = workspace_service.move_task_file(session, task, src, dst)
@@ -3412,10 +3412,10 @@ async def reorder_workspace(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Anzeige-Reihenfolge eines Ordners per Drag & Drop ({order: [Pfade]}).
+    """Display order of a folder via drag & drop ({order: [paths]}).
 
-    Dateien, Ordner UND [init]-Artefakte sind sortierbar (gemischt in
-    einer Gruppe) — rein kosmetisch, keine Datei-/Sync-/Grading-Änderung.
+    Files, folders AND [init] artifacts are sortable (mixed in
+    one group) — purely cosmetic, no file/sync/grading change.
     """
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
@@ -3466,7 +3466,7 @@ async def delete_workspace_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei aus dem Aufgaben-Workspace entfernen."""
+    """Remove file from the task workspace."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     p = _safe_task_path(path)
@@ -3483,10 +3483,10 @@ async def set_workspace_access(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Zugriffs-Klasse einer Datei oder eines Ordners setzen.
+    """Set access class of a file or folder.
 
     Body: {path, is_folder, access: null|"readonly"|"hidden"}
-    (null = Datei: erben / Ordner: edit).
+    (null = file: inherit / folder: edit).
     """
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
@@ -3494,8 +3494,8 @@ async def set_workspace_access(
     p = _safe_task_path(str(body.get("path") or ""))
     _reject_init_artifact(session, task, p)
     if body.get("is_folder"):
-        # Klasse setzen legt eine explizite Zeile an → der Init-Ordner
-        # wäre nicht mehr read-only.
+        # Setting a class creates an explicit row → the init folder
+        # would no longer be read-only.
         _reject_init_dir(session, task, p)
     access = body.get("access")
     if access not in (None, "readonly", "hidden"):
@@ -3519,8 +3519,8 @@ async def move_workspace_folder(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Ordner verschieben/umbenennen ({src, dst}) — DB-Rows (Dateien +
-    Ordner-Klassen) werden mitgezogen."""
+    """Move/rename folder ({src, dst}) — DB rows (files +
+    folder classes) are moved along."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     body = await request.json()
@@ -3529,8 +3529,8 @@ async def move_workspace_folder(
     arts = _init_artifact_lookup(session, task)
     blocked = [a for a in arts if a == src or a.startswith(src + "/")]
     if blocked:
-        # Race-Geister (Task-Dateien, die fälschlich im Manifest sind):
-        # Einträge entfernen; echte Init-Artefakte bleiben read-only.
+        # Race ghosts (task files wrongly in the manifest):
+        # remove entries; real init artifacts stay read-only.
         real = {f.path for f in workspace_service.task_files(session, task)}
         _drop_init_artifact_entries(
             session, task, [q for q in blocked if q in real])
@@ -3538,8 +3538,8 @@ async def move_workspace_folder(
             raise HTTPException(
                 403, tr("Contains init artifacts — these are read-only "
                         "(regenerate them with a new init build)."))
-    # Ziel in/an einen Init-Ordner → blocken (Deckung mit delete: ein
-    # Init-Ordner hat Artefakte im Subtree und wird oben schon blockt).
+    # Target in/at an init folder → block (coverage with delete: an
+    # init folder has artifacts in the subtree and is already blocked above).
     _reject_init_dir(session, task, dst)
     try:
         workspace_service.move_folder(session, task, src, dst)
@@ -3556,17 +3556,17 @@ async def create_workspace_folder(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """(Möglichlicherweise leeren) Ordner anlegen ({path}) — persistiert
-    als Disk-Verzeichnis + explizite Zeile (access=NULL=edit), bleibt also
-    auch leer sichtbar (Baum, Student-Ansicht, frische Volumes)."""
+    """Create a (possibly empty) folder ({path}) — persisted
+    as a disk directory + explicit row (access=NULL=edit), so it stays
+    visible even when empty (tree, student view, fresh volumes)."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     body = await request.json()
     p = _safe_task_path(str(body.get("path") or ""))
     _reject_init_artifact(session, task, p)
     _reject_init_dir(session, task, p)
-    # Konflikt direkt prüfen (nicht am Fehlertext): Datei am Pfad oder
-    # explizite Ordner-Zeile → 409 (impliziter Ordner wird nur explizit).
+    # Check conflict directly (not via error text): file at the path or
+    # explicit folder row → 409 (implicit folder only becomes explicit).
     if (file_disk_path(task.id, p).is_file()
             or p in workspace_service.folder_map(session, task)):
         raise HTTPException(409, tr("File or folder already exists."))
@@ -3585,8 +3585,8 @@ async def delete_workspace_folder(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Ordner-Subtree entfernen: Disk (Verzeichnis inkl. Inhalt) + alle
-    DB-Rows (Dateien + Ordner-Klassen, auch verschachtelt)."""
+    """Remove folder subtree: disk (directory incl. contents) + all
+    DB rows (files + folder classes, also nested)."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     p = _safe_task_path(path)
@@ -3594,8 +3594,8 @@ async def delete_workspace_folder(
     arts = _init_artifact_lookup(session, task)
     blocked = [a for a in arts if a == p or a.startswith(p + "/")]
     if blocked:
-        # Race-Geister (Task-Dateien, die fälschlich im Manifest sind):
-        # Einträge entfernen; echte Init-Artefakte bleiben read-only.
+        # Race ghosts (task files wrongly in the manifest):
+        # remove entries; real init artifacts stay read-only.
         real = {f.path for f in workspace_service.task_files(session, task)}
         _drop_init_artifact_entries(
             session, task, [q for q in blocked if q in real])
@@ -3603,8 +3603,8 @@ async def delete_workspace_folder(
             raise HTTPException(
                 403, tr("Contains init artifacts — these are read-only "
                         "(regenerate them with a new init build)."))
-    # "Nicht gefunden" direkt prüfen (nicht am Fehlertext): weder Verzeichnis
-    # noch Datei-/Ordner-Zeilen im Subtree → 404.
+    # Check "not found" directly (not via error text): neither directory
+    # nor file/folder rows in the subtree → 404.
     disk = file_disk_path(task.id, p)
     rows = ([f.path for f in workspace_service.task_files(session, task)]
             + list(workspace_service.folder_map(session, task)))
@@ -3624,16 +3624,16 @@ async def sync_workspace(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Asset-Sync + Init-Build erzwungen neu ausführen (Sync-&-Init-Button).
+    """Force re-run of asset sync + init build (sync & init button).
 
-    Im Gegensatz zum automatischen Sync bei Task-Save (idempotent über
-    den init-Hash) wird der Init-Build hier erzwungen: .init.sh läuft
-    komplett neu, die alten Init-Artefakte werden zuerst gelöscht und
-    dann neu erzeugt (Manifest = exakt das Ergebnis dieses Laufs).
-    Achtung: Downloads im Skript werden bei einem Force-Run wiederholt.
+    In contrast to the automatic sync on task save (idempotent via
+    the init hash) the init build is forced here: .init.sh runs
+    completely anew, the old init artifacts are deleted first and
+    then recreated (manifest = exactly the result of this run).
+    Caution: downloads in the script are repeated on a force run.
 
-    Läuft im Hintergrund; der Status ist danach in
-    task.workspace_assets_status (per GET /tasks/{id} pollen).
+    Runs in the background; the status is afterwards in
+    task.workspace_assets_status (poll via GET /tasks/{id}).
     """
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
@@ -3650,12 +3650,12 @@ async def workspace_init_build(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Task-Image (.init.sh) erzwungen neu bauen — Force-Rebuild-Button.
+    """Force re-build of the task image (.init.sh) — force-rebuild button.
 
-    Der Init-Build ist normalerweise über den init-Hash idempotent;
-    hier wird er erzwungen (Skript läuft komplett neu, alte Init-
-    Artefakte werden gelöscht + neu erzeugt). Läuft wie der Sync im
-    Hintergrund (on_task_saved → init_build je Agent).
+    The init build is normally idempotent via the init hash;
+    here it is forced (script runs completely anew, old init
+    artifacts are deleted + recreated). Runs in the background like the sync
+    (on_task_saved → init_build per agent).
     """
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
@@ -3672,10 +3672,10 @@ async def workspace_init_status(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Live-Init-Status je Engine (none|ready|building|failed|idle).
+    """Live init status per engine (none|ready|building|failed|idle).
 
-    Wird von der Aufgaben-UI gepollt, solange ein Init-Build läuft
-    (bzw. nach einem Force-Rebuild).
+    Polled by the task UI while an init build is running
+    (or after a force rebuild).
     """
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
@@ -3719,7 +3719,7 @@ async def workspace_init_stop(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Aktiven Init-Build abbrechen (je Engine des Pools)."""
+    """Cancel active init build (per engine of the pool)."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     from services.compute_client import ComputeAgentError
@@ -3747,15 +3747,15 @@ async def workspace_init_stop(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# WORKSPACE: MUSTERLÖSUNG-TESTLAUF (Tutor, 🧪-Button)
+# WORKSPACE: SAMPLE SOLUTION TEST RUN (tutor, 🧪 button)
 # ═══════════════════════════════════════════════════════════════════
 
 async def _test_run_from_db(session: Session, user: User, run_id: str,
                             stale: bool = False) -> dict:
-    """Persistierten Testlauf aus der DB zurückgeben (Agent-404-Fallback).
+    """Return persisted test run from the DB (agent 404 fallback).
 
-    stale=True: Agent kennt den Lauf nicht mehr (z. B. nach Neustart) →
-    noch „running“ stehende Rows werden auf „killed“ gesetzt.
+    stale=True: agent no longer knows the run (e.g. after restart) →
+    rows still standing at "running" are set to "killed".
     """
     run = session.exec(select(WorkspaceRun).where(
         WorkspaceRun.run_id == run_id,
@@ -3786,11 +3786,11 @@ async def workspace_test_run(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Musterlösung-Testlauf (🧪): ephemerer Container mit frischem
-    Volume, alle Task-Dateien inkl. 👤 injiziert, führt .test_solution.sh
-    aus (Overlay .solution/ + run.sh + test.sh + .test_private.sh).
-    Das Lauf-Workspace wird nach dem finalen Status deterministisch
-    gelöscht."""
+    """Sample solution test run (🧪): ephemeral container with fresh
+    volume, all task files incl. 👤 injected, runs .test_solution.sh
+    (overlay .solution/ + run.sh + test.sh + .test_private.sh).
+    The run workspace is deleted deterministically after the final
+    status."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     if not workspace_service.is_enabled(session, task.course_id):
@@ -3836,8 +3836,8 @@ async def workspace_test_run_status(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Status eines Testlaufs (Live-Log); beim finalen Status räumt das
-    Backend das ephemere Lauf-Workspace deterministisch auf."""
+    """Status of a test run (live log); on the final status the
+    backend deterministically cleans up the ephemeral run workspace."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     from services.compute_client import ComputeAgentError
@@ -3852,7 +3852,7 @@ async def workspace_test_run_status(
         if e.status == 404:
             return await _test_run_from_db(session, user, run_id, stale=True)
         raise HTTPException(502, e.message)
-    # Normalisierung: Agent liefert stdout/stderr als Zeilenliste
+    # Normalization: agent delivers stdout/stderr as a list of lines
     for field in ("stdout", "stderr"):
         if isinstance(status.get(field), list):
             status[field] = "\n".join(status[field])
@@ -3877,7 +3877,7 @@ async def workspace_test_run_stop(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Laufenden Musterlösung-Testlauf stoppen."""
+    """Stop running sample solution test run."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     from services.compute_client import ComputeAgentError
@@ -3901,7 +3901,7 @@ async def workspace_compute_status(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Compute-Status für die Aufgaben-UI (Banner degradierte Modus)."""
+    """Compute status for the task UI (degraded mode banner)."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     status = workspace_service.status(session, task.course_id)
@@ -3917,9 +3917,9 @@ async def download_task_package(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Tutor-Download-Paket (Aufgaben-Vorlage): Vollpaket inkl. .solution/
-    .tests/ und compose mit verify-Service. ?role=student liefert die
-    Student-Variante (ohne private Dateien) zum Weitergeben."""
+    """Tutor download package (task template): full package incl. .solution/
+    .tests/ and compose with verify service. ?role=student delivers the
+    student variant (without private files) for handing out."""
     from services.compose_gen import build_package
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
@@ -3945,9 +3945,9 @@ async def download_submission_package(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Tutor-Download-Paket einer Einreichung (Student-Dateien + private
-    Dateien + verify-Service). ?role=student → nur die Student-Variante
-    (z.B. zur Rückgabe an den Studenten)."""
+    """Tutor download package of a submission (student files + private
+    files + verify service). ?role=student → student variant only
+    (e.g. for handing back to the student)."""
     from services.compose_gen import build_package
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
@@ -3969,7 +3969,7 @@ async def download_submission_package(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# WORKSPACE: RUN-HISTORIE (Tutor)
+# WORKSPACE: RUN HISTORY (tutor)
 # ═══════════════════════════════════════════════════════════════════
 
 
@@ -3980,7 +3980,7 @@ async def list_submission_runs(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Run-Historie einer Einreichung (Grading-Läufe), neueste zuerst."""
+    """Run history of a submission (grading runs), newest first."""
     task = await _load_workspace_task(task_id, session, user)
     _require_workspace_task(task)
     submission = session.get(Submission, submission_id)
@@ -4014,7 +4014,7 @@ async def list_submission_runs(
 # ═══════════════════════════════════════════════════════════════════
 
 def _check_course_prof_admin(user: User, course_id: int, session: Session) -> None:
-    """PROF im Kurs oder globaler Admin (Compute-Settings ändern)."""
+    """PROF in the course or global admin (change compute settings)."""
     if user.role == GlobalUserRole.ADMIN:
         return
     membership = session.exec(
@@ -4027,8 +4027,8 @@ def _check_course_prof_admin(user: User, course_id: int, session: Session) -> No
 
 
 def _compute_settings_payload(session: Session, course_id: int) -> dict:
-    """Kurs-Overrides (None = global) + effektiv gültige Konfiguration
-    (Agenten ohne API-Key)."""
+    """Course overrides (None = global) + effectively valid configuration
+    (agents without API key)."""
     cs = session.exec(
         select(CourseSettings).where(CourseSettings.course_id == course_id)
     ).first()
@@ -4057,7 +4057,7 @@ async def get_compute_settings(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Overrides + effektiv gültige Compute-Konfiguration."""
+    """Course overrides + effectively valid compute configuration."""
     _check_course_prof_admin(user, course_id, session)
     return _compute_settings_payload(session, course_id)
 
@@ -4068,12 +4068,12 @@ async def course_compute_engines(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Effektive Compute-Engines des Kurses mit Health + GPU (detektiert).
+    """Effective compute engines of the course with health + GPU (detected).
 
-    Für die UI-Auswahl (Task-Editor: Engine-Dropdown, Kurs-Settings:
-    Install-Picker). Health-Cache (30 s) wird bewusst genutzt.
+    For the UI selection (task editor: engine dropdown, course settings:
+    install picker). The health cache (30 s) is deliberately used.
 
-    Read-only: PROF, TUTOR (Task-Editor: Engine-Auswahl) und Admin.
+    Read-only: PROF, TUTOR (task editor: engine selection) and admin.
     """
     _check_course_role(user, course_id, session)
     return workspace_service.status(session, course_id)
@@ -4085,10 +4085,10 @@ async def course_compute_sessions(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Laufende Workspace-Sessions des Kurses je Engine
-    (Aufgabe/Student/Image) — Kurs-Settings, Compute-Engine-Dropdown.
+    """Running workspace sessions of the course per engine
+    (task/student/image) — course settings, compute engine dropdown.
 
-    Read-only: PROF, TUTOR und Admin (wie /compute/engines).
+    Read-only: PROF, TUTOR and admin (like /compute/engines).
     """
     _check_course_role(user, course_id, session)
     return {"agents": workspace_service.engine_sessions(session, course_id)}
@@ -4107,12 +4107,12 @@ async def course_compute_test(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Einzelne Engine testen (ohne Cache, frische Health-Abfrage).
+    """Test a single engine (no cache, fresh health query).
 
-    url+key: direkt aus dem Formular (neue, noch nicht gespeicherte
-    Kurs-Engine); sonst name: aus der effektiven Registry — so lassen
-    sich auch globale Engines testen, deren Keys der Kurs-UI verborgen
-    bleiben.
+    url+key: directly from the form (new, not yet saved
+    course engine); otherwise name: from the effective registry — so
+    global engines can be tested too, whose keys stay hidden from
+    the course UI.
     """
     _check_course_prof_admin(user, course_id, session)
     from services.compute_client import ComputeAgentError, ComputeClient
@@ -4155,10 +4155,10 @@ async def put_compute_settings(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Kurs-Overrides setzen. `null` = Reset auf Global/Standard.
+    """Set course overrides. `null` = reset to global/default.
 
-    Raw-JSON statt Pydantic, damit `null` (Reset) von "Feld fehlt"
-    unterscheidbar bleibt.
+    Raw JSON instead of Pydantic, so that `null` (reset) remains
+    distinguishable from "field missing".
     """
     _check_course_prof_admin(user, course_id, session)
     try:

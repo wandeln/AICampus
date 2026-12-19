@@ -1,41 +1,41 @@
 #!/usr/bin/env python3
 """
-One-Shot-Migration: Workspace-Pfad-Konvention → explizite Zugriffsklassen.
+One-shot migration: workspace path convention → explicit access classes.
 
-Für alle Tasks mit task_type=workspace:
+For all tasks with task_type=workspace:
 
-  DB (task_workspace_files.access, bisher alle NULL):
-    - run.sh / init.sh (Wurzel)         → "readonly"
-    - .solution/*  und  .tests/*        → "hidden"
-    - init_private.sh (falls vorhanden) → "hidden"
-    - Rest                              → bleibt NULL (= "edit")
+  DB (task_workspace_files.access, so far all NULL):
+    - run.sh / init.sh (root)           → "readonly"
+    - .solution/*  and  .tests/*        → "hidden"
+    - init_private.sh (if present)      → "hidden"
+    - rest                              → stays NULL (= "edit")
 
-  Neue Ordner-Rows (task_workspace_folders):
-    - data/   → "readonly"  (falls Dateien unter data/ existieren)
-    - tests/  → "readonly"  (falls Dateien unter tests/ existieren)
+  New folder rows (task_workspace_folders):
+    - data/   → "readonly"  (if files exist under data/)
+    - tests/  → "readonly"  (if files exist under tests/)
 
   Disk:
-    - data/workspaces/{task}/.private/*  →  Task-Root
+    - data/workspaces/{task}/.private/*  →  task root
       (.private/.solution/* → .solution/*, .private/.tests/* → .tests/*)
-      Danach wird .private/ entfernt. KRITISCH: die DB-Rows zeigen auf
-      die Root-Pfade — ohne den Move wären alle 👤-Dateien „verloren".
-    - init.sh: /assets/-Pfade → /workspace/ (neues Mount-Layout) +
-      Checksum/Size-Update im DB-Row.
+      Afterwards .private/ is removed. CRITICAL: the DB rows point to
+      the root paths — without the move all 👤 files would be "lost".
+    - init.sh: /assets/ paths → /workspace/ (new mount layout) +
+      checksum/size update in the DB row.
 
-  Achtung: Das Skript ruft bewusst NICHT migrate_schema() auf — das würde
-  die is_public-Spalte dropen, während die alte App noch läuft. Die
-  benötigten Schema-Änderungen (access-Spalte, Ordner-Tabelle) werden
-  hier idempotent per rohem DDL nachgezogen; der is_public-Drop passiert
-  beim Neustart der neuen App automatisch.
+  Note: the script deliberately does NOT call migrate_schema() — that would
+  drop the is_public column while the old app is still running. The
+  required schema changes (access column, folder table) are applied
+  here idempotently via raw DDL; the is_public drop happens
+  automatically when the new app restarts.
 
-Idempotenz-Guard (ohne --force):
-  Abbruch, wenn die is_public-Spalte bereits fehlt (neues Schema aktiv)
-  ODER bereits Ordner-Zeilen existieren (Migration schon gelaufen).
-  Die Einzelschritte sind zusätzlich einzeln idempotent, damit ein
-  --force-Lauf nichts zweimal verändert.
+Idempotency guard (without --force):
+  Abort if the is_public column is already missing (new schema active)
+  OR folder rows already exist (migration already ran).
+  The individual steps are additionally idempotent on their own so that
+  a --force run changes nothing twice.
 
-Aufruf (im AICampus-Container, damit Code + DB zusammenpassen — Reihenfolge:
-ERST migrieren, DANN die neue App starten):
+Usage (in the AICampus container so code + DB match — order:
+migrate FIRST, THEN start the new app):
     sudo docker compose -f deploy/compose.local.yml build aicampus
     sudo docker compose -f deploy/compose.local.yml run --rm --no-deps \
         aicampus timeout 300 python -m scripts.migrate_workspace_access --dry-run
@@ -80,7 +80,7 @@ def _table_exists(cur, table: str) -> bool:
 
 
 def _guard() -> None:
-    """Idempotenz-Guard: Abbruch bei bereits migriertem Schema/Datenstand."""
+    """Idempotency guard: abort if schema/data are already migrated."""
     with engine.connect() as conn:
         has_is_public = _column_exists(conn, "task_workspace_files", "is_public")
         folder_rows = 0
@@ -100,8 +100,8 @@ def _guard() -> None:
 
 
 def _ensure_schema(dry_run: bool) -> bool:
-    """access-Spalte + Ordner-Tabelle idempotent nachziehen (ohne is_public-
-    Drop). Liefert True, wenn die access-Spalte (nun) existiert."""
+    """Apply access column + folder table idempotently (without the is_public
+    drop). Returns True if the access column (now) exists."""
     with engine.connect() as conn:
         has_access = _column_exists(conn, "task_workspace_files", "access")
     if not has_access:
@@ -118,7 +118,7 @@ def _ensure_schema(dry_run: bool) -> bool:
         if dry_run:
             print("  [dry-run] CREATE TABLE task_workspace_folders")
         else:
-            create_db_and_tables()  # legt die fehlende Tabelle an
+            create_db_and_tables()  # creates the missing table
             print("  + Tabelle task_workspace_folders angelegt")
     return True
 
@@ -134,7 +134,7 @@ def _task_file_paths(task_id: int) -> list[str]:
 
 
 def _already_accessed(task_id: int, has_access: bool) -> set[str]:
-    """Pfade, die bereits eine explizite Klasse haben (nur mit access-Spalte)."""
+    """Paths that already have an explicit class (only with access column)."""
     if not has_access:
         return set()
     with engine.connect() as conn:
@@ -159,7 +159,7 @@ def _folder_row_exists(task_id: int, path: str) -> bool:
 
 
 def _plan_disk_move(task_id: int) -> list[str]:
-    """.private/* → Task-Root planen; Kollisionen stoppen den Task."""
+    """Plan .private/* → task root; collisions stop the task."""
     base = task_workspace_dir(task_id)
     priv = base / ".private"
     if not priv.is_dir():
@@ -176,7 +176,7 @@ def _plan_disk_move(task_id: int) -> list[str]:
 
 
 def _do_disk_move(task_id: int) -> bool:
-    """Disk-Move ausführen; False bei Kollision (nichts verschoben)."""
+    """Perform the disk move; False on collision (nothing moved)."""
     base = task_workspace_dir(task_id)
     priv = base / ".private"
     for entry in sorted(priv.iterdir()):
@@ -220,8 +220,8 @@ def main() -> int:
                         help="Guard überspringen (z. B. bei Teilauszuständen)")
     args = parser.parse_args()
 
-    # Guard + Schema-Voraussetzungen (trotz --force: access-Spalte wird
-    # nachgezogen, falls sie fehlt).
+    # Guard + schema prerequisites (despite --force: the access column is
+    # applied if it is missing).
     if not args.force:
         _guard()
     has_access = _ensure_schema(args.dry_run)
@@ -248,7 +248,7 @@ def main() -> int:
                         and not args.dry_run and _do_disk_move(task.id)):
                     print("  ✓ .private/ entfernt")
 
-            # 2) access-Werte (nur noch NULL-Rows — Explizites bleibt erhalten)
+            # 2) access values (only NULL rows left — explicit ones are kept)
             ro_files = [p for p in ("run.sh", "init.sh")
                         if p in paths and p not in done]
             hid_files = sorted(
@@ -278,7 +278,7 @@ def main() -> int:
                                  "and access is null"),
                             {"id": task.id, "p": p})
 
-            # 3) Ordner-Rows für data/ und tests/
+            # 3) folder rows for data/ and tests/
             for folder in ("data", "tests"):
                 if any(p.startswith(folder + "/") for p in paths) \
                         and not _folder_row_exists(task.id, folder):
@@ -291,17 +291,17 @@ def main() -> int:
             # 4) init.sh: /assets/ → /workspace/
             if _init_rewriting_needed(task):
                 print("  rewrite init.sh: /assets/ → /workspace/ "
-                      "(Checksum/Size werden aktualisiert)")
+                      "(checksum/size will be updated)")
                 if not args.dry_run:
                     _do_init_rewriting(task)
 
         if args.dry_run:
-            print("\n[dry-run] keine Änderungen vorgenommen.")
+            print("\n[dry-run] no changes made.")
         else:
-            print("\nFertig. Nächster Schritt: neue App starten (dropt is_public):")
+            print("\nDone. Next step: start the new app (drops is_public):")
             print("  sudo docker compose -f deploy/compose.local.yml up -d --build aicampus")
-            print("Danach je Task: 🔄 Sync ausführen — und falls init.sh existiert,")
-            print("das alte Task-Image entfernen (neuer init-Hash) bzw. neu initialisieren.")
+            print("Afterwards per task: run 🔄 Sync — and if init.sh exists,")
+            print("remove the old task image (new init hash) or re-initialize.")
     return 0
 
 

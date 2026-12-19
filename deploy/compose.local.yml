@@ -1,24 +1,24 @@
-# AICampus — lokales Hybrid-Setup (AICampus + Compute-Agent auf EINER Maschine)
+# AICampus — local hybrid setup (AICampus + compute agent on ONE machine)
 #
-# Start (vom Repo-Root):
+# Start (from the repo root):
 #   docker compose -f deploy/compose.local.yml up --build -d
 #
-# Voraussetzungen:
-#   - Docker auf dem Host
-#   - .env im Repo-Root (wie bei der nativen Installation)
-#   - AGENT_KEY: gleiche Key-Variable wie COMPUTE_AGENT_KEY im .env
-#     (per Shell-Export oder deploy/.env — Compose-Interpolation liest
-#     keinen env_file!)
+# Prerequisites:
+#   - Docker on the host
+#   - .env in the repo root (as with the native installation)
+#   - AGENT_KEY: same key variable as COMPUTE_AGENT_KEY in .env
+#     (via shell export or deploy/.env — compose interpolation does not
+#     read an env_file!)
 #
-# GPU-Trainings: nvidia-container-toolkit auf dem HOST installieren
-# (der Agent steuert den Host-Daemon über docker.sock; Container starten
-# automatisch mit den in der Engine-UI erlaubten GPUs).
+# GPU trainings: install nvidia-container-toolkit on the HOST
+# (the agent controls the host daemon via docker.sock; containers start
+# automatically with the GPUs allowed in the engine UI).
 #
-# Hinweis: Im Docker-Betrieb ist der Agent für AICampus unter
-# http://compute-agent:8700 erreichbar (Compose-Netz). Falls die
-# Admin-Registry (Compute/Workspace) konfiguriert ist, dort genau diese
-# URL eintragen — das .env-Fallback-URL http://127.0.0.1:8700 ist im
-# Container-Modus NICHT erreichbar.
+# Note: in Docker operation the agent is reachable for AICampus at
+# http://compute-agent:8700 (compose network). If the
+# admin registry (compute/workspace) is configured, enter exactly this
+# URL there — the .env fallback URL http://127.0.0.1:8700 is NOT reachable
+# in container mode.
 
 services:
   aicampus:
@@ -27,25 +27,25 @@ services:
     container_name: aicampus
     env_file: ../.env
     extra_hosts:
-      # LLM-Zugriff laeuft ueber einen SSH-Tunnel auf dem HOST (Port 8001).
-      # "host-gateway" = IP des Hosts im Compose-Netz (hier 172.18.0.1),
-      # damit der Tunnel aus dem Container erreichbar ist — Voraussetzung:
-      # Tunnel muss an die Bridge-IP binden: -L 172.18.0.1:8001:localhost:8001
+      # LLM access runs via an SSH tunnel on the HOST (port 8001).
+      # "host-gateway" = IP of the host in the compose network (here 172.18.0.1),
+      # so the tunnel is reachable from the container — prerequisite:
+      # the tunnel must bind to the bridge IP: -L 172.18.0.1:8001:localhost:8001
       - "host.docker.internal:host-gateway"
     environment:
       COMPUTE_AGENT_URL: http://compute-agent:8700
-      # .env hat den Host-Pfad (sqlite:////home/...); im Container liegt die
-      # DB unter dem Mount /app/data
+      # .env has the host path (sqlite:////home/...); in the container the
+      # DB lives under the mount /app/data
       DATABASE_URL: sqlite:////app/data/aicampus.db
     ports:
-      - "127.0.0.1:8000:8000"   # für LAN-Zugriff auf "8000:8000" ändern
+      - "127.0.0.1:8000:8000"   # change to "8000:8000" for LAN access
     volumes:
-      - ../data:/app/data       # DB + Uploads + Workspaces + Submissions
+      - ../data:/app/data       # DB + uploads + workspaces + submissions
     depends_on:
       - compute-agent
     restart: unless-stopped
-    # Container-Logs begrenzen (enthalten u. a. Benutzernamen): max. 5 × 50 MB,
-    # Docker rotiert selbst — die aktuelle Datei bleibt immer erhalten
+    # Limit container logs (they contain usernames, among other things): max. 5 × 50 MB,
+    # Docker rotates on its own — the current file is always kept
     logging:
       driver: json-file
       options:
@@ -59,45 +59,45 @@ services:
     image: aicampus-compute-agent:local
     container_name: aicampus-compute-agent
     environment:
-      AGENT_HOST: "0.0.0.0"     # nur im Compose-Netz erreichbar
+      AGENT_HOST: "0.0.0.0"     # only reachable in the compose network
       AGENT_KEY: ${COMPUTE_AGENT_KEY:-}
       AGENT_PORT: "8700"
       ASSET_ROOT: /opt/aicampus/assets
-      # Host-Pfad zum selben Verzeichnis (der Docker-Daemon auf dem Host
-      # braucht Host-Pfade für die Asset-Bind-Mounts in den Workspaces).
-      # Voraussetzung: Compose vom REPO-ROOT starten (s. Header).
+      # Host path to the same directory (the Docker daemon on the host
+      # needs host paths for the asset bind mounts in the workspaces).
+      # Prerequisite: start compose from the REPO ROOT (see header).
       ASSET_ROOT_HOST: ${PWD}/data/compute-assets
       GPU_ENABLED: auto
       GPU_MAX_JOBS: "8"
       IDLE_TIMEOUT: "1200"
-      # AGENT_INIT_TIMEOUT: "1800"   # init.sh-Build-Timeout (30 min Default)
-      # Sleep-Backup: beim Idle-Kill wandert das Volume hierher und wird
-      # von der Engine gelöscht (Arbeitsstand bleibt auf dem Server,
-      # Restore bei Rückkehr). Compose-Netz-Name der AICampus-App.
+      # AGENT_INIT_TIMEOUT: "1800"   # init.sh build timeout (30 min default)
+      # Sleep backup: on idle kill the volume goes here and is
+      # deleted from the engine (work state stays on the server,
+      # restore on return). Compose network name of the AICampus app.
       AICAMPUS_URL: http://aicampus:8000
     volumes:
-      # Der Agent verwaltet den Docker-Daemon des HOSTS (Workspace-Container,
-      # Images, Volumes leben dort — auch für GPU-Passthrough nötig)
+      # The agent manages the Docker daemon of the HOST (workspace containers,
+      # images, volumes live there — also required for GPU passthrough)
       - /var/run/docker.sock:/var/run/docker.sock
-      # Disk-Quota-Watchdog: Volumes des Docker-Daemons hostseitig
-      # (rw), damit der Agent den Beleg messen und automatisch aufräumen
-      # kann (neueste Dateien bei Quota-Überschreitung löschen) — robust
-      # gegen Killen vom Student-Container aus, auch bei gestopptem
-      # Container. Bei anderem Docker-Data-Root automatisch inaktiv
-      # (Fallback: Messung via docker exec, Aufräumen wird übersprungen).
+      # Disk quota watchdog: volumes of the Docker daemon host-side
+      # (rw), so the agent can measure usage and clean up automatically
+      # (delete newest files on quota overrun) — robust
+      # against kills from the student container, also with a stopped
+      # container. With a different Docker data root automatically inactive
+      # (fallback: measurement via docker exec, cleanup is skipped).
       - /var/lib/docker/volumes:/var/lib/docker/volumes
-      # Bind-Mount statt Named Volume: Der Agent übergibt Asset-Pfade an
-      # den Docker-Daemon, der sie als HOST-Pfad auflöst. Ein Named Volume
-      # wäre dem Daemon nicht als Pfad zugänglich → leere Asset-Mounts.
+      # Bind mount instead of named volume: the agent passes asset paths to
+      # the Docker daemon, which resolves them as HOST paths. A named volume
+      # would not be accessible to the daemon as a path → empty asset mounts.
       - ../data/compute-assets:/opt/aicampus/assets
-      # Optional: GPU-Sichtbarkeit IM Agent-Container (nvidia-smi), damit die
-      # Engine-UI die GPUs der Maschine als Checkboxen anzeigen kann. Ohne die
-      # Mounts meldet Health gpus: [] → UI-Fallback "alle erlauben/keine".
-      # (Pfade je Distribution prüfen, z. B.: find / -name 'libnvidia-ml.so*')
+      # Optional: GPU visibility INSIDE the agent container (nvidia-smi), so the
+      # engine UI can show the machine's GPUs as checkboxes. Without the
+      # mounts health reports gpus: [] → UI fallback "allow all/none".
+      # (check paths per distribution, e.g.: find / -name 'libnvidia-ml.so*')
       # - /usr/bin/nvidia-smi:/usr/bin/nvidia-smi:ro
       # - /lib/x86_64-linux-gnu/libnvidia-ml.so.1:/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1:ro
     ports:
-      # Optional: zusätzlich auf dem Host-Loopback (z. B. für Tests)
+      # Optional: additionally on the host loopback (e.g. for tests)
       - "127.0.0.1:8700:8700"
     restart: unless-stopped
 

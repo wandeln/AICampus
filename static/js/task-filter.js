@@ -1,7 +1,7 @@
-// Gemeinsame Mehr-Schlagwort-Filter-Logik (client-seitig) — dieselbe
-// Semantik wie serverseitig (services/task_filter.py): alle
-// leerzeichen-getrennten Begriffe müssen irgendwo als Teilzeichenfolge
-// vorkommen (UND-Verknüpfung, Groß-/Kleinschreibung egal).
+// Shared multi-keyword filter logic (client-side) — same
+// semantics as on the server (services/task_filter.py): all
+// whitespace-separated terms must occur somewhere as a substring
+// (AND combination, case-insensitive).
 
 function multiKeywordTerms(filterText) {
   return String(filterText || '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -9,14 +9,14 @@ function multiKeywordTerms(filterText) {
 
 function multiKeywordMatches(text, filterText) {
   const terms = multiKeywordTerms(filterText);
-  if (!terms.length) return true; // leeres Suchfeld = kein Filter
+  if (!terms.length) return true; // empty search field = no filter
   if (!text) return false;
   const t = String(text).toLowerCase();
   return terms.every(term => t.includes(term));
 }
 
-// ─── Filter-Panel ein-/ausblenden ────────────────────────────
-// Toggle-Button blendet das Panel (hidden-Klasse) ein und aus.
+// ─── Show/hide filter panel ────────────────────────────
+// The toggle button shows and hides the panel (hidden class).
 function initFilterToggle(btn, panel) {
   btn.addEventListener('click', () => {
     const open = panel.classList.toggle('hidden') === false;
@@ -24,20 +24,20 @@ function initFilterToggle(btn, panel) {
   });
 }
 
-// ─── Filter-Chips (Facetten) ─────────────────────────────────
+// ─── Filter chips (facets) ─────────────────────────────────
 // groups: [{ id, label, multi, values: [{ value, label }] }]
-// Innerhalb einer Gruppe OR, zwischen Gruppen AND.
-//   multi: false → Single-Select-Toggle (Klick aktiviert, erneuter Klick
-//                  deaktiviert, Klick auf anderen Wert wechselt)
-//   multi: true  → Toggle pro Wert
-// row (optional): Gruppen mit gleicher row-ID teilen sich eine Zeile
-// (Label der ersten Gruppe der Zeile wird angezeigt).
-// initial (optional): { [groupId]: string[] } — vorab aktivierte Werte
-// (z. B. aus der URL).
-// Liefert { get, set, setMany, clear, hasActive }:
-//   get()        → { [groupId]: string[] } (aktive Werte)
-//   clear()      → alle Chips deaktivieren (+ onChange)
-//   hasActive()  → true, wenn mindestens ein Chip aktiv
+// Within a group OR, between groups AND.
+//   multi: false → single-select toggle (click activates, another click
+//                  deactivates, click on another value switches)
+//   multi: true  → toggle per value
+// row (optional): groups with the same row ID share a row
+// (the label of the first group of the row is shown).
+// initial (optional): { [groupId]: string[] } — pre-activated values
+// (e.g. from the URL).
+// Returns { get, set, setMany, clear, hasActive }:
+//   get()        → { [groupId]: string[] } (active values)
+//   clear()      → deactivate all chips (+ onChange)
+//   hasActive()  → true if at least one chip is active
 function initFilterChips(container, groups, onChange, initial) {
   const state = {};
   const buttons = [];
@@ -94,11 +94,11 @@ function initFilterChips(container, groups, onChange, initial) {
     if (onChange) onChange();
   }
 
-  paint(); // initialer State (z. B. aus URL) sichtbar machen
+  paint(); // make initial state (e.g. from URL) visible
 
   return {
     get: () => Object.fromEntries(Object.entries(state).map(([k, s]) => [k, [...s]])),
-    // Gruppe auf exakt diese Werte setzen (leer = keine aktiv) — löst onChange aus
+    // Set the group to exactly these values (empty = none active) — triggers onChange
     set: (groupId, values) => {
       const s = state[groupId];
       if (!s) return;
@@ -106,7 +106,7 @@ function initFilterChips(container, groups, onChange, initial) {
       for (const v of values) s.add(v);
       sync();
     },
-    // Mehrere Gruppen auf einmal setzen ({ [groupId]: string[] }) — ein onChange
+    // Set several groups at once ({ [groupId]: string[] }) — a single onChange
     setMany: (map) => {
       for (const [groupId, values] of Object.entries(map)) {
         const s = state[groupId];

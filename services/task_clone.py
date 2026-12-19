@@ -1,9 +1,9 @@
-"""Aufgabe kopieren (Aufgabe duplizieren + Kurs duplizieren).
+"""Copy a task (duplicate task + duplicate course).
 
-Kopiert alle Aufgaben-Daten inkl. Workspace-Dateien/-Rows und Upload-Dateien
-— ohne Einreichungen, Feedback, Hints, Lauf-Historie und
-``workspace_assets_status`` (die Kopie bekommt ihren eigenen Asset-Sync +
-Init-Build: danach ``schedule_task_sync`` aufrufen, s. needs_workspace_sync).
+Copies all task data incl. workspace files/rows and upload files
+— without submissions, feedback, hints, run history and
+``workspace_assets_status`` (the copy gets its own asset sync +
+init build: afterwards call ``schedule_task_sync``, see needs_workspace_sync).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from database.models import (
 from services import upload_service
 from services.workspace_service import task_workspace_dir
 
-# Felder, die 1:1 übernommen werden (Texte mit Medien-Referenzen s. _REWRITE)
+# Fields copied 1:1 (texts with media references: see _REWRITE)
 _COPY_FIELDS = (
     "task_type", "max_points", "max_attempts", "deadline", "mc_data",
     "is_visible", "hints_enabled", "auto_grading_enabled", "solution_release",
@@ -44,8 +44,8 @@ def clone_task(
     display_order: int,
     rewrite: Callable[[str], str] = lambda s: s,
 ) -> Task:
-    """Kopie anlegen (flush, kein Commit). rewrite: z.B. Medien-URLs
-    /media/{alt}/ → /media/{neu}/ beim Kurs-Duplizieren."""
+    """Create the copy (flush, no commit). rewrite: e.g. media URLs
+    /media/{old}/ → /media/{new}/ when duplicating a course."""
     dst = Task(
         course_id=course_id,
         created_by=created_by,
@@ -55,7 +55,7 @@ def clone_task(
         **{f: (rewrite(v) if (v := getattr(src, f)) else v) for f in _REWRITE},
     )
     session.add(dst)
-    session.flush()  # ID für die Dateipfade
+    session.flush()  # ID for the file paths
     try:
         if src.task_type == TaskType.WORKSPACE:
             _copy_workspace_content(session, src, dst)
@@ -73,7 +73,7 @@ def needs_workspace_sync(task: Task) -> bool:
 
 
 def _copy_workspace_content(session: Session, src: Task, dst: Task) -> None:
-    """Workspace-Inhalt (Disk-Dateien + DB-Rows) auf die Kopie übertragen."""
+    """Transfer workspace content (disk files + DB rows) to the copy."""
     src_dir = task_workspace_dir(src.id)  # type: ignore[arg-type]
     if src_dir.is_dir():
         shutil.copytree(src_dir, task_workspace_dir(dst.id))  # type: ignore[arg-type]

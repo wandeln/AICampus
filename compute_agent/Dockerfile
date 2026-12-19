@@ -1,12 +1,12 @@
 # Compute-Agent (FastAPI + docker-CLI)
 #
-# Der Agent spricht den Docker-Daemon des Hosts über docker.sock.
-# Sicherheit: keine Host-Ports publishen (außer 127.0.0.1 für den
-# Hybrid-Betrieb), kein AGENT_KEY = leer in Produktion.
+# The agent talks to the host's Docker daemon via docker.sock.
+# Security: do not publish host ports (except 127.0.0.1 for hybrid
+# operation), no empty AGENT_KEY in production.
 
-# Relay-Quellcode zuerst kompilieren (Go-Stage) — das statische Binary
-# (~1–2 MB) landet im Agent-Image und wird on-demand per `docker cp`
-# in die Workspace-Container kopiert (Preview-Tunnel).
+# Compile relay source first (Go stage) — the static binary
+# (~1–2 MB) ends up in the agent image and is copied on demand via `docker cp`
+# into the workspace containers (preview tunnel).
 FROM golang:1.24-alpine AS relay
 WORKDIR /build
 COPY compute_agent/relay/go.mod compute_agent/relay/relay.go .
@@ -17,11 +17,11 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    # Container-intern: 0.0.0.0 binden (Erreichbarkeit nur über das
-    # Compose-Netz / host-gebundenen Port — s. deploy/README.md)
+    # Inside the container: bind 0.0.0.0 (reachable only via the
+    # compose network / host-bound port — see deploy/README.md)
     AGENT_HOST=0.0.0.0
 
-# docker-CLI (spricht den Daemon des Hosts via Socket)
+# docker-CLI (talks to the host daemon via socket)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends docker-cli ca-certificates \
     && rm -rf /var/lib/apt/lists/*

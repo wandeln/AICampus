@@ -1,11 +1,11 @@
 """
-Soft Delete (Papierkorb) für Kurs-Inhalte: Task, Material, Kapitel, Medium.
+Soft delete (trash) for course content: task, material, chapter, medium.
 
-- `soft_delete` / `restore` setzen nur `deleted_at` (reversibel, Dateien
-  bleiben auf der Platte, Kinder-Zeilen unangetastet).
-- `hard_delete_*` = endgültige Kaskade inkl. Dateien, extrahiert aus den
-  alten Lösch-Endpoints. Wird NICHT aus dem UI aufgerufen — nur vom
-  CLI-Purge (scripts/purge_trash.py).
+- `soft_delete` / `restore` only set `deleted_at` (reversible, files
+  stay on disk, child rows untouched).
+- `hard_delete_*` = permanent cascade incl. files, extracted from the
+  old delete endpoints. NOT called from the UI — only from the
+  CLI purge (scripts/purge_trash.py).
 """
 
 import logging
@@ -41,50 +41,50 @@ from services.workspace_service import workspace_service
 logger = logging.getLogger(__name__)
 
 
-# ─── Soft Delete / Restore ─────────────────────────────────────────────
+# ─── Soft delete / restore ─────────────────────────────────────────────
 
 
 def soft_delete(session: Session, entity) -> None:
-    """Entity in den Papierkorb legen (nur `deleted_at` setzen)."""
+    """Put the entity into the trash (only set `deleted_at`)."""
     entity.deleted_at = datetime.now()
     session.add(entity)
     session.commit()
 
 
 def restore(session: Session, entity) -> None:
-    """Entity aus dem Papierkorb wiederherstellen."""
+    """Restore the entity from the trash."""
     entity.deleted_at = None
     session.add(entity)
     session.commit()
 
 
-# ─── Endgültige Löschung (nur CLI-Purge) ──────────────────────────────
+# ─── Permanent deletion (CLI purge only) ──────────────────────────────
 
 
 def run_cleanups(cleanups: list) -> None:
-    """Datei-/Agent-Aufräumen NACH dem Commit ausführen (best effort: die Daten
-    sind in der DB bereits weg — ein Fehler hinterlässt höchstens Dateireste)."""
+    """Run file/agent cleanup AFTER the commit (best effort: the data
+    is already gone from the DB — an error leaves at most file leftovers)."""
     for cleanup in cleanups:
         try:
             cleanup()
         except Exception as e:  # noqa: BLE001
-            logger.warning("Purge: Datei-Aufräumen fehlgeschlagen: %s", e)
+            logger.warning("Purge: File cleanup failed: %s", e)
 
 
 def delete_task_rows(session: Session, task: Task) -> list:
-    """Alle DB-Zeilen einer Aufgabe löschen (Workspace, Einreichungen inkl.
-    Feedback, Hints, Entwürfe, Versionen, Task) — OHNE Commit.
+    """Delete all DB rows of a task (workspace, submissions incl.
+    feedback, hints, drafts, versions, task) — WITHOUT commit.
 
-    Dateien und Agent-Ressourcen werden hier nur eingesammelt: Die zurück-
-    gegebenen Funktionen führt der Aufrufer erst NACH dem Commit aus
-    (`run_cleanups`). Scheitert der Commit, bleibt die Aufgabe damit
-    vollständig (inkl. Dateien) im Papierkorb wiederherstellbar.
+    Files and agent resources are only collected here: the returned
+    functions are run by the caller only AFTER the commit
+    (`run_cleanups`). If the commit fails, the task thus remains
+    fully restorable (incl. files) from the trash.
     """
     task_id = task.id
     cleanups = [partial(upload_service.cleanup_task, task_id)]
-    # Workspace-Zeilen können auch bei nicht-Workspace-Typen vorhanden sein
-    # (z. B. per Typ-Wechsel verwaist) — dann ebenfalls aufräumen, sonst
-    # bricht session.delete(task) mit IntegrityError ab.
+    # Workspace rows can also exist for non-workspace types
+    # (e.g. orphaned by a type change) — clean them up too, otherwise
+    # session.delete(task) aborts with IntegrityError.
     task_has_workspace_rows = session.exec(
         select(TaskWorkspaceFile.id).where(TaskWorkspaceFile.task_id == task_id)
     ).first() is not None
@@ -92,8 +92,8 @@ def delete_task_rows(session: Session, task: Task) -> list:
         cleanups.append(workspace_service.cleanup_plan(session, task, final=True))
         workspace_service.delete_task_db_rows(session, task)
 
-    # Handschrift-Nutzungsprotokoll (reine Metadaten, Begleitforschung) nur
-    # lösen statt löschen — wie beim Löschen einer Einreichung (api/student)
+    # Handwriting usage log (pure metadata, accompanying research) only
+    # detach instead of delete — as when deleting a submission (api/student)
     session.exec(update(HandwritingConversion)
                  .where(HandwritingConversion.task_id == task_id).values(task_id=None))
     session.exec(update(HandwritingConversion)
@@ -101,12 +101,12 @@ def delete_task_rows(session: Session, task: Task) -> list:
                      select(Submission.id).where(Submission.task_id == task_id)))
                  .values(submission_id=None))
     session.exec(delete(TaskDraft).where(TaskDraft.task_id == task_id))
-    # Media-Usages der Aufgabe (FK nach tasks.id) + Applet-Zustände
+    # Media usages of the task (FK to tasks.id) + applet states
     session.exec(delete(MediaUsage).where(MediaUsage.task_id == task_id))
     session.exec(delete(AppletState).where(AppletState.ctx == f"task:{task_id}"))
 
     for sub in task.submissions:
-        # Upload-Datei, Extraktions-Cache, Workspace-Snapshot der Einreichung
+        # upload file, extraction cache, workspace snapshot of the submission
         cleanups.append(partial(shutil.rmtree, SUBMISSION_DIR / str(sub.id), ignore_errors=True))
         for fb in sub.feedback_list:
             session.delete(fb)
@@ -114,7 +114,7 @@ def delete_task_rows(session: Session, task: Task) -> list:
     for hint in task.hint_exchanges:
         session.delete(hint)
 
-    # Versions-History der Aufgabe inkl. Datei-Snapshots
+    # Version history of the task incl. file snapshots
     for version in session.exec(
         select(ContentVersion)
         .where(ContentVersion.entity_type == "task")
@@ -130,8 +130,8 @@ def delete_task_rows(session: Session, task: Task) -> list:
 
 
 def hard_delete_task(session: Session, task: Task) -> None:
-    """Aufgabe endgültig löschen (Workspace-Ressourcen, Uploads, alle
-    Einreichungen inkl. Feedback, Hints, Versionen, DB-Row)."""
+    """Permanently delete a task (workspace resources, uploads, all
+    submissions incl. feedback, hints, versions, DB row)."""
     task_course_id = task.course_id
     cleanups = delete_task_rows(session, task)
     session.commit()
@@ -140,10 +140,10 @@ def hard_delete_task(session: Session, task: Task) -> None:
 
 
 def hard_delete_material(session: Session, material: CourseMaterial) -> None:
-    """Material (Slide-Deck) endgültig löschen (Versionen + Usages + DB-Row)."""
+    """Permanently delete material (slide deck) (versions + usages + DB row)."""
     course_id = material.course_id
 
-    # Slide-Decks: Versions-History mit löschen (Skripte nutzen Kapitel, nicht Material)
+    # Slide decks: also delete version history (scripts use chapters, not material)
     if material.material_type == MaterialType.SLIDES:
         session.exec(
             delete(ContentVersion)
@@ -151,7 +151,7 @@ def hard_delete_material(session: Session, material: CourseMaterial) -> None:
             .where(ContentVersion.entity_id == material.id)
         )
 
-    # Fragen (inkl. Antworten) + private Notizen zu diesem Deck löschen
+    # Delete questions (incl. replies) + private notes for this deck
     qids = [q.id for q in session.exec(select(ScriptQuestion).where(ScriptQuestion.deck_id == material.id)).all()]
     if qids:
         session.exec(delete(ScriptQuestionResponse).where(ScriptQuestionResponse.question_id.in_(qids)))  # type: ignore[union-attr]
@@ -159,7 +159,7 @@ def hard_delete_material(session: Session, material: CourseMaterial) -> None:
     session.exec(delete(ScriptNote).where(ScriptNote.deck_id == material.id))
     session.exec(delete(ScriptQASeen).where(ScriptQASeen.deck_id == material.id))  # type: ignore[arg-type]
 
-    # Media-Usages des Materials vorher entfernen (FK nach course_materials.id)
+    # Remove the material's media usages first (FK to course_materials.id)
     session.exec(delete(MediaUsage).where(MediaUsage.material_id == material.id))
 
     session.delete(material)
@@ -168,23 +168,23 @@ def hard_delete_material(session: Session, material: CourseMaterial) -> None:
 
 
 def hard_delete_section(session: Session, section) -> None:
-    """Skriptkapitel endgültig löschen (Fragen → „Allgemein“, Versionen, DB-Row)."""
+    """Permanently delete a script chapter (questions → "General", versions, DB row)."""
     course_id = section.course_id
 
-    # Fragen auf dieses Kapitel bleiben als „Allgemein“ (sonst FK-Verstoß)
+    # Questions on this chapter remain as "General" (otherwise FK violation)
     for q in session.exec(
         select(ScriptQuestion).where(ScriptQuestion.section_id == section.id)
     ).all():
         q.section_id = None
         session.add(q)
-    # Private Notizen ebenso → „Allgemein“
+    # Private notes likewise → "General"
     for n in session.exec(
         select(ScriptNote).where(ScriptNote.section_id == section.id)
     ).all():
         n.section_id = None
         session.add(n)
 
-    # Versions-History des Kapitels mit löschen
+    # Also delete the chapter's version history
     session.exec(
         delete(ContentVersion)
         .where(ContentVersion.entity_type == "script_section")
@@ -197,7 +197,7 @@ def hard_delete_section(session: Session, section) -> None:
 
 
 def hard_delete_media(session: Session, media: CourseMedia) -> None:
-    """Medium endgültig löschen (Versionen + Usages + DB-Row + Datei)."""
+    """Permanently delete a medium (versions + usages + DB row + file)."""
     course_id = media.course_id
 
     if media.media_type == "applet":
@@ -210,13 +210,13 @@ def hard_delete_media(session: Session, media: CourseMedia) -> None:
         session.delete(u)
     session.exec(delete(AppletState).where(AppletState.media_id == media.id))
     session.delete(media)
-    # Teaser-Verweis auflösen, wenn dieses Medium der Kurs-Teaser war
+    # Resolve the teaser reference if this medium was the course teaser
     course = session.get(Course, course_id)
     if course and course.teaser_media_id == media.id:
         course.teaser_media_id = None
     session.commit()
 
     media_service.delete_file(media.file_path)
-    # Live-Update: offene Medien-Listen/Studio-Tabs entfernen die Kachel.
+    # Live update: open media lists/studio tabs remove the tile.
     notifications.push_content_updated(
         session, course_id, "applet" if media.media_type == "applet" else "media", media.id)

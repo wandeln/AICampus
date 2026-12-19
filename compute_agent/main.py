@@ -1,10 +1,10 @@
 """
-Compute-Agent — FastAPI-App (eigener Service auf dem Compute-Server).
+Compute agent — FastAPI app (own service on the compute server).
 
-Spricht die docker-CLI, verwaltet die Workspace-Container (pro
-Aufgabe × Student) und ist die Vertrauensgrenze: Workspace-Specs werden
-hier ERNEUT validiert. Erreichbar nur über 127.0.0.1 (SSH-Tunnel) mit
-HMAC-Op-Tokens.
+Talks to the docker CLI, manages the workspace containers (per
+task × student) and is the trust boundary: workspace specs are
+validated AGAIN here. Reachable only via 127.0.0.1 (SSH tunnel) with
+HMAC op tokens.
 
 Start:  python -m compute_agent
 """
@@ -34,10 +34,10 @@ _stop_event = threading.Event()
 @app.on_event("startup")
 async def _startup() -> None:
     rebuilt = REGISTRY.rebuild_from_docker()
-    logger.info("Agent start (Port %s), Registry: %d Workspace(s) aus Docker",
+    logger.info("Agent start (port %s), registry: %d workspace(s) from Docker",
                 config.PORT, rebuilt)
     threading.Thread(target=reaper_loop, args=(_stop_event,), daemon=True).start()
-    await preview.server.start()  # Preview-Tunnel (zweiter Port, s. preview.py)
+    await preview.server.start()  # preview tunnel (second port, see preview.py)
 
 
 @app.on_event("shutdown")
@@ -50,15 +50,15 @@ def _op(payload: dict, op: str) -> None:
     auth.require_op(payload, op)
 
 
-# ── Fehler-Übersetzung ────────────────────────────────────────────
+# ── Error translation ────────────────────────────────────────────
 
 def _translate(fn):
-    """DockerError/SpecError → HTTPException (einmalig, alle Endpoints).
+    """DockerError/SpecError → HTTPException (once, all endpoints).
 
-    functools.wraps ist zwingend: ohne __wrapped__ würde FastAPI die
-    Wrapper-Signatur (*args, **kwargs) inspizieren und die Dependencies
-    der echten Funktion nicht erkennen. async-Functions brauchen einen
-    eigenen awaitenden Wrapper (sync-Wrapper würde die Coroutine nie ausführen).
+    functools.wraps is mandatory: without __wrapped__ FastAPI would inspect the
+    wrapper signature (*args, **kwargs) and not recognize the dependencies
+    of the real function. async functions need their own awaiting wrapper
+    (a sync wrapper would never execute the coroutine).
     """
     if asyncio.iscoroutinefunction(fn):
         @functools.wraps(fn)
@@ -86,7 +86,7 @@ def _translate(fn):
     return wrapper
 
 
-# ── Health & Übersicht ────────────────────────────────────────────
+# ── Health & overview ────────────────────────────────────────────
 
 @app.get("/health")
 @_translate
@@ -120,24 +120,24 @@ def workspaces_list(payload: dict = Depends(auth.verify_token)) -> dict:
         out.append({
             "key": key,
             "state": states.get(key, "absent"),
-            # Image aus dem gemeldeten Spec (Registry-Rebuild: erst per
-            # POST /workspaces nachgereicht → vorab "").
+            # image from the reported spec (registry rebuild: only supplied later via
+            # POST /workspaces → "" beforehand).
             "image": (info.get("spec") or {}).get("image") or "",
             "last_activity": info["last_activity"],
-            # Reaper-Zyklus (10 s) je Workspace: RAM nur bei laufenden
-            # (docker stats), Disk immer (hostseitig am Volume, geht
-            # auch bei gestopptem Container). None = (noch) ungemessen.
+            # reaper cycle (10 s) per workspace: RAM only for running ones
+            # (docker stats), disk always (host-side on the volume, works
+            # even with a stopped container). None = not (yet) measured.
             "mem": mem.get("usage") if isinstance(mem, dict) else None,
             "disk": disk.get("usage") if isinstance(disk, dict) else None,
             "disk_quota_mb": disk.get("quota_mb") if isinstance(disk, dict) else None,
-            # Sleep-Backup: {at, size} = Volume liegt als tar.gz auf dem
-            # AICampus-Server (Volume auf dieser Engine ist gelöscht).
+            # sleep backup: {at, size} = volume lives as tar.gz on the
+            # AICampus server (volume on this engine is deleted).
             "slept": info.get("sleep"),
         })
     return {"workspaces": out}
 
 
-# ── Workspace-Lifecycle ───────────────────────────────────────────
+# ── Workspace lifecycle ───────────────────────────────────────────
 
 @app.post("/workspaces")
 @_translate
@@ -152,11 +152,11 @@ def workspace_create(body: dict,
         raise spec.SpecError(
             "image fehlt (wird normalerweise von AICampus aus der "
             "Image-Spec der Aufgabe injiziert)")
-    docker_ops.key_parts(key)  # Key-Format validiert
+    docker_ops.key_parts(key)  # key format validated
     REGISTRY.register(key, spec_dict)
-    # Auto-Start-Hold: "user" = manuell gestoppt (endet mit ▶ Starten),
-    # "quota" = Sperre nach Quota-Kill + Auto-Aufräumen (endet, wenn der
-    # Student per ▶ Starten neu startet — s. reaper).
+    # auto-start hold: "user" = manually stopped (ends with ▶ Start),
+    # "quota" = lock after quota kill + auto cleanup (ends when the
+    # student restarts via ▶ Start — see reaper).
     info = REGISTRY.get(key) or {}
     hold = info.get("hold")
     if hold and docker_ops.container_state(key) != "running":
@@ -164,16 +164,16 @@ def workspace_create(body: dict,
                 "held": hold.get("reason")}
     result = docker_ops.ensure_container(key, spec_dict)
     if result.get("fresh"):
-        # Frisches Volume: erst die ✏️-Init-Artefakt-Seeds aus dem
-        # Seed-Store (.seeds/), dann die Starter-Dateien (gewinnen bei
-        # Kollision).
+        # fresh volume: first the ✏️ init artifact seeds from the
+        # seed store (.seeds/), then the starter files (win on
+        # collision).
         course, task, _student = docker_ops.key_parts(key)
         try:
             n_seeds = docker_ops.seed_volume(key, course, task)
             if n_seeds:
                 result["seeds_written"] = n_seeds
         except docker_ops.DockerError:
-            pass  # Seeds sind optional (keine/fehlgeschlagene Init-Artefakte)
+            pass  # seeds are optional (none/failed init artifacts)
         if body.get("starter_files") or body.get("folders"):
             n = docker_ops.write_starter_files(
                 key, body.get("starter_files") or [],
@@ -197,10 +197,10 @@ def workspace_delete(key: str, payload: dict = Depends(auth.verify_token)) -> di
 @app.post("/workspaces/{key}/stop")
 @_translate
 def workspace_stop(key: str, payload: dict = Depends(auth.verify_token)) -> dict:
-    """Manueller Container-Stopp (Volume + Dateien bleiben erhalten).
+    """Manual container stop (volume + files are kept).
 
-    Setzt einen Hold, damit der Status-Poll (POST /workspaces) den
-    Container nicht sofort wieder auto-startet."""
+    Sets a hold so the status poll (POST /workspaces) doesn't
+    immediately auto-start the container again."""
     _op(payload, f"ws:{key}")
     if not REGISTRY.get(key):
         raise HTTPException(status_code=404, detail="Workspace unbekannt")
@@ -212,13 +212,13 @@ def workspace_stop(key: str, payload: dict = Depends(auth.verify_token)) -> dict
 
 @app.get("/workspaces/{key}/volume-tar")
 def workspace_volume_tar(key: str, payload: dict = Depends(auth.verify_token)):
-    """tar.gz des /workspace-Volumes (hostseitig, auch gestoppt).
+    """tar.gz of the /workspace volume (host-side, also when stopped).
 
-    On-Demand-Backup beim manuellen Stopp: AICampus legt es unter
-    data/workspace_backups/ ab (wie das Sleep-Backup), damit Student
-    (Dateibaum, read-only) und LLM-Hinweis den Stand sofort sehen.
-    409, wenn das Volume nicht hostseitig erreichbar ist oder über
-    der Cap liegt (wie beim Sleep-Backup)."""
+    On-demand backup on manual stop: AICampus stores it under
+    data/workspace_backups/ (like the sleep backup) so the student
+    (file tree, read-only) and the LLM hint see the state immediately.
+    409 if the volume is not reachable host-side or exceeds
+    the cap (like with the sleep backup)."""
     _op(payload, f"ws:{key}")
     spec_ = (REGISTRY.get(key) or {}).get("spec") or {}
     quota_mb = spec_.get("disk_quota_mb")
@@ -236,11 +236,11 @@ def workspace_volume_tar(key: str, payload: dict = Depends(auth.verify_token)):
 @_translate
 async def workspace_restore(key: str, request: Request,
                             payload: dict = Depends(auth.verify_token)) -> dict:
-    """Sleep-Backup (tar.gz) in das frische Volume entpacken (hostseitig).
+    """Unpack sleep backup (tar.gz) into the fresh volume (host-side).
 
-    Wird von AICampus direkt nach POST /workspaces mit fresh=true gerufen,
-    wenn auf dem Server ein Backup für diesen Key liegt. Bestehende
-    (Starter-)Dateien werden vom Backup überschrieben."""
+    Called by AICampus directly after POST /workspaces with fresh=true,
+    if a backup for this key exists on the server. Existing
+    (starter) files are overwritten by the backup."""
     _op(payload, f"ws:{key}")
     data = await request.body()
     if not data:
@@ -253,7 +253,7 @@ async def workspace_restore(key: str, request: Request,
 @app.post("/workspaces/{key}/start")
 @_translate
 def workspace_start(key: str, payload: dict = Depends(auth.verify_token)) -> dict:
-    """Expliziter Container-Start (hebt manuellen/Quota-Hold)."""
+    """Explicit container start (lifts manual/quota hold)."""
     _op(payload, f"ws:{key}")
     info = REGISTRY.get(key)
     if not info or not info.get("spec"):
@@ -266,22 +266,22 @@ def workspace_start(key: str, payload: dict = Depends(auth.verify_token)) -> dic
     return result
 
 
-# ── Dateien ─────────────────────────────────────────────────────
+# ── Files ─────────────────────────────────────────────────────
 
 def _touch(key: str) -> None:
     REGISTRY.touch(key)
 
 
 def _reconcile(key: str) -> None:
-    """Datei-Listings zeigen das AKTUELLE Mount-Layout: wenn das Registry
-    eine Spec hält (aus dem letzten Status-Poll), wird der Container
-    dagegen abgeglichen — sonst könnte ein reiner List-Refresh (ohne
-    Status) nach einer Tutor-Änderung der Zugriffs-Klassen noch das alte
-    ro-Mount-Layout anzeigen.
+    """File listings show the CURRENT mount layout: if the registry
+    holds a spec (from the last status poll), the container is
+    reconciled against it — otherwise a pure list refresh (without
+    status) after a tutor change of the access classes could still show the old
+    ro mount layout.
 
-    NUR bei bereits laufendem Container: ensure_container würde einen
-    gestoppten (oder fehlenden) Container sonst on-demand (re-)starten
-    und den manuellen Stopp aufheben."""
+    ONLY for an already running container: ensure_container would otherwise
+    (re-)start a stopped (or missing) container on demand
+    and lift the manual stop."""
     info = REGISTRY.get(key)
     sp = info.get("spec") if info else None
     if sp and docker_ops.container_state(key) == "running":
@@ -311,7 +311,7 @@ def dirs_list(key: str, payload: dict = Depends(auth.verify_token)) -> dict:
 @_translate
 async def dirs_create(key: str, request: Request,
                       payload: dict = Depends(auth.verify_token)) -> dict:
-    """(Möglicherweise leeren) Ordner anlegen ({path})."""
+    """Create (possibly empty) folder ({path})."""
     _op(payload, f"ws:{key}")
     _touch(key)
     body = await request.json()
@@ -353,8 +353,8 @@ async def files_write(key: str, path: str, request: Request,
 @_translate
 async def files_move(key: str, request: Request,
                      payload: dict = Depends(auth.verify_token)) -> dict:
-    """Datei verschieben/umbenennen ({src, dst}) — nur innerhalb der
-    schreibbaren Workspace-Zone (Read-only-Guards in docker_ops)."""
+    """Move/rename file ({src, dst}) — only within the
+    writable workspace zone (read-only guards in docker_ops)."""
     _op(payload, f"ws:{key}")
     _touch(key)
     body = await request.json()
@@ -380,7 +380,7 @@ def files_delete(key: str, path: str,
     return {"ok": True}
 
 
-# ── Ausführung ────────────────────────────────────────────────────
+# ── Execution ────────────────────────────────────────────────────
 
 @app.post("/workspaces/{key}/exec")
 @_translate
@@ -394,10 +394,10 @@ def exec_cmd(key: str, body: dict,
             status_code=409,
             detail="Workspace unbekannt — erst POST /workspaces (mit Spec)")
     sp = info["spec"]
-    # (Kein Quota-Block hier mehr: der Watchdog warnt bei 100% und
-    # stoppt den Container hart bei 150% — s. reaper._check_disk_quota.)
-    # Freie Commands kommen NUR von AICampus (Backend baut sie aus den
-    # Task-Skripten); es gibt kein Default mehr aus der Spec.
+    # (No quota block here anymore: the watchdog warns at 100% and
+    # stops the container hard at 150% — see reaper._check_disk_quota.)
+    # Free commands come ONLY from AICampus (backend builds them from the
+    # task scripts); there is no default from the spec anymore.
     command = str(body.get("command") or "")
     if not command.strip():
         raise HTTPException(status_code=422, detail="Kein Befehl angegeben")
@@ -443,12 +443,12 @@ def run_stop(key: str, run_id: str,
     return {"ok": True}
 
 
-# ── Ports & Terminal (Preview) ─────────────────────────────────
+# ── Ports & terminal (preview) ─────────────────────────────────
 
 @app.get("/workspaces/{key}/ports")
 @_translate
 def workspace_ports(key: str, payload: dict = Depends(auth.verify_token)) -> dict:
-    """Im Container lauschende Ports: {ports: [{port, pid}]} (Preview-UI)."""
+    """Ports listening in the container: {ports: [{port, pid}]} (preview UI)."""
     _op(payload, f"ws:{key}")
     _touch(key)
     return {"ports": docker_ops.list_workspace_ports(key)}
@@ -458,10 +458,10 @@ def workspace_ports(key: str, payload: dict = Depends(auth.verify_token)) -> dic
 @_translate
 def workspace_port_kill(key: str, port: int, force: bool = False,
                         payload: dict = Depends(auth.verify_token)) -> dict:
-    """Prozessbaum des Ports beenden (verifiziert per Re-Scan).
+    """Kill the port's process tree (verified via re-scan).
 
-    Port nicht belegt → 404 · danach noch belegt → 409 (UI kann mit
-    force=true erneut versuchen: SIGKILL statt SIGTERM).
+    Port not in use → 404 · still in use afterwards → 409 (UI can retry with
+    force=true: SIGKILL instead of SIGTERM).
     """
     _op(payload, f"ws:{key}")
     _touch(key)
@@ -471,14 +471,14 @@ def workspace_port_kill(key: str, port: int, force: bool = False,
 
 @app.websocket("/workspaces/{key}/terminal")
 async def terminal_ws(ws_conn: WebSocket, key: str) -> None:
-    """Terminal (PTY) im Workspace-Container.
+    """Terminal (PTY) in the workspace container.
 
-    Token per Query-Param (kein Header-Mechanismus bei WS). Optional
-    ?cmd=<relativer Pfad>: PTY startet das Skript direkt als
-    Hauptprozess (statt interaktiver Shell) — für die Play-Buttons im
-    Dateibaum. Protokoll: Binary = rohes Terminal-Input/Output ·
-    Text = Kontrolle ({"cols","rows"} init/resize ·
-    {"type":"exit","code"} bei Prozess-Ende).
+    Token via query param (no header mechanism for WS). Optional
+    ?cmd=<relative path>: PTY starts the script directly as the
+    main process (instead of an interactive shell) — for the play buttons in the
+    file tree. Protocol: binary = raw terminal input/output ·
+    text = control ({"cols","rows"} init/resize ·
+    {"type":"exit","code"} on process end).
     """
     try:
         docker_ops.key_parts(key)
@@ -510,7 +510,7 @@ async def terminal_ws(ws_conn: WebSocket, key: str) -> None:
             {"type": "error", "message": "Workspace-Container nicht verfügbar"}))
         await ws_conn.close(code=1011)
         return
-    REGISTRY.touch(key)  # offenes Terminal schützt vor Idle-Kill
+    REGISTRY.touch(key)  # open terminal protects against idle kill
 
     exit_code: dict = {}
     exit_event = asyncio.Event()
@@ -551,8 +551,8 @@ async def terminal_ws(ws_conn: WebSocket, key: str) -> None:
                 try:
                     ctrl = json.loads(text)
                 except ValueError:
-                    # Eingabe per Text-Frame (Defensive: Clients senden
-                    # Terminal-Input primär als Binary).
+                    # input via text frame (defensive: clients send
+                    # terminal input primarily as binary).
                     await session.write_input(text.encode("utf-8"))
                     continue
                 if not isinstance(ctrl, dict):
@@ -594,12 +594,12 @@ async def _safe_send_bytes(ws_conn: WebSocket, data: bytes) -> None:
 @app.get("/workspaces/{key}/snapshot")
 @_translate
 def snapshot(key: str, payload: dict = Depends(auth.verify_token)) -> Response:
-    """tar.gz des /workspace-Volumes (für „Abgeben" + Tutor-Review).
+    """tar.gz of the /workspace volume (for "Submit" + tutor review).
 
-    Enthaelt NUR das schreibbare Named-Volume (Student-Dateien) —
-    🔒-ro-Mounts (Assets/Datasets) sind ausgeschlossen. Cap = Task-Disk-
-    Quota (Fallback: MAX_WORKSPACE_SIZE) — bei Überschreitung schlägt
-    der Snapshot fehl, bis der Student aufräumt.
+    Contains ONLY the writable named volume (student files) —
+    🔒 ro mounts (assets/datasets) are excluded. Cap = task disk
+    quota (fallback: MAX_WORKSPACE_SIZE) — if exceeded the
+    snapshot fails until the student cleans up.
     """
     _op(payload, f"ws:{key}")
     _touch(key)
@@ -616,12 +616,12 @@ def snapshot(key: str, payload: dict = Depends(auth.verify_token)) -> Response:
 @app.get("/workspaces/{key}/disk")
 @_translate
 def workspace_disk(key: str, payload: dict = Depends(auth.verify_token)) -> dict:
-    """Disk-Quota-Status des Workspaces: {usage, quota_mb, over, mem_usage}.
+    """Disk quota status of the workspace: {usage, quota_mb, over, mem_usage}.
 
-    Usage kommt aus dem Reaper-Cache (Reaper-Zyklus, default 10 s); bei
-    fehlendem oder >90 s altem Cache wird frisch gemessen. Ohne Quota:
-    usage=None. mem_usage = aktueller RAM-Verbrauch (Bytes, UI-Info).
-    purged = letzter automatischer Aufräum-Schritt (Count/Bytes).
+    Usage comes from the reaper cache (reaper cycle, default 10 s); with a
+    missing or >90 s old cache it is measured fresh. Without quota:
+    usage=None. mem_usage = current RAM consumption (bytes, UI info).
+    purged = last automatic cleanup step (count/bytes).
     """
     _op(payload, f"ws:{key}")
     _touch(key)
@@ -631,9 +631,9 @@ def workspace_disk(key: str, payload: dict = Depends(auth.verify_token)) -> dict
     if not info:
         return out
     spec = info.get("spec") or {}
-    # RAM-Usage (Reaper-Cache, Reaper-Zyklus) — reine UI-Info. Fresh-
-    # Fallback, solange der Cache leer ist (direkt nach Agent-/Container-
-    # Start): docker stats dauert 1–3 s, akzeptabel im Status-Poll.
+    # RAM usage (reaper cache, reaper cycle) — pure UI info. Fresh
+    # fallback while the cache is empty (right after agent/container
+    # start): docker stats takes 1–3 s, acceptable in the status poll.
     mem = info.get("mem")
     if mem and (time.time() - (mem.get("at") or 0)) < 90:
         out["mem_usage"] = mem.get("usage")
@@ -670,27 +670,27 @@ def workspace_disk(key: str, payload: dict = Depends(auth.verify_token)) -> dict
     return out
 
 
-# ── Assets (geteilte public-Dateien/Datasets je Aufgabe) ──────────
+# ── Assets (shared public files/datasets per task) ──────────
 
 @app.post("/assets/{course}/{task}")
 @_translate
 def assets_sync(course: int, task: int, body: dict,
                 payload: dict = Depends(auth.verify_token)) -> dict:
-    """Assets bringen: Uploads (content_b64), optional Verwaisten aufräumen.
+    """Bring assets: uploads (content_b64), optionally clean up orphans.
 
-    files: [{path, content_b64}] — Daten-DOWNLOADS laufen in .init.sh,
-    nicht hier. folders: [pfad, …] — explizite Ordner (auch leer) werden
-    angelegt und beim Purge behalten. delete_missing=true: Remote-Dateien
-    löschen, die lokal nicht mehr existieren (init-Manifest-Dateien und
-    explizite Ordner bleiben verschont).
+    files: [{path, content_b64}] — data DOWNLOADS run in .init.sh,
+    not here. folders: [path, …] — explicit folders (even empty) are
+    created and kept on purge. delete_missing=true: delete remote files
+    that no longer exist locally (init manifest files and
+    explicit folders are spared).
     """
     _op(payload, f"task:{course}:{task}")
     files = body.get("files") or []
     folders = [str(d).strip() for d in (body.get("folders") or []) if str(d).strip()]
-    # Task-Lock während der Schreibphase: ohne Sperre könnte ein laufender
-    # Init-Build die sync-ten Dateien in sein After-Snapshot einfangen
-    # (→ fälschlich als Init-Artefakt im Manifest, s. asset_sync_lock).
-    # Der Sync wartet dann auf den Build (Build-Budget ≤ INIT_TIMEOUT).
+    # task lock during the write phase: without the lock a running
+    # init build could capture the synced files in its after-snapshot
+    # (→ wrongly as an init artifact in the manifest, see asset_sync_lock).
+    # The sync then waits for the build (build budget ≤ INIT_TIMEOUT).
     with docker_ops.asset_sync_lock(course, task):
         for d in folders:
             try:
@@ -709,21 +709,21 @@ def assets_sync(course: int, task: int, body: dict,
                 raise HTTPException(status_code=getattr(e, "status", 422),
                                     detail=f"{path}: {e}") from e
         if body.get("delete_missing"):
-            # Sync-Sidecar: exakt die aktuell gesyncten Task-Dateien
-            # (Vollspiegel) — der Init-Build-Cleansweep nutzt das, um
-            # Task-Dateien von Init-Artefakten zu unterscheiden.
+            # sync sidecar: exactly the currently synced task files
+            # (full mirror) — the init build clean sweep uses it to
+            # distinguish task files from init artifacts.
             docker_ops.write_task_files(
                 docker_ops.asset_dir(course, task),
                 [r["path"] for r in results])
         removed = []
         if body.get("delete_missing"):
             if docker_ops.init_build_running(course, task):
-                # Purge würde Init-Artefakte im shared Asset-Dir löschen,
-                # BEVOR der Build das Manifest (den Purge-Schutz) geschrieben
-                # hat — inkl. laufender Downloads (leere Ziel-Ordner werden
-                # mit-rasirt → z. B. FileNotFoundError in Download-Skripten).
-                # Der nächste Sync nach dem Build räumt dann auf.
-                logger.info("Asset-Purge übersprungen (Init-Build läuft): %s/%s",
+                # Purge would delete init artifacts in the shared asset dir
+                # BEFORE the build has written the manifest (the purge protection)
+                # — including running downloads (empty target folders are
+                # shaved off too → e.g. FileNotFoundError in download scripts).
+                # The next sync after the build then cleans up.
+                logger.info("Asset purge skipped (init build running): %s/%s",
                             course, task)
             else:
                 removed = docker_ops.purge_missing_assets(
@@ -744,10 +744,10 @@ def assets_list(course: int, task: int,
 @_translate
 def init_artifact_remove(course: int, task: int, body: dict,
                          payload: dict = Depends(auth.verify_token)) -> dict:
-    """Manifest-Eintrag (shared/seed/private) + Datei entfernen — für
-    Task-Dateien, die der Asset-Sync fälschlich als Init-Artefakt
-    registriert hat (Race: Upload während laufendem Build). Der nächste
-    Init-Build schreibt das Manifest neu."""
+    """Remove manifest entry (shared/seed/private) + file — for
+    task files that the asset sync wrongly
+    registered as an init artifact (race: upload during a running build). The next
+    init build rewrites the manifest."""
     _op(payload, f"task:{course}:{task}")
     path = str((body or {}).get("path") or "")
     return docker_ops.remove_init_artifact(course, task, path)
@@ -762,12 +762,12 @@ def assets_delete(course: int, task: int,
     return {"ok": True}
 
 
-# ── Image-Registry (Image-Specs installieren, s. Plan) ─────────
+# ── Image registry (install image specs, see plan) ─────────
 
 @app.get("/images")
 @_translate
 def images_list(payload: dict = Depends(auth.verify_token)) -> dict:
-    """Lokale Images + laufende/fehlgeschlagene Builds (Log-Tail)."""
+    """Local images + running/failed builds (log tail)."""
     _op(payload, "images")
     return {"images": docker_ops.list_images()}
 
@@ -776,11 +776,11 @@ def images_list(payload: dict = Depends(auth.verify_token)) -> dict:
 @_translate
 def images_install(body: dict,
                    payload: dict = Depends(auth.verify_token)) -> dict:
-    """Image-Spec installieren (idempotent: vorhanden → ready).
+    """Install image spec (idempotent: present → ready).
 
-    Body: {name, dockerfile} — No-op-Specs (nur FROM) versuchen,
-    das Basis-Image zu pullen, sonst startet der Build im Hintergrund
-    (Status via GET /images).
+    Body: {name, dockerfile} — no-op specs (only FROM) try
+    to pull the base image, otherwise the build starts in the background
+    (status via GET /images).
     """
     _op(payload, "images")
     from . import image_spec
@@ -799,12 +799,12 @@ def images_install(body: dict,
 @_translate
 def images_spec_status(body: dict,
                        payload: dict = Depends(auth.verify_token)) -> dict:
-    """Installationsstatus der übergebenen Image-Specs auf diesem Node.
+    """Installation status of the given image specs on this node.
 
-    Body: {specs: [{name, dockerfile}, …]} → {"status": […]}, gleiche
-    Reihenfolge. UI-Filter: bereits installierte Specs aus der
-    Installier-Liste ausblenden. Ungültige Specs → installed=false
-    (kein Fehler, es geht um die Anzeige).
+    Body: {specs: [{name, dockerfile}, …]} → {"status": […]}, same
+    order. UI filter: hide already installed specs from the
+    install list. Invalid specs → installed=false
+    (no error, it's about the display).
     """
     _op(payload, "images")
     from . import image_spec
@@ -814,7 +814,7 @@ def images_spec_status(body: dict,
     status = []
     for raw in specs:
         try:
-            if isinstance(raw, str):  # Legacy: rohes Dockerfile ohne Name
+            if isinstance(raw, str):  # legacy: raw Dockerfile without name
                 raw = {"name": "", "dockerfile": raw}
             name = str(raw.get("name") or "").strip()
             dockerfile = str(raw.get("dockerfile") or "").strip()
@@ -840,28 +840,28 @@ async def images_remove(ref: str,
         if isinstance(body, dict):
             force = bool(body.get("force"))
     except Exception:
-        pass  # kein Body (ältere Clients) → normales Löschen
+        pass  # no body (older clients) → normal delete
     removed = docker_ops.remove_image(ref, force=force)
     return {"ok": True, "removed_containers": removed}
 
 
-# ── Task-Images (.init.sh-Build, 1× je (Task, init-Hash)) ───────
+# ── Task images (.init.sh build, 1× per (task, init hash)) ───────
 
 @app.post("/tasks/{course}/{task}/init-build")
 @_translate
 def init_build(course: int, task: int, body: dict,
                payload: dict = Depends(auth.verify_token)) -> dict:
-    """Task-Image-Build starten (idempotent: vorhanden → ready).
+    """Start task image build (idempotent: present → ready).
 
     Body: {image, init_hash, deadline?, readonly_paths?, hidden_paths?,
-    init_b64?, init_private_b64?, folders?, force?} — image ist die
-    aufgelöste Spec-Image-Referenz, init_hash = Backend-Hash (Format:
-    12 Hex-Zeichen), readonly/hidden = Top-Level-🔒/👤-Pfade (rw-Mounts
-    im Build), init_b64/init_private_b64 = 👤-Skripte .init.sh/.init_
-    hidden.sh (werden in .private/ persistiert), folders = Ordner-Pfade
-    der Aufgabe (werden in den Build-Quellen angelegt), force = Build
-    erzwingen (überspringt die Idempotenz-Prüfung, Skript läuft komplett
-    neu, alte Init-Artefakte werden gelöscht + neu erzeugt).
+    init_b64?, init_private_b64?, folders?, force?} — image is the
+    resolved spec image reference, init_hash = backend hash (format:
+    12 hex chars), readonly/hidden = top-level 🔒/👤 paths (rw mounts
+    in the build), init_b64/init_private_b64 = 👤 scripts .init.sh/.init_
+    hidden.sh (persisted in .private/), folders = folder paths
+    of the task (created in the build sources), force = force
+    build (skips the idempotency check, script runs completely
+    anew, old init artifacts are deleted + regenerated).
     """
     _op(payload, f"task:{course}:{task}")
     image = str(body.get("image") or "")
@@ -893,7 +893,7 @@ def init_build(course: int, task: int, body: dict,
 @_translate
 def init_status(course: int, task: int, init_hash: str = "",
                 payload: dict = Depends(auth.verify_token)) -> dict:
-    """Init-Status: none | ready | building (Log-Tail) | failed | idle."""
+    """Init status: none | ready | building (log tail) | failed | idle."""
     _op(payload, f"task:{course}:{task}")
     if not re.fullmatch(r"[a-f0-9]{12}", init_hash):
         raise HTTPException(status_code=400, detail="init_hash nötig")
@@ -904,7 +904,7 @@ def init_status(course: int, task: int, init_hash: str = "",
 @_translate
 def init_artifacts(course: int, task: int, scope: str = "all",
                    payload: dict = Depends(auth.verify_token)) -> dict:
-    """Init-Artefakte (Manifest) je Scope: shared|seed|private|all."""
+    """Init artifacts (manifest) per scope: shared|seed|private|all."""
     _op(payload, f"task:{course}:{task}")
     return docker_ops.init_artifacts(course, task, scope)
 
@@ -913,7 +913,7 @@ def init_artifacts(course: int, task: int, scope: str = "all",
 @_translate
 def init_artifact_file(course: int, task: int, scope: str = "", path: str = "",
                        payload: dict = Depends(auth.verify_token)) -> Response:
-    """Inhalt eines Init-Artefakts (raw, binary-safe; 5-MB-Cap)."""
+    """Content of an init artifact (raw, binary-safe; 5 MB cap)."""
     _op(payload, f"task:{course}:{task}")
     if not scope or not path:
         raise HTTPException(status_code=400, detail="scope + path nötig")
@@ -927,7 +927,7 @@ def init_artifact_file(course: int, task: int, scope: str = "", path: str = "",
 @_translate
 def init_build_stop(course: int, task: int, body: dict,
                     payload: dict = Depends(auth.verify_token)) -> dict:
-    """Aktiven Init-Build abbrechen (Build-Container weg, Init-Daten cleanup)."""
+    """Abort active init build (build container gone, init data cleanup)."""
     _op(payload, f"task:{course}:{task}")
     init_hash = str(body.get("init_hash") or "")
     if not re.fullmatch(r"[a-f0-9]{12}", init_hash):
@@ -939,7 +939,7 @@ def init_build_stop(course: int, task: int, body: dict,
 @_translate
 def task_images_delete(course: int, task: int,
                        payload: dict = Depends(auth.verify_token)) -> dict:
-    """Alle Task-Images der Aufgabe löschen (Task-Delete / keine Init-Skripte)."""
+    """Delete all task images of the task (task delete / no init scripts)."""
     _op(payload, f"task:{course}:{task}")
     removed = docker_ops.remove_task_images(course, task)
     return {"ok": True, "removed": removed}

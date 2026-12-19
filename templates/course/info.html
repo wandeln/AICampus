@@ -1,13 +1,13 @@
 {% extends "course/base.html" %}
 {% from "course/_teaser.html" import course_teaser %}
 
-{# Kurs-Tab "Info": Teaser (zentriert, in der Höhe begrenzt) über der Beschreibung, beides in einer Box (mobil full-bleed). #}
+{# Course tab "Info": teaser (centered, height-limited) above the description, both in one box (full-bleed on mobile). #}
 
 {% block extra_head %}
 <style>
-  /* Mobil: Box heftet an den Fensterrändern, kein Abstand zur Tab-Leiste (wie Skript) */
+  /* Mobile: box attaches to the window edges, no gap to the tab bar (like script) */
   .cs-snip p { margin: 0; }
-  /* Zusatzmaterialien: Drop-Indikatoren */
+  /* Additional materials: drop indicators */
   .cf-before { box-shadow: inset 0 2px 0 #3b82f6; }
   .cf-after { box-shadow: inset 0 -2px 0 #3b82f6; }
   .cf-into { background: #eff6ff; box-shadow: inset 0 0 0 2px #93c5fd; }
@@ -25,7 +25,7 @@
 </div>
 {% endif %}
 {% if not preview %}
-{# Kurs-Suche (api/course_search.py): Treffer erscheinen direkt unter dem Suchfeld #}
+{# Course search (api/course_search.py): hits appear directly below the search field #}
 <div class="max-w-3xl mx-auto mt-3 sm:mt-0 mb-4">
   <div class="relative">
     <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -54,14 +54,14 @@
 {% endif %}
 {% if course.description %}
 <script type="application/json" id="course-description-src">{{ course.description | tojson }}</script>
-<script>getCourseRefMap(); getCourseSlidesRefMap();  // Ref-Maps schon vor dem Seitenende anfordern (Beschreibung wartet darauf)</script>
+<script>getCourseRefMap(); getCourseSlidesRefMap();  // request ref maps before the page end (description waits for them)</script>
 {% endif %}
 </div>
 
-{# Kurs-Kalender (api/calendar.py, static/js/calendar.js): Studis sehen die Karte nur, wenn es (für sie) Termine gibt #}
+{# Course calendar (api/calendar.py, static/js/calendar.js): students only see the card if there are events (for them) #}
 {% set cal_edit = is_tutor or is_admin %}
 <div id="cal-card" class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 sm:mt-4 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-auto sm:border-t sm:border-x sm:rounded-xl{% if not (cal_edit or has_events) %} hidden{% endif %}">
-  {# Ein-/Ausklappbar wie die Skript-Kapitel (Default: offen, Zustand je Kurs in localStorage) #}
+  {# Collapsible like the script chapters (default: open, state per course in localStorage) #}
   <button type="button" id="cal-toggle" aria-expanded="true" class="w-full flex items-center justify-between gap-2 text-left">
     <h2 class="text-lg font-semibold text-gray-800">📅 {{ _("Calendar") }}</h2>
     <svg id="cal-chevron" class="h-5 w-5 text-gray-400 flex-shrink-0 transition-transform" style="transform:rotate(180deg)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -70,7 +70,7 @@
 </div>
 
 {% if not preview %}
-{# Zusatzmaterialien (api/course_files.py): Ordnerbaum; Studis sehen die Karte nur, wenn es Dateien gibt #}
+{# Additional materials (api/course_files.py): folder tree; students only see the card if there are files #}
 {% set cf_edit = is_tutor or is_admin %}
 <div id="cf-card" class="max-w-3xl bg-white border border-gray-200 shadow-sm p-5 sm:mt-4 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-auto sm:border-t sm:border-x sm:rounded-xl{% if not (cf_edit or has_course_files) %} hidden{% endif %}">
   <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
@@ -87,7 +87,7 @@
   </div>
   <div id="cf-progress" class="hidden text-sm text-gray-500 mb-2"></div>
   <div id="cf-tree" class="text-sm"></div>
-  {# Gemeinsames Kontext-Menü (⋮ an Zeilen, 📤 in der Kopfzeile), per JS am Button positioniert #}
+  {# Shared context menu (⋮ on rows, 📤 in the header), positioned at the button via JS #}
   <div id="cf-menu" class="hidden fixed z-50 bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-sm whitespace-nowrap"></div>
   {% if cf_edit %}
   <p class="text-xs text-gray-400 mt-3">{{ _("Drag files or entire folders here to upload") }} · {{ _("Drag entries to move/reorder") }} · {{ _("max. 200 MB per file") }}</p>
@@ -96,7 +96,7 @@
 {% endif %}
 
 {% if can_leave %}
-{# Austritt (nur Studis): dezent ganz unten, mit Bestätigung. Abgaben bleiben gespeichert. #}
+{# Leave (students only): subtle at the very bottom, with confirmation. Submissions stay saved. #}
 <div class="max-w-3xl mx-auto mt-10 mb-4 text-center">
   <button type="button" id="leave-course-btn"
           class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-200 bg-white text-sm font-medium text-red-600 hover:bg-red-50 hover:border-red-300 transition">
@@ -116,7 +116,7 @@
     canEdit: {{ 'true' if (is_tutor or is_admin) else 'false' }},
     groups: {{ calendar_groups | tojson }},
     courses: {{ courses | tojson }},
-    // Studis: Karte erscheint, sobald (live) der erste Termin dazukommt
+    // Students: card appears as soon as the first event is added (live)
     onEmpty: (has) => { if (has) document.getElementById('cal-card').classList.remove('hidden'); },
   });
   (() => {
@@ -136,9 +136,9 @@
   })();
 </script>
 <script>
-  // Beschreibung (Markdown) rendern + Quiet-Live-Update: ändert sich der Kurs
-  // (Kurs-Einstellungen/MCP), wird die Seite im Hintergrund nachgeladen und
-  // nur Info-Karte + Kopfzeile ausgetauscht.
+  // Render the description (Markdown) + quiet live update: if the course changes
+  // (course settings/MCP), the page is reloaded in the background and
+  // only the info card + header are swapped.
   (() => {
     const renderDescription = () => {
       const el = document.getElementById('course-description');
@@ -147,7 +147,7 @@
     };
     renderDescription();
     aicampusWatchContent(courseId, async (data) => {
-      // Kurs-Einstellungen ODER Inhalt des Teaser-Mediums geändert (gleiche URL → Cache-Bust)
+      // Course settings OR content of the teaser medium changed (same URL → cache bust)
       const tid = document.getElementById('course-info')?.dataset.teaserId;
       const mediaChanged = !!tid && ['applet', 'image', 'media'].includes(data.entity_type)
         && String(data.entity_id) === tid;
@@ -161,19 +161,19 @@
           if (n && o) o.textContent = n.textContent;
         }
         const n = doc.getElementById('course-info'), o = document.getElementById('course-info');
-        if (n && o && (mediaChanged || n.dataset.sig !== o.dataset.sig)) {  // unverändert → kein Flackern (Teaser)
+        if (n && o && (mediaChanged || n.dataset.sig !== o.dataset.sig)) {  // unchanged → no flicker (teaser)
           if (mediaChanged) n.querySelectorAll('iframe[src], video[src], img[src]').forEach(
             el => el.setAttribute('src', el.getAttribute('src') + '?v=' + Date.now()));
           o.replaceWith(n);
           renderDescription();
         }
-      } catch (e) { /* Quiet-Update: Fehler ignorieren */ }
+      } catch (e) { /* quiet update: ignore errors */ }
     });
   })();
 </script>
 {% if not preview %}
 <script>
-// ─── Zusatzmaterialien: Baum, Upload (auch Ordner), Drag & Drop ───
+// ─── Additional materials: tree, upload (also folders), drag & drop ───
 (() => {
   const CAN_EDIT = {{ (is_tutor or is_admin) | tojson }};
   const API = `/api/courses/${courseId}/files`;
@@ -183,13 +183,13 @@
   const OPEN_KEY = `cf-open-${courseId}`;
   let nodes = [];
   let open = new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || '[]'));
-  let dragId = null;      // interner Drag (Verschieben)
-  let uploadTarget = null; // Ziel-Ordner für die Datei-Auswahl (null = oberste Ebene)
+  let dragId = null;      // internal drag (move)
+  let uploadTarget = null; // target folder for the file selection (null = top level)
   const inFiles = document.getElementById('cf-input-files');
   const inDir = document.getElementById('cf-input-dir');
   const pick = (input, targetId) => { uploadTarget = targetId; input.click(); };
 
-  // ── Kontext-Menü: items = [label, href | fn] oder null (Trenner) ──
+  // ── Context menu: items = [label, href | fn] or null (separator) ──
   const menu = document.getElementById('cf-menu');
   const MI = 'flex w-full items-center gap-2 text-left px-3 py-1.5 hover:bg-gray-100';
   let menuKey = null;
@@ -197,7 +197,7 @@
   function openMenu(btn, key, items) {
     const again = menuKey === key;
     closeMenu();
-    if (again) return;  // zweiter Klick auf denselben Button schließt
+    if (again) return;  // second click on the same button closes
     menuKey = key;
     menu.innerHTML = items.map((it, i) => !it ? '<div class="my-1 border-t border-gray-100"></div>'
       : typeof it[1] === 'string' ? `<a href="${it[1]}" class="${MI}">${it[0]}</a>`
@@ -208,7 +208,7 @@
     };
     menu.classList.remove('hidden');
     const r = btn.getBoundingClientRect();
-    const up = r.bottom + menu.offsetHeight + 8 > window.innerHeight;  // unten kein Platz → nach oben
+    const up = r.bottom + menu.offsetHeight + 8 > window.innerHeight;  // no room below → upwards
     menu.style.top = (up ? r.top - menu.offsetHeight - 4 : r.bottom + 4) + 'px';
     menu.style.right = (document.documentElement.clientWidth - r.right) + 'px';
   }
@@ -233,7 +233,7 @@
     return hit ? hit[0] : '📄';
   }
 
-  // Menü-Einträge einer Zeile (Download für alle, Rest nur Tutor/Prof)
+  // Menu entries of a row (download for all, rest tutor/prof only)
   function rowItems(n) {
     const items = [n.is_folder ? ['⬇️ ' + _('Download as ZIP'), `${API}/zip?folder_id=${n.id}`]
       : ['⬇️ ' + _('Download'), `${n.url}?download=1`]];
@@ -324,7 +324,7 @@
     return res.json();
   }
 
-  // ── Upload (sequentiell, eine Datei je Request, mit Fortschritt) ──
+  // ── Upload (sequential, one file per request, with progress) ──
   function uploadOne(item, parentId, label) {
     return new Promise((resolve) => {
       const fd = new FormData();
@@ -339,7 +339,7 @@
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) return resolve(true);
         let msg = _('Upload of "{path}" failed.', { path: item.path });
-        try { msg = JSON.parse(xhr.responseText).detail || msg; } catch (e) { /* kein JSON */ }
+        try { msg = JSON.parse(xhr.responseText).detail || msg; } catch (e) { /* no JSON */ }
         showToast(msg, 'error');
         resolve(false);
       };
@@ -361,10 +361,10 @@
     load();
   }
 
-  // Dateien + Ordner aus einem Drop einsammeln (Ordner rekursiv, Pfad relativ)
+  // Collect files + folders from a drop (folders recursively, path relative)
   async function collect(dt) {
     const entries = [...dt.items].filter((i) => i.kind === 'file')
-      .map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry());  // synchron, vor dem ersten await
+      .map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry());  // synchronous, before the first await
     if (!entries.some(Boolean)) return [...dt.files].map((f) => ({ file: f, path: f.name }));
     const out = [];
     async function walk(entry, prefix) {
@@ -384,9 +384,9 @@
     return out;
   }
 
-  // ── Klicks: Ordner auf-/zuklappen, Aktionen ──
+  // ── Clicks: expand/collapse folders, actions ──
   tree.addEventListener('click', (e) => {
-    if (e.target.closest('a')) return;  // Links (Öffnen/Download) nicht als Ordner-Toggle werten
+    if (e.target.closest('a')) return;  // do not treat links (open/download) as folder toggle
     const el = e.target.closest('[data-act]');
     const rowEl = e.target.closest('.cf-row');
     if (!el || !rowEl) return;
@@ -398,7 +398,7 @@
       saveOpen();
       render();
     } else if (act === 'menu') {
-      e.stopPropagation();  // sonst schließt der Dokument-Klick das Menü sofort
+      e.stopPropagation();  // otherwise the document click closes the menu immediately
       openMenu(el, 'row' + n.id, rowItems(n));
     }
   });
@@ -424,14 +424,14 @@
       if (name && name.trim() && await api('POST', API + '/folders', { name, parent_id: null })) load();
     });
 
-    // ── Drag & Drop: intern verschieben, extern hochladen ──
+    // ── Drag & drop: move internally, upload externally ──
     let marked = null;
     const clearMark = () => {
       if (marked) marked.classList.remove('cf-before', 'cf-after', 'cf-into');
       card.classList.remove('cf-drop-root');
       marked = null;
     };
-    // Drop-Ziel aus Mausposition: {mode: before|after|into|root, node}
+    // Drop target from mouse position: {mode: before|after|into|root, node}
     function dropTarget(e) {
       const rowEl = e.target.closest('.cf-row');
       if (!rowEl) return { mode: 'root', node: null };
@@ -455,7 +455,7 @@
     card.addEventListener('dragover', (e) => {
       if (dragId == null && !isFileDrag(e)) return;
       const t = dropTarget(e);
-      // Ordner nicht in sich selbst / seine Unterordner ziehen
+      // Do not drag a folder into itself / its subfolders
       if (dragId != null && t.node && inSubtree(dragId, t.node.id)) { clearMark(); return; }
       e.preventDefault();
       e.dataTransfer.dropEffect = dragId != null ? 'move' : 'copy';
@@ -471,7 +471,7 @@
       const t = dropTarget(e);
       clearMark();
       const parentId = t.mode === 'root' ? null : t.mode === 'into' ? t.node.id : t.node.parent_id;
-      if (dragId == null) {  // extern: Dateien/Ordner hochladen
+      if (dragId == null) {  // external: upload files/folders
         upload(await collect(e.dataTransfer), parentId);
         return;
       }
@@ -495,7 +495,7 @@
 (() => {
   const input = document.getElementById('course-search');
   const box = document.getElementById('course-search-results');
-  const SHOW = 3;  // Treffer je Gruppe, Rest per "Alle anzeigen"
+  const SHOW = 3;  // hits per group, rest via "Show all"
   const CARD = 'block bg-white border border-gray-200 shadow-sm -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl px-4 sm:px-5 py-3';
   const LINK_CARD = CARD + ' hover:bg-gray-50 transition';
   const BADGE = 'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-400 shrink-0';
@@ -503,7 +503,7 @@
   let timer = null;
   let ctrl = null;
 
-  // Text escapen + Suchbegriffe markieren; $…$ als KaTeX (ohne Markierung)
+  // Escape text + highlight search terms; $…$ as KaTeX (without highlighting)
   function hl(text) {
     const esc = (t) => {
       let h = escapeHtml(t);
@@ -522,8 +522,8 @@
     return out + esc((text || '').slice(last));
   }
 
-  // Kontext-Ausschnitte: Platzhalter, die renderSnips() per renderMarkdown
-  // füllt (Querverweise/Zitate/Math wie im Skript), danach Begriffe markieren.
+  // Context snippets: placeholders that renderSnips() fills via renderMarkdown
+  // (cross-references/citations/math as in the script), then highlight terms.
   let snips = [];
   const snip = (s) => s
     ? `<div class="cs-snip text-sm text-gray-600 mt-1 line-clamp-3" data-snip="${snips.push(s) - 1}">${escapeHtml(s)}</div>`
@@ -556,7 +556,7 @@
     });
   }
 
-  // Nur sichtbare Ausschnitte rendern (Rest beim Aufklappen)
+  // Render only visible snippets (rest on expand)
   function renderSnips(root) {
     root.querySelectorAll('[data-snip]').forEach(async (el) => {
       if (el.closest('.hidden')) return;
@@ -601,7 +601,7 @@
         ${snip(h.snippet)}
       </a>`,
     tasks: (t) => {
-      // Wie die Kacheln der Aufgabenliste (tasks_student.html)
+      // Like the tiles of the task list (tasks_student.html)
       const TYPES = {
         workspace: ['bg-indigo-100 text-indigo-700', '💻 Workspace'],
         mc: ['bg-emerald-100 text-emerald-700', '🎯 Multiple Choice'],
@@ -699,7 +699,7 @@
     });
     box.innerHTML = html || '<p class="text-sm text-gray-400 text-center py-4">' + _('No results.') + '</p>';
     box.classList.remove('hidden');
-    renderSnips(box);  // erst nach dem Einblenden (überspringt Verstecktes)
+    renderSnips(box);  // only after showing (skips hidden content)
   }
 
   box.addEventListener('click', (e) => {

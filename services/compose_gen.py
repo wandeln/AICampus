@@ -1,54 +1,54 @@
 """
-Download-Pakete für Workspace-Aufgaben.
+Download packages for workspace tasks.
 
-Erzeugt selbstlaufende tar.gz-Pakete mit docker-compose.yml, sodass
-Studenten und Tutoren Aufgaben auch LOKAL (auf dem eigenen Rechner)
-ausführen können — ohne Zugriff auf die AICampus-Server.
+Builds self-contained tar.gz packages with docker-compose.yml so that
+students and tutors can also run tasks LOCALLY (on their own machine)
+— without access to the AICampus servers.
 
-Prinzip:
-  - Basis ist IMMER ein öffentliches Standard-Image (FROM python:3.11-slim,
-    FROM debian:bookworm-slim, …) — das wird beim lokalen Build von den
-    öffentlichen CDNs registriert, NIE von unseren Servern.
-  - images/ = die Image-Spec-Dockerfile der Aufgabe 1:1 ins Paket (Compose
-    baut daraus). Tasks ohne auflösbare
-    Image-Spec sind nicht paketierbar (ValueError).
+Principle:
+  - The base is ALWAYS a public standard image (FROM python:3.11-slim,
+    FROM debian:bookworm-slim, …) — pulled from the public CDNs during
+    the local build, NEVER from our servers.
+  - images/ = the task's image-spec Dockerfile 1:1 in the package (Compose
+    builds from it). Tasks without a resolvable
+    image spec cannot be packaged (ValueError).
 
-Zugriffsklassen (statt Pfad-Zonen):
-  - ``workspace/`` enthält ALLE öffentlichen Dateien (✏️ edit + 🔒 read-only)
-    AM REALEN PFAD (data/ bleibt data/ in workspace/).
-  - Je 🔒-Top-Level-Pfad ein ro-Bind-Mount
-    (``./workspace/<p>:/workspace/<p>:ro``) — im init-Service rw, damit
-    Datasets dort landen.
-  - 👤-Dateien (versteckt) kommen NIE ins Studenten-Paket. Im Tutor-Paket
-    liegen sie AM REALEN PFAD top-level (Namen frei, z. B. .solution/ oder
-    beliebig); ``init-private`` (rw) und ``verify`` (ro) mounten sie.
-  - /assets ist verschwunden: Datasets liegen in workspace/data/ (typisch
-    🔒) und werden von .init.sh nachgeladen.
+Access classes (instead of path zones):
+  - ``workspace/`` contains ALL public files (✏️ edit + 🔒 read-only)
+    AT THE REAL PATH (data/ stays data/ in workspace/).
+  - One ro bind mount per 🔒 top-level path
+    (``./workspace/<p>:/workspace/<p>:ro``) — rw in the init service so
+    datasets can land there.
+  - 👤 files (hidden) NEVER go into the student package. In the tutor package
+    they sit AT THE REAL PATH top-level (names free, e.g. .solution/ or
+    anything); ``init-private`` (rw) and ``verify`` (ro) mount them.
+  - /assets is gone: datasets live in workspace/data/ (typically
+    🔒) and are fetched by .init.sh.
 
-Alle Commands kommen aus den Skripten der Aufgabe (skriptbasiertes Modell):
-  - workspace/run.sh               → Aufgabe ausführen
-  - workspace/.init.sh             → einmalige Initialisierung (public;
-    (👤 in AICampus, aber IMMER im Paket) 🔒 rw, Datasets nach
+All commands come from the task's scripts (script-based model):
+  - workspace/run.sh               → run the task
+  - workspace/.init.sh             → one-time initialization (public;
+    (👤 in AICampus, but ALWAYS in the package) 🔒 rw, datasets to
     workspace/data/)
-  - .init_hidden.sh (👤, Wurzel)  → einmalige private Initialisierung
-                                     (NUR Tutor-Paket, NACH .init.sh; 👤 rw)
-  - workspace/test.sh            → öffentliche Self-Check-Tests
-  - .test_private.sh (👤, Wurzel) → private Tests/Judge (NUR Tutor-Paket, ro)
+  - .init_hidden.sh (👤, root)    → one-time private initialization
+                                     (tutor package ONLY, AFTER .init.sh; 👤 rw)
+  - workspace/test.sh            → public self-check tests
+  - .test_private.sh (👤, root)   → private tests/judge (tutor package ONLY, ro)
 
-Paket-Varianten:
-  student + Task        → workspace/ (public) + compose + images/ + README
-  tutor   + Task        → workspace/ (public) + 👤-Dateien (top-level)
+Package variants:
+  student + task        → workspace/ (public) + compose + images/ + README
+  tutor   + task        → workspace/ (public) + 👤 files (top-level)
                           + compose (workspace + init + init-private
                           + verify) + images/
-  student + Submission  → Student-Workspace (Snapshot) + compose + images/
-  tutor   + Submission  → Student-Workspace (Snapshot) + 👤-Dateien
-                          + compose (wie Tutor) + images/
-  student + Live        → aktueller Workspace-Snapshot des Studenten
-                          (eigene Lösung) + compose + images/ + README
+  student + submission  → student workspace (snapshot) + compose + images/
+  tutor   + submission  → student workspace (snapshot) + 👤 files
+                          + compose (as tutor) + images/
+  student + live        → current workspace snapshot of the student
+                          (own solution) + compose + images/ + README
 
-🔒-Dateien werden ab MAX_DATA_IN_PACKAGE aus dem Paket gestrichen; hat die
-Aufgabe ein .init.sh, lädt die Initialisierung die Daten lokal nach
-(README verweist darauf).
+🔒 files are dropped from the package above MAX_DATA_IN_PACKAGE; if the
+task has a .init.sh, the initialization fetches the data locally
+(README points to this).
 """
 
 import hashlib
@@ -75,7 +75,7 @@ from services.workspace_service import (
     workspace_service,
 )
 
-# 🔒-Dateien im Paket: mehr als so viel wird ausgelassen (README vermerkt das)
+# 🔒 files in the package: anything above this size is omitted (README notes this)
 MAX_DATA_IN_PACKAGE = 100 * 1024 * 1024
 
 # Kurzlebiger Cache: {(kind, task_id, submission_id): (fingerprint, filename, bytes, ts)}
@@ -88,14 +88,14 @@ _PKG_CACHE_MAX = 8
 # ── Inhaltssammler ─────────────────────────────────────────────
 
 def _task_access_map(task: Task) -> dict:
-    """Zugriffs-Karten der Aufgabe aus der DB (eigene Session — wird via
-    to_thread aufgerufen und bekommt nicht die Request-Session mit).
+    """Access maps of the task from the DB (own session — called via
+    to_thread and therefore does not receive the request session).
 
-    Liefert:
+    Returns:
       files:     {relpath: {"disk": Path, "access": "edit"|"readonly"|"hidden"}}
-      ro_paths:  Top-Level-🔒-Pfade (readonly_mount_paths)
-      hid_paths: Top-Level-👤-Pfade (hidden_mount_paths)
-      judge_path: Pfad der 👤-Judge-Datei (.test_private.sh) oder None
+      ro_paths:  top-level 🔒 paths (readonly_mount_paths)
+      hid_paths: top-level 👤 paths (hidden_mount_paths)
+      judge_path: path of the 👤 judge file (.test_private.sh) or None
     """
     from sqlmodel import Session
     from database.base import engine
@@ -125,10 +125,10 @@ def _source_fingerprint(task: Task, kind: str,
                         submission: Optional[Submission],
                         img_spec: Optional[dict] = None,
                         fmap: Optional[dict] = None) -> str:
-    """Billiger Fingerprint aus den QUELLEN (ohne Paket zu schreiben):
-    Task-Felder + mtime/Größe aller Task-Dateien + Zugriffsklassen
-    (effektiv, aus der DB — ändern sich ohne Disk-Mtime!) + Snapshot bei
-    Submission. Änderung → neuer Fingerprint → Cache-Miss."""
+    """Cheap fingerprint from the SOURCES (without writing the package):
+    task fields + mtime/size of all task files + access classes
+    (effective, from the DB — they change without a disk mtime!) + snapshot for
+    a submission. Change → new fingerprint → cache miss."""
     h = hashlib.sha256()
     h.update(f"{kind}|{task.id}|{task.title}|"
              f"{task.workspace_image or ''}|"
@@ -137,8 +137,8 @@ def _source_fingerprint(task: Task, kind: str,
              f"{task.workspace_main_file or ''}|"
              f"{task.updated_at.isoformat()}".encode())
     if fmap is not None:
-        # Zugriffsklassen sind DB-Metadaten (kein Disk-Mtime) — ohne sie
-        # würde eine reine Access-Änderung ein veraltetes Paket liefern.
+        # Access classes are DB metadata (no disk mtime) — without them
+        # a pure access change would deliver a stale package.
         acc = {p: v["access"] for p, v in fmap["files"].items()}
         h.update(("acc:" + json.dumps(acc, sort_keys=True,
                                       ensure_ascii=False)).encode() + b"\n")
@@ -146,7 +146,7 @@ def _source_fingerprint(task: Task, kind: str,
         h.update(("hid:" + "|".join(fmap["hid_paths"])).encode() + b"\n")
         h.update(("judge:" + (fmap["judge_path"] or "")).encode() + b"\n")
     if img_spec is not None:
-        # Spec-INHALT zählt mit (gleicher Name, geänderter Build → Cache-Miss)
+        # Spec CONTENT counts too (same name, changed build → cache miss)
         from compute_agent.image_spec import content_hash
         h.update(f"imgspec:{content_hash(img_spec['dockerfile'])}\n".encode())
     base = file_disk_path(task.id, "")
@@ -168,13 +168,13 @@ def _source_fingerprint(task: Task, kind: str,
 
 
 def _image_spec_for_task(task: Task) -> dict:
-    """Image-Spec der Aufgabe als {name, dockerfile} (via workspace_image).
+    """Image spec of the task as {name, dockerfile} (via workspace_image).
 
-    Wirft ValueError, wenn die Aufgabe kein auflösbares Image hat
-    (Task-Image fehlt oder Spec ungültig) — das Paket ist dann nicht
-    möglich; die UI zeigt den Fehler graceful (graceful 400).
-    Eigne Session — wird via to_thread aufgerufen und bekommt deshalb
-    nicht die Request-Session mit."""
+    Raises ValueError if the task has no resolvable image
+    (task image missing or spec invalid) — the package is then not
+    possible; the UI shows the error gracefully (graceful 400).
+    Own session — called via to_thread and therefore does
+    not receive the request session."""
     from sqlmodel import Session
     from database.base import engine
     from services.image_spec_service import resolve_spec
@@ -190,7 +190,7 @@ def _image_spec_for_task(task: Task) -> dict:
                "does not exist (anymore).", name=task.workspace_image))
     try:
         validate(row.dockerfile)
-    except Exception as e:  # noqa: BLE001 — ungültige Dockerfile
+    except Exception as e:  # noqa: BLE001 — invalid Dockerfile
         raise ValueError(
             tr("Download package not possible: image spec \"{name}\" "
                "is invalid: {error}", name=task.workspace_image, error=e))
@@ -200,20 +200,20 @@ def _image_spec_for_task(task: Task) -> dict:
 # ── Generatoren ────────────────────────────────────────────────────
 
 def _image_build_files(task: Task, img_spec: dict) -> tuple[str, dict[str, bytes]]:
-    """(Dockerfile, {filename: bytes}) für images/ — lokal lauffähig.
-    Die Spec-Dockerfile 1:1 ins Paket (Compose baut daraus)."""
+    """(Dockerfile, {filename: bytes}) for images/ — runnable locally.
+    The spec Dockerfile 1:1 in the package (Compose builds from it)."""
     if img_spec is None:
         raise ValueError(tr("Download package not possible: the task has no image."))
     return img_spec["dockerfile"], {}
 
 
 def _mount(src: str, dst: str, ro: bool) -> str:
-    """Eine Volume-Zeile des Compose (6er-Einrücken)."""
+    """A volume line of the Compose file (6-space indentation)."""
     return f"      - {src}:{dst}" + (":ro" if ro else "")
 
 
 def _has_content(p: Path) -> bool:
-    """Pfad ist Datei oder (nicht-leerer) Ordner."""
+    """Path is a file or a (non-empty) folder."""
     if p.is_file():
         return True
     if p.is_dir():
@@ -222,7 +222,7 @@ def _has_content(p: Path) -> bool:
 
 
 def _remove_path(p: Path) -> None:
-    """Datei oder Ordnerbaum löschen (defensive Säuberung, nie fehler)."""
+    """Delete a file or folder tree (defensive cleanup, never raises)."""
     try:
         if p.is_dir():
             shutil.rmtree(p, ignore_errors=True)
@@ -233,8 +233,8 @@ def _remove_path(p: Path) -> None:
 
 
 def _extract_tar_bytes(tar_bytes: bytes, dest: Path) -> None:
-    """In-Memory-Snapshot sicher entpacken (gleiche Guards wie
-    workspace_service.extract_snapshot: keine Links, kein Entweichen)."""
+    """Safely extract an in-memory snapshot (same guards as
+    workspace_service.extract_snapshot: no links, no escaping)."""
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     base = dest.resolve()
@@ -252,14 +252,14 @@ def _compose_content(task: Task, slug: str, has_init: bool,
                      has_init_private: bool,
                      has_verify: bool, ro_mounts: list[str],
                      hid_mounts: list[str], judge_path: str) -> str:
-    """docker-compose.yml — rein skriptbasiert:
+    """docker-compose.yml — purely script-based:
 
-    workspace     → laufende Arbeitsumgebung (hält mit sleep infinity);
-                    Skripte (run.sh, test.sh, …) laufen im Terminal des
-                    Containers (Anleitung in der README)
-    init          → einmalige Initialisierung (.init.sh; 🔒 rw, Internet IMMER)
-    init-private  → private Initialisierung (👤 rw; nur Tutor-Paket)
-    verify        → .test_private.sh (nur Tutor-Paket)
+    workspace     → running working environment (kept alive with sleep infinity);
+                    scripts (run.sh, test.sh, …) run in the container's
+                    terminal (instructions in the README)
+    init          → one-time initialization (.init.sh; 🔒 rw, internet ALWAYS)
+    init-private  → private initialization (👤 rw; tutor package only)
+    verify        → .test_private.sh (tutor package only)
     """
     internet = bool(task.workspace_internet)
     L = [
@@ -320,7 +320,7 @@ def _compose_content(task: Task, slug: str, has_init: bool,
         ]
         # 👤 rw: .init_hidden.sh darf in versteckte Bereiche schreiben
         L += [_mount(f"./{p}", f"/workspace/{p}", ro=False) for p in hid_mounts]
-        # Das Skript selbst liegt top-level im Paket (👤-Dateien)
+        # The script itself sits top-level in the package (👤 files)
         L.append(_mount("./.init_hidden.sh", "/.init_hidden.sh", ro=True))
         L.append("    command: bash /.init_hidden.sh")
 
@@ -461,13 +461,13 @@ def _readme_content(task: Task, kind: str, has_run: bool,
 def build_package(task: Task, kind: str,
                   submission: Optional[Submission] = None,
                   snapshot_tar: Optional[bytes] = None) -> tuple[str, bytes]:
-    """Paket bauen (oder aus dem Cache). Liefert (filename, tar_bytes).
+    """Build the package (or take it from cache). Returns (filename, tar_bytes).
 
     kind: "student" | "tutor"
-    submission: None → Aufgaben-Vorlage, sonst Snapshot dieser Einreichung.
-    snapshot_tar: Live-Snapshot (tar.gz) des aktuellen Student-Workspaces
-    → Paket der „eigenen Lösung“ (Vorrang vor submission; wird NICHT
-    gecacht, da der Inhalt bei jedem Download neu ist).
+    submission: None → task template, otherwise snapshot of this submission.
+    snapshot_tar: live snapshot (tar.gz) of the current student workspace
+    → "own solution" package (takes precedence over submission; NOT
+    cached, since the content is new on every download).
     """
     if kind not in ("student", "tutor"):
         raise ValueError("kind muss 'student' oder 'tutor' sein")
@@ -492,7 +492,7 @@ def build_package(task: Task, kind: str,
     top_name = (f"submission-{submission.id}" if submission
                 else f"task-{task.id}-{slug}" + ("-solution" if live else ""))
 
-    # Public (✏️+🔒) vs. hidden (👤), nur Dateien, die auf der Disk existieren
+    # Public (✏️+🔒) vs. hidden (👤), only files that exist on disk
     public = {p: v for p, v in fmap["files"].items()
               if v["access"] != "hidden" and v["disk"].is_file()}
     hidden = {p: v for p, v in fmap["files"].items()
@@ -505,14 +505,14 @@ def build_package(task: Task, kind: str,
         top = tmpdir / top_name
         (top / "workspace").mkdir(parents=True)
 
-        # 1) workspace/ — public Dateien am realen Pfad
-        #    (Studenten-Dateien: Live-Snapshot ODER Snapshot der Einreichung;
-        #    sonst Aufgaben-Vorlage)
+        # 1) workspace/ — public files at the real path
+        #    (student files: live snapshot OR snapshot of the submission;
+        #    otherwise task template)
         data_omitted = False
 
         def _ro_capped_write() -> dict:
-            """🔒-Volumen-Cap: read-only-Bereiche > Limit → weglassen
-            (.init.sh lädt sie lokal nach; README vermerkt das)."""
+            """🔒 volume cap: read-only areas > limit → omit
+            (.init.sh fetches them locally; README notes this)."""
             nonlocal data_omitted
             ro_total = sum(v["disk"].stat().st_size for p, v in public.items()
                            if p in ro_files)
@@ -522,10 +522,10 @@ def build_package(task: Task, kind: str,
             return public
 
         if live:
-            # Live-Snapshot: enthält auch die 🔒-Bind-Mounts (tar liest
-            # durch die Mounts) → 👤/🔒 entfernen, 🔒 aus der Task-Disk
-            # nachlegen (mit 🔒-Cap wie die Vorlage). Die ✏️-Dateien
-            # bleiben in der Studenten-Version (kein Überschreiben!).
+            # Live snapshot: also contains the 🔒 bind mounts (tar reads
+            # through the mounts) → remove 👤/🔒, re-add 🔒 from the task disk
+            # (with 🔒 cap like the template). The ✏️ files
+            # stay in the student version (no overwriting!).
             assert snapshot_tar is not None  # live ⇒ snapshot_tar gesetzt
             _extract_tar_bytes(snapshot_tar, top / "workspace")
             for p in fmap["hid_paths"] + fmap["ro_paths"]:
@@ -546,15 +546,15 @@ def build_package(task: Task, kind: str,
                 raise ValueError(tr(
                     "Package not possible: the submission snapshot is "
                     "corrupted or incomplete."))
-            # 🔒-Bind-Mount-Inhalte (z. B. Datasets aus .init.sh) stecken
-            # in älteren Snapshots (tar liest durch die Mounts) → wie im
-            # Live-Zweig entfernen, damit nicht das ganze Dataset mit
-            # heruntergeladen wird; neue Snapshots enthalten sie gar nicht.
+            # 🔒 bind-mount contents (e.g. datasets from .init.sh) sit
+            # in older snapshots (tar reads through the mounts) → remove as in
+            # the live branch so the whole dataset is not
+            # downloaded; new snapshots do not contain them at all.
             for p in fmap["hid_paths"] + fmap["ro_paths"]:
                 _remove_path(top / "workspace" / p)
-            # 🔒-Dateien aus der Task-Disk nachliefern (mit 🔒-Cap), sofern
-            # sie fehlen — Standard-Verhalten für alle ro-Dateien, nicht
-            # nur die System-Skripte.
+            # Supply 🔒 files from the task disk (with 🔒 cap) if
+            # they are missing — standard behavior for all ro files, not
+            # only the system scripts.
             for rel, v in ((p, v) for p, v in _ro_capped_write().items()
                            if p in ro_files):
                 dst = top / "workspace" / rel
@@ -567,9 +567,9 @@ def build_package(task: Task, kind: str,
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 dst.write_bytes(v["disk"].read_bytes())
 
-        # .init.sh (👤) steckt in KEINEM Snapshot (hidden → nicht im
-        # Container), aber der lokale init-Service braucht es IMMER →
-        # aus der Task-Disk explizit nachlegen (alle Paket-Varianten).
+        # .init.sh (👤) is in NO snapshot (hidden → not in the
+        # container), but the local init service ALWAYS needs it →
+        # explicitly add from the task disk (all package variants).
         init_v = hidden.get(".init.sh")
         if init_v is not None:
             (top / "workspace" / ".init.sh").write_bytes(
@@ -589,7 +589,7 @@ def build_package(task: Task, kind: str,
         for fname, fdata in img_files.items():
             (top / "images" / fname).write_bytes(fdata)
 
-        # 4) Flags + Mount-Pfade (aus dem tatsächlichen Paket-Inhalt)
+        # 4) Flags + mount paths (from the actual package content)
         has_run = (top / "workspace" / "run.sh").is_file()
         has_init = (top / "workspace" / ".init.sh").is_file()
         has_init_private = (kind == "tutor"
@@ -600,8 +600,8 @@ def build_package(task: Task, kind: str,
                      if _has_content(top / "workspace" / p)]
         hid_mounts = [p for p in fmap["hid_paths"] if _has_content(top / p)]
 
-        # 5) compose.yml — Services rein per Skript-Konvention
-        #    (GPU: Nutzer ergänzt lokal ggf. den deploy-Block)
+        # 5) compose.yml — services purely by script convention
+        #    (GPU: user may add the deploy block locally)
         (top / "compose.yml").write_text(
             _compose_content(task, slug, has_init=has_init,
                              has_init_private=has_init_private,
@@ -618,8 +618,8 @@ def build_package(task: Task, kind: str,
                             submission=submission, live=live),
             encoding="utf-8")
 
-        # 7) tar.gz (Fingerprint aus den Quellen wurde vor dem Bau geprüft;
-        #    Live-Pakete werden nicht gecacht)
+        # 7) tar.gz (fingerprint from the sources was checked before the build;
+        #    live packages are not cached)
         buf = _targz(top)
         filename = f"{top_name}.tar.gz"
         if fingerprint is not None:

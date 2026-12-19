@@ -1,6 +1,6 @@
-/* Flaggen-Emojis auch auf Windows (Chromium zeigt dort sonst nur "DE"/"GB"):
-   Twemoji-Flaggen-Font (country-flag-emoji-polyfill, MIT; Grafiken: Twemoji, CC-BY 4.0),
-   greift per unicode-range nur für Regional-Indicator-Zeichen. */
+/* Flag emojis on Windows too (Chromium otherwise shows only "DE"/"GB" there):
+   Twemoji flag font (country-flag-emoji-polyfill, MIT; graphics: Twemoji, CC-BY 4.0),
+   applies via unicode-range only to regional indicator characters. */
 @font-face {
   font-family: "Twemoji Country Flags";
   unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
@@ -26,29 +26,29 @@ body {
 }
 
 /* CodeMirror 6 overrides */
-/* .ta-cm: Shim-Wrapper zwischen Container und .cm-editor — füllt die
-   Elternhöhe, damit height:100%-Regeln (Applet, Workspace) trotz der
-   zusätzlichen Ebene greifen. */
+/* .ta-cm: shim wrapper between container and .cm-editor — fills the
+   parent height so that height:100% rules (applet, workspace) still apply despite the
+   additional level. */
 .ta-cm {
   height: 100%;
 }
 .cm-editor {
   height: 400px;
   font-size: 14px;
-  /* Einheitliches Formularfeld-Styling (wie die anderen Input-Elemente):
-     1px heller Rahmen + 8px Ecken. overflow:hidden schneidet die
-     Gutter-/Scroller-Ecken am Radius ab. Workspace bleibt rahmenlos
-     (workspace.css-Override). */
+  /* Uniform form field styling (like the other input elements):
+     1px light border + 8px corners. overflow:hidden clips the
+     gutter/scroller corners at the radius. Workspace stays borderless
+     (workspace.css override). */
   border: 1px solid #d1d5db;
   border-radius: 0.5rem;
   overflow: hidden;
 }
-/* Keine Fokus-Rahmen: Der CM6-Kern setzt als Fallback ein gepunktetes
-   Outline auf .cm-editor.cm-focused (Basis-Theme wird zur Laufzeit nach
-   main.css ins <head> injiziert — gleichspezifisch würde der Kern
-   gewinnen, daher über den .ta-cm-Wrapper die Spezifität erhöhen).
-   .cm-content ist im Kern bereits outline:none; der Rest (Scroller,
-   Gutter) defensive gegen den Browser-Standard-Fokus-Ring. */
+/* No focus borders: the CM6 core sets a dotted outline as a fallback
+   on .cm-editor.cm-focused (base theme is injected into <head> after
+   main.css at runtime — with equal specificity the core would
+   win, so raise the specificity via the .ta-cm wrapper).
+   .cm-content already has outline:none in the core; the rest (scroller,
+   gutter) is defensive against the browser default focus ring. */
 .ta-cm .cm-editor.cm-focused,
 .cm-editor:focus-within,
 .cm-content:focus,
@@ -56,20 +56,20 @@ body {
 .cm-gutterElement:focus {
   outline: none;
 }
-/* Der CM6-Basis-Theme setzt fontFamily:monospace direkt auf .cm-scroller
-   (gleichspezifisch, aber nach main.css injiziert) → mit höherer
-   Spezifität unseren Mono-Stack übergehen. */
+/* The CM6 base theme sets fontFamily:monospace directly on .cm-scroller
+   (equal specificity, but injected after main.css) → override with higher
+   specificity to apply our mono stack. */
 .cm-editor .cm-scroller {
   font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
 }
 
-/* Applet-Studio: Editor füllt die Kachel (fixe Höhe, kein Überlauf) */
+/* Applet studio: editor fills the tile (fixed height, no overflow) */
 .applet-code-wrapper .cm-editor {
   height: 100%;
 }
 
-/* Fallback, falls das CM6-Modul nicht lädt (Offline): der Platzhalter
-   zeigt das Original-Textarea im Wrapper. */
+/* Fallback if the CM6 module does not load (offline): the placeholder
+   shows the original textarea in the wrapper. */
 .ta-cm > textarea.ta-cm-fallback {
   width: 100%;
   height: 100%;
@@ -87,9 +87,9 @@ body {
   @apply border-blue-300;
 }
 
-/* Analytics-Tabs (Admin + Kurs-Einstellungen): Card-Style NUR hier scoped.
-   Global ist .card bewusst ungestylt — bestehende Templates nutzen .card
-   teils ohne Padding, eine globale Box würde dort ungewollt wirken. */
+/* Analytics tabs (admin + course settings): card style scoped ONLY here.
+   Globally .card is deliberately unstyled — existing templates use .card
+   partly without padding, a global box would look unwanted there. */
 #section-analytics .card,
 #settings-tab-analytics .card {
   background: #ffffff;
@@ -128,8 +128,8 @@ body {
 }
 
 /* Scrollable table
-   (Plain CSS statt @apply: Das Tailwind Play CDN kompiliert @apply in
-   gelinkten Stylesheets NICHT — dieselbe Falle wie bei .card oben.) */
+   (plain CSS instead of @apply: the Tailwind Play CDN does NOT compile @apply in
+   linked stylesheets — same pitfall as with .card above.) */
 .table-container {
   overflow-x: auto;
   border-radius: 0.5rem;
@@ -140,8 +140,8 @@ body {
 @media print {
   nav, footer, button { display: none !important; }
   main { padding: 0 !important; }
-  /* Tabellen-Scrollfläche: im Druck nicht kappen — die Tabelle läuft
-     unverändert über (wie vor der Scrollfläche). */
+  /* Table scroll area: do not clip in print — the table overflows
+     unchanged (as before the scroll area). */
   .aicampus-table-scroll { overflow: visible !important; }
 }
 
@@ -197,21 +197,21 @@ body {
   color: #374151 !important;
 }
 
-/* MC-Live-Dashboard: Antwortoptionen — der Renderer erzeugt Block-HTML
-   (.markdown-preview > p mit Absatz-Margin), das in der kompakten
-   Option-Zeile den Text nach oben schiebt und ✓/✗ sowie Ergebnis-Balken
-   unsymmetrisch wirken lässt. Hier Margins weg → saubere Zentrierung. */
+/* MC live dashboard: answer options — the renderer produces block HTML
+   (.markdown-preview > p with paragraph margin), which pushes the text up in the compact
+   option row and makes ✓/✗ and result bars look
+   asymmetric. Margins removed here → clean centering. */
 .mc-opt-cell .markdown-preview > * {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
 }
 
-/* Forum-Nachrichten: gleicher Renderer wie Skript/Slides, aber chat-gerechte
-   Kompaktheit — Überschriften dürfen im Chat nicht dominieren. !important
-   schlägt die .markdown-preview-Regeln oben (und die Font-Size-Regeln im
-   Inline-Style-Block von base.html). */
-/* Fallback-Rohtext (kurz, bis das async-Rendering fertig ist): dieselbe
-   Größe/Zeilenhöhe wie das gerenderte Ergebnis → kein Größen-Sprung. */
+/* Forum messages: same renderer as script/slides, but chat-appropriate
+   compactness — headings must not dominate in chat. !important
+   beats the .markdown-preview rules above (and the font-size rules in the
+   inline style block of base.html). */
+/* Fallback raw text (short, until async rendering is done): same
+   size/line height as the rendered result → no size jump. */
 .forum-content {
   line-height: 1.6;
 }
@@ -245,9 +245,9 @@ body {
   margin-bottom: 0.25rem !important;
 }
 
-/* Frage-Texte (Skript-Fragen + Hinweis-Fragen): gleicher Renderer wie
-   Forum — kurz Nachrichten, kein Dokument: text-sm statt Dokument-Größe,
-   kein Absatz-Abstand oben/unten. */
+/* Question texts (script questions + hint questions): same renderer as
+   forum — short messages, not a document: text-sm instead of document size,
+   no paragraph spacing above/below. */
 .sq-question-text .markdown-preview,
 .sq-temp-question .markdown-preview,
 .hint-question .markdown-preview {
@@ -282,9 +282,9 @@ body {
   color: #374151 !important;
 }
 
-/* Quellenverzeichnis: die [N]-Nummer steht im Eintrag selbst —
-   bündig links, ohne Listen-Einrückung (höhere Spezifität als die
-   !important-Regel oben) */
+/* Reference list: the [N] number is part of the entry itself —
+   flush left, without list indentation (higher specificity than the
+   !important rule above) */
 .markdown-preview ul.aicampus-bibliography {
   padding-left: 0 !important;
 }
@@ -318,12 +318,12 @@ body {
 }
 
 /* ─── Code — Python syntax highlighted ──────────────────────── */
-/* :not(.reveal .slides *) — im Slide-Kontext übernimmt das native
-   Reveal.js-Design das Styling (hljs-Theme "pre code.hljs": display:block,
-   padding, overflow-x + reveal.css-Regeln für hljs-ln/Clones). Unsere
-   !important-Regeln würden das überschreiben (u.a. Zeilennummern-Tabelle
-   und Per-Line-Reveal-Clones kaputt). Slides-Regeln in slides.css sind
-   entsprechend nur noch für .slides-canvas (Kachel-Thumbnails) aktiv. */
+/* :not(.reveal .slides *) — in the slide context the native
+   Reveal.js design handles the styling (hljs theme "pre code.hljs": display:block,
+   padding, overflow-x + reveal.css rules for hljs-ln/clones). Our
+   !important rules would override that (among others line number table
+   and per-line reveal clones break). Slide rules in slides.css are
+   accordingly only active for .slides-canvas (tile thumbnails). */
 
 .markdown-preview:not(.reveal .slides *) code {
   background: #f3f4f6 !important;
@@ -356,7 +356,7 @@ body {
   color: inherit !important;
   border: none !important;
   display: block !important;
-  /* Fontgröße kommt vom <pre> ({.zoom}, Breiten-Auto-Fit _fitCodeWidth) */
+  /* Font size comes from the <pre> ({.zoom}, width auto-fit _fitCodeWidth) */
   font-size: inherit !important;
   font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace !important;
   white-space: pre !important;
@@ -374,9 +374,9 @@ body {
 .markdown-preview .hljs-function .hljs-title { color: #61afef !important; }
 .markdown-preview .hljs-type { color: #e5c07b !important; }
 
-/* Code-LaTeX ($…$ in Code-Blöcken, s. applyCodeMath): Standard-Code-
-   Textfarbe (Atom One Dark Foreground, grau) statt der Farbe des
-   umgebenden hljs-Tokens (z. B. Orange/Creme). */
+/* Code LaTeX ($…$ in code blocks, see applyCodeMath): standard code
+   text color (Atom One Dark foreground, gray) instead of the color of the
+   surrounding hljs token (e.g. orange/cream). */
 .aicampus-code-math { color: #abb2bf !important; }
 
 /* ─── Blockquotes ────────────────────────────────────────────── */
@@ -400,8 +400,8 @@ body {
 }
 
 /* ─── Tables ─────────────────────────────────────────────────── */
-/* :not(.hljs-ln) — die Code-Zeilennummern-Tabelle (highlight.js-Plugin)
-   ist KEINE Datentabelle: padding:0/border:0 gehören zum Code-Layout. */
+/* :not(.hljs-ln) — the code line number table (highlight.js plugin)
+   is NOT a data table: padding:0/border:0 belong to the code layout. */
 
 .markdown-preview table:not(.hljs-ln) {
   border-collapse: collapse !important;
@@ -422,23 +422,23 @@ body {
   border: 1px solid #e5e7eb !important;
 }
 
-/* Überbreite Tabellen (viele Spalten): Horizontal-Scrollfläche mit
-   dezenter, schmaßer Scrollbar (Styling unten bei .katex-display).
-   Der Wrapper wird um jede .markdown-preview-Tabelle gebaut (markdown-
-   renderer.js, hljs-ln-Tabellen ausgenommen): die Tabelle scrollt in x
-   (Trackpad/Mausrad/Touch) — im Slide-Kontext ebenfalls, Reveal lässt
-   Wheel/Touch über scrollbaren Kindern nativ scrollen (wie bei
-   {.height=Y}-Codeblöcken). */
+/* Overwide tables (many columns): horizontal scroll area with
+   subtle, narrow scrollbar (styling below at .katex-display).
+   The wrapper is built around every .markdown-preview table (markdown-
+   renderer.js, hljs-ln tables excluded): the table scrolls in x
+   (trackpad/mouse wheel/touch) — in the slide context too, Reveal lets
+   wheel/touch over scrollable children scroll natively (as with
+   {.height=Y} code blocks). */
 .markdown-preview .aicampus-table-scroll {
-  /* position:relative ist bewusst gesetzt: KaTeX legt in jede Formel ein
-     verborgenes MathML-Fallback-Span (span.katex-mathml) mit position:absolute
-     und ohne Offset. Ohne positionierten Vorfahren ist dessen Containing Block
-     der Viewport — die 1px-Box entkommt dann allen overflow-Clips (auch dem
-     Wrapper selbst) und streckt die Dokument-Breite, wenn sie in einer
-     Tabellenzelle hinter der sichtbaren Wrapper-Kante liegt (→ die ganze Seite
-     war horizontal scrollbar). Mit position:relative wird der Wrapper zum
-     Containing Block und hält die Boxen in der scrollenden Fläche.
-     Ohne Offsets ändert das selbst am Layout nichts. */
+  /* position:relative is set deliberately: KaTeX puts a hidden MathML fallback span
+     (span.katex-mathml) with position:absolute and no offset into every formula.
+     Without a positioned ancestor its containing block
+     is the viewport — the 1px box then escapes all overflow clips (including the
+     wrapper itself) and stretches the document width when it sits in a
+     table cell behind the visible wrapper edge (→ the whole page
+     was horizontally scrollable). With position:relative the wrapper becomes the
+     containing block and keeps the boxes inside the scrolling area.
+     Without offsets this changes nothing in the layout by itself. */
   position: relative;
   overflow-x: auto;
   overflow-y: hidden;
@@ -459,8 +459,8 @@ body {
   border-radius: 0.375rem !important;
 }
 
-/* mp4-Videos (Kurs-Medien): wie Bilder responsiv (Breite der Spalte,
-   Höhe proportional, gedeckelt mit {.height=X} als Inline-max-height). */
+/* mp4 videos (course media): responsive like images (column width,
+   height proportional, capped with {.height=X} as inline max-height). */
 .markdown-preview video {
   max-width: 100% !important;
   height: auto !important;
@@ -468,7 +468,7 @@ body {
   border-radius: 0.375rem !important;
 }
 
-/* Nummerierte Abbildungen & Gleichungen (latex-artige Querverweise) */
+/* Numbered figures & equations (LaTeX-like cross references) */
 
 .aicampus-figure {
   margin: 1.25rem auto;
@@ -476,20 +476,20 @@ body {
   scroll-margin-top: 100px;
 }
 
-/* Medien (Bilder/Video-Embeds) in der Figure horizontal zentrieren.
-   display:block + margin:auto statt text-align: funktioniert unabhängig
-   vom Zentrierungs-Mechanismus der Umgebung — z. B. ein YouTube-Video mit
-   expliziter {.height} ist 16:9-breit statt vollbreit und würde sonst
-   linksbündig stehen. Vollbreit-Medien (Applets, width:100%) bleiben
-   davon unberührt (margin:auto wirkt bei voller Breite nicht). */
+/* Center media (images/video embeds) horizontally in the figure.
+   display:block + margin:auto instead of text-align: works independently
+   of the centering mechanism of the environment — e.g. a YouTube video with
+   explicit {.height} is 16:9 wide instead of full width and would otherwise
+   be left-aligned. Full-width media (applets, width:100%) remain
+   unaffected (margin:auto has no effect at full width). */
 .aicampus-figure > :is(img, iframe, video) {
   display: block;
   margin-left: auto;
   margin-right: auto;
 }
 
-/* Gezoomtes Medium ({.zoom=X}) liegt im <span>-Wrapper — das Iframe darin
-   zentrieren (Videos mit {.height} sind dort 16:9-breit statt 100%). */
+/* A zoomed medium ({.zoom=X}) sits in the <span> wrapper — center the iframe
+   inside it (videos with {.height} are 16:9 wide there instead of 100%). */
 .aicampus-figure .aicampus-applet-zoom {
   text-align: center;
 }
@@ -500,8 +500,8 @@ body {
   color: #6b7280;
 }
 
-/* Subfiguren: mehrere Medien in EINE Abbildung (s. _parseSubfigInners in
-   markdown-renderer.js) — Flex-Reihe mit Wrap, nebeneinander zentriert. */
+/* Subfigures: several media in ONE figure (see _parseSubfigInners in
+   markdown-renderer.js) — flex row with wrap, centered side by side. */
 .aicampus-subfig-row {
   display: flex;
   flex-wrap: wrap;
@@ -524,9 +524,9 @@ body {
   object-fit: contain;
 }
 
-/* Caption bestimmt die Item-Breite NICHT mit (width:0 → zählt nicht in die
-   Intrinsic-Breite), sondern bricht auf Medienbreite um — sonst schieben
-   lange Teil-Captions die Subfiguren untereinander. */
+/* Caption does NOT contribute to the item width (width:0 → does not count in the
+   intrinsic width), but wraps at the media width — otherwise
+   long sub-captions push the subfigures below each other. */
 .aicampus-subfig-item figcaption {
   width: 0;
   min-width: 100%;
@@ -535,9 +535,9 @@ body {
   color: #6b7280;
 }
 
-/* Beschriftete Code-Blöcke ({#code:label}[caption]): Caption unter dem Code,
-   analog zu Abbildungen. Kein text-align:center — der Code füllt die Breite,
-   nur die Caption steht mittig darunter. */
+/* Captioned code blocks ({#code:label}[caption]): caption below the code,
+   analogous to figures. No text-align:center — the code fills the width,
+   only the caption sits centered below it. */
 .aicampus-code-figure {
   margin: 1.25rem 0;
   scroll-margin-top: 100px;
@@ -550,20 +550,20 @@ body {
   text-align: center;
 }
 
-/* Beschriftete Tabellen ({#tab:label}[caption] als Zeile unter der
-   Pipe-Tabelle): Caption unter der Tabelle, analog zu Abbildungen/Code.
-   Kein text-align:center — die Tabelle füllt die Breite, nur die Caption
-   steht mittig darunter. */
+/* Captioned tables ({#tab:label}[caption] as a line below the
+   pipe table): caption below the table, analogous to figures/code.
+   No text-align:center — the table fills the width, only the caption
+   sits centered below it. */
 .aicampus-table-figure {
   margin: 1.25rem 0;
   scroll-margin-top: 100px;
 }
 
-/* Generische Tabellen-Unterseite (0.75rem !important) dämpfen, damit die
-   Caption nah unter der Tabelle steht (wie beim Code).
-   --tab-zoom ({zoom=X} in der Tabellen-Label-Zeile, s. 1j2/4b in
-   markdown-renderer.js): Skript-Kontext — Basisgröße = ererbte Größe,
-   ohne Zoom ist 1em dem inherit-Wert gleich (unverändert). */
+/* Dampen the generic table bottom margin (0.75rem !important) so that the
+   caption sits close below the table (as with code).
+   --tab-zoom ({zoom=X} in the table label line, see 1j2/4b in
+   markdown-renderer.js): script context — base size = inherited size,
+   without zoom 1em equals the inherit value (unchanged). */
 .aicampus-table-figure table {
   margin-bottom: 0.25rem !important;
   font-size: calc(1em * var(--tab-zoom, 1));
@@ -579,26 +579,26 @@ body {
 .aicampus-equation {
   position: relative;
   scroll-margin-top: 100px;
-  /* Formel und Nummer nebeneinander (Flex): Die Nummer reserviert immer
-     ihren Platz am rechten Rand. Überbreite Formeln werden in
-     .katex-display (overflow-x:auto) genau dort geclippt/gescrollt, wo die
-     Nummer beginnt — Überlappen ist damit in jeder Viewport-Größe
-     ausgeschlossen, ohne dass JS den Overflow-Status messen müsste. */
+  /* Formula and number side by side (flex): the number always reserves
+     its place at the right edge. Overwide formulas are clipped/scrolled in
+     .katex-display (overflow-x:auto) exactly where the
+     number begins — overlap is thus excluded at any viewport size,
+     without JS having to measure the overflow state. */
   display: flex;
   align-items: center;
 }
 
-/* Formel nimmt die verbleibende Breite ein; min-width:0 erlaubt das
-   Schrumpfen unter die Inhaltsbreite (sonst würde die Formel statt zu
-   scrollen über den Container ragen). */
+/* The formula takes the remaining width; min-width:0 allows
+   shrinking below the content width (otherwise the formula would stick out
+   of the container instead of scrolling). */
 .aicampus-equation .katex-display {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-/* Markierte Formel (Notiz/Frage, content-qa.js): das <mark> um
-   .katex-display ist dann das Flex-Item → übernimmt dessen Rolle (volle
-   Restbreite, schrumpfbar); Hervorhebung nur der Formel s. content_qa.html. */
+/* Marked formula (note/question, content-qa.js): the <mark> around
+   .katex-display is then the flex item → takes over its role (full
+   remaining width, shrinkable); highlighting of only the formula see content_qa.html. */
 .aicampus-equation > mark {
   flex: 1 1 auto;
   min-width: 0;
@@ -611,7 +611,7 @@ body {
   color: #6b7280;
 }
 
-/* Nummerierte Sections (h2–h6) im Skript: dezente Nummer vor der Überschrift */
+/* Numbered sections (h2–h6) in the script: subtle number before the heading */
 .markdown-preview .aicampus-sec-num {
   color: #9ca3af;
   font-weight: 600;
@@ -626,9 +626,9 @@ body {
   text-decoration: underline !important;
 }
 
-/* Links IN Formeln (KaTeX-\href, z. B. @eq: im \underbrace-Subskript):
-   KaTeX legt unsichtbare, positionierte vlist-/pstrut-Spans über den Text,
-   die Klicks/Hover abfangen → Link nach oben holen. */
+/* Links IN formulas (KaTeX \href, e.g. @eq: in the \underbrace subscript):
+   KaTeX puts invisible, positioned vlist/pstrut spans over the text
+   that intercept clicks/hover → bring the link to the front. */
 .katex a {
   position: relative;
   z-index: 1;
@@ -638,9 +638,9 @@ body {
   color: #dc2626;
 }
 
-/* Querverweis auf ein Label, das in einem NICHT freigeschalteten Kapitel
-   liegt (Studierende): kein Link, Präfix + geschlossenes Auge (inline-SVG
-   aus markdown-renderer.js), Hover-Title „Inhalt noch nicht freigegeben“. */
+/* Cross reference to a label that lies in a chapter that is NOT released
+   (students): no link, prefix + closed eye (inline SVG
+   from markdown-renderer.js), hover title "Content not released yet". */
 .aicampus-xref-locked {
   color: #9ca3af;
   white-space: nowrap;
@@ -654,8 +654,8 @@ body {
   margin-left: 0.2em;
 }
 
-/* @task:-Karte im Lock-Zustand (nicht freigeschaltet): Augen-Icon VOR dem
-   (ausgegrauten, nicht klickbaren) Titel; Abstand von links nach rechts. */
+/* @task: card in the locked state (not released): eye icon BEFORE the
+   (grayed out, non-clickable) title; spacing from left to right. */
 .aicampus-taskbox-locked .aicampus-taskbox-title-locked {
   color: #9ca3af;
   display: inline-flex;
@@ -667,8 +667,8 @@ body {
   margin-right: 0.4em;
 }
 
-/* Tutor/Prof: Aufgabe für Studierende versteckt → geschlossenes Auge als
-   Button vor dem (ausgegrauten) Titel; Klick schaltet frei. */
+/* Tutor/prof: task hidden from students → closed eye as a
+   button before the (grayed out) title; click releases it. */
 .aicampus-task-unhide {
   display: inline-flex;
   vertical-align: middle;
@@ -682,9 +682,9 @@ body {
 }
 .aicampus-task-unhide:hover { color: #2563eb; background: #dbeafe; }
 .aicampus-task-unhide .aicampus-xref-locked-eye { margin: 0; width: 1em; height: 1em; }
-:is(.aicampus-taskbox-hidden, .tmc-hidden) :is(.aicampus-xref, .tmc-title) { color: #9ca3af !important; }  /* !important: Slide-Link-Farbe */
+:is(.aicampus-taskbox-hidden, .tmc-hidden) :is(.aicampus-xref, .tmc-title) { color: #9ca3af !important; }  /* !important: slide link color */
 
-/* Aufgaben-Boxen: @task:{id}-Referenzen in Skript & Aufgabenstellung */
+/* Task boxes: @task:{id} references in script & task description */
 .aicampus-taskbox {
   display: flex;
   align-items: center;
@@ -703,9 +703,9 @@ body {
   flex-shrink: 0;
 }
 
-/* @task_mc:{id}-Widget (static/js/task-mc.js). Größen in em → skaliert in
-   Folien mit der Folien-Schrift. Alle Fragen im selben Grid-Feld: Höhe =
-   höchste Frage, nur .tmc-on sichtbar (Folie springt beim Blättern nicht). */
+/* @task_mc:{id} widget (static/js/task-mc.js). Sizes in em → scales in
+   slides with the slide font. All questions in the same grid cell: height =
+   tallest question, only .tmc-on visible (slide does not jump when paging). */
 .tmc {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -714,20 +714,20 @@ body {
   padding: 0.8em 1.1em;
   text-align: left;
 }
-/* Wrapper = Grid: sichtbare Box + unsichtbare Kopie mit allen Fragen
-   (.tmc-sizer, task-mc.js) im selben Feld → Höhe der höchsten Frage
-   reserviert, die Box selbst ist nur so hoch wie die aktuelle Frage. */
+/* Wrapper = grid: visible box + invisible copy with all questions
+   (.tmc-sizer, task-mc.js) in the same cell → height of the tallest question
+   reserved, the box itself is only as tall as the current question. */
 .aicampus-taskmc:has(> .tmc) { display: grid; margin: 1.25em 0; }
-/* Am Rand des Inhalts kein Abstand (zählt sonst als Höhe → Folie kleiner) */
+/* No spacing at the edge of the content (otherwise counts as height → slide gets smaller) */
 .aicampus-taskmc:has(> .tmc):first-child { margin-top: 0; }
 .aicampus-taskmc:has(> .tmc):last-child { margin-bottom: 0; }
-/* Folien: Text in der Box so groß wie der Code (Folien-p sind 0.95em) */
+/* Slides: text in the box as large as the code (slide p are 0.95em) */
 :is(.reveal .slides, .slides-canvas) .tmc .markdown-preview :is(p, li) { font-size: 1em !important; }
 .aicampus-taskmc > .tmc { grid-area: 1 / 1; align-self: start; }
 
-/* User-Verweise (@name inline, @profile:name Kachel; static/js/user-mentions.js).
-   Größen in em → skaliert in Folien mit der Folien-Schrift. Unbekannte @name
-   bleiben unformatierter Text. */
+/* User references (@name inline, @profile:name tile; static/js/user-mentions.js).
+   Sizes in em → scales in slides with the slide font. Unknown @name
+   stay unformatted text. */
 .aicampus-user { white-space: nowrap; }
 .aicampus-user-name { font-weight: 600; }
 .aicampus-usercard.aicampus-user-unknown .aicampus-usercard-fallback { color: #9ca3af; }
@@ -756,7 +756,7 @@ body {
 .aicampus-usercard-name { font-weight: 600; color: #1f2937; }
 .aicampus-usercard-handle { font-size: 0.85em; color: #6b7280; }
 .aicampus-usercard-fallback { color: #6b7280; }
-/* Ganze Kachel klickbar (Profil), 💬 liegt darüber */
+/* Whole tile clickable (profile), 💬 sits on top */
 .aicampus-usercard-link { position: absolute; inset: 0; border-radius: inherit; }
 .aicampus-usercard > .aicampus-user-dm {
   position: relative; z-index: 1; flex-shrink: 0;
@@ -766,7 +766,7 @@ body {
 }
 .aicampus-usercard > .aicampus-user-dm:hover { background: #1d4ed8; }
 .aicampus-usercard > .aicampus-user-dm svg { width: 1.1em; height: 1.1em; }
-/* @task_applet:{id}-Widget (static/js/task-applet.js): gleiche Box wie @task_mc: */
+/* @task_applet:{id} widget (static/js/task-applet.js): same box as @task_mc: */
 .aicampus-taskapplet:has(> .tmc) { margin: 1.25em 0; }
 .aicampus-taskapplet:has(> .tmc):first-child { margin-top: 0; }
 .aicampus-taskapplet:has(> .tmc):last-child { margin-bottom: 0; }
@@ -786,18 +786,18 @@ body {
 .tmc-pane.tmc-on { display: block; }
 .tmc-qtext { margin: 0.2em 0 0.5em; }
 .tmc-opts { display: flex; flex-direction: column; gap: 0.25em; }
-/* Abstände im Widget kompakter als im Fließtext: Absätze 0.4em, Code-Boxen
-   (pre/Figure) 0.6em; am Rand der Aufgabenstellung/Frage 0, Optionen ganz ohne. */
-/* Präfix :is(.reveal .slides, .slides-canvas, .tmc): matcht im Skript über
-   .tmc, hebt die Spezifität aber auf die der Folien-Regeln (slides.css,
-   z. B. „.markdown-preview p“ margin-bottom 0.55em) → gleiche Abstände
-   in Skript und Folien. */
+/* Spacing in the widget more compact than in running text: paragraphs 0.4em, code boxes
+   (pre/figure) 0.6em; 0 at the edge of the task description/question, options with none at all. */
+/* Prefix :is(.reveal .slides, .slides-canvas, .tmc): matches in the script via
+   .tmc, but raises the specificity to that of the slide rules (slides.css,
+   e.g. ".markdown-preview p" margin-bottom 0.55em) → same spacing
+   in script and slides. */
 :is(.reveal .slides, .slides-canvas, .tmc) :is(.tmc-desc, .tmc-qtext) .markdown-preview > * { margin: 0.4em 0 !important; }
 :is(.reveal .slides, .slides-canvas, .tmc) :is(.tmc-desc, .tmc-qtext) .markdown-preview > :is(pre, figure) { margin: 0.6em 0 !important; }
 :is(.reveal .slides, .slides-canvas, .tmc) :is(.tmc-desc, .tmc-qtext) .markdown-preview > :first-child { margin-top: 0 !important; }
 :is(.reveal .slides, .slides-canvas, .tmc) :is(.tmc-desc, .tmc-qtext) .markdown-preview > :last-child { margin-bottom: 0 !important; }
 :is(.reveal .slides, .slides-canvas, .tmc) .tmc-opt .markdown-preview > * { margin: 0 !important; }
-/* Folien: Inline-Code in der Box wie im Skript (Kästchen) statt Folien-Design */
+/* Slides: inline code in the box as in the script (little box) instead of the slide design */
 :is(.reveal .slides, .slides-canvas) .tmc :not(pre) > code {
   background: #f3f4f6 !important;
   padding: 0.125em 0.375em !important;
@@ -857,10 +857,10 @@ body {
 .tmc-dot.tmc-done { background: #93c5fd; border-color: #60a5fa; }
 .tmc-dot.tmc-on { background: #2563eb; border-color: #2563eb; }
 
-/* Folien: @task:-Boxen komplett in em — die rem-Größen (Padding, Margin,
-   Tailwind text-*) schrumpfen sonst nicht mit dem Auto-Fit mit → mehrere
-   Boxen auf einer Folie laufen über, und der Titel (em) wird winzig neben
-   der festen Meta-Zeile (rem). */
+/* Slides: @task: boxes completely in em — the rem sizes (padding, margin,
+   Tailwind text-*) otherwise do not shrink with the auto-fit → several
+   boxes on one slide overflow, and the title (em) becomes tiny next to
+   the fixed meta line (rem). */
 :is(.reveal .slides, .slides-canvas) .aicampus-taskbox {
   padding: 0.5em 0.8em;
   margin: 0.4em 0;
@@ -877,7 +877,7 @@ body {
 :is(.reveal .slides, .slides-canvas) .aicampus-taskbox .text-sm :is(.text-xs, .badge-tier) { font-size: 0.85em; }
 :is(.reveal .slides, .slides-canvas) .aicampus-taskbox :is(.badge-tier, .px-2) { padding: 0.1em 0.5em; }
 
-/* Hinweis-/Merksatz-Boxen: @startbox:{typ} … @endbox (Renderer: markdown-renderer.js) */
+/* Hint/key-point boxes: @startbox:{type} … @endbox (renderer: markdown-renderer.js) */
 .aicampus-callbox {
   border: 1px solid #e2e8f0;
   border-left: 4px solid #94a3b8;
@@ -899,8 +899,8 @@ body {
   font-size: 1.1rem;
 }
 
-/* Kopf-Title als einzelnes Flex-Item: min-width 0 → darf schrumpfen/wrappen,
-   inline-Mathe darin fließt mit dem Text (Baseline) mit. */
+/* Head title as a single flex item: min-width 0 → may shrink/wrap,
+   inline math inside flows with the text (baseline). */
 .aicampus-callbox-title {
   min-width: 0;
 }
@@ -912,7 +912,7 @@ body {
 .aicampus-callbox-body > :first-child { margin-top: 0.25rem; }
 .aicampus-callbox-body > :last-child { margin-bottom: 0.25rem; }
 
-/* Typ-Farben: linker Balken, Hintergrund & Kopf-Zeichenfarbe */
+/* Type colors: left bar, background & head text color */
 .aicampus-callbox-keypoint { border-left-color: #3b82f6; background: #eff6ff; }
 .aicampus-callbox-keypoint .aicampus-callbox-head { color: #1d4ed8; }
 .aicampus-callbox-hint { border-left-color: #f59e0b; background: #fffbeb; }
@@ -924,7 +924,7 @@ body {
 .aicampus-callbox-example { border-left-color: #22c55e; background: #f0fdf4; }
 .aicampus-callbox-example .aicampus-callbox-head { color: #15803d; }
 
-/* Mathe-Boxen: Definition, Satz, Lemma, … (Typen in CALLOUT_TYPES,
+/* Math boxes: definition, theorem, lemma, … (types in CALLOUT_TYPES,
    markdown-renderer.js) */
 .aicampus-callbox-definition { border-left-color: #8b5cf6; background: #f5f3ff; }
 .aicampus-callbox-definition .aicampus-callbox-head { color: #6d28d9; }
@@ -941,9 +941,9 @@ body {
 .aicampus-callbox-question { border-left-color: #ec4899; background: #fdf2f8; }
 .aicampus-callbox-question .aicampus-callbox-head { color: #be185d; }
 
-/* Code-Box (@box:code): dunkle Fläche (atom-one-dark-Ton); die Box liefert
-   den Hintergrund, das innere <pre> wird nahtlos (kein eigener
-   Hintergrund/Rahmen/Margin/Shadow) — Slides-Overrides in slides.css. */
+/* Code box (@box:code): dark surface (atom-one-dark tone); the box provides
+   the background, the inner <pre> becomes seamless (no own
+   background/border/margin/shadow) — slides overrides in slides.css. */
 .aicampus-callbox-code { border-left-color: #64748b; background: #282c34; }
 .aicampus-callbox-code .aicampus-callbox-head { color: #9da5b4; }
 .aicampus-callbox-code .aicampus-callbox-body { padding-bottom: 0.25rem; }
@@ -957,10 +957,10 @@ body {
   padding: 0.5rem 1rem 0.75rem !important;
 }
 
-/* Spalten: @startcolumn … @nextcolumn … @endcolumn (Renderer: markdown-renderer.js).
-   Die Spalten-Breiten kommen als Inline-Style (grid-template-columns: Nfr …);
-   min-width: 0 lässt Grid-Items schrumpfen (sonst würde überlanger Inhalt
-   z. B. Code-Blöcke aus der Spalte drücken). */
+/* Columns: @startcolumn … @nextcolumn … @endcolumn (renderer: markdown-renderer.js).
+   The column widths come as inline style (grid-template-columns: Nfr …);
+   min-width: 0 lets grid items shrink (otherwise overlong content,
+   e.g. code blocks, would push out of the column). */
 .aicampus-cols {
   display: grid;
   gap: 2.5em;
@@ -971,9 +971,9 @@ body {
 .aicampus-col {
   min-width: 0;
 }
-/* Schmale Fenster (Handy): Spalten untereinander — nicht in Folien
-   (feste Canvas-Größe, wird als Ganzes skaliert). !important schlägt
-   die Inline-Spaltengewichte. */
+/* Narrow windows (phone): columns stacked — not in slides
+   (fixed canvas size, scaled as a whole). !important beats
+   the inline column weights. */
 @media (max-width: 640px) {
   .aicampus-cols:not(:is(.reveal .slides, .slides-canvas) *) {
     grid-template-columns: 1fr !important;
@@ -981,28 +981,28 @@ body {
   }
 }
 
-/* Applet-Iframes: interaktive HTML-Medien (.html) in Skript & Aufgaben
-   (werden von markdown-renderer.js als Iframe gerendert, sandboxed) */
+/* Applet iframes: interactive HTML media (.html) in script & tasks
+   (rendered by markdown-renderer.js as an iframe, sandboxed) */
 .aicampus-applet {
   width: 100%;
   height: 420px;
 }
 
-/* YouTube-Embeds: Höhe folgt dem Video-Format (16:9) statt der fixen
-   420 px — Breite = Spaltenbreite, Höhe daraus. Mit {.height=X} setzt
-   der Renderer fixe Höhe + proportionale Breite inline (Inline-
-   !important schlägt beide Regeln; width:100% aus slides.css ebenfalls). */
+/* YouTube embeds: height follows the video format (16:9) instead of the fixed
+   420 px — width = column width, height derived from it. With {.height=X} the
+   renderer sets a fixed height + proportional width inline (inline
+   !important beats both rules; width:100% from slides.css too). */
 .aicampus-applet.aicampus-video {
   aspect-ratio: 16 / 9;
   height: auto;
 }
 
-/* Gezoomte Applets ({.zoom=X}): Wrapper mit sichtbarer (geskalter) Höhe —
-   transform skaliert den Inhalt, ändert aber nicht die Iframe-Layout-Box,
-   und line-height:0 eliminiert den Inline-Whitespace-Spalte unter dem
-   Iframe. (Skript-Seiten laden slides.css nicht → Regel hier global.
-   Das Element ist ein <span> (kein div): erst parse-inline bleibt er im
-   umgebenden <p> und erbt dessen font-size — s. slides.css. */
+/* Zoomed applets ({.zoom=X}): wrapper with visible (scaled) height —
+   transform scales the content but does not change the iframe layout box,
+   and line-height:0 eliminates the inline whitespace gap below the
+   iframe. (Script pages do not load slides.css → rule global here.
+   The element is a <span> (not a div): only parse-inline keeps it in the
+   surrounding <p> and it inherits its font-size — see slides.css. */
 .aicampus-applet-zoom {
   display: inline-block;
   width: 100%;
@@ -1010,8 +1010,8 @@ body {
   line-height: 0;
 }
 
-/* Medaillen-Badges — gemeinsame Basis für alle Seiten (tasks_student.html,
-   dashboard.html & task_solve.html definieren teils eigene Varianten darüber) */
+/* Medal badges — common base for all pages (tasks_student.html,
+   dashboard.html & task_solve.html partly define their own variants on top) */
 .badge-tier { display:inline-flex; align-items:center; gap:4px; padding:2px 10px; border-radius:9999px; font-size:0.75rem; font-weight:700; text-transform:uppercase; white-space:nowrap; margin-right:6px; }
 .badge-tier:last-child { margin-right:0; }
 .badge-bronze { background:linear-gradient(135deg, #f5deb3, #cd7f32, #b8860b); color:#5c3317; }
@@ -1020,22 +1020,22 @@ body {
 .badge-platinum { background:linear-gradient(135deg, #e8e8e8, #b9f2ff, #7dd3fc, #b9f2ff); color:#1e3a5f; animation:platinumShine 2s ease-in-out infinite; }
 @keyframes platinumShine { 0%,100%{box-shadow:0 0 8px rgba(125,211,252,0.5);} 50%{box-shadow:0 0 16px rgba(125,211,252,0.8);} }
 
-/* Scroll-Offset für Deep-Links (#chapter-…, #ref-…), damit das Ziel nicht
-   unter der sticky Nav-Bar verschwindet (Tutor-Zeile + Student-Karte) */
+/* Scroll offset for deep links (#chapter-…, #ref-…) so the target does not
+   disappear under the sticky nav bar (tutor row + student card) */
 #section-list > div,
 .script-chapter-card,
-.aicampus-bibliography li,  /* Zitation [N] → Eintrag im Quellenverzeichnis */
-#ref-list > div {           /* Deep-Link #ref-{key} im Quellen-Tab */
+.aicampus-bibliography li,  /* citation [N] → entry in the reference list */
+#ref-list > div {           /* deep link #ref-{key} in the references tab */
   scroll-margin-top: 100px;
 }
 
-/* Kurs-Tab-Leiste: volle Viewport-Breite (Full-Bleed). course/base.html misst
-   den Spalten-Offset (--tab-page-x) und die Scrollbar-Breite (--tab-sb) —
-   100vw allein würde die Scrollbar mitzählen und rechts eine Lücke lassen.
-   Die zusätzlichen -1px sind eine Sicherheitsmarge: jeder noch so kleine
-   Überhang (z. B. Subpixel-Rundung) würde eine horizontale Scrollbar
-   auslösen, die dann dauerhaft bleibt. Da die Leiste denselben Hintergrund
-   wie die Seite hat, ist der 1px-Randversatz rechts nicht sichtbar. */
+/* Course tab bar: full viewport width (full bleed). course/base.html measures
+   the column offset (--tab-page-x) and the scrollbar width (--tab-sb) —
+   100vw alone would count the scrollbar and leave a gap on the right.
+   The additional -1px is a safety margin: any overhang, however small
+   (e.g. subpixel rounding), would trigger a horizontal scrollbar
+   that would then stay permanently. Since the bar has the same background
+   as the page, the 1px offset on the right is not visible. */
 #course-tab-bar.tab-full-bleed {
   width: calc(100vw - var(--tab-sb, 0px) - 1px);
   margin-left: calc(-1 * var(--tab-page-x, 0px));
@@ -1057,14 +1057,14 @@ body {
   padding: 0.5rem 0 !important;
 }
 
-/* Dezente, schmale Scrollbars für die Horizontal-Scrollflächen im
-   Markdown-Inhalt (Tabellen, überbreite Display-Formeln): keine Track,
-   dünner runder Thumb, beim Hover etwas dunkler. (::-webkit-scrollbar:
-   height = Höhe der horizontalen Scrollbar.) */
+/* Subtle, narrow scrollbars for the horizontal scroll areas in
+   Markdown content (tables, overwide display formulas): no track,
+   thin round thumb, slightly darker on hover. (::-webkit-scrollbar:
+   height = height of the horizontal scrollbar.) */
 .markdown-preview .aicampus-table-scroll,
 .markdown-preview .katex-display {
   scrollbar-width: thin;                   /* Firefox */
-  scrollbar-color: #d1d5db transparent;    /* Firefox: Thumb / Track */
+  scrollbar-color: #d1d5db transparent;    /* Firefox: thumb / track */
 }
 .markdown-preview .aicampus-table-scroll::-webkit-scrollbar,
 .markdown-preview .katex-display::-webkit-scrollbar {
@@ -1085,10 +1085,10 @@ body {
   background: #9ca3af;
 }
 
-/* Account-Menü (Main-Nav): Kurs-Flyout + Benachrichtigungsliste werden bei
-   vielen Einträgen scrollbar. Gleiches dezentem Muster wie die
-   Markdown-Scrollflächen (thin, transparenter Track, runder Thumb) — der
-   Thumb ist wegen der dunkelblauen Menüfläche halbtransparentes Weiß. */
+/* Account menu (main nav): course flyout + notification list become
+   scrollable with many entries. Same subtle pattern as the
+   Markdown scroll areas (thin, transparent track, round thumb) — the
+   thumb is semi-transparent white because of the dark blue menu surface. */
 .user-menu-course-scroll,
 .notif-scroll {
   scrollbar-width: thin;
@@ -1112,12 +1112,12 @@ body {
   background: rgba(255, 255, 255, 0.5);
 }
 
-/* DM-Panel: großes Pop-up unter der Navbar (s. #dm-panel in base.html).
-   Desktop: zentriert, top = 56px Navbar + 16px Lücke, Höhe bis 32px über
-   dem Viewport-Ende. Mobile (< sm): an allen Seitenkanten (top = 56px
-   Navbar-Höhe), kein Rundungs-/Schatten-Rand. Master-Detail wie im
-   Forum: ohne .mobile-viewing ist nur die Liste sichtbar, mit nur die
-   Konversation (ab sm sind beide immer sichtbar). */
+/* DM panel: large pop-up below the navbar (see #dm-panel in base.html).
+   Desktop: centered, top = 56px navbar + 16px gap, height up to 32px above
+   the viewport end. Mobile (< sm): on all page edges (top = 56px
+   navbar height), no rounding/shadow edge. Master-detail as in the
+   forum: without .mobile-viewing only the list is visible, with it only the
+   conversation (from sm both are always visible). */
 .dm-panel {
   position: fixed;
   z-index: 60;
@@ -1125,23 +1125,23 @@ body {
   transform: translateX(-50%);
   top: 4.5rem;
   width: min(92vw, 880px);
-  /* dvh (mit vh-Fallback): folgt der dynamischen Viewport-Höhe — auf
-     Mobil schrumpft das Panel, wenn die Adresszeile/Soft-Keyboard die
-     sichtbare Fläche verkleinern, sonst wäre die Eingabeleiste unter
-     dem sichtbaren Bereich "verschwinden". */
+  /* dvh (with vh fallback): follows the dynamic viewport height — on
+     mobile the panel shrinks when the address bar/soft keyboard reduce
+     the visible area, otherwise the input bar would "vanish" below
+     the visible area. */
   height: calc(100vh - 6.5rem);
   height: calc(100dvh - 6.5rem);
   border-radius: 0.75rem;
-  /* Clipped: die innere weiße Fläche hätte sonst scharfe Ecken, die die
-     abgerundete Kontur überdecken. */
+  /* Clipped: the inner white area would otherwise have sharp corners that cover the
+     rounded outline. */
    overflow: hidden;
    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
 }
-/* Pin-Button: immer oben rechts in der Ecke des Panels (alle Ansichten).
-   Nur Desktop (wie die Anheft-Funktion selbst). */
+/* Pin button: always top right in the corner of the panel (all views).
+   Desktop only (like the pin function itself). */
 #dm-pin-btn {
   position: absolute;
-  /* vertikal in der 56px (h-14) Top-Bar zentriert: (56 - 28) / 2 */
+  /* vertically centered in the 56px (h-14) top bar: (56 - 28) / 2 */
   top: 14px;
   right: 12px;
   z-index: 45;
@@ -1149,9 +1149,9 @@ body {
 @media (max-width: 639.98px) {
   #dm-pin-btn { display: none; }
 }
-/* Angehefteter Modus (Stecknadel-Button, nur Desktop): fix an die
-   rechte untere Ecke, nur die linke obere Ecke gerundet. Breite/Höhe
-   setzt das Resize-Handler-Inline-Style (Default 420x540). */
+/* Pinned mode (pin button, desktop only): fixed to the
+   bottom right corner, only the top left corner rounded. Width/height
+   are set by the resize handler inline style (default 420x540). */
 .dm-panel.dm-pinned {
   left: auto;
   top: auto;
@@ -1160,30 +1160,30 @@ body {
   transform: none;
   width: 420px;
   height: 540px;
-  /* Gespeicherte Größe darf kleinere Fenster nicht sprengen */
+  /* Saved size must not burst smaller windows */
   max-width: 100vw;
   max-height: calc(100dvh - 56px);
   border-radius: 0.75rem 0 0 0;
 }
-/* Angeheftet + schmal (< 560px, JS-Klasse .narrow): Master-Detail wie im
-   Mobilmodus — ohne .mobile-viewing nur die Liste, mit nur der Verlauf
-   (Back-Button erscheint), sonst wäre der Verlauf zu schmal. */
+/* Pinned + narrow (< 560px, JS class .narrow): master-detail as in
+   mobile mode — without .mobile-viewing only the list, with it only the history
+   (back button appears), otherwise the history would be too narrow. */
 .dm-panel.dm-pinned.narrow #dm-chat-pane { display: none; }
 .dm-panel.dm-pinned.narrow.mobile-viewing #dm-chat-pane { display: flex; }
 .dm-panel.dm-pinned.narrow.mobile-viewing #dm-list-pane { display: none; }
 .dm-panel.dm-pinned.narrow #dm-back-btn { display: block; }
-/* Nur Liste sichtbar: sie darf die volle Breite nehmen (sonst leerer
-   Whitespace rechts neben dem 288px-Pane). */
+/* Only the list visible: it may take the full width (otherwise empty
+   whitespace to the right of the 288px pane). */
 .dm-panel.dm-pinned.narrow:not(.mobile-viewing) #dm-list-pane {
   width: 100%;
   border-right: none;
 }
-/* Platz für den Pin-Button (oben rechts, nur ab sm sichtbar): reserviert
-   nur der Header, der gerade ganz rechts steht — der Verlauf-Header,
-   bzw. der Listen-Header, wenn die Liste allein sichtbar ist (angeheftet
-   + schmal). Unter sm gibt es keinen Button → kein Padding. */
+/* Room for the pin button (top right, visible from sm only): only the
+   header that is currently rightmost reserves it — the history header,
+   or the list header when the list is visible alone (pinned
+   + narrow). Below sm there is no button → no padding. */
 .dm-chat-header {
-  padding-right: 0.75rem; /* wie px-3 des Listen-Headers */
+  padding-right: 0.75rem; /* like px-3 of the list header */
 }
 @media (min-width: 640px) {
   .dm-chat-header,
@@ -1204,7 +1204,7 @@ body {
   cursor: nwse-resize;
   z-index: 40;
 }
-/* Dezenter Griff-Indikator in der abgerundeten Ecke */
+/* Subtle grip indicator in the rounded corner */
 .dm-panel.dm-pinned #dm-resize::before {
   content: "";
   position: absolute;
@@ -1226,9 +1226,9 @@ body {
     height: calc(100dvh - 56px);
     border-radius: 0;
   }
-  /* Pinned ist ein Desktop-Feature — im Mobilmodus zählt nur Fullscreen
-     (wie beim nicht angehefteten Panel). !important, weil dm-panel.js
-     Breite/Höhe der angehefteten Größe inline setzt. */
+  /* Pinned is a desktop feature — in mobile mode only fullscreen counts
+     (as with the unpinned panel). !important because dm-panel.js sets the
+     width/height of the pinned size inline. */
   .dm-panel.dm-pinned {
     left: 0;
     right: 0;
@@ -1256,15 +1256,15 @@ body {
   border-radius: 9999px;
 }
 
-/* Reaktions-Leiste (Forum + DM): bei Message-Hover oben rechts an der
-   Nachricht eingeblendet (Tailwind-Group im Markup); "force-visible"
-   wird auf Touch-Geräten (kein Hover) per Nachricht-Tap toggelt. */
+/* Reaction bar (forum + DM): shown at the top right of the message
+   on message hover (Tailwind group in the markup); "force-visible"
+   is toggled on touch devices (no hover) by tapping the message. */
 .react-bar.force-visible {
   opacity: 1 !important;
   pointer-events: auto !important;
 }
-/* DM-Eingabefeld: ab der Auto-Grow-Obergrenze (120px) scrollt es —
-   schlichte, dünne Scrollbar wie bei den Skript-Fragen. */
+/* DM input field: from the auto-grow limit (120px) it scrolls —
+   plain, thin scrollbar as with the script questions. */
 #dm-input {
   scrollbar-width: thin;
   scrollbar-color: #d1d5db transparent;
@@ -1292,16 +1292,16 @@ body {
   margin-bottom: 0;
 }
 
-/* Glocken-Menü im Mobilmodus (< sm = 640px): mittig AUF DEM BILDSCHIRM
-   statt an den Glocken-Button right-anchored — bei der festen Breite
-   (w-80 = 320px) ragte es auf schmalen Displays am linken Rand über
-   den Viewport hinaus. position:fixed macht den Viewport zum
-   Referenzrahmen (bei absolute läge left:50% am ~40px-Button an). Die
-   Tailwind-Klasse max-w-[calc(100vw-1.5rem)] begrenzt die Breite auf
-   Viewport − 24px, daher bleibt das Menü immer im Display (mind.
-   12px Rand links/rechts). top:3.75rem = 56px Nav-Höhe (h-12 + py-1)
-   − 4px (Button sitzt in der py-1-Einrückung) + 8px Abstand;
-   margin-top:0 hebt das Tailwind-mt-2 auf. */
+/* Bell menu in mobile mode (< sm = 640px): centered ON THE SCREEN
+   instead of right-anchored to the bell button — with the fixed width
+   (w-80 = 320px) it stuck out over the left edge of the viewport on narrow displays.
+   position:fixed makes the viewport the
+   reference frame (with absolute, left:50% would refer to the ~40px button). The
+   Tailwind class max-w-[calc(100vw-1.5rem)] limits the width to
+   viewport − 24px, so the menu always stays on the display (at least
+   12px margin left/right). top:3.75rem = 56px nav height (h-12 + py-1)
+   − 4px (button sits in the py-1 inset) + 8px gap;
+   margin-top:0 cancels the Tailwind mt-2. */
 @media (max-width: 639.98px) {
   #notif-menu {
     position: fixed;
@@ -1339,7 +1339,7 @@ body {
    ═══════════════════════════════════════════════════════════════ */
 
 /* Shared scrollbar styles for dark code surfaces */
-/* .cm-scroller = CM6-Scroll-Container (Nachfolger der CM5-.CodeMirror) */
+/* .cm-scroller = CM6 scroll container (successor of CM5 .CodeMirror) */
 .cm-scroller,
 .markdown-preview pre {
   scrollbar-color: #555c69 transparent;
@@ -1350,17 +1350,17 @@ body {
   white-space: pre;
 }
 
-/* Code-Blöcke (Skript + Slides): das <pre> ist der EINZIGE Scroll-
-   Container (x UND y). Das <code> scrollt nicht selbst (overflow visible,
-   Breite = Inhalt) → die x-Leiste sitzt immer am sichtbaren unteren Rand,
-   x- und y-Leiste sind dieselbe Scrollbar. Die Per-Line-Reveal-Clones
-   (absolut, reveal.css width:100%) bekommen dieselbe Breite wie die
-   Basis. Zeilennummern (hljs-ln, Slides: Reveal-Highlight-Plugin, Skript:
-   markdown-renderer.js) bleiben per sticky beim x-Scrollen stehen
-   (opaker Hintergrund = hljs-Theme, z-index über positionierten Kindern
-   wie KaTeX); das linke Padding wandert vom <code> in die Nummern-Zelle,
-   sonst springen die Nummern beim Scrollen. Nicht im Slide-PDF-Export
-   (dort kein internes Scrollen). */
+/* Code blocks (script + slides): the <pre> is the ONLY scroll
+   container (x AND y). The <code> does not scroll itself (overflow visible,
+   width = content) → the x bar always sits at the visible bottom edge,
+   x and y bars are the same scrollbar. The per-line reveal clones
+   (absolute, reveal.css width:100%) get the same width as the
+   base. Line numbers (hljs-ln, slides: Reveal highlight plugin, script:
+   markdown-renderer.js) stay put via sticky when scrolling in x
+   (opaque background = hljs theme, z-index above positioned children
+   like KaTeX); the left padding moves from the <code> into the number cell,
+   otherwise the numbers jump when scrolling. Not in the slide PDF export
+   (no internal scrolling there). */
 html:not(.print-pdf) .markdown-preview pre code {
   overflow: visible !important;
   width: max-content !important;
@@ -1387,8 +1387,8 @@ html:not(.print-pdf) .markdown-preview .hljs-ln-numbers {
   z-index: 1;
   background: #282c34;
   padding-left: 0.75em !important;
-  /* opak (reveal.css: opacity .6 → Code schimmerte durch); Dimmung per
-     Farbe (≈ 60 % von #abb2bf auf #282c34) */
+  /* opaque (reveal.css: opacity .6 → code showed through); dimming via
+     color (≈ 60 % of #abb2bf on #282c34) */
   opacity: 1 !important;
   color: #7a808b !important;
 }
@@ -1416,9 +1416,9 @@ html:not(.print-pdf) .markdown-preview .hljs-ln-numbers {
   background: transparent;
 }
 
-/* Markdown-Split-View: die Scrollbars von Preview-Pane und Editor wie die
-   Eingabefelder (Forum/Fragen) — dezent hell auf hellem Grund. Eigene
-   Gruppe, weil .cm-scroller sonst die Code-Oberfläche-Regel oben erbt. */
+/* Markdown split view: the scrollbars of preview pane and editor like the
+   input fields (forum/questions) — subtle light on light ground. Own
+   group because .cm-scroller would otherwise inherit the code surface rule above. */
 .md-split-pane-preview,
 .md-split-panes .cm-scroller {
   scrollbar-color: #cbd5e1 transparent;
@@ -1444,9 +1444,9 @@ html:not(.print-pdf) .markdown-preview .hljs-ln-numbers {
   background: transparent;
 }
 
-/* Textareas (Forum, Hinweise, Skript-Fragen/Antworten): schmale, dezente
-   Scrollbar auf hellem Untergrund — die Standard-Scrollbar wirkt im
-   eingeklemmten Text (Auto-Grow mit Clamp) zu plump. */
+/* Textareas (forum, hints, script questions/answers): narrow, subtle
+   scrollbar on a light background — the standard scrollbar looks too clumsy in
+   the clamped text (auto-grow with clamp). */
 #forum-input,
 #hint-input,
 #sq-input,
@@ -1481,7 +1481,7 @@ html:not(.print-pdf) .markdown-preview .hljs-ln-numbers {
   background: transparent;
 }
 
-/* Frage-Dialog: schmale, dezente Scrollbars in den Listen (analog) */
+/* Question dialog: narrow, subtle scrollbars in the lists (analogous) */
 #sq-body-mine,
 #sq-body-all {
   scrollbar-color: #cbd5e1 transparent;
@@ -1506,8 +1506,8 @@ html:not(.print-pdf) .markdown-preview .hljs-ln-numbers {
   background: transparent;
 }
 
-/* Forum (Kanal-Liste, Chatverlauf): gleiche dezente Scrollbar wie
-    Markdown-Editor / Eingabefelder. */
+/* Forum (channel list, chat history): same subtle scrollbar as
+    Markdown editor / input fields. */
 .forum-scroll {
   scrollbar-color: #cbd5e1 transparent;
   scrollbar-width: thin;
@@ -1528,22 +1528,22 @@ html:not(.print-pdf) .markdown-preview .hljs-ln-numbers {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Markdown Split-View (createMdSplitView, markdown-renderer.js):
-   Edit/Preview-Toggle mit Preview oben / Editor unten — Skript-Edit,
-   Text-Lösung, Aufgaben-Markdown-Felder. Eigene Regeln statt
-   .ws-split-handle, weil workspace.css nicht auf allen Seiten
-   geladen ist (nur Workspace-Aufgaben).
+   Markdown split view (createMdSplitView, markdown-renderer.js):
+   edit/preview toggle with preview on top / editor below — script edit,
+   text solution, task Markdown fields. Own rules instead of
+   .ws-split-handle because workspace.css is not loaded on all pages
+   (only workspace tasks).
    ═══════════════════════════════════════════════════════════════ */
 
-/* Pane-Bereich: (maximal) Fensterhöhe — intern scrollt der Inhalt
-   statt der Seite, der Toggle bleibt in Reichweite. Per Grip
-   (unten rechts) verkleiner-/vergrößerbar, Höhe pro Instanz in
+/* Pane area: (at most) window height — the content scrolls internally
+   instead of the page, the toggle stays within reach. Can be shrunk/enlarged
+   via the grip (bottom right), height per instance in
    localStorage. */
 .md-split-panes { height: calc(100vh - 200px); min-height: 200px; }
 .md-split-pane { flex: 1 1 0; min-height: 0; overflow-anchor: none; }
 
-/* Ziehbare Trenner (Preview oben / Editor unten) — Look wie
-   .ws-split-handle im Code-Task-Workspace, immer waagerecht. */
+/* Draggable dividers (preview on top / editor below) — look like
+   .ws-split-handle in the code task workspace, always horizontal. */
 .md-split-divider {
   position: relative;
   z-index: 2;
@@ -1560,7 +1560,7 @@ html:not(.print-pdf) .markdown-preview .hljs-ln-numbers {
   user-select: none; -webkit-user-select: none;
   touch-action: none;
 }
-/* Drei Punkte mittig (horizontal gedreht wie das Workspace-Handle) */
+/* Three dots centered (rotated horizontally like the workspace handle) */
 .md-split-divider::before {
   content: "";
   width: 15px;
@@ -1570,19 +1570,19 @@ html:not(.print-pdf) .markdown-preview .hljs-ln-numbers {
     radial-gradient(circle 2px, #9ca3af, transparent 98%),
     radial-gradient(circle 2px, #9ca3af, transparent 98%);
   background-size: 3px 3px;
-  /* Element ist 15px breit × 3px hoch → Punkte waagerecht verteilen
-     (top/center/bottom würden sich in der 3px-Höhe überlagern) */
+  /* Element is 15px wide × 3px high → distribute dots horizontally
+     (top/center/bottom would overlap in the 3px height) */
   background-position: center left, center center, center right;
   background-repeat: no-repeat;
 }
 .md-split-divider:hover,
 .md-split-divider.md-split-dragging { background-color: #d1d5db; }
-/* Während des Drags: globaler Cursor + keine Textauswahl */
+/* While dragging: global cursor + no text selection */
 body.md-split-drag { user-select: none; -webkit-user-select: none; cursor: row-resize; }
 
-/* Höhen-Grip unten rechts (eigener Drag statt CSS resize:vertical —
-   der native Grip wird vom Browser gedraggt und scrollt die Seite mit,
-   sobald er das Viewport verlässt). Look wie nativer Resize-Grip. */
+/* Height grip bottom right (own drag instead of CSS resize:vertical —
+   the native grip is dragged by the browser and scrolls the page along
+   as soon as it leaves the viewport). Looks like the native resize grip. */
 .md-split-grip {
   position: absolute; right: 8px; bottom: 0px; width: 16px; height: 16px;
   display: flex; align-items: center; justify-content: center;
@@ -1591,14 +1591,14 @@ body.md-split-drag { user-select: none; -webkit-user-select: none; cursor: row-r
 }
 .md-split-grip:hover, .md-split-grip.md-split-grip-dragging { opacity: 1; color: #4f46e5; }
 
-/* Edit/Preview-Toggle (Look wie die Foto/Zeichnen-Gruppe) */
+/* Edit/preview toggle (look like the photo/draw group) */
 .md-split-btn { color: #6b7280; }
 .md-split-btn:hover { color: #374151; }
 .md-split-btn.md-split-active { background-color: #4f46e5; color: #ffffff; }
 .md-split-btn.md-split-active:hover { color: #ffffff; }
 
-/* Editor in der Pane rahmenlos (wie im Workspace) — die Pane rahmt ein;
-   .cm-editor hat ansonsten das Formularfeld-Styling aus main.css */
+/* Editor in the pane borderless (as in the workspace) — the pane frames it;
+   .cm-editor otherwise has the form field styling from main.css */
 .md-split-panes .cm-editor { border: none; border-radius: 0; }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1620,15 +1620,15 @@ textarea {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   Xref Hover-Previews (#aicampus-xref-tip)
-   Vorschau des Zielobjekts bei Hover auf @eq:/@fig:/@code:/@box:/@sec:
-   Referenzen (JS: markdown-renderer.js, data-xref-tip).
-   pointer-events: none, damit das Tooltip sich nicht selbst ausblendet,
-   wenn die Maus darüber wandert.
+   Xref hover previews (#aicampus-xref-tip)
+   Preview of the target object on hover over @eq:/@fig:/@code:/@box:/@sec:
+   references (JS: markdown-renderer.js, data-xref-tip).
+   pointer-events: none so that the tooltip does not hide itself
+   when the mouse moves over it.
    ═══════════════════════════════════════════════════════════════ */
 
-/* Long-Press auf Referenz-Links = Vorschau: iOS-Link-Callout deaktivieren
-   (Zusatz zur contextmenu-Unterdrückung im JS; nur für Xref-Links). */
+/* Long press on reference links = preview: disable the iOS link callout
+   (in addition to the contextmenu suppression in JS; for xref links only). */
 a.aicampus-xref {
   -webkit-touch-callout: none;
 }
@@ -1658,8 +1658,8 @@ a.aicampus-xref {
   margin-bottom: 6px;
 }
 
-/* max-height = Frontend-Abkürzung sehr großer Vorschauen (serverseitig
-   sind die Previews zudem auf ~320 Zeichen gekürzt). */
+/* max-height = frontend shortcut for very large previews (on the server side
+   the previews are additionally truncated to ~320 characters). */
 #aicampus-xref-tip .aicampus-xref-tip-body {
   max-height: 220px;
   overflow: hidden;
@@ -1685,9 +1685,9 @@ a.aicampus-xref {
   margin: 0;
 }
 
-/* ─── CodeMirror: Markdown-Editoren (createMarkdownEditor / Folien) ───
-   Helliges Design: CM-Default-Theme (weißer Hintergrund). Rahmen und
-   Ecken kommen aus der globalen .cm-editor-Regel (Formularfeld-Styling). */
+/* ─── CodeMirror: Markdown editors (createMarkdownEditor / slides) ───
+   Light design: CM default theme (white background). Border and
+   corners come from the global .cm-editor rule (form field styling). */
 .md-codemirror .cm-editor {
   height: 100%;
   overflow: hidden;
@@ -1705,7 +1705,7 @@ a.aicampus-xref {
   border-right: 1px solid #e5e7eb;
 }
 
-/* Search: gelber Hintergrund für Suchtreffer (alle CM-Editoren) */
+/* Search: yellow background for search matches (all CM editors) */
 .cm-searchMatch {
   background: #fde68a;
 }
@@ -1713,13 +1713,13 @@ a.aicampus-xref {
   background: #fcd34d;
 }
 
-/* AICampus-Annotationen (StateField „aicampus-annotations“): */
+/* AICampus annotations (StateField "aicampus-annotations"): */
 .cm-ta-math { color: #b91c1c; }   /* LaTeX: $…$, $$…$$ */
 .cm-ta-box { color: #0f766e; font-weight: 600; }  /* @startbox/@endbox */
-.cm-ta-label { color: #7c3aed; }   /* {#typ:label} u. ä. */
-.cm-ta-ref { color: #2563eb; }     /* @typ:label */
+.cm-ta-label { color: #7c3aed; }   /* {#type:label} etc. */
+.cm-ta-ref { color: #2563eb; }     /* @type:label */
 
-/* Filter-Chips (Facetten-Filter, initialisiert per task-filter.js) */
+/* Filter chips (faceted filter, initialized via task-filter.js) */
 .filter-chip-row {
   display: flex;
   align-items: center;
@@ -1758,14 +1758,14 @@ a.aicampus-xref {
   border-color: #1d4ed8;
 }
 
-/* ── Navbar: "AICampus" ↔ Kurstitel beim Scrollen (base.html) ── */
+/* ── Navbar: "AICampus" ↔ course title on scroll (base.html) ── */
 .nav-brand-swap {
   display: grid;
   grid-template-columns: minmax(0, max-content);
   min-width: 0;
   overflow: hidden;
-  /* Clip-Bereich vertikal größer als die Textzeile, damit die Schiebe-
-     Animation nicht direkt am Textrand abgeschnitten wird. */
+  /* Clip area vertically larger than the text line so that the slide
+     animation is not cut off right at the text edge. */
   padding: .75rem 0;
   margin: -.75rem 0;
 }
@@ -1776,12 +1776,12 @@ a.aicampus-xref {
   text-overflow: ellipsis;
   transition: transform .3s ease, opacity .3s ease;
 }
-/* Unsichtbarer Kurstitel liegt über dem Link → Klicks durchlassen. */
+/* Invisible course title lies over the link → let clicks through. */
 .nav-brand-swap > span { transform: translateY(50%); opacity: 0; pointer-events: none; }
-/* Ausgeblendeter "AICampus"-Link soll nicht mehr klickbar sein. */
+/* Hidden "AICampus" link should no longer be clickable. */
 .nav-show-course .nav-brand-swap > a { transform: translateY(-50%); opacity: 0; pointer-events: none; }
 .nav-show-course .nav-brand-swap > span { transform: none; opacity: 1; pointer-events: auto; }
-/* @task_applet: Live-Punkteverteilung (Tutor, task-applet.js) */
+/* @task_applet: live score distribution (tutor, task-applet.js) */
 .tapp-stats { margin-top: 0.6em; }
 .tapp-hist { display: flex; align-items: stretch; gap: 0.25em; height: 7em; }
 .tapp-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
@@ -1791,7 +1791,7 @@ a.aicampus-xref {
 .tapp-n { min-height: 1.3em; }
 .tapp-axis { font-size: 0.7em; color: #9ca3af; text-align: center; margin-top: 0.1em; }
 .tapp-stats .tmc-info { margin-bottom: 0.3em; }
-/* Live an → Applet ausblenden (Box sonst zu voll); Iframe bleibt geladen */
+/* Live on → hide the applet (box otherwise too full); iframe stays loaded */
 .tmc-live-on > .tapp-frame { display: none; }
 
 /* Motivations-Popup (static/js/motivation.js) */
@@ -1818,9 +1818,9 @@ a.aicampus-xref {
 .badge-modal:not(.badge-fb-view) .badge-feedback, .badge-modal.badge-fb-view > :is(.badge-emoji, .badge-message, .badge-sub, .badge-tier-wrap) { display:none; }
 .badge-modal .badge-actions { display:flex; align-items:center; justify-content:center; gap:0.75rem; flex-wrap:wrap; margin-top:0.25rem; }
 
-/* Applet maximiert (Top-Layer-Popover, markdown-renderer.js): Seite dahinter
-   sperren — sonst bleibt ihre Scrollbar sichtbar und Scroll-Gesten am Rand
-   des Applets werden zur Seite durchgereicht. Per :has() hebt sich die
-   Sperre auch auf, wenn das Iframe unterwegs entfernt wird. */
+/* Applet maximized (top-layer popover, markdown-renderer.js): lock the page
+   behind it — otherwise its scrollbar stays visible and scroll gestures at the edge
+   of the applet are passed through to the page. Via :has() the
+   lock is also released if the iframe is removed along the way. */
 html:has(iframe.aicampus-applet:popover-open),
 html:has(iframe.aicampus-applet:popover-open) body { overflow: hidden !important; }

@@ -1,8 +1,8 @@
-"""Warnungen für die Admin-Konsole: billige, rein lesende Betriebs-Checks.
+"""Warnings for the admin console: cheap, read-only operational checks.
 
-`collect()` läuft bei jedem Aufruf von /admin (nur stat/Datei-Tail, keine
-DB, kein Netz). Neue Prüfung = neue Funktion in `_CHECKS`, die eine Liste
-von `(level, title, detail)` liefert (level: "critical" | "warning").
+`collect()` runs on every call of /admin (only stat/file tail, no
+DB, no network). New check = new function in `_CHECKS` that returns a list
+of `(level, title, detail)` (level: "critical" | "warning").
 """
 
 import logging
@@ -84,7 +84,7 @@ def collect() -> list[dict]:
     for check in _CHECKS:
         try:
             found += check()
-        except Exception as e:  # noqa: BLE001 — eine kaputte Prüfung darf /admin nicht brechen
+        except Exception as e:  # noqa: BLE001 — a broken check must not break /admin
             logger.warning("Admin-Warnung %s fehlgeschlagen: %s", check.__name__, e)
             found.append(("warning", tr("Check {name} failed", name=check.__name__.lstrip('_')), str(e)))
     found.sort(key=lambda w: w[0] != "critical")

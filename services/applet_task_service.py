@@ -1,11 +1,11 @@
-"""Applet-Aufgaben (task_type=applet): Das Applet bewertet selbst.
+"""Applet tasks (task_type=applet): the applet grades itself.
 
-Die Aufgabe verweist auf ein HTML-Applet-Medium des Kurses (``applet_src``,
-z. B. ``/media/3/<uuid>.html#level=2`` — der Hash sind Parameter fürs
-Applet). Das Applet meldet beim Einreichen ``points`` (0…max_points),
-``feedback`` (Markdown); der Host hängt den aktuellen ``state`` (JSON, siehe
-AppletState / AICampus.saveState) an — für die Review-Ansicht der Abgabe.
-Bewertet wird im Browser → fälschbar (Übungscharakter).
+The task points to an HTML applet medium of the course (``applet_src``,
+e.g. ``/media/3/<uuid>.html#level=2`` — the hash holds parameters for the
+applet). On submit the applet reports ``points`` (0…max_points) and
+``feedback`` (Markdown); the host attaches the current ``state`` (JSON, see
+AppletState / AICampus.saveState) — for the review view of the submission.
+Grading happens in the browser → forgeable (practice character).
 """
 import json
 import re
@@ -28,7 +28,7 @@ class AppletTaskError(ValueError):
 
 
 def normalize_applet_src(session: Session, course_id: int, raw: Any) -> Optional[str]:
-    """Prüft ``applet_src`` (leer → None). Muss ein HTML-Applet DIESES Kurses sein."""
+    """Validates ``applet_src`` (empty → None). Must be an HTML applet of THIS course."""
     src = str(raw or "").strip()
     if not src:
         return None
@@ -47,7 +47,7 @@ def normalize_applet_src(session: Session, course_id: int, raw: Any) -> Optional
 
 
 def grade(payload: Any, max_points: int) -> tuple[float, dict]:
-    """Applet-Einreichung prüfen → (Punkte, Ergebnis-Dict für applet_result)."""
+    """Check applet submission → (points, result dict for applet_result)."""
     if not isinstance(payload, dict):
         raise AppletTaskError(tr("Invalid applet submission."))
     try:
@@ -103,7 +103,7 @@ def load_state(session: Session, user_id: int, media_id: int, ctx: str) -> Any:
 
 
 def save_state(session: Session, user_id: int, media_id: int, ctx: str, state: Any) -> None:
-    """State speichern (None → Eintrag löschen)."""
+    """Save state (None → delete entry)."""
     raw = json.dumps(state, ensure_ascii=False)
     if len(raw) > MAX_STATE_BYTES:
         raise AppletTaskError(tr("The applet state is too large."))

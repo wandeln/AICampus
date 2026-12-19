@@ -3,7 +3,7 @@
 {% block title %} - {{ _("Sign up") }}{% endblock %}
 
 {% block extra_head %}
-{# Kein Indexierungswert (kein öffentlicher Content) — doppelt mit robots.txt #}
+{# No indexing value (no public content) — duplicated in robots.txt #}
 <meta name="robots" content="noindex, nofollow">
 {% endblock %}
 
@@ -21,10 +21,10 @@
       </div>
 
       <!--
-        HTMX im Formular deaktiviert (hx-disable), wie beim Login-Formular.
-        Grund: Über Proxies (Open-Terminal) würde HTMX den POST-Request
-        an eine falsche URL senden → "Method Not Allowed".
-        Das Formular postet direkt an /signup als normales HTML-Formular.
+        HTMX disabled in the form (hx-disable), as in the login form.
+        Reason: via proxies (Open Terminal) HTMX would send the POST request
+        to a wrong URL → "Method Not Allowed".
+        The form posts directly to /signup as a normal HTML form.
       -->
       <form id="signup-form" method="post" action="/signup" hx-disable
             class="space-y-4">
@@ -78,7 +78,7 @@
         </button>
       </form>
 
-      <!-- Fehlermeldung (vom Server gerendert) -->
+      <!-- Error message (rendered by the server) -->
       {% if error is defined and error %}
       <div class="mt-4 bg-red-50 border border-red-200 rounded-lg px-4 py-2 text-red-700 text-sm text-center">
         ⚠️ {{ error }}
@@ -91,7 +91,7 @@
       </div>
     </div>
 
-    <!-- Login-Link für bestehende Accounts -->
+    <!-- Login link for existing accounts -->
     <p class="mt-6 text-center text-sm text-gray-500">
       {% if next_url is defined and next_url %}
       <a href="/login?next={{ next_url }}" class="text-blue-600 font-medium hover:underline">{{ _("Already have an account? Sign in") }}</a>

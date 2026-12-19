@@ -1,36 +1,36 @@
 /**
- * autosave-versions.js — wiederverwendbare Autosave- + Versions-History-Logik.
+ * autosave-versions.js — reusable autosave + version-history logic.
  *
- * Für alle bearbeitbaren Elementtypen (aktuell Skript-Kapitel, Slide-Decks
- * + Applets, später u. a. Aufgaben). Koppelt an die generische Versions-API:
+ * For all editable element types (currently script chapters, slide decks
+ * + applets, later e.g. tasks). Hooks into the generic versions API:
  *   GET/POST /api/versions/{entity_type}/{entity_id}
  *   PUT/PATCH/DELETE/POST(restore) /api/versions/{version_id}
  *
- * Die API-Endpunkte speichert gleichzeitig das Element (Adapter) und die
- * Version → ein Request pro Autosave.
+ * The API endpoints save the element (adapter) and the version
+ * at the same time → one request per autosave.
  *
- * Nutzung (Seite):
+ * Usage (page):
  *   const av = AV.create({
  *     entityType: 'script_section',
- *     entityId: 42,                // null = neues Element (erstellt per createEntity)
- *     createEntity: async (p) => { ...POST...; return {id}; },  // nur bei Neu
+ *     entityId: 42,                // null = new element (created via createEntity)
+ *     createEntity: async (p) => { ...POST...; return {id}; },  // only for new
  *     getPayload:  () => ({title, content, summary}),
- *     applyPayload:(p) => { ...Editor befüllen... },
- *     shouldSave:  (p) => !!p.title.trim(),   // optional, Default: true
+ *     applyPayload:(p) => { ...fill editor... },
+ *     shouldSave:  (p) => !!p.title.trim(),   // optional, default: true
  *     onSaved:     (info) => {},              // optional
  *     onRestored:  (v) => {},                 // optional
  *     hostEl: toolbarElement,
  *   });
- *   // Beim Editor-Ändern:  av.onChange();
- *   // Baum-/Datei-Änderung: av.touch();   // Payload gleich, nur Dateien
- *   // „Fertig":            const id = await av.finish();
- *   // Aufräumen:           av.destroy();
+ *   // On editor change:    av.onChange();
+ *   // Tree/file change:    av.touch();   // same payload, only files
+ *   // "Done":              const id = await av.finish();
+ *   // Cleanup:             av.destroy();
  *
- * Semantik History: Pro Bearbeitungs-Session eine Version (wird beim ersten
- * Autosave angelegt und durch subsequente Autosaves geupdatet). Restore
- * hinterlegt den alten Stand als neue (aktuelle) Version. Umbenennen der
- * aktuellen Version schließt sie ab — die nächste Änderung beginnt eine
- * neue Version.
+ * History semantics: one version per editing session (created on the first
+ * autosave and updated by subsequent autosaves). Restore
+ * stores the old state as a new (current) version. Renaming the
+ * current version closes it — the next change starts a
+ * new version.
  */
 (function () {
   const AV = {};
@@ -77,9 +77,9 @@
 
   function samePayload(a, b) {
     if (!a || !b) return false;
-    // Payloads stammen jeweils aus derselben getPayload-Funktion → gleiche
-    // Schlüsselreihenfolge, daher ist ein JSON-Vergleich elementtyp-agnostisch
-    // sicher (z. B. auch für Applets: {title, html, llm_description}).
+    // Payloads always come from the same getPayload function → same
+    // key order, so a JSON comparison is element-type-agnostic
+    // and safe (e.g. also for applets: {title, html, llm_description}).
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
@@ -109,11 +109,11 @@
     let dirty = false;
     let saving = false;
     let timer = null;
-    let force = false;  // nächstes Save: samePayload-Check überspringen
+    let force = false;  // next save: skip the samePayload check
     let versions = [];
-    let renaming = false;  // Rename-Input aktiv (Panel muss nicht schließen)
+    let renaming = false;  // rename input active (panel must not close)
 
-    // ── UI: Button + Status + Panel ──
+    // ── UI: button + status + panel ──
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1.5 rounded-lg text-sm font-medium transition';
@@ -143,19 +143,19 @@
 
     // ── Autosave ──
     function onChange() {
-      // Auch während eines laufenden Saves: Änderung wird erfasst und
-      // nach dem laufenden Save erneut gespeichert (sonst gehen
-      // Tipppausen während langsamer Requests verloren).
+      // Even during a running save: the change is recorded and
+      // saved again after the running save (otherwise typing
+      // pauses during slow requests get lost).
       dirty = true;
       setStatus('pending');
       if (timer) clearTimeout(timer);
       timer = setTimeout(doAutosave, debounceMs);
     }
 
-    // Datei-/Baum-Änderung (z. B. Workspace-Dateibaum): Das Element-Payload
-    // (reguläre Felder) bleibt dabei oft unverändert, aber gespeichert
-    // werden MUSS — der Server erfasst den aktuellen Datei-Stand in der
-    // Version. Discrete Operationen → kürzeres Debounce als onChange.
+    // File/tree change (e.g. workspace file tree): the element payload
+    // (regular fields) often stays unchanged, but saving
+    // is REQUIRED — the server captures the current file state in the
+    // version. Discrete operations → shorter debounce than onChange.
     function touch() {
       dirty = true;
       force = true;
@@ -167,7 +167,7 @@
     async function doAutosave() {
       if (timer) { clearTimeout(timer); timer = null; }
       if (saving) {
-        // Vorheriges Save läuft noch → kurz später erneut versuchen
+        // Previous save still running → retry shortly
         timer = setTimeout(doAutosave, 500);
         return;
       }
@@ -187,8 +187,8 @@
           if (!createEntity) throw new Error(_('No createEntity defined (new element).'));
           const saved = await createEntity(payload);
           id = saved && saved.id != null ? saved.id : saved;
-          // Initial-Version „Erstellt“ entsteht serverseitig bei der
-          // Element-Anlage → übernehmen statt hier eine zweite anzulegen.
+          // The initial version "Created" is created server-side on
+          // element creation → adopt it instead of creating a second one here.
           if (saved && saved.version_id != null) versionId = saved.version_id;
           created = true;
         }
@@ -201,9 +201,9 @@
         lastPayload = payload;
         dirty = false;
         setStatus('saved');
-        try { onSaved({ created, id, versionId }); } catch (e) { /* ignoriere */ }
+        try { onSaved({ created, id, versionId }); } catch (e) { /* ignore */ }
       } catch (e) {
-        dirty = true; // beim nächsten Ändern/„Fertig“ erneut versuchen
+        dirty = true; // try again on the next change/"Done"
         setStatus('error');
         showToast(_('Auto-save failed: {message}', { message: e.message || '' }), 'error');
       } finally {
@@ -211,8 +211,8 @@
       }
     }
 
-    // „Fertig“: ausstehendes Autosave-Flush.
-    // Liefert { id, ok, versionId } – ok=false, wenn das letzte Speichern fehlgeschlagen ist.
+    // "Done": flush pending autosave.
+    // Returns { id, ok, versionId } – ok=false if the last save failed.
     async function finish() {
       if (timer) { clearTimeout(timer); timer = null; }
       if (dirty) await doAutosave();
@@ -226,7 +226,7 @@
       setStatus('clean');
     }
 
-    // ── Versions-Dropdown ──
+    // ── Versions dropdown ──
     async function refreshVersions() {
       if (id == null) {
         versions = [];
@@ -246,8 +246,8 @@
     }
 
     function renderPanel() {
-      // Mülleimer: Bulk-Delete aller Versionen ohne eigenen Namen
-      // (die aktuelle Version, Index 0, bleibt stets erhalten).
+      // Trash can: bulk-delete all versions without their own name
+      // (the current version, index 0, is always kept).
       const unlabeledCount = versions.reduce((n, v, i) => n + (i > 0 && !v.name ? 1 : 0), 0);
       let html = '<div class="px-3 py-2 border-b border-gray-100 bg-gray-50 flex items-center justify-between gap-2">' +
         '<span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">' + _('Version history') + '</span>' +
@@ -287,7 +287,7 @@
       let top = rect.bottom + 6;
       panel.style.left = left + 'px';
       panel.style.top = top + 'px';
-      // Unten im Viewport → nach oben klappen
+      // At the bottom of the viewport → open upwards
       requestAnimationFrame(() => {
         const ph = panel.offsetHeight;
         if (top + ph > window.innerHeight - 8) {
@@ -323,7 +323,7 @@
         setStatus('saved');
         await refreshVersions();
         closePanel();
-        try { if (onRestored) onRestored(nv); } catch (e) { /* ignoriere */ }
+        try { if (onRestored) onRestored(nv); } catch (e) { /* ignore */ }
         showToast(_('Version restored.'), 'success');
       } catch (e) {
         showToast(_('Restore failed: {message}', { message: e.message || '' }), 'error');
@@ -334,15 +334,15 @@
       if (!confirm(_('Really delete this version?'))) return;
       try {
         await api.remove(vid);
-        if (versionId === vid) versionId = null; // aktuelle Version gelöscht → nächstes Speichern legt neue an
+        if (versionId === vid) versionId = null; // current version deleted → next save creates a new one
         await refreshVersions();
       } catch (e) {
         showToast(_('Delete failed: {message}', { message: e.message || '' }), 'error');
       }
     }
 
-    // Bulk-Delete: alle Versionen ohne eigenen Namen (die aktuelle
-    // Version, Index 0, bleibt stets erhalten).
+    // Bulk-delete: all versions without their own name (the current
+    // version, index 0, is always kept).
     async function bulkDeleteUnlabeled() {
       const targets = [];
       versions.forEach((v, i) => { if (i > 0 && !v.name) targets.push(v); });
@@ -376,8 +376,8 @@
       input.className = 'w-full text-sm border border-blue-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400';
       nameWrap.innerHTML = '';
       nameWrap.appendChild(input);
-      renaming = true;  // Panel muss währenddessen nicht schließen (u. a.
-      // mobile: virtuelle Tastatur löst resize/scroll aus)
+      renaming = true;  // panel must not close meanwhile (e.g.
+      // mobile: virtual keyboard triggers resize/scroll)
       input.focus();
       input.select();
       let done = false;
@@ -389,8 +389,8 @@
         if (save && newName !== v.name) {
           try {
             await api.rename(vid, newName);
-            // Benannte Version ist „abgeschlossen“: das nächste Speichern
-            // legt eine neue Version an, statt die benannte zu aktualisieren.
+            // A named version is "closed": the next save
+            // creates a new version instead of updating the named one.
             if (vid === versionId) versionId = null;
             await refreshVersions();
           } catch (e) {
@@ -408,7 +408,7 @@
       input.addEventListener('blur', () => commit(true));
     }
 
-    // Event-Delegierung im Panel
+    // Event delegation in the panel
     panel.addEventListener('click', (e) => {
       if (e.target.closest('[data-act="bulk-delete-unlabeled"]')) {
         bulkDeleteUnlabeled();
@@ -434,18 +434,18 @@
       }
     };
     const onDocKey = (e) => {
-      // Während Rename: Escape gehört zum Input (bricht nur den Rename ab).
+      // During rename: Escape belongs to the input (only cancels the rename).
       if (e.key === 'Escape' && !renaming) closePanel();
     };
-    // Das Panel ist fixed positioniert: Scrollen der Seite (außerhalb des
-    // Panels) schließt es. Ausnahme: Scrollen *im* Panel (Versionsliste)
-    // darf es nicht schließen.
+    // The panel is positioned fixed: scrolling the page (outside the
+    // panel) closes it. Exception: scrolling *inside* the panel (version list)
+    // must not close it.
     const onScroll = (e) => {
       if (panel.style.display !== 'block') return;
       const t = e.target;
-      if (t instanceof Element && panel.contains(t)) return;  // Listen-Scroll
-      // Rename aktiv (mobil: Tastatur-Einblendung → scroll/resize):
-      // nicht schließen, nur am Button ausrichten.
+      if (t instanceof Element && panel.contains(t)) return;  // list scroll
+      // Rename active (mobile: keyboard shown → scroll/resize):
+      // do not close, only align to the button.
       if (renaming) { positionPanel(); return; }
       closePanel();
     };
@@ -459,32 +459,32 @@
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onResize);
 
-    // ── Initial: Baseline setzen (aktueller Editor-Stand) ──
-    try { setBaseline(getPayload()); } catch (e) { /* Editor noch nicht bereit */ }
+    // ── Initial: set baseline (current editor state) ──
+    try { setBaseline(getPayload()); } catch (e) { /* editor not ready yet */ }
 
     return {
       get id() { return id; },
       get versionId() { return versionId; },
       get dirty() { return dirty; },
-      // Letzter gespeicherter Stand (Baseline): Live-Update-Handler damit
-      // eigene Auto-Saves vom externen Content unterscheiden können.
+      // Last saved state (baseline): lets the live-update handler
+      // tell own autosaves apart from external content.
       getBaseline: () => lastPayload,
       onChange,
       touch,
       finish,
       setBaseline,
-      // Ein anderer Flow (z. B. der Image-Endpoint) hat das Medium + Version
-      // serverseitig bereits angelegt → Controller übernimmt ID + Version und
-      // legt beim nächsten Auto-Save keine (zweite) Version mehr an.
+      // Another flow (e.g. the image endpoint) has already created the medium + version
+      // server-side → controller adopts ID + version and
+      // no longer creates a (second) version on the next autosave.
       adopt(newId, newVersionId, baselinePayload) {
         if (newId != null) id = newId;
         if (newVersionId != null) versionId = newVersionId;
         if (baselinePayload != null) setBaseline(baselinePayload);
         refreshVersions();
       },
-      // Externe Änderung still in den Editor übernommen (Live-Update):
-      // neue Baseline, nächstes Auto-Save legt eine NEUE Version an
-      // (wie nach einem Seiten-Reload).
+      // External change silently applied to the editor (live update):
+      // new baseline, next autosave creates a NEW version
+      // (as after a page reload).
       reload(baselinePayload) {
         versionId = null;
         setBaseline(baselinePayload);
@@ -510,12 +510,12 @@
 
   AV.create = createController;
 
-  // ── Titel-Sync ──────────────────────────────────────────────────
-  // Hält den auf der Seite angezeigten Titel (Überschrift / Browser-Tab)
-  // mit einem Titel-Eingabefeld synchron: `apply(value)` wird bei jedem
-  // input-Event aufgerufen. Die zurückgegebene Funktion zusätzlich
-  // manuell aufrufen, wann immer das Eingabefeld programmatisch gesetzt
-  // wird (LLM-Befüllung, Restore …).
+  // ── Title sync ──────────────────────────────────────────────────
+  // Keeps the title shown on the page (heading / browser tab)
+  // in sync with a title input: `apply(value)` is called on every
+  // input event. Additionally call the returned function
+  // manually whenever the input is set programmatically
+  // (LLM fill, restore …).
   AV.bindTitleSync = (input, apply) => {
     const sync = () => apply(input.value);
     if (input) input.addEventListener("input", sync);

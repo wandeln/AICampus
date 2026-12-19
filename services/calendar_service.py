@@ -1,13 +1,13 @@
 """
-Kurs-Kalender: Termine lesen (inkl. wöchentlicher Wiederholung), anlegen,
-ändern, löschen + ICS-Feed. Plan: docs/LLM-plans/course-calendar.md
+Course calendar: read events (incl. weekly recurrence), create,
+update, delete + ICS feed. Plan: docs/LLM-plans/course-calendar.md
 
-Konventionen:
-- DB: naive UTC. Wiederholungen werden in der Campus-Zone expandiert
-  (gleiche Wall-Clock-Uhrzeit über Sommer-/Winterzeit hinweg).
-- Ganztägig: Mitternacht Campus-Zone, Ende exklusiv.
-- Gruppenfilter: Semantik wie Annotations-Filter der Punkteübersicht
-  (multi_keyword_matches); Tutor/Prof/Admin sehen alle Termine.
+Conventions:
+- DB: naive UTC. Recurrences are expanded in the campus zone
+  (same wall-clock time across DST changes).
+- All-day: midnight campus zone, end exclusive.
+- Group filter: same semantics as the annotation filter of the points overview
+  (multi_keyword_matches); tutor/prof/admin see all events.
 """
 
 import secrets
@@ -32,7 +32,7 @@ MAX_RANGE_DAYS = 800   # max. Abfragezeitraum
 
 
 class CalendarError(ValueError):
-    """Ungültige Eingabe (→ 400 / McpToolError)."""
+    """Invalid input (→ 400 / McpToolError)."""
 
 
 def _tz() -> ZoneInfo:
@@ -50,7 +50,7 @@ def _to_utc(local: datetime) -> datetime:
 
 
 def parse_dt(value, tz_name: Optional[str] = None) -> datetime:
-    """ISO-String (mit Zone oder lokale Wall-Clock in tz_name/Campus-Zone) → naive UTC."""
+    """ISO string (with zone or local wall clock in tz_name/campus zone) → naive UTC."""
     if isinstance(value, datetime):
         dt = value
     else:
@@ -78,7 +78,7 @@ def parse_date(value) -> date:
 # ─── Rollen / Sichtbarkeit ───────────────────────────────────────────
 
 def memberships(session: Session, user: User) -> dict[int, UserCourse]:
-    """{course_id: UserCourse} der (nicht gelöschten) Kurse des Users."""
+    """{course_id: UserCourse} of the user's (non-deleted) courses."""
     rows = session.exec(
         select(UserCourse, Course).join(Course, Course.id == UserCourse.course_id)
         .where(UserCourse.user_id == user.id)
@@ -99,7 +99,7 @@ def visible_for(event: CourseEvent, user: User, membership: Optional[UserCourse]
 
 
 def course_groups(session: Session, course_id: int) -> list[str]:
-    """Vorhandene Annotationen (Übungsgruppen) der Studis — Vorschläge im Editor."""
+    """Existing annotations (exercise groups) of the students — suggestions in the editor."""
     rows = session.exec(
         select(UserCourse.annotation).where(UserCourse.course_id == course_id)
         .where(UserCourse.role_in_course == CourseRole.STUDENT)
@@ -111,7 +111,7 @@ def course_groups(session: Session, course_id: int) -> list[str]:
 # ─── Expansion ───────────────────────────────────────────────────────
 
 def occurrences(ev: CourseEvent, start: datetime, end: datetime) -> list[tuple[int, datetime, datetime]]:
-    """Instanzen [(index, start_utc, end_utc)] im Fenster [start, end) (naive UTC)."""
+    """Instances [(index, start_utc, end_utc)] in the window [start, end) (naive UTC)."""
     if not ev.repeat_until:
         return [(0, ev.start_at, ev.end_at)] if ev.start_at < end and ev.end_at > start else []
     ls, le = _to_local(ev.start_at), _to_local(ev.end_at)
@@ -150,12 +150,12 @@ def event_dict(ev: CourseEvent, k: int = 0, s: Optional[datetime] = None,
         "color": ev.color,
         "description": ev.description,
         "repeat_until": ev.repeat_until.isoformat() if ev.repeat_until else None,
-        # Serien-Anfang (für den Editor)
+        # Series start (for the editor)
         "series_start": utc_iso(ev.start_at),
         "series_end": utc_iso(ev.end_at),
     }
     if ev.all_day:
-        # Kalendertage in der Campus-Zone (Ende inklusiv) — unabhängig von der Browser-Zone
+        # Calendar days in the campus zone (end inclusive) — independent of the browser zone
         d["start_date"] = _local_date(s)
         d["end_date"] = (_to_local(e).date() - timedelta(days=1)).isoformat()
         d["series_start_date"] = _local_date(ev.start_at)
@@ -167,10 +167,10 @@ def event_dict(ev: CourseEvent, k: int = 0, s: Optional[datetime] = None,
 
 def list_events(session: Session, user: User, course_ids: Iterable[int],
                 start: datetime, end: datetime, preview: bool = False) -> list[dict]:
-    """Sichtbare Termin-Instanzen der Kurse im Fenster [start, end) (naive UTC).
+    """Visible event instances of the courses in the window [start, end) (naive UTC).
 
-    Kurse ohne Mitgliedschaft werden nur für Admins geliefert — oder mit
-    preview=True (Kurs-Vorschau, Zugriff vom Aufrufer geprüft): dann alle Termine."""
+    Courses without membership are only returned for admins — or with
+    preview=True (course preview, access checked by the caller): then all events."""
     if end <= start:
         raise CalendarError(tr("The end of the range must be after the start."))
     if (end - start).days > MAX_RANGE_DAYS:
@@ -204,7 +204,7 @@ def has_visible_events(session: Session, user: User, course_id: int, preview: bo
 # ─── Schreiben ───────────────────────────────────────────────────────
 
 def _changed(session: Session, course_id: int, event_id: int) -> None:
-    """Live-Update (SSE): offene Kalender laden still nach (static/js/calendar.js)."""
+    """Live update (SSE): open calendars reload silently (static/js/calendar.js)."""
     notifications.push_content_updated(session, course_id, "calendar", event_id or 0)
 
 
@@ -218,10 +218,10 @@ def _opt_str(v, maxlen: int) -> Optional[str]:
 
 
 def apply(ev: CourseEvent, data: dict, tz_name: Optional[str] = None) -> None:
-    """Felder aus data (nur vorhandene Keys) übernehmen + validieren.
+    """Apply fields from data (only present keys) + validate.
 
-    Zeiten: start/end als ISO (lokal = tz_name bzw. Campus-Zone). Ganztägig:
-    start/end als Datum (YYYY-MM-DD), end inklusiv (Default = start)."""
+    Times: start/end as ISO (local = tz_name or campus zone). All-day:
+    start/end as date (YYYY-MM-DD), end inclusive (default = start)."""
     if "title" in data:
         title = (data.get("title") or "").strip()
         if not title:
@@ -308,10 +308,10 @@ def delete(session: Session, ev: CourseEvent, occurrence: int = 0, scope: str = 
 
 
 def _delete(session: Session, ev: CourseEvent, occurrence: int, scope: str) -> str:
-    """Löschen. Serien: scope 'all' | 'following' (ab Instanz) | 'one' (nur Instanz).
+    """Delete. Series: scope 'all' | 'following' (from instance on) | 'one' (only instance).
 
-    Ohne Ausnahme-Tabelle: 'following' kürzt repeat_until, 'one' teilt die
-    Serie in zwei Zeilen (vor / nach der Instanz). Liefert eine kurze Meldung."""
+    Without an exception table: 'following' shortens repeat_until, 'one' splits the
+    series into two rows (before / after the instance). Returns a short message."""
     if scope not in ("all", "following", "one"):
         raise CalendarError(tr("scope must be 'all', 'following' or 'one'."))
     if not ev.repeat_until or scope == "all" or (scope == "following" and occurrence <= 0):
@@ -324,14 +324,14 @@ def _delete(session: Session, ev: CourseEvent, occurrence: int, scope: str) -> s
     if (ls + timedelta(weeks=k)).date() > ev.repeat_until:
         raise CalendarError(tr("Event instance {k} does not exist in this series.", k=k))
 
-    def _norm(e: CourseEvent) -> None:  # Serie mit nur einem Termin → Einzeltermin
+    def _norm(e: CourseEvent) -> None:  # series with a single event → single event
         if e.repeat_until and e.repeat_until <= _to_local(e.start_at).date():
             e.repeat_until = None
 
     last = (ls + timedelta(weeks=k - 1)).date() if k > 0 else None
     has_next = (ls + timedelta(weeks=k + 1)).date() <= ev.repeat_until
     if scope == "one" and has_next:
-        if k == 0:  # erste Instanz: Serie beginnt eine Woche später
+        if k == 0:  # first instance: series starts one week later
             ev.start_at = _to_utc(ls + timedelta(weeks=1))
             ev.end_at = _to_utc(ls + timedelta(weeks=1) + dur)
             _norm(ev)
@@ -343,7 +343,7 @@ def _delete(session: Session, ev: CourseEvent, occurrence: int, scope: str) -> s
         rest.end_at = _to_utc(ls + timedelta(weeks=k + 1) + dur)
         _norm(rest)
         session.add(rest)
-    if last is None:  # 'one' auf einziger/letzter Instanz bei k=0
+    if last is None:  # 'one' on the only/last instance at k=0
         session.delete(ev)
         session.commit()
         return tr("Event deleted.")
@@ -394,9 +394,9 @@ def _ics_fold(line: str) -> str:
 
 
 def ics_feed(session: Session, user: User, course_ids: Optional[list[int]], base_url: str) -> str:
-    """ICS mit allen sichtbaren Instanzen (expandiert, UTC — robust ohne VTIMEZONE).
+    """ICS with all visible instances (expanded, UTC — robust without VTIMEZONE).
 
-    course_ids=None → alle eigenen Kurse (dynamisch)."""
+    course_ids=None → all own courses (dynamic)."""
     ids = list(memberships(session, user))
     if course_ids is not None:
         ids = [c for c in ids if c in set(course_ids)]

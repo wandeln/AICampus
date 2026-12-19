@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Einmal-Installation auf einem AICampus-Compute-Server (Ubuntu 22.04/jammy, amd64):
-#   Docker Engine + NVIDIA Container Toolkit + Runtime-Konfiguration.
-# Sudo-Passwort wird interaktiv vom TTY abgefragt (ssh -tt).
-# Aufruf:  ssh -tt -i <key> user@host 'bash -s' < deploy/install_compute_host.sh
+# One-time installation on an AICampus compute server (Ubuntu 22.04/jammy, amd64):
+#   Docker Engine + NVIDIA Container Toolkit + runtime configuration.
+# The sudo password is requested interactively from the TTY (ssh -tt).
+# Usage:  ssh -tt -i <key> user@host 'bash -s' < deploy/install_compute_host.sh
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 

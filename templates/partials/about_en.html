@@ -1,6 +1,6 @@
-<!-- Dezenter Hintergrund: radialer Hellblau-Verlauf (fix) + Ebene mit
-     Blueprint-Raster und vertikalem Dunkelungsverlauf — Parallax via
-     nativer Scroll-Timeline (CSS) mit JS-Fallback (extra_scripts) -->
+<!-- Subtle background: radial light-blue gradient (fixed) + layer with
+     blueprint grid and vertical darkening gradient — parallax via
+     native scroll timeline (CSS) with JS fallback (extra_scripts) -->
 <div class="about-bg" aria-hidden="true"></div>
 <div class="about-bg-grid" aria-hidden="true"></div>
 
@@ -101,8 +101,8 @@
     <div class="bg-white/50 backdrop-blur-[2px] rounded-xl border border-gray-200 shadow-md p-6 sm:p-8">
       <div class="grid lg:grid-cols-2 gap-8 items-center">
 
-        <!-- Slide-Deck-Vorschau: echte eingebettete Reveal-Instanz (Dummy-Deck,
-             gleiche Assets/Struktur wie die Kurs-Kacheln in course/slides.html) -->
+        <!-- Slide deck preview: real embedded Reveal instance (dummy deck,
+             same assets/structure as the course tiles in course/slides.html) -->
         <div class="order-2 lg:order-1 rounded-xl border border-gray-200 shadow-sm overflow-hidden bg-white">
           <div class="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
             <span class="font-mono text-xs uppercase tracking-[0.2em] text-blue-600">Slide deck</span>
@@ -296,7 +296,7 @@ while Q ≠ ∅:                    <span style="color:#94a3b8"># O((V+E)·log V
         <div class="relative">
           <div id="about-applet-viewport"
                class="about-applet-viewport relative min-h-[200px] rounded-lg border border-gray-200 overflow-hidden bg-white">
-            <!-- Slides (Iframes) werden per JS erzeugt — erst beim ersten Anzeigen -->
+            <!-- Slides (iframes) are created via JS — only on first display -->
           </div>
           <button id="about-applet-prev" type="button" aria-label="Previous applet"
                   class="absolute top-1/2 -translate-y-1/2 -left-3 z-10 w-9 h-9 rounded-full bg-white border border-gray-300 shadow-md text-gray-600 hover:text-blue-700 hover:bg-blue-50 transition flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="10 3 5 8 10 13"></polyline></svg></button>
@@ -315,12 +315,12 @@ while Q ≠ ∅:                    <span style="color:#94a3b8"># O((V+E)·log V
     </div>
   </section>
 
-  <!-- ── Übungs-Aufgaben ───────────────────────────────────── -->
+  <!-- ── Exercise tasks ───────────────────────────────────── -->
   <section class="mt-10 sm:mt-12 about-reveal">
     <div class="bg-white/50 backdrop-blur-[2px] rounded-xl border border-gray-200 shadow-md p-6 sm:p-8">
       <div class="grid lg:grid-cols-2 gap-8 items-center">
 
-        <!-- Mockup: Workspace (Mini-IDE) wie in der Aufgabe -->
+        <!-- Mockup: workspace (mini IDE) as in the task -->
         <div id="about-ws" class="order-2 lg:order-1 rounded-xl border border-gray-200 shadow-sm overflow-hidden bg-white">
           <div class="flex items-center px-4 py-2.5 border-b border-gray-200">
             <span class="text-sm font-semibold text-gray-800">Your solution</span>
@@ -335,7 +335,7 @@ while Q ≠ ∅:                    <span style="color:#94a3b8"># O((V+E)·log V
           </div>
 
           <div class="flex flex-col lg:flex-row h-[280px] lg:h-[204px]">
-            <!-- Dateibaum: mobil oben, ab lg links (wie im echten Workspace) -->
+            <!-- File tree: top on mobile, left from lg (as in the real workspace) -->
             <div class="shrink-0 border-b lg:border-b-0 lg:border-r lg:w-36 border-gray-200 bg-gray-50 overflow-hidden">
               <div class="flex gap-1 px-1.5 py-1 border-b border-gray-200 text-[10px] text-gray-400">
                 <span>⟳</span><span>＋</span><span>📤</span><span class="ml-auto">⛶</span>
@@ -350,7 +350,7 @@ while Q ≠ ∅:                    <span style="color:#94a3b8"># O((V+E)·log V
               </div>
             </div>
 
-            <!-- Editor- bzw. Terminal-Ansicht (per Klick im Dateibaum umschaltbar) -->
+            <!-- Editor or terminal view (switchable by clicking in the file tree) -->
             <div class="flex-1 min-h-0 min-w-0 bg-white overflow-hidden">
               <div class="about-ws-pane overflow-hidden px-3 py-2 font-mono text-[10px] sm:text-[11px] leading-5 text-gray-800" data-file="train">
                 <div><span class="inline-block w-4 mr-2 text-right text-gray-300 select-none">1</span><span class="text-purple-600">import</span> torch</div>
@@ -432,7 +432,7 @@ while Q ≠ ∅:                    <span style="color:#94a3b8"># O((V+E)·log V
           </p>
         </div>
 
-        <!-- Demo: Fortschrittsbalken + Medaillen-Sequence (wie im Produkt) -->
+        <!-- Demo: progress bar + medal sequence (as in the product) -->
         <div class="rounded-xl border border-gray-200 shadow-sm p-5 sm:p-6 bg-gray-50">
           <div class="flex items-start justify-between gap-4">
             <div>
@@ -483,7 +483,7 @@ while Q ≠ ∅:                    <span style="color:#94a3b8"># O((V+E)·log V
           </p>
         </div>
 
-        <!-- Mockup: Kurs-Übersicht (Tutor-Ansicht) wie in course/overview.html -->
+        <!-- Mockup: course overview (tutor view) as in course/overview.html -->
         <div class="rounded-xl border border-gray-200 shadow-sm overflow-hidden bg-white">
           <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-gray-200">
             <span class="text-sm font-semibold text-gray-800">Overview</span>

@@ -1,22 +1,22 @@
 // ─────────────────────────────────────────────────────────────────────
-// Live-Notizen (Stift/Whiteboard/Laser) — Verbindung + Sync-Kern.
+// Live notes (pen/whiteboard/laser) — connection + sync core.
 //
-// Ein WebSocket pro Deck (/ws/courses/{c}/slides/{d}/live), geteilt von
-// Tutor (sendet + empfängt) und Student (nur empfangen). Singleton:
-// überlebt Reveal-Remounts. Siehe docs/LLM-plans/slide-annotations-live-share.md.
+// One WebSocket per deck (/ws/courses/{c}/slides/{d}/live), shared by
+// tutor (sends + receives) and student (receive only). Singleton:
+// survives Reveal remounts. See docs/LLM-plans/slide-annotations-live-share.md.
 //
-// Zuordnung Folie ↔ slide_uid: der Server liefert `slide_uids` (Blatt-Folien
-// in Reveal-Reihenfolge); slides.js setzt `data-slide-uid` an jedes <section>.
-// L.setDeck() baut daraus die Map uid ↔ (h,v). Das Wire-Protokoll kennt nur uids.
+// Slide ↔ slide_uid mapping: the server delivers `slide_uids` (leaf slides
+// in Reveal order); slides.js sets `data-slide-uid` on every <section>.
+// L.setDeck() builds the uid ↔ (h,v) map from it. The wire protocol only knows uids.
 //
 // Events (L.on): open, close, status, share, live, presence, laser, remote-op, gap
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   const L = (window.aicampusLive = {
-    active: false,   // Tutor: Server-Sync aktiv (Plugin meldet Events) — Plugin prüft das
+    active: false,   // tutor: server sync active (plugin reports events) — plugin checks this
     tutor: false,
     shared: false,
-    live: false,     // Tutor: für Studierende/andere Dozenten live verfolgbar (Popup beim Start / Taste V)
+    live: false,     // tutor: can be followed live by students/other lecturers (popup at start / key V)
     userKey: "0",
     presence: [],
     status: "ok",    // ok | offline
@@ -29,16 +29,16 @@
   const handlers = {};
   L.on = (t, fn) => {
     (handlers[t] = handlers[t] || []).push(fn);
-    return () => { handlers[t] = handlers[t].filter((x) => x !== fn); };   // Abmelden (Remount)
+    return () => { handlers[t] = handlers[t].filter((x) => x !== fn); };   // unsubscribe (remount)
   };
   const emit = (t, d) => (handlers[t] || []).forEach((fn) => {
     try { fn(d); } catch (e) { console.error("[slide-live]", t, e); }
   });
 
-  // ── Folie ↔ uid ────────────────────────────────────────────────────
+  // ── Slide ↔ uid ────────────────────────────────────────────────────
   const uidToHv = new Map();
   const hvToUid = new Map();
-  const fragUids = new Set(); // Folien mit .fragment (Reveal: f=-1 statt undefined ohne sichtbares Fragment)
+  const fragUids = new Set(); // slides with .fragment (Reveal: f=-1 instead of undefined without a visible fragment)
   L.setDeck = function (root) {
     uidToHv.clear();
     hvToUid.clear();
@@ -62,7 +62,7 @@
   L.hvFor = (uid) => uidToHv.get(uid);
   L.hasFrag = (uid) => fragUids.has(uid);
 
-  // ── Config-Raum ↔ Pixel (Laser): wie die Plugin-Geometrie (min-Skala, zentriert) ──
+  // ── Config space ↔ pixels (laser): like the plugin geometry (min scale, centered) ──
   L.toCfg = (px, py, w, h) => {
     const sc = Math.min(w / cfg.slideW, h / cfg.slideH);
     return { x: (px - (w - cfg.slideW * sc) / 2) / sc, y: (py - (h - cfg.slideH * sc) / 2) / sc };
@@ -72,13 +72,13 @@
     return { x: (w - cfg.slideW * sc) / 2 + x * sc, y: (h - cfg.slideH * sc) / 2 + y * sc };
   };
 
-  // ── Verbindung ─────────────────────────────────────────────────────
+  // ── Connection ─────────────────────────────────────────────────────
   const cs = Math.random().toString(36).slice(2, 12);
   let seq = 0;
   const unacked = [];       // [{seq, msg, key}]
   const revs = new Map();   // "uid|mode|f" → rev
-  const loaded = new Set(); // Student: Folien mit geladenem Stand
-  const loading = new Map();// Student: uid → gepufferte Ops während des Fetches
+  const loaded = new Set(); // student: slides with loaded state
+  const loading = new Map();// student: uid → ops buffered during the fetch
   let flushWaiters = [];
 
   const rowKey = (uid, mode, f) => uid + "|" + mode + "|" + (f == null ? -1 : f);
@@ -102,7 +102,7 @@
   L.init = function (c) {
     cfg = c;
     L.tutor = !!c.tutor;
-    L.guest = !!c.guest;                 // Gast mit Einladungslink
+    L.guest = !!c.guest;                 // guest with invite link
     L.userKey = String(c.userId);
     connect();
   };
@@ -119,8 +119,8 @@
     mine.onopen = () => {
       retry = 0;
       setStatus("ok");
-      for (const u of unacked) rawSend(u.msg); // unbestätigte Ops erneut (Server dedupliziert)
-      if (L.tutor && L.live) rawSend({ type: "live", on: true });   // Live-Status gilt pro Verbindung
+      for (const u of unacked) rawSend(u.msg); // resend unacknowledged ops (server deduplicates)
+      if (L.tutor && L.live) rawSend({ type: "live", on: true });   // live status applies per connection
       emit("open");
     };
     mine.onmessage = (e) => {
@@ -132,7 +132,7 @@
       if (ws === mine) ws = null;
       setStatus("offline");
       emit("close");
-      if (L.guest && (e.code === 4401 || e.code === 4403 || e.code === 4429)) {   // Link ungültig / Deck voll
+      if (L.guest && (e.code === 4401 || e.code === 4403 || e.code === 4429)) {   // link invalid / deck full
         emit("revoked", e.code);
         return;
       }
@@ -181,7 +181,7 @@
     }
   }
 
-  // ── Eingehende Ops (von anderen Tutoren) ───────────────────────────
+  // ── Incoming ops (from other tutors) ───────────────────────────
   function incomingOp(m) {
     if (m.kind === "reset_all") {
       revs.clear();
@@ -190,16 +190,16 @@
       return;
     }
     if (loading.has(m.slide)) { loading.get(m.slide).push(m); return; }
-    if (!L.tutor && !loaded.has(m.slide)) return;   // Student: nur geladene Folien
+    if (!L.tutor && !loaded.has(m.slide)) return;   // student: only loaded slides
     const key = rowKey(m.slide, m.mode, m.f);
     const known = revs.get(key) || 0;
-    if (m.rev <= known) return;                      // schon gesehen
+    if (m.rev <= known) return;                      // already seen
     if (m.rev !== known + 1) { emit("gap", { uid: m.slide }); return; }
     revs.set(key, m.rev);
     emit("remote-op", m);
   }
 
-  // Student: Folie laden (Ops während des Fetches puffern, danach nach rev anwenden)
+  // Student: load slide (buffer ops during the fetch, then apply by rev)
   L.beginLoad = (uid) => loading.set(uid, []);
   L.markLoaded = (uid, rows) => {
     for (const k of [...revs.keys()]) if (k.startsWith(uid + "|")) revs.delete(k);
@@ -212,7 +212,7 @@
   L.endLoad = (uid) => loading.delete(uid);
   L.unloadAll = () => { loaded.clear(); loading.clear(); revs.clear(); };
 
-  // ── Ausgehende Ops (Tutor) ─────────────────────────────────────────
+  // ── Outgoing ops (tutor) ─────────────────────────────────────────
   const pending = new Map(); // key → {uid, mode, f, events[]}
   let pendTimer = 0;
 
@@ -236,8 +236,8 @@
     pending.clear();
   }
 
-  // Plugin-Hooks (s. plugin.js, AICAMPUS PATCH „Live-Notizen“)
-  // Whiteboard (mode 1) ist global: Pseudo-Folie WB, f = Seitennummer (event.board)
+  // Plugin hooks (see plugin.js, AICAMPUS PATCH "Live notes")
+  // Whiteboard (mode 1) is global: pseudo slide WB, f = page number (event.board)
   const WB = "_wb";
   L.WB = WB;
   L.onEvent = (mode, idx, ev) => {
@@ -250,9 +250,9 @@
     p.events.push(ev);
     if (!pendTimer) pendTimer = setTimeout(flushPending, 120);
   };
-  // Gemeinsame History (Undo/Redo je Folie/Whiteboard-Seite): der Server führt sie aus
-  // und schickt das Ergebnis als remove-/append-Op an ALLE Dozenten (auch an den Auslöser).
-  L.onHistory = (kind, mode, idx) => {   // kind: "undo" | "redo"; mode 1: idx.f = Seitennummer
+  // Shared history (undo/redo per slide/whiteboard page): the server executes it
+  // and sends the result as remove/append op to ALL lecturers (including the initiator).
+  L.onHistory = (kind, mode, idx) => {   // kind: "undo" | "redo"; mode 1: idx.f = page number
     const uid = mode === 1 ? WB : L.uidFor(idx.h, idx.v);
     if (!uid) return;
     flushPending();
@@ -270,7 +270,7 @@
     flushWaiters.forEach((r) => r());
     flushWaiters = [];
   }
-  /** Wartet (max. 2.5 s), bis alles gesendet + bestätigt ist (vor Remount/Reload). */
+  /** Waits (max. 2.5 s) until everything is sent + acknowledged (before remount/reload). */
   L.flush = () => new Promise((res) => {
     flushPending();
     if (!unacked.length) return res();
@@ -293,10 +293,10 @@
   };
   L.resendView = () => { lastView = ""; };
 
-  // Laser: alle Mauspunkte werden gesammelt und ~20×/s als Paket gesendet
-  // (`pts`, Config-Raum) → der Betrachter spielt sie gleichmäßig ab (glatte
-  // Linie statt 25-Hz-Ecken). Zustandswechsel (gedrückt/aus) schicken das
-  // Paket sofort, damit Reihenfolge und Endpunkt stimmen.
+  // Laser: all mouse points are collected and sent ~20×/s as a packet
+  // (`pts`, config space) → the viewer plays them back evenly (smooth
+  // line instead of 25 Hz corners). State changes (pressed/off) send the
+  // packet immediately so that order and end point are correct.
   const LASER_BATCH_MS = 50;
   let laserBuf = [], laserTimer = 0, laserState = null; // laserState: {slide, pressed}
   function flushLaser() {
@@ -331,10 +331,10 @@
     emit("live", L.live);
   };
 
-  // ── Tutor: Server-Stand → Plugin-Storage (sessionStorage) seeden ────
-  // Das Plugin lädt `config.storage` synchron beim Init; wir schreiben den
-  // kanonischen Serverstand mit den AKTUELLEN Indizes (h,v) davor hinein →
-  // Notizen wandern mit ihren Folien, auch nach Remounts.
+  // ── Tutor: seed server state → plugin storage (sessionStorage) ────
+  // The plugin loads `config.storage` synchronously at init; we write the
+  // canonical server state with the CURRENT indices (h,v) into it beforehand →
+  // notes move with their slides, also after remounts.
   L.seedTutor = async function (storageKey) {
     try {
       await L.flush();
@@ -347,7 +347,7 @@
       revs.clear();
       for (const row of d.rows) {
         revs.set(rowKey(row.uid, row.mode, row.f), row.rev);
-        if (row.uid === WB) {            // globales Whiteboard: alle Seiten in EINEN Eintrag
+        if (row.uid === WB) {            // global whiteboard: all pages into ONE entry
           if (!row.events.length) continue;
           let d = storage[1].data.find((x) => x.slide.h === 0 && x.slide.v === 0);
           if (!d) storage[1].data.push((d = { slide: { h: 0, v: 0 }, events: [], duration: 0 }));
@@ -374,7 +374,7 @@
     }
   };
 
-  /** Tutor: Zeilen einer Folie vom Server holen (Gap/Reconnect) → Liste {uid,mode,f,rev,events}. */
+  /** Tutor: fetch rows of a slide from the server (gap/reconnect) → list {uid,mode,f,rev,events}. */
   L.fetchRows = async (uid) => {
     const url = uid
       ? `/api/courses/${cfg.courseId}/slides/${cfg.deckId}/annotations/slide?uid=${encodeURIComponent(uid)}`

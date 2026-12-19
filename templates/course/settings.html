@@ -33,11 +33,11 @@
     <!-- ─── RIGHT: Content Area ──────────────────────────────── -->
     <div class="lg:col-span-2">
 
-  <!-- Tab: Kurs-Einstellungen -->
+  <!-- Tab: Course settings -->
   <div id="settings-tab-settings" class="settings-panel">
     <div class="max-w-2xl">
       <div class="card">
-        {# Autosave + Versions-History: window.AV (autosave-versions.js) befüllt den Slot #}
+        {# Autosave + version history: window.AV (autosave-versions.js) fills the slot #}
         <div id="av-course-slot" class="flex items-center gap-2 mb-4"></div>
         <form id="course-settings-form" class="space-y-4" onsubmit="return false">
           <div>
@@ -88,7 +88,7 @@
         </form>
       </div>
 
-      <!-- ─── Archivierung ─── -->
+      <!-- ─── Archiving ─── -->
       <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mt-6">
         <h3 class="text-sm font-semibold text-gray-700">{{ _("Archiving") }}</h3>
         <p class="text-xs text-gray-400 mt-1 mb-3">
@@ -126,7 +126,7 @@
         }
       </script>
 
-      <!-- ─── Kurs duplizieren (nur STAFF/ADMIN) ─── -->
+      <!-- ─── Duplicate course (STAFF/ADMIN only) ─── -->
       {% if can_create_courses %}
       <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6 mt-6">
         <h3 class="text-sm font-semibold text-gray-700">{{ _("Duplicate course") }}</h3>
@@ -140,7 +140,7 @@
       </div>
       {% endif %}
 
-      <!-- ─── Dangerzone ─── -->
+      <!-- ─── Danger zone ─── -->
       <div class="bg-white rounded-xl shadow-md border border-red-200 p-6 mt-6">
         <h3 class="text-sm font-semibold text-red-600">⚠️ {{ _("Danger zone") }}</h3>
         <p class="text-xs text-gray-500 mt-1 mb-3">
@@ -169,7 +169,7 @@
     </div>
   </div>
 
-  <!-- Tab: Analytics (abgespeckt, nur dieser Kurs) -->
+  <!-- Tab: Analytics (slimmed down, this course only) -->
   <div id="settings-tab-analytics" class="settings-panel hidden">
     <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
       <h2 class="text-xl font-semibold text-gray-800">{{ _("Usage analytics") }} <span class="text-sm font-normal text-gray-400">({{ course.name }})</span></h2>
@@ -205,7 +205,7 @@
       </div>
     </div>
 
-    <!-- DAU-Chart -->
+    <!-- DAU chart -->
     <div class="card p-4 mb-4">
       <h3 class="font-semibold text-gray-800 mb-3">{{ _("Active users per day (DAU)") }}</h3>
       <div class="h-64 relative">
@@ -213,7 +213,7 @@
       </div>
     </div>
 
-    <!-- Feedback Performance -->
+    <!-- Feedback performance -->
     <div class="card p-4">
       <h3 class="font-semibold text-gray-800 mb-3">{{ _("Feedback performance") }}</h3>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
@@ -264,7 +264,7 @@
       </div>
     </div>
 
-    <!-- Sokratische Hints -->
+    <!-- Socratic hints -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
         <h3 class="font-semibold text-gray-800">{{ _("Socratic hints") }}</h3>
@@ -300,7 +300,7 @@
       </div>
     </div>
 
-    <!-- Skript-Fragen -->
+    <!-- Script questions -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
         <h3 class="font-semibold text-gray-800">{{ _('Lecture notes & slides questions') }}</h3>
@@ -337,7 +337,7 @@
       </div>
     </div>
 
-    <!-- Handschrift → LaTeX -->
+    <!-- Handwriting → LaTeX -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
         <h3 class="font-semibold text-gray-800">{{ _('Handwriting → LaTeX') }}</h3>
@@ -368,7 +368,7 @@
       </div>
     </div>
 
-    <!-- Zusatzmaterialien-Downloads -->
+    <!-- Supplementary materials downloads -->
     <div class="card p-4 mt-4">
       <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
         <h3 class="font-semibold text-gray-800">{{ _('File downloads') }}</h3>
@@ -391,17 +391,17 @@
       <div id="ca-fd-top" class="overflow-x-auto"></div>
     </div>
 
-    <!-- Chart.js (MIT) — lokal gespiegelt -->
+    <!-- Chart.js (MIT) — mirrored locally -->
     <script src="{{ asset('vendor/chart.umd.js') }}"></script>
   </div>
 
-  <!-- Tab: Kurs-Material Import (3-Stufen-Wizard) -->
+  <!-- Tab: Course material import (3-stage wizard) -->
   <div id="settings-tab-import" class="settings-panel hidden">
     <div class="max-w-4xl">
       <div class="card py-6">
         <div id="import-root"></div>
         <style>
-          /* Chevron der Import-Abschnitte: animiert (wie bei den Skript-Kapiteln) */
+          /* Chevron of the import sections: animated (like the script chapters) */
           details[data-sec] .imp-chevron { transition: transform 0.2s ease; }
           details[data-sec][open] .imp-chevron { transform: rotate(180deg); }
         </style>
@@ -409,7 +409,7 @@
     </div>
   </div>
 
-  <!-- Tab: AICampus Export (Kurs-Materialien als ZIP) -->
+  <!-- Tab: AICampus export (course materials as ZIP) -->
   <div id="settings-tab-export" class="settings-panel hidden">
     <div class="max-w-4xl">
       <div class="card py-6">
@@ -422,7 +422,7 @@
     </div>
   </div>
 
-  <!-- Tab: AICampus Import (ZIP aus AICampus-Export) -->
+  <!-- Tab: AICampus import (ZIP from AICampus export) -->
   <div id="settings-tab-aicampus-import" class="settings-panel hidden">
     <div class="max-w-4xl">
       <div class="card py-6">
@@ -435,7 +435,7 @@
     </div>
   </div>
 
-  <!-- Tab: Compute / Workspace (Kurs-Engines + globale read-only) -->
+  <!-- Tab: Compute / Workspace (course engines + global read-only) -->
   <div id="settings-tab-compute" class="settings-panel hidden">
     <div class="max-w-3xl">
       <div class="card">
@@ -447,7 +447,7 @@
             </p>
           </div>
 
-          <!-- ─── Compute-Engines (Kurs + global) ─── -->
+          <!-- ─── Compute engines (course + global) ─── -->
           <div class="border-t border-gray-200 pt-4">
             <div class="flex items-center justify-between mb-2">
               <h3 class="text-sm font-semibold text-gray-700">{{ _('Compute engines (course + global)') }}</h3>
@@ -459,7 +459,7 @@
               {{ _("Course engines complement the global ones (admin console); in case of a name conflict, the course takes precedence. Changes to course engines are saved directly. Global engines are read-only here.") }}
             </p>
             <style>
-              /* Chevron der Compute-Engine-Zeilen: animiert (analog Kurs-Material-Import) */
+              /* Chevron of the compute engine rows: animated (like course material import) */
               .eng-details .eng-chevron { transition: transform 0.2s ease; }
               .eng-details[open] .eng-chevron { transform: rotate(180deg); }
             </style>
@@ -469,7 +469,7 @@
             </button>
           </div>
 
-          <!-- ─── Image-Specs (Kurs + global) ─── -->
+          <!-- ─── Image specs (course + global) ─── -->
           <div class="border-t border-gray-200 pt-4">
             <div id="course-specs-section"></div>
           </div>
@@ -478,7 +478,7 @@
     </div>
   </div>
 
-  <!-- Tab: Papierkorb -->
+  <!-- Tab: Trash -->
   <div id="settings-tab-trash" class="settings-panel hidden">
     <div class="max-w-3xl">
       <div class="card py-6">
@@ -570,7 +570,7 @@
     document.querySelectorAll('.settings-panel').forEach((el) => el.classList.add('hidden'));
     document.getElementById('settings-tab-' + tab).classList.remove('hidden');
 
-    // Aktiv-Klassen wechseln — Hover-Klassen bleiben statisch (wie Admin-Nav)
+    // Switch active classes — hover classes stay static (like the admin nav)
     document.querySelectorAll('.settings-tab').forEach((btn) => {
       btn.classList.remove('bg-blue-50', 'text-blue-700', 'font-medium');
       btn.classList.add('text-gray-600');
@@ -579,20 +579,20 @@
     activeBtn.classList.add('bg-blue-50', 'text-blue-700', 'font-medium');
     activeBtn.classList.remove('text-gray-600');
 
-    // Beschreibungs-Editor wurde evtl. im verborgenen Panel initialisiert
+    // Description editor may have been initialized in the hidden panel
     if (tab === 'settings' && window.courseDescEditor && courseDescEditor.cm) courseDescEditor.cm.refresh();
 
-    // Analytics: Daten vom Server laden
+    // Analytics: load data from the server
     if (tab === 'analytics') loadCourseAnalytics();
 
-    // AICampus Export/Import: Daten beim ersten Öffnen laden
+    // AICampus export/import: load data on first open
     if (tab === 'export' && window.atExportEnsure) window.atExportEnsure();
     if (tab === 'aicampus-import' && window.atImportEnsure) window.atImportEnsure();
 
     history.replaceState(null, '', tab === 'settings' ? location.pathname : '#' + tab);
   }
 
-  // ─── Kurs-Analytics (DAU + Feedback Performance, nur dieser Kurs) ──
+  // ─── Course analytics (DAU + feedback performance, this course only) ──
   let caDauChart = null;
   let caFbDailyChart = null;
   let caFbAttemptsChart = null;
@@ -606,7 +606,7 @@
     ));
   }
 
-  // Fehlerbalken (Whiskers) für Chart.js — nutzt dataset.errorBars = [±Werte]
+  // Error bars (whiskers) for Chart.js — uses dataset.errorBars = [±values]
   const caErrorBarPlugin = {
     id: 'caErrorBars',
     afterDatasetsDraw(chart) {
@@ -647,7 +647,7 @@
     document.getElementById('ca-kpi-active-7').textContent = data.active_last7 ?? 0;
     document.getElementById('ca-kpi-views').textContent = data.total_views ?? 0;
 
-    // DAU-Chart
+    // DAU chart
     const dauCanvas = document.getElementById('ca-dau-chart');
     if (caDauChart) caDauChart.destroy();
     caDauChart = new Chart(dauCanvas, {
@@ -675,7 +675,7 @@
       },
     });
 
-    // Feedback Performance
+    // Feedback performance
     document.getElementById('ca-fb-kpi-submissions').textContent = fb.submissions ?? 0;
     document.getElementById('ca-fb-kpi-ai').textContent =
       `${fb.graded_by_ai ?? 0} (${fb.submissions ? Math.round((fb.graded_by_ai ?? 0) / fb.submissions * 100) : 0}%)`;
@@ -715,7 +715,7 @@
       : a.offset === 1 ? _('Second to last')
       : a.offset >= attemptCap ? _('earlier')
       : (a.offset + 1) + '.';
-    // Ränge ohne bewertete Abgaben im Fenster mit null auffüllen (lückenlose Skala)
+    // Pad ranks without graded submissions in the window with null (gapless scale)
     const attemptBuckets = {};
     (fb.attempts || []).forEach(a => { attemptBuckets[a.offset] = a; });
     const regularOffsets = Object.keys(attemptBuckets).map(Number).filter(o => o < attemptCap);
@@ -724,7 +724,7 @@
       attemptSeries.push(attemptBuckets[o] || { offset: o, avg: null, std: null, n: 0 });
     }
     if (attemptBuckets[attemptCap]) attemptSeries.push(attemptBuckets[attemptCap]);
-    // Spiegeln: älteste Versuche links, letzter Versuch rechts
+    // Mirror: oldest attempts left, latest attempt right
     attemptSeries.reverse();
     const fbAttemptsCanvas = document.getElementById('ca-fb-attempts-chart');
     if (caFbAttemptsChart) caFbAttemptsChart.destroy();
@@ -814,7 +814,7 @@
       },
     });
 
-    // Sokratische Hints
+    // Socratic hints
     const hint = data.hints || {};
     document.getElementById('ca-hint-kpi-hints').textContent = hint.hints ?? 0;
     document.getElementById('ca-hint-kpi-students').textContent = hint.students ?? 0;
@@ -858,7 +858,7 @@
       </table>`;
     }
 
-    // Skript-Fragen
+    // Script questions
     const sq = data.script_questions || {};
     document.getElementById('ca-sq-kpi-questions').textContent = sq.questions ?? 0;
     document.getElementById('ca-sq-kpi-students').textContent = sq.students ?? 0;
@@ -908,7 +908,7 @@
       </table>`;
     }
 
-    // Handschrift → LaTeX
+    // Handwriting → LaTeX
     const hw = data.handwriting || {};
     document.getElementById('ca-hw-kpi-calls').textContent = hw.calls ?? 0;
     document.getElementById('ca-hw-kpi-users').textContent = hw.users ?? 0;
@@ -917,7 +917,7 @@
     document.getElementById('ca-hw-adoption').textContent =
       hw.adoption_pct == null ? '–' : `${_('{n} of {m}', { n: hw.subs_with_handwriting ?? 0, m: hw.text_submissions ?? 0 })} (${hw.adoption_pct} %)`;
 
-    // Zusatzmaterialien-Downloads
+    // Supplementary materials downloads
     const fd = data.file_downloads || {};
     document.getElementById('ca-fd-kpi-downloads').textContent = fd.downloads ?? 0;
     document.getElementById('ca-fd-kpi-students').textContent = fd.students ?? 0;
@@ -942,9 +942,9 @@
   <script>
   const teaserMediaMap = {}; // media_id → {url, mime_type, media_type}
   const courseTeaserMediaId = {{ course.teaser_media_id | tojson }};
-  let teaserLoaded = false;  // Optionsliste geladen? (sonst Teaser beim Autosave nicht anfassen)
+  let teaserLoaded = false;  // options list loaded? (otherwise do not touch the teaser on autosave)
 
-  // ─── Teaser-Medium: Auswahl aus den Kurs-Medien befüllen ─────────
+  // ─── Teaser medium: fill the selection from the course media ─────────
 
   function updateTeaserPreview() {
     const sel = document.getElementById('settings-teaser');
@@ -984,12 +984,12 @@
       }
       if (courseTeaserMediaId) sel.value = String(courseTeaserMediaId);
       teaserLoaded = true;
-    } catch (err) { /* Teaser-Auswahl ist optional */ }
+    } catch (err) { /* teaser selection is optional */ }
     updateTeaserPreview();
   }
   loadTeaserOptions();
 
-  // ─── Papierkorb: Item wiederherstellen ──────────────────────────
+  // ─── Trash: restore item ──────────────────────────
   async function restoreTrashItem(kind, id, btn) {
     const row = btn.closest('.trash-item');
     btn.disabled = true;
@@ -1023,16 +1023,16 @@
 
   <script src="{{ asset('js/image-specs-ui.js') }}"></script>
   <script>
-  // ─── Compute / Workspace: Kurs-Engines (editierbar) + globale (read-only)
+  // ─── Compute / Workspace: course engines (editable) + global (read-only)
   (function () {
     'use strict';
     const api = '/api/courses/' + courseId;
-    let engines = [];       // effektive Liste: [{name,url,key,gpus,scope,editable,healthy,…}]
-                           // gpus = GPU-Regel der Engine (editierbar, Kurs nur)
-    let engineStatus = {};  // name → Health-Dict (gpus = detektierte GPUs)
-    let engineSessions = {};  // name → [{key, image, task, user}] (nur KURSSessions)
+    let engines = [];       // effective list: [{name,url,key,gpus,scope,editable,healthy,…}]
+                           // gpus = GPU rule of the engine (editable, course only)
+    let engineStatus = {};  // name → health dict (gpus = detected GPUs)
+    let engineSessions = {};  // name → [{key, image, task, user}] (COURSE sessions only)
     let sessionsLoaded = false;
-    let specsCache = null;  // Promise: Kurs- + globale Specs für den Install-Picker
+    let specsCache = null;  // Promise: course + global specs for the install picker
     let saving = false;
 
     function escHtml(s) {
@@ -1041,7 +1041,7 @@
       ));
     }
 
-    // ─── Laden: Overrides (Keys/GPU-Regeln) + effektive Health-Liste ──
+    // ─── Load: overrides (keys/GPU rules) + effective health list ──
     async function loadEngines() {
       try {
         const [resCs, resEng] = await Promise.all([
@@ -1063,7 +1063,7 @@
                   rules[a.name] = (a.gpus !== undefined && a.gpus !== null) ? a.gpus : undefined;
                 }
               });
-            } catch (e) { /* ignorieren */ }
+            } catch (e) { /* ignore */ }
           }
         }
         engineStatus = {};
@@ -1084,7 +1084,7 @@
       }
     }
 
-    // ─── Speichern: nur die Kurs-Engines (null = Reset auf Global) ────
+    // ─── Save: course engines only (null = reset to global) ────
     async function saveCourseEngines() {
       if (saving) { return; }
       saving = true;
@@ -1116,7 +1116,7 @@
       }
     }
 
-    // ─── Status-Refresh (30s-Health-Cache des Backends) ───────────────
+    // ─── Status refresh (30s health cache of the backend) ───────────────
     async function refreshCourseEngineStatus() {
       try {
         const res = await fetch(api + '/compute/engines', { credentials: 'same-origin' });
@@ -1137,11 +1137,11 @@
       loadEngineSessions();
     }
 
-    // ─── Sessions je Engine (nur KURSSessions) ──────────────────────
-    // Chips in der Engine-Zeile (▶ aktiv / ⏸ inaktiv) + Listen im
-    // Details: Aufgabe, Student, Image, RAM (aktiv) und Disk (beide;
-    // der Agent misst beides im 10-s-Zyklus, Disk hostseitig am Volume).
-    // Ein Call für alle Engines (GET /compute/sessions).
+    // ─── Sessions per engine (COURSE sessions only) ──────────────────────
+    // Chips in the engine row (▶ active / ⏸ inactive) + lists in the
+    // details: task, student, image, RAM (active) and disk (both;
+    // the agent measures both in a 10 s cycle, disk host-side on the volume).
+    // One call for all engines (GET /compute/sessions).
     function fmtBytes(n) {
       if (n == null || !isFinite(n)) { return ''; }
       const u = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -1159,7 +1159,7 @@
       const parts = [];
       if (s.active && s.mem != null) { parts.push('RAM ' + fmtBytes(s.mem)); }
       if (s.backed_up) {
-        // Volume liegt als tar.gz auf dem Server (Sleep-Backup)
+        // Volume is stored as tar.gz on the server (sleep backup)
         parts.push('💾 ' + _('Backup on server'));
       } else if (s.disk != null) {
         const q = s.disk_quota_mb ? ' / ' + fmtBytes(s.disk_quota_mb * 1024 * 1024) : '';
@@ -1250,9 +1250,9 @@
       renderEngineGpus(wrap.querySelector('.eng-gpus'), i, st);
     }
 
-    // GPU-Regel je Kurs-Engine (Checkboxen, Auto-Save): undefined = alle,
-    // "none" = nur CPU, [0, 2] = nur diese Devices. Globale Engines:
-    // read-only-Hinweis (Regel liegt in der Admin-Konsole).
+    // GPU rule per course engine (checkboxes, autosave): undefined = all,
+    // "none" = CPU only, [0, 2] = only these devices. Global engines:
+    // read-only hint (rule lives in the admin console).
     function renderEngineGpus(box, i, st) {
       if (!box) { return; }
       box.innerHTML = '';
@@ -1322,7 +1322,7 @@
 
     function renderCourseEngines() {
       const list = document.getElementById('course-engine-list');
-      // Offen-Zustand pro Engine (per Name) vor dem DOM-Tausch übernehmen
+      // Carry over the open state per engine (by name) before the DOM swap
       const openByName = {};
       list.querySelectorAll('details.eng-details').forEach(d => {
         if (d.dataset.name) openByName[d.dataset.name] = d.open;
@@ -1398,7 +1398,7 @@
           installRow +
           delRow +
           '</div>';
-        // Interaktive Elemente im Summary dürfen das Details nicht umklappen
+        // Interactive elements in the summary must not toggle the details
         d.querySelector('summary').addEventListener('click', (e) => {
           if (e.target.closest('input,button,select,label,a')) e.preventDefault();
         });
@@ -1422,7 +1422,7 @@
         d.querySelector('.eng-test').onclick = () => testCourseEngine(i);
         d.querySelector('.eng-sess-refresh').onclick = () => loadEngineSessions();
         d.querySelector('.eng-imgs-refresh').onclick = () => loadEngineImages(d, i);
-        // Images lazy laden: erst beim ersten Aufklappen der Zeile
+        // Load images lazily: only on first expansion of the row
         d.addEventListener('toggle', () => {
           if (d.open && !d.dataset.imgsLoaded) { loadEngineImages(d, i); }
         });
@@ -1466,7 +1466,7 @@
         if (!a.url) { showToast(_('Please enter a URL first.'), 'warning'); return; }
         body = { url: a.url, key: a.key };
       } else {
-        body = { name: a.name };  // Key bleibt serverseitig (read-only-Engine)
+        body = { name: a.name };  // key stays server-side (read-only engine)
       }
       btn.disabled = true;
       btn.textContent = '⏳';
@@ -1498,12 +1498,12 @@
       }
     }
 
-    // ─── Images je Engine (im Dropdown der Engine-Zeile) ───────────
+    // ─── Images per engine (in the dropdown of the engine row) ───────────
 
-    // Spec-Dropdown befüllen — Kurs- + globale Specs; bereits installierte
-    // Specs werden ausgeblendet, laufende Builds deaktiviert.
+    // Fill the spec dropdown — course + global specs; already installed
+    // specs are hidden, running builds disabled.
     function updateEngineSpecOptions(panel, specStatus) {
-      panel._specStatus = specStatus || {}; // letzter bekannter Status gewinnt
+      panel._specStatus = specStatus || {}; // last known status wins
       const sel = panel.querySelector('.eng-imgs-spec');
       if (!sel) { return; }
       if (!specsCache) {
@@ -1513,12 +1513,12 @@
           .catch(() => []);
       }
       specsCache.then(specs => {
-        if (!panel.querySelector('.eng-imgs-spec')) { return; } // Panel weg
+        if (!panel.querySelector('.eng-imgs-spec')) { return; } // panel gone
         const st = panel._specStatus || {};
         sel.innerHTML = '<option value="">(' + _('Select image spec …') + ')</option>';
         specs.forEach(s => {
           const status = st[s.id];
-          if (status && status.installed) { return; } // bereits installiert
+          if (status && status.installed) { return; } // already installed
           const opt = document.createElement('option');
           opt.value = String(s.id);
           opt.textContent = s.name +
@@ -1643,7 +1643,7 @@
       });
     }
 
-    // Für die onclick-Attribute in der Engine-Sektion
+    // For the onclick attributes in the engine section
     window.refreshCourseEngineStatus = refreshCourseEngineStatus;
     window.addCourseEngine = addCourseEngine;
 
@@ -1651,7 +1651,7 @@
   })();
   </script>
   <script>
-  // ─── Image-Specs (Kurs) via Shared-Modul ──────────────────────
+  // ─── Image specs (course) via shared module ──────────────────────
   (function () {
     'use strict';
     const api = '/api/courses/' + courseId;
@@ -1660,8 +1660,8 @@
       specsUrl: api + '/image-specs',
       title: '📦 ' + _('Image specs (course + global, global read-only)'),
       readonlyScopes: ['global'],
-      // Image-Installation/Löschung erfolgt pro Engine (in der
-      // Engine-Liste oben) → kein 📦-Button/Install-Modal an der Spec
+      // Image installation/deletion happens per engine (in the
+      // engine list above) → no 📦 button/install modal on the spec
       installModal: false,
     });
   })();
@@ -1674,30 +1674,30 @@
     const API = '/api/courses/' + courseId + '/import';
     const root = document.getElementById('import-root');
 
-    let state = null;          // aktueller Import-State (null = kein Import)
+    let state = null;          // current import state (null = no import)
     let pollTimer = null;
-    let mediaFilter = 'all';   // M3b: Filter nach Empfehlung (all|import|applet|ignore)
-    let refSel = null;         // Set: ausgewählte Quellen-Keys
-    let refKnownKeys = new Set();    // Quellen-Keys, die der Auswahl schon bekannt waren
-    let deleteOriginal = null; // null = Default (true); Checkbox-Status Folien
-    let chapters = [];            // lokale Editor-Kopie des Skript-Plans
-    let chaptersBuiltFor = null;  // Server-State, für den die Kapitel-Liste gebaut ist
-    let chaptersDirty = false;    // ungespeicherte Skript-Plan-Edits
-    let decks = [];               // lokale Editor-Kopie des Folien-Plans
+    let mediaFilter = 'all';   // M3b: filter by recommendation (all|import|applet|ignore)
+    let refSel = null;         // Set: selected source keys
+    let refKnownKeys = new Set();    // source keys already known to the selection
+    let deleteOriginal = null; // null = default (true); slides checkbox state
+    let chapters = [];            // local editor copy of the script plan
+    let chaptersBuiltFor = null;  // server state for which the chapter list was built
+    let chaptersDirty = false;    // unsaved script plan edits
+    let decks = [];               // local editor copy of the slides plan
     let decksBuiltFor = null;
     let decksDirty = false;
-    let tasks = [];               // lokale Editor-Kopie des Aufgaben-Plans
+    let tasks = [];               // local editor copy of the tasks plan
     let tasksBuiltFor = null;
     let tasksDirty = false;
     let dragIdx = null;
     let dragList = null;         // 'chapters' | 'decks' | 'tasks'
-    let chaptersDescOpen = new Set();  // offene Beschreibung-Details (Skript-Plan, per Index)
-    let decksDescOpen = new Set();     // dito für Folien-Plan
-    let tasksDescOpen = new Set();     // dito für Aufgaben-Plan
+    let chaptersDescOpen = new Set();  // open description details (script plan, by index)
+    let decksDescOpen = new Set();     // ditto for slides plan
+    let tasksDescOpen = new Set();     // ditto for tasks plan
     let openSec = { filemap: false, media: false, references: false, script: false, slides: false, tasks: false, report: false };
-    let forceOpenSec = null;   // Abschnitt, der beim nächsten Render erzwungen geöffnet wird
-    let prevReportCount = 0;   // Bericht: auto-öffnen, wenn neue Meldungen eintreffen
-    let firstImportRender = true; // Bericht: beim ersten Render NICHT auto-öffnen
+    let forceOpenSec = null;   // section that is forced open on the next render
+    let prevReportCount = 0;   // report: auto-open when new messages arrive
+    let firstImportRender = true; // report: do NOT auto-open on the first render
 
     const SECTIONS = [
       { key: 'filemap',    icon: '📄', label: _('File analysis') },
@@ -1719,7 +1719,7 @@
       cancelled:   [_('Cancelled'), 'bg-gray-100 text-gray-500'],
     };
 
-    // ─── Helfer ─────────────────────────────────────────────────────
+    // ─── Helpers ─────────────────────────────────────────────────────
 
     function esc(s) {
       const d = document.createElement('div');
@@ -1727,7 +1727,7 @@
       return d.innerHTML;
     }
 
-    // esc + Doppel-Quotes (für value="/data-*-Attribute)
+    // esc + double quotes (for value="/data-*-attributes)
     function escAttr(s) {
       return esc(s).replace(/"/g, '&quot;');
     }
@@ -1745,7 +1745,7 @@
         headers: { 'Content-Type': 'application/json' },
       }, opts || {}));
       let data = {};
-      try { data = await res.json(); } catch (e) { /* leerer Body */ }
+      try { data = await res.json(); } catch (e) { /* empty body */ }
       if (!res.ok) throw new Error(data.detail || _('Error ({status})', { status: res.status }));
       return data;
     }
@@ -1758,14 +1758,14 @@
           if (ns) {
             const prev = state;
             if (!prev) {
-              // Erstes Laden: alte Filter/Auswahl aus einem zuvor gelöschten
-              // Import verwerfen
+              // First load: discard old filters/selection from a previously deleted
+              // import
               mediaFilter = 'all';
               refSel = null;
             } else {
-              // Neu laufende Stufe → zugehöriger Abschnitt automatisch öffnen
-              // (wird in render() NACH dem DOM-Sync angewendet, damit der
-              //  gelesene Zustand nicht wieder überschrieben wird)
+              // Newly running stage → automatically open the matching section
+              // (applied in render() AFTER the DOM sync, so that the
+              //  read state is not overwritten again)
               const secFor = {
                 plan: 'script', slides_plan: 'slides', tasks_plan: 'tasks', ref_extract: 'references',
               };
@@ -1778,7 +1778,7 @@
           }
           state = ns;
         }
-      } catch (e) { /* Server kurz nicht erreichbar – nächster Poll */ }
+      } catch (e) { /* server briefly unreachable – next poll */ }
       render();
       schedulePoll();
     }
@@ -1792,15 +1792,15 @@
       return (st.progress && st.progress.stages && st.progress.stages[stage]) || {};
     }
 
-    // ─── Render: kein Import → Upload ───────────────────────────────
+    // ─── Render: no import → upload ───────────────────────────────
 
     function render() {
-      // Offen-Zustand der Abschnitte vor dem DOM-Tausch aus den bestehenden
-      // Elementen übernehmen: das Live-DOM ist die einzige Quelle für openSec.
-      // Bewusst kein toggle-Event-Listener: Beim innerHTML-Tausch feuern die
-      // entfernten, offenen <details>-Elemente toggle-Events mit open=false,
-      // deren Zustellung an den Handler zeitlich nicht determiniert ist —
-      // das Lesen des DOMs direkt vor dem Tausch ist dagegen eindeutig.
+      // Take over the open state of the sections from the existing
+      // elements before the DOM swap: the live DOM is the only source for openSec.
+      // Deliberately no toggle event listener: on the innerHTML swap the
+      // removed, open <details> elements fire toggle events with open=false,
+      // whose delivery to the handler is not deterministic in time —
+      // reading the DOM right before the swap, however, is unambiguous.
       root.querySelectorAll('details[data-sec]').forEach((d) => {
         if (d.dataset.sec in openSec) openSec[d.dataset.sec] = d.open;
       });
@@ -1848,7 +1848,7 @@
       });
     }
 
-    // XHR mit Fortschrittsbalken (Prefix p); löst mit true/false (Erfolg)
+    // XHR with progress bar (prefix p); resolves with true/false (success)
     function _xhrUpload(post, label, p) {
       return new Promise((resolve) => {
         const progEl = document.getElementById(p + '-progress');
@@ -1891,7 +1891,7 @@
       });
     }
 
-    // Eine Zip → RAW-Body-Endpunkt (unverändertes Verhalten)
+    // One zip → RAW-body endpoint (unchanged behavior)
     function uploadZip(file, p) {
       return _xhrUpload(
         { url: API, header: ['X-File-Name', file.name], body: file },
@@ -1900,7 +1900,7 @@
       );
     }
 
-    // Mehrere Einzeldateien → ein Multipart-Request an /files
+    // Multiple single files → one multipart request to /files
     function uploadLooseFiles(files, p) {
       const fd = new FormData();
       files.forEach((f) => fd.append('files', f, f.name));
@@ -1909,8 +1909,8 @@
       return _xhrUpload({ url: API + '/files', body: fd }, label, p);
     }
 
-    // Auswahl (File-Picker/Drag&Drop) validieren, in Zips/Einzeldateien
-    // aufteilen und sequenziell hochladen
+    // Validate the selection (file picker/drag&drop), split into zips/single files
+    // and upload sequentially
     async function uploadFiles(list, p) {
       p = p || 'upload';
       list = (list || []).filter(Boolean);
@@ -1928,7 +1928,7 @@
       for (const z of zips) await uploadZip(z, p);
     }
 
-    // ─── Render: Import vorhanden ───────────────────────────────────
+    // ─── Render: import present ───────────────────────────────────
 
     function renderImport() {
       const st = state;
@@ -1940,14 +1940,14 @@
         ⚠️ ${_('An import run is active – please do not edit the course in parallel during this time.')}</div>`;
       }
 
-      // Weitere Zips/Dateien: oberhalb/außerhalb der Stufen (analog zur initialen Upload-Dropzone)
+      // Further zips/files: above/outside the stages (like the initial upload dropzone)
       html += addFilesBlock();
 
       for (const s of SECTIONS) {
         html += section(s, st);
       }
 
-      // Bericht: auto-öffnen, wenn neue Meldungen eintreffen (nicht beim ersten Render)
+      // Report: auto-open when new messages arrive (not on the first render)
       const rep = st.report || {};
       const nMsg = (rep.warnings || []).length + (rep.errors || []).length;
       if (!firstImportRender && nMsg > prevReportCount) openSec.report = true;
@@ -1955,8 +1955,8 @@
       prevReportCount = nMsg;
       html += reportSection(st);
 
-      // Scroll-Position der Plan-Listen über den Re-Render hinweg erhalten
-      // (Polling würde andernfalls die Listen ständig nach oben scrollen)
+      // Preserve the scroll position of the plan lists across the re-render
+      // (otherwise polling would constantly scroll the lists to the top)
       const chapScroll = (document.getElementById('chapter-list') || {}).scrollTop || 0;
       const deckScroll = (document.getElementById('deck-list') || {}).scrollTop || 0;
       const taskScroll = (document.getElementById('task-list') || {}).scrollTop || 0;
@@ -1988,7 +1988,7 @@
       if (fmp) fmp.scrollTop = fmProgScroll;
     }
 
-    // ─── Collapsible-Abschnitte ─────────────────────────────────────
+    // ─── Collapsible sections ─────────────────────────────────────
 
     function controlsRow(st, keys) {
       let html = '';
@@ -2030,7 +2030,7 @@
         </div>`;
       }
 
-      // Steuer-Buttons pro Abschnitt (Hauptstufe + Unterstufen: Planner/Extraktion)
+      // Control buttons per section (main stage + substages: planner/extraction)
       const keys = {
         filemap: ['filemap'],
         media: ['media'],
@@ -2067,7 +2067,7 @@
 
     function reportSection(st) {
       const rep = st.report || {};
-      // Einträge: [ts, msg] (ts = HH:MM:SS des Eintreffens) bzw. Legacy-String
+      // Entries: [ts, msg] (ts = HH:MM:SS of arrival) or legacy string
       const norm = (arr) => (arr || []).map((e) => (Array.isArray(e) ? e : [null, e]));
       const errs = norm(rep.errors);
       const warns = norm(rep.warnings);
@@ -2105,12 +2105,12 @@
       </details>`;
     }
 
-    // ─── Abschnittsinhalte ────────────────────────────────
+    // ─── Section contents ────────────────────────────────
 
     function filemapPanel(st) {
       const p = st.filemap_status;
-      // Import löschen: unten in der Dateianalyse (Stage wird geleert); während
-      // eines aktiven Laufs ausgeblendet (Backend lehnt es dann auch ab).
+      // Delete import: at the bottom in the file analysis (stage is cleared); hidden
+      // during an active run (the backend rejects it then too).
       const delHtml = st.has_active ? '' : `<div class="mt-3 flex justify-end">
         <button data-act="delete-import" class="text-xs text-red-600 hover:underline">${_('Delete import')}</button>
       </div>`;
@@ -2134,7 +2134,7 @@
         return `<div class="text-xs text-gray-500">${_('Starts automatically after the upload …')}</div>` + delHtml;
       }
 
-      // running / paused / interrupted: Per-Datei-Progress
+      // running / paused / interrupted: per-file progress
       const textFiles = (st.manifest || []).filter((m) => m.read_path);
       const cur = (st.progress && st.progress.current) || _('Preparing …');
       if (!textFiles.length) return `<div class="text-xs text-gray-500">${esc(cur)}</div>` + delHtml;
@@ -2143,8 +2143,8 @@
       const fmap = st.file_map || {};
       const rows = textFiles.map((m) => {
         const u = units['filemap:' + m.path] || {};
-        // M3: während der Transkription zeigt die scan-Unit den Fortschritt
-        // (Seiten), danach die Digest-Chunk-Unit.
+        // M3: during transcription the scan unit shows the progress
+        // (pages), afterwards the digest chunk unit.
         const su = units['filemap:scan:' + m.path] || {};
         const fe = fmap[m.path] || {};
         const scanning = m.type === 'pdf_doc' && (su.total || 0) > 0 && (su.done || 0) < (su.total || 0);
@@ -2192,7 +2192,7 @@
         } else {
           badge = `<span class="text-gray-400 text-[11px] whitespace-nowrap">– ${_('ignored')}</span>`;
         }
-        // M1/M3: PDF-Info-Zeile (Seiten, ohne Text, Bilder, Transkriptions-Status)
+        // M1/M3: PDF info row (pages, without text, images, transcription status)
         let scanInfo = '';
         if (m.type === 'pdf_doc') {
           const pagesArr = (fmap[m.path] || {}).pages;
@@ -2243,7 +2243,7 @@
       </div>`;
     }
 
-    // Planner-Vorschlags-Block oben in Skript-/Folien-/Aufgaben-Panel (pro Art eigener Planner)
+    // Planner proposal block at the top of script/slides/tasks panel (separate planner per kind)
     function planSuggestBlock(st, kind) {
       const p = st[(kind === 'script' ? 'plan' : kind + '_plan') + '_status'];
       const [label, cls] = STATUS[p] || ['?', 'bg-gray-100 text-gray-600'];
@@ -2277,7 +2277,7 @@
         || m.path.toLowerCase().endsWith('.svg') || m.path.toLowerCase().endsWith('.eps'));
     }
 
-    // ── M3b: Triage-Helfer (Hash-Gruppierung, Normalisierung, Filter) ──
+    // ── M3b: triage helpers (hash grouping, normalization, filter) ──
 
     function normTriage(t) {
       t = (t || 'unbekannt').toLowerCase();
@@ -2287,8 +2287,8 @@
       return 'unbekannt';
     }
 
-    // Gleiche Grafik (gleicher Content-Hash) auf mehreren Folien/Dateien =
-    // eine Karte (Pfade = „sources“); ohne Hash = pro Pfad eine Karte.
+    // Same graphic (same content hash) on multiple slides/files =
+    // one card (paths = "sources"); without hash = one card per path.
     function mediaGroups(st) {
       const byKey = new Map();
       for (const m of mediaItems(st)) {
@@ -2303,14 +2303,14 @@
       }));
     }
 
-    // Runde 3: kein „untriagt“ mehr — ungetriagte Einträge (EPS/Legacy)
-    // sind per Default Import.
+    // Round 3: no "untriaged" anymore — untriaged entries (EPS/legacy)
+    // are import by default.
     function itemRec(m) {
       const r = normTriage(m.triage);
       return r === 'unbekannt' ? 'import' : r;
     }
 
-    // Gruppen-Empfehlung: bester Wert (import > applet > ignore)
+    // Group recommendation: best value (import > applet > ignore)
     function groupRec(g) {
       const recs = g.members.map((m) => itemRec(m));
       if (recs.includes('import')) return 'import';
@@ -2318,7 +2318,7 @@
       return 'ignore';
     }
 
-    // Anzeigefelder der Gruppe: erstes nicht-leeres Feld der Mitglieder
+    // Display fields of the group: first non-empty field of the members
     function groupMeta(g) {
       const first = (f) => g.members.map((m) => m[f]).find((v) => (v || '').trim()) || '';
       return {
@@ -2376,9 +2376,9 @@
         <div class="mt-2"><button data-act="media-skip" class="border border-gray-300 text-gray-600 px-3 py-1.5 rounded-lg text-sm hover:bg-gray-100">${_('Skip')}</button></div></div>`;
       }
 
-      // Runde 3: Das Dropdown je Medium ist die einzige Quelle der Wahrheit
-      // (keine Checkboxen/Auswahl mehr) — beim Importieren werden alle
-      // Medien mit Empfehlung Import/Applet übernommen.
+      // Round 3: the per-medium dropdown is the single source of truth
+      // (no checkboxes/selection anymore) — on import all
+      // media with recommendation import/applet are taken over.
       const mm = st.media_map || {};
       const imported = items.filter((m) => (mm[m.path] || {}).url).length;
       const failed = items.filter((m) => { const e = mm[m.path]; return e && !e.url && e.error; }).length;
@@ -2406,8 +2406,8 @@
       return html;
     }
 
-    // Import-Button(-Zeile) der Medien-Sektion; die Dropdown-Empfehlung ist
-    // die einzige Quelle der Wahrheit (Runde 3: kein Counter/keine Checkboxen).
+    // Import button (row) of the media section; the dropdown recommendation is
+    // the single source of truth (round 3: no counter/no checkboxes).
     function mediaActionsHTML(st) {
       const mm = st.media_map || {};
       const todo = mediaItems(st).filter((m) =>
@@ -2432,20 +2432,20 @@
     }
 
     function mediaGroupCard(g, mm, editable) {
-      const m = g.members[0]; // Thumbnail/Größe aus dem ersten Mitglied
+      const m = g.members[0]; // thumbnail/size from the first member
       const meta = groupMeta(g);
       const url = API + '/preview?path=' + encodeURIComponent(m.path);
       const imported = g.paths.some((p) => (mm[p] || {}).url);
       const failedMember = g.members.find((x) => { const e = mm[x.path]; return e && !e.url && e.error; });
       const failed = !!failedMember;
-      // Runde 3: Das eingefärbte Dropdown ist die einzige Quelle der Wahrheit
-      // (keine Checkbox/Badge mehr); Einfärbung analog zum Rollen-Dropdown in
+      // Round 3: the colored dropdown is the single source of truth
+      // (no checkbox/badge anymore); coloring analogous to the role dropdown in
       // course/members.html.
       const rec = imported ? null : meta.rec;
       const recCls = rec === 'import' ? 'border-green-200 bg-green-50 text-green-700'
         : rec === 'applet' ? 'border-blue-200 bg-blue-50 text-blue-700'
         : 'border-amber-200 bg-amber-50 text-amber-700';
-      // Effektiver Medientyp (Extension-Fallback für altes Manifest)
+      // Effective media type (extension fallback for old manifest)
       const t = (m.path.toLowerCase().endsWith('.svg') || m.type === 'svg') ? 'svg'
         : (m.path.toLowerCase().endsWith('.eps') || m.type === 'eps') ? 'eps'
         : (m.type === 'figure_pdf') ? 'figure_pdf' : 'image';
@@ -2454,11 +2454,11 @@
         : t === 'figure_pdf'
           ? `<iframe src="${url}" title="${_('PDF preview')}" class="w-full h-24 bg-white" loading="lazy"></iframe>`
           : `<div class="w-full h-24 flex items-center justify-center bg-gray-100 text-[11px] text-gray-400">EPS — ${_('preview n/a')}</div>`;
-      // M3b: editierbare Triage-Felder (Titel/Beschreibung + eingefärbtes
-      // Dropdown); Änderungen gelten für alle Pfade der Hash-Gruppe.
-      // Runde 3: kein separates Content-Feld — bei „Nur Beschreibung“ steht
-      // der komplette Bildinhalt (Formeln als LaTeX, Tabellen als Markdown)
-      // direkt in der Beschreibung.
+      // M3b: editable triage fields (title/description + colored
+      // dropdown); changes apply to all paths of the hash group.
+      // Round 3: no separate content field — with "Description only" the
+      // complete image content (formulas as LaTeX, tables as Markdown)
+      // is placed directly in the description.
       const inputs = (editable && !imported) ? `
         <input data-media-title="${escAttr(g.paths[0])}" value="${escAttr(meta.title)}" placeholder="${_('Title')}"
                class="w-full mt-1.5 text-[11px] border border-gray-200 rounded px-1 py-0.5 bg-white">
@@ -2470,14 +2470,14 @@
           <option value="applet" ${rec === 'applet' ? 'selected' : ''}>📐 ${_('Generate as applet')}</option>
           <option value="ignore" ${rec === 'ignore' ? 'selected' : ''}>📝 ${_('Description only')}</option>
         </select>` : '';
-      // Runde 3: Status-Zeile statt der (entfernten) Badge — für importierte
-      // und fehlgeschlagene Einträge.
+      // Round 3: status row instead of the (removed) badge — for imported
+      // and failed entries.
       const status = imported
         ? `<p class="text-[10px] text-green-700 mt-1">✓ ${_('Imported')}</p>`
         : failed ? `<p class="text-[10px] text-red-700 mt-1 truncate" title="${esc(failedMember.error || '')}">✕ ${esc(failedMember.error || _('Error'))}</p>` : '';
-      // Runde 3.1: Titel/Beschreibung nur noch in den Inputs anzeigen
-      // (kein zweiter Anzeigeblock unter dem Thumbnail) — die Karte zeigt
-      // den Dateinamen als Identifikation.
+      // Round 3.1: show title/description only in the inputs
+      // (no second display block under the thumbnail) — the card shows
+      // the file name for identification.
       return `<div class="border border-gray-200 rounded-lg overflow-hidden">
         ${thumb}
         <div class="p-1.5 bg-white">
@@ -2533,10 +2533,10 @@
         return html;
       }
 
-      // Default-Auswahl: zuletzt gespeicherte Auswahl (references_options), sonst alle
-      // nicht importierten. Bereits importierte Quellen sind per Default abgehakt
-      // (anhaken = neu importieren/überschreiben). Neu entdeckte Quellen (z.B. nach
-      // LLM-Extraktion) sind per Default angehakt.
+      // Default selection: last saved selection (references_options), otherwise all
+      // not imported. Already imported sources are checked by default
+      // (checked = re-import/overwrite). Newly discovered sources (e.g. after
+      // LLM extraction) are checked by default.
       if (refSel === null) {
         const opts = (st.report && st.report.references_options && st.report.references_options.keys) || null;
         refSel = new Set((opts || entries.map((r) => r.key)).filter((k) => !(refmap[k] || {}).imported_ref_id));
@@ -2564,15 +2564,15 @@
         </div>`;
       }
       sel += `<div id="ref-list" class="space-y-1 max-h-80 overflow-y-auto p-1">${entries.map(refRow).join('')}</div>`;
-      // Stabile Action-Kontainer-ID: die Checkbox-Handler rendern die Buttons
-      // live neu, damit der Button bei Auswahl 0 → >0 auch (wieder) erscheint.
+      // Stable action container ID: the checkbox handlers re-render the buttons
+      // live so that the button also (re)appears when the selection goes 0 → >0.
       sel += `<div id="ref-actions">${refActionsHTML(st)}</div>`;
       sel += '</div>';
       return html + sel;
     }
 
-    // Import-Button(-Zeile) der Quellen-Sektion; todo wird live aus der
-    // aktuellen Auswahl berechnet.
+    // Import button (row) of the sources section; todo is computed live from the
+    // current selection.
     function refActionsHTML(st) {
       const refmap = st.reference_map || {};
       const entries = Object.keys(refmap).map((k) => ({ key: k, ...(refmap[k] || {}) }));
@@ -2638,8 +2638,8 @@
       <div id="script-actions" class="mt-3 border-t border-gray-100 pt-3">${scriptActionsHTML(st.chapter_plan || [])}</div>`;
     }
 
-    // Count + Button der Skript-Sektion. Wird bei jeder Plan-Änderung direkt
-    // aktualisiert (markDirty/syncPlanList), statt auf den nächsten Poll zu warten.
+    // Count + button of the script section. Updated directly on every plan change
+    // (markDirty/syncPlanList) instead of waiting for the next poll.
     function scriptActionsHTML(plan) {
       let html = '';
       const p = state.script_status;
@@ -2677,8 +2677,8 @@
       <div id="slides-actions" class="mt-3 border-t border-gray-100 pt-3">${slidesActionsHTML(st.slides_plan || [])}</div>`;
     }
 
-    // Count + Button der Folien-Sektion (mit Deck-Modus-Block). Wird wie
-    // scriptActionsHTML bei jeder Plan-Änderung direkt aktualisiert.
+    // Count + button of the slides section (with deck mode block). Updated directly
+    // on every plan change like scriptActionsHTML.
     function slidesActionsHTML(plan) {
       let html = '';
       const p = state.slides_status;
@@ -2718,9 +2718,9 @@
       return html;
     }
 
-    // ─── Aufgaben-Panel (Plan + Aktionen) ───────────────────────────
+    // ─── Tasks panel (plan + actions) ───────────────────────────
 
-    // Einfärbung des Art-Dropdowns (analog Medien-Triage-Dropdown / Rollen-Dropdown)
+    // Coloring of the kind dropdown (analogous to media triage dropdown / role dropdown)
     function taskTypeClass(v) {
       if (v === 'mc') return 'border border-blue-200 rounded px-1.5 py-0.5 text-xs font-semibold bg-blue-50 text-blue-700';
       if (v === 'workspace') return 'border border-purple-200 rounded px-1.5 py-0.5 text-xs font-semibold bg-purple-50 text-purple-700';
@@ -2747,8 +2747,8 @@
       <div id="tasks-actions" class="mt-3 border-t border-gray-100 pt-3">${tasksActionsHTML(st.tasks_plan || [])}</div>`;
     }
 
-    // Count + Button der Aufgaben-Sektion. Wird wie slidesActionsHTML bei jeder
-    // Plan-Änderung direkt aktualisiert.
+    // Count + button of the tasks section. Updated directly on every
+    // plan change like slidesActionsHTML.
     function tasksActionsHTML(plan) {
       let html = '';
       const p = state.tasks_status;
@@ -2774,7 +2774,7 @@
       return html;
     }
 
-    // ─── Plan-Editoren (Skript-Kapitel + Folien-Plan + Aufgaben-Plan) ──
+    // ─── Plan editors (script chapters + slides plan + tasks plan) ──
 
     function statusBadge(s, err) {
       const map = {
@@ -2878,8 +2878,8 @@
       </div>`;
     }
 
-    // Kompletter Listeninhalt: Plan-Zeilen. Wird von syncPlanList UND
-    // rerenderList gemeinsam verwendet (beide Listen bleiben so identisch).
+    // Complete list content: plan rows. Used by syncPlanList AND
+    // rerenderList together (both lists thus stay identical).
     function listRowsHTML(kind) {
       const isChap = kind === 'chapters';
       const arr = isChap ? chapters : decks;
@@ -2889,10 +2889,10 @@
       return html;
     }
 
-    // Baue/erfrische eine Plan-Liste. Unge­speicherte Titel-/Beschreibungs-Edits
-    // und Checks werden aus dem DOM übernommen (Server ändert den Plan während
-    // laufender Jobs nur um Status-Felder). Offene Beschreibung-Details werden
-    // vor dem Re-Render aus dem DOM gesnapshotet und anschließend wiederhergestellt.
+    // Build/refresh a plan list. Unsaved title/description edits
+    // and checks are taken over from the DOM (the server only changes the plan during
+    // running jobs by status fields). Open description details are
+    // snapshotted from the DOM before the re-render and restored afterwards.
     function syncPlanList(kind) {
       const isChap = kind === 'chapters';
       const el = document.getElementById(isChap ? 'chapter-list' : 'deck-list');
@@ -2901,7 +2901,7 @@
       const key = JSON.stringify(server);
       const builtFor = isChap ? chaptersBuiltFor : decksBuiltFor;
       const dirty = isChap ? chaptersDirty : decksDirty;
-      if (key === builtFor && dirty) return; // User tippt, Server unverändert
+      if (key === builtFor && dirty) return; // user is typing, server unchanged
 
       const descOpenSet = isChap ? chaptersDescOpen : decksDescOpen;
       const snap = new Set();
@@ -2928,7 +2928,7 @@
           n.title = keep[i].title;
           if (keep[i].desc != null) n.description = keep[i].desc;
           if (keep[i].regen && n[statusKey] === 'done') {
-            // Fertiges Kapitel/Deck wurde wieder angehakt → Regenerierung anstehen
+            // Finished chapter/deck was checked again → regeneration pending
             n.enabled = true;
             n[statusKey] = 'pending';
             n.regen = true;
@@ -2937,7 +2937,7 @@
             n.regen = false;
           }
         }
-        if (n[statusKey] === 'done') n.enabled = false; // generiert → immer deaktiviert
+        if (n[statusKey] === 'done') n.enabled = false; // generated → always disabled
         arr.push(n);
       });
       if (isChap) chaptersBuiltFor = key; else decksBuiltFor = key;
@@ -2950,8 +2950,8 @@
       if (isChap) chaptersDirty = isNowDirty; else decksDirty = isNowDirty;
 
       el.innerHTML = listRowsHTML(kind);
-      // Plan-Änderungen aus dem Poll-Merge (z. B. Regen-Checkbox) sofort in
-      // Count/Button spiegeln
+      // Mirror plan changes from the poll merge (e.g. regen checkbox) immediately into
+      // count/button
       if (isChap) updateScriptActions();
       else updateSlidesActions();
     }
@@ -2959,14 +2959,14 @@
     function syncChapters() { syncPlanList('chapters'); }
     function syncDecks() { syncPlanList('decks'); }
 
-    // Aufgaben-Liste: eigener Sync (zusätzlich Punkte- und Art-Felder; kein
-    // Gather-„sources“-Zustand wie Kapitel/Decks).
+    // Task list: own sync (additionally points and kind fields; no
+    // gather "sources" state like chapters/decks).
     function syncTasks() {
       const el = document.getElementById('task-list');
       if (!el) return;
       const server = state.tasks_plan || [];
       const key = JSON.stringify(server);
-      if (key === tasksBuiltFor && tasksDirty) return; // User tippt, Server unverändert
+      if (key === tasksBuiltFor && tasksDirty) return; // user is typing, server unchanged
       const snap = new Set();
       const keep = [];
       el.querySelectorAll('.plan-row[data-list="tasks"]').forEach((r) => {
@@ -2995,7 +2995,7 @@
           n.points = keep[i].points;
           n.task_type = keep[i].task_type;
           if (keep[i].regen && n.tasks_status === 'done') {
-            // Importierte Aufgabe wurde wieder angehakt → Neu-Generierung anstehen
+            // Imported task was checked again → regeneration pending
             n.enabled = true;
             n.tasks_status = 'pending';
             n.regen = true;
@@ -3004,7 +3004,7 @@
             n.regen = false;
           }
         }
-        if (n.tasks_status === 'done') n.enabled = false; // importiert → immer deaktiviert
+        if (n.tasks_status === 'done') n.enabled = false; // imported → always disabled
         tasks.push(n);
       });
       tasksBuiltFor = key;
@@ -3022,9 +3022,9 @@
 
     const saveTimers = { chapters: null, decks: null, tasks: null };
 
-    // Auto-Save: persistiert den Plan per PUT /plan. Bewusst ohne refresh():
-    // ein Re-Render würde den Fokus im Titel-Input beim Tippen verlieren. Der nächste
-    // Poll übernimmt den aktuellen Server-State (DOM-Edits werden gemerged).
+    // Auto-save: persists the plan via PUT /plan. Deliberately without refresh():
+    // a re-render would lose the focus in the title input while typing. The next
+    // poll takes over the current server state (DOM edits are merged).
     async function savePlan(kind) {
       const isChap = kind === 'chapters';
       const isTask = kind === 'tasks';
@@ -3046,12 +3046,12 @@
       if (kind === 'chapters') chaptersDirty = true; else if (kind === 'tasks') tasksDirty = true; else decksDirty = true;
       if (saveTimers[kind]) clearTimeout(saveTimers[kind]);
       saveTimers[kind] = setTimeout(() => savePlan(kind), 800);
-      // Count/Button sofort aktualisieren (ohne volles Re-Render → Fokus bleibt erhalten)
+      // Update count/button immediately (without full re-render → focus is kept)
       if (kind === 'chapters') updateScriptActions(); else if (kind === 'tasks') updateTasksActions(); else updateSlidesActions();
     }
 
-    // Aktualisiert nur den Button-/Count-Bereich der jeweiligen Sektion aus dem
-    // in-memory-Plan — ohne die Listen neu zu rendern (Input-Fokus bleibt erhalten).
+    // Updates only the button/count area of the respective section from the
+    // in-memory plan — without re-rendering the lists (input focus is kept).
     function updateScriptActions() {
       const el = document.getElementById('script-actions');
       if (el) el.innerHTML = scriptActionsHTML(chapters);
@@ -3071,7 +3071,7 @@
       const el = document.getElementById(kind === 'chapters' ? 'chapter-list' : 'deck-list');
       if (!el) return;
       const top = el.scrollTop;
-      // Offene Beschreibung-Details vor dem Re-Render aus dem DOM snapshoten
+      // Snapshot open description details from the DOM before the re-render
       const descOpenSet = kind === 'chapters' ? chaptersDescOpen : decksDescOpen;
       const snap = new Set();
       el.querySelectorAll(kind === 'chapters' ? '.plan-row[data-list="chapters"]' : '.plan-row[data-list="decks"]').forEach((r) => {
@@ -3103,10 +3103,10 @@
 
 
 
-    // ─── Events (delegiert) ─────────────────────────────────────────
+    // ─── Events (delegated) ─────────────────────────────────────────
 
     root.addEventListener('click', async (e) => {
-      // Dropzone für weitere Dateien: Klick → File-Picker öffnen
+      // Dropzone for further files: click → open file picker
       if (e.target.closest('#add-dropzone')) {
         const fi = document.getElementById('add-file');
         if (fi) fi.click();
@@ -3162,8 +3162,8 @@
             renderMediaGrid();
             break;
           case 'media-start': {
-            // Runde 3: Das Dropdown je Medium ist die einzige Quelle der
-            // Wahrheit — importiert alle als Import/Applet markierten Medien.
+            // Round 3: the per-medium dropdown is the single source of
+            // truth — imports all media marked as import/applet.
             const mm = state.media_map || {};
             const paths = mediaItems(state).filter((m) =>
               (itemRec(m) === 'import' || itemRec(m) === 'applet') && !(mm[m.path] || {}).url)
@@ -3194,7 +3194,7 @@
             break;
           case 'references-start': {
             const refmap = state.reference_map || {};
-            // Auch bereits importierte Keys senden = Re-Import (überschreibt die bestehende Quelle)
+            // Also send already imported keys = re-import (overwrites the existing source)
             const keys = Array.from(refSel || []).filter((k) => refmap[k] != null);
             if (!keys.length) { showToast(_('No references selected.'), 'error'); return; }
             await api('/references', { method: 'POST', body: JSON.stringify({ keys }) });
@@ -3312,7 +3312,7 @@
       } else if (t.matches('textarea[data-media-desc]')) {
         saveMediaTriage(t.dataset.mediaDesc, { description: t.value });
       } else if (t.matches('select[data-media-rec]')) {
-        // Runde 3: Dropdown neu einfärben (analog changeRole in members.html)
+        // Round 3: re-color the dropdown (analogous to changeRole in members.html)
         if (t.value === 'import') {
           t.className = 'w-full mt-1.5 border border-green-200 rounded px-2 py-1 text-xs font-semibold bg-green-50 text-green-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
         } else if (t.value === 'applet') {
@@ -3338,7 +3338,7 @@
         if (chapters[i]) {
           chapters[i].enabled = t.checked;
           if (t.checked && chapters[i].script_status === 'done') {
-            // Fertiges Kapitel wieder angehakt → Neu-Generierung anstehen
+            // Finished chapter checked again → regeneration pending
             chapters[i].script_status = 'pending';
             chapters[i].regen = true;
             row.setAttribute('data-regen', '1');
@@ -3354,7 +3354,7 @@
         if (decks[i]) {
           decks[i].enabled = t.checked;
           if (t.checked && decks[i].slides_status === 'done') {
-            // Fertiges Deck wieder angehakt → Neu-Generierung anstehen
+            // Finished deck checked again → regeneration pending
             decks[i].slides_status = 'pending';
             decks[i].regen = true;
             row.setAttribute('data-regen', '1');
@@ -3370,7 +3370,7 @@
         if (tasks[i]) {
           tasks[i].enabled = t.checked;
           if (t.checked && tasks[i].tasks_status === 'done') {
-            // Importierte Aufgabe wieder angehakt → Neu-Generierung anstehen
+            // Imported task checked again → regeneration pending
             tasks[i].tasks_status = 'pending';
             tasks[i].regen = true;
             row.setAttribute('data-regen', '1');
@@ -3429,9 +3429,9 @@
       }
     });
 
-    // Drag & Drop: nur per Griff (⠿) startbar, damit Textauswahl in den
-    // Titel-Inputs nicht blockiert wird. Jede Liste (Kapitel/Decks) wird
-    // separat sortiert.
+    // Drag & drop: startable only via handle (⠿), so that text selection in the
+    // title inputs is not blocked. Each list (chapters/decks) is
+    // sorted separately.
     root.addEventListener('mousedown', (e) => {
       const handle = e.target.closest('.plan-drag');
       if (handle) handle.closest('.plan-row').draggable = true;
@@ -3449,7 +3449,7 @@
       row.classList.add('opacity-50');
     });
     root.addEventListener('dragover', (e) => {
-      // Zusätzliche Dateien auf die Dropzone ziehen
+      // Drag additional files onto the dropzone
       const dz = e.target.closest('#add-dropzone');
       if (dz) {
         e.preventDefault();
@@ -3468,7 +3468,7 @@
       if (dz) dz.classList.remove('border-blue-400');
     });
     root.addEventListener('drop', (e) => {
-      // Zusätzliche Dateien auf die Dropzone
+      // Additional files onto the dropzone
       const dz = e.target.closest('#add-dropzone');
       if (dz) {
         e.preventDefault();
@@ -3505,7 +3505,7 @@
     </div><!-- /content area -->
   </div><!-- /grid -->
 
-  <!-- ─── Duplicate Course Modal ─── -->
+  <!-- ─── Duplicate course modal ─── -->
   <div id="duplicate-course-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
     <div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
       <h3 class="text-lg font-bold text-gray-900 mb-2">{{ _("Duplicate course") }}</h3>
@@ -3532,7 +3532,7 @@
   </div>
 
   <script>
-  // ─── Kurs duplizieren ──────────────────────────────────────────
+  // ─── Duplicate course ──────────────────────────────────────────
   const duplicateDefaults = {
     name: {{ course.name | tojson }},
     short_info: {{ course.short_info | tojson }},
@@ -3582,14 +3582,14 @@
       showToast(_('Course "{name}" duplicated!', { name }) + (parts.length ? ' (' + _('{list} copied', { list: parts.join(', ') }) + ')' : ''), 'success');
       closeDuplicateCourseModal();
 
-      // Kurs-Liste (Header) + ggf. neue Kurs-Option neu laden
+      // Reload the course list (header) + possibly the new course option
       window.location.reload();
     } catch (err) {
       showToast(_('Error: {msg}', { msg: err.message }), 'error');
     }
   }
 
-  // ─── Kurs löschen (Dangerzone) ─────────────────────────────────
+  // ─── Delete course (danger zone) ─────────────────────────────────
   async function deleteCourse() {
     const confirmValue = document.getElementById('delete_course_confirm').value.trim();
     if (confirmValue !== 'DELETE') {
@@ -3609,7 +3609,7 @@
       let data = {};
       try {
         data = await res.json();
-      } catch (_e) { /* Nicht-JSON-Antwort (z. B. 500 Plain-Text) */ }
+      } catch (_e) { /* non-JSON response (e.g. 500 plain text) */ }
 
       if (!res.ok) {
         showToast(data.detail || _('Error deleting.'), 'error');
@@ -3625,7 +3625,7 @@
   </script>
 
   <script>
-  // ─── AICampus Export / Import (Kurs-Materialien als ZIP) ─────────
+  // ─── AICampus export / import (course materials as ZIP) ─────────
   (function () {
     'use strict';
 
@@ -3640,7 +3640,7 @@
       references: { icon: '📚', label: _('References') },
       files:      { icon: '📁', label: _('Files (info tab)') },
     };
-    // media used_by-Typ → Sektions-Key (für „Nur verwendete auswählen")
+    // media used_by type → section key (for "Select only used")
     const MEDIA_KEYMAP = { course: 'course', task: 'tasks', slide_deck: 'slides', script_section: 'script' };
 
     function esc(s) {
@@ -3656,15 +3656,15 @@
       return (n / 1024 / 1024).toFixed(1) + ' MB';
     }
 
-    // ─── Widget: Sektions-Checkbox-Ansicht (Export & Import geteilt) ──
+    // ─── Widget: section checkbox view (shared by export & import) ──
     // mode: 'export' | 'import'
     function makeWidget(rootId, mode) {
       const root = document.getElementById(rootId);
       let data = null;        // {sections: {key: [items]}}
-      let token = null;       // import: Staging-Token
+      let token = null;       // import: staging token
       let manifest = null;    // import: {version, source_course_name, …}
-      let report = null;      // import: letzter Import-Report
-      let selected = {};      // key → Set von Item-IDs (als String gespeichert)
+      let report = null;      // import: last import report
+      let selected = {};      // key → Set of item IDs (stored as string)
       let open = {};          // key → bool
       let busy = false;
       let loaded = false;
@@ -3686,7 +3686,7 @@
         return SECTION_ORDER.reduce((n, k) => n + selected[k].size, 0);
       }
 
-      // Zähler/Buttons ohne kompletten Re-Render aktualisieren (behält Scroll-Position)
+      // Update counters/buttons without a full re-render (keeps the scroll position)
       function refreshMeta() {
         if (!data) return;
         for (const key of SECTION_ORDER) {
@@ -3718,7 +3718,7 @@
         sa.checked = m > 0 && n === m;
         sa.indeterminate = n > 0 && n < m;
       }
-      // Medium wird in mind. einem aktuell ausgewählten Inhalt referenziert
+      // Medium is referenced in at least one currently selected content item
       function mediaUsedInSelected(it) {
         const ub = it.used_by || {};
         return Object.keys(MEDIA_KEYMAP).some(ty =>
@@ -3801,7 +3801,7 @@
         root.innerHTML = metaLine + SECTION_ORDER.map(sectionBlock).join('') + action;
       }
 
-      // ─── Events (Delegation) ──
+      // ─── Events (delegation) ──
       root.addEventListener('click', (e) => {
         const usedOnly = e.target.closest('.at-usedonly');
         if (usedOnly) {
@@ -3838,7 +3838,7 @@
           uploadZip(el.files[0]);
         }
       });
-      // Open-Zustand pro Sektion merken
+      // Remember open state per section
       root.addEventListener('toggle', (e) => {
         const d = e.target.closest('details[data-sec]');
         if (d) open[d.dataset.sec] = d.open;
@@ -3998,11 +3998,11 @@
 {% endblock %}
 
 {% block extra_scripts %}
-{# AV (autosave-versions.js) wird erst in base.html nach course_content geladen #}
+{# AV (autosave-versions.js) is only loaded in base.html after course_content #}
 <script>
-  // ─── Autosave + Versions-History (autosave-versions.js, entity_type "course") ──
-  // Wie bei Skript-/Folien-/Aufgaben-Editor: Änderungen werden automatisch
-  // gespeichert, 🕓 Versionen stellt frühere Stände wieder her.
+  // ─── Autosave + version history (autosave-versions.js, entity_type "course") ──
+  // As with the script/slides/tasks editor: changes are saved automatically,
+  // 🕓 Versions restores earlier states.
   const nameInput = document.getElementById('settings-name');
   const shortInfoInput = document.getElementById('settings-short-info');
   const languageSelect = document.getElementById('settings-language');
@@ -4030,7 +4030,7 @@
     };
   }
 
-  // Kurs-Header (Titel + Kurzinfo) mit dem gespeicherten Stand synchron halten
+  // Course header (title + summary) kept in sync with the saved state
   function syncCourseHeader(p) {
     const h1El = document.getElementById('course-name');
     const pEl = document.getElementById('course-subtitle');

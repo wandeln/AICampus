@@ -149,12 +149,12 @@
       });
       const ro = new ResizeObserver(() => {
         const w = canvas.clientWidth, h = canvas.clientHeight;
-        // Versteckt (display:none) → 0×0: überspringen, sonst würde
-        // setSize(0,0) den Canvas auf inline 0 px pinnen und den
-        // WebGL-Puffer zerstören (Visualisierung ab 2. Anzeigen tot).
+        // Hidden (display:none) → 0×0: skip, otherwise
+        // setSize(0,0) would pin the canvas to inline 0 px and
+        // destroy the WebGL buffer (visualization dead from the 2nd display on).
         if (w < 2 || h < 2) return;
-        // updateStyle=false: Größe kommt aus dem CSS (100% × 300 px),
-        // nicht aus einem Inline-Style, der sonst nie zurückläuft.
+        // updateStyle=false: size comes from the CSS (100% × 300 px),
+        // not from an inline style that would otherwise never revert.
         renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix();
         chart.canvas.width = chartCanvas.clientWidth;
         chart.canvas.height = chartCanvas.clientHeight;

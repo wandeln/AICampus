@@ -1,25 +1,25 @@
-// CodeMirror 6 Setup — lädt den CM6-Kern (jsDelivr-CDN, per Importmap
-// pinned Versionen) und verbindet ihn mit dem Shim
+// CodeMirror 6 setup — loads the CM6 core (jsDelivr CDN, versions pinned via
+// import map) and connects it to the shim
 // (static/js/codemirror6-shim.js).
 //
-// Alle Templates nutzen weiterhin die CM5-kompatible API
-// (CodeMirror.fromTextArea + Editor-Methoden); die Übersetzung auf CM6
-// passiert hier.
+// All templates keep using the CM5-compatible API
+// (CodeMirror.fromTextArea + editor methods); the translation to CM6
+// happens here.
 //
-// Kein CSS-Link für den Core: @codemirror/view injiziert die Basistyle
-// zur Laufzeit (style-mod). Eigene Regeln (Rahmen, Fallback-Textarea,
-// Such-Treffer) stehen in main.css.
+// No CSS link for the core: @codemirror/view injects the base styles
+// at runtime (style-mod). Own rules (frame, fallback textarea,
+// search matches) live in main.css.
 //
-// Versions-Pinning: ALLE Pakete (inkl. der internen @lezer/*-Parser) werden
-// über das INLINE-Importmap in base.html (JSON: templates/codemirror6-
-// importmap.json) auf exakt eine URL pro Paket gemappt.
-// WICHTIG: nie einzelne +esm-/CDN-URLs direkt hier importieren — jsDelivr
-// löst dann die internen Bare-Imports auf (ggf. neuere) Versionen auf und
-// es landen zwei Instanzen von @codemirror/state im Graphen
+// Version pinning: ALL packages (incl. the internal @lezer/* parsers) are mapped
+// to exactly one URL per package via the INLINE import map in base.html (JSON: templates/codemirror6-
+// importmap.json).
+// IMPORTANT: never import individual +esm/CDN URLs directly here — jsDelivr
+// then resolves the internal bare imports to (possibly newer) versions and
+// two instances of @codemirror/state end up in the graph
 // ("Unrecognized extension value" / broken instanceof).
-// Neue Sprachen: Bare-Specifier hier importieren + Eintrag ins Importmap.
+// New languages: import the bare specifier here + add an entry to the import map.
 
-// ── CM6-Core (via Importmap, pinned) ────────────────────────────────
+// ── CM6 core (via import map, pinned) ───────────────────────────────
 import { EditorState, EditorSelection, Compartment, StateField, RangeSetBuilder, Prec } from "@codemirror/state";
 import { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, rectangularSelection, crosshairCursor } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentMore, indentLess } from "@codemirror/commands";
@@ -38,24 +38,24 @@ import { sql } from "@codemirror/lang-sql";
 import { yaml } from "@codemirror/lang-yaml";
 import { xml } from "@codemirror/lang-xml";
 import { oneDark } from "@codemirror/theme-one-dark";
-// CM5-Legacy-Modi (StreamLanguage-Definitionen, via Importmap gemappt)
+// CM5 legacy modes (StreamLanguage definitions, mapped via import map)
 import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { nginx } from "@codemirror/legacy-modes/mode/nginx";
 import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { properties } from "@codemirror/legacy-modes/mode/properties";
 
-// Seit @codemirror/commands 6.11.0 (und analog search/autocomplete) liefern
-// diese Pakete ihre Keymaps als ROHE Binding-Arrays statt als keymap.of(...)-
-// Extensions. @codemirror/state kann das nicht flatten →
-// "Unrecognized extension value in extension set". Die Umwicklung ist in
-// einer der beiden Varianten korrekt, damit beide Paketspielarten laufen.
+// Since @codemirror/commands 6.11.0 (and analogously search/autocomplete) these
+// packages deliver their keymaps as RAW binding arrays instead of keymap.of(...)
+// extensions. @codemirror/state cannot flatten that →
+// "Unrecognized extension value in extension set". The wrapping is correct in
+// either of the two variants, so that both package flavors work.
 const keymapExt = (bindings) => (Array.isArray(bindings) ? keymap.of(bindings) : bindings);
 
-// ── AICampus-Annotationen (Port von codemirror-mode-aicampus.js) ────────
-// StateField statt Overlay-Mode: Ein Scan über das Dokument legt die
-// cm-ta-*-Klassen AUF das Markdown-Highlighting. Regelreihenfolge und
-// Verhalten stimmen 1:1 mit dem CM5-Overlay überein — inkl. der
-// Eigenart, dass ein öffnender Backtick den Rest der Zeile "verschlingt".
+// ── AICampus annotations (port of codemirror-mode-aicampus.js) ───────
+// StateField instead of overlay mode: one scan over the document puts the
+// cm-ta-* classes ON TOP OF the markdown highlighting. Rule order and
+// behavior match the CM5 overlay 1:1 — including the
+// quirk that an opening backtick "swallows" the rest of the line.
 const FENCE_OPEN = /^[ \t]*(?:`{3,}|~{3,})/;
 const FENCE_CLOSE = /^[ \t]*(?:`{3,}|~{3,})[ \t]*$/;
 const BLOCK_MATH_CLOSE = /^\s*[^$]*\$\$/;
@@ -68,7 +68,7 @@ const RE_NEXTCOL = /^@nextcolumn(?::[0-9]+(?:\.[0-9]+)?)?/;
 const RE_ENDCOL = /^@endcolumn\b/;
 const RE_LABEL = /^\{[#.][^}\n]*\}/;
 const RE_ZOOM = /^\{zoom=\d+(?:\.\d+)?\}/;
-const RE_REF = /^@[A-Za-z_][\w-]*:[\p{L}\p{N}_./()#-]+/u; // u-Flag: Umlaute in Labels
+const RE_REF = /^@[A-Za-z_][\w-]*:[\p{L}\p{N}_./()#-]+/u; // u flag: umlauts in labels
 const RE_PLAIN = /^[^$`@{]+/;
 
 const DEC = {
@@ -82,22 +82,22 @@ function scanAnnotations(doc) {
   const builder = new RangeSetBuilder();
   let fence = false;
   let blockMath = false;
-  // iterLines() liefert pro Zeile nur den TEXT (String) — der Zeilen-
-  // Offset wird manuell mitgeführt (vor JEDEM Ausstieg aus der Schleife
-  // aktualisieren, nicht nur am Ende).
+  // iterLines() delivers only the TEXT (string) per line — the line
+  // offset is carried along manually (update before EVERY exit from the loop,
+  // not only at the end).
   let lineFrom = 0;
   for (const text of doc.iterLines()) {
     const lineTo = lineFrom + text.length;
-    // Fenced-Codeblock: innen keine Annotationen, auch die schließende
-    // Zeile bleibt unmarkiert.
+    // Fenced code block: no annotations inside, the closing
+    // line also stays unmarked.
     if (fence) {
       if (FENCE_CLOSE.test(text)) fence = false;
       lineFrom = lineTo + 1;
       continue;
     }
     let p = 0;
-    // Mehrzeilige Formel: schließendes $$ suchen — bis dorthin markiert,
-    // danach weiter mit den normalen Regeln (Rest der Zeile).
+    // Multi-line formula: look for the closing $$ — marked up to there,
+    // then continue with the normal rules (rest of the line).
     if (blockMath) {
       const m = BLOCK_MATH_CLOSE.exec(text);
       if (m) {
@@ -113,14 +113,14 @@ function scanAnnotations(doc) {
     while (p < text.length) {
       const rest = text.slice(p);
       let m;
-      // Fence-Öffnung (nur am Zeilenanfang; Labels auf der Fence-Zeile
-      // werden weiterhin markiert).
+      // Fence opening (only at the line start; labels on the fence line
+      // are still marked).
       if (p === 0 && (m = FENCE_OPEN.exec(text))) {
         fence = true;
         p += m[0].length;
         continue;
       }
-      // Display-Formel $$…$$ (schließt ggf. auf derselben Zeile)
+      // Display formula $$…$$ (possibly closes on the same line)
       if (rest.startsWith("$$")) {
         const close = MATH_SAME_LINE.exec(rest.slice(2));
         if (close) {
@@ -133,27 +133,27 @@ function scanAnnotations(doc) {
         }
         continue;
       }
-      // Inline-Formel $…$
+      // Inline formula $…$
       if ((m = MATH_INLINE.exec(rest))) {
         builder.add(lineFrom + p, lineFrom + p + m[0].length, DEC.math);
         p += m[0].length;
         continue;
       }
-      // Inline-Code: öffnender Backtick verschlingt den Rest der Zeile
-      // (CM5-Quirk, bewusst erhalten).
+      // Inline code: opening backtick swallows the rest of the line
+      // (CM5 quirk, deliberately kept).
       if (rest[0] === "`") { p = text.length; continue; }
-      // Boxen/Spalten (vor der generischen @typ:label-Regel)
+      // Boxes/columns (before the generic @type:label rule)
       if ((m = RE_STARTBOX.exec(rest))) { builder.add(lineFrom + p, lineFrom + p + m[0].length, DEC.box); p += m[0].length; continue; }
       if ((m = RE_ENDBOX.exec(rest))) { builder.add(lineFrom + p, lineFrom + p + m[0].length, DEC.box); p += m[0].length; continue; }
       if ((m = RE_STARTCOL.exec(rest))) { builder.add(lineFrom + p, lineFrom + p + m[0].length, DEC.box); p += m[0].length; continue; }
       if ((m = RE_NEXTCOL.exec(rest))) { builder.add(lineFrom + p, lineFrom + p + m[0].length, DEC.box); p += m[0].length; continue; }
       if ((m = RE_ENDCOL.exec(rest))) { builder.add(lineFrom + p, lineFrom + p + m[0].length, DEC.box); p += m[0].length; continue; }
-      // Labels/Metadaten
+      // Labels/metadata
       if ((m = RE_LABEL.exec(rest))) { builder.add(lineFrom + p, lineFrom + p + m[0].length, DEC.label); p += m[0].length; continue; }
       if ((m = RE_ZOOM.exec(rest))) { builder.add(lineFrom + p, lineFrom + p + m[0].length, DEC.label); p += m[0].length; continue; }
-      // Querverweise
+      // Cross-references
       if ((m = RE_REF.exec(rest))) { builder.add(lineFrom + p, lineFrom + p + m[0].length, DEC.ref); p += m[0].length; continue; }
-      // Fließtext: Abschnitte in einem Zug überspringen
+      // Plain text: skip sections in one go
       if ((m = RE_PLAIN.exec(rest))) { p += m[0].length; continue; }
       p += 1;
     }
@@ -168,7 +168,7 @@ const annotationField = StateField.define({
   provide: (f) => EditorView.decorations.from(f, (value) => value),
 });
 
-// ── NASM x86-64 (Port von codemirror-mode-nasm.js) ───────────────────
+// ── NASM x86-64 (port of codemirror-mode-nasm.js) ────────────────────
 const NASM_DIRECTIVES = new Set([
   "db", "dw", "dd", "dq", "dt", "resb", "resw", "resd", "resq", "times",
   "section", "segment", "global", "extern", "align", "alignb", "alignw",
@@ -219,9 +219,9 @@ const nasmLanguage = StreamLanguage.define({
   name: "nasm",
   languageData: () => ({ lineComment: ";", indentUnit: 4 }),
   token(text, state) {
-    // Matching immer explizit an der aktuellen Position (der leftmost-
-    // Match von exec() auf dem ganzen Rest würde ab dem 2. Vorkommen
-    // pro Zeile fehlschlagen).
+    // Always match explicitly at the current position (the leftmost
+    // match of exec() on the whole rest would fail from the 2nd occurrence
+    // per line).
     function matchAt(pattern) {
       const m = pattern.exec(text.slice(state.pos));
       if (m && m.index === 0) { state.pos += m[0].length; return m[0]; }
@@ -234,21 +234,21 @@ const nasmLanguage = StreamLanguage.define({
     if (matchAt(/\d+[dhwbt]?/)) return "number";
     const ident = matchAt(/[a-zA-Z_.$][\w.$-]*/);
     if (ident) {
-      // Label: direkt nach dem Bezeichner ein ":" (ggf. nach Leerzeichen)
+      // Label: directly after the identifier a ":" (possibly after whitespace)
       const label = /^\s*:/.exec(text.slice(state.pos));
       if (label && label.index === 0) return "variableName";
       const low = ident.toLowerCase();
       if (NASM_DIRECTIVES.has(low)) return "keyword";
       if (NASM_INSTRUCTIONS.has(low)) return "variableName";
       if (NASM_REGISTERS.has(low)) return "number";
-      return null; // extern, Abschnitte, Symbole — neutral
+      return null; // extern, sections, symbols — neutral
     }
     if (matchAt(/[ \t]+/)) return null;
-    return null; // StreamLanguage rückt ohne Fortschritt selbst ein Zeichen weiter
+    return null; // StreamLanguage advances one character on its own without progress
   },
 });
 
-// ── Modi: CM5-Namen → CM6-Extensions ─────────────────────────────────
+// ── Modes: CM5 names → CM6 extensions ────────────────────────────────
 function modeName(mode) {
   if (!mode) return null;
   if (typeof mode === "string") return mode;
@@ -260,8 +260,8 @@ const legacyLanguages = {
   shell: StreamLanguage.define(shell),
   nginx: StreamLanguage.define(nginx),
   toml: StreamLanguage.define(toml),
-  // legacy-modes kennt keinen ini-Modus → .ini-Dateien bekommen
-  // properties-artiges Highlighting (Key =/ : Wert, #/;/!-Kommentare).
+  // legacy-modes has no ini mode → .ini files get
+  // properties-like highlighting (key =/ : value, #/;/! comments).
   ini: StreamLanguage.define(properties),
 };
 
@@ -297,20 +297,20 @@ function languageFor(mode) {
     case "ini": return legacyLanguages.ini;
     case "text/x-toml":
     case "toml": return legacyLanguages.toml;
-    default: return null; // "text/plain" & unbekannte Modi
+    default: return null; // "text/plain" & unknown modes
   }
 }
 
 // ── Autocompletion ──────────────────────────────────────────────────────
-// autocompletion() (s. _buildExtensions) fragt bei jeder Eingabe alle
-// Quellen ab; die Quellen kommen pro Mode über die override-Config:
-// - javascript: globalThis (Standardlib + DOM) + Snippets + lokale Namen
-//   (im Paket mitgeliefert, läuft über die Language-Data des Modes)
-// - sql: Dialekt-Keywords (im Paket mitgeliefert)
-// - python / c / c++: das Paket liefert keine Quelle → einfache
-//   Keyword-Listen (completeFromList, rein textbasiert)
-// - aicampus-markdown / gfm / markdown: AICampus-Quelle (@-Befehle,
-//   Referenzen, Box-Typen; Labels: aktuelles Dokument + kursweite Refmaps)
+// autocompletion() (see _buildExtensions) queries all sources
+// on every input; the sources come per mode via the override config:
+// - javascript: globalThis (standard lib + DOM) + snippets + local names
+//   (shipped with the package, runs via the mode's language data)
+// - sql: dialect keywords (shipped with the package)
+// - python / c / c++: the package provides no source → simple
+//   keyword lists (completeFromList, purely text-based)
+// - aicampus-markdown / gfm / markdown: AICampus source (@ commands,
+//   references, box types; labels: current document + course-wide refmaps)
 
 const PYTHON_KEYWORDS = [
   "False", "None", "True", "and", "as", "assert", "async", "await",
@@ -331,7 +331,7 @@ const PYTHON_KEYWORDS = [
 ];
 
 const CPP_KEYWORDS = [
-  // C++17/20-Keywords
+  // C++17/20 keywords
   "alignas", "alignof", "asm", "auto", "bool", "break", "case", "catch",
   "char", "char8_t", "char16_t", "char32_t", "class", "const",
   "consteval", "constexpr", "constinit", "const_cast", "continue",
@@ -345,7 +345,7 @@ const CPP_KEYWORDS = [
   "template", "this", "thread_local", "throw", "true", "try", "typedef",
   "typeid", "typename", "union", "unsigned", "using", "virtual", "void",
   "volatile", "wchar_t", "while",
-  // Häufige Standardbibliothek
+  // Common standard library
   "cin", "cout", "cerr", "clog", "endl", "size_t", "string", "wstring",
   "vector", "map", "set", "unordered_map", "unordered_set", "pair",
   "array", "deque", "stack", "queue", "list", "shared_ptr", "unique_ptr",
@@ -357,8 +357,8 @@ const CPP_KEYWORDS = [
   "strcat", "snprintf",
 ];
 
-// Box-Typen (spiegelt CALLOUT_TYPES in markdown-renderer.js; nur die
-// englischen Keywords — deutsche Aliase wie hinweis/merksatz gehen weiterhin)
+// Box types (mirrors CALLOUT_TYPES in markdown-renderer.js; only the
+// English keywords — German aliases like hinweis/merksatz keep working)
 const TA_BOX_TYPES = [
   "keypoint", "hint", "remark", "warning", "example", "code",
   "definition", "theorem", "satz", "lemma", "proposition", "corollary",
@@ -388,7 +388,7 @@ const TA_REF_TYPES = [
   { label: "profile", detail: _("User profile tile (own line)") },
 ];
 
-// @username / @profile:username → globale User-Suche (nur verweisbare Usernamen)
+// @username / @profile:username → global user search (only referenceable usernames)
 function userOptions(prefix) {
   return fetch(`/api/users/search?q=${encodeURIComponent(prefix)}`, { credentials: "same-origin" })
     .then(r => (r.ok ? r.json() : { users: [] }))
@@ -398,10 +398,10 @@ function userOptions(prefix) {
     .catch(() => []);
 }
 
-// Kinds mit Refmap-Labels (→ Label-Completion mit Quellen-Preview)
+// Kinds with refmap labels (→ label completion with source preview)
 const REF_KINDS = new Set(["fig", "eq", "code", "box", "tab"]);
 
-// Cursor in einem Code-Block? Dort ist @ nur Text → kein AICampus-Completion.
+// Cursor in a code block? There @ is just text → no AICampus completion.
 function insideFence(state, pos) {
   let open = false;
   const lineTo = state.doc.lineAt(pos).number;
@@ -411,7 +411,7 @@ function insideFence(state, pos) {
   return open;
 }
 
-// Alle im Dokument definierten Labels eines Typs ({#fig:label} o. ä.).
+// All labels of a type defined in the document ({#fig:label} or similar).
 function docLabelsFor(state, type) {
   const re = new RegExp("\\{#" + type + ":([\\p{L}0-9_-]+)\\}", "gu");
   const seen = new Set();
@@ -422,12 +422,12 @@ function docLabelsFor(state, type) {
   return out;
 }
 
-// ── Kursweite Refmaps für Label-Completion ────────────────────────────
-// Die Refmap-Endpoints liefern ALLE beschrifteten Objekte des Kurses
-// (Skript + Slides) inkl. Kurz-Previews. Die Completion-Quelle kann nur
-// synchron laufen → beide Refmaps einmal pro Seite holen und cachen;
-// bis die Antwort da ist (oder auf Nicht-Kurs-Seiten) werden nur die
-// dokument-lokalen Labels vorgeschlagen.
+// ── Course-wide refmaps for label completion ──────────────────────────
+// The refmap endpoints deliver ALL labeled objects of the course
+// (script + slides) incl. short previews. The completion source can only run
+// synchronously → fetch both refmaps once per page and cache them;
+// until the response is there (or on non-course pages) only the
+// document-local labels are suggested.
 let _courseRefData = null;    // { byKind, tasks, references }
 let _courseRefPromise = null;
 
@@ -436,21 +436,21 @@ function _courseIdForCompletion() {
     const cid = (typeof courseId !== "undefined") ? courseId : null;
     return (cid === null || cid === undefined) ? null : cid;
   } catch (e) {
-    return null; // TDZ: deklariert, aber noch nicht initialisiert
+    return null; // TDZ: declared but not yet initialized
   }
 }
 
 function ensureCourseRefData() {
   if (_courseRefData || _courseRefPromise) return _courseRefPromise;
   const cid = _courseIdForCompletion();
-  if (cid === null) return null; // Nicht-Kurs-Seite → keine Kurs-Referenzen
+  if (cid === null) return null; // not a course page → no course references
   const opts = { credentials: "same-origin", cache: "no-store" };
   const get = (url) => fetch(url, opts).then(r => (r.ok ? r.json() : null)).catch(() => null);
   _courseRefPromise = Promise.all([
     get(`/api/courses/${cid}/script-refmap`),
     get(`/api/courses/${cid}/slides-refmap`),
   ]).then(([script, slides]) => {
-    if (!script && !slides) { _courseRefPromise = null; return null; } // später erneut versuchen
+    if (!script && !slides) { _courseRefPromise = null; return null; } // try again later
     const byKind = {};
     const addKind = (source, kind, labels) => {
       for (const [key, info] of Object.entries(labels || {})) {
@@ -476,25 +476,25 @@ function ensureCourseRefData() {
   return _courseRefPromise;
 }
 
-// AICampus-Markdown: Zwei-Stufen-Completion.
-//   "@<Wort>"            → @-Befehle + Referenz-Typen
-//   "@<typ>:<label-Präfix>" → Labels dieses Typs (bzw. Box-Typen
-//                             nach "@startbox:")
-// validFor steuert, welche Zeichen die Liste lokal filtern (statt
-// neu zu fragen) — der Wechselpunkt ":" löst damit die 2. Stufe aus.
+// AICampus markdown: two-stage completion.
+//   "@<word>"            → @ commands + reference types
+//   "@<type>:<label prefix>" → labels of this type (or box types
+//                             after "@startbox:")
+// validFor controls which characters filter the list locally (instead of
+// asking again) — the switch point ":" thus triggers the 2nd stage.
 const aicampusCompletion = (context) => {
   const state = context.state;
   if (insideFence(state, context.pos)) return null;
-  // 100 Zeichen vor dem Cursor reichen (Befehle/Labels sind kurz).
+  // 100 characters before the cursor suffice (commands/labels are short).
   const before = state.sliceDoc(Math.max(0, context.pos - 100), context.pos);
 
-  // Stufe 2: "@typ:label-Präfix" (WICHTIG: u-Flag — ohne es degeneriert
-  // \p{L} zu einer Literal-Charclass [p{L}] und nichts würde matchen)
+  // Stage 2: "@type:label prefix" (IMPORTANT: u flag — without it
+  // \p{L} degenerates to a literal char class [p{L}] and nothing would match)
   const ref = /@([\p{L}_-]+):([\p{L}0-9_.-]*)$/u.exec(before);
   if (ref) {
     const type = ref[1], prefix = ref[2];
     if (type === "profile") {
-      // @profile:username → User-Suche (async, ab 1 Zeichen)
+      // @profile:username → user search (async, from 1 character)
       if (!prefix) return null;
       return userOptions(prefix).then(options =>
         options.length ? { from: context.pos - prefix.length, options, filter: false } : null);
@@ -505,15 +505,15 @@ const aicampusCompletion = (context) => {
         .filter(t => t.startsWith(prefix))
         .map(t => ({ label: t, type: "keyword", detail: _("Box type") }));
     } else if (type === "startcolumn" || type === "nextcolumn") {
-      options = []; // numerische Spalten-Indizes — kein Completion
+      options = []; // numeric column indices — no completion
     } else if (type === "task" || type === "task_mc" || type === "task_applet") {
-      // @task:{id} → Kurs-Aufgaben (Titel aus dem script-refmap)
+      // @task:{id} → course tasks (title from the script refmap)
       const tasks = _courseRefData ? _courseRefData.tasks : {};
       options = Object.values(tasks)
         .filter(t => String(t.id).startsWith(prefix) && (type === "task" || t.taskType === type.slice(5)))
         .map(t => ({ label: String(t.id), type: "reference", detail: t.title || "" }));
     } else if (type === "cite" || type === "citet" || type === "citep") {
-      // @cite{,t,p}:{key} → BibTeX-Keys der Kurs-Quellen
+      // @cite{,t,p}:{key} → BibTeX keys of the course sources
       const refs = _courseRefData ? _courseRefData.references : {};
       options = Object.values(refs)
         .filter(r => String(r.key).startsWith(prefix))
@@ -523,8 +523,8 @@ const aicampusCompletion = (context) => {
             r.num != null ? `[${r.num}]` : null].filter(Boolean).join(" "),
         }));
     } else if (REF_KINDS.has(type)) {
-      // fig/eq/code/box/tab: zuerst die Labels des aktuellen Dokuments,
-      // dann die kursweiten aus beiden Refmaps (Auflösungs-Reihenfolge).
+      // fig/eq/code/box/tab: first the labels of the current document,
+      // then the course-wide ones from both refmaps (resolution order).
       const seen = new Set();
       options = [];
       const take = (label, detail) => {
@@ -535,7 +535,7 @@ const aicampusCompletion = (context) => {
       for (const l of docLabelsFor(state, type)) take(l, "dieses Dokument");
       for (const o of (_courseRefData && _courseRefData.byKind[type]) || []) take(o.label, o.detail);
     } else {
-      options = []; // unbekannter Typ (z. B. sec) → kein Completion
+      options = []; // unknown type (e.g. sec) → no completion
     }
     if (!options.length) return null;
     return {
@@ -545,8 +545,8 @@ const aicampusCompletion = (context) => {
     };
   }
 
-  // Stufe 1: "@Wort-Präfix". Vor dem @ darf keine Alphanumerik stehen,
-  // sonst ist es wahrscheinlich eine E-Mail-Adresse, keine AICampus-Syntax.
+  // Stage 1: "@word prefix". No alphanumeric may precede the @,
+  // otherwise it is probably an email address, not AICampus syntax.
   const word = /(^|[^A-Za-z0-9])@([\p{L}_-]*)$/u.exec(before);
   if (word) {
     const prefix = word[2];
@@ -554,8 +554,8 @@ const aicampusCompletion = (context) => {
       .concat(TA_COMMANDS.map(c => ({ label: c.label, type: "keyword", detail: c.detail })))
       .concat(TA_REF_TYPES.map(r => ({ label: r.label + ":", type: "reference", detail: r.detail })))
       .filter(o => o.label.startsWith(prefix));
-    // ab 2 Zeichen zusätzlich User (@username); dann ohne validFor →
-    // jede Eingabe fragt neu (Server filtert)
+    // from 2 characters additionally users (@username); then without validFor →
+    // every input asks again (server filters)
     if (prefix.length >= 2) {
       return userOptions(prefix).then(users => {
         const all = options.concat(users);
@@ -572,9 +572,9 @@ const aicampusCompletion = (context) => {
   return null;
 };
 
-// ── LaTeX in Formeln: \begin{…}→\end{…} + Befehls-Completion ─────────
-// Nur innerhalb von $…$ / $$…$$ (nie in Code-Blöcken/Inline-Code).
-// Rückgabe: "display" ($$…$$), "inline" ($…$) oder false.
+// ── LaTeX in formulas: \begin{…}→\end{…} + command completion ────────
+// Only inside $…$ / $$…$$ (never in code blocks/inline code).
+// Returns: "display" ($$…$$), "inline" ($…$) or false.
 function inMath(state, pos) {
   let fence = false, display = false;
   const last = state.doc.lineAt(pos).number;
@@ -597,18 +597,18 @@ function inMath(state, pos) {
   return false;
 }
 
-// KaTeX-Umgebungen (args: Pflicht-Argument direkt hinter \begin{…})
+// KaTeX environments (args: required argument directly after \begin{…})
 const LATEX_ENVS = [
   "aligned", "align", "align*", "gathered", "gather", "gather*", "split",
   "equation", "equation*", "cases", "rcases", "dcases",
   "matrix", "pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix", "smallmatrix",
   ["array", "{cc}"], "CD",
 ];
-// Nur im Display-Modus ($$…$$) erlaubt (KaTeX-Fehler in $…$)
+// Allowed only in display mode ($$…$$) (KaTeX error in $…$)
 const DISPLAY_ONLY_ENVS = new Set(["align", "align*", "gather", "gather*", "split", "equation", "equation*", "CD"]);
 
-// Passendes \end{env} folgt schon (vor dem nächsten \begin{env}, innerhalb
-// der Formel = bis zum nächsten $)? → kein zweites \end einfügen.
+// Does a matching \end{env} already follow (before the next \begin{env}, within
+// the formula = up to the next $)? → do not insert a second \end.
 function hasEndAfter(state, pos, env) {
   let text = state.sliceDoc(pos, pos + 5000);
   const dollar = text.indexOf("$");
@@ -618,13 +618,13 @@ function hasEndAfter(state, pos, env) {
   return end >= 0 && (begin < 0 || end < begin);
 }
 
-// Für JEDEN Cursor (Multi-Cursor): "\begin{präfix" vor dem Cursor durch
-// "\begin{env}" (+ args) ersetzen und – falls noch nicht da – \end{env}
-// ergänzen: in $$…$$ mit eingerückter Leerzeile (Cursor dort), in $…$
-// einzeilig (Zeilenumbrüche sind dort nicht möglich).
-// env=null (manuell getipptes "}"): jeweils den getippten Namen nehmen;
-// Cursor ohne \begin{…} bekommen dann ein normales "}".
-// Rückgabe false, wenn an keinem Cursor ein \begin{…} steht.
+// For EVERY cursor (multi-cursor): replace "\begin{prefix" before the cursor with
+// "\begin{env}" (+ args) and — if not yet there — add \end{env}:
+// in $$…$$ with an indented empty line (cursor there), in $…$
+// single-line (line breaks are not possible there).
+// env=null (manually typed "}"): take the typed name in each case;
+// cursors without \begin{…} then get a normal "}".
+// Returns false if there is no \begin{…} at any cursor.
 function insertEnv(view, env, args = "") {
   const { state } = view;
   const typed = !env;
@@ -642,11 +642,11 @@ function insertEnv(view, env, args = "") {
     hit = true;
     const from = r.from - m[1].length;
     let to = r.from;
-    if (state.sliceDoc(to, to + 1) === "}") to++; // closeBrackets-"}"
+    if (state.sliceDoc(to, to + 1) === "}") to++; // closeBrackets "}"
     const indent = /^\s*/.exec(line.text)[0];
     let insert = name + "}" + args, cursor = from + insert.length;
     if (hasEndAfter(state, to, name)) {
-      // \end ist schon da → nur "env}" einsetzen
+      // \end is already there → only insert "env}"
     } else if (math === "inline") {
       insert += "  \\end{" + name + "}";
       cursor += 1;
@@ -661,13 +661,13 @@ function insertEnv(view, env, args = "") {
   return true;
 }
 
-// Manuell getipptes "}" nach \begin{env} → \end{env} ergänzen.
+// Manually typed "}" after \begin{env} → add \end{env}.
 const latexEnvClose = Prec.high(EditorView.inputHandler.of((view, from, to, text) =>
   text === "}" && !view.state.readOnly && insertEnv(view, null)));
 
-// Snippet mit Tab-Feldern; CM-Snippets können nur EINEN Cursor → bei
-// Multi-Cursor den Text ohne Felder an allen Cursorn einfügen (Cursor
-// jeweils ins erste Feld).
+// Snippet with tab fields; CM snippets can only handle ONE cursor → with
+// multi-cursor insert the text without fields at all cursors (cursor
+// in the first field each).
 function latexSnippet(tpl) {
   const snip = snippet(tpl);
   const plain = tpl.replace(/\$\{\}/g, "");
@@ -681,7 +681,7 @@ function latexSnippet(tpl) {
   };
 }
 
-// Gängige KaTeX-Befehle; ${} = Tab-Felder.
+// Common KaTeX commands; ${} = tab fields.
 const LATEX_SNIPPETS = {
   frac: "{${}}{${}}${}", dfrac: "{${}}{${}}${}", sqrt: "{${}}${}", binom: "{${}}{${}}${}",
   text: "{${}}${}", mathrm: "{${}}${}", mathbf: "{${}}${}", mathbb: "{${}}${}",
@@ -725,8 +725,8 @@ const latexCompletion = (context) => {
   };
 };
 
-// Tab übernimmt den (ersten bzw. markierten) Vorschlag. Prec.highest:
-// auch innerhalb aktiver Snippet-Felder (deren Tab springt sonst weiter).
+// Tab accepts the (first or selected) suggestion. Prec.highest:
+// also within active snippet fields (whose Tab would otherwise jump on).
 const tabAcceptCompletion = Prec.highest(keymap.of([{ key: "Tab", run: (view) => {
   if (completionStatus(view.state) !== "active") return false;
   if (selectedCompletionIndex(view.state) == null || selectedCompletionIndex(view.state) < 0)
@@ -734,21 +734,21 @@ const tabAcceptCompletion = Prec.highest(keymap.of([{ key: "Tab", run: (view) =>
   return acceptCompletion(view);
 } }]));
 
-// autocompletion()-Config je Mode (Default: die vom Sprache-Paket
-// mitgelieferten Quellen — z. B. globalThis für JS, Keywords für SQL).
+// autocompletion() config per mode (default: the sources shipped with
+// the language package — e.g. globalThis for JS, keywords for SQL).
 function autocompletionFor(mode) {
   switch (modeName(mode)) {
     case "aicampus-markdown":
     case "gfm":
     case "markdown":
-      ensureCourseRefData(); // Fire-and-forget, einmal pro Seite gecacht
+      ensureCourseRefData(); // fire-and-forget, cached once per page
       return autocompletion({
         override: [aicampusCompletion, latexCompletion],
-        // Nach Auswahl von "fig:" / "startbox:" / "\begin" direkt mit der
-        // nächsten Stufe (Labels/Box-Typen/Umgebungen) weitervervollständigen.
+        // After selecting "fig:" / "startbox:" / "\begin" directly continue completing
+        // with the next stage (labels/box types/environments).
         activateOnCompletion: (c) => c.label.endsWith(":") || c.label === "\\begin",
-        // Nichts vorausgewählt: Enter bleibt Zeilenumbruch (sonst würde
-        // z. B. "\in"+Enter zu "\int"). Übernehmen: Tab oder Pfeil+Enter.
+        // Nothing preselected: Enter stays a line break (otherwise
+        // e.g. "\in"+Enter would become "\int"). Accept: Tab or arrow+Enter.
         selectOnOpen: false,
       });
     case "python":
@@ -764,11 +764,11 @@ function autocompletionFor(mode) {
   }
 }
 
-// Helles Highlighting für die Editor-Modi ohne One Dark — Farben aus dem
-// CM5-Default-Theme (gfm & friends), damit Markdown wieder wie gewohnt
-// aussieht (fett-lila Headings, blaue Links, roter Inline-Code, …).
-// oneDark-Editoren bleiben unverändert, da oneDark seinen eigenen
-// HighlightStyle mitbringt.
+// Light highlighting for the editor modes without One Dark — colors from the
+// CM5 default theme (gfm & friends), so that markdown looks as
+// usual again (bold purple headings, blue links, red inline code, …).
+// oneDark editors stay unchanged, since oneDark brings its own
+// HighlightStyle.
 const lightHighlight = HighlightStyle.define([
   { tag: t.heading, color: "#708", fontWeight: "bold" },
   { tag: t.strong, fontWeight: "bold" },
@@ -791,18 +791,18 @@ const lightHighlight = HighlightStyle.define([
 ]);
 
 function themeFor(theme) {
-  // One Dark ist das Dark-Theme; "dracula" wird aus Kompatibilität
-  // (ältere Template-Stellen) ebenfalls gemappt.
+  // One Dark is the dark theme; "dracula" is also mapped for compatibility
+  // (older template places).
   if (theme === "oneDark" || theme === "one-dark" || theme === "dracula") return oneDark;
-  // Achtung: Ein HighlightStyle-Objekt ist selbst KEINE Extension (kein
-  // FacetProvider, kein .extension-Getter) — nur der
-  // syntaxHighlighting()-Wrapper ist gültig (sonst: "Unrecognized
+  // Note: a HighlightStyle object is itself NOT an extension (no
+  // FacetProvider, no .extension getter) — only the
+  // syntaxHighlighting() wrapper is valid (otherwise: "Unrecognized
   // extension value in extension set").
   return syntaxHighlighting(lightHighlight);
 }
 
-// Markdown: "$" bei aktiver Auswahl umschließt sie mit $…$ (Auswahl bleibt
-// auf dem Inhalt → zweites "$" ergibt $$…$$). Ohne Auswahl: normales Tippen.
+// Markdown: "$" with an active selection wraps it in $…$ (selection stays
+// on the content → a second "$" yields $$…$$). Without selection: normal typing.
 const dollarWrap = EditorView.inputHandler.of((view, from, to, text) => {
   if (text !== "$" || view.state.readOnly) return false;
   const { state } = view;
@@ -816,8 +816,8 @@ const dollarWrap = EditorView.inputHandler.of((view, from, to, text) => {
   return true;
 });
 
-// Gegenstück: Strg/Cmd+$ entfernt eine Ebene $ um die Auswahl — egal ob
-// die $ außerhalb ($[Text]$) oder innerhalb ([$Text$]) der Auswahl liegen.
+// Counterpart: Ctrl/Cmd+$ removes one level of $ around the selection — whether
+// the $ lie outside ($[text]$) or inside ([$text$]) the selection.
 function dollarUnwrap(view) {
   const { state } = view;
   if (state.readOnly) return false;
@@ -847,15 +847,15 @@ function dollarUnwrap(view) {
 }
 const dollarKeymap = keymap.of([{ key: "Mod-$", run: dollarUnwrap }]);
 
-// ── Fassade: CM5-kompatible Editor-API auf CM6 ───────────────────────
+// ── Facade: CM5-compatible editor API on CM6 ─────────────────────────
 class CM6Editor {
   constructor(ta, cfg = {}, wrapper) {
     this.ta = ta;
     this.cfg = cfg || {};
     this._options = {};
     this._readOnly = this.cfg.readOnly ? true : false;
-    // readOnly ist ein Facet und damit pro State immutable — zum
-    // Laufzeit-Wechsel (setOption) braucht es ein Compartment.
+    // readOnly is a facet and thus immutable per state — for a
+    // runtime switch (setOption) a compartment is needed.
     this._readOnlyComp = new Compartment();
     this._handlers = { change: [] };
     this._lastValue = ta.value;
@@ -866,13 +866,13 @@ class CM6Editor {
     }
     this.wrapper = wrapper;
     if (!wrapper.contains(ta)) wrapper.appendChild(ta);
-    // Der Dokumentstand wird bei jeder Änderung in das (versteckte)
-    // Textarea synchronisiert — HTMX-Form-Requests funktionieren so
-    // auch ohne explizites save().
+    // The document state is synchronized into the (hidden)
+    // textarea on every change — HTMX form requests work this way
+    // even without an explicit save().
     this._updateListener = EditorView.updateListener.of((vu) => {
       if (!vu.docChanged) return;
       const value = vu.state.doc.toString();
-      if (value === this._lastValue) return; // z. B. State-Swap beim Mode-Wechsel
+      if (value === this._lastValue) return; // e.g. state swap on mode change
       this._lastValue = value;
       this.ta.value = value;
       for (const fn of this._handlers.change.slice()) {
@@ -884,43 +884,43 @@ class CM6Editor {
       state: EditorState.create({ doc: ta.value, extensions: this._buildExtensions() }),
     });
     ta.style.display = "none";
-    // Folien-Editor: Browser-Scroll-Anchoring war auf dem (damals noch
-    // sichtbaren) Textarea deaktiviert worden → auf den Scroller übernehmen.
+    // Slide editor: browser scroll anchoring had been disabled on the (then still
+    // visible) textarea → carry over to the scroller.
     if (ta.style.overflowAnchor) this.view.scrollDOM.style.overflowAnchor = ta.style.overflowAnchor;
   }
 
   _buildExtensions() {
     const cfg = this.cfg;
-    // setOption("mode") landet in _options — ohne diesen Lookup würde
-    // der (im Workspace immer "text/plain") Ursprungsmodus benutzt und
-    // das Highlighting nicht wechseln.
+    // setOption("mode") ends up in _options — without this lookup
+    // the original mode (always "text/plain" in the workspace) would be used
+    // and the highlighting would not switch.
     const mode = this._options.mode !== undefined ? this._options.mode : cfg.mode;
     const exts = [
       lineNumbers(),
       highlightActiveLine(),
       highlightActiveLineGutter(),
-      // Multi-Cursor: Strg/Cmd+Klick, Strg+D (nächstes Vorkommen),
-      // Alt+Ziehen (Rechteck-Auswahl). drawSelection() ist nötig, damit
-      // mehrere Cursor/Auswahlen überhaupt gezeichnet werden.
+      // Multi-cursor: Ctrl/Cmd+click, Ctrl+D (next occurrence),
+      // Alt+drag (rectangular selection). drawSelection() is needed so that
+      // multiple cursors/selections are drawn at all.
       EditorState.allowMultipleSelections.of(true),
       drawSelection(),
       rectangularSelection(),
       crosshairCursor(),
-      history(),              // → Ctrl-Z / Ctrl-Shift-Z funktioniert schrittweise
+      history(),              // → Ctrl-Z / Ctrl-Shift-Z works step by step
       keymapExt(historyKeymap),
       keymapExt(defaultKeymap),
       keymapExt(searchKeymap),    // Ctrl-F, F3, Shift-F3, Ctrl-Shift-F
       keymapExt(closeBracketsKeymap),
-      // Ctrl-L = "Zur Zeile springen" (CM5-Muskelgedächtnis)
+      // Ctrl-L = "Go to line" (CM5 muscle memory)
       keymap.of([{ key: "Ctrl-l", run: gotoLine }, { key: "Mod-l", run: gotoLine }]),
       indentOnInput(),
       bracketMatching(),
       closeBrackets(),    // CM5 autoCloseBrackets
       search(),
-      autocompletionFor(mode),   // Completion (Ctrl-Space / beim Tippen)
-      // Tab/Shift-Tab indenten. Zwingend NACH autocompletionFor(), damit
-      // Tab im geöffneten Completion-Menü die Auswahl akzeptiert (das
-      // completionKeymap hat dort höchste Priorität) und sonst eingeht.
+      autocompletionFor(mode),   // completion (Ctrl-Space / while typing)
+      // Tab/Shift-Tab indent. Mandatory AFTER autocompletionFor(), so that
+      // Tab in the open completion menu accepts the selection (the
+      // completionKeymap has the highest priority there) and otherwise goes through.
       keymap.of([
         { key: "Tab", run: indentMore },
         { key: "Shift-Tab", run: indentLess },
@@ -940,33 +940,33 @@ class CM6Editor {
     return exts;
   }
 
-  // ── CM5-kompatible API ────────────────────────────────────────
+  // ── CM5-compatible API ────────────────────────────────────────
   getValue() { return this.view.state.doc.toString(); }
 
   setValue(value) {
     const v = String(value == null ? "" : value);
     if (v === this._lastValue) return;
-    // Wichtig: no-op-Skip — sonst würde jeder LLM-Reload/identische
-    // setValue() einen Undo-Step erzeugen (das ursprüngliche "Ctrl-Z
-    // macht alles auf einmal rückgängig"-Problem).
+    // Important: no-op skip — otherwise every LLM reload/identical
+    // setValue() would create an undo step (the original "Ctrl-Z
+    // undoes everything at once" problem).
     this.view.dispatch({
       changes: { from: 0, to: this.view.state.doc.length, insert: v },
       selection: { anchor: 0 },
     });
   }
 
-  // Erstes Inhalt laden (z. B. Folien loadContent()): Solange der Editor
-  // leer ist, NEUEN State erstellen statt setValue()-Transaktion —
-  // sonst ist die "leer → voll"-Übergang ein Undo-Step und Strg-Z
-  // würde den gesamten Inhalt ausradieren.
+  // Load initial content (e.g. slides loadContent()): as long as the editor
+  // is empty, create a NEW state instead of a setValue() transaction —
+  // otherwise the "empty → full" transition is one undo step and Ctrl-Z
+  // would wipe out the entire content.
   setInitialContent(v) {
     v = String(v == null ? "" : v);
     const { state } = this.view;
     if (v.length === 0) return;
     if (state.doc.length !== 0) return this.setValue(v);
-    // setState() läuft den Update-Listener NICHT (Plugins + DocView werden
-    // direkt neu aufgebaut) → Textarea und change-Handler manuell
-    // synchronisieren (CM5-setValue hätte change immer feuern lassen).
+    // setState() does NOT run the update listener (plugins + DocView are
+    // rebuilt directly) → synchronize textarea and change handler manually
+    // (CM5 setValue would always have fired change).
     this._lastValue = v;
     this.ta.value = v;
     this.view.setState(EditorState.create({
@@ -981,7 +981,7 @@ class CM6Editor {
   getCursor() {
     const head = this.view.state.selection.main.head;
     const line = this.view.state.doc.lineAt(head);
-    return { line: line.number - 1, ch: head - line.from }; // CM5: 0-basiert
+    return { line: line.number - 1, ch: head - line.from }; // CM5: 0-based
   }
 
   setCursor(line, ch, opts) {
@@ -1007,7 +1007,7 @@ class CM6Editor {
 
   indexFromPos(pos) { return this._indexAt(pos); }
 
-  lastLine() { return this.view.state.doc.lines - 1; } // CM5: 0-basiert
+  lastLine() { return this.view.state.doc.lines - 1; } // CM5: 0-based
 
   on(type, fn) {
     if (type === "change") this._handlers.change.push(fn);
@@ -1023,7 +1023,7 @@ class CM6Editor {
   }
 
   focus() { this.view.focus(); }
-  refresh() { /* no-op — CM6 misst über ResizeObserver neu */ }
+  refresh() { /* no-op — CM6 re-measures via ResizeObserver */ }
 
   getOption(name) {
     if (name === "readOnly") return this._readOnly;
@@ -1035,13 +1035,13 @@ class CM6Editor {
     this._options[name] = value;
     if (name === "readOnly") {
       this._readOnly = value ? true : false;
-      // CM6: read-only-States blocken nur User-Interaktion;
-      // programmatische setValue() funktioniert weiter (wie in CM5).
+      // CM6: read-only states only block user interaction;
+      // programmatic setValue() keeps working (as in CM5).
       this.view.dispatch({ effects: this._readOnlyComp.reconfigure(EditorState.readOnly.of(this._readOnly)) });
       return;
     }
     if (name === "mode") {
-      // State mit neuem Modus neu aufbauen (Dokument + Cursor bleiben).
+      // Rebuild state with the new mode (document + cursor stay).
       const s = this.view.state;
       const doc = s.doc.toString();
       const head = s.selection.main.head;
@@ -1066,55 +1066,55 @@ class CM6Editor {
     }
   }
 
-  // Zeile exakt an den oberen Rand des Editors scrollen (Folien-
-  // Navigation, Preview-Sync). Zwei Wege:
-  //  a) Ziel im gerenderten Bereich → scroller.scrollTop DIREKT setzen.
-  //     (DIREKT statt CM6s scrollIntoView-Effect: der kann scrollbare
-  //     Vorfahren bis doc.body mitscrollen lassen — auf einer scrollbaren
-  //     Seite wie dem Skript würde bei jedem Sync-Event die Seite
-  //     mitspringen. Nur der Nahbereich läuft hier durch, weil der
-  //     Scroll-Sync pro Event feuert.)
-  //  b) Ziel außerhalb des Viewports → coordsAtPos liefert NULL (CM6
-  //     Virtual Rendering schätzt keine Höhen), also nativer
-  //     EditorView.scrollIntoView-Effect: der konvergiert intern über
-  //     mehrere Frames. Tritt nur bei seltenen Fern-Jumps auf (Folien-
-  //     Navigation), nicht im Sync-Event-Fluss.
+  // Scroll a line exactly to the top edge of the editor (slide
+  // navigation, preview sync). Two ways:
+  //  a) Target in the rendered area → set scroller.scrollTop DIRECTLY.
+  //     (DIRECTLY instead of CM6's scrollIntoView effect: that can make scrollable
+  //     ancestors up to doc.body scroll along — on a scrollable
+  //     page like the script the page would jump along on every sync event.
+  //     Only the near range goes through here, because the
+  //     scroll sync fires per event.)
+  //  b) Target outside the viewport → coordsAtPos returns NULL (CM6
+  //     virtual rendering does not estimate heights), so the native
+  //     EditorView.scrollIntoView effect: it converges internally over
+  //     several frames. Occurs only on rare far jumps (slide
+  //     navigation), not in the sync event flow.
   scrollToLineTop(line) {
     const s = this.view.state;
     const n = Math.max(0, Math.min(line | 0, s.doc.lines - 1));
     const from = s.doc.line(n + 1).from;
     const scroller = this.view.scrollDOM;
-    // Selektionsänderung ohne Scroll-Effekt (CM6 scrollt bei
-    // programmatischen Selections nicht) — erst setzen, dann scrollen,
-    // damit der Cursor schon auf der Zielzeile ist, wenn der Viewport
-    // nachzieht.
+    // Selection change without scroll effect (CM6 does not scroll on
+    // programmatic selections) — set first, then scroll,
+    // so that the cursor is already on the target line when the viewport
+    // catches up.
     this.view.dispatch({ selection: { anchor: from } });
     if (n === 0) {
-      // Dokumentanfang: direkt ans Scroller-Top.
+      // Document start: directly to the scroller top.
       scroller.scrollTop = 0;
       return;
     }
     const coords = this.view.coordsAtPos(from);
     if (coords) {
-      // Ziel im gerenderten Bereich (der übliche Fall: Scroll-Sync, Klicks
-      // in der Nähe): exakt one-shot — Zeilen-Oberrand an Scroller-Top:
-      // scrollTop = coords.top − documentTop (beide client-Y-Werte
-      // verschieben sich beim Scrollen gemeinsam → scrollunabhängig).
-      // Wichtig: SETZEN, nicht addieren — sonst addiert sich der Offset
-      // bei jedem Sync-Event und der Editor läuft auf den Boden.
+      // Target in the rendered area (the usual case: scroll sync, clicks
+      // nearby): exactly one-shot — line top edge to scroller top:
+      // scrollTop = coords.top − documentTop (both client-Y values
+      // shift together when scrolling → scroll-independent).
+      // Important: SET, do not add — otherwise the offset accumulates
+      // on every sync event and the editor runs to the bottom.
       scroller.scrollTop = Math.max(0, coords.top - this.view.documentTop);
       return;
     }
-    // Ziel AUSSERHALB des gerenderten Viewports: coordsAtPos liefert null
-    // (CM6 Virtual Rendering). Der native CM6-Effect allein ist hier
-    // NICHT verlässlich: Seine Viewport-Erweiterung schätzt die Zielposition
-    // über uniforme Zeilenhöhen (heightOracle) — bei lineWrapping sind
-    // umgebrochene Zeilen viel höher, und die Schätzung verfehlt das Ziel
-    // systematisch, je enger der Editor (Mobile). Dann wird die Zielzeile
-    // nie gerendert, der Effect scrollt gar nichts, und der Cursor sitzt
-    // auf der richtigen Zeile, aber der Viewport nicht. Deshalb: erst
-    // proportional annähern (Zeilenanteil × Content-Höhe), dann pro Frame
-    // exakt landen, sobald die Zielzeile gerendert ist.
+    // Target OUTSIDE the rendered viewport: coordsAtPos returns null
+    // (CM6 virtual rendering). The native CM6 effect alone is NOT
+    // reliable here: its viewport extension estimates the target position
+    // via uniform line heights (heightOracle) — with lineWrapping
+    // wrapped lines are much taller, and the estimate misses the target
+    // systematically, the narrower the editor (mobile). Then the target line
+    // is never rendered, the effect scrolls nothing at all, and the cursor sits
+    // on the right line, but the viewport does not. Therefore: first
+    // approximate proportionally (line fraction × content height), then land
+    // exactly per frame as soon as the target line is rendered.
     scroller.scrollTop = Math.max(
       0,
       Math.round((n / Math.max(1, s.doc.lines - 1)) * (this.view.contentHeight || 0)),
@@ -1123,13 +1123,13 @@ class CM6Editor {
       if (!this.view) return;
       const c = this.view.coordsAtPos(from);
       if (c) {
-        // exakt, wie der one-shot-Pfad oben (Zeilen-Oberrand an Scroller-Top)
+        // exactly like the one-shot path above (line top edge to scroller top)
         scroller.scrollTop = Math.max(0, c.top - this.view.documentTop);
         return;
       }
       if (left <= 1) {
-        // Safety-Net (z. B. Editor noch nicht vollständig gemessen):
-        // CM6-Effect — der konvergiert intern über mehrere Frames.
+        // Safety net (e.g. editor not yet fully measured):
+        // CM6 effect — it converges internally over several frames.
         this.view.dispatch({ effects: EditorView.scrollIntoView(from, { y: "start" }) });
         return;
       }
@@ -1149,5 +1149,5 @@ class CM6Editor {
   }
 }
 
-// ── Shim verbinden: alle Platzhalter am Ort upgraden ─────────────────
+// ── Connect shim: upgrade all placeholders in place ──────────────────
 window.CodeMirror.__connect(CM6Editor);

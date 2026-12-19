@@ -1,22 +1,22 @@
 {# ─────────────────────────────────────────────────────────────────────
-   Tab-Leiste für Kurs-Tab-Seiten (course/base.html) UND Task-Seiten
+   Tab bar for course tab pages (course/base.html) AND task pages
    (tutor/task_detail_*, student/task_solve_*).
 
-   Erwartetes Kontext:
-     tabs: Liste von {"key", "icon", "label", "url", "active"}
-           (wird von _course_tab_context() in main.py gebaut —
-           Rollen- und Inhalts-Sichtbarkeit ist dort zentral geregelt)
-     tabs_max_w: (optional) Inhalts-Spalten-Klasse der inneren Box;
-           Default max-w-6xl. Seiten mit anderer Inhaltsbreite
-           (Task-Seiten) geben ihre Spalte durch, damit die Tabs an den
-           Inhaltskanten ausgerichtet bleiben.
+   Expected context:
+     tabs: list of {"key", "icon", "label", "url", "active"}
+           (built by _course_tab_context() in main.py —
+           role and content visibility are regulated centrally there)
+     tabs_max_w: (optional) content column class of the inner box;
+           default max-w-6xl. Pages with a different content width
+           (task pages) pass their column through so that the tabs stay aligned
+           with the content edges.
 
-   Die Leiste ist sticky direkt unter der Main-Navigation: das Script
-   unten hält --navbar-height (Fallback 60px) via ResizeObserver aktuell
-   und zieht die Leiste per .tab-full-bleed (main.css) auf die volle
-   Viewport-Breite (--tab-page-x / --tab-sb). Die innere Box spiegelt
-   exakt die Struktur von <main> → Inhalts-Spalte (container px-4 >
-   Inhalts-Spalte), damit die Tabs an den Inhaltskanten bleiben.
+   The bar is sticky directly below the main navigation: the script
+   below keeps --navbar-height (fallback 60px) current via ResizeObserver
+   and pulls the bar to the full viewport width via .tab-full-bleed (main.css)
+   (--tab-page-x / --tab-sb). The inner box mirrors
+   exactly the structure of <main> → content column (container px-4 >
+   content column) so that the tabs stay at the content edges.
    ───────────────────────────────────────────────────────────────────── #}
 <div id="course-tab-bar"
      class="sticky border-b border-gray-200 mb-6 bg-gray-50"
@@ -31,7 +31,7 @@
                   {% else %}border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300
                   {% endif %}">
           {{ tab.icon }} {{ tab.label }}
-          {# Ungelesen-Badge (z. B. Forum): nur falls > 0 #}
+          {# Unread badge (e.g. forum): only if > 0 #}
           {% if tab.get('badge') %}
           <span class="tab-badge ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none align-middle"
                 data-count="{{ tab.get('badge') }}">{{ tab.get('badge') if tab.get('badge') <= 99 else '99+' }}</span>
@@ -44,8 +44,8 @@
 </div>
 
 <script>
-  // Sticky Tab-Leiste: --navbar-height am Main-Nav ausrichten (Top-Offset)
-  // und Full-Bleed-Geometrie (--tab-sb / --tab-page-x / --tab-height) aktuell halten.
+  // Sticky tab bar: align --navbar-height with the main nav (top offset)
+  // and keep the full-bleed geometry (--tab-sb / --tab-page-x / --tab-height) current.
   (function () {
     const nav = document.querySelector("body > nav");
     const bar = document.getElementById("course-tab-bar");
@@ -58,11 +58,11 @@
       }).observe(nav);
       setNavHeight(nav.offsetHeight);
     }
-    // Full-Bleed: Leiste exakt auf die sichtbare Viewport-Breite ziehen
-    // (100vw würde die vertikale Scrollbar mitzählen — daher sb + Spalten-Offset).
-    // ResizeObserver auf <body>: fängt auch den Scrollbar-Wechsel ein, der
-    // keinen Viewport-Resize auslöst — wenn die Scrollbar erscheint, wird
-    // der Body um genau ihre Breite schmaler.
+    // Full-bleed: pull the bar exactly to the visible viewport width
+    // (100vw would include the vertical scrollbar — hence sb + column offset).
+    // ResizeObserver on <body>: also catches the scrollbar change, which
+    // triggers no viewport resize — when the scrollbar appears,
+    // the body becomes narrower by exactly its width.
     if (bar) {
       const applyBleed = () => {
         const sb = window.innerWidth - document.documentElement.clientWidth;

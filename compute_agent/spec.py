@@ -1,22 +1,22 @@
 """
-Workspace-Spec (JSON-dict) — Parsing & Validierung.
+Workspace spec (JSON dict) — parsing & validation.
 
-Seit der Umstellung auf das Skript-Modell ist die Spec bewusst klein
-(„Slim-Spec“): Run-/Test-/Verify-Befehle, Pakete, Environment-Vars und
-zusätzliche Mounts gibt es nicht mehr — das übernehmen die Task-Skripte
-(`run.sh`, `test.sh`, `.init.sh`), die als Dateien in der
-Aufgabe liegen (🔒-Skripte read-only gemountet, 👤-Skripte nie im
-Student-Container).
+Since the switch to the script model the spec is deliberately small
+("slim spec"): run/test/verify commands, packages, environment vars and
+additional mounts no longer exist — the task scripts handle that
+(`run.sh`, `test.sh`, `.init.sh`), which live as files in the
+task (🔒 scripts mounted read-only, 👤 scripts never in the
+student container).
 
-AICampus injiziert das konkrete Container-IMAGE (aus der Image-Spec der
-Aufgabe) in `image` sowie — wenn die Aufgabe Init-Skripte hat — die
-Task-Image-Referenz in `task_image` (vom Agent gebaut via init-build).
-Die GPU-Fähigkeit folgt aus der Compute-Engine: AICampus injiziert die
-Engine-Regel in `gpus` ("all" | "none" | [int, …]).
+AICampus injects the concrete container IMAGE (from the task's image
+spec) into `image` and — if the task has init scripts — the
+task image reference into `task_image` (built by the agent via init-build).
+GPU capability follows from the compute engine: AICampus injects the
+engine rule into `gpus` ("all" | "none" | [int, …]).
 
-`readonly_paths`: Top-Level-Pfade der Zugriffs-Klasse 🔒 (Dateien oder
-Ordner) — jeder wird aus dem geteilten Asset-Verzeichnis read-only nach
-/workspace/<pfad> gemountet (eine Kopie für alle Studenten der Aufgabe).
+`readonly_paths`: top-level paths of access class 🔒 (files or
+folders) — each is mounted read-only from the shared asset directory to
+/workspace/<path> (one copy for all students of the task).
 """
 
 import re
@@ -25,7 +25,7 @@ from . import config
 
 
 class SpecError(Exception):
-    """Ungültige Workspace-Spec (Meldung ist UI-tauglich)."""
+    """Invalid workspace spec (message is suitable for the UI)."""
 
 
 ALLOWED_KEYS = {
@@ -60,10 +60,10 @@ def _int(value, field: str, lo: int, hi: int) -> int:
 
 
 def _gpus(value, field: str = "gpus") -> str | list[int] | None:
-    """GPU-Modus der Engine: "all" | "none" | Liste von GPU-Nummern.
+    """GPU mode of the engine: "all" | "none" | list of GPU numbers.
 
-    None = nicht gesetzt (AICampus injiziert die Engine-Regel; Default ohne
-    Injektion ist "none" — kein GPU).
+    None = not set (AICampus injects the engine rule; default without
+    injection is "none" — no GPU).
     """
     if value is None:
         return None
@@ -83,9 +83,9 @@ def _gpus(value, field: str = "gpus") -> str | list[int] | None:
 
 
 def _readonly_paths(value) -> list[str]:
-    """Read-only-Zugriffsklasse-Pfade (🔒, top-level): Liste relativer
-    Pfade (Dateien ODER Ordner) — je Pfad ein ro-Bind-Mount aus dem
-    Asset-Verzeichnis nach /workspace/<pfad>."""
+    """Read-only access class paths (🔒, top-level): list of relative
+    paths (files OR folders) — one ro bind mount each from the
+    asset directory to /workspace/<path>."""
     if value is None:
         return []
     if not isinstance(value, list) or len(value) > 100:
@@ -125,13 +125,13 @@ def _limits(value, field: str = "limits") -> dict:
 
 
 def parse_spec(spec) -> dict:
-    """Slim-Spec (dict) validieren & normalisieren.
+    """Validate & normalize slim spec (dict).
 
-    Liefert ein dict mit garantiert vorhandenen, sauberen Keys:
+    Returns a dict with guaranteed present, clean keys:
     image, task_image, working_dir, limits, timeout, gpus, internet,
-    main_file, readonly_paths, disk_quota_mb. (`image` ist Pflicht,
-    `task_image`, `main_file` und `disk_quota_mb` optional — das Image
-    wird von AICampus aus der Image-Spec der Aufgabe injiziert.)
+    main_file, readonly_paths, disk_quota_mb. (`image` is required,
+    `task_image`, `main_file` and `disk_quota_mb` optional — the image
+    is injected by AICampus from the task's image spec.)
     """
     if spec is None:
         spec = {}
@@ -140,9 +140,9 @@ def parse_spec(spec) -> dict:
             "Spec muss ein JSON-Object sein (die alte YAML-Spec wird "
             "nicht mehr unterstützt)")
 
-    # Entfernt mit der Subdomain-Preview (Apps laufen auf /) — alte
-    # Instanzen können den Key noch kurz nach dem Update senden:
-    # still ignorieren statt alle Workspaces hart zu brechen.
+    # Removed with the subdomain preview (apps run on /) — old
+    # instances may still send the key shortly after the update:
+    # silently ignore instead of breaking all workspaces hard.
     spec = {k: v for k, v in spec.items() if k != "preview_root_ports"}
 
     unknown = set(spec) - ALLOWED_KEYS
@@ -167,13 +167,13 @@ def parse_spec(spec) -> dict:
     timeout = _int(spec.get("timeout", config.DEFAULT_TIMEOUT),
                    "timeout", 1, config.MAX_TIMEOUT)
 
-    # GPU-Regel der Engine ("gpus", injiziert von AICampus). Ohne Injektion:
-    # kein GPU — die Fähigkeit folgt immer aus der Compute-Engine.
+    # GPU rule of the engine ("gpus", injected by AICampus). Without injection:
+    # no GPU — the capability always follows from the compute engine.
     gpus = _gpus(spec.get("gpus"))
     if gpus is None:
         gpus = "none"
 
-    # main_file: Editor-Einstiegspunkt (optional; relativ zum Workspace)
+    # main_file: editor entry point (optional; relative to the workspace)
     main_file = spec.get("main_file")
     main_file = _str(main_file, "main_file") if main_file is not None else None
     if main_file is not None:
@@ -182,7 +182,7 @@ def parse_spec(spec) -> dict:
 
     readonly_paths = _readonly_paths(spec.get("readonly_paths"))
 
-    # Disk-Quota des Student-Volumes in MB (0 = ohne Limit → None).
+    # Disk quota of the student volume in MB (0 = no limit → None).
     disk_quota_mb = None
     if spec.get("disk_quota_mb") is not None:
         disk_quota_mb = _int(spec["disk_quota_mb"], "disk_quota_mb",

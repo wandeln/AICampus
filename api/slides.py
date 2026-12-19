@@ -1,12 +1,12 @@
 """
-Folien-API: Slide-Theme (Design) pro Kurs + LLM-Deck-Generierung.
+Slides API: slide theme (design) per course + LLM deck generation.
 
-- GET /api/courses/{cid}/slides-theme: aufgelöstes Theme + Logo-URL (alle Mitglieder)
-- PUT /api/courses/{cid}/slides-theme: Theme setzen (PROF/TUTOR)
-- POST /api/courses/{cid}/slides/ai-generate: LLM generiert/ändert ein Slide-Deck (PROF/TUTOR)
+- GET /api/courses/{cid}/slides-theme: resolved theme + logo URL (all members)
+- PUT /api/courses/{cid}/slides-theme: set theme (PROF/TUTOR)
+- POST /api/courses/{cid}/slides/ai-generate: LLM generates/changes a slide deck (PROF/TUTOR)
 
-Das Theme ist ein JSON-Objekt (validiert: services.slides_service.validate_theme);
-die Auflösung auf Template-Defaults übernimmt resolve_theme().
+The theme is a JSON object (validated: services.slides_service.validate_theme);
+resolution to template defaults is handled by resolve_theme().
 """
 
 from datetime import datetime, timezone
@@ -60,7 +60,7 @@ llm_service = LLMService()
 
 
 def _check_member(user: User, session: Session, course_id: int) -> None:
-    """Jedes Kurs-Mitglied (oder Admin) darf lesen."""
+    """Every course member (or admin) may read."""
     if user.role == GlobalUserRole.ADMIN:
         return
     membership = session.exec(
@@ -73,7 +73,7 @@ def _check_member(user: User, session: Session, course_id: int) -> None:
 
 
 def _logo_url(session: Session, course_id: int, theme: dict) -> Optional[str]:
-    """URL des hinterlegten Logos (nur bei gültigem Bild-Medium desselben Kurses)."""
+    """URL of the stored logo (only for a valid image medium of the same course)."""
     logo_id = theme.get("logo_media_id")
     if not logo_id:
         return None
@@ -84,9 +84,9 @@ def _logo_url(session: Session, course_id: int, theme: dict) -> Optional[str]:
 
 
 def _slide_md_parts(slide) -> list[str]:
-    """Markdown-Parts eines Leaf-Slides in Visu-Reihenfolge (höchstens ein
-    Part: der nicht-leere Folientext; Spalten sind Renderer-Seite) —
-    für die Label-Zählung."""
+    """Markdown parts of a leaf slide in visual order (at most one
+    part: the non-empty slide text; columns are on the renderer side) —
+    for label counting."""
     return [col for col in slide.columns if col]
 
 
@@ -96,8 +96,8 @@ async def get_slides_theme(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Aufgelöstes Folien-Theme (inkl. Template-Defaults) + Logo-URL."""
-    enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
+    """Resolved slide theme (incl. template defaults) + logo URL."""
+    enrollment_service.read_access(session, user, course_id)  # Member or preview
     row = session.get(CourseSlidesTheme, course_id)
     theme = resolve_theme(row.theme if row else None)
     return {
@@ -114,7 +114,7 @@ async def put_slides_theme(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Folien-Theme setzen (PROF/TUTOR). Body = Theme-JSON (s. slides_service)."""
+    """Set slide theme (PROF/TUTOR). Body = theme JSON (see slides_service)."""
     user, _ = user_and_course
     body = await request.json()
 
@@ -123,7 +123,7 @@ async def put_slides_theme(
     except SlideError as e:
         raise HTTPException(400, str(e))
 
-    # Logo muss ein Bild aus der Medienbibliothek dieses Kurses sein
+    # The logo must be an image from this course's media library
     if theme["logo_media_id"]:
         media = session.get(CourseMedia, theme["logo_media_id"])
         if not media or media.course_id != course_id or media.media_type != "image":
@@ -153,12 +153,12 @@ async def ai_generate_slide_deck(
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
     """
-    LLM generiert/ändert Titel, Inhalt und/oder interne Zusammenfassung eines Slide-Decks.
+    LLM generates/changes title, content and/or internal summary of a slide deck.
 
     Request:
         {
             "deck_id": 5,
-            "topic": "Folien zu Kapitel 3 (Rekursion) erstellen",
+            "topic": "Create slides for chapter 3 (recursion)",
             "minutes": 90,
             "current_title": "...",
             "current_content": "...",
@@ -167,9 +167,9 @@ async def ai_generate_slide_deck(
 
     Response:
         {
-            // Leeres Feld = LLM hat das Feld nicht geändert (bestehender Wert bleibt).
+            // Empty field = LLM did not change the field (existing value stays).
             "title": "...", "content": "...", "summary": "...",
-            "edits_applied": 2,  // Anzahl angewendeter „content_edits“ (0 = Volltext/keine Änderung)
+            "edits_applied": 2,  // number of applied "content_edits" (0 = full text/no change)
             "warnings": [],
             "latency_ms": 123
         }
@@ -189,13 +189,13 @@ async def ai_generate_slide_deck(
     if not course:
         raise HTTPException(404, tr("Course not found."))
 
-    # Kursweiter KURS-KONTEXT (alle Kapitel inkl. Label-Index, Medien, Aufgaben,
-    # Quellen) — ganz vorne im Prompt, für alle Tutor-Flows des Kurses gleich
-    # (KV-Cache-Wiederverwendung, s. services/llm_context.py).
+    # Course-wide COURSE CONTEXT (all chapters incl. label index, media, tasks,
+    # references) — at the very front of the prompt, identical for all tutor flows of the course
+    # (KV cache reuse, see services/llm_context.py).
     course_context = tutor_course_context(session, course_id)
 
-    # Skript-Kapitel mit (gekürztem) INHALT — das LLM baut die Folien daraus
-    # (max. 20 Kapitel; die Labels stehen im KURS-KONTEXT).
+    # Script chapters with (shortened) CONTENT — the LLM builds the slides from it
+    # (max. 20 chapters; the labels are in the COURSE CONTEXT).
     chapters = [
         {"title": s.title, "content": (s.content or "")[:4000]}
         for s in session.exec(
@@ -225,9 +225,9 @@ async def ai_generate_slide_deck(
     )
     llm_cfg = get_effective_llm_config(session, course_id)
 
-    # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-    # Session sie die gesamte Generierung; s. database/base.py). Der
-    # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+    # Release DB connection before the long LLM call (otherwise the
+    # session holds it for the entire generation; see database/base.py). The
+    # rollback only ends the read transaction — ORM objects remain usable.
     session.rollback()
 
     result = await llm_service.generate_slide_deck(
@@ -255,18 +255,18 @@ async def ai_generate_slide_deck(
         new_content = (data.get("content") or "").strip()
         content_edits = data.get("content_edits")
         if new_content:
-            # Serverseitig validieren, damit ein Format-Fehler nie in den
-            # Editor gelangt (parse_slides ist strikt und wirft SlideError
-            # mit deutscher Meldung).
+            # Validate server-side so that a format error never reaches the
+            # editor (parse_slides is strict and raises SlideError
+            # with a localized message).
             try:
                 parse_slides(new_content)
             except SlideError as e:
                 raise HTTPException(400, tr("The LLM returned an invalid slide deck: {error}", error=str(e)))
             response["content"] = new_content
         elif content_edits:
-            # Stellenweise Bearbeitung: Edits serverseitig auf den bestehenden
-            # Inhalt anwenden (Anker müssen eindeutig sein, sonst HTTP 400 —
-            # der Inhalt bleibt unverändert).
+            # Partial editing: apply edits server-side to the existing
+            # content (anchors must be unique, otherwise HTTP 400 —
+            # the content stays unchanged).
             if not current_content:
                 raise HTTPException(400, tr("The LLM returned partial edits (“content_edits”), but there is no content to edit. Please try again."))
             try:
@@ -288,49 +288,49 @@ async def slides_refmap(
     session: Session = Depends(get_session),
     user: Optional[User] = Depends(get_optional_user),
 ):
-    """Live-berechnete Referenz-Map der Slide-Decks (ohne DB-Speicherung).
+    """Live-computed reference map of the slide decks (without DB storage).
 
-    Ergänzt die Skript-Ref-Map (script-refmap): Labels, die im Skript vorkommen,
-    tragen ihre Nummer dort und sind hier NICHT enthalten (keine Doppel-
-    Nummerierung). Alle übrigen (slide-eigenen) Labels werden über alle
-    Slide-Decks hinweg in kanonischer Deck-Reihenfolge (display_order, id)
-    #    fortlaufend mit S-Nummern nummeriert (S1, S2, …) — je Typ (fig/eq/code/box/tab)
-    #    ein eigener Zähler, analog zur Skript-Nummerierung. Die Reihenfolge kommt
-    aus der DB (nicht aus der Render-Reihenfolge), damit sie bei Reorder der
-    Decks stabil bleibt. Duplikate: erstes Vorkommen gewinnt (wie script-refmap).
+    Complements the script ref map (script-refmap): labels that occur in the script
+    carry their number there and are NOT contained here (no double
+    numbering). All other (slide-own) labels are numbered continuously
+    with S numbers (S1, S2, …) across all slide decks in canonical deck order
+    #    (display_order, id) — one counter per type (fig/eq/code/box/tab), analogous to the script
+    #    numbering. The order comes
+    from the DB (not from the render order) so that it stays stable when decks
+    are reordered. Duplicates: first occurrence wins (like script-refmap).
 
     Payload:
-        mode:       "edit" (PROF/TUTOR/Admin) bzw. "reading" (Student)
-        courseId:   Kurs-ID
-        deckOrder:  Deck-IDs in kanonischer Reihenfolge (display_order, id)
+        mode:       "edit" (PROF/TUTOR/admin) or "reading" (student)
+        courseId:   course ID
+        deckOrder:  deck IDs in canonical order (display_order, id)
         labels:     {"<kind>:<label>": {kind, deckId, h, v, num, type?, preview?}}
-                    # Key ist typ-qualifiziert, weil derselbe Label-NAME in
-                    # verschiedenen Typen verschiedene Objekte bezeichnet
-                    # (preview: gekürzter Objektinhalt für Hover-Tooltips)
-                    # (wie die @kind:label-Referenzen); kind: fig/eq/code/box/tab;
-                    # box: type = Box-Typ (z. B. "satz" → Referenz-Text „Satz S{n}");
-                    # fig: sub = Letter a/b/… (Position des Inners im Komplex) bei
-                    # gelabelten Subfigure-Innern, num = S-Nummer des PARENT-Komplexes
-                    # → Referenz „Abb. S{n} a)"; num = S-Nummer (int, ohne „S"),
-                    # eq mit {#eq:x tag=…}: num = Tag-String (ohne „S");
-                    # deckId/h/v = Reveal-Koordinaten der Folie (h = Block-, v =
-                    # Stack-Index, 0-basiert) → Link-Ziel:
+                    # Key is type-qualified, because the same label NAME in
+                    # different types denotes different objects
+                    # (preview: shortened object content for hover tooltips)
+                    # (like the @kind:label references); kind: fig/eq/code/box/tab;
+                    # box: type = box type (e.g. "satz" → reference text "Theorem S{n}");
+                    # fig: sub = letter a/b/… (position of the inner in the complex) for
+                    # labelled subfigure inners, num = S number of the PARENT complex
+                    # → reference "Fig. S{n} a)"; num = S number (int, without "S"),
+                    # eq with {#eq:x tag=…}: num = tag string (without "S");
+                    # deckId/h/v = Reveal coordinates of the slide (h = block, v =
+                    # stack index, 0-based) → link target:
                     # /courses/{cid}/slides/{deckId}/present#/{h}/{v}
-        maxSFig/maxSEq/maxSCode/maxSBox/maxSTab: höchst vergebene S-Nummer je Typ — Basis für
-                    ungespeicherte Labels in der Editor-Vorschau
-        figures:  [{deckId, h, v, p, num}] — NUR unlabeled Subfigure-Komplexe
-                    (gelabelte Inners, kein äußeres {#fig:label}) mit ihrer
-                    S-Nummer + Position (p = Teil-Index innerhalb der
-                    Folie, s. _slide_md_parts). Der Client
-                    (markdown-renderer.js) rendert pro Teil und bekommt so
-                    die exakte Server-Nummer per Positions-Zip (Parität zur
-                    Skript-Refmap `figures`); ohne die Liste müsste er nach
-                    dem Maximum aller Decks weiterzählen (falsche Nummern).
+        maxSFig/maxSEq/maxSCode/maxSBox/maxSTab: highest assigned S number per type — basis for
+                    unsaved labels in the editor preview
+        figures:  [{deckId, h, v, p, num}] — ONLY unlabeled subfigure complexes
+                    (labelled inners, no outer {#fig:label}) with their
+                    S number + position (p = part index within the
+                    slide, see _slide_md_parts). The client
+                    (markdown-renderer.js) renders per part and thus gets
+                    the exact server number via position zip (parity with the
+                    script refmap `figures`); without the list it would have to continue counting
+                    after the maximum of all decks (wrong numbers).
     """
-    guest = slide_invite_service.guest_for(request, session, user, course_id)   # Gast: wie Studierende
+    guest = slide_invite_service.guest_for(request, session, user, course_id)   # Guest: like students
     if not guest:
-        enrollment_service.read_access(session, user, course_id)  # Mitglied oder Vorschau
-    # Live-berechneter abgeleiteter Wert → niemals cachen (Browser/Proxy)
+        enrollment_service.read_access(session, user, course_id)  # Member or preview
+    # Live-computed derived value → never cache (browser/proxy)
     response.headers["Cache-Control"] = "no-store"
     membership = None if guest else _get_membership(session, user, course_id)
     is_tutor = not guest and (user.role == GlobalUserRole.ADMIN or (
@@ -338,11 +338,11 @@ async def slides_refmap(
         and membership.role_in_course in (CourseRole.PROF, CourseRole.TUTOR)
     ))
 
-    # 1) Skript-Labels JE TYP (gleiche Sichtbarkeits-Regeln wie script-refmap):
-    #    Nur ein Skript-Label desselben Typs trägt seine Nummer im Skript und
-    #    schließt aus — @eq:foo und @fig:foo sind verschiedene Objekte, also
-    #    darf ein Skript-Gleichungs-Label „foo“ eine Slide-Abbildung „foo“
-    #    nicht von der S-Nummerierung ausschließen (und umgekehrt).
+    # 1) Script labels PER TYPE (same visibility rules as script-refmap):
+    #    Only a script label of the same type carries its number in the script and
+    #    excludes — @eq:foo and @fig:foo are different objects, so
+    #    a script equation label "foo" must not exclude a slide figure "foo"
+    #    from the S numbering (and vice versa).
     sq = select(ScriptSection).where(ScriptSection.course_id == course_id)
     if not is_tutor:
         sq = sq.where(ScriptSection.is_visible == True)  # noqa: E712
@@ -359,8 +359,8 @@ async def slides_refmap(
         script_labels["box"].update(label for label, _typ in _scan_box_labels(s.content))
         script_labels["tab"].update(label for _cap, label in _scan_tables(s.content))
 
-    # 2) Decks in kanonischer Reihenfolge; slide-eigene Labels → S-Nummern
-    #    (fortlaufend über ALLE Decks, je Typ eigener Zähler).
+    # 2) Decks in canonical order; slide-own labels → S numbers
+    #    (continuous across ALL decks, one counter per type).
     dq = select(CourseMaterial).where(
         CourseMaterial.course_id == course_id,
         CourseMaterial.material_type == MaterialType.SLIDES,
@@ -374,7 +374,7 @@ async def slides_refmap(
     labels: dict[str, dict[str, object]] = {}
     deck_order: list[str] = []
     counters = {"fig": 0, "eq": 0, "code": 0, "box": 0, "tab": 0}
-    figures: list[dict[str, object]] = []  # s. Docstring (Client-Zip)
+    figures: list[dict[str, object]] = []  # see docstring (client zip)
 
     def _claim(
         kind: str,
@@ -387,11 +387,11 @@ async def slides_refmap(
         sub: Optional[str] = None,
         num: Optional[int | str] = None,
     ) -> Optional[int | str]:
-        # Key "<kind>:<label>": gleicher Label-NAME in verschiedenen Typen
-        # (z. B. eq + fig + code „demo_1“) sind verschiedene Objekte mit
-        # eigenen S-Nummern — analog zu den @kind:label-Referenzen.
+        # Key "<kind>:<label>": the same label NAME in different types
+        # (e.g. eq + fig + code "demo_1") are different objects with
+        # their own S numbers — analogous to the @kind:label references.
         if label in script_labels[kind] or f"{kind}:{label}" in labels:
-            return None  # Skript-Label (gleicher Typ) oder Duplikat → keine S-Vergabe
+            return None  # Script label (same type) or duplicate → no S assignment
         if num is None:
             counters[kind] += 1
             num = counters[kind]
@@ -409,7 +409,7 @@ async def slides_refmap(
         try:
             slides = parse_slides(deck.content)
         except SlideError:
-            slides = []  # ungültig (sollte nicht vorkommen: validiert beim Speichern)
+            slides = []  # invalid (should not occur: validated on save)
         for h, slide in enumerate(slides):
             leaves = slide.children if slide.children else [slide]
             for v, leaf in enumerate(leaves):
@@ -420,16 +420,16 @@ async def slides_refmap(
                         if label is not None:
                             snum = _claim("fig", label, deck.id, h, v, preview=previews.get(f"fig:{label}"))
                         elif inners and any(l is not None for l, _inner_cap in inners):
-                            # Ungelabelter Komplex mit gelabelten Inners: zahlt eine
-                            # S-Nummer (Parität zum Skript), aber ohne eigenen Key.
-                            # Position mitliefern → Client-Zip (s. Docstring).
+                            # Unlabeled complex with labelled inners: consumes an
+                            # S number (parity with the script), but without its own key.
+                            # Also deliver position → client zip (see docstring).
                             counters["fig"] += 1
                             snum = counters["fig"]
                             figures.append({"deckId": deck.id, "h": h, "v": v, "p": p, "num": snum})
-                        # Gelabelte Subfigure-Inners: eigene S-Nummerierung NUR
-                        # wenn der Parent-Komplex eine S-Nummer bekommen hat
-                        # (slide-eigenes Label); Komplex-Labels aus dem Skript
-                        # gehören in die script-refmap (num = S-Nummer des Parent).
+                        # Labelled subfigure inners: own S numbering ONLY
+                        # if the parent complex got an S number
+                        # (slide-own label); complex labels from the script
+                        # belong in the script-refmap (num = S number of the parent).
                         if inners and snum:
                             for i, (sub_label, _inner_cap) in enumerate(inners):
                                 if sub_label:
@@ -439,7 +439,7 @@ async def slides_refmap(
                                         sub=chr(97 + i), num=snum,
                                     )
                     for label, tag in _scan_eq_labels(part):
-                        # Custom-Tag ({#eq:x tag=Ex}): num = Tag (String), kein S-Zähler
+                        # Custom tag ({#eq:x tag=Ex}): num = tag (string), no S counter
                         _claim("eq", label, deck.id, h, v, preview=previews.get(f"eq:{label}"), num=tag)
                     for label, _cap in _scan_code_labels(part):
                         _claim("code", label, deck.id, h, v, preview=previews.get(f"code:{label}"))

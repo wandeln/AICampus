@@ -1,17 +1,17 @@
 """
-Deck-Raum für Live-Notizen (WebSocket): Verbindungen, Presence, Broadcast.
+Deck room for live notes (WebSocket): connections, presence, broadcast.
 
-Pro Deck ein In-Memory-Raum (single-process Uvicorn → zulässig, wie die
-SSE-Queues in notifications.py; NIE mit mehreren Workern betreiben).
-Jede Verbindung hat eine eigene Sendequeue + Writer-Task, damit ein langsamer
-Client weder andere blockiert noch die Reihenfolge der Nachrichten ändert.
+One in-memory room per deck (single-process Uvicorn → permissible, like the
+SSE queues in notifications.py; NEVER run with several workers).
+Each connection has its own send queue + writer task so that a slow
+client neither blocks others nor changes the message order.
 
-Studierende erhalten Notizen (ops) und Laser erst, wenn das Deck mit Notizen
-freigegeben ist (``room.shared``). Presence (Folgen) bekommen alle — aber nur
-von Dozenten, die „live“ sind (``Conn.live``, vom Dozenten per Popup/Taste V
-gesetzt, flüchtig).
+Students receive notes (ops) and laser only once the deck is released with notes
+(``room.shared``). Presence (following) goes to everyone — but only from
+lecturers who are "live" (``Conn.live``, set by the lecturer via popup/key V,
+ephemeral).
 
-Siehe docs/LLM-plans/slide-annotations-live-share.md.
+See docs/LLM-plans/slide-annotations-live-share.md.
 """
 
 import asyncio
@@ -25,8 +25,8 @@ from fastapi import WebSocket
 logger = logging.getLogger(__name__)
 
 QUEUE_MAX = 1000
-LASER_DROP_ABOVE = 50     # Laser-Nachrichten verwerfen, wenn die Queue so voll ist
-PING_SECONDS = 25         # hält Proxy-Idle-Timeouts offen
+LASER_DROP_ABOVE = 50     # drop laser messages when the queue is this full
+PING_SECONDS = 25         # keeps proxy idle timeouts open
 
 
 class Conn:
@@ -40,15 +40,15 @@ class Conn:
         self.user_id = user_id
         self.name = name
         self.tutor = tutor
-        self.guest = guest                   # Gast mit Einladungslink (kein Account, read-only)
-        self.viewer = guest or invited       # zählt als Zuschauer (Gast oder Studi über Einladungslink)
+        self.guest = guest                   # guest with invite link (no account, read-only)
+        self.viewer = guest or invited       # counts as viewer (guest or student via invite link)
         self.q: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_MAX)
         self.pres: Optional[dict] = None     # {slide, f, mode, board, active, ts}
-        self.live = False                    # Dozent ist für Folgen/Laser freigegeben
-        self.live_at = 0.0                   # seit wann live (Gäste folgen automatisch dem ersten)
+        self.live = False                    # lecturer is released for following/laser
+        self.live_at = 0.0                   # live since when (guests automatically follow the first one)
         self.dead = False
         self.writer: Optional[asyncio.Task] = None
-        self._win = {}                       # Rate-Limit: kind → (Fensterstart, Anzahl)
+        self._win = {}                       # rate limit: kind → (window start, count)
 
     def allow(self, kind: str, per_sec: int) -> bool:
         now = time.monotonic()
@@ -64,16 +64,16 @@ class Room:
         self.deck_id = deck_id
         self.shared = shared
         self.conns: set[Conn] = set()
-        self.lock = asyncio.Lock()           # serialisiert Ops pro Deck (Reihenfolge + rev)
-        self.seqs: dict[str, int] = {}       # cs → letzte verarbeitete seq (Dedup bei Reconnect)
-        self.redo: dict = {}                 # gemeinsamer Redo-Puffer je Zeile (flüchtig)
+        self.lock = asyncio.Lock()           # serializes ops per deck (order + rev)
+        self.seqs: dict[str, int] = {}       # cs → last processed seq (dedup on reconnect)
+        self.redo: dict = {}                 # shared redo buffer per line (ephemeral)
 
     def visible_to(self, c: Conn, force: bool = False) -> bool:
-        return force or c.tutor or self.shared   # Gäste wie Studierende
+        return force or c.tutor or self.shared   # guests like students
 
 
 _rooms: dict[int, Room] = {}
-_loop: Optional[asyncio.AbstractEventLoop] = None   # Event-Loop der WS-Verbindungen (für Aufrufe aus Worker-Threads)
+_loop: Optional[asyncio.AbstractEventLoop] = None   # event loop of the WS connections (for calls from worker threads)
 
 
 def get_room(deck_id: int, shared: bool) -> Room:
@@ -87,11 +87,11 @@ def room_if_exists(deck_id: int) -> Optional[Room]:
     return _rooms.get(deck_id)
 
 
-# ─── Senden ─────────────────────────────────────────────────────────
+# ─── Sending ─────────────────────────────────────────────────────────
 
 def enqueue(c: Conn, msg: dict) -> None:
-    """Nicht-blockierend in die Queue der Verbindung. Voll → Verbindung beenden
-    (Client reconnectet und lädt die Folie neu)."""
+    """Non-blocking into the connection's queue. Full → close the connection
+    (the client reconnects and reloads the slide)."""
     if c.dead:
         return
     if msg.get("type") == "laser" and c.q.qsize() > LASER_DROP_ABOVE:
@@ -99,7 +99,7 @@ def enqueue(c: Conn, msg: dict) -> None:
     try:
         c.q.put_nowait(json.dumps(msg, separators=(",", ":")))
     except asyncio.QueueFull:
-        logger.warning("[SlideLive] Queue voll (User %s) — Verbindung wird beendet.", c.user_id)
+        logger.warning("[SlideLive] Queue full (user %s) — closing connection.", c.user_id)
         c.dead = True
         asyncio.create_task(_close(c))
 
@@ -113,7 +113,7 @@ async def _close(c: Conn, code: int = 1013) -> None:
 
 
 async def writer(c: Conn) -> None:
-    """Sendet die Queue der Verbindung der Reihe nach; Ping bei Leerlauf."""
+    """Sends the connection's queue in order; ping when idle."""
     try:
         while True:
             try:
@@ -135,8 +135,8 @@ def broadcast(room: Room, msg: dict, exclude: Optional[Conn] = None, force: bool
 # ─── Presence ───────────────────────────────────────────────────────
 
 def presence_list(room: Room) -> list[dict]:
-    """Aktive, live-freigegebene Tutoren (sichtbarer Tab) mit aktueller Position; je User
-    der jüngste Eintrag (mehrere Tabs desselben Users → ein Dropdown-Eintrag)."""
+    """Active, live-released tutors (visible tab) with current position; per user
+    the latest entry (several tabs of the same user → one dropdown entry)."""
     best: dict[int, Conn] = {}
     for c in room.conns:
         if not c.tutor or not c.live or not c.pres or not c.pres.get("active"):
@@ -161,14 +161,14 @@ def push_presence(room: Room) -> None:
     broadcast(room, {"type": "presence", "tutors": presence_list(room)}, force=True)
 
 
-# ─── Gäste (Einladungslink) ─────────────────────────────────────────
+# ─── Guests (invite link) ─────────────────────────────────────────
 
 def guest_count(room: Room) -> int:
     return sum(1 for c in room.conns if c.viewer)
 
 
 def push_guests(room: Room) -> None:
-    """Zuschauerzahl an die Dozenten (Popup der Taste I)."""
+    """Viewer count to the lecturers (popup of key I)."""
     msg = {"type": "guests", "n": guest_count(room)}
     for c in list(room.conns):
         if c.tutor:
@@ -176,8 +176,8 @@ def push_guests(room: Room) -> None:
 
 
 def notify_content(deck_id: int, payload: dict) -> None:
-    """Deck-Inhalt geändert (aus beliebigem Thread): Gäste haben keinen Benachrichtigungs-Stream
-    → Signal über ihren Deck-WebSocket (ohne Inhalt; sie laden neu über ihren normalen Zugang)."""
+    """Deck content changed (from any thread): guests have no notification stream
+    → signal via their deck WebSocket (without content; they reload via their normal access)."""
     room, loop = _rooms.get(deck_id), _loop
     if room is None or loop is None:
         return
@@ -191,7 +191,7 @@ def notify_content(deck_id: int, payload: dict) -> None:
 
 
 def close_guests(room: Room) -> None:
-    """Link gelöscht/erneuert bzw. Deck versteckt: Gäste trennen (Client zeigt Hinweis)."""
+    """Link deleted/renewed or deck hidden: disconnect guests (client shows a notice)."""
     for c in list(room.conns):
         if c.guest:
             asyncio.create_task(_close(c, 4403))

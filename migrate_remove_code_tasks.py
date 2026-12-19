@@ -1,20 +1,20 @@
-"""Einmalige Migration: Code-Aufgaben (task_type='code') aus der Datenbank löschen.
+"""One-off migration: delete code tasks (task_type='code') from the database.
 
-Hintergrund: Code-Aufgaben wurden durch Workspace-Aufgaben abgelöst
-(s. docs/LLM-plans/remove-code-tasks.md). Der Aufgabentyp „code" existiert
-nach diesem Lauf nicht mehr; das Enum-Member TaskType.CODE und die
-Schema-Änderungen (DROP COLUMN code_template/test_code, RENAME
-code_solution → mc_answers) werden über migrate_schema() in
-database/base.py beim nächsten Start erledigt.
+Background: code tasks were replaced by workspace tasks
+(see docs/LLM-plans/remove-code-tasks.md). The task type "code" no longer exists
+after this run; the enum member TaskType.CODE and the
+schema changes (DROP COLUMN code_template/test_code, RENAME
+code_solution → mc_answers) are handled by migrate_schema() in
+database/base.py on the next start.
 
-Das Skript löscht je Code-Aufgabe auch alle verwandten Zeilen
-(submissions + feedback, hints, Workspace-Datei-Metadaten, Workspace-Runs,
-Medien-Usages, Content-Versionen) sowie die dazugehörigen
-Disk-Verzeichnisse (data/workspaces/{task_id}, data/submissions/{submission_id}).
+For each code task the script also deletes all related rows
+(submissions + feedback, hints, workspace file metadata, workspace runs,
+media usages, content versions) as well as the corresponding
+disk directories (data/workspaces/{task_id}, data/submissions/{submission_id}).
 
-Idempotent: zweiter Lauf findet nichts mehr.
+Idempotent: a second run finds nothing.
 
-Aufruf aus dem Projekt-Root:  python3 migrate_remove_code_tasks.py
+Run from the project root:  python3 migrate_remove_code_tasks.py
 """
 
 import shutil
@@ -28,27 +28,27 @@ DB_FILE = BASE_DIR / "data" / "aicampus.db"
 
 def main() -> int:
     if not DB_FILE.exists():
-        print(f"DB nicht gefunden: {DB_FILE}")
+        print(f"DB not found: {DB_FILE}")
         return 1
 
     con = sqlite3.connect(DB_FILE)
     con.row_factory = sqlite3.Row
     cur = con.cursor()
 
-    # Hinweis: SQLAlchemy persistiert Enum-Member-Namen ("CODE"), nicht
-    # .value ("code") — beide Varianten abfangen.
+    # Note: SQLAlchemy persists enum member names ("CODE"), not
+    # .value ("code") — catch both variants.
     task_rows = cur.execute(
         "SELECT id FROM tasks WHERE task_type IN ('code', 'CODE')"
     ).fetchall()
     task_ids = [r["id"] for r in task_rows]
     if not task_ids:
-        print("Keine Code-Aufgaben gefunden — nichts zu tun.")
+        print("No code tasks found — nothing to do.")
         return 0
 
     q = ",".join("?" * len(task_ids))
     print(f"{len(task_ids)} Code-Aufgabe(n): {task_ids}")
 
-    # Abgaben dieser Aufgaben (für Feedback-Löschung + Snapshot-Verzeichnisse)
+    # Submissions of these tasks (for feedback deletion + snapshot directories)
     sub_ids = [
         r["id"]
         for r in cur.execute(
@@ -95,12 +95,12 @@ def main() -> int:
         ws_dir = BASE_DIR / "data" / "workspaces" / str(tid)
         if ws_dir.is_dir():
             shutil.rmtree(ws_dir)
-            print(f"  gelöscht: {ws_dir}")
+            print(f"  deleted: {ws_dir}")
     for sid in sub_ids:
         sub_dir = BASE_DIR / "data" / "submissions" / str(sid)
         if sub_dir.is_dir():
             shutil.rmtree(sub_dir)
-            print(f"  gelöscht: {sub_dir}")
+            print(f"  deleted: {sub_dir}")
 
     remaining = cur.execute(
         "SELECT COUNT(*) FROM tasks WHERE task_type IN ('code', 'CODE')"

@@ -1,8 +1,8 @@
-{# Tutor-Aufgabenliste (Liste + Empty-State) — einzige Markup-Quelle für
-   tasks_tutor.html UND das Quiet-Live-Update-Fragment
-   (GET /api/courses/{id}/tasks/list-html). Kontext: course, tasks. #}
-<!-- Task List (Kacheln wie Skript-Kapitel; space-y nur ab sm: mobil
-     haben die Kacheln keinen Vertikalabstand) -->
+{# Tutor task list (list + empty state) — single markup source for
+   tasks_tutor.html AND the quiet live-update fragment
+   (GET /api/courses/{id}/tasks/list-html). Context: course, tasks. #}
+<!-- Task List (tiles like script chapters; space-y only from sm: on mobile
+     the tiles have no vertical spacing) -->
 <div id="task-list" class="sm:space-y-4">
   {% for task in tasks %}
   {% include "course/task_tile_tutor.html" %}
@@ -10,7 +10,7 @@
 </div>
 
 {% if not tasks %}
-<!-- Empty State (analog Skript: Icon + Text, ohne Karte) -->
+<!-- Empty State (like the script: icon + text, no card) -->
 <div class="text-center py-6">
   <div class="text-4xl mb-3">📋</div>
   <p class="text-gray-500 text-sm">{{ _("No tasks created yet.") }}</p>

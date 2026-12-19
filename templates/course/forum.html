@@ -2,16 +2,16 @@
 {% from "partials/icons.html" import chevron, trash_icon %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Kurs-Forum: Chat in Kanälen für alle Kurs-Mitglieder (Student/Tutor/PROF).
+   Course forum: chat in channels for all course members (student/tutor/PROF).
 
-   Layout: Sidebar links mit der Kanal-Liste, rechts der Chat des
-   ausgewählten Kanals (?channel=<id>). Initial-Nachrichten werden
-   serverseitig eingebettet (forum_messages), danach pollt der Client
-   alle 4 s: GET /api/courses/{id}/forum/channels/{cid}/messages?after_id=…
+   Layout: sidebar on the left with the channel list, on the right the chat of the
+   selected channel (?channel=<id>). Initial messages are embedded
+   server-side (forum_messages), afterwards the client polls
+   every 4 s: GET /api/courses/{id}/forum/channels/{cid}/messages?after_id=…
    ───────────────────────────────────────────────────────────────────── #}
 
-{# Glocke wie in der Navbar (base.html): gestrichen (bell-off) wenn gemutet.
-   Beide SVGs immer im DOM — Mute-Toggle zeigt/hidet per 'hidden'. #}
+{# Bell like in the navbar (base.html): struck through (bell-off) when muted.
+   Both SVGs always in the DOM — mute toggle shows/hides via 'hidden'. #}
 {% macro bell_icon(muted) -%}
   <svg class="bell-on w-4 h-4 shrink-0 {% if muted %}hidden{% endif %}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
@@ -25,8 +25,8 @@
   </svg>
 {%- endmacro %}
 
-{# Eine Kanal-Zeile (Sidebar). Zeile = Div (Button darf nicht in <a> liegen).
-   Gemutet: gedimmt, Ungelesen-Badge grau statt rot. #}
+{# One channel row (sidebar). Row = div (a button must not be inside <a>).
+   Muted: dimmed, unread badge gray instead of red. #}
 {% macro channel_row(ch) -%}
 <div class="forum-channel flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm transition
             {% if active_channel and active_channel.id == ch.id %}bg-blue-50 text-blue-700 font-semibold
@@ -54,27 +54,27 @@
 
 {% block extra_head %}
 <style>
-  /* Mobil: Forum oben an die Tab-Leiste attachen (mb-6 der Leiste → 0;
-     entspricht Tailwind-sm-Grenze 640px, wie im Skript). */
+  /* Mobile: attach the forum to the tab bar at the top (mb-6 of the bar → 0;
+     matches the Tailwind sm breakpoint 640px, as in the script). */
   @media (max-width: 639px) {
     #course-tab-bar { margin-bottom: 0; }
   }
-  /* Footer liegt direkt unter dem Forum: mt-8 des Footer (base.html) und
-     das pb-6 des Main-Containers fallen weg; die my-3 der Forum-Form
-     bildet den Abstand nach unten. */
+  /* Footer sits directly below the forum: mt-8 of the footer (base.html) and
+     the pb-6 of the main container are dropped; the my-3 of the forum form
+     forms the spacing at the bottom. */
   footer.mt-8 { margin-top: 0; }
   main.container { padding-bottom: 0; }
 </style>
 {% endblock %}
 
 {% block course_content %}
-{# Mobil: Full-Bleed wie die Skript-Kapitel — -mx-4 hebt das px-4 des
-   Main-Containers auf, Karten verlieren seitliche Ränder/Rundung (ab sm: normal).
-   Unten attacht: JS (forum-fill) zieht die Höhe bis ans Viewport-Ende. #}
+{# Mobile: full-bleed like the script chapters — -mx-4 cancels the px-4 of the
+   main container, cards lose side margins/rounding (from sm: normal).
+   Attached at the bottom: JS (forum-fill) pulls the height to the end of the viewport. #}
 <div id="forum-fill" class="flex gap-4 -mx-4 sm:mx-0" style="height: calc(100vh - 300px); min-height: 420px;">
 
-  {# Mobil (< 768 px): Master-Detail — nur Liste ODER nur Chat. #}
-  <!-- Sidebar: Kanäle -->
+  {# Mobile (< 768 px): master-detail — only list OR only chat. #}
+  <!-- Sidebar: channels -->
   <aside id="forum-channels-sidebar"
     class="{% if channel_selected %}hidden md:flex{% else %}flex{% endif %} flex-col w-full md:w-60 shrink-0 bg-white border border-gray-200 overflow-hidden rounded-none border-x-0 border-t-0 sm:rounded-xl sm:border-x sm:border-t sm:mb-3">
     <div class="px-3 py-2.5 border-b border-gray-100 flex items-center justify-between">
@@ -91,10 +91,10 @@
         {{ channel_row(ch) }}
       {% endfor %}
 
-      {# Stummgeschaltete Kanäle: nach unten, aufklappbar (default offen).
-         Chevron sitzt links, wo bei den anderen Kanälen das "#" ist; das Badge
-         zeigt die Gesamtzahl der noch ungelesenen Nachrichten in den
-         stummgeschalteten Kanälen. #}
+      {# Muted channels: to the bottom, collapsible (default open).
+         The chevron sits on the left, where the other channels have the "#"; the badge
+         shows the total number of still unread messages in the
+         muted channels. #}
       <div id="muted-section-toggle"
         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm text-gray-500 select-none cursor-pointer transition hover:bg-gray-100 mt-1{% if not muted_channels %} hidden{% endif %}"
         data-open="1" title="{{ _('Show/hide muted channels') }}">
@@ -116,7 +116,7 @@
       {% endif %}
     </div>
 
-    <!-- Neuen Kanal anlegen -->
+    <!-- Create new channel -->
     <form id="channel-form" class="hidden p-3 border-t border-gray-100 space-y-2">
       <input id="channel-name" maxlength="100" required placeholder="{{ _('Channel name') }}"
         class="w-full border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -129,7 +129,7 @@
     </form>
   </aside>
 
-  <!-- Chat-Bereich -->
+  <!-- Chat area -->
   <div id="forum-chat" class="{% if channel_selected %}flex{% else %}hidden md:flex{% endif %} flex-1 flex-col min-w-0">
     {% if active_channel %}
 
@@ -144,7 +144,7 @@
       <h2 id="channel-title" class="text-base font-bold text-gray-800 truncate shrink-0"># {{ active_channel.name }}</h2>
       {% if active_channel.description %}<span class="text-xs text-gray-500 truncate">— {{ active_channel.description }}</span>{% endif %}
       <span class="flex-1"></span>
-      {# Mute-Toggle (alle Mitglieder; auf Mobil die einzige Stelle, da Sidebar verborgen) #}
+      {# Mute toggle (all members; on mobile the only place, as the sidebar is hidden) #}
       <button type="button" class="forum-channel-mute-head inline-flex items-center justify-center px-2 py-1 rounded text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition shrink-0"
               data-channel-id="{{ active_channel.id }}"
               title="{{ _('Unmute channel (receive notifications again)') if active_channel.muted else _('Mute channel (no more notifications)') }}">
@@ -156,7 +156,7 @@
       {% endif %}
     </div>
 
-    <!-- Nachrichten-Liste -->
+    <!-- Message list -->
     <div id="forum-messages" class="forum-scroll flex-1 overflow-y-auto bg-white border border-gray-200 p-4 space-y-4 rounded-none border-x-0 sm:rounded-xl sm:border-x">
       <div id="forum-empty" class="text-center py-12 text-gray-400">
         <div class="text-4xl mb-2">💬</div>
@@ -165,10 +165,10 @@
       </div>
     </div>
 
-    <!-- Eingabefeld -->
+    <!-- Input field -->
     <form id="forum-form" class="my-3 flex items-end gap-2 px-4 sm:px-0">
-      {# Emoji-Button öffnet den geteilten Picker (emoji-picker.js);
-         das Emoji wird an die Cursorposition eingefügt. #}
+      {# Emoji button opens the shared picker (emoji-picker.js);
+         the emoji is inserted at the cursor position. #}
       <button type="button" id="forum-emoji-btn" title="{{ _('Insert emoji') }}"
         class="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>
@@ -208,16 +208,16 @@
 <script>
   const initialMessages = {{ forum_messages | tojson }};
   const activeChannelId = {% if active_channel %}{{ active_channel.id }}{% else %}null{% endif %};
-  // Ungelesene im aktiven Kanal (Server-Ansicht vor dem Markieren) —
-  // wird beim Initial-Load (nur bei sichtbarem Chat) vom Tab-Badge abgezogen.
+  // Unread in the active channel (server view before marking) —
+  // subtracted from the tab badge on initial load (only if the chat is visible).
   const activeChannelUnread = {% if active_channel %}{{ active_channel.unread_count }}{% else %}0{% endif %};
-  // Gemuteter aktiver Kanal zählt nicht auf das Forum-Tab-Badge (serverseitig
-  // ausgeblendet) → das Tab-Badge darf beim Lesen/Neuem darin nicht verringert werden.
+  // A muted active channel does not count towards the forum tab badge (hidden
+  // server-side) → the tab badge must not be decreased on reading/new messages in it.
   const activeChannelMuted = {% if active_channel and active_channel.muted %}true{% else %}false{% endif %};
   const forumBase = `/api/courses/${courseId}/forum`;
   const currentUserId = {{ current_user.id }};
-  // Ausgangs-Zustand aller Kanäle (Ungelesen-Zähler pro Kanal) — wird beim
-  // Pollen/SSE-Refresh durch setChannelBadge fortgeschrieben.
+  // Initial state of all channels (unread counter per channel) — updated on
+  // polling/SSE refresh by setChannelBadge.
   const initialChannels = {{ forum_channels | tojson }};
   const channelUnread = {};
   for (const ch of initialChannels) channelUnread[ch.id] = ch.unread_count || 0;
@@ -227,9 +227,9 @@
   const forumForm = document.getElementById('forum-form');
   const forumChat = document.getElementById('forum-chat');
 
-  // Mobil: Unten-Attach — das Forum füllt von unter der Tab-Leiste bis ans
-  // Viewport-Ende (keine Seitenhintergrund-/Footer-Band unter der Karte).
-  // Dokument-Koordinate (rect.top + scrollY) → unabhängig von der Scrolllage.
+  // Mobile: bottom attach — the forum fills from below the tab bar to the
+  // viewport end (no page background/footer band below the card).
+  // Document coordinate (rect.top + scrollY) → independent of the scroll position.
   const forumFill = document.getElementById('forum-fill');
   function fitForumHeight() {
     if (!forumFill || window.innerWidth >= 640) return;
@@ -240,9 +240,9 @@
   window.addEventListener('resize', fitForumHeight);
   fitForumHeight();
 
-  // Ist der Chat-Pan wirklich sichtbar? Auf Mobilgeräten ohne ?channel= ist
-  // nur die Kanal-Liste zu sehen — dann dürfen Nachrichten NICHT als gelesen
-  // markiert werden (dafür bleiben die Badges stehen).
+  // Is the chat pane really visible? On mobile devices without ?channel= only
+  // the channel list is visible — then messages must NOT be marked
+  // as read (the badges stay for that).
   function chatVisible() {
     return forumChat && window.getComputedStyle(forumChat).display !== 'none';
   }
@@ -250,14 +250,14 @@
   let lastMessageId = initialMessages.length
     ? initialMessages[initialMessages.length - 1].id
     : 0;
-  // IDs, die bereits im DOM sind: Dedupe gegen das Race zwischen einem
-  // in-flight Poll und der POST-Antwort — ohne Filter würde eine eigene
-  // Nachricht doppelt erscheinen, wenn der Server den Poll-GET nach dem
-  // POST-Commit abarbeitet (verschwindet sonst erst nach Reload).
-  // Bleibt bewusst leer: der Initial-Load rendert über dieselbe Funktion.
+  // IDs that are already in the DOM: dedupe against the race between an
+  // in-flight poll and the POST response — without a filter an own
+  // message would appear twice if the server processes the poll GET after the
+  // POST commit (otherwise only disappears after reload).
+  // Deliberately stays empty: the initial load renders via the same function.
   const renderedMessageIds = new Set();
 
-  // Rolle-Farben (konsistent mit der Mitglieder-Seite)
+  // Role colors (consistent with the members page)
   const ROLE_STYLES = {
     PROF: 'bg-red-100 text-red-700',
     TUTOR: 'bg-blue-100 text-blue-700',
@@ -270,15 +270,15 @@
   }
 
   function forumProfileLink(m, innerHtml) {
-    // Klick auf Name/Profilbild → öffentlicher Steckbrief (neu, der
-    // Kanal-Verlauf bleibt offen).
+    // Click on name/profile picture → public profile (new tab, the
+    // channel history stays open).
     return m.username && m.username !== 'unknown'
       ? `<a href="/u/${encodeURIComponent(m.username)}" target="_blank" class="shrink-0 hover:opacity-80 transition" title="${_("Profile of {name}", { name: escapeHtml(m.name) })}">${innerHtml}</a>`
       : innerHtml;
   }
 
   function forumAvatarHtml(m) {
-    // mt-1.5: Avatar sitzt tiefer, ausgerichtet auf die erste Textzeile.
+    // mt-1.5: avatar sits lower, aligned to the first text line.
     const inner = m.avatar
       ? `<img src="${m.avatar}" alt="" class="w-9 h-9 rounded-full object-cover shrink-0 mt-1.5">`
       : '<div class="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center shrink-0 mt-1.5">👤</div>';
@@ -292,14 +292,14 @@
     return d.toLocaleDateString(uiLang, { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + time;
   }
 
-  // Reaktions-Leiste (Messenger-Stil): bei Hover oben rechts an der
-  // Nachricht; die 8 häufigsten Emojis direkt, „…" öffnet den vollen
-  // Picker (emoji-picker.js). Auf Touch-Geräten per Tap (s. unten).
+  // Reaction bar (messenger style): on hover at the top right of the
+  // message; the 8 most frequent emojis directly, "…" opens the full
+  // picker (emoji-picker.js). On touch devices via tap (see below).
   function forumReactionBarHtml() {
     const emojis = (window.EMOJIS_QUICK || [])
       .map((e) => `<button type="button" class="react-emoji w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 transition text-base leading-none" data-emoji="${e}">${e}</button>`)
       .join('');
-    // right-7: die Lösch-Spalte (✕, rechte Kante) bleibt frei klickbar.
+    // right-7: the delete column (✕, right edge) stays freely clickable.
     return `<div class="react-bar absolute -top-3 right-7 z-10 flex items-center gap-0.5 bg-white border border-gray-200 rounded-lg shadow-md px-1 py-0.5
                    opacity-0 group-hover:opacity-100 pointer-events-none group-hover:pointer-events-auto transition">
       ${emojis}
@@ -336,17 +336,17 @@
       ${forumReactionBarHtml()}
     `;
     renderForumReactions(el.querySelector('.forum-reactions'), m.reactions);
-    // Markdown + KaTeX + Querverweise: derselbe Renderer wie Skript/Slides
-    // (breaks: einzelne Zeilenumbrüche bleiben, wie im Chat gewohnt).
-    // Kein Zwischen-Rohtext: der Initial-Load wartet auf die Refmaps (s. u.),
-    // spätere Polls/Posts laufen auf dem Cache — das Rendering ist dann
-    // synchron (außer Mermaid-Blöcke). Nur bei Renderer-Fehler Rohtext —
-    // besser als eine leere Nachricht.
+    // Markdown + KaTeX + cross-references: same renderer as script/slides
+    // (breaks: single line breaks are kept, as usual in chat).
+    // No intermediate raw text: the initial load waits for the refmaps (see below),
+    // later polls/posts run on the cache — rendering is then
+    // synchronous (except mermaid blocks). Raw text only on renderer error —
+    // better than an empty message.
     const md = el.querySelector('.forum-content');
-    // Rendering-Promise speichern (rejectet nie): der Scroll-Anker von
-    // appendForumMessages muss erst darauf warten, sonst wird in die noch
-    // leere/kurze Nachricht gescrolled und landet nach dem "Aufblähen"
-    // mitten im Verlauf.
+    // Store the rendering promise (never rejects): the scroll anchor of
+    // appendForumMessages must wait for it first, otherwise it scrolls into the still
+    // empty/short message and ends up in the middle of the history
+    // after it "inflates".
     el._renderDone = renderMarkdown(m.content, md, { breaks: true }).catch((e) => {
       console.warn('Forum: Markdown-Rendering fehlgeschlagen', e);
       md.textContent = m.content;
@@ -358,8 +358,8 @@
     return forumList.scrollHeight - forumList.scrollTop - forumList.clientHeight < 120;
   }
 
-  // ─── Gelesen-Status + Tab-Badge ───────────────────────────────
-  // Kanal serverseitig als gelesen markieren (Stand: letzte gesehene Nachricht).
+  // ─── Read status + tab badge ───────────────────────────────
+  // Mark the channel as read server-side (state: last seen message).
   async function markChannelRead() {
     if (activeChannelId == null || lastMessageId <= 0) return;
     try {
@@ -368,11 +368,11 @@
         credentials: 'same-origin',
       });
     } catch {
-      // kein Netz — nächster Poll / Seitenlad wird es erneut versuchen
+      // no network — the next poll / page load will try again
     }
   }
 
-  // Badge am Forum-Tab in der Kurs-Tab-Leiste um n verringern (Boden: 0).
+  // Decrease the badge on the forum tab in the course tab bar by n (floor: 0).
   function reduceForumTabBadge(n) {
     if (!n || n <= 0) return;
     const link = document.querySelector('#course-tab-bar a[href$="/forum"]');
@@ -387,7 +387,7 @@
     }
   }
 
-  // Badge des aktiven Kanals in der Sidebar entfernen (Kanal wird gerade gesehen).
+  // Remove the badge of the active channel in the sidebar (channel is currently being viewed).
   function clearActiveChannelBadge() {
     if (activeChannelId == null) return;
     const row = document.querySelector(`.forum-channel[data-channel-id="${activeChannelId}"]`);
@@ -397,8 +397,8 @@
 
   let initialLoadDone = false;
   function appendForumMessages(msgs, forceScroll, countAsUnread = true) {
-    // Dedupe: schon gerenderte IDs überspringen (z. B. Poll, der dieselbe
-    // Nachricht liefert, die die POST-Antwort bereits angehängt hat).
+    // Dedupe: skip already rendered IDs (e.g. a poll that delivers the same
+    // message that the POST response already appended).
     msgs = msgs.filter((m) => !renderedMessageIds.has(m.id));
     if (!msgs.length) return;
     const nearBottom = forumIsNearBottom();
@@ -411,13 +411,13 @@
       forumList.appendChild(el);
       els.push(el);
     }
-    // Erst NACH dem (async) Markdown-Rendering scrollen — vorher ist die
-    // Liste noch kürzer und der Endpunkt läge später mitten im Verlauf.
+    // Scroll only AFTER the (async) markdown rendering — before that the
+    // list is still shorter and the end point would later lie in the middle of the history.
     Promise.all(els.map((el) => el._renderDone)).then(() => {
       if (nearBottom || forceScroll) forumList.scrollTop = forumList.scrollHeight;
-      // Bilder/Videos haben erst beim (asynchronen) Laden ihre endgültige
-      // Höhe → der untere Rand rückt nach. Solange der Nutzer unten ist
-      // (forceScroll = Initial-Load/eigene Nachricht: immer), neu pinnen.
+      // Images/videos only have their final height on (asynchronous)
+      // loading → the bottom edge moves. As long as the user is at the bottom
+      // (forceScroll = initial load/own message: always), pin again.
       const stickToBottom = () => {
         if (forceScroll || forumIsNearBottom()) forumList.scrollTop = forumList.scrollHeight;
       };
@@ -433,15 +433,15 @@
     });
     lastMessageId = Math.max(lastMessageId, msgs[msgs.length - 1].id);
     if (countAsUnread && chatVisible() && !activeChannelMuted) {
-      // Initial-Load: Server-Zähler abziehen (lastMessageId markiert alles bis
-      // zur letzten Nachricht als gelesen). Spätere Adds: nur die neuen zählen.
+      // Initial load: subtract the server counter (lastMessageId marks everything up to
+      // the last message as read). Later adds: count only the new ones.
       reduceForumTabBadge(initialLoadDone ? msgs.length : activeChannelUnread);
     }
     initialLoadDone = true;
     if (chatVisible()) markChannelRead();
   }
 
-  // ─── Emoji-Reaktionen (Messenger-Stil) ─────────────────────────
+  // ─── Emoji reactions (messenger style) ─────────────────────────
   function renderForumReactions(container, reactions) {
     if (!container) return;
     container.innerHTML = (reactions || []).map((r) => {
@@ -479,16 +479,16 @@
   }
 
   async function refreshForumReactions(messageId) {
-    // Nach einem Live-Reaktions-Event: Stand der einen Nachricht nachladen
-    // (taucht im after_id-Poll nicht auf — der holt nur neuere Nachrichten).
+    // After a live reaction event: reload the state of the one message
+    // (does not show up in the after_id poll — that only fetches newer messages).
     if (activeChannelId == null) return;
     try {
       const res = await fetch(`${forumBase}/channels/${activeChannelId}/messages/${messageId}/reactions`, { credentials: 'same-origin' });
       if (res.ok) updateForumReactionsDom(messageId, (await res.json()).reactions);
-    } catch { /* kein Netz — nächster Poll/Reload zeigt den Stand */ }
+    } catch { /* no network — next poll/reload shows the state */ }
   }
 
-  // ─── Löschen / Reagieren (Event-Delegation) ───────────────────
+  // ─── Delete / react (event delegation) ───────────────────
   function closeForumReactionBars() {
     document.querySelectorAll('#forum-messages .react-bar.force-visible').forEach((b) => b.classList.remove('force-visible'));
   }
@@ -499,7 +499,7 @@
       if (msgEl) { toggleForumReaction(Number(msgEl.dataset.msgId), chip.dataset.emoji); closeForumReactionBars(); }
       return;
     }
-    // Leisten-Emoji (Hover-Leiste) = Toggle; „…" = voller Picker
+    // Bar emoji (hover bar) = toggle; "…" = full picker
     const barEmoji = e.target.closest('.react-emoji');
     if (barEmoji) {
       const msgEl = barEmoji.closest('.forum-message');
@@ -531,11 +531,11 @@
     }
   });
 
-  // Touch (kein Hover): Tap auf die Nachricht toggelt die Reaktions-Leiste,
-  // Tap woanders/andere Nachricht schließt sie.
+  // Touch (no hover): tap on the message toggles the reaction bar,
+  // tap elsewhere/another message closes it.
   if (window.matchMedia('(hover: none)').matches) {
     forumList.addEventListener('click', (e) => {
-      if (e.target.closest('.react-bar')) return; // Bar-Interaktion läuft oben
+      if (e.target.closest('.react-bar')) return; // bar interaction is handled above
       const msgEl = e.target.closest('.forum-message');
       if (!msgEl) return;
       const bar = msgEl.querySelector('.react-bar');
@@ -546,7 +546,7 @@
     });
   }
 
-  // ─── Senden ──────────────────────────────────────────────────
+  // ─── Send ──────────────────────────────────────────────────
   forumForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const content = forumInput.value.trim();
@@ -561,8 +561,8 @@
         body: JSON.stringify({ content }),
       });
       if (res.ok) {
-        // Eigene Nachricht: zahlt nicht auf das Ungelesen-Badge an,
-        // wird aber serverseitig als gelesen markiert (countAsUnread=false).
+        // Own message: does not count towards the unread badge,
+        // but is marked as read server-side (countAsUnread=false).
         appendForumMessages([await res.json()], true, false);
       } else {
         const data = await res.json().catch(() => ({}));
@@ -582,10 +582,10 @@
     }
   });
 
-  // Textarea wächst mit dem Inhalt (max. 160 px). scrollHeight enthält
-  // das Padding, aber bei box-sizing: border-box nicht den Border — den
-  // müssen wir dazuaddieren, sonst wird das Feld beim ersten Tippen 2 px
-  // kleiner und zeigt eine Mini-Scrollbar im Feld selbst.
+  // The textarea grows with the content (max. 160 px). scrollHeight includes
+  // the padding, but with box-sizing: border-box not the border — we
+  // have to add it, otherwise the field becomes 2 px smaller on the first keystroke
+  // and shows a mini scrollbar in the field itself.
   forumInput.addEventListener('input', () => {
     forumInput.style.height = 'auto';
     const cs = getComputedStyle(forumInput);
@@ -593,7 +593,7 @@
     forumInput.style.height = Math.min(forumInput.scrollHeight + border, 160) + 'px';
   });
 
-  // Emoji-Button: Picker öffnen, Auswahl an die Cursorposition einfügen.
+  // Emoji button: open picker, insert selection at the cursor position.
   const forumEmojiBtn = document.getElementById('forum-emoji-btn');
   if (forumEmojiBtn) {
     forumEmojiBtn.addEventListener('click', () => {
@@ -601,7 +601,7 @@
     });
   }
 
-  // ─── Polling: neue Nachrichten alle 4 s ──────────────────────
+  // ─── Polling: new messages every 4 s ──────────────────────
   let forumPolling = false;
   async function pollForum() {
     if (activeChannelId == null || forumPolling) return;
@@ -611,31 +611,31 @@
         credentials: 'same-origin',
       });
       if (res.status === 404) {
-        // Kanal in der Zwischenzeit gelöscht → zurück zur Forum-Übersicht
+        // Channel deleted in the meantime → back to the forum overview
         window.location.href = `/courses/${courseId}/forum`;
         return;
       }
       if (res.ok) appendForumMessages(await res.json());
     } catch {
-      // kein Netz — nächster Poll versucht es erneut
+      // no network — the next poll will try again
     }
     forumPolling = false;
   }
   setInterval(pollForum, 4000);
 
-  // ─── Live-Update (SSE): neue Nachricht sofort statt 4-s-Poll ──
-  // Nutzt den bestehenden User-Event-Stream der Glocke (base.html):
-  // Beim Posten wird ein „forum_message“-Event (course_id + channel_id)
-  // in die Streams aller Kurs-Mitglieder gepusht. Das Event dient nur
-  // als Trigger — der Fetch läuft über pollForum() (gleicher Pfad wie
-  // der Poll → identisches Verhalten inkl. Gelesen-Markierung). Der
-  // 4-s-Poll bleibt als Fallback, falls der Stream mal tot ist.
-  // (Eigene, zusätzliche Verbindung — die Glocke hat ihre eigene.)
-  // Zusätzlich: „read“-Events (z. B. „Alle als gelesen markieren“ in
-  // der Glocke, auch aus anderem Tab) → Kanal-Badges + Forum-Tab-Badge
-  // serverseitig neu laden.
-  // Gesamt-Badge im "Stummgeschaltete"-Header: Summe der noch ungelesenen
-  // Nachrichten über alle gemuteten Kanäle (analog zu den einzelnen Kanal-Badges).
+  // ─── Live update (SSE): new message immediately instead of 4-s poll ──
+  // Uses the existing user event stream of the bell (base.html):
+  // On posting, a "forum_message" event (course_id + channel_id)
+  // is pushed into the streams of all course members. The event only serves
+  // as a trigger — the fetch runs via pollForum() (same path as
+  // the poll → identical behavior incl. read marking). The
+  // 4-s poll stays as fallback in case the stream is dead.
+  // (Own, additional connection — the bell has its own.)
+  // Additionally: "read" events (e.g. "Mark all as read" in
+  // the bell, also from another tab) → reload channel badges + forum tab badge
+  // server-side.
+  // Total badge in the "Muted" header: sum of the still unread
+  // messages across all muted channels (analogous to the individual channel badges).
   function updateMutedTotalBadge() {
     const toggle = document.getElementById('muted-section-toggle');
     if (!toggle) return;
@@ -657,7 +657,7 @@
     badge.textContent = total > 99 ? '99+' : String(total);
   }
 
-  // Sidebar-Badge eines Kanals auf Server-Stand setzen (0 → entfernen).
+  // Set the sidebar badge of a channel to the server state (0 → remove).
   function setChannelBadge(channelId, count) {
     channelUnread[channelId] = count || 0;
     const row = document.querySelector(`.forum-channel[data-channel-id="${channelId}"]`);
@@ -682,8 +682,8 @@
     updateMutedTotalBadge();
   }
 
-  // Forum-Tab-Badge = Summe der Ungelesen über alle nicht-gemuteten Kanäle
-  // (gleiche Rechnung wie serverseitig in _course_tab_context).
+  // Forum tab badge = sum of unread across all non-muted channels
+  // (same calculation as server-side in _course_tab_context).
   function setForumTabBadge(total) {
     const link = document.querySelector('#course-tab-bar a[href$="/forum"]');
     if (!link) return;
@@ -711,11 +711,11 @@
         if (ch.unread_count && !ch.muted) total += ch.unread_count;
       }
       setForumTabBadge(total);
-    } catch { /* kein Netz — nächste Gelegenheit */ }
+    } catch { /* no network — next opportunity */ }
   }
 
   try {
-    const forumEs = window.aicampusStream();   // geteilter EventSource (base.html)
+    const forumEs = window.aicampusStream();   // shared EventSource (base.html)
     if (forumEs) forumEs.addEventListener('message', (e) => {
       try {
         const data = JSON.parse(e.data);
@@ -726,11 +726,11 @@
         } else if (data.event === 'read') {
           refreshForumBadges();
         }
-      } catch { /* fremdes/ungültiges Event ignorieren */ }
+      } catch { /* ignore foreign/invalid event */ }
     });
-  } catch { /* EventSource unsupported → reines Polling */ }
+  } catch { /* EventSource unsupported → polling only */ }
 
-  // ─── Kanäle: anlegen / umbenennen / löschen ──────────────────
+  // ─── Channels: create / rename / delete ──────────────────
   const channelForm = document.getElementById('channel-form');
   const channelAddBtn = document.getElementById('channel-add-btn');
   const channelCancelBtn = document.getElementById('channel-cancel');
@@ -809,10 +809,10 @@
     });
   });
 
-  // ─── Kanäle muten (persönliche Spam-Abmeldung) ─────────────────
-  // Muten ist pro User: keine Glocke-Benachrichtigungen mehr aus dem Kanal,
-  // Ungelesen-Badges (Sidebar + Forum-Tab) ignorieren ihn. Der Chat bleibt
-  // lesbar. UI-Update ohne Reload: Icon/Opacity wechseln sofort.
+  // ─── Mute channels (personal spam opt-out) ─────────────────
+  // Muting is per user: no more bell notifications from the channel,
+  // unread badges (sidebar + forum tab) ignore it. The chat stays
+  // readable. UI update without reload: icon/opacity switch immediately.
   async function toggleChannelMute(channelId) {
     const row = document.querySelector(`.forum-channel[data-channel-id="${channelId}"]`);
     const wasMuted = row ? row.dataset.muted === '1' : false;
@@ -836,17 +836,17 @@
       row.classList.toggle('opacity-60', nowMuted);
       const badge = row.querySelector('.channel-unread');
       if (badge) {
-        // Zähler bleibt sichtbar, wechselt nur die Farbe (rot → grau)
+        // Counter stays visible, only the color changes (red → gray)
         badge.classList.toggle('bg-red-500', !nowMuted);
         badge.classList.toggle('bg-gray-400', nowMuted);
       }
       if (nowMuted && badge) {
-        // Das Forum-Tab-Badge zählt gemutete Kanäle nicht mehr → die noch
-        // enthaltenen Ungelesen hier korrigieren (Sidebar-Badge bleibt).
+        // The forum tab badge no longer counts muted channels → correct the
+        // unread still contained here (sidebar badge stays).
         reduceForumTabBadge(parseInt(badge.textContent.replace('+', ''), 10));
       }
-      // Muten → Zeile in den "Stummgeschaltete"-Block (unten) verschieben;
-      // Unmuten → zurück an die aktiven Kanäle (vor dem Block).
+      // Muting → move the row into the "Muted" block (bottom);
+      // unmuting → back to the active channels (before the block).
       const mutedList = document.getElementById('muted-section-list');
       const mutedToggleEl = document.getElementById('muted-section-toggle');
       if (mutedList && mutedToggleEl) {
@@ -874,13 +874,13 @@
   }
   document.querySelectorAll('.forum-channel-mute, .forum-channel-mute-head').forEach((btn) => {
     btn.addEventListener('click', (e) => {
-      e.preventDefault(); // Sicherheit: Button-Klick darf nie navigieren
+      e.preventDefault(); // safety: a button click must never navigate
       e.stopPropagation();
       toggleChannelMute(parseInt(btn.dataset.channelId, 10));
     });
   });
 
-  // "Stummgeschaltete"-Dropdown: Block ein-/ausklappen (Chevron dreht sich).
+  // "Muted" dropdown: expand/collapse the block (chevron rotates).
   const mutedSectionToggle = document.getElementById('muted-section-toggle');
   if (mutedSectionToggle) {
     mutedSectionToggle.addEventListener('click', () => {
@@ -893,23 +893,23 @@
     });
   }
 
-  // ─── Initial-Render ──────────────────────────────────────────
+  // ─── Initial render ──────────────────────────────────────────
   if (activeChannelId != null) {
-    // Refmaps vorgeladen, damit der erste Render synchron läuft — sonst
-    // wären alle Nachrichten kurz leer, bis der Fetch fertig ist (die
-    // Funktionen rejecten nie, Fehler liefern null → Fallback-Nummern).
-    // In der Lade-Phase: Hinweis statt "Noch keine Nachrichten" (das
-    // Element entfernt appendForumMessages beim Anhängen automatisch).
+    // Refmaps preloaded so that the first render runs synchronously — otherwise
+    // all messages would be briefly empty until the fetch finishes (the
+    // functions never reject, errors return null → fallback numbers).
+    // In the loading phase: hint instead of "No messages yet" (the
+    // element is removed automatically by appendForumMessages on append).
     if (initialMessages.length) {
       document.getElementById('forum-empty').innerHTML = '<p>' + _("Loading messages…") + '</p>';
     }
-    // forceScroll: nach Kanal-Klick immer direkt ans Ende des Verlaufs
-    // (der Scroll läuft erst nach dem Rendering, s. appendForumMessages).
+    // forceScroll: after a channel click always directly to the end of the history
+    // (the scroll only runs after rendering, see appendForumMessages).
     Promise.all([getCourseRefMap(), getCourseSlidesRefMap()]).then(() => {
       appendForumMessages(initialMessages, true);
     });
-    // Sichtbarer Chat → aktiver Kanal wird als gelesen markiert (Badge weg);
-    // unsichtbar (mobil, nur Kanal-Liste) → Badge und Ungelesen bleiben stehen.
+    // Visible chat → the active channel is marked as read (badge gone);
+    // invisible (mobile, only channel list) → badge and unread stay.
     if (chatVisible()) clearActiveChannelBadge();
   }
 </script>

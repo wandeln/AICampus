@@ -1,7 +1,7 @@
 """
-Admin-Endpoints: Kurs-Management + User-Verwaltung + Systemeinstellungen.
+Admin endpoints: course management + user management + system settings.
 
-Rollen: Administrator (global)
+Roles: administrator (global)
 """
 
 import logging
@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 
 
 # ═══════════════════════════════════════════════════════════════════
-# KURSE
+# COURSES
 # ═══════════════════════════════════════════════════════════════════
 
 @router.get("/courses")
@@ -50,7 +50,7 @@ async def list_courses(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Alle Kurse auflisten."""
+    """List all courses."""
     courses = session.exec(select(Course)).all()
     return [
         {
@@ -71,7 +71,7 @@ async def create_course(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin(allow_staff=True)),
 ):
-    """Neuen Kurs erstellen (ADMIN oder STAFF; Ersteller wird PROF)."""
+    """Create a new course (ADMIN or STAFF; creator becomes PROF)."""
     course = Course(
         name=data.name,
         description=data.description,
@@ -83,7 +83,7 @@ async def create_course(
     session.commit()
     session.refresh(course)
     
-    # Ersteller automatisch als Kurs-Member mit PROF-Rolle hinzufügen
+    # Automatically add creator as course member with PROF role
     membership = UserCourse(
         user_id=user.id,  # type: ignore[arg-type]
         course_id=course.id,  # type: ignore[arg-type]
@@ -92,7 +92,7 @@ async def create_course(
     session.add(membership)
     session.commit()
 
-    # Default-Forum-Kanal anlegen
+    # Create default forum channel
     session.add(
         ForumChannel(
             course_id=course.id,  # type: ignore[arg-type]
@@ -114,7 +114,7 @@ async def create_course(
 
 class CourseDuplicateRequest(BaseModel):
     name: str
-    description: str | None = None  # None = Beschreibung des Originals übernehmen
+    description: str | None = None  # None = take over the description of the original
     short_info: str = ""
 
 
@@ -125,7 +125,7 @@ async def duplicate_course(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Kurs duplizieren (Inhalt + Medien, ohne Mitglieder/Studierende-Daten)."""
+    """Duplicate course (content + media, without members/student data)."""
     source_course = session.get(Course, course_id)
     if not source_course:
         raise HTTPException(404, tr("Course not found."))
@@ -154,10 +154,10 @@ async def delete_course(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Kurs in den Papierkorb legen (reversibel, ohne Kaskade).
+    """Move course to the trash (reversible, no cascade).
 
-    Wiederherstellung: Admin-Konsole (♻️) oder per `POST .../restore`.
-    Endgültige Löschung nur via CLI-Purge (scripts/purge_trash.py).
+    Restore: admin console (♻️) or via `POST .../restore`.
+    Permanent deletion only via CLI purge (scripts/purge_trash.py).
     """
     course = session.get(Course, course_id)
     if not course:
@@ -173,7 +173,7 @@ async def restore_course(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Soft gelöschten Kurs wiederherstellen (Inhalt blieb erhalten)."""
+    """Restore a soft-deleted course (content was retained)."""
     course = session.get(
         Course, course_id, execution_options=SOFT_DELETE_BYPASS
     )
@@ -186,7 +186,7 @@ async def restore_course(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# USER-MANAGEMENT
+# USER MANAGEMENT
 # ═══════════════════════════════════════════════════════════════════
 
 @router.get("/users")
@@ -194,7 +194,7 @@ async def list_users(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Alle User auflisten."""
+    """List all users."""
     users = session.exec(select(User)).all()
     return [
         {
@@ -214,7 +214,7 @@ async def create_user(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    """Neuen User erstellen (Admin-only). Always GlobalUserRole.USER."""
+    """Create a new user (admin only). Always GlobalUserRole.USER."""
     body = await request.json()
     
     username = body.get("username", "").strip()
@@ -225,7 +225,7 @@ async def create_user(
     if not all([username, email, name]):
         raise HTTPException(400, tr("Username, email and name required."))
     
-    # Exists-Check
+    # Existence check
     from services.username_service import username_error, username_taken
     if err := username_error(username):
         raise HTTPException(400, err)
@@ -264,7 +264,7 @@ async def update_user(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """User-Daten aktualisieren (Name, Email, Password, globale Rolle)."""
+    """Update user data (name, email, password, global role)."""
     user = session.get(User, user_id)
     if not user:
         raise HTTPException(404, tr("User not found."))
@@ -276,7 +276,7 @@ async def update_user(
     if "email" in body:
         user.email = body["email"]
     if "role" in body:
-        # Erlaube Änderung der globalen Rolle (USER / STAFF / ADMIN)
+        # Allow change of the global role (USER / STAFF / ADMIN)
         try:
             user.role = GlobalUserRole(str(body["role"]).upper())
         except ValueError:
@@ -286,7 +286,7 @@ async def update_user(
     
     session.add(user)
     session.commit()
-    mcp_token_service.sync_user_access(session, user.id)  # Admin entzogen → MCP-Write runter
+    mcp_token_service.sync_user_access(session, user.id)  # Admin revoked → lower MCP write
     session.refresh(user)
     
     return {
@@ -307,10 +307,10 @@ async def delete_user(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """User in den Papierkorb legen: anonymisiert + persönliche Daten hart
-    gelöscht (Art. 17). Eigene Kurse und erstellter Kurs-Inhalt bleiben dem
-    Institut erhalten. Wiederherstellung: Admin-Konsole (♻️) — Username/Name/
-    Email müssen dann über den Edit-Dialog wieder eingetragen werden.
+    """Move user to the trash: anonymized + personal data hard
+    deleted (Art. 17). Own courses and created course content remain with the
+    institute. Restore: admin console (♻️) — username/name/
+    email must then be re-entered via the edit dialog.
     """
     if user_id == current_user.id:
         raise HTTPException(400, tr("You cannot delete yourself."))
@@ -329,8 +329,8 @@ async def restore_user(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Soft gelöschten User wiederherstellen (Anker-Zeile bleibt anonymisiert;
-    Username/Name/Email per Edit-Dialog neu eintragen)."""
+    """Restore a soft-deleted user (anchor row stays anonymized;
+    re-enter username/name/email via the edit dialog)."""
     user = session.get(User, user_id, execution_options=SOFT_DELETE_BYPASS)
     if not user:
         raise HTTPException(404, tr("User not found."))
@@ -341,7 +341,7 @@ async def restore_user(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# KURS-MITGLIEDER (Admin)
+# COURSE MEMBERS (admin)
 # ═══════════════════════════════════════════════════════════════════
 
 @router.post("/courses/{course_id}/members")
@@ -352,7 +352,7 @@ async def add_members_to_course(
     current_user: User = Depends(require_global_admin()),
 ):
     """
-    User zu einem Kurs hinzufügen (Admin-only).
+    Add users to a course (admin only).
     
     Request:
         {
@@ -374,7 +374,7 @@ async def add_members_to_course(
         if not user:
             continue
         
-        # Prüfen, ob schon Mitglied
+        # Check whether already a member
         existing = session.exec(
             select(UserCourse)
             .where(UserCourse.user_id == uid)
@@ -396,7 +396,7 @@ async def add_members_to_course(
     
     session.commit()
     for a in added:
-        mcp_token_service.sync_user_access(session, a["user_id"])  # Rollen-Downgrade → MCP-Write runter
+        mcp_token_service.sync_user_access(session, a["user_id"])  # Role downgrade → lower MCP write
     
     return {
         "message": tr("{n} members added.", n=len(added)),
@@ -410,7 +410,7 @@ async def list_course_members(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Alle Mitglieder eines Kurses auflisten."""
+    """List all members of a course."""
     members = session.exec(
         select(UserCourse).where(UserCourse.course_id == course_id)
     ).all()
@@ -434,7 +434,7 @@ async def remove_member_from_course(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Mitglied aus Kurs entfernen."""
+    """Remove member from course."""
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user_id)
@@ -446,16 +446,16 @@ async def remove_member_from_course(
     
     session.delete(membership)
     session.commit()
-    mcp_token_service.sync_user_access(session, user_id)  # MCP-Zugriff auf den Kurs entfernen
+    mcp_token_service.sync_user_access(session, user_id)  # Remove MCP access to the course
     return {"message": tr("Member removed.")}
 
 
 # ═══════════════════════════════════════════════════════════════════
-# SYSTEMEINSTELLUNGEN (global — Admin-Dashboard)
+# SYSTEM SETTINGS (global — admin dashboard)
 # ═══════════════════════════════════════════════════════════════════
 
 def _ensure_global_settings(session: Session) -> GlobalSettings:
-    """Stellt sicher, dass genau eine GlobalSettings-Zeile existiert."""
+    """Makes sure exactly one GlobalSettings row exists."""
     gs = session.exec(select(GlobalSettings)).first()
     if not gs:
         gs = GlobalSettings(id=1)
@@ -470,17 +470,17 @@ async def get_global_settings(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Globale Systemeinstellungen laden (LLM-Config, LDAP, Prompts)."""
+    """Load global system settings (LLM config, LDAP, prompts)."""
     gs = _ensure_global_settings(session)
     return {
         "id": gs.id,
         "llm_api_url": gs.llm_api_url,
         "llm_model": gs.llm_model,
         "grading_prompt": gs.grading_prompt,
-        # Public Endpoint (nicht-sensitive Aufgaben); API-Key wird nicht ausgegeben
+        # Public endpoint (non-sensitive tasks); API key is not returned
         "llm_api_url_public": gs.llm_api_url_public,
         "llm_model_public": gs.llm_model_public,
-        # Image-Endpoint (Bilder erstellen/editieren); API-Key wird nicht ausgegeben
+        # Image endpoint (create/edit images); API key is not returned
         "llm_image_api_url": gs.llm_image_api_url,
         "llm_image_model": gs.llm_image_model,
         "use_ldap": gs.use_ldap,
@@ -488,7 +488,7 @@ async def get_global_settings(
         "ldap_base_dn": gs.ldap_base_dn,
         "ldap_bind_dn": gs.ldap_bind_dn,
         "ldap_user_search": gs.ldap_user_search,
-        # OIDC (Secret wird nicht ausgegeben, nur ob gesetzt)
+        # OIDC (secret is not returned, only whether it is set)
         "use_oidc": bool(gs.use_oidc),
         "oidc_discovery_url": gs.oidc_discovery_url,
         "oidc_client_id": gs.oidc_client_id,
@@ -500,8 +500,8 @@ async def get_global_settings(
         "compute_enabled": bool(gs.compute_enabled),
         "compute_agents": gs.compute_agents or "",
         "workspace_gpu_enabled": bool(gs.workspace_gpu_enabled),
-        # .env/Compose deklariert einen lokalen Agent → Admin-UI zeigt ihn
-        # als "local"-Zeile an (relevant, wenn die gespeicherte Liste leer ist)
+        # .env/Compose declares a local agent → admin UI shows it
+        # as a "local" row (relevant when the stored list is empty)
         "compute_env_default": (
             {"name": "local", "url": COMPUTE_AGENT_URL, "key": COMPUTE_AGENT_KEY}
             if COMPUTE_AGENT_URL_EXPLICIT else None
@@ -515,12 +515,12 @@ async def update_global_settings(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Globale Systemeinstellungen aktualisieren."""
+    """Update global system settings."""
     gs = _ensure_global_settings(session)
 
-    # Nur nicht-None und nicht-leere Werte updaten
+    # Only update non-None and non-empty values
     update_data = data.model_dump(exclude_none=True)
-    # Empty string fuer ldap_bindpw ausschliessen (bestehendes PW beibehalten)
+    # Exclude empty string for ldap_bindpw (keep existing password)
     update_data = {k: v for k, v in update_data.items()
                    if not (k in ("ldap_bind_pw", "oidc_client_secret") and v == "")}
     for key, value in update_data.items():
@@ -548,7 +548,7 @@ async def update_global_settings(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# COMPUTE (Workspace-Aufgaben: Feature-Flag, Agent-Registry, Status)
+# COMPUTE (workspace tasks: feature flag, agent registry, status)
 # ═══════════════════════════════════════════════════════════════════
 
 class ComputeTestRequest(BaseModel):
@@ -561,10 +561,10 @@ async def compute_status(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Gesamter Compute-Status: Feature-Flag, GPU, Agenten + Health.
+    """Entire compute status: feature flag, GPU, agents + health.
 
-    Health-Cache (30 s) wird bewusst genutzt — für den expliziten
-    "Verbindung testen"-Button gibt es POST /compute/test.
+    The health cache (30 s) is deliberately used — for the explicit
+    "Test connection" button there is POST /compute/test.
     """
     from services.workspace_service import workspace_service
     return workspace_service.status(session)
@@ -575,7 +575,7 @@ async def compute_sessions(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Laufende Workspace-Sessions je Engine (Kurs/Aufgabe/Student/Image)."""
+    """Running workspace sessions per engine (course/task/student/image)."""
     from services.workspace_service import workspace_service
     return {"agents": workspace_service.engine_sessions(session)}
 
@@ -585,10 +585,10 @@ async def compute_test(
     data: ComputeTestRequest,
     current_user: User = Depends(require_global_admin()),
 ):
-    """Einzelnen Agent-Endpoint testen (ohne Cache, frische Health-Abfrage).
+    """Test a single agent endpoint (no cache, fresh health query).
 
-    Dient der Admin-Konsole: sowohl für die eingegebenen (noch nicht
-    gespeicherten) Registry-Werte als auch für gespeicherte Einträge.
+    Serves the admin console: both for the entered (not yet
+    saved) registry values and for saved entries.
     """
     from services.compute_client import ComputeAgentError, ComputeClient
 
@@ -613,7 +613,7 @@ async def compute_test(
 
 
 # ═══════════════════════════════════════════════════════════════════
-# KURSEINSTELLUNGEN (LLM, LDAP, Prompts)
+# COURSE SETTINGS (LLM, LDAP, prompts)
 # ═══════════════════════════════════════════════════════════════════
 
 @router.get("/courses/{course_id}/settings")
@@ -622,20 +622,20 @@ async def get_course_settings(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Kurs-Einstellungen laden mit effektiven Werten (global + Override)."""
+    """Load course settings with effective values (global + override)."""
     from services.settings_resolver import get_effective_llm_config, get_effective_ldap_config
 
-    # Lese nur den kurs-spezifischen Override (fuer Editierbarkeit)
+    # Read only the course-specific override (for editability)
     cs = session.exec(
         select(CourseSettings).where(CourseSettings.course_id == course_id)
     ).first()
 
-    # Berechne effektive Werte (mit global + env Fallback)
+    # Compute effective values (with global + env fallback)
     llm_cfg = get_effective_llm_config(session, course_id)
     ldap_cfg = get_effective_ldap_config(session, course_id)
 
     return {
-        # Kurs-Override (lokal gespeicherte Werte)
+        # Course override (locally stored values)
         "course_settings": {
             "id": cs.id if cs else None,
             "course_id": cs.course_id if cs else course_id,
@@ -648,7 +648,7 @@ async def get_course_settings(
             "ldap_bind_dn": cs.ldap_bind_dn if cs else None,
             "ldap_user_search": cs.ldap_user_search if cs else None,
         },
-        # Effektive Werte (was wirklich benutzt wird)
+        # Effective values (what is actually used)
         "effective": {
             "llm_api_url": llm_cfg["api_url"],
             "llm_model": llm_cfg["model"],
@@ -670,7 +670,7 @@ async def update_course_settings(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Kurs-Einstellungen aktualisieren."""
+    """Update course settings."""
     settings = session.exec(
         select(CourseSettings).where(CourseSettings.course_id == course_id)
     ).first()
@@ -678,9 +678,9 @@ async def update_course_settings(
     if not settings:
         settings = CourseSettings(course_id=course_id)
     
-    # Nur nicht-None und nicht-leere Werte updaten
+    # Only update non-None and non-empty values
     update_data = data.model_dump(exclude_none=True)
-    # Empty string für ldap_bind_pw ausschließen (bestehendes PW beibehalten)
+    # Exclude empty string for ldap_bind_pw (keep existing password)
     update_data = {k: v for k, v in update_data.items() if not (k == "ldap_bind_pw" and v == "")}
     for key, value in update_data.items():
         setattr(settings, key, value)
@@ -714,9 +714,9 @@ async def test_llm(
     current_user: User = Depends(require_global_admin()),
 ):
     """
-    Testet die LLM-Verbindung.
-    Nutzt die eingegebene URL/Modell oder falls leer die globale Konfiguration.
-    Sendet eine einfache Testanfrage und gibt Latenz zurueck.
+    Tests the LLM connection.
+    Uses the entered URL/model or, if empty, the global configuration.
+    Sends a simple test request and returns latency.
     """
     from time import monotonic
     from openai import AsyncOpenAI, APIConnectionError, APITimeoutError, AuthenticationError, BadRequestError
@@ -740,10 +740,10 @@ async def test_llm(
     test_error = None
     start = monotonic()
     try:
-        # Thinking-Modelle (z. B. Qwen3) verbrauchen erst viele Tokens fuer
-        # internes Denken — 10 reichten nicht und lieferten content=None.
-        # Fuer den reinen Verbindungstest denken wir gar nicht erst mit:
-        # chat_template_kwargs=enable_thinking:false -> Antwort in <1s statt ~2s.
+        # Thinking models (e.g. Qwen3) first spend many tokens on
+        # internal thinking — 10 were not enough and returned content=None.
+        # For the pure connection test we do not think at all:
+        # chat_template_kwargs=enable_thinking:false -> answer in <1s instead of ~2s.
         test_messages = [{"role": "user", "content": test_prompt}]
         try:
             response = await client.chat.completions.create(
@@ -754,8 +754,8 @@ async def test_llm(
                 extra_body={"chat_template_kwargs": {"enable_thinking": False}},
             )
         except BadRequestError:
-            # Provider ohne vLLM-Unterstützung lehnt chat_template_kwargs ab
-            # (z. B. OpenAI) — ohne Thinking-Optimierung erneut versuchen.
+            # Provider without vLLM support rejects chat_template_kwargs
+            # (e.g. OpenAI) — retry without the thinking optimization.
             response = await client.chat.completions.create(
                 model=model,
                 messages=test_messages,
@@ -805,10 +805,10 @@ async def test_llm_image(
     current_user: User = Depends(require_global_admin()),
 ):
     """
-    Testet den Image-Endpoint (Bilder erstellen/editieren).
-    Nutzt die eingegebene URL/das eingegebene Modell oder sonst die globale
-    Image-Konfiguration. Führt eine echte kleine Generierung (512×512) durch
-    und gibt Latenz zurueck.
+    Tests the image endpoint (create/edit images).
+    Uses the entered URL/model or otherwise the global
+    image configuration. Performs a real small generation (512×512)
+    and returns latency.
     """
     from time import monotonic
     from openai import AsyncOpenAI, APIConnectionError, APITimeoutError, AuthenticationError, BadRequestError
@@ -888,11 +888,11 @@ async def llm_debug_log(
     user_id: Optional[int] = Query(None),
     current_user: User = Depends(require_global_admin()),
 ):
-    """LLM-Debug-Log (paginiert, neueste zuerst) — Listenansicht NUR Metadaten.
+    """LLM debug log (paginated, newest first) — list view ONLY metadata.
 
-    Volltexte (System-Prompt/Prompt/Antwort/Thinking) liefert erst
-    GET /llm-debug-log/{entry_id} (Lazy-Loading in der UI).
-    Retention: letzte 7 Tage, harte Limits auf Einträge und Größe.
+    Full texts (system prompt/prompt/response/thinking) are only delivered by
+    GET /llm-debug-log/{entry_id} (lazy loading in the UI).
+    Retention: last 7 days, hard limits on entries and size.
     """
     return get_llm_debug_log(offset=offset, limit=limit, user_id=user_id)
 
@@ -902,7 +902,7 @@ async def llm_debug_entry_detail(
     entry_id: int,
     current_user: User = Depends(require_global_admin()),
 ):
-    """Kompletter LLM-Debug-Log-Eintrag (mit Volltexten) — Lazy-Loading beim Aufklappen."""
+    """Complete LLM debug log entry (with full texts) — lazy loading on expand."""
     entry = get_llm_debug_entry(entry_id)
     if entry is None:
         raise HTTPException(404, tr("Entry not found (possibly older than 7 days or purged)."))
@@ -919,7 +919,7 @@ async def test_oidc(
     session: Session = Depends(get_session),
     current_user: User = Depends(require_global_admin()),
 ):
-    """Prüft die Discovery-URL (Provider-Metadaten abrufbar + vollständig)."""
+    """Checks the discovery URL (provider metadata retrievable + complete)."""
     from services import oidc_service
     url = (data.discovery_url or "").strip() or oidc_service.get_config(session).get("discovery_url", "")
     if not url:
@@ -950,9 +950,9 @@ async def test_ldap(
     current_user: User = Depends(require_global_admin()),
 ):
     """
-    Testet die LDAP-Verbindung mit den eingegebenen Einstellungen.
-    Nutzt global_settings als Fallback, falls Felder nicht eingegeben wurden.
-    Bindet den Service-Account und fuehrt eine Test-Suche durch.
+    Tests the LDAP connection with the entered settings.
+    Uses global_settings as fallback if fields were not entered.
+    Binds the service account and performs a test search.
     """
     from ldap3 import Server, Connection, SUBTREE, ALL
     from services.settings_resolver import get_effective_ldap_config
@@ -977,7 +977,7 @@ async def test_ldap(
         return {"success": False, "error": tr("Bind failed: {error}", error=e)}
 
     try:
-        # Test-Suche: Nur die erste Entry finden
+        # Test search: find only the first entry
         conn.search(base_dn, "(objectClass=*)", search_scope=SUBTREE, size_limit=1)
         entries = conn.entries
         count = len(entries)

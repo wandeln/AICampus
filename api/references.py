@@ -1,10 +1,10 @@
 """
-Kurs-Quellen (BibTeX-artige Bibliothek): CRUD + BibTeX-Import (PROF/TUTOR/Admin).
+Course references (BibTeX-style library): CRUD + BibTeX import (PROF/TUTOR/Admin).
 
-Quellen werden im Markdown-Inhalt per @cite:{key} / @citet:{key} / @citep:{key}
-zitiert. Auflösung, Nummerierung (kursweit stabil = display_order) und das
-Quellenverzeichnis rendert der Client-Renderer (static/js/markdown-renderer.js);
-Datenquelle ist das "references"-Feld des script-refmap-Endpoints (api/script.py).
+References are cited in Markdown content via @cite:{key} / @citet:{key} / @citep:{key}.
+Resolution, numbering (stable course-wide = display_order) and the
+bibliography are rendered by the client renderer (static/js/markdown-renderer.js);
+the data source is the "references" field of the script-refmap endpoint (api/script.py).
 """
 
 import re
@@ -24,13 +24,13 @@ from services.timeutil import utc_iso
 
 router = APIRouter(prefix="/api", tags=["Quellen"])
 
-_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # @cite:{key}-Syntax erlaubt keine ':' o. ä.
+_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # @cite:{key} syntax does not allow ':' or similar
 
 
 class ReferenceBody(BaseModel):
     key: str = ""
     entry_type: str = "misc"
-    authors: list | str = ""  # Liste ODER Trenn-String ("and" / Komma)
+    authors: list | str = ""  # List OR separator string ("and" / comma)
     title: str = ""
     year: str = ""
     venue: str = ""
@@ -46,7 +46,7 @@ class BibImportBody(BaseModel):
     bibtex: str
 
 
-# ─── Helfer ─────────────────────────────────────────────────────────
+# ─── Helpers ─────────────────────────────────────────────────────────
 
 
 def _next_order(session: Session, course_id: int) -> int:
@@ -106,7 +106,7 @@ def _get_ref(session: Session, course_id: int, ref_id: int) -> CourseReference:
     return ref
 
 
-# ─── Endpunkte ──────────────────────────────────────────────────────
+# ─── Endpoints ──────────────────────────────────────────────────────
 
 
 @router.get("/courses/{course_id}/references")
@@ -115,7 +115,7 @@ async def list_references(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Alle Quellen des Kurses (Reihenfolge = Zitations-Nummer)."""
+    """All references of the course (order = citation number)."""
     refs = session.exec(
         select(CourseReference)
         .where(CourseReference.course_id == course_id)
@@ -132,7 +132,7 @@ async def create_reference(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Neue Quelle anlegen (manuell)."""
+    """Create a new reference (manually)."""
     user, _ = user_and_course
     body = ReferenceBody(**(await request.json()))
     key = (body.key or "").strip()
@@ -168,7 +168,7 @@ async def update_reference(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Quelle bearbeiten (alle Felder, inkl. Schlüssel)."""
+    """Edit reference (all fields, incl. key)."""
     ref = _get_ref(session, course_id, ref_id)
     body = ReferenceBody(**(await request.json()))
     new_key = (body.key or "").strip()
@@ -188,8 +188,8 @@ async def update_reference(
     session.add(ref)
     session.commit()
     session.refresh(ref)
-    # Live-Update: offene Skript-/Slides-Previews aktualisieren die Refmap
-    # (Zitationen lösen sonst erst nach Reload auf).
+    # Live update: open script/slides previews refresh the refmap
+    # (otherwise citations only resolve after a reload).
     notifications.push_content_updated(session, course_id, "reference", ref_id)
     return _ref_to_dict(ref)
 
@@ -201,16 +201,16 @@ async def delete_reference(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Quelle löschen (existierende @cite:-Referenzen im Inhalt zeigen ❓)."""
+    """Delete reference (existing @cite: references in the content show ❓)."""
     ref = _get_ref(session, course_id, ref_id)
     key = ref.key
-    # Versions-History der Quelle mit aufräumen
+    # Also clean up the reference's version history
     session.exec(delete(ContentVersion)
                  .where(ContentVersion.entity_type == "reference")
                  .where(ContentVersion.entity_id == ref_id))
     session.delete(ref)
     session.commit()
-    # Live-Update: Zitationen in offenen Previews zeigen jetzt ❓.
+    # Live update: citations in open previews now show ❓.
     notifications.push_content_updated(session, course_id, "reference", ref_id)
     return {"message": tr("Reference '{key}' deleted.", key=key)}
 
@@ -222,10 +222,10 @@ async def reorder_references(
     session: Session = Depends(get_session),
     _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Reihenfolge der Quellen ändern (nur PROF/TUTOR).
+    """Change the order of the references (PROF/TUTOR only).
 
-    ACHTUNG: Die Zitations-Nummern = Position in der Reihenfolge —
-    ein Verschieben ändert damit die Nummern aller Quellen.
+    CAUTION: citation numbers = position in the order —
+    moving one therefore changes the numbers of all references.
     """
     body = await request.json()
     ref_ids = body.get("reference_ids", [])
@@ -241,8 +241,8 @@ async def reorder_references(
             ref.display_order = idx
             session.add(ref)
     session.commit()
-    # Live-Update: Nummern = Position → alle Zitationen haben sich geändert.
-    # entity_id wird vom Client ignoriert (nur Trigger).
+    # Live update: numbers = position → all citations have changed.
+    # entity_id is ignored by the client (trigger only).
     notifications.push_content_updated(session, course_id, "reference", int(ref_ids[0]))
     return {"message": tr("Reference order updated.")}
 
@@ -254,7 +254,7 @@ async def import_bibtex(
     session: Session = Depends(get_session),
     user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
 ):
-    """Eingefügtes BibTeX einlesen; vorhandene Schlüssel werden übersprungen."""
+    """Read pasted BibTeX; existing keys are skipped."""
     user, _ = user_and_course
     body = BibImportBody(**(await request.json()))
     entries = bib.parse_bibtex(body.bibtex or "")

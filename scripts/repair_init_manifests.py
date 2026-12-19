@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Einmal-Reparatur der Init-Manifests (data/compute-assets/{course}/{task}/).
+"""One-off repair of the init manifests (data/compute-assets/{course}/{task}/).
 
-Hintergrund: Das Manifest listete früher nur die Schreib-Ergebnisse des
-jeweiligen Einzel-Builds (after−before-Diff). Dateien, die auf Disk schon
-vorhanden waren (z. B. aus einem früheren Build mit anderer Access-Config),
-fielen damit aus dem Manifest und wurden im Tutor-Baum unsichtbar
-([init]-Einträge).
+Background: the manifest used to list only the write results of the
+individual build (after−before diff). Files that already existed on disk
+(e.g. from an earlier build with a different access config)
+dropped out of the manifest and became invisible in the tutor tree
+([init] entries).
 
-Reparatur (spiegelt die neue Build-Semantik aus docker_ops._do_init_build):
-- private = Voll-Snapshot von .private/ (ohne init_private.sh)
-- shared  = alte Manifest-Einträge, die noch auf Disk existieren
-- seed    = alte Manifest-Einträge, die noch in .seeds/ existieren;
-            .seeds/-Dateien OHNE Manifest-Eintrag werden gelöscht
+Repair (mirrors the new build semantics from docker_ops._do_init_build):
+- private = full snapshot of .private/ (without init_private.sh)
+- shared  = old manifest entries that still exist on disk
+- seed    = old manifest entries that still exist in .seeds/;
+            .seeds/ files WITHOUT a manifest entry are deleted
 
-Nur Tasks mit vorhandenem Manifest sind betroffen. Idempot.
+Only tasks with an existing manifest are affected. Idempotent.
 
-Aufruf (root-Berechtigung für data/compute-assets):
+Usage (root permission for data/compute-assets):
     sudo python3 scripts/repair_init_manifests.py [--dry-run]
 """
 
@@ -68,7 +68,7 @@ def main() -> None:
             if sorted(data.get(k) or []) != new_data[k]:
                 print(f"  {k}: {sorted(data.get(k) or [])} → {new_data[k]}")
         if stale_seed_files:
-            print(f"  .seeds: alte Dateien löschen {stale_seed_files}")
+            print(f"  .seeds: delete old files {stale_seed_files}")
         if args.dry_run:
             continue
         m.write_text(
@@ -78,7 +78,7 @@ def main() -> None:
             (seeds / rel).unlink(missing_ok=True)
 
     if args.dry_run:
-        print("(dry-run: nichts geändert)")
+        print("(dry-run: nothing changed)")
 
 
 if __name__ == "__main__":

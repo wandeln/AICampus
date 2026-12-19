@@ -1,10 +1,10 @@
 """
-Bild-Generierung (Text→Bild) über den konfigurierten Image-Endpoint.
+Image generation (text→image) via the configured image endpoint.
 
-Getrennt von llm_service.py, weil es ein anderes Modell mit einem eigenen
-Client ist (OpenAI-kompatible /v1/images/generations, z. B. vLLM-Omni +
-Qwen-Image). Die Konfiguration (URL/Key/Modell) liefert get_effective_llm_config()
-unter den Keys api_url_image / api_key_image / model_image (global, Admin).
+Separate from llm_service.py because it is a different model with its own
+client (OpenAI-compatible /v1/images/generations, e.g. vLLM-Omni +
+Qwen-Image). The configuration (URL/key/model) is provided by get_effective_llm_config()
+under the keys api_url_image / api_key_image / model_image (global, admin).
 """
 
 import base64
@@ -27,24 +27,24 @@ from services.llm_service import record_llm_debug_entry
 logger = logging.getLogger("aicampus.image_service")
 
 DEFAULT_IMAGE_SIZE = "1024x1024"
-# Vom laufenden Endpoint geprüfte, akzeptierte Größen (Probe 11/2026).
+# Accepted sizes verified against the running endpoint (probe 11/2026).
 ALLOWED_IMAGE_SIZES = {"512x512", "768x768", "1024x1024", "1024x768", "768x1024"}
 
-# MIME → Dateierweiterung (für save_upload/replace_file).
+# MIME → file extension (for save_upload/replace_file).
 _MIME_TO_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 
-# Max. Kantenlänge des Ausgangsbilds für den Edit-Call. Größere Bilder werden
-# runterskaliert, damit der (Base64-)Versand und das Modell nicht mit übermäßig
-# großen Eingaben arbeiten.
+# Max. edge length of the source image for the edit call. Larger images are
+# scaled down so that the (base64) transfer and the model do not work with
+# excessively large inputs.
 MAX_EDIT_INPUT_PX = 2048
 
 
 def downscale_for_edit(data: bytes, max_px: int = MAX_EDIT_INPUT_PX) -> tuple[bytes, Optional[str]]:
-    """Skaliert ein Ausgangsbild für den Edit-Call: längste Kante <= max_px px.
+    """Scales a source image for the edit call: longest edge <= max_px px.
 
-    Kleine Bilder bleiben unverändert (mime=None). Transparenz wird als PNG,
-    ansonsten als JPEG (q90) neu kodiert. Bei Decodier-Fehler unverändert.
-    Returns: (bytes, mime) — mime=None ⇒ unverändert, alten mime behalten.
+    Small images stay unchanged (mime=None). Transparency is re-encoded as PNG,
+    otherwise as JPEG (q90). On decode error unchanged.
+    Returns: (bytes, mime) — mime=None ⇒ unchanged, keep the old mime.
     """
     try:
         from io import BytesIO
@@ -68,7 +68,7 @@ def downscale_for_edit(data: bytes, max_px: int = MAX_EDIT_INPUT_PX) -> tuple[by
         out = BytesIO()
         im.resize((nw, nh), Image.LANCZOS).save(out, "JPEG", quality=90)
         return out.getvalue(), "image/jpeg"
-    except Exception:  # noqa: BLE001 — Decodier-Fehler ⇒ unverändert weiterspielen
+    except Exception:  # noqa: BLE001 — decode error ⇒ pass through unchanged
         return data, None
 
 
@@ -78,16 +78,16 @@ async def generate_image(
     config: Optional[dict] = None,
     timeout: float = 180.0,
 ) -> dict:
-    """Erzeugt ein Bild (Text→Bild) über den globalen Image-Endpoint.
+    """Generates an image (text→image) via the global image endpoint.
 
-    config: Aus get_effective_llm_config() — nutzt die Keys
+    config: From get_effective_llm_config() — uses the keys
     "api_url_image", "api_key_image", "model_image".
 
     Returns:
         {"success": True, "data": {"png_bytes": bytes, "mime": str,
          "revised_prompt": str, "model": str, "url": Optional[str],
          "latency_ms": int}}
-        ODER {"success": False, "error": str}
+        OR {"success": False, "error": str}
     """
     cfg = config or {}
     api_url = cfg.get("api_url_image")
@@ -114,7 +114,7 @@ async def generate_image(
         if b64:
             png_bytes = base64.b64decode(b64)
         elif url:
-            # Fallback für Endpoints, die eine URL statt Base64 liefern.
+            # Fallback for endpoints that return a URL instead of base64.
             async with AsyncClient(timeout=60) as http:
                 r = await http.get(url)
                 r.raise_for_status()
@@ -129,7 +129,7 @@ async def generate_image(
         error = tr("Authentication failed: {error}", error=str(e))
     except BadRequestError as e:
         error = tr("Image request rejected (possibly wrong model or size): {error}", error=str(e))
-    except Exception as e:  # noqa: BLE001 — Fehlermeldung an die UI, kein Crash
+    except Exception as e:  # noqa: BLE001 — error message to the UI, no crash
         error = tr("Error during image generation: {error}", error=str(e))
     finally:
         await client.close()
@@ -170,9 +170,9 @@ async def edit_image(
     config: Optional[dict] = None,
     timeout: float = 180.0,
 ) -> dict:
-    """Erzeugt ein bearbeitetes Bild (Bild→Bild) über den Image-Endpoint
-    (POST /v1/images/edits). `base_image` = (bytes, mime) des Ausgangsbilds;
-    `prompt` beschreibt die gewünschte Änderung. Gleiche Rückgabe wie generate_image()."""
+    """Generates an edited image (image→image) via the image endpoint
+    (POST /v1/images/edits). `base_image` = (bytes, mime) of the source image;
+    `prompt` describes the desired change. Same return as generate_image()."""
     cfg = config or {}
     api_url = cfg.get("api_url_image")
     api_key = cfg.get("api_key_image") or "sk-default"
@@ -220,7 +220,7 @@ async def edit_image(
         error = tr("Authentication failed: {error}", error=str(e))
     except BadRequestError as e:
         error = tr("Image edit rejected (possibly wrong model, size or source image): {error}", error=str(e))
-    except Exception as e:  # noqa: BLE001 — Fehlermeldung an die UI, kein Crash
+    except Exception as e:  # noqa: BLE001 — error message to the UI, no crash
         error = tr("Error during image editing: {error}", error=str(e))
     finally:
         await client.close()

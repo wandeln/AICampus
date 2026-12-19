@@ -1,12 +1,12 @@
-// Kamera/Mikrofon im Applet (Iframe-Seite) — wird serverseitig inline in
-// jedes HTML-Applet injiziert (main.py, _APPLET_API_SCRIPT).
+// Camera/microphone in the applet (iframe side) — injected inline server-side into
+// every HTML applet (main.py, _APPLET_API_SCRIPT).
 //
-// Chrome erlaubt getUserMedia in sandboxed Iframes ohne allow-same-origin
-// nicht ("Invalid security origin"). Daher: navigator.mediaDevices.getUserMedia
-// wird hier ersetzt — die Host-Seite (markdown-renderer.js, Applet-Media-Host)
-// öffnet Kamera/Mikrofon (nur bei deklariertem Meta-Tag aicampus-permissions) und
-// schickt Video-Frames (ImageBitmap) und Audio-Samples per postMessage.
-// Daraus entsteht hier wieder ein normaler MediaStream (Canvas-captureStream
+// Chrome does not allow getUserMedia in sandboxed iframes without allow-same-origin
+// ("Invalid security origin"). Therefore: navigator.mediaDevices.getUserMedia
+// is replaced here — the host page (markdown-renderer.js, applet media host)
+// opens camera/microphone (only with the declared meta tag aicampus-permissions) and
+// sends video frames (ImageBitmap) and audio samples via postMessage.
+// From these a normal MediaStream is rebuilt here (canvas captureStream
 // + AudioContext → MediaStreamDestination).
 (function () {
   if (window.parent === window || window.__aicampusMedia) return;
@@ -97,7 +97,7 @@
     } else if (d.source === "aicampus-media-audio") {
       if (s.ac) {
         s.q.push(d.data);
-        if (s.q.length > 16) s.q.splice(0, s.q.length - 8); // Latenz begrenzen
+        if (s.q.length > 16) s.q.splice(0, s.q.length - 8); // limit latency
       }
     } else if (d.source === "aicampus-media-ready") {
       ready(s, d.id, d);

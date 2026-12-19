@@ -8,9 +8,9 @@
 
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-    <!-- ─── LEFT: Navigation ─────────────────────────────────── -->
+    <!-- ─── LEFT: navigation ─────────────────────────────────── -->
     <div class="space-y-2">
-      {# Warnungen: Rahmen + Zähler, sobald services/admin_warnings.py etwas meldet #}
+      {# Warnings: frame + counter as soon as services/admin_warnings.py reports something #}
       {% set has_critical = admin_warnings | selectattr("level", "equalto", "critical") | list | length > 0 %}
       <button onclick="showSection('warnings')" class="admin-nav w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition {% if has_critical %}ring-2 ring-red-500{% elif admin_warnings %}ring-2 ring-amber-400{% endif %}" data-section="warnings">
         ⚠️ {{ _('Warnings') }}
@@ -45,7 +45,7 @@
     <!-- ─── RIGHT: Content Area ──────────────────────────────── -->
     <div class="lg:col-span-2">
 
-      <!-- ═══ WARNUNGEN ═══ -->
+      <!-- ═══ WARNINGS ═══ -->
       <div id="section-warnings" class="admin-section hidden">
         <h2 class="text-xl font-semibold text-gray-800 mb-4">{{ _('Warnings') }}</h2>
         {% for w in admin_warnings %}
@@ -59,7 +59,7 @@
         <p class="text-xs text-gray-500 mt-4">{{ _('Checked each time this page is loaded: age of the last successful backup, free disk space, trash cleanup, security-relevant configuration.') }}</p>
       </div>
 
-      <!-- ═══ KURSE ═══ -->
+      <!-- ═══ COURSES ═══ -->
       <div id="section-courses" class="admin-section hidden">
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-xl font-semibold text-gray-800">{{ _('Courses') }}</h2>
@@ -183,7 +183,7 @@
         </div>
       </div>
 
-      <!-- ═══ ANALYTICS (Default-Sektion) ═══ -->
+      <!-- ═══ ANALYTICS (default section) ═══ -->
       <div id="section-analytics" class="admin-section">
         <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
           <h2 class="text-xl font-semibold text-gray-800">{{ _('Usage analytics') }}</h2>
@@ -224,7 +224,7 @@
           </div>
         </div>
 
-        <!-- DAU-Chart -->
+        <!-- DAU chart -->
         <div class="card p-4 mb-4">
           <h3 class="font-semibold text-gray-800 mb-3">{{ _('Active users per day (DAU)') }}</h3>
           <div class="h-64 relative">
@@ -293,7 +293,7 @@
           </div>
         </div>
 
-        <!-- Sokratische Hints -->
+        <!-- Socratic hints -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 class="font-semibold text-gray-800">{{ _('Socratic hints') }}</h3>
@@ -329,7 +329,7 @@
           </div>
         </div>
 
-        <!-- Skript-Fragen -->
+        <!-- Script questions -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 class="font-semibold text-gray-800">{{ _('Lecture notes & slide questions') }}</h3>
@@ -366,7 +366,7 @@
           </div>
         </div>
 
-        <!-- Private Notizen / Markierungen (nur Zahlen, keine Inhalte) -->
+        <!-- Private notes / markers (numbers only, no contents) -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 class="font-semibold text-gray-800">{{ _('Private notes & highlights') }}</h3>
@@ -405,7 +405,7 @@
           </div>
         </div>
 
-        <!-- Content Gallery -->
+        <!-- Content gallery -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 class="font-semibold text-gray-800">Content Gallery</h3>
@@ -445,7 +445,7 @@
           </div>
         </div>
 
-        <!-- DM-Nutzung -->
+        <!-- DM usage -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 class="font-semibold text-gray-800">{{ _('Messages (DM)') }}</h3>
@@ -481,7 +481,7 @@
           </div>
         </div>
 
-        <!-- Top-Seiten -->
+        <!-- Top pages -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 class="font-semibold text-gray-800">{{ _('Top pages') }}</h3>
@@ -496,19 +496,19 @@
         </div>
 
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
-          <!-- Top-Kurse -->
+          <!-- Top courses -->
           <div class="card p-4">
             <h3 class="font-semibold text-gray-800 mb-3">{{ _('Top courses') }}</h3>
             <div id="top-courses-table"></div>
           </div>
-          <!-- Top-User -->
+          <!-- Top users -->
           <div class="card p-4">
             <h3 class="font-semibold text-gray-800 mb-3">{{ _('Most active users') }}</h3>
             <div id="top-users-table"></div>
           </div>
         </div>
 
-        <!-- MCP-Nutzung (ChatGPT & Co.) -->
+        <!-- MCP usage (ChatGPT & co.) -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 class="font-semibold text-gray-800">{{ _('MCP usage (ChatGPT & co.)') }}</h3>
@@ -544,13 +544,13 @@
           </div>
         </div>
 
-        <!-- Letzte MCP-Calls -->
+        <!-- Latest MCP calls -->
         <div class="card p-4 mb-4">
           <h3 class="font-semibold text-gray-800 mb-3">{{ _('Recent MCP calls') }}</h3>
           <div id="mcp-recent-table" class="overflow-x-auto"></div>
         </div>
 
-        <!-- Handschrift → LaTeX -->
+        <!-- Handwriting → LaTeX -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h3 class="font-semibold text-gray-800">{{ _('Handwriting → LaTeX') }}</h3>
@@ -581,7 +581,7 @@
           </div>
         </div>
 
-        <!-- Letzte Aktivität -->
+        <!-- Latest activity -->
         <div class="card p-4">
           <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
             <h3 class="font-semibold text-gray-800">{{ _("Recent activity") }} <span id="analytics-user-filter-label" class="text-sm font-normal text-gray-400"></span></h3>
@@ -590,7 +590,7 @@
           <div id="recent-activity-table" class="overflow-x-auto"></div>
         </div>
 
-        <!-- Chart.js (MIT) — lokal gespiegelt -->
+        <!-- Chart.js (MIT) — mirrored locally -->
         <script src="{{ asset('vendor/chart.umd.js') }}"></script>
       </div>
 
@@ -843,7 +843,7 @@
                 </p>
               </div>
 
-              <!-- ─── Globale Compute-Engines ─── -->
+              <!-- ─── Global compute engines ─── -->
               <div class="border-t border-gray-200 pt-4">
                 <div class="flex items-center justify-between mb-2">
                   <h3 class="text-sm font-semibold text-gray-700">{{ _('Global compute engines') }}</h3>
@@ -856,7 +856,7 @@
                   ({{ _("see") }} <code class="font-mono">deploy/README.md</code>).
                 </p>
                 <style>
-                  /* Chevron der Compute-Engine-Zeilen: animiert (analog Kurs-Material-Import) */
+                  /* Chevron of the compute engine rows: animated (analogous to course material import) */
                   .eng-details .eng-chevron { transition: transform 0.2s ease; }
                   .eng-details[open] .eng-chevron { transform: rotate(180deg); }
                 </style>
@@ -866,7 +866,7 @@
                 </button>
               </div>
 
-              <!-- ─── Globale Image-Specs ─── -->
+              <!-- ─── Global image specs ─── -->
               <div class="border-t border-gray-200 pt-4">
                 <div id="admin-specs-section"></div>
               </div>
@@ -876,7 +876,7 @@
 
         <script src="{{ asset('js/image-specs-ui.js') }}"></script>
 
-      <!-- ═══ LLM-DEBUG-LOG ═══ -->
+      <!-- ═══ LLM DEBUG LOG ═══ -->
       <div id="section-llm-debug" class="admin-section hidden">
         <div class="flex items-center justify-between mb-4">
           <h2 class="text-xl font-semibold text-gray-800">{{ _('LLM debug log') }}</h2>
@@ -1019,17 +1019,17 @@
     document.querySelector(`.admin-nav[data-section="${section}"]`).classList.add('bg-blue-50', 'text-blue-700', 'font-medium');
     document.querySelector(`.admin-nav[data-section="${section}"]`).classList.remove('text-gray-600');
 
-    // Beim Aufruf der Settings-Sektionen (früher „Systemeinstellungen“):
-    // Settings vom Server laden (betrifft LLM, LDAP + Compute gemeinsam)
+    // When opening the settings sections (formerly "System settings"):
+    // load settings from the server (affects LLM, LDAP + compute together)
     if (section === 'llm' || section === 'ldap' || section === 'oidc' || section === 'compute') loadSettings();
-    // Beim Aufruf des Compute-Bereichs: Engine-Status aktualisieren
+    // When opening the compute area: update engine status
     if (section === 'compute') refreshEngineStatus();
-    // Beim Aufruf des LLM-Debug-Logs: Log vom Server laden
+    // When opening the LLM debug log: load the log from the server
     if (section === 'llm-debug') loadLlmDebugLog();
-    // Beim Aufruf des Analytics-Dashboards: Daten vom Server laden
+    // When opening the analytics dashboard: load data from the server
     if (section === 'analytics') loadAnalytics();
 
-    // Hash synchron halten (z. B. Deep-Link /admin#compute)
+    // Keep the hash in sync (e.g. deep link /admin#compute)
     history.replaceState(null, '', '#' + section);
   }
 
@@ -1235,7 +1235,7 @@
       try {
         detail = (await res.json()).detail;
       } catch (_) {
-        detail = null; // Nicht-JSON-Antwort (z. B. 500 Plain-Text)
+        detail = null; // non-JSON response (e.g. 500 plain text)
       }
 
       if (!res.ok) {
@@ -1290,30 +1290,30 @@
 
       const data = await res.json();
 
-      // LLM-Fields befuellen
+      // Fill LLM fields
       document.getElementById('setting-llm-url').value = data.llm_api_url || '';
       document.getElementById('setting-llm-model').value = data.llm_model || '';
       document.getElementById('setting-llm-key').value = '';
 
-      // Public Endpoint (nicht-sensitive Aufgaben); Key wird NICHT befuellen
+      // Public endpoint (non-sensitive tasks); key is NOT filled
       document.getElementById('setting-llm-url-public').value = data.llm_api_url_public || '';
       document.getElementById('setting-llm-model-public').value = data.llm_model_public || '';
       document.getElementById('setting-llm-key-public').value = '';
 
-      // Image Endpoint (Bilder); Key wird NICHT befuellen
+      // Image endpoint (images); key is NOT filled
       document.getElementById('setting-llm-url-image').value = data.llm_image_api_url || '';
       document.getElementById('setting-llm-model-image').value = data.llm_image_model || '';
       document.getElementById('setting-llm-key-image').value = '';
 
-      // LDAP-Fields befuellen
+      // Fill LDAP fields
       document.getElementById('setting-ldap-enabled').checked = data.use_ldap || false;
       document.getElementById('setting-ldap-server').value = data.ldap_server || '';
       document.getElementById('setting-ldap-base').value = data.ldap_base_dn || '';
       document.getElementById('setting-ldap-bind').value = data.ldap_bind_dn || '';
       document.getElementById('setting-ldap-search-filter').value = data.ldap_user_search || '(sAMAccountName={username})';
-      // Password-Feld NICHT befuellen (Sicherheit)
+      // Do NOT fill the password field (security)
 
-      // OIDC-Fields befuellen (Secret NICHT)
+      // Fill OIDC fields (secret NOT)
       document.getElementById('setting-oidc-enabled').checked = data.use_oidc || false;
       document.getElementById('setting-oidc-discovery').value = data.oidc_discovery_url || '';
       document.getElementById('setting-oidc-client-id').value = data.oidc_client_id || '';
@@ -1324,10 +1324,10 @@
       document.getElementById('setting-oidc-label').value = data.oidc_button_label || '';
       document.getElementById('oidc-redirect-uri').value = location.origin + '/auth/oidc/callback';
 
-      // LDAP-Felder ein/ausblenden
+      // Show/hide LDAP fields
       document.getElementById('ldap-fields').classList.toggle('hidden', !data.use_ldap);
 
-      // Compute/Workspace-Felder befüllen
+      // Fill compute/workspace fields
       envDefault = null;
       if (data.compute_env_default && data.compute_env_default.url) {
         envDefault = {
@@ -1353,8 +1353,8 @@
           showToast(_("Engine registry (JSON) is invalid — please fix it."), 'error');
         }
       }
-      // Keine gespeicherten Engines + .env/Compose deklariert lokalen Agent
-      // → als "local"-Zeile anzeigen (statt unsichtbarem .env-Fallback)
+      // No saved engines + .env/compose declares a local agent
+      // → show as "local" row (instead of an invisible .env fallback)
       if (!computeEngines.length && envDefault) {
         computeEngines = [{ ...envDefault }];
       }
@@ -1365,9 +1365,9 @@
     }
   }
 
-  // ─── Compute / Workspace (Globale Compute-Engines) ─────────────
-  let computeEngines = [];     // [{name, url, key}] (env: true = .env/Compose-Engine)
-  let envDefault = null;       // .env/Compose-Engine (aktiv, solange Liste leer)
+  // ─── Compute / workspace (global compute engines) ─────────────
+  let computeEngines = [];     // [{name, url, key}] (env: true = .env/compose engine)
+  let envDefault = null;       // .env/compose engine (active as long as the list is empty)
   let engineStatus = {};       // name → {healthy, gpu, gpu_info, error, url}
   let engineSessions = {};     // name → [{key, image, course, task, user}]
   let sessionsLoaded = false;
@@ -1398,7 +1398,7 @@
         return false;
       }
       showToast(_("Engines saved."), 'success');
-      // Leere Liste + .env/Compose-Agent: Fallback bleibt aktiv → Zeile wiederherstellen
+      // Empty list + .env/compose agent: fallback stays active → restore the row
       if (!valid.length && envDefault) {
         computeEngines = [{ ...envDefault }];
         renderComputeEngines();
@@ -1435,12 +1435,12 @@
     renderEngineGpus(wrap.querySelector('.eng-gpus'), i, st);
   }
 
-  // ─── Sessions je Engine (Chips in der Zeile + Listen im Details) ────
-  // Daten: GET /api/admin/compute/sessions (ein Call für alle Engines),
-  // gefüllt bei refreshEngineStatus() — beim Öffnen des Compute-Bereichs
-  // und pro „Status aktualisieren"/⟳. Pro Session: Kurs + Aufgabe +
-  // Student + Image, dazu RAM (aktiv) und Disk (aktiv + inaktiv; der
-  // Agent misst beides im 10-s-Zyklus, Disk hostseitig am Volume).
+  // ─── Sessions per engine (chips in the row + lists in the details) ────
+  // Data: GET /api/admin/compute/sessions (one call for all engines),
+  // filled on refreshEngineStatus() — when opening the compute area
+  // and per "Refresh status"/⟳. Per session: course + task +
+  // student + image, plus RAM (active) and disk (active + inactive; the
+  // agent measures both in a 10 s cycle, disk host-side at the volume).
   function fmtBytes(n) {
     if (n == null || !isFinite(n)) { return ''; }
     const u = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -1458,7 +1458,7 @@
     const parts = [];
     if (s.active && s.mem != null) { parts.push('RAM ' + fmtBytes(s.mem)); }
     if (s.backed_up) {
-      // Volume liegt als tar.gz auf dem Server (Sleep-Backup)
+      // Volume lies as tar.gz on the server (sleep backup)
       parts.push('💾 ' + _("Backup on server"));
     } else if (s.disk != null) {
       const q = s.disk_quota_mb ? ' / ' + fmtBytes(s.disk_quota_mb * 1024 * 1024) : '';
@@ -1527,9 +1527,9 @@
     Array.from(list.children).forEach(wrap => renderEngineSessions(wrap));
   }
 
-  // GPU-Regel je Engine (Checkboxen, Auto-Save): null/undefined = alle,
-  // "none" = nur CPU, [0, 2] = nur diese Devices. Alle Container der Engine
-  // starten automatisch mit den erlaubten GPUs.
+  // GPU rule per engine (checkboxes, auto-save): null/undefined = all,
+  // "none" = CPU only, [0, 2] = only these devices. All containers of the engine
+  // start automatically with the allowed GPUs.
   function renderEngineGpus(box, i, st) {
     if (!box) { return; }
     box.innerHTML = '';
@@ -1572,7 +1572,7 @@
       hint.textContent = _("All containers of this engine start with the allowed GPUs (none = CPU only).");
       box.appendChild(hint);
     } else if (st.gpu) {
-      // GPU da, aber Liste nicht sichtbar (Agent ohne nvidia-smi-Sichtbarkeit)
+      // GPU present, but list not visible (agent without nvidia-smi visibility)
       const allowed = a.gpus !== 'none';
       box.innerHTML = label;
       const l = document.createElement('label');
@@ -1591,9 +1591,9 @@
 
   function renderComputeEngines() {
     const list = document.getElementById('compute-engine-list');
-    // Offen-Zustand pro Engine (per Name) vor dem DOM-Tausch aus dem Live-DOM
-    // übernehmen — wie im Kurs-Material-Import: toggle-Events beim
-    // innerHTML-Tausch feuern unzuverlässig, das DOM-Lesen ist eindeutig.
+    // Take over the open state per engine (by name) from the live DOM before
+    // the DOM swap — as in the course material import: toggle events
+    // fire unreliably on the innerHTML swap, reading the DOM is unambiguous.
     const openByName = {};
     list.querySelectorAll('details.eng-details').forEach(d => {
       if (d.dataset.name) openByName[d.dataset.name] = d.open;
@@ -1649,9 +1649,9 @@
         '<button class="eng-del text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50" title="' + (a.env ? _(".env/Compose engine — cannot be removed here") : _("Only delete the connection in AICampus — the images remain on the engine")) + '">🗑 ' + _("Remove engine…") + '</button>' +
         '</div>' +
         '</div>';
-      // Interaktive Elemente im Summary dürfen das Details nicht umklappen
-      // (Fokus/Typing bleiben erhalten — Focus passiert per mousedown, das
-      // preventDefault hier betrifft nur die Click-Default-Aktion).
+      // Interactive elements in the summary must not collapse the details
+      // (focus/typing are preserved — focus happens on mousedown, the
+      // preventDefault here only affects the click default action).
       d.querySelector('summary').addEventListener('click', (e) => {
         if (e.target.closest('input,button,select,label,a')) e.preventDefault();
       });
@@ -1673,7 +1673,7 @@
       d.querySelector('.eng-sess-refresh').onclick = () => loadEngineSessions();
       d.querySelector('.eng-imgs-refresh').onclick = () => loadEngineImages(d, i);
       d.querySelector('.eng-imgs-add').onclick = () => installEngineImage(d, i);
-      // Images lazy laden: erst beim ersten Aufklappen der Zeile
+      // Load images lazily: only on the first expansion of the row
       d.addEventListener('toggle', () => {
         if (d.open && !d.dataset.imgsLoaded) { loadEngineImages(d, i); }
       });
@@ -1760,13 +1760,13 @@
     loadEngineSessions();
   }
 
-  // ─── Images je Engine (im Dropdown der Engine-Zeile) ───────────
+  // ─── Images per engine (in the dropdown of the engine row) ───────────
 
-  // Spec-Dropdown befüllen — NUR globale Specs (auf globalen Engines sind
-  // keine Kurs-Images zulässig); bereits installierte Specs werden
-  // ausgeblendet, laufende Builds deaktiviert (Status aus spec_status).
+  // Fill the spec dropdown — ONLY global specs (no course images are allowed
+  // on global engines); already installed specs are
+  // hidden, running builds disabled (status from spec_status).
   function updateEngineSpecOptions(panel, specStatus) {
-    panel._specStatus = specStatus || {}; // letzter bekannter Status gewinnt
+    panel._specStatus = specStatus || {}; // last known status wins
     const sel = panel.querySelector('.eng-imgs-spec');
     if (!sel) { return; }
     if (!globalSpecsCache) {
@@ -1776,12 +1776,12 @@
         .catch(() => []);
     }
     globalSpecsCache.then(specs => {
-      if (!panel.querySelector('.eng-imgs-spec')) { return; } // Panel weg
+      if (!panel.querySelector('.eng-imgs-spec')) { return; } // panel gone
       const st = panel._specStatus || {};
       sel.innerHTML = '<option value="">' + _("(select global image spec …)") + '</option>';
       specs.filter(s => s.scope === 'global').forEach(s => {
         const status = st[s.id];
-        if (status && status.installed) { return; } // bereits installiert
+        if (status && status.installed) { return; } // already installed
         const opt = document.createElement('option');
         opt.value = String(s.id);
         opt.textContent = s.name +
@@ -1913,13 +1913,13 @@
       llm_api_url: document.getElementById('setting-llm-url').value.trim() || null,
       llm_api_key: document.getElementById('setting-llm-key').value.trim() || null,
       llm_model: document.getElementById('setting-llm-model').value.trim() || null,
-      // Public Endpoint: URL/Modell "" = Fallback auf Private Endpoint (erlaubt Löschen);
-      // API-Key "" = bestehenden Key behalten (Feld wird nicht befuellt).
+      // Public endpoint: URL/model "" = fallback to private endpoint (allows deleting);
+      // API key "" = keep the existing key (field is not filled).
       llm_api_url_public: document.getElementById('setting-llm-url-public').value.trim(),
       llm_api_key_public: document.getElementById('setting-llm-key-public').value.trim() || null,
       llm_model_public: document.getElementById('setting-llm-model-public').value.trim(),
-      // Image Endpoint: URL/Modell "" = Fallback auf config.py-Defaults (erlaubt Löschen);
-      // API-Key "" = bestehenden Key behalten (Feld wird nicht befuellt).
+      // Image endpoint: URL/model "" = fallback to config.py defaults (allows deleting);
+      // API key "" = keep the existing key (field is not filled).
       llm_image_api_url: document.getElementById('setting-llm-url-image').value.trim(),
       llm_image_api_key: document.getElementById('setting-llm-key-image').value.trim() || null,
       llm_image_model: document.getElementById('setting-llm-model-image').value.trim(),
@@ -2115,7 +2115,7 @@
     }
   }
 
-  // ─── Test Image Endpoint (echte Mini-Generierung) ───────────────
+  // ─── Test image endpoint (real mini generation) ───────────────
   async function testLlmImageConnection() {
     const url = document.getElementById('setting-llm-url-image').value.trim();
     const model = document.getElementById('setting-llm-model-image').value.trim();
@@ -2162,7 +2162,7 @@
       try {
         detail = (await res.json()).detail;
       } catch (_) {
-        detail = null; // Nicht-JSON-Antwort (z. B. 500 Plain-Text)
+        detail = null; // non-JSON response (e.g. 500 plain text)
       }
 
       if (!res.ok) {
@@ -2223,22 +2223,22 @@
       const data = await res.json();
       if (!res.ok) {
         showToast(data.detail || _("Error while changing the role."), 'error');
-        // Rollback: Select auf den vorherigen Wert zuruecksetzen
+        // Rollback: reset the select to the previous value
         const row = selectEl.closest('tr');
         const editBadge = row.querySelector('td:nth-child(4) span:not(.role-select)');
         if (editBadge && editBadge.textContent.includes('(du)')) {
-          // Nicht moeglich — das sollte hier nicht vorkommen
+          // Not possible — this should not happen here
         }
-        // Wir setzen den Select auf den Wert zurueck, der vor dem onchange stand.
-        // Da wir den alten Wert nicht mehr wissen, reloaden wir.
+        // We set the select back to the value before the onchange.
+        // Since we no longer know the old value, we reload.
         location.reload();
         return;
       }
 
-      // Dropdown bleibt am Platz — Wert ist schon auf newRole
+      // Dropdown stays in place — value is already newRole
       selectEl.value = newRole;
 
-      // Farbcodierung des Dropdowns aktualisieren
+      // Update the color coding of the dropdown
       if (newRole === 'ADMIN') {
         selectEl.className = 'role-select border border-red-200 rounded px-2 py-1 text-xs font-semibold bg-red-50 text-red-700 focus:outline-none focus:ring-2 focus:ring-blue-500';
       } else if (newRole === 'STAFF') {
@@ -2253,7 +2253,7 @@
     }
   }
 
-  // ─── LLM Debug Log (paginiert + Lazy-Loading der Volltexte) ──
+  // ─── LLM debug log (paginated + lazy loading of the full texts) ──
   let llmDebugEntries = null;
   let llmDebugTotal = 0;
   let llmDebugUsers = [];
@@ -2318,7 +2318,7 @@
     const sel = document.getElementById('llm-debug-user-filter');
     if (!sel) return;
     const prev = sel.value;
-    // Distinct Nutzer server-seitig (kompletttes Retention-Fenster)
+    // Distinct users server-side (complete retention window)
     sel.innerHTML = '<option value="">' + _("User: all") + '</option>'
       + llmDebugUsers.map(u =>
           '<option value="' + u.id + '">' + llmDebugEsc(u.name) + '</option>').join('');
@@ -2349,7 +2349,7 @@
 
   window.addEventListener('scroll', maybeLoadMoreLlmDebug, { passive: true });
 
-  // Volltexte (System-Prompt/Prompt/Antwort/Thinking) — erst nach Lazy-Load verfügbar
+  // Full texts (system prompt/prompt/response/thinking) — only available after lazy load
   function llmDebugBodyHTML(d) {
     let html = '';
     if (d.error) {
@@ -2381,7 +2381,7 @@
     const bodyContent = cached
       ? llmDebugBodyHTML(cached)
       : '<div class="text-xs text-gray-400">' + _("Content (prompts, answer, …) is loaded when expanded.") + '</div>';
-    // Fehlgeschlagener Call, der trotzdem Output (z. B. partiell vor Timeout) geloggt hat
+    // Failed call that nevertheless logged output (e.g. partial before timeout)
     let outputChip = '';
     if (!e.success && (e.response_chars || e.thinking_chars)) {
       const bits = [];
@@ -2409,8 +2409,8 @@
       + '</div>';
   }
 
-  // Lazy-Loading: Volltexte erst beim ersten Aufklappen eines Eintrags laden
-  // (toggle-Event bubblert nicht → Capture auf dem List-Container)
+  // Lazy loading: load full texts only on the first expansion of an entry
+  // (toggle event does not bubble → capture on the list container)
   async function onLlmDebugToggle(ev) {
     const det = ev.target.closest ? ev.target.closest('details[data-entry-id]') : null;
     if (!det || !det.open) return;
@@ -2441,8 +2441,8 @@
 
     const searchEl = document.getElementById('llm-debug-search');
     const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
-    // NUR Metadaten filtern (Prompt/Antwort/Thinking werden erst lazy geladen
-    // und sind deshalb nicht durchsuchbar); Timestamp als de-DE-String + roh.
+    // Filter ONLY metadata (prompt/response/thinking are loaded lazily
+    // and are therefore not searchable); timestamp as de-DE string + raw.
     const tsStr = e => { try { return new Date(e.ts).toLocaleString(uiLang); } catch { return ''; } };
     const filtered = llmDebugEntries.filter(e =>
       !q || [e.label, e.user, e.model, e.url, e.error, tsStr(e), e.ts]
@@ -2464,20 +2464,20 @@
     maybeLoadMoreLlmDebug();
   }
 
-  // ─── Globale Image-Specs (Shared-Modul) ──────────────────────
+  // ─── Global image specs (shared module) ──────────────────────
   (function () {
     if (!window.AICampusImageSpecs) { return; }
     window.AICampusImageSpecs.init({
       mount: document.getElementById('admin-specs-section'),
       specsUrl: '/api/admin/image-specs',
       title: '📦 ' + _("Global image specs (for all courses)"),
-      // Image-Installation/Löschung erfolgt pro Engine (📦 in der Engine-Liste oben)
+      // Image installation/deletion happens per engine (📦 in the engine list above)
       installModal: false,
       onSpecSaved: () => { globalSpecsCache = null; },
     });
   })();
 
-  // ─── Analytics (in-house Nutzungs-Tracking) ──────────────────
+  // ─── Analytics (in-house usage tracking) ──────────────────
   const ANALYTICS_PAGE_LABELS = {
     home: _("Home page"),
     home_dashboard: _("Home page: dashboard"),
@@ -2527,7 +2527,7 @@
   let analyticsDmSizesChart = null;
   let analyticsSelectedUser = null;
 
-  // Fehlerbalken (Whiskers) für Chart.js — nutzt dataset.errorBars = [±Werte]
+  // Error bars (whiskers) for Chart.js — uses dataset.errorBars = [±values]
   const fbErrorBarPlugin = {
     id: 'fbErrorBars',
     afterDatasetsDraw(chart) {
@@ -2586,7 +2586,7 @@
     document.getElementById('kpi-active-7').textContent = ov.active_last7 ?? 0;
     document.getElementById('kpi-views').textContent = ov.total_views ?? 0;
 
-    // Handschrift → LaTeX
+    // Handwriting → LaTeX
     document.getElementById('hw-kpi-calls').textContent = hw.calls ?? 0;
     document.getElementById('hw-kpi-users').textContent = hw.users ?? 0;
     document.getElementById('hw-kpi-source').textContent = `${hw.photo ?? 0} / ${hw.draw ?? 0}`;
@@ -2594,7 +2594,7 @@
     document.getElementById('hw-adoption').textContent =
       hw.adoption_pct == null ? '–' : `${hw.subs_with_handwriting ?? 0} von ${hw.text_submissions ?? 0} (${hw.adoption_pct} %)`;
 
-    // DAU-Chart
+    // DAU chart
     const canvas = document.getElementById('dau-chart');
     if (analyticsDauChart) analyticsDauChart.destroy();
     analyticsDauChart = new Chart(canvas, {
@@ -2622,7 +2622,7 @@
       },
     });
 
-    // DAU: Ø je Wochentag + je Uhrzeit
+    // DAU: Ø per weekday + per hour
     const dauWeekdayCanvas = document.getElementById('dau-weekday-chart');
     if (analyticsDauWeekdayChart) analyticsDauWeekdayChart.destroy();
     analyticsDauWeekdayChart = new Chart(dauWeekdayCanvas, {
@@ -2677,7 +2677,7 @@
       },
     });
 
-    // Feedback Performance
+    // Feedback performance
     document.getElementById('fb-kpi-submissions').textContent = fb.submissions ?? 0;
     document.getElementById('fb-kpi-ai').textContent =
       `${fb.graded_by_ai ?? 0} (${fb.submissions ? Math.round((fb.graded_by_ai ?? 0) / fb.submissions * 100) : 0}%)`;
@@ -2717,7 +2717,7 @@
       : a.offset === 1 ? _("Second-to-last attempt")
       : a.offset >= attemptCap ? _("Earlier attempts")
       : (a.offset + 1) + '.';
-    // Ränge ohne bewertete Abgaben im Fenster mit null auffüllen (lückenlose Skala)
+    // Fill ranks without graded submissions in the window with null (gapless scale)
     const attemptBuckets = {};
     (fb.attempts || []).forEach(a => { attemptBuckets[a.offset] = a; });
     const regularOffsets = Object.keys(attemptBuckets).map(Number).filter(o => o < attemptCap);
@@ -2726,7 +2726,7 @@
       attemptSeries.push(attemptBuckets[o] || { offset: o, avg: null, std: null, n: 0 });
     }
     if (attemptBuckets[attemptCap]) attemptSeries.push(attemptBuckets[attemptCap]);
-    // Spiegeln: älteste Versuche links, letzter Versuch rechts
+    // Mirror: oldest attempts on the left, last attempt on the right
     attemptSeries.reverse();
     const fbAttemptsCanvas = document.getElementById('fb-attempts-chart');
     if (analyticsFbAttemptsChart) analyticsFbAttemptsChart.destroy();
@@ -2841,7 +2841,7 @@
         <td class="py-2 px-3 text-sm text-center" title="${_("Number of different pages")}">${r.pages}</td>
       </tr>`);
 
-    // MCP-Nutzung
+    // MCP usage
     document.getElementById('mcp-kpi-calls').textContent = mcp.calls ?? 0;
     document.getElementById('mcp-kpi-users').textContent = mcp.users ?? 0;
     document.getElementById('mcp-kpi-writes').textContent = mcp.writes ?? 0;
@@ -2861,7 +2861,7 @@
       </tr>`, ['Client', _("Views"), 'User']);
     document.getElementById('mcp-recent-table').innerHTML = renderMcpRecentRows(mcpRecent);
 
-    // Sokratische Hints
+    // Socratic hints
     document.getElementById('hint-kpi-hints').textContent = hint.hints ?? 0;
     document.getElementById('hint-kpi-students').textContent = hint.students ?? 0;
     document.getElementById('hint-kpi-tasks').textContent = hint.tasks ?? 0;
@@ -2904,7 +2904,7 @@
       </table>`;
     }
 
-    // Skript-Fragen
+    // Script questions
     const sq = sqData;
     document.getElementById('sq-kpi-questions').textContent = sq.questions ?? 0;
     document.getElementById('sq-kpi-students').textContent = sq.students ?? 0;
@@ -2954,7 +2954,7 @@
       </table>`;
     }
 
-    // Private Notizen / Markierungen
+    // Private notes / markers
     const sn = snData;
     document.getElementById('sn-kpi-notes').textContent = sn.notes ?? 0;
     document.getElementById('sn-kpi-slides').textContent = sn.slide_notes ?? 0;
@@ -3006,7 +3006,7 @@
       </table>`;
     }
 
-    // Content Gallery
+    // Content gallery
     for (const [id, key] of [['views', 'views'], ['viewers', 'viewers'], ['shared', 'shared'], ['sharers', 'sharers'],
                              ['imports', 'imports'], ['import-courses', 'import_courses'], ['likes', 'likes'],
                              ['total', 'total_items'], ['total-sharers', 'total_sharers']]) {
@@ -3056,7 +3056,7 @@
       </table>`;
     }
 
-    // DM-Nutzung
+    // DM usage
     document.getElementById('dm-kpi-messages').textContent = dm.messages ?? 0;
     document.getElementById('dm-kpi-senders').textContent = dm.senders ?? 0;
     document.getElementById('dm-kpi-chats').textContent = dm.active_chats ?? 0;
@@ -3221,12 +3221,12 @@
     loadAnalyticsRecent();
   }
 
-  // Section aus URL-Hash öffnen (z. B. /admin#compute — Deep-Link aus Kurs/Task-UI);
-  // ohne Hash = Default Analytics (Daten direkt laden)
+  // Open section from the URL hash (e.g. /admin#compute — deep link from course/task UI);
+  // without hash = default analytics (load data directly)
   (function () {
     const h = (location.hash || '').slice(1);
     if (h && document.getElementById('section-' + h)) showSection(h);
-    else if ({{ 'true' if has_critical else 'false' }}) showSection('warnings');  // kritische Warnung → direkt zeigen
+    else if ({{ 'true' if has_critical else 'false' }}) showSection('warnings');  // critical warning → show directly
     else loadAnalytics();
   })();
 </script>

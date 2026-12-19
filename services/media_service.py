@@ -1,14 +1,14 @@
 """
-Medienbibliothek: Datei-Speicherung + MediaUsage-Reconciliation.
+Media library: file storage + MediaUsage reconciliation.
 
-Speicherort:  data/media/course_{id}/<uuid>.<ext>  (siehe config.MEDIA_DIR)
-Versand:      authentifizierte Route GET /media/{course_id}/{filename} (main.py)
-              — kein Static-Mount, damit Medien versteckter Aufgaben nicht
-              ohne Kurs-Membership abrufbar sind.
+Storage:  data/media/course_{id}/<uuid>.<ext>  (see config.MEDIA_DIR)
+Delivery: authenticated route GET /media/{course_id}/{filename} (main.py)
+          — no static mount, so media of hidden tasks cannot be
+          fetched without course membership.
 
-Single Source of Truth für Einbindungen ist das Markdown selbst
-(task.description / material.content, Referenz: /media/{course_id}/<datei>).
-sync_media_usages() baut die MediaUsage-Tabelle daraus neu auf.
+Single source of truth for embeds is the Markdown itself
+(task.description / material.content, reference: /media/{course_id}/<file>).
+sync_media_usages() rebuilds the MediaUsage table from it.
 """
 
 import re
@@ -45,11 +45,11 @@ ALLOWED_MEDIA: dict[str, str] = {
     ".webp": "image/webp",
     ".gif": "image/gif",
 }
-# SVG ist kein Bild, sondern ein Applet (save_svg_upload, sanitized) —
-# Raster bleibt die einzige erlaubte Bild-Form.
+# SVG is not an image but an applet (save_svg_upload, sanitized) —
+# raster remains the only allowed image form.
 
 MAX_VIDEO_BYTES = 500 * 1024 * 1024  # 500 MB (mp4/webm)
-MAX_VIDEO_LLM_BYTES = 20 * 1024 * 1024  # 20 MB — Cap für die LLM-Metadaten-Generierung (Base64-Versand)
+MAX_VIDEO_LLM_BYTES = 20 * 1024 * 1024  # 20 MB — cap for LLM metadata generation (base64 transfer)
 ALLOWED_VIDEO: dict[str, str] = {
     ".mp4": "video/mp4",
     ".webm": "video/webm",
@@ -59,7 +59,7 @@ _FILENAME_RE = re.compile(r"[A-Za-z0-9._\-]+\Z")
 
 
 class RefEntry(TypedDict):
-    """Eine Quellen-Referenz auf ein Medium (pro Aufgabe/Material dedupliziert)."""
+    """A source reference to a medium (deduplicated per task/material)."""
     task_id: Optional[int]
     material_id: Optional[int]
     location: str
@@ -67,13 +67,13 @@ class RefEntry(TypedDict):
 
 
 class RefInfo(TypedDict):
-    """Aggregierte Referenz-Infos pro Datei für die Medien-Übersicht."""
+    """Aggregated reference info per file for the media overview."""
     total: int
     duplicates: list[str]
 
 
 def media_url(media: CourseMedia) -> str:
-    """Öffentliche (authentifizierte) URL eines Mediums."""
+    """Public (authenticated) URL of a medium."""
     return f"/media/{media.course_id}/{media.file_path.rsplit('/', 1)[-1]}"
 
 
@@ -84,10 +84,10 @@ def media_dir_for_course(course_id: int) -> Path:
 
 
 def save_upload(course_id: int, filename: str, data: bytes) -> tuple[str, str, int]:
-    """Validiert + speichert einen Upload.
+    """Validates + stores an upload.
 
-    Returns: (relativer file_path, mime_type, size)
-    Raises:  400/413 bei ungültigem Upload.
+    Returns: (relative file_path, mime_type, size)
+    Raises:  400/413 on invalid upload.
     """
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_MEDIA:
@@ -105,14 +105,14 @@ def save_upload(course_id: int, filename: str, data: bytes) -> tuple[str, str, i
 
 
 def replace_file(rel_path: str, filename: str, data: bytes) -> tuple[str, str, int]:
-    """Überschreibt eine bestehende Medium-Datei am selben Pfad.
+    """Overwrites an existing media file at the same path.
 
-    Der Dateiname (UUID + Extension) bleibt unverändert, damit Markdown-Referenzen
-    und gespeicherte URLs weiter funktionieren — nur Inhalt, MIME-Type und Größe
-    werden aktualisiert.
+    The file name (UUID + extension) stays unchanged so Markdown references
+    and stored URLs keep working — only content, MIME type and size
+    are updated.
 
-    Returns: (relativer file_path, mime_type, size)
-    Raises:  400/404/413 bei ungültigem Upload.
+    Returns: (relative file_path, mime_type, size)
+    Raises:  400/404/413 on invalid upload.
     """
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_MEDIA:
@@ -131,16 +131,16 @@ def replace_file(rel_path: str, filename: str, data: bytes) -> tuple[str, str, i
 
 
 # ─── Video (mp4/webm) ─────────────────────────────────────────────────
-# Videos werden chunkweise (1 MB) auf Disk gestreamt — kein RAM-Peak bei
-# 500 MB. Range-Requests für das <video>-Seeking kommen von der
+# Videos are streamed to disk in chunks (1 MB) — no RAM peak at
+# 500 MB. Range requests for <video> seeking are handled by the
 # FileResponse (serve_media, main.py).
 
 def _write_video_file(source: BinaryIO, target: Path, expected_size: Optional[int]) -> int:
-    """Streamt eine Video-Datei auf Disk (1-MB-Chunks) mit Größen-/Platz-/Format-Checks.
+    """Streams a video file to disk (1 MB chunks) with size/space/format checks.
 
-    expected_size: bekannte Upload-Größe (Content-Length) für den freien-Platz-Check;
-    unbekannt → konservativ MAX_VIDEO_BYTES ansetzen.
-    Bei Fehlern wird die Teil-Datei gelöscht. Returns: size.
+    expected_size: known upload size (Content-Length) for the free-space check;
+    unknown → conservatively assume MAX_VIDEO_BYTES.
+    On errors the partial file is deleted. Returns: size.
     """
     free = shutil.disk_usage(target.parent).free
     if free < 1.5 * (expected_size or MAX_VIDEO_BYTES):
@@ -162,8 +162,8 @@ def _write_video_file(source: BinaryIO, target: Path, expected_size: Optional[in
     if size == 0:
         target.unlink(missing_ok=True)
         raise HTTPException(400, tr("File is empty."))
-    # Magic-Bytes: mp4 → Bytes 4-8 = b"ftyp" (nach 4-Byte-Size-Header);
-    # webm/Matroska → EBML-Header (die ersten 4 Bytes).
+    # Magic bytes: mp4 → bytes 4-8 = b"ftyp" (after the 4-byte size header);
+    # webm/Matroska → EBML header (the first 4 bytes).
     with target.open("rb") as f:
         head = f.read(12)
     is_mp4 = len(head) >= 8 and head[4:8] == b"ftyp"
@@ -190,10 +190,10 @@ def save_video_upload(course_id: int, filename: str, source: BinaryIO, expected_
 
 
 def replace_video_file(rel_path: str, filename: str, source: BinaryIO, expected_size: Optional[int] = None) -> tuple[str, str, int]:
-    """Überschreibt eine bestehende Video-Datei am selben Pfad (Name bleibt →
-    Markdown-Referenzen funktionieren weiter).
+    """Overwrites an existing video file at the same path (name stays →
+    Markdown references keep working).
 
-    Returns: (relativer file_path, mime_type, size)
+    Returns: (relative file_path, mime_type, size)
     """
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_VIDEO:
@@ -206,29 +206,29 @@ def replace_video_file(rel_path: str, filename: str, source: BinaryIO, expected_
     return rel_path, ALLOWED_VIDEO[ext], size
 
 
-# ─── Applets (LLM-generierte self-contained Dateien: HTML oder SVG) ────
+# ─── Applets (LLM-generated self-contained files: HTML or SVG) ────
 #
-# Applets gibt es in zwei Formaten (Unterscheidung: Datei-Extension —
-# kein separates media_type):
-# - .html: self-contained HTML-Dokument, läuft in einem sandboxed Iframe
-#   (allow-scripts, ohne allow-same-origin). validate_applet_content() prüft
-#   serverseitig, dass keine externen Ressourcen geladen werden
-#   (Offline-Design + Sicherheit).
-# - .svg: rohe SVG (statisch oder mit SMIL/CSS-Animationen), gerendert
-#   via <img>. sanitize_svg() entfernt Skripte/Embeds VOR dem Speichern
-#   (XSS-Schutz).
-# Das 200-KB-Limit (MAX_APPLET_BYTES) gilt nur für LLM-Output (api/media.py).
+# Applets come in two formats (distinguished by file extension —
+# no separate media_type):
+# - .html: self-contained HTML document, runs in a sandboxed iframe
+#   (allow-scripts, without allow-same-origin). validate_applet_content() checks
+#   server-side that no external resources are loaded
+#   (offline design + security).
+# - .svg: raw SVG (static or with SMIL/CSS animations), rendered
+#   via <img>. sanitize_svg() strips scripts/embeds BEFORE saving
+#   (XSS protection).
+# The 200 KB limit (MAX_APPLET_BYTES) applies only to LLM output (api/media.py).
 
 _EXTERNAL_SRC_RE = re.compile(r"""(?:src|href)\s*=\s*["']?\s*(?:https?:)?//""")
 
 
 def sanitize_svg(data: bytes) -> dict:
-    """SVG für Medienbibliothek/Preview sanitisieren (XSS-Schutz).
+    """Sanitizes an SVG for media library/preview (XSS protection).
 
-    Entfernt Skript-/Embed-Elemente (script, foreignObject, iframe, object,
-    embed), <style> mit Skriptinhalten, Event-Handler und skriptbare URL-Attribute.
-    SMIL- und CSS-@keyframes-Animationen bleiben erhalten.
-    Liefert {"data": <sanitized bytes>, "hint": <Title-/Desc-Text>} oder {"error": ...}.
+    Removes script/embed elements (script, foreignObject, iframe, object,
+    embed), <style> with script content, event handlers and scriptable URL attributes.
+    SMIL and CSS @keyframes animations are preserved.
+    Returns {"data": <sanitized bytes>, "hint": <title/desc text>} or {"error": ...}.
     """
     import io
     import xml.etree.ElementTree as ET
@@ -239,8 +239,8 @@ def sanitize_svg(data: bytes) -> dict:
     try:
         for _event, (prefix, uri) in ET.iterparse(io.BytesIO(raw), events=("start-ns",)):
             if re.fullmatch(r"ns\d+", prefix or ""):
-                continue  # ns\d+ ist von ET reserviert — Prefix wird bei der Ausgabe automatisch neu vergeben
-            ET.register_namespace(prefix, uri)  # ursprüngliche Präfixe für saubere Ausgabe
+                continue  # ns\d+ is reserved by ET — prefix is reassigned automatically on output
+            ET.register_namespace(prefix, uri)  # original prefixes for clean output
         root = ET.fromstring(raw)
     except ET.ParseError as exc:
         return {"error": tr("SVG cannot be parsed: {error}", error=str(exc))}
@@ -276,7 +276,7 @@ def sanitize_svg(data: bytes) -> dict:
 
     _strip(root)
 
-    # <title>/<desc> als Beschreibungshinweis für die Medien-Bibliothek
+    # <title>/<desc> as description hint for the media library
     hint = ""
     for el in root.iter():
         if _local(el.tag) in ("title", "desc") and el.text and el.text.strip():
@@ -289,10 +289,10 @@ def sanitize_svg(data: bytes) -> dict:
 
 
 def validate_applet_content(content: str, fmt: str = "html") -> Optional[bytes]:
-    """Validiert Applet-Content. Returns für SVG die sanitized Bytes (die
-    gespeichert werden), für HTML None. Raises 400/413 bei Verstößen.
+    """Validates applet content. Returns the sanitized bytes for SVG (which
+    get stored), None for HTML. Raises 400/413 on violations.
 
-    Das 200-KB-Limit für LLM-Output wird vom Caller (api/media.py) geprüft.
+    The 200 KB limit for LLM output is checked by the caller (api/media.py).
     """
     if not content or not content.strip():
         raise HTTPException(400, tr("The applet code is empty."))
@@ -317,14 +317,14 @@ def validate_applet_content(content: str, fmt: str = "html") -> Optional[bytes]:
 
 
 def applet_format_of(file_path: str) -> str:
-    """Applet-Format (html|svg) aus dem Dateipfad ableiten."""
+    """Derive the applet format (html|svg) from the file path."""
     return "svg" if file_path.lower().endswith(".svg") else "html"
 
 
 def save_applet(course_id: int, content: str, fmt: str = "html") -> tuple[str, str, int]:
-    """Validiert + speichert ein neues Applet (HTML oder SVG).
+    """Validates + stores a new applet (HTML or SVG).
 
-    Returns: (relativer file_path, mime_type, size)
+    Returns: (relative file_path, mime_type, size)
     """
     sanitized = validate_applet_content(content, fmt)
     data = sanitized if sanitized is not None else content.encode("utf-8")
@@ -336,13 +336,13 @@ def save_applet(course_id: int, content: str, fmt: str = "html") -> tuple[str, s
 
 
 def replace_applet(rel_path: str, content: str, fmt: Optional[str] = None) -> tuple[str, str, int]:
-    """Überschreibt eine Applet-Datei am selben Pfad.
+    """Overwrites an applet file at the same path.
 
-    Der Dateiname bleibt unverändert, damit Markdown-Referenzen und gespeicherte
-    URLs weiter funktionieren. fmt defaultet auf die Datei-Extension.
+    The file name stays unchanged so Markdown references and stored
+    URLs keep working. fmt defaults to the file extension.
 
-    Returns: (relativer file_path, mime_type, size)
-    Raises:  400/404/413 bei ungültigem Content bzw. fehlender Datei.
+    Returns: (relative file_path, mime_type, size)
+    Raises:  400/404/413 on invalid content or missing file.
     """
     if fmt is None:
         fmt = applet_format_of(rel_path)
@@ -358,9 +358,9 @@ def replace_applet(rel_path: str, content: str, fmt: Optional[str] = None) -> tu
 
 
 def save_svg_upload(course_id: int, data: bytes) -> tuple[str, str, int]:
-    """Sanitisiert + speichert eine hochgeladene SVG-Datei als Applet.
+    """Sanitizes + stores an uploaded SVG file as an applet.
 
-    Returns: (relativer file_path, mime_type, size)
+    Returns: (relative file_path, mime_type, size)
     """
     if not data:
         raise HTTPException(400, tr("File is empty."))
@@ -376,35 +376,35 @@ def save_svg_upload(course_id: int, data: bytes) -> tuple[str, str, int]:
 
 
 def svg_to_png(data: bytes, output_width: int = 1200) -> bytes:
-    """Rasterisiert eine SVG zu PNG (für die Vision-basierte Metadaten-Generierung)."""
+    """Rasterizes an SVG to PNG (for vision-based metadata generation)."""
     try:
         import cairosvg
     except ImportError as e:
         raise HTTPException(400, tr("SVG cannot be rasterized (cairosvg not installed).")) from e
     try:
         return cairosvg.svg2png(bytestring=data, output_width=output_width)
-    except Exception as e:  # noqa: BLE001 — cairosvg wirft diverse Exceps bei defekten SVGs
+    except Exception as e:  # noqa: BLE001 — cairosvg raises various exceptions on broken SVGs
         raise HTTPException(400, tr("SVG cannot be rasterized: {error}", error=str(e))) from e
 
 
 # ─── Avatare (Profilbilder, user-spezifisch) ──────────────────────
 #
-# Eigenes Verzeichnis (AVATAR_DIR), da Avatare keinem Kurs zugeordnet sind
-# und nicht in die Kurs-Medien-Bibliothek (CourseMedia) gehören.
+# Separate directory (AVATAR_DIR), since avatars are not tied to a course
+# and do not belong in the course media library (CourseMedia).
 
 def avatar_url(avatar_rel: Optional[str]) -> str:
-    """URL des Profilbilds; ohne eigenes Bild die Standard-Variante.
+    """URL of the profile picture; without a custom picture the default variant.
 
-    `avatar_rel` ist der DB-Wert (relativer Pfad `avatars/<uuid>.<ext>`).
+    `avatar_rel` is the DB value (relative path `avatars/<uuid>.<ext>`).
     """
     return f"/avatars/{avatar_rel.rsplit('/', 1)[-1]}" if avatar_rel else DEFAULT_AVATAR_URL
 
 
 def _shrink_avatar(data: bytes, ext: str) -> tuple[bytes, str] | None:
-    """Skaliert ein zu großes Profilbild herunter, bis es ins Limit passt.
+    """Scales an oversized profile picture down until it fits the limit.
 
-    Behält das Format bei (GIF → erstes Frame als PNG). Returns (bytes, ext)
-    oder None, wenn nicht unterzubringen (≤256 px Kante und noch zu groß).
+    Keeps the format (GIF → first frame as PNG). Returns (bytes, ext)
+    or None if it cannot be made to fit (≤256 px edge and still too large).
     """
     try:
         from io import BytesIO
@@ -442,13 +442,13 @@ def _shrink_avatar(data: bytes, ext: str) -> tuple[bytes, str] | None:
 
 
 def save_avatar(filename: str, data: bytes) -> tuple[str, str]:
-    """Validiert + speichert ein Profilbild-Upload.
+    """Validates + stores a profile picture upload.
 
-    Zu große Bilder werden automatisch herunterskaliert; erst wenn das nicht
-    reicht, wird mit 413 geantwortet.
+    Oversized images are downscaled automatically; only if that is not
+    enough is 413 returned.
 
-    Returns: (relativer file_path, mime_type)
-    Raises:  400/413 bei ungültigem Upload.
+    Returns: (relative file_path, mime_type)
+    Raises:  400/413 on invalid upload.
     """
     ext = Path(filename or "").suffix.lower()
     if ext not in ALLOWED_MEDIA:
@@ -469,9 +469,9 @@ def save_avatar(filename: str, data: bytes) -> tuple[str, str]:
 
 
 def resolve_avatar_path(filename: str) -> Path | None:
-    """Löst einen Dateinamen auf eine sichere Datei unter AVATAR_DIR.
+    """Resolves a file name to a safe file under AVATAR_DIR.
 
-    Returns: Pfad (wenn Datei existiert) oder None.
+    Returns: path (if the file exists) or None.
     """
     if not _FILENAME_RE.match(filename):
         return None
@@ -482,30 +482,30 @@ def resolve_avatar_path(filename: str) -> Path | None:
 
 
 def delete_avatar_file(rel_path: str) -> None:
-    """Löscht ein Profilbild auf der Festplatte (best effort)."""
+    """Deletes a profile picture on disk (best effort)."""
     try:
         p = (AVATAR_DIR / rel_path.rsplit("/", 1)[-1]).resolve()
         if p.is_relative_to(AVATAR_DIR.resolve()) and p.is_file():
             p.unlink()
     except OSError:
-        pass  # Datei fehlt schon oder FS-Problem — DB-Eintrag wird trotzdem gelöscht
+        pass  # file already missing or FS problem — DB entry is deleted anyway
 
 
 # ─── Avatar-Verlauf (Versions-History, Undo) ─────────────────────
 
-# Anzahl der behaltenen Versionen je User — ältere werden beim Einspeichern
-# neuer Versionen (Datei + Zeile) entfernt.
+# Number of versions kept per user — older ones are removed when saving
+# new versions (file + row).
 AVATAR_HISTORY_LIMIT = 20
 
 
 def record_avatar_version(session: Session, user_id: int, file_path: str) -> None:
-    """Sichert ein Profilbild als History-Eintrag (vor Ersetzen/Entfernen).
+    """Saves a profile picture as a history entry (before replace/remove).
 
-    Die Datei bleibt auf der Platte — sie gehört jetzt zum Verlauf.
-    Dedupe: dasselbe Bild wird nicht doppelt versioniert (sonst würde ein
-    Löschen des einen Eintrags die Datei des anderen mitnehmen).
-    Aufruf vor `session.commit()` — die Zeile wird mit dem folgenden
-    Commit fest. Pruned nach `AVATAR_HISTORY_LIMIT` (best effort).
+    The file stays on disk — it now belongs to the history.
+    Dedupe: the same image is not versioned twice (otherwise deleting
+    one entry would take the other's file with it).
+    Call before `session.commit()` — the row is persisted with the following
+    commit. Pruned to `AVATAR_HISTORY_LIMIT` (best effort).
     """
     exists = session.exec(
         select(AvatarHistoryEntry).where(
@@ -536,9 +536,9 @@ def record_avatar_version(session: Session, user_id: int, file_path: str) -> Non
 
 
 def resolve_media_path(course_id: int, filename: str) -> Path | None:
-    """Löst einen Dateinamen auf eine sichere Datei unter MEDIA_DIR/course_{id}.
+    """Resolves a file name to a safe file under MEDIA_DIR/course_{id}.
 
-    Returns: Pfad (wenn Datei existiert) oder None.
+    Returns: path (if the file exists) or None.
     """
     if not _FILENAME_RE.match(filename):
         return None
@@ -549,13 +549,13 @@ def resolve_media_path(course_id: int, filename: str) -> Path | None:
 
 
 def delete_file(file_path: str) -> None:
-    """Löscht die Datei auf der Festplatte (best effort)."""
+    """Deletes the file on disk (best effort)."""
     try:
         p = (MEDIA_DIR / file_path).resolve()
         if p.is_relative_to(MEDIA_DIR.resolve()) and p.is_file():
             p.unlink()
     except OSError:
-        pass  # Datei fehlt schon oder FS-Problem — DB-Eintrag wird trotzdem gelöscht
+        pass  # file already missing or FS problem — DB entry is deleted anyway
 
 
 # ─── Referenz-Scan + Reconciliation ───────────────────────────────
@@ -565,24 +565,24 @@ def _reference_pattern(course_id: int) -> re.Pattern[str]:
 
 
 def _task_media_text(t: Task) -> str:
-    """Aufgaben-Text, in dem Medien referenziert sein können
-    (Aufgabenstellung + Applet einer Applet-Aufgabe)."""
+    """Task text in which media may be referenced
+    (task description + applet of an applet task)."""
     return (t.description or "") + ("\n" + t.applet_src if t.applet_src else "")
 
 
 def _scan_references(session: Session, course_id: int) -> dict[str, list[RefEntry]]:
-    """Scannt alle Aufgaben & Materialien des Kurses auf /media/{id}/<datei>-Referenzen.
+    """Scans all tasks & materials of the course for /media/{id}/<file> references.
 
-    Returns: {filename: [RefEntry, ...]} (pro Quelle dedupliziert;
-    count = wie oft in derselben Quelle referenziert)
+    Returns: {filename: [RefEntry, ...]} (deduplicated per source;
+    count = how often referenced within the same source)
     """
     pattern = _reference_pattern(course_id)
     refs: dict[str, dict[str, RefEntry]] = {}
 
     def add(fname: str, task_id: Optional[int], material_id: Optional[int], location: str) -> None:
         bucket = refs.setdefault(fname, {})
-        # Skript-Kapitel haben kein material_id — der Location-String
-        # ("Skript: <Titel>") unterscheidet sie voneinander.
+        # Script chapters have no material_id — the location string
+        # ("Script: <title>") distinguishes them from one another.
         key = f"task:{task_id}" if task_id else f"material:{material_id}|{location}"
         if key in bucket:
             bucket[key]["count"] += 1
@@ -625,12 +625,12 @@ def _scan_references(session: Session, course_id: int) -> dict[str, list[RefEntr
 
 def referencing_entities(session: Session, course_id: int, match: "str | re.Pattern",
                          with_tasks: bool = True) -> list[tuple[str, int]]:
-    """Alle Kurs-Inhalte, die etwas einbetten (Medium-Dateiname, @task:, @cite …).
+    """All course contents that embed something (media file name, @task:, @cite …).
 
-    match: Substring (str) oder kompiliertes Regex.
-    Returns: (entity_type, entity_id)-Paare mit denselben Typen wie die
-    Live-Update-Events: "task" / "slide_deck" / "script_section" — damit
-    bei Änderungen eingebetteter Elemente nur die betroffenen Seiten updaten.
+    match: substring (str) or compiled regex.
+    Returns: (entity_type, entity_id) pairs with the same types as the
+    live-update events: "task" / "slide_deck" / "script_section" — so that
+    when embedded elements change only the affected pages update.
     """
     def hit(text: str | None) -> bool:
         if not text:
@@ -656,11 +656,11 @@ def referencing_entities(session: Session, course_id: int, match: "str | re.Patt
 
 
 def reference_map_by_entity(session: Session, course_id: int) -> dict[str, dict[str, list[int]]]:
-    """Welcher Inhalt referenziert welche Medium-Datei (Entity-IDs pro Filename).
+    """Which content references which media file (entity IDs per filename).
 
     Returns: {filename: {"task": [ids], "slide_deck": [ids],
-    "script_section": [ids], ...}} — für den AICampus-Export:
-    „Nur verwendete auswählen" relativ zu den ausgewählten Inhalten.
+    "script_section": [ids], ...}} — for the AICampus export:
+    "select only used" relative to the selected contents.
     """
     pattern = _reference_pattern(course_id)
     out: dict[str, dict[str, set[int]]] = {}
@@ -695,9 +695,9 @@ def reference_map_by_entity(session: Session, course_id: int) -> dict[str, dict[
 
 
 def sync_media_usages(session: Session, course_id: int) -> None:
-    """Rebaut die MediaUsage-Einträge eines Kurses aus dem Markdown-Inhalt.
+    """Rebuilds a course's MediaUsage entries from the Markdown content.
 
-    Aufrufen nach: Task/Material create/update/delete/duplicate + Media delete.
+    Call after: task/material create/update/delete/duplicate + media delete.
     """
     media_list = session.exec(
         select(CourseMedia).where(CourseMedia.course_id == course_id)
@@ -712,7 +712,7 @@ def sync_media_usages(session: Session, course_id: int) -> None:
     for fname, entries in _scan_references(session, course_id).items():
         media = by_filename.get(fname)
         if not media:
-            continue  # Referenz auf unbekanntes Medium (z.B. gelöscht)
+            continue  # reference to unknown medium (e.g. deleted)
         for e in entries:
             session.add(
                 MediaUsage(
@@ -726,8 +726,8 @@ def sync_media_usages(session: Session, course_id: int) -> None:
 
 
 def _replace_references(session: Session, course_id: int, old_fname: str, new_fname: str) -> None:
-    """Ersetzt Markdown-Referenzen auf eine umbenannte Medium-Datei in allen
-    Kurs-Inhalten (dieselben Felder wie der Referenz-Scan)."""
+    """Replaces Markdown references to a renamed media file in all
+    course contents (same fields as the reference scan)."""
     for t in session.exec(select(Task).where(Task.course_id == course_id)).all():
         if t.description and old_fname in t.description:
             t.description = t.description.replace(old_fname, new_fname)
@@ -746,12 +746,12 @@ def _replace_references(session: Session, course_id: int, old_fname: str, new_fn
 
 
 def switch_applet_format(session: Session, course_id: int, media: CourseMedia, new_format: str) -> None:
-    """Formatwechsel eines Applets (html↔svg): Datei-Umbenennung (gleiche
-    UUID), MIME-Update + Reparatur der Markdown-Referenzen.
+    """Format change of an applet (html↔svg): file rename (same
+    UUID), MIME update + repair of Markdown references.
 
-    Der Content bleibt unverändert — die eigentliche Umwandlung macht das
-    LLM (Applet-Studio / MCP). Wirft 400/404 bei ungültigem Format bzw.
-    fehlender Datei.
+    The content stays unchanged — the actual conversion is done by the
+    LLM (applet studio / MCP). Raises 400/404 on invalid format or
+    missing file.
     """
     if new_format not in ("html", "svg"):
         raise HTTPException(400, tr("Format must be “html” or “svg”."))
@@ -774,10 +774,10 @@ def switch_applet_format(session: Session, course_id: int, media: CourseMedia, n
 
 
 def reference_counts(session: Session, course_id: int) -> dict[str, RefInfo]:
-    """Zusätzliche Referenz-Infos pro Datei für die Medien-Übersicht.
+    """Additional reference info per file for the media overview.
 
     Returns: {filename: {"total": n, "duplicates": [location, ...]}}
-    (duplicates = Quellen, in denen das Medium mehrfach vorkommt)
+    (duplicates = sources in which the medium appears multiple times)
     """
     result: dict[str, RefInfo] = {}
     for fname, entries in _scan_references(session, course_id).items():
@@ -788,7 +788,7 @@ def reference_counts(session: Session, course_id: int) -> dict[str, RefInfo]:
 
 
 def all_media_for_course(session: Session, course_id: int) -> list[dict]:
-    """Alle Medien des Kurses für LLM-Prompts (z.B. Aufgabenstellung).
+    """All media of the course for LLM prompts (e.g. task description).
 
     Returns: [{"title", "description", "url"}]
     """
@@ -805,13 +805,13 @@ def all_media_for_course(session: Session, course_id: int) -> list[dict]:
 
 
 def student_media_context(session: Session, course_id: int) -> str:
-    """Prompt-Block mit einbettbaren Medien für studentische LLM-Antworten
-    (Aufgaben-Hinweise, Skript-Fragen) — inkl. Einbettungs-Regeln.
+    """Prompt block with embeddable media for student LLM answers
+    (task hints, script questions) — incl. embedding rules.
 
-    Nur Medien, die Studierende bereits sehen: referenziert in sichtbaren
-    Skript-Kapiteln, Slide-Decks oder Aufgaben (soft-gelöschte Zeilen filtert
-    database/soft_delete.py global). Keine HTML-Applets (Iframe im Chat zu klein).
-    Leerer String, wenn es keine solchen Medien gibt.
+    Only media that students already see: referenced in visible
+    script chapters, slide decks or tasks (soft-deleted rows are filtered
+    globally by database/soft_delete.py). No HTML applets (iframe too small in chat).
+    Empty string if there are no such media.
     """
     pattern = _reference_pattern(course_id)
     used: set[str] = set()
@@ -845,9 +845,9 @@ def student_media_context(session: Session, course_id: int) -> str:
 
 
 def unused_media_for_script(session: Session, course_id: int) -> list[dict]:
-    """Sichtbare Medien, die in keinem Skript-Kapitel referenziert sind.
+    """Visible media not referenced in any script chapter.
 
-    Für den LLM-Prompt, damit das LLM passende Medien einbinden kann.
+    For the LLM prompt, so the LLM can embed suitable media.
     Returns: [{"title", "description", "url"}]
     """
     pattern = _reference_pattern(course_id)

@@ -1,14 +1,14 @@
 """
-Review-Workspace: eingereichte Lösung LIVE in einem separaten Container
-ausführen (Tutor-Korrektur / Klausurvorbereitung).
+Review workspace: run a submitted solution LIVE in a separate container
+(tutor grading / exam preparation).
 
-Zugriff: der Student (eigene Einreichung) oder PROF/Tutor des Kurses /
-Global-Admin. Edits sind WEGWERFBAR — das Einreichungs-Snapshot bleibt
-unverändert. „Zurücksetzen“ = Workspace löschen (nächster Status-Call
-baut ihn aus dem Snapshot neu).
+Access: the student (own submission) or PROF/tutor of the course /
+global admin. Edits are DISPOSABLE — the submission snapshot stays
+unchanged. "Reset" = delete workspace (the next status call
+rebuilds it from the snapshot).
 
-Seitlicher Workspace pro Einreichung: Key mit reserviertem Student-Bereich
-(REVIEW_KEY_OFFSET + Submission-Id) → kollidiert mit keinen Live-Workspaces.
+Side workspace per submission: key with reserved student range
+(REVIEW_KEY_OFFSET + submission ID) → does not collide with live workspaces.
 """
 
 import asyncio
@@ -55,16 +55,16 @@ router = APIRouter(prefix="/api/review", tags=["Review-Workspace"])
 logger = logging.getLogger(__name__)
 
 
-# ── Zugriff ────────────────────────────────────────────────────────
+# ── Access ────────────────────────────────────────────────────────
 
 def _load_review_context(task_id: int, submission_id: int,
                          session: Session, user: User
                          ) -> tuple[Submission, Task, bool]:
-    """Einreichung + Task laden, Zugriff prüfen.
+    """Load submission + task, check access.
 
-    Liefert (submission, task, privileged) — privileged = PROF/Tutor/
-    Global-Admin (darf 👤-Dateien sehen). Student: nur eigene
-    Einreichungen."""
+    Returns (submission, task, privileged) — privileged = PROF/tutor/
+    global admin (may see 👤 files). Student: own
+    submissions only."""
     submission = session.get(Submission, submission_id)
     if not submission or submission.task_id != task_id:
         raise HTTPException(404, tr("Submission not found."))
@@ -93,7 +93,7 @@ def _load_review_context(task_id: int, submission_id: int,
 
 
 def _client_or_error(session: Session, task: Task) -> ComputeClient:
-    """Gesunden Agent wählen oder 503 (degradierter Modus)."""
+    """Choose a healthy agent or 503 (degraded mode)."""
     if not workspace_service.is_enabled(session, task.course_id):
         raise HTTPException(503, tr("Workspace tasks are currently disabled."))
     not_ready = workspace_service.validate_task_ready(session, task)
@@ -112,13 +112,13 @@ def _key(task: Task, submission: Submission) -> str:
 
 
 def _agent_http(e: ComputeAgentError) -> HTTPException:
-    """Agent-Fehler → HTTP-Fehler (Agent-5xx → 502)."""
+    """Agent error → HTTP error (agent 5xx → 502)."""
     status = e.status if e.status < 500 else 502
     return HTTPException(status, e.message)
 
 
 def _safe_ws_path(path: str) -> str:
-    """Pfad validieren (relativ, kein ..)."""
+    """Validate path (relative, no ..)."""
     p = str(path).replace("\\", "/").lstrip("/")
     if not p or any(x == ".." for x in p.split("/")):
         raise HTTPException(400, tr("Invalid file path"))
@@ -126,7 +126,7 @@ def _safe_ws_path(path: str) -> str:
 
 
 def _effective_access(session: Session, task: Task, path: str) -> str:
-    """Effektive Zugriffs-Klasse eines Pfads (eigene + Ordner-Vorfahren)."""
+    """Effective access class of a path (own + folder ancestors)."""
     fm = workspace_service.folder_map(session, task)
     file_acc = {f.path: f.access
                 for f in workspace_service.task_files(session, task)}
@@ -135,10 +135,10 @@ def _effective_access(session: Session, task: Task, path: str) -> str:
 
 def _require_writable(session: Session, task: Task, path: str,
                       privileged: bool) -> None:
-    """Schreib-Guard: nur effektive Klasse ✏️ edit.
+    """Write guard: only effective class ✏️ edit.
 
-    👤: für Studenten unsichtbar (404), für Privilegierte read-only
-    (403 — private Tests dürfen nicht manipuliert werden). 🔒: 403."""
+    👤: invisible to students (404), read-only for privileged users
+    (403 — private tests must not be manipulated). 🔒: 403."""
     p = str(path).replace("\\", "/").lstrip("/")
     acc = _effective_access(session, task, p)
     if acc == "hidden":
@@ -151,11 +151,11 @@ def _require_writable(session: Session, task: Task, path: str,
 
 def _ensure(session: Session, task: Task, submission: Submission,
             privileged: bool) -> dict:
-    """Review-Container idempotent sicherstellen.
+    """Ensure the review container idempotently.
 
-    Starter-Dateien: ✏️ (+ 👤 für Privilegierte); der Lösungszustand
-    kommt per First-Restore aus dem Submission-Snapshot (nur beim
-    allerersten frischen Volume — danach Sleep-Backup-Flow)."""
+    Starter files: ✏️ (+ 👤 for privileged users); the solution state
+    comes via first restore from the submission snapshot (only on the
+    very first fresh volume — afterwards sleep-backup flow)."""
     reviewer_id = (WorkspaceService.REVIEW_KEY_OFFSET
                    + submission.id)
     return workspace_service.ensure_workspace(
@@ -167,18 +167,18 @@ def _ensure(session: Session, task: Task, submission: Submission,
     )
 
 
-# ── Cold-State: Snapshot statt Volume ─────────────────────────────
-# Solange der Review-Container (noch) nicht existiert, liefert der
-# Dateibaum die Snapshot-Dateien der Einreichung (read-only) — so zeigt
-# die eingebettete Abgabe-Ansicht die Lösung, ohne dass ein Container
-# läuft. Beim ▶ Starten entsteht der Container aus dem Snapshot.
+# ── Cold state: snapshot instead of volume ─────────────────────────────
+# As long as the review container does not (yet) exist, the file
+# tree delivers the snapshot files of the submission (read-only) — so the
+# embedded submission view shows the solution without a container
+# running. On ▶ Start the container is created from the snapshot.
 
 async def _review_state(client: ComputeClient, key: str) -> str:
-    """Echten Zustand des Review-Containers: running / stopped / absent.
+    """Real state of the review container: running / stopped / absent.
 
-    Docker-Status wird normalisiert (exited/created/paused → stopped).
-    Agent-Problem → "running" (kein falscher Cold-Fallback — der
-    eigentliche Request meldet dann sauber degradiert)."""
+    Docker status is normalized (exited/created/paused → stopped).
+    Agent problem → "running" (no false cold fallback — the
+    actual request then reports degraded cleanly)."""
     try:
         states = {w.get("key"): w.get("state")
                   for w in await asyncio.to_thread(client.list_workspaces)}
@@ -191,15 +191,15 @@ async def _review_state(client: ComputeClient, key: str) -> str:
 
 
 async def _review_state_absent(client: ComputeClient, key: str) -> bool:
-    """True, wenn der Workspace-Container auf der Engine nicht existiert."""
+    """True if the workspace container does not exist on the engine."""
     return await _review_state(client, key) == "absent"
 
 
 async def _snapshot_tree(session: Session, task: Task,
                          submission: Submission,
                          privileged: bool) -> dict:
-    """Dateibaum aus dem Einreichungs-Snapshot (gleiche Struktur wie die
-    Live-Liste; Zugriffs-Klassen wie dort, 👤-Filter wie dort)."""
+    """File tree from the submission snapshot (same structure as the
+    live list; access classes as there, 👤 filter as there)."""
     try:
         raw = await asyncio.to_thread(
             snapshot_list_files, snapshot_abs_path(submission.workspace_snapshot))
@@ -207,10 +207,10 @@ async def _snapshot_tree(session: Session, task: Task,
         raise HTTPException(422, tr("Snapshot not readable (file corrupted?)."))
     fm = workspace_service.folder_map(session, task)
     file_rows = {f.path: f for f in workspace_service.task_files(session, task)}
-    # Read-only-Mount-Dateien (Skripte, Datasets, 👤-Private-Tests …)
-    # liegen NICHT im Snapshot (im Container ist es ein separater
-    # ro-Mount) — aus dem Task-Dir ergänzen. 👤 (hidden) nur für
-    # Privilegierte (read-only) → Tutor kann private Tests laufen lassen.
+    # Read-only mount files (scripts, datasets, 👤 private tests …)
+    # are NOT in the snapshot (in the container it is a separate
+    # ro mount) — add from the task dir. 👤 (hidden) only for
+    # privileged users (read-only) → tutor can run private tests.
     snap_paths = {f["path"] for f in raw}
     for row in file_rows.values():
         if row.path in snap_paths:
@@ -235,7 +235,7 @@ async def _snapshot_tree(session: Session, task: Task,
         p = f["path"]
         row = file_rows.get(p)
         access = effective_file_access(p, row.access if row else None, fm)
-        # 👤: für Privilegierte read-only sichtbar, für Studenten unsichtbar.
+        # 👤: visible read-only to privileged users, invisible to students.
         if access == "hidden":
             if not privileged:
                 continue
@@ -256,7 +256,7 @@ async def _snapshot_tree(session: Session, task: Task,
     } for p in sorted(folder_paths)
         if effective_folder_access(p, fm) != "hidden"]
     if privileged:
-        # 👤-Ordner als read-only anzeigen (wie die Live-Liste).
+        # Show 👤 folders as read-only (like the live list).
         hidden_dirs = {p for p, row in fm.items()
                        if effective_folder_access(p, fm) == "hidden"}
         out_paths = {f["path"] for f in out_folders}
@@ -264,7 +264,7 @@ async def _snapshot_tree(session: Session, task: Task,
             out_folders.append({"path": d, "access": "readonly",
                                 "own": fm.get(d)})
     if privileged:
-        # 👤-Ordner als read-only anzeigen (existieren im Snapshot-Tree).
+        # Show 👤 folders as read-only (exist in the snapshot tree).
         hidden_dirs = {p for p, row in fm.items()
                        if effective_folder_access(p, fm) == "hidden"}
         shown = {f["path"] for f in out_folders}
@@ -284,8 +284,8 @@ async def _snapshot_read(session: Session, task: Task,
                          submission: Submission,
                          path: str,
                          privileged: bool) -> bytes | None:
-    """Datei-Inhalt aus dem Snapshot; Fallback: read-only Task-Datei
-    (👤/hidden nur für Privilegierte)."""
+    """File content from the snapshot; fallback: read-only task file
+    (👤/hidden only for privileged users)."""
     try:
         data = await asyncio.to_thread(
             snapshot_read_file, snapshot_abs_path(submission.workspace_snapshot),
@@ -319,14 +319,14 @@ async def review_workspace_status(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Workspace-Status für die Review-UI (Container, Preset, degraded).
+    """Workspace status for the review UI (container, preset, degraded).
 
-    Nebeneffekt (ensure=true, Default): Container wird idempotent
-    gesichert (gestartet/erstellt, beim Erststart aus dem
-    Submission-Snapshot befüllt).
+    Side effect (ensure=true, default): container is ensured
+    idempotently (started/created, populated from the
+    submission snapshot on first start).
 
-    ensure=false (Cold-Instanz, eingebettete Abgabe-Ansicht): kein
-    Auto-Start — fehlt der Container, meldet state "absent"."""
+    ensure=false (cold instance, embedded submission view): no
+    auto-start — if the container is missing, reports state "absent"."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     out = {
@@ -378,8 +378,8 @@ async def review_workspace_status(
     key = _key(task, submission)
     try:
         if ensure:
-            # Idempotent sichern (gestartet/erstellt, Holds bleiben
-            # erhalten, s. Agent).
+            # Ensure idempotently (started/created, holds are
+            # retained, see agent).
             ws = await asyncio.to_thread(
                 _ensure, session, task, submission, privileged)
             out["agent"] = ws.get("agent")
@@ -387,10 +387,10 @@ async def review_workspace_status(
                                 "fresh": bool(ws.get("fresh")),
                                 "held": ws.get("held")}
         else:
-            # Cold-Ansicht: NIEMALS (re-)starten — den echten Zustand
-            # nur melden (gestoppter Container bleibt gestoppt).
-            # (Hier ohne _review_state-Catch: Agent-Down muss als
-            # degraded durchkommen.)
+            # Cold view: NEVER (re-)start — only report the real
+            # state (a stopped container stays stopped).
+            # (Here without _review_state catch: agent down must come through as
+            # degraded.)
             states = {w.get("key"): w.get("state")
                       for w in await asyncio.to_thread(
                           client.list_workspaces)}
@@ -416,8 +416,8 @@ async def review_workspace_status(
     return out
 
 
-# Eigene Jinja-Instanz (main.templates nicht importierbar → Zirkularimport).
-# Die Partial nutzen keine Custom-Filter (asset() lädt die Seite selbst).
+# Own Jinja instance (main.templates not importable → circular import).
+# The partials use no custom filters (asset() loads the page itself).
 _frag_templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 i18n.install_jinja(_frag_templates.env)
 
@@ -435,12 +435,12 @@ async def review_workspace_ide_fragment(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Server-rendered IDE-Fragment für JS-generierte Seiten (Tutor-
-    Abgabe-Ansicht, dynamische Neue-Abgabe-Karte).
+    """Server-rendered IDE fragment for JS-generated pages (tutor
+    submission view, dynamic new-submission card).
 
-    part=markup → HTML-Partial, part=script → JS-IIFE (die Seite führt
-    es per <script>-Element aus; kein CSP). inst = eindeutiger
-    Id-Suffix pro Instanz auf derselben Seite."""
+    part=markup → HTML partial, part=script → JS IIFE (the page executes
+    it via a <script> element; no CSP). inst = unique
+    ID suffix per instance on the same page."""
     submission, task, _privileged = _load_review_context(
         task_id, submission_id, session, user)
     ctx = {
@@ -455,11 +455,11 @@ async def review_workspace_ide_fragment(
                   f"{submission.id}/workspace",
         "ws_review_id": submission.id,
         "ws_auto_start": False,
-        "ws_title": "",  # eingebettet: kein Heading (Kontext oben)
+        "ws_title": "",  # embedded: no heading (context above)
         "ws_show_timer": False,
         "ws_show_grading": False,
         "ws_show_submit": False,
-        "ws_show_taskdesc": True,  # wie Live-Workspace (Bar-Klick-Binding)
+        "ws_show_taskdesc": True,  # like live workspace (bar click binding)
         "ws_reset_label": tr("↺ Reset to submission"),
         "ws_reset_title": tr("Reset to the submitted state (changes made during re-evaluation will be lost!)"),
     }
@@ -480,7 +480,7 @@ async def review_workspace_port_kill(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Prozess eines lauschenden Ports beenden (Preview-UI: × beim Port)."""
+    """Kill the process of a listening port (preview UI: × at the port)."""
     submission, task, _privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -495,18 +495,18 @@ async def review_workspace_port_kill(
 @router.websocket("/tasks/{task_id}/submissions/{submission_id}/workspace/terminal")
 async def review_workspace_terminal(ws: WebSocket,
                                     task_id: int, submission_id: int) -> None:
-    """Terminal (PTY) im Review-Workspace.
+    """Terminal (PTY) in the review workspace.
 
-    1:1-WS-Weiterleitung zum Agenten (Token per Query-Param). Optional
-    ?cmd=<relativer Pfad>: PTY startet das Skript direkt (Play-Button
-    im Dateibaum). 👤-Dateien dürfen nur Privilegierte ausführen."""
+    1:1 WS forwarding to the agent (token via query param). Optional
+    ?cmd=<relative path>: the PTY starts the script directly (play button
+    in the file tree). Only privileged users may execute 👤 files."""
     token = ws.cookies.get("access_token", "")
     payload = decode_access_token(token) if token else None
     user_id = payload.get("sub") if payload else None
     if not user_id:
         await ws.close(code=4401)
         return
-    # WebSockets laufen nicht durch die HTTP-Sprach-Middleware
+    # WebSockets do not go through the HTTP language middleware
     i18n.set_lang(i18n.lang_of_user(user_id))
     await ws.accept()
 
@@ -551,7 +551,7 @@ async def review_workspace_terminal(ws: WebSocket,
         await _ws_error_close(ws, str(e.detail))
         return
     except Exception:
-        logger.warning("Review-Terminal: Setup fehlgeschlagen", exc_info=True)
+        logger.warning("Review terminal: setup failed", exc_info=True)
         await _ws_error_close(ws, tr("Terminal currently unavailable."))
         return
 
@@ -605,7 +605,7 @@ async def review_workspace_terminal(ws: WebSocket,
                     except (asyncio.CancelledError, Exception):
                         pass
     except Exception:
-        logger.warning("Review-Terminal: Agent-WS fehlgeschlagen",
+        logger.warning("Review terminal: agent WS failed",
                        exc_info=True)
         await _ws_error_close(ws, "Terminal-Verbindung fehlgeschlagen.")
         return
@@ -616,7 +616,7 @@ async def review_workspace_terminal(ws: WebSocket,
 
 
 async def _ws_error_close(ws: WebSocket, message: str) -> None:
-    """WS-Fehlermeldung (JSON) + Close — für die Terminal-Route."""
+    """WS error message (JSON) + close — for the terminal route."""
     try:
         await ws.send_text(json.dumps({"type": "error", "message": message}))
     except Exception:
@@ -634,12 +634,12 @@ async def review_workspace_list_files(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Dateiliste des Review-Containers (/workspace).
+    """File list of the review container (/workspace).
 
-    Cold-State (Container fehlt ODER ist gestoppt): Snapshot-Dateien
-    der Einreichung (read-only) statt Volume. Pre-Check auf "running":
-    der Agent würde einen gestoppten Container ohne Hold beim
-    File-Listing on-demand (re-)starten."""
+    Cold state (container missing OR stopped): snapshot files
+    of the submission (read-only) instead of volume. Pre-check for "running":
+    the agent would (re-)start a stopped container on demand without a hold
+    on file listing."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -651,7 +651,7 @@ async def review_workspace_list_files(
     try:
         files = await asyncio.to_thread(client.list_files, key)
     except ComputeAgentError as e:
-        # Race: Container wurde zwischen Check und Call gestoppt.
+        # Race: container was stopped between check and call.
         if e.status in (404, 409):
             return JSONResponse(
                 content=await _snapshot_tree(session, task, submission, privileged),
@@ -665,8 +665,8 @@ async def review_workspace_list_files(
         p = str(f.get("path") or "")
         row = file_rows.get(p)
         access = effective_file_access(p, row.access if row else None, fm)
-        # 👤: für Privilegierte als read-only sichtbar, für Studenten
-        # unsichtbar.
+        # 👤: visible read-only to privileged users, invisible
+        # to students.
         if access == "hidden":
             if not privileged:
                 continue
@@ -690,7 +690,7 @@ async def review_workspace_list_files(
     } for p in sorted(folder_paths)
         if effective_folder_access(p, fm) != "hidden"]
     if privileged:
-        # 👤-Ordner als read-only anzeigen (existieren im Volume).
+        # Show 👤 folders as read-only (exist in the volume).
         hidden_dirs = {p for p, row in fm.items()
                        if effective_folder_access(p, fm) == "hidden"}
         out_dirs = {f["path"] for f in out_folders}
@@ -716,11 +716,11 @@ async def review_workspace_read_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei-Inhalt laden (für den Editor). Binarys: als octet-stream.
+    """Load file content (for the editor). Binaries: as octet-stream.
 
-    Cold-State (Container fehlt ODER ist gestoppt): Inhalt aus dem
-    Einreichungs-Snapshot (Fallback: read-only Task-Datei). Pre-Check
-    auf "running" — s. review_workspace_list_files."""
+    Cold state (container missing OR stopped): content from the
+    submission snapshot (fallback: read-only task file). Pre-check
+    for "running" — see review_workspace_list_files."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -736,7 +736,7 @@ async def review_workspace_read_file(
         try:
             data = await asyncio.to_thread(client.read_file, key, p)
         except ComputeAgentError as e:
-            # Race: Container wurde zwischen Check und Call gestoppt.
+            # Race: container was stopped between check and call.
             if e.status in (404, 409):
                 data = await _snapshot_read(
                     session, task, submission, p, privileged)
@@ -766,7 +766,7 @@ async def review_workspace_write_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Textdatei speichern (Editor-Save)."""
+    """Save text file (editor save)."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -795,7 +795,7 @@ async def review_workspace_create_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Neue Textdatei anlegen ({path, content})."""
+    """Create a new text file ({path, content})."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -829,7 +829,7 @@ async def review_workspace_upload_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Binary-Upload in den Review-Container."""
+    """Binary upload into the review container."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -854,8 +854,8 @@ async def review_workspace_move_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei verschieben/umbenennen ({src, dst}) — nur innerhalb der
-    editierbaren Bereiche."""
+    """Move/rename file ({src, dst}) — only within the
+    editable areas."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -887,7 +887,7 @@ async def review_workspace_delete_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei aus dem Review-Container löschen."""
+    """Delete file from the review container."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -909,7 +909,7 @@ async def review_workspace_create_folder(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """(Möglicherweise leeren) Verzeichnis anlegen ({path})."""
+    """Create a (possibly empty) directory ({path})."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -932,8 +932,8 @@ async def review_workspace_move_folder(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Verzeichnis verschieben/umbenennen ({src, dst}) — nur innerhalb
-    der editierbaren Bereiche."""
+    """Move/rename directory ({src, dst}) — only within
+    the editable areas."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -967,7 +967,7 @@ async def review_workspace_delete_folder(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Verzeichnis inkl. Inhalt aus dem Review-Container löschen."""
+    """Delete directory incl. contents from the review container."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)
@@ -993,11 +993,11 @@ async def review_workspace_reset(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Auf die EINGEREICHTE Lösung zurücksetzen.
+    """Reset to the SUBMITTED solution.
 
-    Löscht Review-Container + Volume + Sleep-Backup; beim nächsten
-    Status-Call wird der Workspace aus dem Submission-Snapshot neu
-    gebaut. Die Einreichung selbst bleibt unberührt."""
+    Deletes review container + volume + sleep backup; on the next
+    status call the workspace is rebuilt from the submission
+    snapshot. The submission itself remains untouched."""
     submission, task, _privileged = _load_review_context(
         task_id, submission_id, session, user)
     await asyncio.to_thread(
@@ -1013,12 +1013,12 @@ async def review_workspace_stop(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Review-Container stoppen — Test-Edits werden VERWORFEN (nächster
-    Start = frische Einreichung, wie ↺ Zurücksetzen).
+    """Stop review container — test edits are DISCARDED (next
+    start = fresh submission, like ↺ Reset).
 
-    Bewusst anders als der Live-Workspace (dort bleibt das Volume):
-    der Review-Container ist Wegwerf-Umgebung, der Kanon-Zustand ist
-    immer die Einreichung."""
+    Deliberately different from the live workspace (where the volume stays):
+    the review container is a throwaway environment, the canonical state is
+    always the submission."""
     submission, task, _privileged = _load_review_context(
         task_id, submission_id, session, user)
     await asyncio.to_thread(
@@ -1034,12 +1034,12 @@ async def review_workspace_start(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Review-Container explizit starten (hebt die manuelle Stop-Sperre).
+    """Explicitly start review container (lifts the manual stop lock).
 
-    Review-Semantik: Start = EINGEREICHTE Dateien. Cold-Start
-    (Container fehlt): aus dem Einreichungs-Snapshot anlegen;
-    Rest-Container (gestoppt, z. B. nach Agent-Neustart): löschen
-    und neu bauen (alte Test-Edits nicht wiederbeleben)."""
+    Review semantics: start = SUBMITTED files. Cold start
+    (container missing): create from the submission snapshot;
+    leftover container (stopped, e.g. after agent restart): delete
+    and rebuild (do not revive old test edits)."""
     submission, task, privileged = _load_review_context(
         task_id, submission_id, session, user)
     client = _client_or_error(session, task)

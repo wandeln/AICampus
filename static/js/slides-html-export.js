@@ -1,13 +1,13 @@
 // ─────────────────────────────────────────────────────────────────────
-// Slide-Deck als HTML (ZIP) exportieren — läuft auf /courses/{c}/slides/{d}/html
-// (slides_present.html mit EXPORT_HTML). Nach dem Mount: Applet-Höhen
-// abwarten, gefittetes Deck (#reveal-slides) einfrieren, Reveal-Zustand
-// entfernen und mit einem minimalen Reveal-Init als index.html verpacken
-// (static/js/html-export.js → Server).
-//   - Sprechernotizen (<aside class="notes">): nur Tutor/Prof, Reveal-Notes-Plugin (S)
-//   - Stift-Notizen (?withnotes=1): je Folie + Fragment-Schritt ein Bild-Overlay,
-//     Whiteboard-Seiten als zusätzliche Folien am Ende
-// Siehe docs/LLM-plans/html-export.md.
+// Export slide deck as HTML (ZIP) — runs on /courses/{c}/slides/{d}/html
+// (slides_present.html with EXPORT_HTML). After mount: wait for applet heights,
+// freeze the fitted deck (#reveal-slides), remove Reveal state
+// and package with a minimal Reveal init as index.html
+// (static/js/html-export.js → server).
+//   - Speaker notes (<aside class="notes">): tutor/prof only, Reveal notes plugin (S)
+//   - Pen notes (?withnotes=1): one image overlay per slide + fragment step,
+//     whiteboard pages as additional slides at the end
+// See docs/LLM-plans/html-export.md.
 // ─────────────────────────────────────────────────────────────────────
 (function () {
   let status = null;
@@ -42,7 +42,7 @@
     });
   }
 
-  // Bild (PNG) aus einer Canvas-Zeichenfunktion
+  // Image (PNG) from a canvas drawing function
   function toImg(draw, W, H, cls) {
     const cv = document.createElement("canvas");
     draw(cv);
@@ -53,7 +53,7 @@
     return img;
   }
 
-  // Stift-Notizen + Whiteboard in den Klon einbauen
+  // Build pen notes + whiteboard into the clone
   async function addNotes(clone, o) {
     const N = window.aicampusNotesPrint;
     const rows = N && (await N.load(o.courseId, o.deckId));
@@ -87,7 +87,7 @@
     }
   }
 
-  // Reveal-Laufzeitzustand aus dem Klon entfernen (Reveal baut ihn im Export neu)
+  // Remove Reveal runtime state from the clone (Reveal rebuilds it in the export)
   function stripReveal(clone, speakerNotes) {
     clone.querySelectorAll("section").forEach((s) => {
       s.classList.remove("present", "past", "future");
@@ -99,7 +99,7 @@
     if (!speakerNotes) clone.querySelectorAll("aside.notes").forEach((n) => n.remove());
   }
 
-  // Reveal-Init im Export (Kern-Optionen wie slides_present.html)
+  // Reveal init in the export (core options like slides_present.html)
   function bodyScripts(o) {
     const cfg = {
       embedded: true, hash: true, controls: true, progress: true, center: false,
@@ -108,7 +108,7 @@
     return '<script src="/static/vendor/reveal/reveal.js"></script>\n'
       + (o.speakerNotes ? '<script src="/static/vendor/reveal/plugin/notes/notes.js"></script>\n' : "")
       + "<script>\n"
-      // Helfer aus slides.js 1:1 übernehmen (Per-Folie-Transition, Bg-Zoom, Auto-Animate)
+      // Take helpers from slides.js 1:1 (per-slide transition, bg zoom, auto-animate)
       + `const SLIDE_TRANSITION_CLASSES = ${JSON.stringify(SLIDE_TRANSITION_CLASSES)};\n`
       + `const AUTOANIMATE_TEXT_NODES = ${AUTOANIMATE_TEXT_NODES};\n`
       + wirePerSlideTransitions + "\n" + wireBgZoom + "\n" + aicampusAutoAnimateMatcher + "\n"
@@ -128,7 +128,7 @@
     showStatus(_("HTML export: loading applets …"));
     await waitAppletHeights();
     await new Promise((r) => setTimeout(r, 600));
-    try { fitSlides(o.slidesEl, o.slideW, o.slideH); } catch (e) { /* Fit ist optional */ }
+    try { fitSlides(o.slidesEl, o.slideW, o.slideH); } catch (e) { /* fit is optional */ }
     showStatus(_("HTML export: creating ZIP …"));
     try {
       await window.aicampusHtmlExport({

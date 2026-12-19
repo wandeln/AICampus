@@ -1,14 +1,14 @@
 """
-MCP-OAuth: Authorization-Code-Flow mit PKCE für MCP-Clients (ChatGPT & Co.).
+MCP OAuth: authorization code flow with PKCE for MCP clients (ChatGPT & co.).
 
-Drei Bausteine:
-1. AICampusAuthProvider — mcp-SDK-OAuth-Provider (Clients via DCR, Codes,
-   Token-Paare); PAT-Tokens (`aic_…`) bleiben parallel über den
-   Bearer-Header nutzbar (Dispatch in load_access_token/_auth).
-2. consent_router — Consent-Seite im Browser (GET/POST /mcp/oauth/authorize,
-   POST /mcp/oauth/deny). Muss in main.py VOR app.mount("/mcp") eingebunden
-   werden (Starlette-Routenreihenfolge).
-3. router — /api/mcp-oauth/… (User-Settings: Grants anzeigen/editieren/trennen)
+Three building blocks:
+1. AICampusAuthProvider — mcp SDK OAuth provider (clients via DCR, codes,
+   token pairs); PAT tokens (`aic_…`) remain usable in parallel via the
+   bearer header (dispatch in load_access_token/_auth).
+2. consent_router — consent page in the browser (GET/POST /mcp/oauth/authorize,
+   POST /mcp/oauth/deny). Must be included in main.py BEFORE app.mount("/mcp")
+   (Starlette route order).
+3. router — /api/mcp-oauth/… (user settings: show/edit/disconnect grants)
 """
 
 import json
@@ -46,7 +46,7 @@ from services.auth_service import decode_access_token, get_current_user
 
 logger = logging.getLogger(__name__)
 
-# ─── Templates (eigene Instanz: main.py importiert diese Datei — kein Zirkel) ─
+# ─── Templates (own instance: main.py imports this file — no circular import) ─
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 i18n.install_jinja(templates.env)
@@ -70,11 +70,11 @@ templates.env.globals["push_config"] = {"enabled": False, "public_key": ""}
 # ─── SDK-Provider ─────────────────────────────────────────────────
 
 class AICampusAuthCode(AuthorizationCode):
-    """SDK-AuthorizationCode + die Consent-Entscheidung (Kurs-Scope).
+    """SDK AuthorizationCode + the consent decision (course scope).
 
-    Das SDK übergibt das Objekt von load_authorization_code unverändert an
-    exchange_authorization_code — die Extra-Fields kommen so an (vom SDK
-    explizit erlaubt).
+    The SDK passes the object from load_authorization_code unchanged to
+    exchange_authorization_code — the extra fields arrive that way (explicitly
+    allowed by the SDK).
     """
 
     course_access: dict[int, str] = {}  # {course_id: 'read'|'write'}
@@ -92,10 +92,10 @@ def _client_from_row(row: McpOAuthClient) -> OAuthClientInformationFull:
 
 
 class AICampusAuthProvider(OAuthAuthorizationServerProvider):
-    """Mappt die SDK-OAuth-Calls auf die McpOAuth*-Tabellen.
+    """Maps the SDK OAuth calls to the McpOAuth* tables.
 
-    Zugriffsgrenzen (Kurse/Rolle/Write) steuern Consent-Entscheidung und
-    live-Kursmitgliedschaft — die Tokens selbst sind reine Credentials.
+    Access limits (courses/role/write) are controlled by the consent decision and
+    live course membership — the tokens themselves are pure credentials.
     """
 
     async def get_client(self, client_id: str) -> Optional[OAuthClientInformationFull]:
@@ -104,7 +104,7 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
             return _client_from_row(row) if row else None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
-        """DCR (RFC 7591): Client registriert sich selbst beim ersten Versuch."""
+        """DCR (RFC 7591): client registers itself on the first attempt."""
         with Session(engine) as session:
             mcp_oauth_service.store_client(
                 session,
@@ -116,12 +116,12 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
                 client_secret=client_info.client_secret,
             )
             mcp_oauth_service.touch_client(session, client_info.client_id)
-        logger.info("[MCP-OAuth] Client '%s' registriert (%s).",
+        logger.info("[MCP-OAuth] Client '%s' registered (%s).",
                     client_info.client_name or "?", client_info.client_id)
 
     async def authorize(self, client: OAuthClientInformationFull, params: AuthorizationParams) -> str:
-        """Legt den (noch nicht consenteten) Code an und schickt den User
-        auf die Consent-Seite (relativer Pfad — Browser löst gegen Origin auf)."""
+        """Creates the (not yet consented) code and sends the user
+        to the consent page (relative path — browser resolves against origin)."""
         with Session(engine) as session:
             code_raw, _ = mcp_oauth_service.create_code(
                 session,
@@ -145,22 +145,22 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
                 or row.client_id != client.client_id
                 or (row.used_at and not replay)
             ):
-                # Diagnose (ChatGPT-400s am Token-Endpoint): zu alter Replay,
-                # fremder Client oder unbekannter/abgelaufener Code?
+                # Diagnosis (ChatGPT 400s at the token endpoint): replay too old,
+                # foreign client or unknown/expired code?
                 logger.info(
-                    "[MCP-OAuth] Code-Exchange abgelehnt: client=%s, vorhanden=%s, "
-                    "client_match=%s, verbraucht=%s, replay_fenster=%s, consentet=%s, abgelaufen=%s",
+                    "[MCP-OAuth] Code exchange rejected: client=%s, present=%s, "
+                    "client_match=%s, consumed=%s, replay_window=%s, consented=%s, expired=%s",
                     client.client_id, bool(row),
                     bool(row and row.client_id == client.client_id),
                     bool(row and row.used_at), replay,
                     bool(row and row.user_id is not None),
                     bool(row and row.expires_at < datetime.now()),
                 )
-                return None  # abgelaufen / verbraucht / nicht consentet = existiert nicht
+                return None  # expired / consumed / not consented = does not exist
             if replay:
-                # ChatGPT doppelt den Callback — Replay im Toleranzfenster ist
-                # idempotent (sonst bricht das 400 den Connector).
-                logger.info("[MCP-OAuth] Code-Replay im Toleranzfenster akzeptiert (client=%s).",
+                # ChatGPT doubles the callback — replay within the tolerance window is
+                # idempotent (otherwise the 400 breaks the connector).
+                logger.info("[MCP-OAuth] Code replay accepted within tolerance window (client=%s).",
                             client.client_id)
             return AICampusAuthCode(
                 code=code_str,
@@ -192,15 +192,15 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
                     error_description=tr("The authorization code is invalid or expired."),
                 )
             user_id = row.user_id
-            # Replay: altes Paar lebt weiter (delete_existing=False), damit es
-            # egal ist, welchen der beiden Responses der Client speichert.
+            # Replay: old pair lives on (delete_existing=False), so that it does not
+            # matter which of the two responses the client stores.
             _, access_raw, refresh_raw = mcp_oauth_service.issue_token_pair(
                 session, row.client_id, user_id,
                 delete_existing=not replay,
             )
             mcp_oauth_service.set_grant_access(session, user_id, row.client_id, code.course_access)
             mcp_oauth_service.consume_code(session, row)
-        logger.info("[MCP-OAuth] Tokens für Client %s / User %s erteilt.",
+        logger.info("[MCP-OAuth] Tokens issued for client %s / user %s.",
                     client.client_id, user_id)
         return OAuthToken(
             access_token=access_raw,
@@ -213,7 +213,7 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
             row = mcp_oauth_service.lookup_refresh(session, refresh_token)
             if not row or row.client_id != client.client_id:
                 logger.info(
-                    "[MCP-OAuth] Refresh abgelehnt: client=%s, gefunden=%s, client_match=%s",
+                    "[MCP-OAuth] Refresh rejected: client=%s, found=%s, client_match=%s",
                     client.client_id, bool(row),
                     bool(row and row.client_id == client.client_id),
                 )
@@ -244,7 +244,7 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
         )
 
     async def load_access_token(self, token_str: str) -> Optional[AccessToken]:
-        """Bearer-Middleware-Verifikation: `aic_…` = PAT, sonst OAuth."""
+        """Bearer middleware verification: `aic_…` = PAT, otherwise OAuth."""
         with Session(engine) as session:
             if token_str.startswith("aic_"):
                 t = mcp_token_service.verify_token(session, token_str)
@@ -271,12 +271,12 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
             )
 
     async def revoke_token(self, token) -> None:
-        """Zugriff des Clients komplett trennen (Access- oder Refresh-Token)."""
+        """Fully disconnect the client's access (access or refresh token)."""
         with Session(engine) as session:
             row = mcp_oauth_service.lookup_any(session, token.token)
             if row:
                 mcp_oauth_service.revoke_grant(session, row.user_id, row.client_id)
-                logger.info("[MCP-OAuth] Token von Client %s / User %s widerrufen.",
+                logger.info("[MCP-OAuth] Token of client %s / user %s revoked.",
                             row.client_id, row.user_id)
 
 
@@ -307,7 +307,7 @@ def _consent_context(
     code_raw: str,
     error: Optional[str],
 ) -> dict:
-    """Template-Kontext (Format wie die Seiten in main.py)."""
+    """Template context (format like the pages in main.py)."""
     is_admin = user is not None and user.role.value == "ADMIN"
     courses = []
     if user is not None:
@@ -351,7 +351,7 @@ def _consent_context(
 
 @consent_router.get("/mcp/oauth/authorize")
 async def consent_page(request: Request, session: str = ""):
-    """Consent-Seite: welcher Client, welche Kurse, Write ja/nein."""
+    """Consent page: which client, which courses, write yes/no."""
     with Session(engine) as db:
         row = mcp_oauth_service.get_code_by_raw(db, session)
         if not row:
@@ -382,7 +382,7 @@ async def consent_submit(
     request: Request,
     session: str = Form(...),
 ):
-    """Consent bestätigen → Code zurück an den Client (302 mit code+state)."""
+    """Confirm consent → code back to the client (302 with code+state)."""
     with Session(engine) as db:
         row = mcp_oauth_service.get_code_by_raw(db, session)
         user = _user_from_cookie(request, db)
@@ -403,29 +403,29 @@ async def consent_submit(
             return _consent_error(request, session, tr("Please share at least one course."))
 
         mcp_oauth_service.confirm_code(db, row, user.id, access)  # type: ignore[arg-type]
-        logger.info("[MCP-OAuth] User '%s' hat %s zugelassen (Zugriff: %s).",
+        logger.info("[MCP-OAuth] User '%s' approved %s (access: %s).",
                     user.username, row.client_id, access)
-        # URL vor dem Session-Ende bauen (ORM-Objekt danach detached).
+        # Build URL before the session ends (ORM object is detached afterwards).
         redirect_url = construct_redirect_uri(row.redirect_uri, code=session, state=row.state)
     return RedirectResponse(redirect_url, status_code=302)
 
 
 @consent_router.post("/mcp/oauth/deny")
 async def consent_deny(request: Request, session: str = Form(...)):
-    """Consent ablehnen → 302 mit error=access_denied (state wird mitgegeben)."""
+    """Deny consent → 302 with error=access_denied (state is passed along)."""
     with Session(engine) as db:
         row = mcp_oauth_service.get_code_by_raw(db, session)
         if not row:
             return _consent_error(request, session, tr("Invalid or expired link."))
         user = _user_from_cookie(request, db)
         if user and row.user_id is None:
-            mcp_oauth_service.consume_code(db, row)  # Code unbrauchbar machen
+            mcp_oauth_service.consume_code(db, row)  # Make the code unusable
         redirect_url = construct_redirect_uri(row.redirect_uri, error="access_denied", state=row.state)
     return RedirectResponse(redirect_url, status_code=302)
 
 
 def _consent_error(request: Request, code_raw: str, message: str):
-    """Fehlerseite (z. B. für Bestätigungs-POSTs ohne gültigen Code)."""
+    """Error page (e.g. for confirmation POSTs without a valid code)."""
     with Session(engine) as db:
         user = _user_from_cookie(request, db)
         if not user:
@@ -446,7 +446,7 @@ router = APIRouter(prefix="/api/mcp-oauth", tags=["MCP"])
 
 
 class GrantUpdate(BaseModel):
-    access: dict[int, str]  # {course_id: 'none'|'read'|'write'} — ersetzt alle; leer = pausiert
+    access: dict[int, str]  # {course_id: 'none'|'read'|'write'} — replaces all; empty = paused
 
 
 @router.get("/")
@@ -454,7 +454,7 @@ async def list_grants(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Alle MCP-OAuth-Clients des Users (pro Client: Zugriff pro Kurs)."""
+    """All MCP OAuth clients of the user (per client: access per course)."""
     return {"grants": mcp_oauth_service.grants_for_user(session, user.id)}  # type: ignore[arg-type]
 
 
@@ -465,7 +465,7 @@ async def update_grant(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Zugriff pro Kurs eines Clients ändern (Autosave der UI, ersetzt alle)."""
+    """Change a client's access per course (UI autosave, replaces all)."""
     if not session.exec(
         select(McpOAuthToken)
         .where(McpOAuthToken.user_id == user.id)
@@ -477,7 +477,7 @@ async def update_grant(
     except ValueError as e:
         raise HTTPException(400, str(e))
     mcp_oauth_service.set_grant_access(session, user.id, client_id, access)  # type: ignore[arg-type]
-    logger.info("[MCP-OAuth] User '%s' hat Grant %s aktualisiert (Zugriff: %s).",
+    logger.info("[MCP-OAuth] User '%s' updated grant %s (access: %s).",
                 user.username, client_id, access)
     return {"message": tr("Access has been updated.")}
 
@@ -488,7 +488,7 @@ async def revoke_grant(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Client vollständig trennen (Tokens + Allowlist)."""
+    """Fully disconnect client (tokens + allowlist)."""
     token = session.exec(
         select(McpOAuthToken)
         .where(McpOAuthToken.user_id == user.id)
@@ -497,5 +497,5 @@ async def revoke_grant(
     if not token:
         raise HTTPException(404, tr("No connection to this client exists."))
     mcp_oauth_service.revoke_grant(session, user.id, client_id)  # type: ignore[arg-type]
-    logger.info("[MCP-OAuth] User '%s' hat Client %s getrennt.", user.username, client_id)
+    logger.info("[MCP-OAuth] User '%s' disconnected client %s.", user.username, client_id)
     return {"message": tr("The client has been disconnected.")}

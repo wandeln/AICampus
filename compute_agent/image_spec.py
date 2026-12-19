@@ -1,19 +1,19 @@
 """
-Image-Spec — reines Dockerfile als „Rezept" für ein Workspace-Image
-# (Format-Wechsel 2026-09-18).
+Image spec — a plain Dockerfile as the "recipe" for a workspace image
+# (format change 2026-09-18).
 
-Die Spec ist ein Dockerfile (DB-Spalte `dockerfile`), der Name (Slug)
-liegt daneben als eigene DB-Spalte — keine YAML-Wrapper mehr, keine
-variants, kein GPU-Modus (GPU-Regeln gehören zur Compute-Engine).
+The spec is a Dockerfile (DB column `dockerfile`); the name (slug)
+lives next to it as its own DB column — no YAML wrapper anymore, no
+variants, no GPU mode (GPU rules belong to the compute engine).
 
-Wichtige Eigenschaften:
-- Erste Instruktion MUSS ein FROM mit öffentlichem Base-Image sein.
-- COPY/ADD verboten (der Build-Kontext ist ein leeres Temp-Verzeichnis).
-- No-op-Specs (nur FROM + Kommentare) bauen nichts — das Basis-Image
-  wird direkt referenziert.
-- Deterministischer Inhalts-Hash über das NORMALISIERTE Dockerfile
-  (Kommentare/Whitespace zählen nicht) → identische Tags auf allen
-  Engines, keine Neutagging-Müll durch Kommentar-Änderungen.
+Key properties:
+- The first instruction MUST be a FROM with a public base image.
+- COPY/ADD forbidden (the build context is an empty temp directory).
+- No-op specs (only FROM + comments) build nothing — the base image
+  is referenced directly.
+- Deterministic content hash over the NORMALIZED Dockerfile
+  (comments/whitespace don't count) → identical tags on all
+  engines, no re-tagging junk from comment changes.
 """
 
 import hashlib
@@ -24,36 +24,36 @@ __all__ = ["ImageSpecError", "name_ok", "validate", "base_image",
 
 
 class ImageSpecError(Exception):
-    """Ungültige Image-Spec (Meldung ist UI-tauglich)."""
+    """Invalid image spec (message is suitable for the UI)."""
 
 
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,49}$")
-# Docker-Image-Referenz (Name, optionales :Tag, optionale @Digest)
+# Docker image reference (name, optional :tag, optional @digest)
 _BASE_RE = re.compile(
     r"^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,255}"
     r"(:[a-zA-Z0-9._-]{1,128})?"
     r"(@sha256:[a-f0-9]{64})?$")
 _FROM_RE = re.compile(r"^\s*FROM\s+(?:--\S+\s+)*(\S+)", re.IGNORECASE)
 _MAX_LEN = 50_000
-# Legacy: YAML-Spec mit diesen Top-Level-Keys (altes Format vor 2026-09-18)
+# Legacy: YAML spec with these top-level keys (old format before 2026-09-18)
 _LEGACY_KEY_RE = re.compile(
     r"^\s*(name|base|description|packages|gpu|variants|extra_steps)\s*:",
     re.IGNORECASE)
 
 
 def name_ok(name: str) -> bool:
-    """Slug prüfen (a-z, 0-9, -, _; beginnt mit Buchstabe/Zahl)."""
+    """Validate slug (a-z, 0-9, -, _; starts with a letter/digit)."""
     return bool(_NAME_RE.match(name or ""))
 
 
 def _non_comment_lines(text: str) -> list[str]:
-    """Nicht-leere, nicht-Kommentar-Zeilen (gestrippt)."""
+    """Non-empty, non-comment lines (stripped)."""
     return [l.strip() for l in (text or "").splitlines()
             if l.strip() and not l.strip().startswith("#")]
 
 
 def validate(dockerfile: str) -> None:
-    """Spec-Dockerfile validieren (UI-taugliche Fehler)."""
+    """Validate spec Dockerfile (UI-suitable errors)."""
     text = (dockerfile or "").strip()
     if not text:
         raise ImageSpecError("Dockerfile ist leer.")
@@ -86,7 +86,7 @@ def validate(dockerfile: str) -> None:
 
 
 def base_image(dockerfile: str) -> str:
-    """Base-Image aus der ersten FROM-Instruktion (leer = keine)."""
+    """Base image from the first FROM instruction (empty = none)."""
     for l in _non_comment_lines(dockerfile):
         m = _FROM_RE.match(l)
         if m:
@@ -95,30 +95,30 @@ def base_image(dockerfile: str) -> str:
 
 
 def has_build_content(dockerfile: str) -> bool:
-    """False = No-op-Spec (Basis-Image wird direkt referenziert)."""
+    """False = no-op spec (base image is referenced directly)."""
     lines = _non_comment_lines(dockerfile)
     return any(not _FROM_RE.match(l) for l in lines)
 
 
 def normalize(dockerfile: str) -> str:
-    """Hash-Normalisierung: Kommentare/leere Zeilen raus, Zeilen trimmen.
+    """Hash normalization: drop comments/empty lines, trim lines.
 
-    Verhindert Neutagging, wenn nur Kommentare oder Whitespace sich ändern.
+    Prevents re-tagging when only comments or whitespace change.
     """
     return " ".join(l.strip() for l in (dockerfile or "").splitlines()
                     if l.strip() and not l.strip().startswith("#"))
 
 
 def content_hash(dockerfile: str) -> str:
-    """Stabiler Inhalts-Hash (SHA256[:12] über das normalisierte Dockerfile)."""
+    """Stable content hash (SHA256[:12] over the normalized Dockerfile)."""
     return hashlib.sha256(normalize(dockerfile).encode()).hexdigest()[:12]
 
 
 def image_tags(name: str, dockerfile: str) -> list[str]:
-    """Konkrete Image-Referenz(en), die diese Spec auf einem Node belegt.
+    """Concrete image reference(s) this spec occupies on a node.
 
-    - No-op (nur FROM + Kommentare): nur das Basis-Image selbst.
-    - sonst: genau EIN deterministisches Tag (Name + Inhalts-Hash).
+    - No-op (only FROM + comments): just the base image itself.
+    - otherwise: exactly ONE deterministic tag (name + content hash).
     """
     if not has_build_content(dockerfile):
         return [base_image(dockerfile)]

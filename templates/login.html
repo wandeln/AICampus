@@ -3,7 +3,7 @@
 {% block title %} - {{ _("Log in") }}{% endblock %}
 
 {% block extra_head %}
-{# Kein Indexierungswert (kein öffentlicher Content) — doppelt mit robots.txt #}
+{# Nothing worth indexing (no public content) — duplicated in robots.txt #}
 <meta name="robots" content="noindex, nofollow">
 {% endblock %}
 
@@ -21,10 +21,10 @@
       </div>
 
       <!--
-        HTMX im Formular deaktiviert (hx-disable).
-        Grund: Über Proxies (Open-Terminal) würde HTMX den POST-Request
-        an eine falsche URL senden → "Method Not Allowed".
-        Das Formular postet direkt an /login als normales HTML-Formular.
+        HTMX disabled in the form (hx-disable).
+        Reason: behind proxies (Open-Terminal) HTMX would send the POST request
+        to a wrong URL → "Method Not Allowed".
+        The form posts directly to /login as a normal HTML form.
       -->
       <form id="login-form" method="post" action="/login" hx-disable>
         {% if next_url is defined and next_url %}
@@ -56,7 +56,7 @@
 
       {% set oidc = oidc_login() %}
       {% if oidc.enabled %}
-      <!-- Login über Shibboleth (OIDC) — eigener Weg, unabhängig vom Passwort-Login -->
+      <!-- Login via Shibboleth (OIDC) — separate path, independent of the password login -->
       <div class="flex items-center gap-3 my-4 text-xs text-gray-400">
         <div class="flex-1 border-t border-gray-200"></div>{{ _("or") }}<div class="flex-1 border-t border-gray-200"></div>
       </div>
@@ -79,7 +79,7 @@
       </div>
     </div>
 
-    <!-- Signup-Link für Studierende ohne Account -->
+    <!-- Signup link for students without an account -->
     <p class="mt-4 text-center text-sm text-gray-500">
       {{ _("No account yet?") }}
       {% if next_url is defined and next_url %}
@@ -89,7 +89,7 @@
       {% endif %}
     </p>
 
-    <!-- About-Link für alle, die die Plattform noch nicht kennen -->
+    <!-- About link for everyone who doesn't know the platform yet -->
     <p class="mt-4 text-center text-sm text-gray-500">
       {{ _("New to AICampus?") }}
       <a href="/about" class="text-blue-600 font-medium hover:underline">{{ _("Find out what the platform can do") }} →</a>

@@ -1,25 +1,25 @@
 {% extends "base.html" %}
 
-{# <title> + og:title der Landing-Page: Keyword-orientiert für die Suche #}
+{# <title> + og:title of the landing page: keyword-oriented for search #}
 {% block title %} – {{ _("AI platform for STEM teaching with local LLMs") }}{% endblock %}
 
 {% block extra_head %}
-{# Lehrmaterial-Vorschau: echte (eingebettete) Reveal-Instanz — gleiche Assets
-   wie die Kurs-Kacheln (course/slides.html). reveal.css vor slides.css;
-   Theme = Default "light" (die :root-Variablen aus slides.css). #}
+{# Teaching material preview: real (embedded) Reveal instance — same assets
+   as the course tiles (course/slides.html). reveal.css before slides.css;
+   theme = default "light" (the :root variables from slides.css). #}
 <link rel="stylesheet" href="{{ asset('vendor/reveal/reveal.css') }}">
 <link rel="stylesheet" href="{{ asset('css/slides.css') }}">
 <script src="{{ asset('vendor/reveal/reveal.js') }}"></script>
 <style>
-  /* About-Page: Scroll-Reveal (dezente Fade-in der Sektionen) */
+  /* About page: scroll reveal (subtle fade-in of the sections) */
   .about-reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
   .about-reveal.about-in { opacity: 1; transform: none; }
 
-  /* About: Terminal-Typing — blinkender Cursor */
+  /* About: terminal typing — blinking cursor */
   @keyframes about-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
   .about-cursor { display: inline-block; width: .6em; height: 1.15em; margin-left: 2px; vertical-align: text-bottom; background: #64748b; animation: about-blink 1s step-end infinite; }
 
-  /* About: Datenfluss-Punkte (mobil vertikal, ≥lg horizontal) */
+  /* About: data-flow dots (vertical on mobile, horizontal ≥lg) */
   @keyframes about-flow-v { from { top: 0; } to { top: calc(100% - 8px); } }
   @keyframes about-flow-x { from { left: 0; } to { left: calc(100% - 8px); } }
   .about-flow-dot { position: absolute; width: 8px; height: 8px; border-radius: 9999px; background: #2563eb; }
@@ -30,38 +30,38 @@
     .about-flow-dot { top: 50%; margin-top: -4px; animation: about-flow-x 2.2s linear infinite; }
   }
 
-  /* About: Material-Card / Applet-Karussell — Textwechsel */
+  /* About: material card / applet carousel — text change */
   .about-fade { transition: opacity .3s ease; }
 
-  /* About: Applet-Karussell — Auswahl-Punkte */
+  /* About: applet carousel — selection dots */
   .about-applet-dot { width: 9px; height: 9px; border-radius: 9999px; background: #cbd5e1; cursor: pointer; transition: background .25s ease, width .25s ease; }
   .about-applet-dot:hover { background: #94a3b8; }
   .about-applet-dot-on { background: #2563eb; width: 22px; }
   .about-applet-dot-on:hover { background: #1d4ed8; }
 
-  /* About: Applet-Karussell — Container passt sich an Applet-Höhe an.
-     content-box: Die inline gesetzte Höhe ist exakt die Iframe-Höhe;
-     die 2 px Border liegen außerhalb (kein Puffer nötig). */
+  /* About: applet carousel — container adapts to the applet height.
+     content-box: the inline height is exactly the iframe height;
+     the 2 px border lies outside (no buffer needed). */
   .about-applet-viewport { box-sizing: content-box; transition: height .35s ease; }
 
-  /* About: Gamification — Medaillen leuchten nacheinander auf */
+  /* About: gamification — medals light up one after another */
   .about-medal { opacity: .25; filter: grayscale(1); transform: scale(.95); transition: opacity .45s ease, filter .45s ease, transform .45s ease; }
   .about-medal.about-lit { opacity: 1; filter: none; transform: scale(1); }
   .about-medal.about-pop { transform: scale(1.18); }
 
-  /* About: Workspace-Mockup — Datei-/Terminal-Auswahl im Dateibaum */
+  /* About: workspace mockup — file/terminal selection in the file tree */
   .about-ws-file { font-family: inherit; font-size: 11px; line-height: 1.5; padding: 2px 6px; border-radius: 4px; color: #374151; background: transparent; white-space: nowrap; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
   .about-ws-file:hover { background: #eef2f6; }
   .about-ws-file-on { background: #dbeafe; color: #1d4ed8; font-weight: 600; }
 
-  /* About: Hintergrund — sehr dezentes Hellblau mit radialem Verlauf
-     (heller im Zentrum, dezent dunkler am Rand) + weißes Blueprint-Raster.
-     .about-bg bleibt fixiert (Spotlight im Viewport). .about-bg-grid
-     überdeckt stattdessen die Dokumenthöhe (Höhe via JS) und mitscrollt
-     per Parallax langsamer als der Content; sie trägt zusätzlich einen
-     vertikalen Verlauf (hell oben → tiefer unten), der den Hintergrund
-     beim Scrollen allmählich dunkler macht. Die weißen Rasterlinien
-     liegen über dem Verlauf und bleiben hell. */
+  /* About: background — very subtle light blue with radial gradient
+     (lighter in the center, slightly darker at the edge) + white blueprint grid.
+     .about-bg stays fixed (spotlight in the viewport). .about-bg-grid
+     instead covers the document height (height via JS) and scrolls
+     slower than the content via parallax; it additionally carries a
+     vertical gradient (light at the top → deeper at the bottom) that makes the background
+     gradually darker while scrolling. The white grid lines
+     lie above the gradient and stay light. */
   .about-bg {
     position: fixed; inset: 0; z-index: -2; pointer-events: none;
     background: radial-gradient(120% 130% at 50% 42%,
@@ -80,11 +80,11 @@
     will-change: transform;
   }
   /* Parallax: native scroll-driven animation (Chrome 115+, Safari 26+,
-     Firefox 137+) — der Transform wird vom Compositor direkt an die
-     Scrollposition gekoppelt: flüssig, keine rAF-Loop, kein "Rutschen
-     zurück" nach Scroll-Stopp. Endwert kommt aus --about-bg-shift
-     (wird in JS bei Resize gesetzt). Fallback für ältere Browser:
-     JS in extra_scripts (direkte Kopplung an die Scrollposition). */
+     Firefox 137+) — the transform is coupled by the compositor directly to the
+     scroll position: smooth, no rAF loop, no "slipping
+     back" after scroll stop. The end value comes from --about-bg-shift
+     (set in JS on resize). Fallback for older browsers:
+     JS in extra_scripts (direct coupling to the scroll position). */
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       .about-bg-grid {
@@ -98,8 +98,8 @@
     to   { transform: translateY(var(--about-bg-shift, 0px)); }
   }
 
-  /* About: Slide-Deck-Vorschau — echte Reveal-Instanz; das Folien-Styling
-     kommt aus css/slides.css (.slides-preview-shell, .markdown-preview). */
+  /* About: slide deck preview — real Reveal instance; the slide styling
+     comes from css/slides.css (.slides-preview-shell, .markdown-preview). */
   @media (prefers-reduced-motion: reduce) {
     .about-reveal { opacity: 1; transform: none; transition: none; }
     .about-cursor, .about-flow-dot { animation: none; }
@@ -118,7 +118,7 @@
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* ── Scroll-Reveal ─────────────────────────────────────────── */
+  /* ── Scroll reveal ─────────────────────────────────────────── */
   var reveals = document.querySelectorAll(".about-reveal");
   if (reduced || !("IntersectionObserver" in window)) {
     reveals.forEach(function (el) { el.classList.add("about-in"); });
@@ -132,24 +132,24 @@
   }
 
 
-  /* ── Blueprint-Hintergrund: Parallax + Abdunkelung beim Scrollen ────
-     Die .about-bg-grid-Ebene überdeckt die Dokumenthöhe (Höhe via JS)
-     und mitscrollt mit dem Faktor BG_FACTOR langsamer als der Content.
-     Bevorzugt: native CSS scroll-driven animation (animation-timeline:
-     scroll(), siehe extra_head) — compositorgesteuert, dadurch flüssig
-     und responsiv, keine rAF-Loop, kein „Rutschen zurück" nach
-     Scroll-Stopp; die JS muss dann nur noch Endwert + Höhe pflegen.
-     Fallback (ältere Browser): JS koppelt den Transform direkt an die
-     Scrollposition (rAF-drosselt, passive) — einfache, vorherige
-     Variante ohne Lerp.
-     Ihr vertikaler Dunkelungsverlauf (CSS) reicht genau über die
-     Dokumentlänge — beim Scrollen wird der Hintergrund dadurch nach
-     unten allmählich dunkler, die weißen Rasterlinien bleiben hell.
-     Bei prefers-reduced-motion: kein Parallax (Ebene scrollt 1:1 mit,
-     der Verlauf ist entsprechend skaliert). */
+  /* ── Blueprint background: parallax + darkening while scrolling ────
+     The .about-bg-grid layer covers the document height (height via JS)
+     and scrolls with the factor BG_FACTOR slower than the content.
+     Preferred: native CSS scroll-driven animation (animation-timeline:
+     scroll(), see extra_head) — compositor-driven, hence smooth
+     and responsive, no rAF loop, no "slipping back" after
+     scroll stop; the JS then only has to maintain end value + height.
+     Fallback (older browsers): JS couples the transform directly to the
+     scroll position (rAF-throttled, passive) — simple, previous
+     variant without lerp.
+     Its vertical darkening gradient (CSS) spans exactly the
+     document length — while scrolling the background thereby gets
+     gradually darker towards the bottom, the white grid lines stay light.
+     With prefers-reduced-motion: no parallax (layer scrolls 1:1 along,
+     the gradient is scaled accordingly). */
   var aboutGrid = document.querySelector(".about-bg-grid");
   if (aboutGrid) {
-    var BG_FACTOR = 0.3; // 0 = fix, 1 = mitscrollt 1:1 mit dem Content
+    var BG_FACTOR = 0.3; // 0 = fixed, 1 = scrolls 1:1 with the content
     var BG_NATIVE = !!(window.CSS && CSS.supports &&
       CSS.supports("animation-timeline: scroll()"));
     function bgMaxScroll() {
@@ -166,8 +166,8 @@
       var f = reduced ? 1 : BG_FACTOR;
       aboutGrid.style.height = (f * bgMaxScroll() + window.innerHeight) + "px";
       if (BG_NATIVE && !reduced) {
-        // Endwert der nativen Animation: die Ebene verschiebt sich über
-        // die volle Scrollweite genau um (1 - Faktor) * maxScroll.
+        // End value of the native animation: the layer shifts over
+        // the full scroll range by exactly (1 - factor) * maxScroll.
         aboutGrid.style.setProperty("--about-bg-shift",
           (bgMaxScroll() * (1 - BG_FACTOR)).toFixed(1) + "px");
       }
@@ -190,18 +190,18 @@
   }
 
 
-  /* ── Lehrmaterial: Slide-Deck-Vorschau (echte Reveal-Instanz, Auto-Advance) ─ */
+  /* ── Teaching material: slide deck preview (real Reveal instance, auto-advance) ─ */
   var slidesShell = document.getElementById("about-slides");
   if (slidesShell && typeof Reveal !== "undefined") {
-    // LaTeX rendern, bevor Reveal initialisiert (KaTeX ist in base.html global)
+    // Render LaTeX before Reveal initializes (KaTeX is global in base.html)
     slidesShell.querySelectorAll("[data-katex]").forEach(function (el) {
       try {
         katex.render(el.getAttribute("data-katex"), el, { throwOnError: false, displayMode: el.hasAttribute("data-display") });
       } catch (e) {}
     });
-    // Gleiche Instanz-Konfiguration wie die Kurs-Kacheln (course/slides.html):
-    // eingebettet, 960×540-Logikkanvas (16:9) — Reveal skaliert den Inhalt
-    // 1:1 auf die Kachelbreite (alles, inkl. Formeln, skaliert mit).
+    // Same instance configuration as the course tiles (course/slides.html):
+    // embedded, 960×540 logical canvas (16:9) — Reveal scales the content
+    // 1:1 to the tile width (everything, incl. formulas, scales along).
     var sProg = document.getElementById("about-slide-prog");
     var sTotal = slidesShell.querySelectorAll(".slides > section").length;
     var sReveal = new Reveal(slidesShell.querySelector(".reveal"), {
@@ -234,7 +234,7 @@
     });
   }
 
-  /* ── Gamification: Balken füllt, Medaillen leuchten auf ────── */
+  /* ── Gamification: bar fills, medals light up ────── */
   var prog = document.getElementById("about-prog");
   var pct = document.getElementById("about-pct");
   var medals = Array.prototype.slice.call(document.querySelectorAll("#about-medals .about-medal"));
@@ -276,7 +276,7 @@
     }
   }
 
-  /* ── Applets: Karussell (lazy Iframes + Auto-Advance) ──────── */
+  /* ── Applets: carousel (lazy iframes + auto-advance) ──────── */
   var appletsRoot = document.getElementById("about-applets");
   if (appletsRoot) {
     var SLIDES = [
@@ -324,22 +324,22 @@
     });
 
     function measure(i) {
-      // Same-origin: Applet-Höhe direkt aus dem Iframe-Dokument ausmessen.
-      // Nur bei sichtbarem Slide (display:none → scrollHeight 0).
+      // Same-origin: measure the applet height directly from the iframe document.
+      // Only for a visible slide (display:none → scrollHeight 0).
       var st = slides[i];
       if (!st.loaded) { return; }
       var frame = st.slide.querySelector("iframe");
       var doc = null;
       try { doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document); } catch (e) { doc = null; }
       if (!doc || !doc.body) { return; }
-      // Bewusst body.scrollHeight (reine Inhaltshöhe) — NICHT
-      // documentElement.scrollHeight: Das unterliegt dem Iframe-Viewport als
-      // Untergrenze, und der Container würde in jedem Messzyklus um ein paar
-      // px wachsen (Feedback-Loop über den inneren resize-Event).
+      // Deliberately body.scrollHeight (pure content height) — NOT
+      // documentElement.scrollHeight: that is subject to the iframe viewport as a
+      // lower bound, and the container would grow by a few px in every
+      // measurement cycle (feedback loop via the inner resize event).
       var h = doc.body.scrollHeight;
       if (!h || h < 10) { return; }
-      // Nur echte Inhaltsänderungen (≥2 px: Details aufklappen, Reflow)
-      // setzen eine neue Höhe; Subpixel-Wackeln wird ignoriert.
+      // Only real content changes (≥2 px: expanding details, reflow)
+      // set a new height; subpixel wobble is ignored.
       if (st.height === null || Math.abs(h - st.height) >= 2) {
         st.height = h;
         if (i === idx) { viewport.style.height = h + "px"; }
@@ -358,7 +358,7 @@
         var doc = null;
         try { doc = frame.contentDocument; } catch (e) { doc = null; }
         if (doc && doc.body) {
-          // Dynamische Inhalte (Canvas-Resizes, Details, Controls) mitverfolgen.
+          // Track dynamic content (canvas resizes, details, controls).
           if ("ResizeObserver" in window) { new ResizeObserver(function () { measure(i); }).observe(doc.body); }
           try { frame.contentWindow.addEventListener("resize", function () { measure(i); }); } catch (e) {}
         }
@@ -374,10 +374,10 @@
         s.dot.classList.toggle("about-applet-dot-on", j === idx);
       });
       ensureLoaded(idx);
-      // Gespeicherte Höhe des angezeigten Slides sofort (wieder-)anwenden:
-      // Beim Zurückkehren zu einem geladenen Slide trägt der Viewport noch
-      // die Höhe des vorherigen Slides — die erneute Messung (gleiche Breite
-      // → gleiche Höhe) dürfte das dadurch fälschlich unterdrücken.
+      // Immediately (re-)apply the stored height of the displayed slide:
+      // when returning to a loaded slide the viewport still carries
+      // the height of the previous slide — the repeated measurement (same width
+      // → same height) would wrongly suppress it.
       if (slides[idx].height) { viewport.style.height = slides[idx].height + "px"; }
       measure(idx);
       capTitle.style.opacity = "0";
@@ -415,7 +415,7 @@
     syncTimer();
   }
 
-  /* ── Workspace-Mockup: Datei-/Terminal-Ansicht umschalten ───── */
+  /* ── Workspace mockup: switch file/terminal view ───── */
   var ws = document.getElementById("about-ws");
   if (ws) {
     var wsPanes = Array.prototype.slice.call(ws.querySelectorAll(".about-ws-pane"));

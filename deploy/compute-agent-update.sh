@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Compute-Agent-Update auf einem Compute-Server:
+# Compute agent update on a compute server:
 #
-# Holt neue Commits und baut das Agent-Image NUR dann neu, wenn sich
-# `compute_agent/` upstream geändert hat. AICampus-Backend-Updates, die
-# den Agent-Code nicht berühren, bleiben damit wirkungslos (das ist die
-# Norm, da der Agent seltener geändert wird als das Backend).
+# Fetches new commits and rebuilds the agent image ONLY if
+# `compute_agent/` changed upstream. AICampus backend updates that
+# don't touch the agent code thus have no effect (that is the
+# norm, since the agent changes less often than the backend).
 #
-# Aufruf (von überall, cd'ed automatisch in den Repo-Root):
+# Usage (from anywhere, automatically cd's into the repo root):
 #   bash deploy/compute-agent-update.sh
 #
-# Voraussetzungen: Repo per Git (sparse: compute_agent + deploy),
-# s. docs/installation.md §4.1. GPU-Overlay wird automatisch mitgebaut,
-# wenn der Host den nvidia-Docker-Runtime registriert.
+# Prerequisites: repo via Git (sparse: compute_agent + deploy),
+# see docs/installation.md §4.1. The GPU overlay is built automatically
+# if the host registers the nvidia Docker runtime.
 #
-# Ignorierte lokale Dateien (deploy/.env, data/) bleiben unangetastet.
+# Ignored local files (deploy/.env, data/) stay untouched.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

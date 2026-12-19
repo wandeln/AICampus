@@ -1,45 +1,45 @@
 {# ─────────────────────────────────────────────────────────────────────
-   Fragen + private Notizen/Markierungen (Skript, Folien): CSS, schwebende
-   Buttons, Fragen- und Notizen-Dialog. Logik: static/js/content-qa.js.
+   Questions + private notes/highlights (script, slides): CSS, floating
+   buttons, question and notes dialogs. Logic: static/js/content-qa.js.
 
-   Parameter (per {% with %}):
-     qa_small        kleinere Buttons (Folien)
-     qa_fabs_pos     Position der Button-Reihe (Tailwind-Klassen)
-     qa_dialog_pos   Position der Dialoge (Tailwind-Klassen)
-     qa_z            z-Index-Klasse
-     qa_question_title  Tooltip des Fragen-Buttons
+   Parameters (via {% with %}):
+     qa_small        smaller buttons (slides)
+     qa_fabs_pos     position of the button row (Tailwind classes)
+     qa_dialog_pos   position of the dialogs (Tailwind classes)
+     qa_z            z-index class
+     qa_question_title  tooltip of the question button
    ───────────────────────────────────────────────────────────────────── #}
 {% set qa_fab_size = 'w-10 h-10' if qa_small else 'w-14 h-14' %}
 {% set qa_icon = 20 if qa_small else 26 %}
 <style>
-  /* Folien laden Reveal's globales reset.css (border: 0 → border-style: none
-     auf div/span/…); dort würden Tailwind-Rahmen (.border, .border-b …)
-     unsichtbar → Rahmen-Stil in Buttons/Dialogen wiederherstellen. */
+  /* Slides load Reveal's global reset.css (border: 0 → border-style: none
+     on div/span/…); Tailwind borders (.border, .border-b …) would become
+     invisible there → restore the border style in buttons/dialogs. */
   #sq-dialog, #sq-dialog *, #sn-dialog, #sn-dialog *, #qa-fabs * { border-style: solid; }
-  /* Markierungen im Lesefluss: Fragen blau (wie der „?“-Button),
-     private Notizen/Markierungen gelb (wie der Notiz-Button) */
+  /* Highlights in the reading flow: questions blue (like the "?" button),
+     private notes/highlights yellow (like the note button) */
   mark.sq-mark, mark.sn-mark { border-radius: 3px; cursor: pointer; color: inherit; }
   mark.sq-mark { background: #dbeafe; }
   mark.sq-mark:hover { background: #bfdbfe; }
   mark.sn-mark { background: #fef08a; }
   mark.sn-mark:hover { background: #fde047; }
-  /* Display-Formel im Mark: Mark bleibt unsichtbarer Block in voller
-     Breite (Layout/Scrollverhalten wie unmarkiert); hervorgehoben wird
-     nur die zentrierte Formel selbst (.katex als inline-block) */
+  /* Display formula in the mark: the mark stays an invisible full-width
+     block (layout/scroll behavior as unmarked); only the centered
+     formula itself is highlighted (.katex as inline-block) */
   mark.sq-mark:has(> .katex-display), mark.sn-mark:has(> .katex-display) { display: block; background: transparent; }
-  /* line-height:0 + vertical-align:top: keine Zeilen-/Unterlängen-Höhe
-     um den inline-block → vertikaler Abstand wie unmarkiert (.katex setzt
-     intern eigene line-height) */
+  /* line-height:0 + vertical-align:top: no line/descender height
+     around the inline-block → vertical spacing as unmarked (.katex sets
+     its own line-height internally) */
   mark.sq-mark > .katex-display, mark.sn-mark > .katex-display { line-height: 0; }
   mark.sq-mark > .katex-display > .katex, mark.sn-mark > .katex-display > .katex { display: inline-block; vertical-align: top; border-radius: 6px; }
   mark.sq-mark > .katex-display > .katex { background: #dbeafe; }
   mark.sq-mark:hover > .katex-display > .katex { background: #bfdbfe; }
   mark.sn-mark > .katex-display > .katex { background: #fef08a; }
   mark.sn-mark:hover > .katex-display > .katex { background: #fde047; }
-  /* Etwas Luft, wenn per scrollIntoView (block: 'start') hingescrollt wird */
+  /* A bit of breathing room when scrolled to via scrollIntoView (block: 'start') */
   mark.sq-mark, mark.sn-mark { scroll-margin-top: 1.5rem; }
   .sq-thread, .sn-item { scroll-margin-top: 0.5rem; }
-  /* Notiz-Icon am rechten Rand auf Höhe der Markierung (Container: QA_CFG.iconContainer) */
+  /* Note icon at the right edge at the height of the highlight (container: QA_CFG.iconContainer) */
   .sn-icon {
     position: absolute; right: 2px; width: 20px; height: 20px;
     display: flex; align-items: center; justify-content: center;
@@ -47,30 +47,30 @@
     background: #fef9c3; border: 1px solid #fde047;
   }
   .sn-icon:hover { background: #fde047; }
-  /* Schlichte, dünne Scrollbar in den Eingabefeldern der Dialoge */
+  /* Plain, thin scrollbar in the dialogs' input fields */
   #sq-input, #sn-input, .sn-edit-input { scrollbar-width: thin; scrollbar-color: #d1d5db transparent; }
-  /* Markier-Button gleitet beim Einblenden hinter dem Post-it-Button hervor
-     (--qa-fab-shift = Abstand der beiden Button-Mitten) und federt leicht nach */
+  /* The highlight button slides out from behind the post-it button when shown
+     (--qa-fab-shift = distance between the two button centers) and bounces slightly */
   #script-mark-fab {
     transition: transform 280ms cubic-bezier(.34, 1.56, .64, 1), opacity 180ms ease, background-color 150ms;
   }
   #script-mark-fab.sn-fab-off { transform: translateX(var(--qa-fab-shift)) scale(0.4); opacity: 0; pointer-events: none; }
-  /* Anonym-Umschalten: 🎭-Overlay auf dem Avatar erscheint bei Hover über
-     Avatar, Name ODER Rolle (nur bei eigenen Fragen vorhanden) */
+  /* Anonymous toggle: 🎭 overlay on the avatar appears on hover over
+     avatar, name OR role (only present for own questions) */
   .sq-anon-avatar .sq-anon-avatar-overlay { opacity: 0; transition: opacity 120ms; }
   .sq-anon-toggle:hover .sq-anon-avatar-overlay { opacity: 1; }
 </style>
 
-  <!-- Schwebende Buttons (rechts → links: Frage, Notiz, Markieren).
-       mousedown preventDefault erhält die Text-Auswahl. -->
+  <!-- Floating buttons (right → left: question, note, highlight).
+       mousedown preventDefault preserves the text selection. -->
   <div id="qa-fabs" class="fixed {{ qa_fabs_pos }} {{ qa_z }} flex items-center {{ 'gap-3' if qa_small else 'gap-4' }}"
        style="--qa-fab-shift: {{ '3.25rem' if qa_small else '4.5rem' }}">
-  <!-- Markier-Button: nur sichtbar, solange Text ausgewählt ist; setzt
-       direkt eine private Markierung -->
+  <!-- Highlight button: only visible while text is selected; directly
+       creates a private highlight -->
   <button id="script-mark-fab" type="button" onmousedown="event.preventDefault()"
           class="sn-fab-off relative z-0 {{ qa_fab_size }} rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg flex items-center justify-center"
           title="{{ _('Mark selection privately') }}">
-    <!-- Textmarker-Icon: schräger Marker (Schaft, Ring, schräg angeschnittene Keilspitze) + Strich darunter -->
+    <!-- Highlighter icon: slanted marker (shaft, ring, obliquely cut wedge tip) + stroke below -->
     <svg viewBox="0 0 24 24" width="{{ qa_icon }}" height="{{ qa_icon }}" fill="currentColor" aria-hidden="true">
       <g transform="rotate(45 12 12)">
         <rect x="9" y="0.5" width="6" height="11" rx="1.2"></rect>
@@ -85,7 +85,7 @@
   <button id="script-note-fab" type="button" onmousedown="event.preventDefault()"
           class="relative z-10 {{ qa_fab_size }} rounded-full bg-yellow-400 hover:bg-yellow-500 text-white shadow-lg transition flex items-center justify-center"
           title="{{ _('Private notes') }}">
-    <!-- Post-it-Icon: gefüllter Zettel, Ecke unten rechts umgeknickt -->
+    <!-- Post-it icon: filled note, bottom-right corner folded over -->
     <svg viewBox="0 0 24 24" width="{{ qa_icon - 2 }}" height="{{ qa_icon - 2 }}" fill="currentColor" aria-hidden="true">
       <path d="M5 4h14a1 1 0 0 1 1 1v8h-6a1 1 0 0 0-1 1v6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path>
       <path d="M14.8 20v-5.2H20z"></path>
@@ -98,7 +98,7 @@
           title="{{ qa_question_title }}">?<span class="sq-unread-badge hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 items-center justify-center rounded-full bg-red-500 text-white text-[11px] font-bold leading-none"></span></button>
   </div>
 
-  <!-- Fragen-Dialog: eigene + alle Fragen, Composer mit Auswahl-Bezug, Markierungs-Modus -->
+  <!-- Question dialog: own + all questions, composer with selection reference, highlight mode -->
   <div id="sq-dialog" class="hidden fixed {{ qa_dialog_pos }} {{ qa_z }} w-[440px] max-w-[calc(100vw-2rem)] h-[70vh] max-h-[min(640px,calc(100dvh_-_13rem))] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-clip">
     <div class="flex items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-gray-50">
       <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="{{ _('Highlight questions in the text – own or all depends on the tab') }}">
@@ -132,7 +132,7 @@
         <button id="sq-quote-clear" type="button" class="text-gray-400 hover:text-gray-600 leading-none" title="{{ _('Remove selection') }}">✕</button>
       </div>
       <div class="flex items-end gap-2">
-        <!-- Höhe = beiden Buttons rechts (40 + 6 + 40 px); wächst beim Tippen weiter -->
+        <!-- Height = both buttons on the right (40 + 6 + 40 px); keeps growing while typing -->
         <textarea id="sq-input" rows="2" maxlength="2000" placeholder="{{ _('Question… (Markdown & LaTeX)') }}" style="height:86px" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
         <div class="flex flex-col items-center gap-1.5 shrink-0">
           <button id="sq-anon-chip" type="button" title="{{ _('Ask question anonymously') }}" class="w-10 h-10 rounded-full border border-gray-300 bg-white flex items-center justify-center transition hover:bg-gray-50">
@@ -144,7 +144,7 @@
     </div>
   </div>
 
-  <!-- Notizen-Dialog: private Notizen/Markierungen (nur für einen selbst sichtbar) -->
+  <!-- Notes dialog: private notes/highlights (visible only to yourself) -->
   <div id="sn-dialog" class="hidden fixed {{ qa_dialog_pos }} {{ qa_z }} w-[440px] max-w-[calc(100vw-2rem)] h-[70vh] max-h-[min(640px,calc(100dvh_-_13rem))] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-clip">
     <div class="flex items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-yellow-50">
       <label class="flex items-center gap-1.5 cursor-pointer select-none shrink-0" title="{{ _('Show own notes/highlights in the text') }}">

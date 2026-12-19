@@ -1,11 +1,11 @@
 {% extends "course/script_print.html" %}
 
 {# ─────────────────────────────────────────────────────────────────────
-   Ganzes Skript als PDF: Inhaltsverzeichnis + alle Kapitel (jedes auf
-   neuer Seite). Nutzt die Print-Seite des Kapitel-Exports und ersetzt
-   nur den Render-Block. Kontext von main.script_full_print_page:
-   wie script_print.html + chapters [{id,title,num}] (rollenabhängig:
-   Studierende nur sichtbare), show_toc.
+   Whole script as PDF: table of contents + all chapters (each on a
+   new page). Uses the print page of the chapter export and replaces
+   only the render block. Context from main.script_full_print_page:
+   like script_print.html + chapters [{id,title,num}] (role-dependent:
+   students only visible ones), show_toc.
    ───────────────────────────────────────────────────────────────────── #}
 
 {% block extra_head %}
@@ -17,15 +17,15 @@
   .sfp-toc .sfp-row { font-size: 0.9rem; color: #6b7280; }
   .sfp-chapter { break-before: page; page-break-before: always; }
   @media screen { .sfp-chapter { margin-top: 3rem; padding-top: 2rem; border-top: 1px dashed #d1d5db; } }
-  /* HTML-Export: TOC + Kapitel als Klapp-Karten (Optik wie Skript-Tab).
-     Karten-Innenbreite = 178 mm wie beim Rendern → Applet-Höhen passen. */
-  body.script-print-mode:has(> .sfp-export) { background: #f9fafb; }  /* = bg-gray-50 wie auf AICampus */
+  /* HTML export: TOC + chapters as collapsible cards (look like the script tab).
+     Card inner width = 178 mm as when rendering → applet heights fit. */
+  body.script-print-mode:has(> .sfp-export) { background: #f9fafb; }  /* = bg-gray-50 as on AICampus */
   .spr-page.sfp-export { width: calc(178mm + 3rem + 2px); padding: 0.5rem 0 2rem; background: none; box-shadow: none; }
   .sfp-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(0,0,0,.05); margin-top: 1rem; overflow: clip; }
   .sfp-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; padding: 1rem 1.5rem; transition: background .15s; }
   .sfp-card > summary::-webkit-details-marker { display: none; }
-  /* Header sticky + Milchglas wie .sq-chapter-header im Skript-Tab
-     (overflow: clip an der Karte bricht sticky nicht) */
+  /* Header sticky + frosted glass like .sq-chapter-header in the script tab
+     (overflow: clip on the card does not break sticky) */
   .sfp-card > summary { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.8);
     backdrop-filter: blur(10px); box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
   .sfp-card > summary:hover { background: #f9fafb; }
@@ -35,8 +35,8 @@
   .sfp-card-chev { width: 1.25rem; height: 1.25rem; flex-shrink: 0; color: #9ca3af; transition: transform .15s; }
   .sfp-card[open] > summary .sfp-card-chev { transform: rotate(180deg); }
   .sfp-card-body { padding: 0.5rem 1.5rem 1.5rem; border-top: 1px solid #f3f4f6; }
-  /* Laufkopf pro Kapitel: Named Pages — die Kapitel-Seiten übernehmen alle
-     Margin-Box-Styles der Basis-@page (Cascade), nur der Text ändert sich. */
+  /* Running header per chapter: named pages — the chapter pages inherit all
+     margin-box styles of the base @page (cascade), only the text changes. */
   @media print {
     {% for c in chapters %}
     @page ch{{ c.id }} { @top-left { content: {{ c.header | css_string }}; } }
@@ -57,7 +57,7 @@
       };
 
       {% if show_toc %}
-      // Inhaltsverzeichnis aus der Refmap (serverseitig rollenabhängig)
+      // Table of contents from the refmap (role-dependent on the server)
       const refMap = await getCourseRefMap();
       if (refMap && refMap.chapters) {
         const toc = el('div', 'sfp-toc');
@@ -99,7 +99,7 @@
       }
       {% endif %}
 
-      // Kapitel: parallel laden, der Reihe nach rendern (1:1 wie im Skript-Tab)
+      // Chapters: load in parallel, render in order (1:1 as in the script tab)
       const datas = await Promise.all(CHAPTERS.map((c) =>
         fetch(`/api/script-sections/${c.id}`, { credentials: 'same-origin' })
           .then((r) => (r.ok ? r.json() : null)).catch(() => null)));
@@ -107,7 +107,7 @@
         const c = CHAPTERS[i];
         const wrap = el('section', 'sfp-chapter');
         wrap.id = 'chapter-' + c.id;
-        if (i === 0 && !sprContent.firstChild) wrap.className = '';  // kein Leerblatt vorne
+        if (i === 0 && !sprContent.firstChild) wrap.className = '';  // no blank sheet at the front
         const h = el('h1', 'spr-chapter-title',
           '<span class="spr-chapter-num">' + _c('Ch. {n}', { n: c.num }) + '</span>' + renderCaptionMath(c.title));
         const body = el('div');
@@ -117,8 +117,8 @@
         await renderMarkdown(datas[i].content || '', body, { sectionId: c.id, bibliography: true });
       }
 
-      // Skript-Links (/courses/{cid}/script#anker, /courses/{cid}/script/{sid})
-      // → In-PDF-Anker, wenn das Ziel in diesem Dokument liegt
+      // Script links (/courses/{cid}/script#anchor, /courses/{cid}/script/{sid})
+      // → in-PDF anchor if the target is in this document
       const scriptPath = '/courses/' + courseId + '/script';
       sprContent.querySelectorAll('a[href]').forEach((a) => {
         const u = new URL(a.getAttribute('href'), location.href);
@@ -138,8 +138,8 @@
 {{ super() }}
 {% if export_html %}
 <script>
-  // ─── HTML-Export: Inhaltsverzeichnis + Kapitel als Klapp-Karten ───
-  // (nur im Export-Klon; PDF-Ansicht bleibt unverändert). Standard: zu.
+  // ─── HTML export: table of contents + chapters as collapsible cards ───
+  // (only in the export clone; PDF view stays unchanged). Default: closed.
   const SFP_CHEV = '<svg class="sfp-card-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 
   function sfpCard(el, id, head) {
@@ -168,8 +168,8 @@
       const head = '<span class="sfp-card-chip">' + chip + '</span><span class="sfp-card-title">' + h.innerHTML + '</span>';
       h.remove();
       const d = sfpCard(sec, sec.id, head);
-      // Iframes erst beim Aufklappen laden (Applets sollen nicht im
-      // unsichtbaren Container initialisieren)
+      // Load iframes only on expand (applets should not initialize in the
+      // invisible container)
       d.querySelectorAll('iframe[src]').forEach((f) => {
         f.setAttribute('data-src', f.getAttribute('src'));
         f.removeAttribute('src');
@@ -177,8 +177,8 @@
     });
   };
 
-  // Inline-Script im Export: Iframes beim Aufklappen laden; Anker-Links
-  // (TOC, Querverweise, #… in der URL) klappen die Ziel-Karte auf.
+  // Inline script in the export: load iframes on expand; anchor links
+  // (TOC, cross-references, #… in the URL) expand the target card.
   window.sprExportBody = `<script>
 document.querySelectorAll('details.sfp-card').forEach((d) => d.addEventListener('toggle', () => {
   if (d.open) d.querySelectorAll('iframe[data-src]').forEach((f) => { f.src = f.dataset.src; f.removeAttribute('data-src'); });

@@ -1,7 +1,7 @@
 """
-Student-Endpoints: Aufgaben ansehen, Lösungen einreichen, Tests ausführen.
+Student endpoints: view tasks, submit solutions, run tests.
 
-Rolle: Student (im Kurs)
+Role: student (in the course)
 """
 
 import asyncio
@@ -68,16 +68,16 @@ grading_service = GradingService()
 llm_service = LLMService()
 logger = logging.getLogger(__name__)
 
-# Aktive Grading-Jobs: submission_id → asyncio-Task. Ermöglicht den Abbruch
-# eines laufenden LLM-Gradings (POST /submissions/{id}/cancel).
+# Active grading jobs: submission_id → asyncio task. Enables aborting
+# a running LLM grading (POST /submissions/{id}/cancel).
 _GRADING_TASKS: dict[int, asyncio.Task] = {}
 
-# Max. Größe eines Text-Drafts (Zeichen) — Schutz vor pathologisch großen
-# Payloads (Markdown-Texte sind klein, 1 MB ist weit über jeden Bedarf).
+# Max. size of a text draft (characters) — protection against pathologically large
+# payloads (Markdown texts are small, 1 MB is far beyond any need).
 MAX_DRAFT_CHARS = 1_000_000
 
 
-# Helper: Ueberprueft Kurs-Zugriff (Student, Tutor oder PROF)
+# Helper: checks course access (student, tutor or PROF)
 def _check_course_access(session: Session, user: User, course_id: int) -> bool:
     """Returns True if user is a member of the course with any valid role."""
     membership = session.exec(
@@ -93,7 +93,7 @@ def _check_course_access(session: Session, user: User, course_id: int) -> bool:
 
 
 # =================================================================
-# AUFGABEN
+# TASKS
 # =================================================================
 
 @router.get("/tasks/{task_id}")
@@ -102,7 +102,7 @@ async def get_task_detail(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Einzelne Aufgabe laden (Student-View: keine Musterloesung!)."""
+    """Load a single task (student view: no sample solution!)."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -135,7 +135,7 @@ async def get_task_detail(
 
 
 def _inline_access(session: Session, user: User, task: Task) -> bool:
-    """Zugriff für Inline-Widgets (@task_mc:/@task_applet:) prüfen → is_tutor."""
+    """Check access for inline widgets (@task_mc:/@task_applet:) → is_tutor."""
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -155,10 +155,10 @@ async def get_task_applet_inline(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Daten für das @task_applet:-Widget in Skript/Folien.
+    """Data for the @task_applet: widget in script/slides.
 
-    Tutor/Prof/Admin: Test-Modus (Einreichungen werden nicht gespeichert).
-    Student: Versuche/Deadline + Punkte/Feedback der letzten Einreichung.
+    Tutor/prof/admin: test mode (submissions are not saved).
+    Student: attempts/deadline + points/feedback of the latest submission.
     """
     task = session.get(Task, task_id)
     if not task or task.task_type != TaskType.APPLET:
@@ -200,9 +200,9 @@ async def get_task_applet_inline(
     return result
 
 
-# ─── Applet-State pro User (AICampus.loadState / saveState) ──────────
-# Host (static/js/applet-task.js) lädt/speichert stellvertretend fürs
-# sandboxed Applet. ctx: "task:<id>" oder Parameter-Hash (s. AppletState).
+# ─── Applet state per user (AICampus.loadState / saveState) ──────────
+# Host (static/js/applet-task.js) loads/saves on behalf of the
+# sandboxed applet. ctx: "task:<id>" or parameter hash (see AppletState).
 
 def _applet_state_media(session: Session, user: User, course_id: int, fname: str):
     if user.role != GlobalUserRole.ADMIN and not _check_course_access(session, user, course_id):
@@ -243,11 +243,11 @@ async def get_task_mc_inline(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Daten für das @task_mc:-Widget in Skript/Folien.
+    """Data for the @task_mc: widget in script/slides.
 
-    Student: sanitisierte Fragen (geshuffelt, ohne Correct-Flags) + eigenes
-    letztes Ergebnis. Tutor/Prof/Admin: Fragen in Originalreihenfolge mit
-    Correct-Flags (Indizes passen zu live-mc-stats) — Einreichen ist dann aus.
+    Student: sanitized questions (shuffled, without correct flags) + own
+    latest result. Tutor/prof/admin: questions in original order with
+    correct flags (indices match live-mc-stats) — submitting is then off.
     """
     task = session.get(Task, task_id)
     if not task or task.task_type != TaskType.MC:
@@ -298,10 +298,10 @@ async def get_task_mc_inline(
     return result
 
 
-# ─── TEXT-DRAFT (Autosave, KEINE Einreichung) ───────────────────
+# ─── TEXT DRAFT (autosave, NO submission) ───────────────────
 
 def _load_text_task_checked(task_id: int, session: Session, user: User) -> Task:
-    """Text-Aufgabe laden + Kurs-Zugriff (gemeinsam für die Draft-Endpoints)."""
+    """Load text task + course access (shared for the draft endpoints)."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -326,7 +326,7 @@ async def get_task_draft(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Draft einer Text-Aufgabe (Autosave, keine Einreichung)."""
+    """Draft of a text task (autosave, no submission)."""
     task = _load_text_task_checked(task_id, session, user)
     assert task.id is not None and user.id is not None  # Type narrowing
     draft = _get_task_draft(session, task.id, user.id)
@@ -342,8 +342,8 @@ async def put_task_draft(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Draft speichern (Upsert, last-write-wins). Keine Deadline-Prüfung —
-    nach der Deadline darf weitergetippt werden, nur submit prüft sie."""
+    """Save draft (upsert, last-write-wins). No deadline check —
+    typing may continue after the deadline, only submit checks it."""
     task = _load_text_task_checked(task_id, session, user)
     body = await request.json()
     solution = body.get("solution")
@@ -365,7 +365,7 @@ async def put_task_draft(
 
 
 def _check_submit_allowed(task: Task, existing_count: int) -> None:
-    """Archiv + Deadline + Max-Attempts-Checks (Text/Workspace/Upload gemeinsam)."""
+    """Archive + deadline + max-attempts checks (text/workspace/upload shared)."""
     enrollment_service.assert_not_archived(task.course)
     deadline = parse_deadline(task.deadline)
     if deadline is not None and datetime.now(timezone.utc) > deadline:
@@ -375,7 +375,7 @@ def _check_submit_allowed(task: Task, existing_count: int) -> None:
 
 
 # =================================================================
-# EINREICHUNGEN
+# SUBMISSIONS
 # =================================================================
 
 @router.post("/tasks/{task_id}/submit")
@@ -386,23 +386,23 @@ async def submit_solution(
     user: User = Depends(get_current_user),
 ):
     """
-    Loesung einreichen -> sofort speichern, Grading im Hintergrund.
+    Submit solution -> save immediately, grading in the background.
 
-    Request (je nach Typ):
+    Request (depending on type):
         Text: { "solution": "..." }
-        MC: { "mc_answers": [...] } (synchrones Grading, s. u.)
+        MC: { "mc_answers": [...] } (synchronous grading, see below)
 
-    Gibt sofort "pending" zurueck. Frontend muss per
-    GET /submissions/{id}/result das Ergebnis polling-abfragen.
+    Returns "pending" immediately. The frontend must poll
+    GET /submissions/{id}/result for the result.
     """
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
     if task.task_type.value == "upload":
-        # Upload-Aufgaben haben ihr eigenes Endpoint (multipart, 1 Datei)
+        # Upload tasks have their own endpoint (multipart, 1 file)
         raise HTTPException(400, tr("Upload task: please submit the file via the upload submission."))
     if task.task_type.value == "extern":
-        # Externe Aufgabe: keine Einreichung, Tutor/Prof bewertet direkt.
+        # External task: no submission, tutor/prof grades directly.
         raise HTTPException(400, tr("External task: submission not possible."))
 
     # Check course access
@@ -425,12 +425,12 @@ async def submit_solution(
     ).all()
     _check_submit_allowed(task, len(existing_subs))
 
-    # Type narrowing: session.get() gibt immer ein Objekt mit ID zurueck
+    # Type narrowing: session.get() always returns an object with an ID
     assert task.id is not None
     assert user.id is not None
 
-    # Multiple-Choice: SYNCHRONES Grading (kein LLM, kein Background-Job,
-    # kein Polling) — das Ergebnis kommt direkt in dieser Antwort zurueck.
+    # Multiple choice: SYNCHRONOUS grading (no LLM, no background job,
+    # no polling) — the result comes back directly in this response.
     if task.task_type.value == "mc":
         try:
             mc = parse_mc_data(task.mc_data)
@@ -447,10 +447,10 @@ async def submit_solution(
             task_id=task.id,
             student_id=user.id,
             solution=mc_result["summary"],
-            # strukturierte Auswahl (Tutor-Review markiert die Optionen)
+            # structured selection (tutor review marks the options)
             mc_answers="mc:v1:" + json.dumps(answers),
-            # Ergebnis persistieren → Historie-Karte bleibt stabil, auch
-            # wenn die Aufgabe später bearbeitet wird.
+            # Persist result → history card stays stable, even
+            # if the task is edited later.
             mc_result=json.dumps(mc_result),
             attempt_number=len(existing_subs) + 1,
             solve_time_seconds=body.get("solve_time_seconds", 0.0),
@@ -465,9 +465,9 @@ async def submit_solution(
             submission_id=submission.id,
             source=FeedbackSource.LLM,
             points_earned=mc_result["total"],
-            # Kein Kommentar-Text: Das komplette Feedback steht direkt in
-            # der Ergebnis-Karte (mc_result) — ein Text-Zusammenfassung
-            # wäre redundant.
+            # No comment text: the complete feedback is directly in
+            # the result card (mc_result) — a text summary
+            # would be redundant.
             comment="",
         ))
         session.commit()
@@ -477,9 +477,9 @@ async def submit_solution(
         response["mc_result"] = mc_result
         return response
 
-    # Applet: das Applet hat selbst bewertet (points, feedback; state vom Host) →
-    # synchron speichern wie MC (kein LLM). Im Browser bewertet → fälschbar
-    # (Übungscharakter, s. services/applet_task_service.py).
+    # Applet: the applet graded itself (points, feedback; state from the host) →
+    # save synchronously like MC (no LLM). Graded in the browser → forgeable
+    # (practice character, see services/applet_task_service.py).
     if task.task_type.value == "applet":
         try:
             points, result = applet_task_service.grade(body.get("applet_result"), task.max_points)
@@ -508,7 +508,7 @@ async def submit_solution(
         session.refresh(submission)
         return _build_graded_result(submission, task, user, session)
 
-    # Create submission (status bleibt PENDING)
+    # Create submission (status stays PENDING)
     submission = Submission(
         task_id=task.id,
         student_id=user.id,
@@ -522,17 +522,17 @@ async def submit_solution(
     session.commit()
     session.refresh(submission)
 
-    # Type narrowing: Nach refresh() ist die ID gesetzt
+    # Type narrowing: after refresh() the ID is set
     assert submission.id is not None
 
-    # Handschrift-Konvertierungen seit der letzten Einreichung dieser Aufgabe
-    # mit dieser Einreichung verknüpfen (Begleitforschung).
+    # Link handwriting conversions since the last submission of this task
+    # to this submission (accompanying research).
     if task.task_type.value == "text":
         _link_handwriting_conversions(session, user.id, task.id, submission.id)
 
-    # Workspace-Aufgabe: Loesung = ganzes /workspace-Volume → Snapshot aus
-    # dem Student-Container sichern und an die Einreichung hängen. Bei
-    # Fehlschlag wird die Einreichung verworfen (kein „verlorener“ Versuch).
+    # Workspace task: solution = entire /workspace volume → save snapshot
+    # from the student container and attach it to the submission. On
+    # failure the submission is discarded (no "lost" attempt).
     if task.task_type.value == "workspace":
         try:
             rel_path = await asyncio.to_thread(
@@ -547,9 +547,9 @@ async def submit_solution(
             raise HTTPException(
                 503, tr("Workspace submission failed: {error}", error=e.message))
 
-    # Automatische Korrektur deaktiviert: kein LLM-Grading, kein
-    # Background-Job — die Einreichung bleibt PENDING und wird vom Tutor
-    # manuell bewertet (Review-Seite: "Korrektur anlegen").
+    # Automatic grading disabled: no LLM grading, no
+    # background job — the submission stays PENDING and is graded
+    # manually by the tutor (review page: "Create correction").
     if not task.auto_grading_enabled:
         return {
             "submission_id": submission.id,
@@ -560,9 +560,9 @@ async def submit_solution(
             "max_attempts": task.max_attempts,
         }
 
-    # Grading im Hintergrund starten — spawn_job haelt eine starke Referenz
-    # auf den Task, damit er nicht vom GC weggeraeumt wird, waehrend die
-    # Antwort generiert wird (asyncio.haelt nur Weak-References auf Tasks).
+    # Start grading in the background — spawn_job holds a strong reference
+    # to the task so it is not collected by the GC while the
+    # answer is being generated (asyncio holds only weak references to tasks).
     grading_task = spawn_job(
         _run_grading_background(
             task_id=task.id,
@@ -570,13 +570,13 @@ async def submit_solution(
             attempt_number=submission.attempt_number,
         )
     )
-    # Fur den Abbruch registrieren (POST /submissions/{id}/cancel)
+    # Register for cancellation (POST /submissions/{id}/cancel)
     _GRADING_TASKS[submission.id] = grading_task
     grading_task.add_done_callback(
         lambda t, sid=submission.id: _GRADING_TASKS.pop(sid, None)
     )
 
-    # Sofort zurueckgeben — Frontend pollt das Ergebnis
+    # Return immediately — the frontend polls the result
     return {
         "submission_id": submission.id,
         "attempt_number": submission.attempt_number,
@@ -595,8 +595,8 @@ async def submit_upload_solution(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Upload-Aufgabe: EINE Datei (Code/Text/HTML oder Zip) einreichen →
-    original speichern, Grading im Hintergrund (Polling wie bei Text/Workspace)."""
+    """Upload task: submit ONE file (code/text/HTML or zip) →
+    store original, grading in the background (polling as with text/workspace)."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -631,7 +631,7 @@ async def submit_upload_solution(
     submission = Submission(
         task_id=task.id,
         student_id=user.id,
-        solution=filename,  # Label für Historie/Hints
+        solution=filename,  # Label for history/hints
         upload_file=filename,
         attempt_number=len(existing_subs) + 1,
         solve_time_seconds=solve_time,
@@ -649,7 +649,7 @@ async def submit_upload_solution(
         session.commit()
         raise HTTPException(500, tr("Saving the file failed."))
 
-    # Automatische Korrektur deaktiviert: Einreichung bleibt PENDING
+    # Automatic grading disabled: submission stays PENDING
     if not task.auto_grading_enabled:
         return {
             "submission_id": submission.id,
@@ -683,31 +683,31 @@ async def submit_upload_solution(
 
 
 # ──────────────────────────────────────────────────────────────
-# BACKGROUND: Asynchrones Grading (Laeuft im Hintergrund)
+# BACKGROUND: asynchronous grading (runs in the background)
 # ──────────────────────────────────────────────────────────────
 
 def _discard_submission(session: Session, submission: Submission) -> None:
-    """Einreichung vollständig verwerfen (DB + Platte) → sie zählt
-    nirgendwo mehr als Versuch. Wird bei manuellem Abbruch (cancel) und
-    bei fehlgeschlagenem Grading (LLM-Fehler/Timeout) verwendet."""
+    """Discard submission completely (DB + disk) → it no longer counts
+    anywhere as an attempt. Used on manual cancel (cancel) and
+    on failed grading (LLM error/timeout)."""
     for fb in list(submission.feedback_list):
         session.delete(fb)
     for run in session.exec(
         select(WorkspaceRun).where(WorkspaceRun.submission_id == submission.id)
     ).all():
         run.submission_id = None
-    # Handschrift-Protokoll-Zeilen lösen (FK, sonst schlägt das Löschen
-    # fehl und die Einreichung bleibt als PENDING-Versuch hängen)
+    # Detach handwriting log rows (FK, otherwise deleting fails
+    # and the submission stays stuck as a PENDING attempt)
     session.exec(
         update(HandwritingConversion)
         .where(HandwritingConversion.submission_id == submission.id)
         .values(submission_id=None)
     )
     if submission.workspace_snapshot:
-        # Snapshot (data/submissions/{id}/) von der Platte räumen
+        # Clear snapshot (data/submissions/{id}/) from disk
         shutil.rmtree(SUBMISSION_DIR / str(submission.id), ignore_errors=True)
     elif submission.upload_file:
-        # Upload-Datei + Extraktions-Cache von der Platte räumen
+        # Clear upload file + extraction cache from disk
         upload_service.cleanup_submission(submission.id, submission.upload_file)
     session.delete(submission)
     session.commit()
@@ -719,9 +719,9 @@ async def _run_grading_background(
     attempt_number: int,
 ):
     """
-    Fuehrt das Grading in einem eigenen asyncio-Task aus.
-    Verwendet eine eigene DB-Session, um Konflikte mit anderen
-    Requests zu vermeiden.
+    Runs the grading in its own asyncio task.
+    Uses its own DB session to avoid conflicts with other
+    requests.
     """
     from database.base import engine
     try:
@@ -734,7 +734,7 @@ async def _run_grading_background(
             result = await grading_service.grade_submission(
                 task, submission, bg_session,
             )
-            # Glocke: Student ueber das fertige Feedback informieren
+            # Bell: inform the student about the finished feedback
             notifications.notify_llm_feedback(
                 session=bg_session,
                 course_id=task.course_id,
@@ -745,18 +745,18 @@ async def _run_grading_background(
                 max_points=float(result.get("max_points", 0) or 0),
             )
     except Exception as e:
-        # Grading-Fehler (z. B. LLM-Timeout): Einreichung wird verworfen,
-        # damit sie NICHT als Versuch zählt. Der Student wird per Glocke
-        # informiert. (CancelledError wird hier NICHT gefangen — den
-        # Abbruch räumt cancel_grading() selbst auf.)
-        logger.exception("Grading fehlgeschlagen (submission %s)", submission_id)
+        # Grading error (e.g. LLM timeout): submission is discarded
+        # so it does NOT count as an attempt. The student is informed
+        # via the bell. (CancelledError is NOT caught here — the
+        # abort is cleaned up by cancel_grading() itself.)
+        logger.exception("Grading failed (submission %s)", submission_id)
         try:
             with Session(engine) as err_session:
                 sub = err_session.get(Submission, submission_id)
                 if sub and sub.id is not None:
                     task = err_session.get(Task, task_id)
                     if task:
-                        # Glocke: Student ueber den Fehler informieren
+                        # Bell: inform the student about the error
                         notifications.notify_llm_feedback(
                             session=err_session,
                             course_id=task.course_id,
@@ -771,13 +771,13 @@ async def _run_grading_background(
                     _discard_submission(err_session, sub)
         except Exception:
             logger.exception(
-                "Aufräumen nach Grading-Fehler (submission %s) fehlgeschlagen",
+                "Cleanup after grading error (submission %s) failed",
                 submission_id,
             )
 
 
 # ──────────────────────────────────────────────────────────────
-# CANCEL: Laufendes Grading abbrechen (Einreichung wird verworfen)
+# CANCEL: abort running grading (submission is discarded)
 # ──────────────────────────────────────────────────────────────
 
 @router.post("/submissions/{submission_id}/cancel")
@@ -787,11 +787,11 @@ async def cancel_grading(
     user: User = Depends(get_current_user),
 ):
     """
-    Bricht ein laufendes LLM-Grading ab und loescht die Einreichung,
-    damit sie NICHT als Versuch gezaehlt wird.
+    Aborts a running LLM grading and deletes the submission
+    so it does NOT count as an attempt.
 
-    Nur moeglich, waehrend der Status PENDING ist (Grading laeuft noch).
-    Danach (graded/overridden) → 409.
+    Only possible while the status is PENDING (grading still running).
+    Afterwards (graded/overridden) → 409.
     """
     submission = session.get(Submission, submission_id)
     if not submission:
@@ -801,25 +801,25 @@ async def cancel_grading(
     if submission.status != SubmissionStatus.PENDING:
         raise HTTPException(409, tr("Grading has already finished — the submission counts."))
 
-    # 1) Grading-Task stoppen und (mit Zeitlimit) auf seine Beendigung
-    #    warten, damit er kein Feedback/Status mehr parallel schreibt.
-    #    shield(): Beim Timeout wird nur der Wait abgebrochen, der Task
-    #    räumt sich im Hintergrund auf (z. B. laufendes Workspace-Testskript
-    #    in einem Thread kann nicht sofort gestoppt werden).
+    # 1) Stop grading task and wait (with a time limit) for its termination
+    #    so that it no longer writes feedback/status in parallel.
+    #    shield(): on timeout only the wait is aborted, the task
+    #    cleans up in the background (e.g. a running workspace test script
+    #    in a thread cannot be stopped immediately).
     grading_task = _GRADING_TASKS.pop(submission_id, None)
     if grading_task and not grading_task.done():
         grading_task.cancel()
         try:
             await asyncio.wait_for(asyncio.shield(grading_task), timeout=10.0)
         except asyncio.CancelledError:
-            pass  # Task abgebrochen — genau das Ziel
+            pass  # Task cancelled — exactly the goal
         except Exception:
-            pass  # z. B. Timeout
+            pass  # e.g. timeout
 
-    # 2) Status frisch laden: Eventuell hat das Grading parallel fertig
-    #    geschrieben, bevor die Cancellation wirkte. Hat das Grading
-    #    stattdessen gerade FEHLGESCHLAGEN, wurde die Einreichung
-    #    bereits verworfen → zählt nicht als Versuch.
+    # 2) Reload status fresh: the grading may have finished writing in
+    #    parallel before the cancellation took effect. If the grading
+    #    instead just FAILED, the submission was
+    #    already discarded → does not count as an attempt.
     try:
         session.refresh(submission)
     except Exception:
@@ -835,7 +835,7 @@ async def cancel_grading(
     if submission.status != SubmissionStatus.PENDING:
         raise HTTPException(409, tr("Grading has already finished — the submission counts."))
 
-    # 3) Einreichung verwerfen → wird nirgendwo mehr als Versuch gezählt.
+    # 3) Discard submission → no longer counted as an attempt anywhere.
     _discard_submission(session, submission)
 
     return {
@@ -844,14 +844,14 @@ async def cancel_grading(
 
 
 # ──────────────────────────────────────────────────────────────
-# POLLING: Ergebnis abfragen
+# POLLING: query result
 # ──────────────────────────────────────────────────────────────
 
 def _auto_read_llm_feedback(session: Session, user: User, task: Task) -> None:
-    """Glocke: Wer das Ergebnis abruft, hat es gesehen → Auto-Read + SSE.
+    """Bell: whoever fetches the result has seen it → auto-read + SSE.
 
-    Link-Match: notify_llm_feedback speichert die Ergebnis-Seite als Link
-    (/courses/{cid}/tasks/{tid}) — dieselbe Formatierung beidseits.
+    Link match: notify_llm_feedback stores the result page as the link
+    (/courses/{cid}/tasks/{tid}) — same formatting on both sides.
     """
     try:
         result = session.exec(
@@ -876,18 +876,18 @@ async def get_submission_result(
     user: User = Depends(get_current_user),
 ):
     """
-    Polling-Endpoint: Prueft Status und gibt Ergebnis zurueck,
-    sobald das Grading abgeschlossen ist.
+    Polling endpoint: checks status and returns the result
+    as soon as grading is complete.
 
-    Rueckgabe:
+    Returns:
         pending:  { "status": "pending", "message": "..." }
-        graded:   Vollstaendiges Ergebnis mit Punkten, Feedback, etc.
+        graded:   complete result with points, feedback, etc.
     """
     submission = session.get(Submission, submission_id)
     if not submission:
         raise HTTPException(404, tr("Submission not found."))
 
-    # Zugriffskontrolle
+    # Access control
     if submission.student_id != user.id:
         raise HTTPException(403, tr("No access."))
 
@@ -896,8 +896,8 @@ async def get_submission_result(
         raise HTTPException(404, tr("Task not found."))
 
     if submission.status.value == "pending":
-        # Grading läuft noch. (Fehlgeschlagenes Grading liefert 404:
-        # die Einreichung wurde verworfen und zählt nicht als Versuch.)
+        # Grading still running. (Failed grading returns 404:
+        # the submission was discarded and does not count as an attempt.)
         return {
             "status": "pending",
             "submission_id": submission.id,
@@ -911,11 +911,11 @@ async def get_submission_result(
 
 def _build_graded_result(submission: Submission, task: Task, user: User,
                          session: Session) -> dict:
-    """Vollständiges Ergebnis-Payload für eine abgeschlossene Einreichung
-    (Punkte, Versuche, Gruppen-Durchschnitt).
+    """Complete result payload for a finished submission
+    (points, attempts, group average).
 
-    Wird vom Polling-Endpoint (LLM-Grading) UND vom synchronen
-    MC-Grading beim Submit verwendet.
+    Used by the polling endpoint (LLM grading) AND by the synchronous
+    MC grading on submit.
     """
     # Find latest points (from most recent submission)
     existing = session.exec(
@@ -926,7 +926,7 @@ def _build_graded_result(submission: Submission, task: Task, user: User,
     ).all()
     total_attempts = len(existing)
 
-    # Latest points = Punktzahl der neuesten Einreichung
+    # Latest points = points of the newest submission
     latest_points = 0.0
     if existing:
         latest_sub = existing[0]  # newest
@@ -967,7 +967,7 @@ def _build_graded_result(submission: Submission, task: Task, user: User,
     if task.max_attempts:
         response["remaining_attempts"] = task.max_attempts - total_attempts
 
-    # Gruppen-Durchschnitt: Alle Kursstudenten zählen (ohne Abgabe = 0 Punkte)
+    # Group average: all course students count (without submission = 0 points)
     course_students = session.exec(
         select(UserCourse)
         .where(UserCourse.course_id == task.course_id)
@@ -1002,21 +1002,21 @@ def _build_graded_result(submission: Submission, task: Task, user: User,
 
 
 # =================================================================
-# WORKSPACE-ABGABEN (read-only Ansicht des Snapshot je Einreichung)
+# WORKSPACE SUBMISSIONS (read-only view of the snapshot per submission)
 #
-# Student (eigene Abgaben) und Tutor/PROF (Review) sehen nachträglich
-# den Workspace-Stand beim Einreichen: Dateibaum + Editor, ohne
-# Terminals/Ports/Aufgabenstellung.
+# Student (own submissions) and tutor/PROF (review) can afterwards see
+# the workspace state at submission time: file tree + editor, without
+# terminals/ports/task description.
 # =================================================================
 
 def _load_submission_workspace(
     submission_id: int, session: Session, user: User
 ) -> tuple[Submission, Task, str]:
-    """Workspace-Einreichung mit Snapshot laden (404/403/400).
+    """Load workspace submission with snapshot (404/403/400).
 
-    Zugriff: der Student selbst oder PROF/Tutor/Global-Admin des Kurses
-    (Tutor-Review). Liefert (Submission, Task, Snapshot-Pfad) — der Pfad
-    ist dabei verifiziert (sonst HTTP-Error)."""
+    Access: the student themselves or PROF/tutor/global admin of the course
+    (tutor review). Returns (submission, task, snapshot path) — the path
+    is verified (otherwise HTTP error)."""
     submission = session.get(Submission, submission_id)
     if not submission:
         raise HTTPException(404, tr("Submission not found."))
@@ -1024,7 +1024,7 @@ def _load_submission_workspace(
     if not task:
         raise HTTPException(404, tr("Task not found."))
     if submission.student_id != user.id:
-        # Review-Zugriff: PROF/Tutor des Kurses oder Global-Admin
+        # Review access: PROF/tutor of the course or global admin
         allowed = user.role == GlobalUserRole.ADMIN
         if not allowed:
             membership = session.exec(
@@ -1047,10 +1047,10 @@ def _load_submission_workspace(
 
 def _read_readonly_task_file(session: Session, task: Task,
                              path: str) -> Optional[bytes]:
-    """Read-only-Mount-Datei aus dem Server-Task-Dir lesen.
+    """Read a read-only mount file from the server task dir.
 
-    Liefert None, wenn der Pfad keine read-only Task-Datei ist (oder die
-    Datei auf der Platte fehlt) — dann greift kein Fallback."""
+    Returns None if the path is not a read-only task file (or the
+    file is missing on disk) — then no fallback applies."""
     row = workspace_service.get_task_file(session, task, path)
     if not row:
         return None
@@ -1069,22 +1069,22 @@ async def submission_workspace_files(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Dateibaum des Workspace-Snapshots (read-only, Stand bei Einreichung)."""
+    """File tree of the workspace snapshot (read-only, state at submission)."""
     _submission, task, snapshot = _load_submission_workspace(submission_id, session, user)
     try:
         raw = await asyncio.to_thread(snapshot_list_files, snapshot)
     except (OSError, tarfile.TarError, EOFError, zlib.error, ValueError):
         raise HTTPException(422, tr("Snapshot not readable (file corrupted?)."))
-    # Zugriffs-Klassen + Sortierung aus der Task-DB (gleiche Baum-Icons
-    # wie im Live-Workspace); Dateien, die nicht mehr in der Task gepflegt
-    # werden, fallen auf edit zurück.
+    # Access classes + sorting from the task DB (same tree icons
+    # as in the live workspace); files that are no longer maintained
+    # in the task fall back to edit.
     fm = workspace_service.folder_map(session, task)
     file_rows = {f.path: f
                  for f in workspace_service.task_files(session, task)}
-    # Read-only-Mount-Dateien (Skripte, Datasets …) liegen NICHT im
-    # Snapshot (im Container ist es ein separater ro-Mount) — sie werden
-    # aus dem Task-Dir auf dem Server ergänzt (aktuelle Fassung, kein
-    # zusätzlicher Speicher). Im Snapshot vorhandene Pfade gewinnen.
+    # Read-only mount files (scripts, datasets …) are NOT in the
+    # snapshot (in the container it is a separate ro mount) — they are added
+    # from the task dir on the server (current version, no
+    # additional storage). Paths present in the snapshot win.
     snap_paths = {f["path"] for f in raw}
     for row in file_rows.values():
         if row.path in snap_paths:
@@ -1108,8 +1108,8 @@ async def submission_workspace_files(
         f["access"] = effective_file_access(p, row.access if row else None, fm)
         f["file_access"] = row.access if row else None
         f["sort_order"] = row.sort_order if row else None
-    # Ordner: explizite Klassen-Zeilen der Task + alle Teilverzeichnisse
-    # aus den Snapshot-Pfaden (leere Ordner bleiben sichtbar).
+    # Folders: explicit class rows of the task + all subdirectories
+    # from the snapshot paths (empty folders stay visible).
     folder_paths = set(fm)
     for f in raw:
         parts = f["path"].split("/")
@@ -1139,7 +1139,7 @@ async def submission_workspace_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei-Inhalt aus dem Snapshot (für den Editor). Binarys: octet-stream."""
+    """File content from the snapshot (for the editor). Binaries: octet-stream."""
     _submission, task, snapshot = _load_submission_workspace(submission_id, session, user)
     p = _safe_ws_path(path)
     try:
@@ -1147,8 +1147,8 @@ async def submission_workspace_file(
     except (OSError, tarfile.TarError, EOFError, zlib.error, ValueError):
         raise HTTPException(422, tr("Snapshot not readable (file corrupted?)."))
     if data is None:
-        # Fallback: Read-only-Mount-Dateien fehlen im Snapshot → aus dem
-        # Server-Task-Dir (aktuelle Fassung) laden.
+        # Fallback: read-only mount files are missing in the snapshot → load from the
+        # server task dir (current version).
         data = await asyncio.to_thread(_read_readonly_task_file, session, task, p)
     if data is None:
         raise HTTPException(404, tr("File not found."))
@@ -1166,7 +1166,7 @@ async def submission_workspace_file(
 
 
 # =================================================================
-# FEEDBACK & PUNKTE
+# FEEDBACK & POINTS
 # =================================================================
 
 @router.get("/courses/{course_id}/my-submissions")
@@ -1175,7 +1175,7 @@ async def get_my_submissions(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Alle eigenen Einreichungen im Kurs."""
+    """All own submissions in the course."""
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -1229,11 +1229,11 @@ async def get_my_submissions(
 
 
 def _filter_status(tasks: list[Task], session: Session, user_id: int, status_filter: str) -> list[Task]:
-    """Aufgaben nach Bearbeitungsstatus filtern (komma-getrennte Werte, UND-verknüpft).
+    """Filter tasks by processing status (comma-separated values, AND-combined).
 
-    'open': noch bearbeitbar (Restversuche vorhanden, Deadline nicht abgelaufen, Kurs nicht archiviert).
-    'processed': mindestens eine eigene Einreichung vorhanden.
-    'unprocessed': keine eigene Einreichung vorhanden.
+    'open': still workable (attempts remaining, deadline not passed, course not archived).
+    'processed': at least one own submission exists.
+    'unprocessed': no own submission exists.
     """
     statuses = {s for s in status_filter.split(",") if s}
     result = []
@@ -1257,8 +1257,8 @@ def _filter_status(tasks: list[Task], session: Session, user_id: int, status_fil
 
 
 def _course_points(session: Session, course_id: int, user_id: int, all_tasks) -> tuple:
-    """Batched: alle Einreichungen (Kurs-Aufgaben x alle Kurs-Studenten) in
-    2 Queries. → (student_members, pair_count, pair_latest, fb_by_sub, points_for(sid, tid))."""
+    """Batched: all submissions (course tasks x all course students) in
+    2 queries. → (student_members, pair_count, pair_latest, fb_by_sub, points_for(sid, tid))."""
     student_members = session.exec(
         select(UserCourse)
         .where(UserCourse.course_id == course_id)
@@ -1267,12 +1267,12 @@ def _course_points(session: Session, course_id: int, user_id: int, all_tasks) ->
     student_ids = [m.user_id for m in student_members]
     if user_id not in student_ids:
         student_ids.append(user_id)
-    # ALLLE sichtbaren Tasks (nicht nur die gefilterten): die Challenges
-    # haben eigene Tasks-Mengen, unabhängig vom Seiten-Filter.
+    # ALL visible tasks (not only the filtered ones): the challenges
+    # have their own task sets, independent of the page filter.
     task_ids = [t.id for t in all_tasks]
 
-    pair_count: dict[tuple[int, int], int] = {}   # Anzahl Versuche je (Student, Aufgabe)
-    pair_latest: dict[tuple[int, int], int] = {}   # id der neuesten Einreichung je Paar
+    pair_count: dict[tuple[int, int], int] = {}   # Number of attempts per (student, task)
+    pair_latest: dict[tuple[int, int], int] = {}   # id of the newest submission per pair
     if task_ids and student_ids:
         rows = session.execute(
             select(
@@ -1288,7 +1288,7 @@ def _course_points(session: Session, course_id: int, user_id: int, all_tasks) ->
         for _sid, _tid, _sub_id, _sub_at in rows:
             key = (_sid, _tid)
             pair_count[key] = pair_count.get(key, 0) + 1
-            pair_latest[key] = _sub_id  # aufsteigend → letztes gewinnt
+            pair_latest[key] = _sub_id  # ascending → last wins
 
     latest_ids = list(pair_latest.values())
     fb_by_sub: dict[int, list[Feedback]] = {}
@@ -1317,8 +1317,8 @@ def _course_points(session: Session, course_id: int, user_id: int, all_tasks) ->
 
 def _course_challenges(session: Session, course_id: int, user_id: int, all_tasks,
                        student_members, pair_count, _points_for) -> list[dict]:
-    """Challenges (benannte Filter — eigene Tasks-Menge aus all_tasks,
-    dieselben Statistik-Formeln wie my-points; s. docs/LLM-plans/challenges.md)."""
+    """Challenges (named filters — own task set from all_tasks,
+    same statistics formulas as my-points; see docs/LLM-plans/challenges.md)."""
     challenges_out = []
     challenges = session.exec(
         select(Challenge)
@@ -1328,7 +1328,7 @@ def _course_challenges(session: Session, course_id: int, user_id: int, all_tasks
     for ch in challenges:
         ch_tasks = [t for t in all_tasks if task_matches_challenge(t, ch.filter_text, ch.type_filter)]
         if not ch_tasks:
-            continue  # keine matchenden Tasks → für Studenten unsichtbar
+            continue  # no matching tasks → invisible to students
         ch_max = sum(t.max_points for t in ch_tasks)
         ch_total = sum(_points_for(user_id, t.id) for t in ch_tasks)
         ch_other_scores = [
@@ -1341,8 +1341,8 @@ def _course_challenges(session: Session, course_id: int, user_id: int, all_tasks
         ch_percentile = round((ch_below + 0.5 * ch_equal) / len(ch_other_scores) * 100) if ch_other_scores else 100
         ch_all = ch_other_scores + [ch_total]
         ch_avg = round(sum(ch_all) / len(ch_all), 1)
-        # Abgeschlossen: jede Aufgabe hat Deadline verstrichen, alle Versuche
-        # verbraucht oder volle Punktzahl (→ Client: eingeklappte Sektion)
+        # Completed: every task has its deadline passed, all attempts
+        # used up or full points (→ client: collapsed section)
         ch_completed = all(
             deadline_expired(t.deadline)
             or (t.max_attempts is not None and pair_count.get((user_id, t.id), 0) >= t.max_attempts)
@@ -1358,7 +1358,7 @@ def _course_challenges(session: Session, course_id: int, user_id: int, all_tasks
             "course_percentile": ch_percentile,
             "group_avg": ch_avg,
             "completed": ch_completed,
-            # Client: Klick auf die Challenge setzt diesen Filter (Suche + Typ)
+            # Client: clicking the challenge sets this filter (search + type)
             "filter_text": ch.filter_text or "",
             "type_filter": ch.type_filter or "",
         })
@@ -1373,7 +1373,7 @@ async def get_my_points(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Punkteübersicht und Aufgabenliste für alle (gefilterten) Aufgaben im Kurs."""
+    """Points overview and task list for all (filtered) tasks in the course."""
     membership = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
@@ -1387,7 +1387,7 @@ async def get_my_points(
     if not course:
         raise HTTPException(404, tr("Course not found."))
 
-    # Filter aus Query-Parametern
+    # Filters from query parameters
     filter_text = request.query_params.get("filter_text", "").strip()
     type_filter = request.query_params.get("type_filter", "").strip()
     status_filter = request.query_params.get("status", "").strip()
@@ -1431,7 +1431,7 @@ async def get_my_points(
             "has_feedback": bool(fb_by_sub.get(latest_id, [])) if latest_id is not None else False,
         })
 
-    # Perzentil: Gesamtpunkte der anderen Studenten über die gefilterten Aufgaben
+    # Percentile: total points of the other students over the filtered tasks
     other_total_scores = [
         sum(_points_for(m.user_id, t.id) for t in tasks)
         for m in student_members
@@ -1445,7 +1445,7 @@ async def get_my_points(
     else:
         course_percentile = 100
 
-    # Gruppen-Durchschnitt
+    # Group average
     all_scores = other_total_scores + [total_points]
     group_avg = round(sum(all_scores) / len(all_scores), 1)
 
@@ -1468,12 +1468,12 @@ def get_my_challenges(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Challenges aller Kurse, in denen der User Student ist (Dashboard)."""
+    """Challenges of all courses in which the user is a student (dashboard)."""
     memberships = session.exec(
         select(UserCourse)
         .where(UserCourse.user_id == user.id)
         .where(UserCourse.role_in_course == CourseRole.STUDENT)
-        .order_by(UserCourse.id.desc())  # type: ignore[union-attr]  # wie Dashboard-Kurskarten
+        .order_by(UserCourse.id.desc())  # type: ignore[union-attr]  # like dashboard course cards
     ).all()
     out = []
     for m in memberships:
@@ -1481,7 +1481,7 @@ def get_my_challenges(
         if not course or not session.exec(
             select(Challenge.id).where(Challenge.course_id == m.course_id)  # type: ignore[arg-type]
         ).first():
-            continue  # ohne Challenges keine Punkte-Queries
+            continue  # without challenges no points queries
         all_tasks = session.exec(
             select(Task)
             .where(Task.course_id == m.course_id)
@@ -1494,15 +1494,15 @@ def get_my_challenges(
 
 
 # =================================================================
-# FOTO -> LATEX KONVERTIERUNG
+# PHOTO -> LATEX CONVERSION
 # =================================================================
 
 def _resolve_handwriting_task(
     session: Session, user: User, raw_task_id
 ) -> tuple[Optional[int], Optional[int]]:
-    """task_id aus dem Request validieren → (task_id, course_id) oder (None, None).
+    """Validate task_id from the request → (task_id, course_id) or (None, None).
 
-    Nur Aufgaben eines Kurses, in dem der User Mitglied ist, werden übernommen.
+    Only tasks of a course in which the user is a member are accepted.
     """
     try:
         task_id = int(raw_task_id) if raw_task_id is not None else None
@@ -1525,10 +1525,10 @@ def _record_handwriting_conversion(
     latency_ms: int,
     image_kb: int,
 ) -> None:
-    """Hängt einen Eintrag an das Handschrift-Nutzungsprotokoll an.
+    """Appends an entry to the handwriting usage log.
 
-    Eigene Session (die Request-Session wurde vor dem LLM-Call zurückgesetzt).
-    Fehler beim Protokollieren dürfen die Konvertierung nie scheitern lassen.
+    Own session (the request session was reset before the LLM call).
+    Errors while logging must never make the conversion fail.
     """
     if user_id is None:
         return
@@ -1545,12 +1545,12 @@ def _record_handwriting_conversion(
             ))
             log_session.commit()
     except Exception as e:
-        logger.warning(f"Handschrift-Protokoll: Eintrag konnte nicht gespeichert werden: {e}")
+        logger.warning(f"Handwriting log: entry could not be saved: {e}")
 
 
 def _link_handwriting_conversions(session: Session, user_id: int, task_id: int, submission_id: int) -> None:
-    """Ordnet alle noch offenen Konvertierungen (submission_id IS NULL) dieses
-    Users für diese Aufgabe der gerade erzeugten Einreichung zu."""
+    """Assigns all still open conversions (submission_id IS NULL) of this
+    user for this task to the submission just created."""
     try:
         session.exec(
             update(HandwritingConversion)
@@ -1562,7 +1562,7 @@ def _link_handwriting_conversions(session: Session, user_id: int, task_id: int, 
         session.commit()
     except Exception as e:
         session.rollback()
-        logger.warning(f"Handschrift-Protokoll: Verknüpfung mit Einreichung {submission_id} fehlgeschlagen: {e}")
+        logger.warning(f"Handwriting log: linking to submission {submission_id} failed: {e}")
 
 
 @router.post("/latex-from-image")
@@ -1572,8 +1572,8 @@ async def latex_from_image(
     user: User = Depends(get_current_user),
 ):
     """
-    Konvertiert ein Foto (Base64) einer handgeschriebenen Notiz mit Formeln
-    in Markdown mit LaTeX-Code via LLM.
+    Converts a photo (base64) of a handwritten note with formulas
+    into Markdown with LaTeX code via LLM.
     """
     body = await request.json()
     image_base64 = body.get("image_base64", "")
@@ -1582,18 +1582,18 @@ async def latex_from_image(
     if not image_base64:
         raise HTTPException(400, tr("No image provided."))
 
-    # Kontext fürs Nutzungs-Protokoll (optional, ältere Clients senden ihn nicht).
-    # Ein ungültiger/fremder task_id-Wert führt NICHT zum Fehler — die
-    # Konvertierung läuft weiter, protokolliert wird dann ohne Aufgabenbezug.
+    # Context for the usage log (optional, older clients do not send it).
+    # An invalid/foreign task_id value does NOT cause an error — the
+    # conversion continues, it is then logged without task reference.
     log_task_id, log_course_id = _resolve_handwriting_task(session, user, body.get("task_id"))
     log_source = body.get("source") if body.get("source") in ("photo", "draw") else "unknown"
 
-    # Resolve effektive LLM-Config (wird vom LLM-Service genutzt)
+    # Resolve effective LLM config (used by the LLM service)
     llm_cfg = get_effective_llm_config(session)
 
-    # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-    # Session sie die gesamte Generierung; s. database/base.py). Der
-    # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+    # Release DB connection before the long LLM call (otherwise the
+    # session holds it for the entire generation; see database/base.py). The
+    # rollback only ends the read transaction — ORM objects remain usable.
     session.rollback()
 
     result = await llm_service.convert_image_to_latex(
@@ -1622,7 +1622,7 @@ async def latex_from_image(
 
 
 # =================================================================
-# SOKRATISCHE HINWEISE (Hints)
+# SOCRATIC HINTS
 # =================================================================
 
 class HintRequest(SQLModel):
@@ -1637,11 +1637,11 @@ async def request_hint(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Student fragt einen sokratischen Hinweis bei.
+    """Student asks for a Socratic hint.
 
-    Das LLM bekommt Kontext (Aufgabenstellung, Musterloesung, aktuelle Loesung,
-    vorherige Submissions mit Feedback, Hinweisverlauf) und antwortet in
-    sokratischer Weise, ohne die Loesung zu verraten.
+    The LLM gets context (task description, sample solution, current solution,
+    previous submissions with feedback, hint history) and answers in a
+    Socratic manner without revealing the solution.
     """
     task = session.get(Task, task_id)
     if not task:
@@ -1660,7 +1660,7 @@ async def request_hint(
         raise HTTPException(403, tr("No access to this task."))
     _assert_open_for_students(session, user, task)
 
-    # Sammle Hinweise-Verlauf (letzte 5) fuer Kontext
+    # Collect hint history (last 5) for context
     hint_history = session.exec(
         select(HintExchange)
         .where(HintExchange.task_id == task.id)
@@ -1677,7 +1677,7 @@ async def request_hint(
             lines.append("")
         hint_history_text = "\n".join(lines)
 
-    # Sammle vorherige Submissions mit Feedback
+    # Collect previous submissions with feedback
     prev_submissions = session.exec(
         select(Submission)
         .where(Submission.task_id == task.id)
@@ -1697,7 +1697,7 @@ async def request_hint(
             lines.append("")
         prev_submissions_text = "\n".join(lines)
 
-    # Erstelle HintExchange-Eintrag
+    # Create HintExchange entry
     hint_exchange = HintExchange(
         task_id=task.id,
         student_id=user.id,
@@ -1708,12 +1708,12 @@ async def request_hint(
     session.commit()
     session.refresh(hint_exchange)
 
-    # Resolve effektive LLM-Config
+    # Resolve effective LLM config
     llm_cfg = get_effective_llm_config(session)
 
-    # Kursweit identischer KURS-KONTEXT (sichtbare Kapitel inkl. Label-Index +
-    # sichtbare Medien) GANZ VORNE im Prompt → KV-Cache-Wiederverwendung
-    # über Aufgaben/Studierende/Skript-Fragen (s. services/llm_context.py).
+    # Course-wide identical COURSE CONTEXT (visible chapters incl. label index +
+    # visible media) at the VERY FRONT of the prompt → KV cache reuse
+    # across tasks/students/script questions (see services/llm_context.py).
     course_context = student_course_context(session, task.course_id)
 
     # Multiple choice: the choice questions are NOT in the task description
@@ -1755,9 +1755,9 @@ async def request_hint(
         except McValidationError:
             pass
 
-    # Workspace: aktueller Code für den Hinweis. DB-Teile VOR dem Rollback
-    # sammeln (Agent-Auswahl + Access-Filter) — die langsamen Agent-Reads
-    # bzw. Sleep-Backup-Tar-Extraktion laufen danach ohne offene Session.
+    # Workspace: current code for the hint. Collect DB parts BEFORE the rollback
+    # (agent selection + access filter) — the slow agent reads
+    # or sleep-backup tar extraction then run without an open session.
     ws_agent = None
     ws_folder_map: dict[str, str] = {}
     ws_file_access: dict[str, str] = {}
@@ -1768,9 +1768,9 @@ async def request_hint(
             f.path: f.access for f in workspace_service.task_files(session, task)
         }
 
-    # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-    # Session sie die gesamte Generierung; s. database/base.py). Der
-    # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+    # Release DB connection before the long LLM call (otherwise the
+    # session holds it for the entire generation; see database/base.py). The
+    # rollback only ends the read transaction — ORM objects remain usable.
     session.rollback()
 
     # Workspace: build code context (live container → sleep backup).
@@ -1797,13 +1797,13 @@ async def request_hint(
                 "and then ask again."
             )
 
-    # Rufe LLM fuer sokratischen Hinweis auf
+    # Call LLM for the Socratic hint
     result = await llm_service.generate_socratic_hint(
         task_description=task.description,
         model_solution=mc_model_solution
         or task.model_solution
         or "(No model solution provided)",
-        # Vorlagen-Kontext: Text-Vorlage (falls vorhanden)
+        # Template context: text template (if present)
         text_template=task.text_template or "",
         current_solution=hint_request.current_solution,
         previous_submissions=prev_submissions_text,
@@ -1821,7 +1821,7 @@ async def request_hint(
         session.commit()
         raise HTTPException(500, tr("LLM error: {error}", error=error_msg))
 
-    # Speichere LLM-Antwort
+    # Save LLM response
     llm_data = result.get("data", {})
     hint_text = llm_data.get("hint", tr("Could not generate a hint."))
     hint_exchange.llm_response = hint_text
@@ -1846,7 +1846,7 @@ async def get_hints(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Lädt den Hinweis-Verlauf fuer eine Aufgabe."""
+    """Loads the hint history for a task."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -1887,12 +1887,12 @@ async def generate_student_report(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Generiert einen persönlichen Performance-Report für den Studenten via LLM.
+    """Generates a personal performance report for the student via LLM.
 
-    Sammelt alle Daten der gefilterten Aufgaben (Aufgaben, eigene Submissions,
-    Feedback, Hinweise, Bearbeitungsdauer) und lässt das LLM einen strukturierten
-    Markdown-Report erstellen, der dem Studenten hilft, seine Schwächen zu erkennen
-    und Tipps zur Verbesserung liefert.
+    Collects all data of the filtered tasks (tasks, own submissions,
+    feedback, hints, time spent) and has the LLM create a structured
+    Markdown report that helps the student recognize their weaknesses
+    and provides tips for improvement.
     """
     course = session.get(Course, course_id)
     if not course:
@@ -1907,12 +1907,12 @@ async def generate_student_report(
     if not membership:
         raise HTTPException(403, tr("You are not a member of this course."))
 
-    # Filter aus Query-Parametern (identisch zu Tutor-Overview)
+    # Filters from query parameters (identical to tutor overview)
     filter_text = request.query_params.get("filter_text", "").strip()
     type_filter = request.query_params.get("type_filter", "").strip()
     status_filter = request.query_params.get("status", "").strip()
 
-    # Alle sichtbaren Aufgaben des Kurses
+    # All visible tasks of the course
     tasks = list(session.exec(
         select(Task)
         .where(Task.course_id == course_id)
@@ -1950,7 +1950,7 @@ async def generate_student_report(
 
     has_submissions = False
     for task in tasks:
-        # Alle Submissions des Studenten für diese Aufgabe
+        # All submissions of the student for this task
         subs = session.exec(
             select(Submission)
             .where(Submission.task_id == task.id)
@@ -1968,14 +1968,14 @@ async def generate_student_report(
         total_attempts = len(subs)
         latest_sub = subs[-1]
 
-        # Punkte aus Feedback sammeln
+        # Collect points from feedback
         for fb in latest_sub.feedback_list:
             if fb.source == FeedbackSource.HUMAN:
                 best_points = max(best_points, fb.points_earned)
             else:
                 best_points = max(best_points, fb.points_earned)
 
-        # Solve-Zeiten
+        # Solve times
         solve_times = [s.solve_time_seconds for s in subs if s.solve_time_seconds > 0]
         avg_time = sum(solve_times) / len(solve_times) if solve_times else 0
         max_time = max(solve_times) if solve_times else 0
@@ -2021,15 +2021,15 @@ async def generate_student_report(
 
     student_data = "\n".join(student_lines)
 
-    # LLM-Config ermitteln
+    # Determine LLM config
     llm_config = get_effective_llm_config(session, course_id)
 
-    # DB-Connection vor dem langen LLM-Call freigeben (sonst hält die
-    # Session sie die gesamte Generierung; s. database/base.py). Der
-    # Rollback beendet nur das Read-Transaction — ORM-Objekte bleiben nutzbar.
+    # Release DB connection before the long LLM call (otherwise the
+    # session holds it for the entire generation; see database/base.py). The
+    # rollback only ends the read transaction — ORM objects remain usable.
     session.rollback()
 
-    # Report generieren
+    # Generate report
     logger.info(f"Generate student report for {course.name}: {len(tasks)} tasks")
     result = await llm_service.generate_student_report(
         course_name=course.name,
@@ -2052,18 +2052,18 @@ async def generate_student_report(
 
 
 # =================================================================
-# WORKSPACE (Student-IDE: Dateien + Ausführung im eigenen Container)
+# WORKSPACE (student IDE: files + execution in the own container)
 #
-# Alle Endpunkte greifen auf den EIGENEN Container des Nutzers zu
-# (Key = ws-{course}-{task}-{user.id}; Tutoren-Preview via as_student
-# läuft damit auf dem Container des Tutoren-Accounts).
-# Im Container sichtbar: /workspace (editierbares Volumen) + je 🔒-
-# Top-Level-Pfad ein ro-Bind-Mount (geteilte Datasets/Pakete). 👤-Pfade
-# sind nicht gemountet und fließen nie in die Datei-API.
+# All endpoints access the user's OWN container
+# (key = ws-{course}-{task}-{user.id}; tutor preview via as_student
+# thus runs on the tutor account's container).
+# Visible in the container: /workspace (editable volume) + one ro bind mount
+# per 🔒 top-level path (shared datasets/packages). 👤 paths
+# are not mounted and never flow into the file API.
 # =================================================================
 
 def _safe_ws_path(path: str) -> str:
-    """Pfad validieren (relativ, kein ..)."""
+    """Validate path (relative, no ..)."""
     p = str(path).replace("\\", "/").lstrip("/")
     if not p or any(x == ".." for x in p.split("/")):
         raise HTTPException(400, tr("Invalid file path"))
@@ -2071,7 +2071,7 @@ def _safe_ws_path(path: str) -> str:
 
 
 async def _load_ws_task(task_id: int, session: Session, user: User) -> Task:
-    """Task laden + Kurs-Zugriff + Workspace-Typ prüfen."""
+    """Load task + course access + check workspace type."""
     task = session.get(Task, task_id)
     if not task:
         raise HTTPException(404, tr("Task not found."))
@@ -2084,7 +2084,7 @@ async def _load_ws_task(task_id: int, session: Session, user: User) -> Task:
 
 
 def _assert_open_for_students(session: Session, user: User, task: Task) -> None:
-    """Archivierter Kurs: Studis keine Workspaces/Hinweise mehr (Tutoren/Profs schon)."""
+    """Archived course: no more workspaces/hints for students (still for tutors/profs)."""
     if not enrollment_service.is_archived(task.course):
         return
     m = enrollment_service.membership(session, user.id, task.course_id)
@@ -2093,10 +2093,10 @@ def _assert_open_for_students(session: Session, user: User, task: Task) -> None:
 
 
 def _ws_client_or_error(session: Session, task: Task) -> ComputeClient:
-    """Gesunden Agent wählen oder 503 (degradierter Modus).
-    Routing über den Engine-Pool der Aufgabe.
-    Zusätzlich: Aufgabe muss lauffähig sein (Image + Engines hinterlegt),
-    sonst graceful 503 — deckt alle Workspace-Endpoints ab."""
+    """Choose a healthy agent or 503 (degraded mode).
+    Routing via the task's engine pool.
+    Additionally: the task must be runnable (image + engines configured),
+    otherwise graceful 503 — covers all workspace endpoints."""
     if not workspace_service.is_enabled(session, task.course_id):
         raise HTTPException(503, tr("Workspace tasks are currently disabled."))
     not_ready = workspace_service.validate_task_ready(session, task)
@@ -2111,7 +2111,7 @@ def _ws_client_or_error(session: Session, task: Task) -> ComputeClient:
 
 
 def _agent_http(e: ComputeAgentError) -> HTTPException:
-    """Agent-Fehler → HTTP-Fehler (Agent-5xx → 502)."""
+    """Agent error → HTTP error (agent 5xx → 502)."""
     status = e.status if e.status < 500 else 502
     return HTTPException(status, e.message)
 
@@ -2121,7 +2121,7 @@ def _ws_key(task: Task, user: User) -> str:
 
 
 async def _ws_error_close(ws: WebSocket, message: str) -> None:
-    """WS-Fehlermeldung (JSON) + Close — für die Terminal-Route."""
+    """WS error message (JSON) + close — for the terminal route."""
     try:
         await ws.send_text(json.dumps({"type": "error", "message": message}))
     except Exception:
@@ -2133,7 +2133,7 @@ async def _ws_error_close(ws: WebSocket, message: str) -> None:
 
 
 def _ws_effective_access(session: Session, task: Task, path: str) -> str:
-    """Effektive Zugriffs-Klasse eines Pfads (eigene + Ordner-Vorfahren)."""
+    """Effective access class of a path (own + folder ancestors)."""
     fm = workspace_service.folder_map(session, task)
     file_acc = {f.path: f.access
                 for f in workspace_service.task_files(session, task)}
@@ -2141,20 +2141,20 @@ def _ws_effective_access(session: Session, task: Task, path: str) -> str:
 
 
 def _ws_backup_rel(task: Task, user: User) -> Optional[str]:
-    """Sleep-Backup-Tar als snapshot_rel (None = nicht vorhanden).
+    """Sleep backup tar as snapshot_rel (None = not present).
 
-    Read-only-Fallback für gestoppte/slepte Workspaces: die Files-
-    Endpoints servieren dann aus dem Backup (Dateibaum + Inhalte),
-    statt 409 zu werfen — der Student sieht seinen Stand bis zum
-    ▶ Starten."""
+    Read-only fallback for stopped/slept workspaces: the files
+    endpoints then serve from the backup (file tree + contents)
+    instead of throwing 409 — the student sees their state until
+    ▶ Start."""
     key = _ws_key(task, user)
     return (f"workspace_backups/{key}.tar.gz"
             if workspace_backup_tar(key).is_file() else None)
 
 
 def _ws_require_writable(session: Session, task: Task, path: str) -> None:
-    """Studenten schreiben nur Dateien der effektiven Klasse ✏️ edit:
-    👤-Dateien existieren für sie nicht (404), 🔒-Dateien sind read-only (403)."""
+    """Students only write files of the effective class ✏️ edit:
+    👤 files do not exist for them (404), 🔒 files are read-only (403)."""
     p = str(path).replace("\\", "/").lstrip("/")
     acc = _ws_effective_access(session, task, p)
     if acc == "hidden":
@@ -2169,9 +2169,9 @@ async def workspace_status(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Workspace-Status für die Lösungs-UI (Container, Preset, degraded).
+    """Workspace status for the solution UI (container, preset, degraded).
 
-    Nebeneffekt: Container wird idempotent gesichert (gestartet/erstellt).
+    Side effect: container is ensured idempotently (started/created).
     """
     task = await _load_ws_task(task_id, session, user)
     out = {
@@ -2212,21 +2212,21 @@ async def workspace_status(
         out["container"] = {"state": ws.get("state"),
                             "fresh": bool(ws.get("fresh")),
                             "held": ws.get("held")}
-        # Gestoppt/slept: Dateibaum/Inhalte kommen read-only aus dem
-        # Sleep-Backup (falls vorhanden) — Files-Endpoints fallen
-        # darauf zurück; die UI zeigt die Dateien statt "geladen …".
+        # Stopped/slept: file tree/contents come read-only from the
+        # sleep backup (if present) — the files endpoints fall back
+        # to it; the UI shows the files instead of "loading …".
         if str(ws.get("state")) != "running":
             out["container"]["files_from_backup"] = (
                 workspace_backup_tar(_ws_key(task, user)).is_file())
         assets = await asyncio.to_thread(client.list_assets, task.course_id, task.id)
         out["assets"] = [{"path": a.get("path"), "size": a.get("size")} for a in assets]
-        # Disk-Quota-Status (Usage/Quota/over) — isoliert, damit ein
-        # gemessenes Fehlverhalten den Rest des Status nicht down macht.
+        # Disk quota status (usage/quota/over) — isolated so that a
+        # measured misbehavior does not take down the rest of the status.
         try:
             out["disk"] = await asyncio.to_thread(client.disk, _ws_key(task, user))
         except ComputeAgentError:
             out["disk"] = None
-        # Lauschende Ports (Preview-UI) — isoliert wie disk.
+        # Listening ports (preview UI) — isolated like disk.
         try:
             out["ports"] = await asyncio.to_thread(
                 client.ports, _ws_key(task, user))
@@ -2246,11 +2246,11 @@ async def workspace_port_kill(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Prozess eines lauschenden Ports beenden (Preview-UI: × beim Port).
+    """Kill the process of a listening port (preview UI: × at the port).
 
-    Ohne force: SIGTERM + 5 s Wartezeit; danach noch belegt → 409
-    (UI bietet erzwungene Beendigung als zweiten Schritt an).
-    force=true: SIGKILL über den ganzen Prozessbaum.
+    Without force: SIGTERM + 5 s wait; if still occupied afterwards → 409
+    (the UI offers forced termination as a second step).
+    force=true: SIGKILL across the entire process tree.
     """
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
@@ -2264,22 +2264,22 @@ async def workspace_port_kill(
 
 @router.websocket("/tasks/{task_id}/workspace/terminal")
 async def workspace_terminal(ws: WebSocket, task_id: int) -> None:
-    """Terminal (PTY) im eigenen Workspace-Container.
+    """Terminal (PTY) in the own workspace container.
 
-    1:1-WS-Weiterleitung zum Agenten (Token per Query-Param). Optional
-    ?cmd=<relativer Pfad>: PTY startet das Skript direkt (Play-Button
-    im Dateibaum); 👤-Dateien werden abgewiesen. Protokoll:
-    Binary = rohes Terminal-Input/Output · Text = Kontrolle
+    1:1 WS forwarding to the agent (token via query param). Optional
+    ?cmd=<relative path>: the PTY starts the script directly (play button
+    in the file tree); 👤 files are rejected. Protocol:
+    Binary = raw terminal input/output · text = control
     ({"cols","rows"} init/resize · {"type":"exit","code"} · {"type":"error"}).
     """
-    # Cookie-Auth manuell (FastAPI-WS unterstützt keine Depends)
+    # Cookie auth manually (FastAPI WS does not support Depends)
     token = ws.cookies.get("access_token", "")
     payload = decode_access_token(token) if token else None
     user_id = payload.get("sub") if payload else None
     if not user_id:
         await ws.close(code=4401)
         return
-    # WebSockets laufen nicht durch die HTTP-Sprach-Middleware
+    # WebSockets do not go through the HTTP language middleware
     i18n.set_lang(i18n.lang_of_user(user_id))
     await ws.accept()
 
@@ -2315,13 +2315,13 @@ async def workspace_terminal(ws: WebSocket, task_id: int) -> None:
             raw_cmd = ws.query_params.get("cmd")
             if raw_cmd:
                 cmd_path = _safe_ws_path(raw_cmd)
-                # 👤-Dateien existieren für den Studenten nicht;
-                # readonly/edit dürfen ausgeführt werden
-                # (ausführen ≠ schreiben).
+                # 👤 files do not exist for the student;
+                # readonly/edit may be executed
+                # (execute ≠ write).
                 if _ws_effective_access(session, task, cmd_path) == "hidden":
                     raise HTTPException(404, tr("File not found."))
     except Exception:
-        logger.warning("Workspace-Terminal: Setup fehlgeschlagen", exc_info=True)
+        logger.warning("Workspace terminal: setup failed", exc_info=True)
         await _ws_error_close(ws, tr("Terminal currently unavailable."))
         return
 
@@ -2375,7 +2375,7 @@ async def workspace_terminal(ws: WebSocket, task_id: int) -> None:
                     except (asyncio.CancelledError, Exception):
                         pass
     except Exception:
-        logger.warning("Workspace-Terminal: Agent-WS fehlgeschlagen",
+        logger.warning("Workspace terminal: agent WS failed",
                        exc_info=True)
         await _ws_error_close(ws, "Terminal-Verbindung fehlgeschlagen.")
         return
@@ -2391,10 +2391,10 @@ async def workspace_list_files(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Dateiliste des eigenen Containers (/workspace).
+    """File list of the own container (/workspace).
 
-    Gestoppt/slept: Read-only-Fallback aus dem Sleep-Backup-Tar
-    (statt 409) — der Dateibaum zeigt den Stand bis zum ▶ Starten."""
+    Stopped/slept: read-only fallback from the sleep backup tar
+    (instead of 409) — the file tree shows the state until ▶ Start."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2407,9 +2407,9 @@ async def workspace_list_files(
             raise _agent_http(e)
         files = await asyncio.to_thread(snapshot_list_files, backup)
         from_backup = True
-    # Effektive Zugriffs-Klasse je Datei (effektiv inkl. Ordner-Erbung;
-    # 👤-Dateien fehlen im Container automatisch) + gepflegte
-    # (Tutor-)Reihenfolge sort_order aus der DB.
+    # Effective access class per file (effective incl. folder inheritance;
+    # 👤 files are automatically missing in the container) + maintained
+    # (tutor) order sort_order from the DB.
     fm = workspace_service.folder_map(session, task)
     file_rows = {f.path: f
                  for f in workspace_service.task_files(session, task)}
@@ -2418,16 +2418,16 @@ async def workspace_list_files(
         row = file_rows.get(p)
         f["access"] = effective_file_access(p, row.access if row else None, fm)
         f["sort_order"] = row.sort_order if row else None
-    # Ordner: explizite Klassen-Zeilen + reale Verzeichnisse im Volume
-    # (leere Ordner — z. B. per Terminal/mkdir — wären sonst unsichtbar;
-    # own: None markiert implizite Einträge ohne eigene Zeile).
+    # Folders: explicit class rows + real directories in the volume
+    # (empty folders — e.g. via terminal/mkdir — would otherwise be invisible;
+    # own: None marks implicit entries without their own row).
     try:
         vol_dirs = await asyncio.to_thread(client.list_dirs, key)
     except ComputeAgentError:
         vol_dirs = []
     if not vol_dirs:
-        # Backup-Fallback (oder leeres Volume): Ordner aus den Pfaden,
-        # damit implizite Verzeichnisse im Baum sichtbar bleiben.
+        # Backup fallback (or empty volume): folders from the paths,
+        # so that implicit directories stay visible in the tree.
         vol_dirs = sorted({
             "/".join(str(f.get("path") or "").split("/")[:-1])
             for f in files
@@ -2443,7 +2443,7 @@ async def workspace_list_files(
         "own": fm.get(p),
     } for p in sorted(folder_paths)
         if effective_folder_access(p, fm) != "hidden"]
-    # no-store: nach Moves/Deletes gecachte (alte) Liste vermeiden.
+    # no-store: avoid a cached (old) list after moves/deletes.
     return JSONResponse(
         content={
             "files": files,
@@ -2463,9 +2463,9 @@ async def workspace_read_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei-Inhalt laden (für den Editor). Binarys: als octet-stream.
+    """Load file content (for the editor). Binaries: as octet-stream.
 
-    Gestoppt/slept: Read-only-Fallback aus dem Sleep-Backup-Tar."""
+    Stopped/slept: read-only fallback from the sleep backup tar."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2500,7 +2500,7 @@ async def workspace_write_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Textdatei speichern (Editor-Save)."""
+    """Save text file (editor save)."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2527,7 +2527,7 @@ async def workspace_create_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Neue Textdatei anlegen ({path, content})."""
+    """Create a new text file ({path, content})."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2559,11 +2559,11 @@ async def workspace_upload_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Binary-Upload (Datasete etc.) in den eigenen Container.
+    """Binary upload (datasets etc.) into the own container.
 
-    Mehrfach-Upload (Dateien/Ordner) läuft client-seitig als mehrere
-    Einzel-Requests; der Zielpfad trägt die Ordner-Struktur und wird
-    anlegen inkl. Eltern-Verzeichnissen (docker-exec mkdir -p).
+    Multi-upload (files/folders) runs client-side as multiple
+    single requests; the target path carries the folder structure and is
+    created incl. parent directories (docker-exec mkdir -p).
     """
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
@@ -2587,8 +2587,8 @@ async def workspace_move_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei verschieben/umbenennen ({src, dst}) — nur zwischen Dateien
-    der effektiven Klasse ✏️ edit (🔒/👤-Bereiche bleiben außen vor)."""
+    """Move/rename file ({src, dst}) — only between files
+    of the effective class ✏️ edit (🔒/👤 areas stay out)."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2614,7 +2614,7 @@ async def workspace_delete_file(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Datei aus dem eigenen Container löschen."""
+    """Delete file from the own container."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2634,8 +2634,8 @@ async def workspace_create_folder(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """(Möglicherweise leeren) Verzeichnis anlegen ({path}) — persistiert
-    im Volume, auch wenn der Ordner bleibt (z. B. für Terminal-Arbeit)."""
+    """Create a (possibly empty) directory ({path}) — persisted
+    in the volume, even if the folder stays (e.g. for terminal work)."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2656,8 +2656,8 @@ async def workspace_move_folder(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Verzeichnis verschieben/umbenennen ({src, dst}) — auch leere
-    Ordner, nur innerhalb der editierbaren Bereiche."""
+    """Move/rename directory ({src, dst}) — also empty
+    folders, only within the editable areas."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2688,7 +2688,7 @@ async def workspace_delete_folder(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Verzeichnis inkl. Inhalt aus dem eigenen Container löschen."""
+    """Delete directory incl. contents from the own container."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2712,10 +2712,10 @@ async def workspace_reset(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Workspace auf die Vorlage zurücksetzen.
+    """Reset workspace to the template.
 
-    Löscht Container + Volume; beim nächsten Status-Aufruf wird der
-    Workspace frisch angelegt und die Starter-Dateien neu geschrieben.
+    Deletes container + volume; on the next status call the
+    workspace is created fresh and the starter files are rewritten.
     """
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
@@ -2724,8 +2724,8 @@ async def workspace_reset(
         await asyncio.to_thread(client.delete_workspace, key)
     except ComputeAgentError as e:
         raise _agent_http(e)
-    # Sleep-Backup mit entfernen — sonst würde es beim nächsten
-    # frischen Workspace den bewusst zurückgesetzten Stand wiederbeleben.
+    # Also remove the sleep backup — otherwise it would revive the deliberately
+    # reset state on the next fresh workspace.
     delete_workspace_backup(key)
     return {"ok": True}
 
@@ -2736,13 +2736,13 @@ async def workspace_stop(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Container manuell stoppen (Dateien/Volume bleiben erhalten).
+    """Stop container manually (files/volume are retained).
 
-    Erzeugt SOFORT das Sleep-Backup (wie der Idle-Sweep, nur ohne
-    Wartezeit): gestoppt = Stand liegt auf dem Server = für den
-    Studenten (Dateibaum, read-only) und den LLM-Hinweis sichtbar.
-    Ohne Backup (z. B. Volume über der Cap) bleibt es beim alten
-    Verhalten — der Stopp selbst ist immer erfolgreich."""
+    Creates the sleep backup IMMEDIATELY (like the idle sweep, just without
+    waiting time): stopped = state is on the server = visible to the
+    student (file tree, read-only) and to the LLM hint.
+    Without a backup (e.g. volume over the cap) the old
+    behavior remains — the stop itself always succeeds."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2758,8 +2758,8 @@ async def workspace_stop(
             tar.write_bytes(data)
     except Exception:
         logger.warning(
-            "workspace %s: Stopp-Backup fehlgeschlagen — ohne Backup "
-            "weiter (Stand erst nach dem Idle-Sweep sichtbar)", key)
+            "workspace %s: stop backup failed — continuing without backup "
+            "(state only visible after the idle sweep)", key)
     return {"ok": True}
 
 
@@ -2769,11 +2769,11 @@ async def workspace_start(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Container explizit starten (hebt die manuelle Stop-Sperre).
+    """Explicitly start container (lifts the manual stop lock).
 
-    Nach einem Idle-Sleep ist das Volume auf dem Server (Backup) — der
-    Agent legt dann ein frisches Volume an, und das Backup wird wie im
-    Auto-Start-Flow (ensure_workspace) vom Server zurückgespielt."""
+    After an idle sleep the volume is on the server (backup) — the
+    agent then creates a fresh volume, and the backup is restored from the server
+    as in the auto-start flow (ensure_workspace)."""
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
@@ -2793,9 +2793,9 @@ async def workspace_download_package(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Student-Download-Paket (Aufgaben-Vorlage): Workspace-Dateien + data/
-    + docker-compose + images/ (öffentliches Basis-Image + dünne Schicht)
-    + README. Enthält bewusst KEINE Musterlösung/private Tests/verify."""
+    """Student download package (task template): workspace files + data/
+    + docker-compose + images/ (public base image + thin layer)
+    + README. Deliberately contains NO sample solution/private tests/verify."""
     from fastapi.responses import Response
     from services.compose_gen import build_package
     task = await _load_ws_task(task_id, session, user)
@@ -2816,17 +2816,17 @@ async def workspace_download_solution_package(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Student-Download-Paket der EIGENEN Lösung: gleiche Struktur wie die
-    Aufgaben-Vorlage (Dockerfile + .init.sh + compose, gleiches Setup), aber
-    workspace/ enthält die eigenen + vom Code generierten Dateien des
-    aktuellen Workspaces statt der Starter-Dateien."""
+    """Student download package of the OWN solution: same structure as the
+    task template (Dockerfile + .init.sh + compose, same setup), but
+    workspace/ contains the own + code-generated files of the
+    current workspace instead of the starter files."""
     from fastapi.responses import Response
     from services.compose_gen import build_package
     task = await _load_ws_task(task_id, session, user)
     client = _ws_client_or_error(session, task)
     key = _ws_key(task, user)
     try:
-        # Container (re-)anlegen, falls Idle-Kill — Volume/Dateien bleiben.
+        # (Re-)create container after an idle kill — volume/files stay.
         await asyncio.to_thread(
             workspace_service.ensure_workspace, session, task, user.id)
         snap = await asyncio.to_thread(client.snapshot, key)

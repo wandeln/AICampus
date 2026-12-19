@@ -1,12 +1,12 @@
 """
-Kurs-Suche (Info-Tab): Keyword-Suche über Skript-Abschnitte, Formeln,
-einzelne Folien, Übungsaufgaben, Zusatzmaterialien (Dateinamen) und Mitglieder.
+Course search (info tab): keyword search across script sections, formulas,
+individual slides, exercise tasks, additional materials (file names) and members.
 
-Bewusst ohne Index: Kurs-Inhalte sind klein (< 1 MB Markdown), ein Scan
-pro Anfrage dauert wenige ms. Semantik wie die Aufgaben-Filter: alle
-Leerzeichen-getrennten Begriffe müssen vorkommen (AND, case-insensitive).
-Studenten sehen nur freigeschaltete Inhalte; Musterlösungen werden nie
-durchsucht.
+Deliberately without an index: course contents are small (< 1 MB Markdown), a scan
+per request takes a few ms. Semantics like the task filters: all
+whitespace-separated terms must occur (AND, case-insensitive).
+Students only see released content; sample solutions are never
+searched.
 """
 
 import re
@@ -48,21 +48,21 @@ _INLINE_MATH = re.compile(r"(\$[^$\n]+?\$)")
 
 
 def _plain(md: str) -> str:
-    """Markdown grob zu Fließtext (für Matching + Snippet). Inline-Math ($…$)
-    bleibt unverändert (sonst kaputtes LaTeX, z.B. |x| oder a^*)."""
+    """Roughly convert Markdown to plain text (for matching + snippet). Inline math ($…$)
+    stays unchanged (otherwise broken LaTeX, e.g. |x| or a^*)."""
     t = re.sub(r"```[\s\S]*?```", " ", md or "")
     t = re.sub(r"\$\$[\s\S]*?\$\$", " ", t)
     t = re.sub(r"^\s*(?:#{1,6}|>|[-+*]|\d+\.|:::+\S*)\s+", "", t, flags=re.MULTILINE)
-    # Konstrukte, die selbst $…$ enthalten können (Bild-Captions, Link-Texte,
-    # Box-Titel), VOR dem Abtrennen der Inline-Math behandeln
-    # Alt-/Link-Text darf eine Ebene [..] enthalten (z.B. $[\phi_0, \phi_1]$)
+    # Handle constructs that may themselves contain $…$ (image captions, link texts,
+    # box titles) BEFORE splitting off inline math
+    # Alt/link text may contain one level of [..] (e.g. $[\phi_0, \phi_1]$)
     t = re.sub(r"!\[(?:[^\[\]]|\[[^\[\]]*\])*\]\([^)]*\)(?:[ \t]*\{[^}\n]*\})*", " ", t)
     t = re.sub(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\([^)]*\)", r"\1", t)
     t = re.sub(r"\{[#.][^}]*\}", " ", t)
     t = re.sub(r"@start\w+(?::[\w-]+)?(?:\[([^\]]*)\])?", r" \1 ", t)
     t = re.sub(r"@(?:end\w+|nextcolumn)", " ", t)
     parts = _INLINE_MATH.split(t)
-    for i in range(0, len(parts), 2):  # gerade Indizes = Text außerhalb von $…$
+    for i in range(0, len(parts), 2):  # even indices = text outside $…$
         x = re.sub(r"<[^>]+>", " ", parts[i])
         parts[i] = re.sub(r"\*\*|__|`|\*|\|", "", x)
     return re.sub(r"\s+", " ", "".join(parts)).strip()
@@ -74,19 +74,19 @@ def _matches(text: str, terms: list[str]) -> bool:
 
 
 def _snippet(text: str, terms: list[str], before: int = 70, after: int = 170) -> str:
-    """Ausschnitt um den ersten Treffer; schneidet Inline-Math ($…$) nicht an."""
+    """Excerpt around the first match; does not cut into inline math ($…$)."""
     cf = text.casefold()
     idx = min((i for i in (cf.find(t) for t in terms) if i >= 0), default=0)
     start = max(0, idx - before)
     end = min(len(text), idx + after)
-    if start > 0:  # an Wortgrenze beginnen
+    if start > 0:  # start at a word boundary
         sp = text.find(" ", start)
         if 0 <= sp < idx:
             start = sp + 1
-    if end < len(text):  # an Wortgrenze enden (keine halben @sec:-Verweise)
+    if end < len(text):  # end at a word boundary (no half @sec: references)
         sp = text.find(" ", end)
         end = len(text) if sp < 0 else sp
-    for m in _INLINE_MATH.finditer(text):  # Grenzen nie in $…$ legen
+    for m in _INLINE_MATH.finditer(text):  # Never place boundaries inside $…$
         if m.start() < start < m.end():
             start = m.start()
         if m.start() < end < m.end():
@@ -95,12 +95,12 @@ def _snippet(text: str, terms: list[str], before: int = 70, after: int = 170) ->
 
 
 def _script_hits(sections, terms, course_id):
-    """Ein Treffer pro Heading-Abschnitt (Anker wie markdown-renderer.js:
-    sec:label bzw. sec:{sectionId}-{num}) + gelabelte Formeln."""
+    """One match per heading section (anchor as in markdown-renderer.js:
+    sec:label or sec:{sectionId}-{num}) + labelled formulas."""
     hits, eqs = [], []
     for num, s in sections:
         content = s.content or ""
-        # Vorfilter: Kapitel ohne alle Begriffe gar nicht erst zerlegen
+        # Pre-filter: don't even split chapters that lack some of the terms
         if not _matches(f"{s.title} {content}", terms):
             continue
         heads = list(_HEADING.finditer(mask_code_blocks(content)))
@@ -144,13 +144,13 @@ def _script_hits(sections, terms, course_id):
             if not lm:
                 continue
             latex, label = m.group(1).strip(), lm.group(1)
-            # Fenster ab Zeilenanfang (Inline-Math bricht nie über Zeilen)
+            # Window from line start (inline math never spans lines)
             start = content.rfind("\n", 0, max(0, m.start() - 300)) + 1
-            if content.count("$$", 0, start) % 2:  # nicht in $$…$$ beginnen
+            if content.count("$$", 0, start) % 2:  # do not start inside $$…$$
                 start = content.find("$$", start) + 2
             context = _plain(content[start: m.start()])
             cut = max(0, len(context) - 160)
-            if context[:cut].count("$") % 2:  # Inline-Math nicht anschneiden
+            if context[:cut].count("$") % 2:  # do not cut into inline math
                 cut = context.find("$", cut) + 1
             context = context[cut:]
             if _matches(f"{label} {latex} {context}", terms):
@@ -192,7 +192,7 @@ def _slide_hits(decks, terms, course_id):
 
 
 def _task_status(session: Session, task: Task, user_id: int) -> dict:
-    """Stand des Studenten wie in der Aufgabenliste (neueste Einreichung)."""
+    """Student's status as in the task list (latest submission)."""
     subs = session.exec(
         select(Submission)
         .where(Submission.task_id == task.id)
@@ -237,7 +237,7 @@ async def course_search(
     if not terms or len(q.strip()) < 2:
         return empty
 
-    # Skript (Kapitelnummer rollenabhängig wie im Skript-Tab)
+    # Script (chapter number depends on role as in the script tab)
     sections = session.exec(
         select(ScriptSection)
         .where(ScriptSection.course_id == course_id)

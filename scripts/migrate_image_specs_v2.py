@@ -1,17 +1,17 @@
-"""Einmalige Migration: Image-Specs YAML → reines Dockerfile (2026-09-18).
+"""One-off migration: image specs YAML → plain Dockerfile (2026-09-18).
 
 1. ALTER TABLE image_specs RENAME COLUMN spec_yaml TO dockerfile
-2. DROP COLUMN gpu_mode (nur SQLite ≥ 3.35; sonst bleibt die Spalte
-   stehen — sie wird vom ORM ignoriert)
-3. Die 4 globalen Seed-Specs (python-ml/cpp/asm/server) werden mit den
-   neuen Dockerfile-Inhalten ÜBERSCHRIEBEN (sie referenzierten die
-   kuratierten aicampus/*-Images, die es nicht mehr gibt)
-4. Legacy-Tasks: leeres workspace_image + Preset in der Workspace-Spec
-   → workspace_image auf den passenden Seed-Spec-Namen setzen (die
-   Tasks laufen dann überall über das Spec-System)
+2. DROP COLUMN gpu_mode (SQLite ≥ 3.35 only; otherwise the column
+   stays — the ORM ignores it)
+3. The 4 global seed specs (python-ml/cpp/asm/server) are OVERWRITTEN
+   with the new Dockerfile contents (they referenced the
+   curated aicampus/* images that no longer exist)
+4. Legacy tasks: empty workspace_image + preset in the workspace spec
+   → set workspace_image to the matching seed spec name (the
+   tasks then run everywhere through the spec system)
 
-Aufruf aus dem Projekt-Root:  python migrate_image_specs_v2.py
-Im Container:                 python3 /app/migrate_image_specs_v2.py
+Usage from the project root:  python migrate_image_specs_v2.py
+In the container:             python3 /app/migrate_image_specs_v2.py
 """
 
 import yaml
@@ -38,14 +38,14 @@ def migrate_schema() -> None:
         cols = {r[1] for r in conn.exec_driver_sql(
             "PRAGMA table_info(image_specs)").fetchall()}
         if not cols:
-            print("Tabelle image_specs existiert nicht (frische DB) — nichts zu tun.")
+            print("Table image_specs does not exist (fresh DB) — nothing to do.")
             return
         if "spec_yaml" in cols:
             conn.exec_driver_sql(
                 "ALTER TABLE image_specs RENAME COLUMN spec_yaml TO dockerfile")
             print("Umbenannt: image_specs.spec_yaml → dockerfile")
         elif "dockerfile" in cols:
-            print("Spalte dockerfile bereits vorhanden (Migration läuft? ok)")
+            print("Column dockerfile already present (migration running? ok)")
         if "gpu_mode" in cols:
             ver = conn.exec_driver_sql("SELECT sqlite_version()").scalar()
             try:
@@ -56,12 +56,12 @@ def migrate_schema() -> None:
                 conn.exec_driver_sql("ALTER TABLE image_specs DROP COLUMN gpu_mode")
                 print(f"Entfernt: image_specs.gpu_mode (SQLite {ver})")
             else:
-                print(f"SQLite {ver} < 3.35 — gpu_mode-Spalte bleibt stehen "
-                      "(wird vom ORM ignoriert)")
+                print(f"SQLite {ver} < 3.35 — gpu_mode column stays "
+                      "(ignored by the ORM)")
 
 
 def migrate_data() -> None:
-    """3+4) Seed-Specs überschreiben + Legacy-Tasks migrieren."""
+    """3+4) Overwrite seed specs + migrate legacy tasks."""
     with Session(engine) as s:
         for name, dockerfile in SEED_GLOBAL_SPECS:
             row = s.exec(select(ImageSpec).where(
@@ -74,7 +74,7 @@ def migrate_data() -> None:
             elif row.dockerfile != dockerfile:
                 row.dockerfile = dockerfile
                 s.add(row)
-                print(f"Seed-Spec {name!r} mit neuem Dockerfile überschrieben")
+                print(f"Seed spec {name!r} overwritten with new Dockerfile")
 
         cnt = 0
         for task in s.exec(select(Task)).all():

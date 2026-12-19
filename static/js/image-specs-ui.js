@@ -1,46 +1,46 @@
 /*
- * AICampus Image-Spec-UI — gemeinsame UI-Logik für die Image-Spec-Verwaltung
- * (Admin-Konsole: globale Specs, Kurs-Settings: Kurs-Specs).
+ * AICampus image spec UI — shared UI logic for image spec management
+ * (admin console: global specs, course settings: course specs).
  *
- * - Spec = "Rezept" (reines Dockerfile, Name in eigener DB-Spalte)
- * - Installation = konkretes Image auf einer Engine (deterministisches Tag)
+ * - Spec = "recipe" (plain Dockerfile, name in its own DB column)
+ * - Installation = concrete image on an engine (deterministic tag)
  *
- * Das Modul rendert eine komplette Sektion in einen Container-Element:
- *   1. Spec-Liste als zusammenklappbare Karten (Design analog
- *      Compute-Engine-Zeilen / Kurs-Material-Import):
- *      - Summary: editierbarer Name (wie Engine-Zeilen), Scope-Badge,
- *        [📦 installieren], Chevron
- *      - Aufgeklappt: Dockerfile-Editor, dann LLM-Box (Prompt +
- *        „🤖 Draft generieren" / „🤖 Änderung anwenden", Design wie
- *        die LLM-Boxen bei Skript-Kapiteln), darunter rot
- *        „🗑 Spec entfernen…" (bzw. „✕ Entwurf verwerfen" bei neuen,
- *        noch nicht gespeicherten Specs) und rechts „💾 Speichern"
- *      - Read-only-Scopes (readonlyScopes): nur Dockerfile-Ansicht, keine Aktionen
- *   2. „＋ Image-spec hinzufügen" unter der Liste → neue (transiente) Karte,
- *      die erst mit „💾 Speichern" persistiert wird
- *   3. Install-Modal (optional, deaktivierbar via installModal: false):
- *      Engine-Picker (Quellen + Engines mit Health/GPU-Badge), Install-Button,
- *      Image-Liste der Engine (mit Build-Status + Löschen)
+ * The module renders a complete section into a container element:
+ *   1. Spec list as collapsible cards (design analogous to
+ *      compute engine rows / course material import):
+ *      - Summary: editable name (like engine rows), scope badge,
+ *        [📦 install], chevron
+ *      - Expanded: Dockerfile editor, then LLM box (prompt +
+ *        "🤖 Generate draft" / "🤖 Apply change", design like
+ *        the LLM boxes in script chapters), below it red
+ *        "🗑 Remove spec…" (or "✕ Discard draft" for new,
+ *        not yet saved specs) and on the right "💾 Save"
+ *      - Read-only scopes (readonlyScopes): Dockerfile view only, no actions
+ *   2. "＋ Add image spec" below the list → new (transient) card,
+ *      which is persisted only with "💾 Save"
+ *   3. Install modal (optional, can be disabled via installModal: false):
+ *      engine picker (sources + engines with health/GPU badge), install button,
+ *      image list of the engine (with build status + delete)
  *
- * Aufruf (s. templates/admin/dashboard.html, templates/course/settings.html):
+ * Call (see templates/admin/dashboard.html, templates/course/settings.html):
  *   window.AICampusImageSpecs.init({
- *     mount:        HTMLElement,   // Container, in den die Sektion gerendert wird
- *     specsUrl:     string,        // z. B. "/api/admin/image-specs"
- *     title:        string,        // Überschrift (optional)
- *     coursesUrl:   string,        // optional — enables "Kurs-Engines"-Quelle
- *     readonlyScopes: [string],    // Specs in diesen Scopes sind read-only
+ *     mount:        HTMLElement,   // container the section is rendered into
+ *     specsUrl:     string,        // e.g. "/api/admin/image-specs"
+ *     title:        string,        // heading (optional)
+ *     coursesUrl:   string,        // optional — enables "course engines" source
+ *     readonlyScopes: [string],    // specs in these scopes are read-only
  *     engineSources:[{id, label, usesCourse?, load}],
- *     //   load: async (courseId) => Agenten-Liste (courseId nur bei usesCourse)
+ *     //   load: async (courseId) => agent list (courseId only with usesCourse)
  *     install:      (specId, sourceId, engineName, courseId) => Promise,
  *     uninstall:    (specId, sourceId, engineName, ref, courseId) => Promise,
  *     engineImages: (sourceId, engineName, courseId) => Promise<images[]>,
- *     installModal: bool,          // false → kein 📦-Button/Install-Modal
- *     onSpecSaved:  (spec) => void // optional, nach erfolgreichem Speichern
+ *     installModal: bool,          // false → no 📦 button/install modal
+ *     onSpecSaved:  (spec) => void // optional, after successful save
  *   });
  *
- * Agenten-Liste-Elemente (aus workspace_service.status()):
+ * Agent list elements (from workspace_service.status()):
  *   {name, url, healthy, error, gpu, gpu_info}
- * Image-Elemente (Agent GET /images):
+ * Image elements (agent GET /images):
  *   {ref, size, created, spec_name, building?, build_log?, build_failed?}
  */
 (function () {
@@ -60,7 +60,7 @@
   async function _fetchJson(url, opts) {
     const res = await fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}));
     let data = null;
-    try { data = await res.json(); } catch (e) { /* nicht-JSON */ }
+    try { data = await res.json(); } catch (e) { /* non-JSON */ }
     if (!res.ok) {
       throw new Error((data && data.detail) || ("HTTP " + res.status));
     }
@@ -75,10 +75,10 @@
     if (!mount || !specsUrl) { return; }
 
     let specs = [];
-    let installSpec = null;       // Spec im Install-Modal
+    let installSpec = null;       // spec in the install modal
     let pollTimer = null;
 
-    // ── Sektion rendern ──────────────────────────────────────────
+    // ── Render section ───────────────────────────────────────────
     mount.innerHTML =
       "<style>" +
       "/* Chevron der Spec-Zeilen: animiert (analog Compute-Engines) */" +
@@ -97,11 +97,11 @@
       return readonlyScopes.indexOf(s.scope) >= 0;
     }
 
-    // ── Spec-Karten ──────────────────────────────────────────────
-    // Offen-Zustand (persistierte Karten, per ID) und Entwürfe (transiente
-    // Karten inkl. Feldwerten) vor dem DOM-Tausch aus dem Live-DOM
-    // übernehmen — wie bei den Compute-Engines: Toggle-Events beim
-    // innerHTML-Tausch feuern unzuverlässig, das DOM-Lesen ist eindeutig.
+    // ── Spec cards ───────────────────────────────────────────────
+    // Take over open state (persisted cards, by ID) and drafts (transient
+    // cards incl. field values) from the live DOM before the DOM swap
+    // — as with the compute engines: toggle events fire unreliably on the
+    // innerHTML swap, reading the DOM is unambiguous.
     function _captureCardStates() {
       const openById = {};
       const transient = [];
@@ -146,8 +146,8 @@
       });
     }
 
-    // Eine Spec-Karte (details). s = persistierte Spec (null → neuer
-    // Entwurf), t = optional erhaltener Transient-State (Feldwerte).
+    // One spec card (details). s = persisted spec (null → new
+    // draft), t = optionally preserved transient state (field values).
     function _specCard(s, t) {
       const ro = s ? _readonly(s) : false;
       const isNew = !s;
@@ -212,19 +212,19 @@
         errBox.classList.toggle("hidden", !msg);
       };
 
-      // Initialwerte (persistierte Spec bzw. erhaltener Entwurfs-State)
+      // Initial values (persisted spec or preserved draft state)
       if (nameIn) { nameIn.value = t ? t.name : (s ? s.name : ""); }
       if (descIn) { descIn.value = t ? t.desc : ""; }
       if (yamlTa) { yamlTa.value = t ? t.yaml : (s ? s.dockerfile : ""); }
       let dirty = !!(t && t.dirty);
       d._dirty = dirty;
 
-      // Interaktive Elemente im Summary dürfen das Details nicht umklappen
+      // Interactive elements in the summary must not toggle the details
       d.querySelector("summary").addEventListener("click", (e) => {
         if (e.target.closest("input,button,select,textarea,label,a")) { e.preventDefault(); }
       });
 
-      // Ungespeicherte Änderungen: Schließen erst nach Confirm
+      // Unsaved changes: closing only after confirm
       [nameIn, descIn, yamlTa].forEach(el => {
         if (el) {
           el.addEventListener("input", () => { dirty = true; d._dirty = true; });
@@ -302,7 +302,7 @@
               { method: s ? "PUT" : "POST",
                 headers: { "Content-Type": "application/json" }, body: body });
             _toast(_("Spec „{name}“ saved.", { name: data.name || name }), "success");
-            d.remove();  // Karte kommt via API-Reload zurück
+            d.remove();  // card comes back via API reload
             loadSpecs();
             if (typeof opts.onSpecSaved === "function") { opts.onSpecSaved(data); }
           } catch (err) {
@@ -341,9 +341,9 @@
       d.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
-    // ── Install-Modal (Engine-Picker + Image-Liste) ──────────────
-    // Deaktivierbar (installModal: false, z. B. Admin: Installation erfolgt
-    // pro Engine in der Engine-Liste) → Rest des Modals wird nicht gebaut.
+    // ── Install modal (engine picker + image list) ───────────────
+    // Can be disabled (installModal: false, e.g. admin: installation happens
+    // per engine in the engine list) → rest of the modal is not built.
     if (opts.installModal === false) {
       loadSpecs();
       return;
@@ -445,8 +445,8 @@
       courseWrap.classList.toggle("hidden", !source.usesCourse);
       engSel.disabled = true;
       if (source.usesCourse) {
-        await loadCoursesIfNeeded();  // einmalig — KURZ VOR der Wert-Prüfung,
-        if (!courseSel.value) {       // sonst würde innerHTML=… die Auswahl werfen
+        await loadCoursesIfNeeded();  // once — SHORTLY BEFORE the value check,
+        if (!courseSel.value) {       // otherwise innerHTML=… would discard the selection
           engSel.innerHTML = '<option value="">' + _("(select course)") + '</option>';
           return;
         }

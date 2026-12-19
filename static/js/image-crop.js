@@ -1,15 +1,15 @@
-/* Client-seitiges Bild-Zuschneiden (Canvas) + Modal.
-   Unabhängig von State: ImageCrop.open({ url, mime, onCropped(blob), onError(msg) }).
-   Wird von Medienübersicht (Bearbeiten → Zuschneiden) und Media-Studio verwendet,
-   damit beide exakt dasselbe Crop-Verhalten haben (DRY). */
+/* Client-side image cropping (canvas) + modal.
+   Independent of state: ImageCrop.open({ url, mime, onCropped(blob), onError(msg) }).
+   Used by the media overview (edit → crop) and media studio,
+   so both have exactly the same crop behavior (DRY). */
 (function () {
   const MAX_W = 860, MAX_H = 560, MIN = 8;
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 
   let modal = null, stage = null, info = null;
-  let cropImg = null;      // <img> in Originalauflösung
-  let cropScale = 1;       // Anzeige-px → Original-px
-  let cropSel = { x: 0, y: 0, w: 0, h: 0 };  // in Anzeige-px
+  let cropImg = null;      // <img> at original resolution
+  let cropScale = 1;       // display px → original px
+  let cropSel = { x: 0, y: 0, w: 0, h: 0 };  // in display px
   let cropDrag = null;
   let onCropped = null, onError = null, cropMime = "image/png";
 
@@ -53,8 +53,8 @@
     cropMime = opts.mime || "image/png";
     cropImg = new Image();
     cropImg.onload = () => {
-      // Erst anzeigen, dann im nächsten Frame die tatsächlich verfügbare Größe
-      // messen (display:none → clientWidth wäre sonst 0).
+      // Show first, then measure the actually available size in the next frame
+      // (display:none → clientWidth would otherwise be 0).
       modal.classList.remove("hidden");
       requestAnimationFrame(buildCropStage);
     };
@@ -70,8 +70,8 @@
   }
 
   function buildCropStage() {
-    // Always „contain“: das ganze Bild muss sichtbar sein (sonst greift auf
-    // schmalen Viewports der Container-Overflow ins Bild).
+    // Always "contain": the whole image must be visible (otherwise on
+    // narrow viewports the container overflow cuts into the image).
     const box = stage.parentElement;
     const availW = Math.min(MAX_W, box && box.clientWidth > 0 ? box.clientWidth : window.innerWidth - 80);
     const availH = Math.min(MAX_H, Math.max(160, window.innerHeight * 0.45));
@@ -185,7 +185,7 @@
   }
 
   function endCropDrag() {
-    // Kleinklick statt Ziehen (neues Rechteck zu klein) → Auswahl wiederherstellen
+    // Small click instead of dragging (new rectangle too small) → restore selection
     if (cropDrag && cropDrag.mode === "new" &&
         (cropSel.w < MIN || cropSel.h < MIN) && cropDrag.startSel) {
       cropSel = { ...cropDrag.startSel };
@@ -195,8 +195,8 @@
     cropDrag = null;
   }
 
-  // Sicherheitsmargin unter dem 5-MB-Upload-Limit. Ein Zuschnitt eines großen
-  // PNGs kann sonst als PNG > 5 MB werden und beim Speichern abgelehnt werden.
+  // Safety margin below the 5 MB upload limit. A crop of a large
+  // PNG could otherwise become > 5 MB as PNG and be rejected on save.
   const MAX_CROP_BYTES = 4.5 * 1024 * 1024;
 
   const canvasBlob = (canvas, mime, q) => new Promise((res) => canvas.toBlob(res, mime, q));
@@ -206,7 +206,7 @@
     s.getContext("2d").drawImage(src, 0, 0, w, h);
     return s;
   };
-  // 128×128-Abtastung: hat das Bild (relevant) Transparenz?
+  // 128×128 sampling: does the image have (relevant) transparency?
   function hasAlpha(canvas) {
     const w = Math.min(128, canvas.width), h = Math.min(128, canvas.height);
     const s = document.createElement("canvas");
@@ -217,10 +217,10 @@
     for (let i = 3; i < d.length; i += 4) if (d[i] < 255) return true;
     return false;
   }
-  // Zuschnitt exportieren, so dass er unter MAX_CROP_BYTES bleibt:
-  // 1) Originalformat (Diagramme/Screenshots bleiben z. B. PNG) →
-  // 2) bei Transparenz-freien Fotos als JPEG (deutlich kleiner) →
-  // 3) notfalls runterskalieren.
+  // Export the crop so that it stays below MAX_CROP_BYTES:
+  // 1) original format (diagrams/screenshots stay PNG, for example) →
+  // 2) for photos without transparency as JPEG (much smaller) →
+  // 3) if necessary scale down.
   async function exportCrop(canvas) {
     let blob = await canvasBlob(canvas, cropMime, 0.92);
     if (blob && blob.size <= MAX_CROP_BYTES) return { blob, mime: cropMime };

@@ -1,7 +1,7 @@
-/* workspace.js — Datei-Baum, Kontextmenü, Drag & Drop
-   (geteilt zwischen task_detail_workspace.html und task_solve_workspace.html) */
+/* workspace.js — file tree, context menu, drag & drop
+   (shared between task_detail_workspace.html and task_solve_workspace.html) */
 
-/* ─── Kontextmenü (Rechtsklick im Datei-Baum) ─────────────────── */
+/* ─── Context menu (right click in the file tree) ─────────────── */
 .ws-ctx-menu {
   position: fixed;
   z-index: 10000;
@@ -43,14 +43,14 @@
 }
 
 /* ─── Drag & Drop ─────────────────────────────────────────── */
-/* Zeilen: Textauswahl deaktiviert (sonst markiert ein Long-Press auf
-   Touch-Geräten den Dateinamen, statt das Kontextmenü zu öffnen). */
+/* Rows: text selection disabled (otherwise a long press on
+   touch devices selects the file name instead of opening the context menu). */
 .ws-row {
   -webkit-user-select: none;
   user-select: none;
 }
-/* Drag-Handle (⠿) am Zeilenanfang — nur der Handle ist draggable,
-   damit Long-Press auf Touch-Geräten das Kontextmenü triggert. */
+/* Drag handle (⠿) at the row start — only the handle is draggable,
+   so that a long press on touch devices triggers the context menu. */
 .ws-drag {
   flex-shrink: 0;
   width: 22px;
@@ -69,7 +69,7 @@
   background: #f0fdf4 !important;
   border-radius: 4px;
 }
-/* Reorder-Indikator: obere/untere Kante der Zieler-Datei */
+/* Reorder indicator: top/bottom edge of the target file */
 .ws-drop-before {
   box-shadow: inset 0 2px 0 0 #22c55e;
   background: #f0fdf4 !important;
@@ -84,7 +84,7 @@
   border-radius: 8px;
 }
 
-/* ─── Tree-Toolbar (über dem Dateibaum) ───────────────────────── */
+/* ─── Tree toolbar (above the file tree) ──────────────────────── */
 .ws-tree-btn {
   display: inline-flex;
   align-items: center;
@@ -101,21 +101,21 @@
 .ws-tree-btn:hover:not(:disabled) { background: #f3f4f6; }
 .ws-tree-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-/* Chevron des Section-Collapse-Toggles (Terminals/Ports/Aufgabenstellung) */
+/* Chevron of the section collapse toggle (terminals/ports/task description) */
 .ws-sec-chevron { transition: transform 0.2s ease; }
 
-/* Aufgabenstellung-Dropdown: Markdown in der Sidebar (Zweitansicht der
-   Task-Description) — Schriftgrößen absichtlich identisch zur linken
-   Spalte (Basis-Regeln von .markdown-preview), nur Medien werden auf
-   die Spaltenbreite gekappt, damit sie kein horizontales Scrollen
-   erzwingen. */
+/* Task description dropdown: markdown in the sidebar (second view of the
+   task description) — font sizes deliberately identical to the left
+   column (base rules of .markdown-preview), only media are capped to
+   the column width so that they do not force horizontal
+   scrolling. */
 #ws-taskdesc-list .markdown-preview img,
 #ws-taskdesc-list .markdown-preview video { max-width: 100%; height: auto; }
-/* Breite KaTeX-Formeln: nie breiter als ihr Container (sonst können
-   Formelteile über die Spalte auf den Editor-Trenner ragen) — stattdessen
-   scrollt die Formel intern, Scrollbar ist dabei immer versteckt.
-   (display- und inline-Formeln: .katex ist block bzw. inline-block,
-   overflow greift in beiden Fällen.) */
+/* Wide KaTeX formulas: never wider than their container (otherwise parts of
+   formulas can protrude over the column onto the editor divider) — instead
+   the formula scrolls internally, the scrollbar is always hidden.
+   (display and inline formulas: .katex is block or inline-block,
+   overflow applies in both cases.) */
 #ws-taskdesc-list .katex {
   max-width: 100%;
   overflow-x: auto;
@@ -125,26 +125,26 @@
 }
 #ws-taskdesc-list .katex::-webkit-scrollbar { display: none; }
 
-/* Die oberste Sektion unter der Toolbar braucht keinen border-top,
-   sonst Doppelborder mit der Toolbar-Border-b (relevant, wenn der
-   Dateibaum weggesnapped ist und Terminals direkt unter der Toolbar
-   steht — oder die Aufgabenstellung ohne Terminals/Ports). */
+/* The topmost section below the toolbar needs no border-top,
+   otherwise a double border with the toolbar border-b (relevant when the
+   file tree is snapped away and terminals sit directly below the toolbar
+   — or the task description without terminals/ports). */
 #ws-taskdesc-sec.ws-flush-top,
 #ws-terminals-sec.ws-flush-top,
 #ws-ports-sec.ws-flush-top { border-top-width: 0; }
 
-/* ─── Dockerfile-Drop-Down (Tutor: Image-Spec) ─────────────────── */
-/* Design wie die Image-Spec-Karten (Admin-Konsole): Standard-Disclosure-
-   Marker aus, eigener Chevron rechts, der beim Öffnen dreht. */
+/* ─── Dockerfile dropdown (tutor: image spec) ──────────────────── */
+/* Design like the image spec cards (admin console): default disclosure
+   marker off, own chevron on the right that rotates when opening. */
 #ws-spec-info summary { list-style: none; }
 #ws-spec-info summary::-webkit-details-marker { display: none; }
 .ws-df-chevron { transition: transform 0.2s ease; }
 #ws-spec-info[open] .ws-df-chevron { transform: rotate(180deg); }
 
-/* ─── Editor-Bereich (nahtlos an den Dateibaum) ──────────────────────── */
-/* CodeMirror füllt die Editor-Spalte komplett aus (kein eigener Rahmen,
-   der Rahmen kommt vom gemeinsamen Baum+Editor-Container).
-   DOM: .ws-editor > .ta-cm > .cm-editor — beide Ebenen müssen füllen. */
+/* ─── Editor area (seamless with the file tree) ──────────────────────── */
+/* CodeMirror fills the editor column completely (no own frame,
+   the frame comes from the shared tree+editor container).
+   DOM: .ws-editor > .ta-cm > .cm-editor — both levels must fill. */
 .ws-editor .ta-cm {
   height: 100%;
 }
@@ -154,10 +154,10 @@
   border-radius: 0;
 }
 
-/* ─── Vollbild (Tree + Editor füllt das ganze Browser-Fenster) ────────── */
-/* Der Container hat feste Tailwind-Höhen (h-[540px] sm:h-[480px]) — der
-   spezifischere 2-Klassen-Selector gewinnt ohne !important.
-   Das Kontextmenü (z-index 10000) bleibt darüber. */
+/* ─── Fullscreen (tree + editor fills the whole browser window) ────────── */
+/* The container has fixed Tailwind heights (h-[540px] sm:h-[480px]) — the
+   more specific 2-class selector wins without !important.
+   The context menu (z-index 10000) stays above. */
 .ws-tree-editor-wrap.ws-fullscreen {
   position: fixed;
   inset: 0;
@@ -168,35 +168,35 @@
   border: none;
   border-radius: 0;
 }
-/* Body-Scroll im Vollbild gesperrt */
+/* Body scroll locked in fullscreen */
 body.ws-fs-lock { overflow: hidden; }
-/* Vollbild-Button im aktiven Zustand */
+/* Fullscreen button in active state */
 .ws-tree-btn.ws-tree-btn-active {
   background: #eef2ff;
   color: #4338ca;
   border-color: #a5b4fc;
 }
 
-/* ─── Trenner Tree/Editor (ziehbar zum Resize) ─────────────────── */
-/* Trenner Tree/Editor (ziehbar zum Resize). position+z-index: Inhalt
-   der Tree-Spalte (z. B. absolut positionierte Formel-Teile) wird in
-   der Stacking-Reihenfolge über unpositionierten Nachbarn gemalt —
-   der Trenner muss davon unabhängig immer obendrauf bleiben. */
+/* ─── Divider tree/editor (draggable to resize) ────────────────── */
+/* Divider tree/editor (draggable to resize). position+z-index: content
+   of the tree column (e.g. absolutely positioned formula parts) is painted above
+   unpositioned neighbors in the stacking order —
+   the divider must always stay on top regardless of that. */
 .ws-split-handle {
   position: relative;
   z-index: 2;
   flex-shrink: 0;
-  background-color: #f3f4f6; /* dezent, Tönung wie die Verzeichnisbar */
+  background-color: #f3f4f6; /* subtle, tint like the directory bar */
   transition: background-color 0.15s;
-  touch-action: none; /* Touch-Drag statt Scroll */
+  touch-action: none; /* touch drag instead of scroll */
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: visible;
-  user-select: none; -webkit-user-select: none; /* kein Text-Caret/Selection */
+  user-select: none; -webkit-user-select: none; /* no text caret/selection */
 }
-/* Drei Punkte mittig — Größe/Abstand/Grauton wie die Drag-Handles
-   im Dateibaum (⠿, #9ca3af); mobile gedreht auf waagerecht. */
+/* Three dots centered — size/spacing/gray like the drag handles
+   in the file tree (⠿, #9ca3af); on mobile rotated to horizontal. */
 .ws-split-handle::before {
   content: "";
   width: 3px;
@@ -209,8 +209,8 @@ body.ws-fs-lock { overflow: hidden; }
   background-position: center top, center center, center bottom;
   background-repeat: no-repeat;
 }
-/* Orientation folgt dem Layout: Mobile = Spalten (row-resize),
-   sm+ (640 px) = Zeilen (col-resize) — Breakpoint wie Tailwind sm. */
+/* Orientation follows the layout: mobile = columns (row-resize),
+   sm+ (640 px) = rows (col-resize) — breakpoint like Tailwind sm. */
 @media (max-width: 639px) {
   .ws-split-handle { width: 100%; height: 6px; cursor: row-resize; }
   .ws-split-handle::before { transform: rotate(90deg); }
@@ -220,16 +220,16 @@ body.ws-fs-lock { overflow: hidden; }
 }
 .ws-split-handle:hover,
 .ws-split-handle.ws-split-dragging { background-color: #d1d5db; }
-/* Während des Drags: globaler Cursor + keine Textauswahl */
+/* While dragging: global cursor + no text selection */
 body.ws-split-drag { user-select: none; -webkit-user-select: none; }
 body.ws-split-drag-h { cursor: col-resize; }
 body.ws-split-drag-v { cursor: row-resize; }
 
-/* ─── Thin-Scrollbars (außerhalb Editor/Terminal) ──────────────── */
-/* 8 px wie die Editor- (CodeMirror) und Terminal-Scrollbar:
-   transparenter Track, dezent gerundeter Thumb. Helle Flächen:
-   grau; dunkle Pre-Blöcke (Dockerfile, Init-Log, Testlauf): hell.
-   CodeMirror wird nicht angefasst — der Editor ist bereits thin. */
+/* ─── Thin scrollbars (outside editor/terminal) ────────────────── */
+/* 8 px like the editor (CodeMirror) and terminal scrollbar:
+   transparent track, subtly rounded thumb. Light surfaces:
+   gray; dark pre blocks (Dockerfile, init log, test run): light.
+   CodeMirror is not touched — the editor is already thin. */
 #ws-filetree,
 #ws-files-tree,
 #ws-terminals-list,
@@ -273,7 +273,7 @@ body.ws-split-drag-v { cursor: row-resize; }
 .ws-ctx-menu::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
 }
-/* Dunkle Pre-Blöcke (nur Tutor-Workspace): heller Thumb wie im Terminal */
+/* Dark pre blocks (tutor workspace only): light thumb like in the terminal */
 #ws-spec-dockerfile,
 #ws-init-log,
 #ws-test-run-terminal-text {
@@ -303,13 +303,13 @@ body.ws-split-drag-v { cursor: row-resize; }
   background: rgba(255, 255, 255, 0.45);
 }
 
-/* ─── Terminal-Scrollbar (xterm-Viewport) ─────────────────────── */
-/* overflow-y: scroll (immer sichtbar) bleibt xterm-Standard: mit
-   „auto“ taucht die Scrollbar erst bei Overflow auf, der Viewport
-   wird schmaler und xterm wrapt den Text erst beim nächsten Resize
-   neu. Hier wird nur das Aussehen gezähmt (schlank/dezent wie die
-   Editor-Scrollbar); der ID-Selektor schlägt xterm.css unabhängig
-   von der Lade-Reihenfolge. */
+/* ─── Terminal scrollbar (xterm viewport) ─────────────────────── */
+/* overflow-y: scroll (always visible) stays the xterm default: with
+   "auto" the scrollbar only appears on overflow, the viewport
+   becomes narrower and xterm only re-wraps the text on the next
+   resize. Here only the look is tamed (slim/subtle like the
+   editor scrollbar); the ID selector beats xterm.css regardless
+   of the load order. */
 #ws-term-host .xterm .xterm-viewport {
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
 }

@@ -1,9 +1,9 @@
 """
-MCP-OAuth: Codes, Token-Paare und Grant-Kurse (Authorization-Code + PKCE).
+MCP OAuth: codes, token pairs and grant courses (authorization code + PKCE).
 
-TTLs: Access-Token 1 h, Refresh-Token 90 Tage, Authorization-Code 10 Min.
-Wie die PAT-Tokens werden auch hier nur SHA-256-Hashes gespeichert —
-Klartext wandert einmalig in die Token-Response bzw. den Redirect.
+TTLs: access token 1 h, refresh token 90 days, authorization code 10 min.
+Like the PAT tokens, only SHA-256 hashes are stored here —
+plaintext is passed once into the token response or the redirect.
 """
 
 import hashlib
@@ -25,12 +25,12 @@ from services.timeutil import utc_iso
 ACCESS_TTL = timedelta(hours=1)
 REFRESH_TTL = timedelta(days=90)
 CODE_TTL = timedelta(minutes=10)
-# Kurzes Fenster, in dem der vor der Rotation verbrauchte Refresh-Hash noch
-# akzeptiert wird (parallele/retierende Client-Requests, s. lookup_refresh).
+# Short window in which the refresh hash consumed before rotation is still
+# accepted (parallel/retrying client requests, see lookup_refresh).
 REFRESH_ROTATION_GRACE = timedelta(seconds=30)
-# ChatGPT doppelt den Code-Exchange kurz nach dem Erfolg (duplicate
-# Callback) — ohne Toleranzfenster bricht das 400 den ganzen Connector.
-# Innerhalb des Fensters ist der Replay idempotent (s. Provider-Calls).
+# ChatGPT duplicates the code exchange shortly after success (duplicate
+# callback) — without a tolerance window this 400 breaks the whole connector.
+# Within the window the replay is idempotent (see provider calls).
 CODE_REPLAY_GRACE = timedelta(minutes=5)
 
 
@@ -111,7 +111,7 @@ def create_code(
     redirect_uri_explicit: bool,
     state: Optional[str],
 ) -> Tuple[str, str]:
-    """Legt einen (noch nicht consenteten) Code an → (raw_code, hash)."""
+    """Creates a (not yet consented) code → (raw_code, hash)."""
     raw, h = generate_code()
     row = McpOAuthCode(
         code_hash=h,
@@ -128,7 +128,7 @@ def create_code(
 
 
 def get_code(session: Session, code_hash: str) -> Optional[McpOAuthCode]:
-    """Code-Zeile per Hash; abgelaufene Codes werden lazy gelöscht."""
+    """Code row by hash; expired codes are deleted lazily."""
     row = session.exec(
         select(McpOAuthCode).where(McpOAuthCode.code_hash == code_hash)
     ).first()
@@ -149,8 +149,8 @@ def confirm_code(
     user_id: int,
     access: Dict[int, str],
 ):
-    """Consent-Entscheidung ({course_id: 'read'|'write'}) auf den Code schreiben
-    (erst jetzt einlösbar)."""
+    """Write the consent decision ({course_id: 'read'|'write'}) to the code
+    (only redeemable from now on)."""
     row.user_id = user_id
     row.course_ids = json.dumps({str(cid): level for cid, level in sorted(access.items())})
     session.add(row)
@@ -158,8 +158,8 @@ def confirm_code(
 
 
 def consume_code(session: Session, row: McpOAuthCode):
-    """Code als verbraucht markieren; bei Replay zieht das Toleranzfenster
-    (CODE_REPLAY_GRACE) weiter."""
+    """Mark the code as consumed; on replay the tolerance window
+    (CODE_REPLAY_GRACE) keeps applying."""
     row.used_at = datetime.now()
     session.add(row)
     session.commit()
@@ -171,12 +171,12 @@ def issue_token_pair(
     session: Session, client_id: str, user_id: int,
     delete_existing: bool = True,
 ) -> Tuple[McpOAuthToken, str, str]:
-    """Neues Access+Refresh-Paar → (row, access_raw, refresh_raw).
+    """New access+refresh pair → (row, access_raw, refresh_raw).
 
-    Standard: es existiert genau EIN gültiges Paar pro User+Client — ältere
-    Paare werden gelöscht. Bei Code-Replay (delete_existing=False)
-    überlebt das alte Paar bis zum natürlichen Ablauf — egal welches der
-    beiden Token-Responses der Client behält, eines bleibt gültig."""
+    Default: exactly ONE valid pair exists per user+client — older
+    pairs are deleted. On code replay (delete_existing=False)
+    the old pair survives until natural expiry — whichever of the
+    two token responses the client keeps, one stays valid."""
     if delete_existing:
         for row in session.exec(
             select(McpOAuthToken)
@@ -201,10 +201,10 @@ def issue_token_pair(
 
 
 def rotate_refresh(session: Session, row: McpOAuthToken) -> Tuple[str, str]:
-    """Refresh-Token rotieren (neuer Hash auf derselben Zeile). Der alte Hash
-    bleibt im kurzen Toleranzfenster gültig (s. lookup_refresh): Client-Requests
-    können doppelt ankommen (parallel/Retry) — ohne Fenster würde der zweite
-    Request mit 400 den ganzen Grant brechen. → (refresh_raw, refresh_hash)."""
+    """Rotate the refresh token (new hash on the same row). The old hash
+    stays valid in the short tolerance window (see lookup_refresh): client requests
+    may arrive twice (parallel/retry) — without a window the second
+    request would break the whole grant with a 400. → (refresh_raw, refresh_hash)."""
     raw, h = generate_refresh_token()
     row.prev_refresh_hash = row.refresh_hash
     row.prev_refresh_valid_until = datetime.now() + REFRESH_ROTATION_GRACE
@@ -216,7 +216,7 @@ def rotate_refresh(session: Session, row: McpOAuthToken) -> Tuple[str, str]:
 
 
 def rotate_access(session: Session, row: McpOAuthToken) -> str:
-    """Frisches Access-Token auf dem bestehenden Paar → access_raw."""
+    """Fresh access token on the existing pair → access_raw."""
     raw, h = generate_access_token()
     row.access_hash = h
     row.access_expires_at = datetime.now() + ACCESS_TTL
@@ -226,7 +226,7 @@ def rotate_access(session: Session, row: McpOAuthToken) -> str:
 
 
 def lookup_access(session: Session, raw: str) -> Optional[McpOAuthToken]:
-    """Access-Token-Hash → gültiges Paar (Nebeneffekt: last_used)."""
+    """Access token hash → valid pair (side effect: last_used)."""
     row = session.exec(
         select(McpOAuthToken).where(McpOAuthToken.access_hash == _hash(raw))
     ).first()
@@ -244,8 +244,8 @@ def lookup_refresh(session: Session, raw: str) -> Optional[McpOAuthToken]:
         select(McpOAuthToken).where(McpOAuthToken.refresh_hash == _hash(raw))
     ).first()
     if not row:
-        # Replay eines bereits rotierten Refresh-Token im Toleranzfenster →
-        # idempotent auf dasselbe Paar (sonst 400 → Grant kaputt).
+        # Replay of an already rotated refresh token within the tolerance window →
+        # idempotent on the same pair (otherwise 400 → grant broken).
         row = session.exec(
             select(McpOAuthToken).where(
                 McpOAuthToken.prev_refresh_hash == _hash(raw),
@@ -258,7 +258,7 @@ def lookup_refresh(session: Session, raw: str) -> Optional[McpOAuthToken]:
 
 
 def lookup_any(session: Session, raw: str) -> Optional[McpOAuthToken]:
-    """Paar per Access- ODER Refresh-Hash (für die Revocation)."""
+    """Pair by access OR refresh hash (for revocation)."""
     h = _hash(raw)
     row = session.exec(select(McpOAuthToken).where(McpOAuthToken.access_hash == h)).first()
     if row:
@@ -269,8 +269,8 @@ def lookup_any(session: Session, raw: str) -> Optional[McpOAuthToken]:
 # ─── Grants (pro-Client Zugriff pro Kurs) ─────────────────────────
 
 def code_access(row: McpOAuthCode) -> Dict[int, str]:
-    """Consent-Entscheidung des Codes → {course_id: access}.
-    Legacy-Codes (JSON-Liste aus der Zeit vor per-Kurs-Zugriff) → 'read'."""
+    """Consent decision of the code → {course_id: access}.
+    Legacy codes (JSON list from before per-course access) → 'read'."""
     data = json.loads(row.course_ids or "{}")
     if isinstance(data, list):
         return {int(cid): "read" for cid in data}
@@ -303,7 +303,7 @@ def grant_access(session: Session, user_id: int, client_id: str) -> Dict[int, st
 
 
 def revoke_grant(session: Session, user_id: int, client_id: str):
-    """Zugriff des Clients komplett trennen: Token-Paare + Allowlist."""
+    """Fully cut off client access: token pairs + allowlist."""
     for row in session.exec(
         select(McpOAuthToken)
         .where(McpOAuthToken.user_id == user_id)
@@ -320,8 +320,8 @@ def revoke_grant(session: Session, user_id: int, client_id: str):
 
 
 def grants_for_user(session: Session, user_id: int) -> List[dict]:
-    """Alle verbundenen Clients des Users (für die Settings-UI). Nur Clients mit
-    Token-Paar — pausierte Clients (keine Kurse) bleiben so sichtbar."""
+    """All connected clients of the user (for the settings UI). Only clients with
+    a token pair — paused clients (no courses) thus stay visible."""
     clients: dict[str, Optional[datetime]] = {}
     for t in session.exec(
         select(McpOAuthToken).where(McpOAuthToken.user_id == user_id)

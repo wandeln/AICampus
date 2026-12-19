@@ -1,13 +1,13 @@
 """
-MCP-Token verwalten (User-Settings).
+Manage MCP tokens (user settings).
 
-- GET    /api/mcp-tokens        → Eigene Tokens (inkl. erlaubter Kurse)
-- POST   /api/mcp-tokens        → Token anlegen (Name + Zugriff pro Kurs)
-- PUT    /api/mcp-tokens/{id}   → Name / Zugriff pro Kurs ändern
-- DELETE /api/mcp-tokens/{id}   → Token widerrufen
+- GET    /api/mcp-tokens        → own tokens (incl. allowed courses)
+- POST   /api/mcp-tokens        → create token (name + access per course)
+- PUT    /api/mcp-tokens/{id}   → change name / access per course
+- DELETE /api/mcp-tokens/{id}   → revoke token
 
-Nur der jeweilige Token-Besitzer kann seine Tokens sehen/ändern.
-Das Klartext-Token wird NUR bei der Erzeugung zurückgegeben.
+Only the respective token owner can view/change their tokens.
+The plaintext token is returned ONLY at creation.
 """
 
 import logging
@@ -32,12 +32,12 @@ router = APIRouter(prefix="/api/mcp-tokens", tags=["MCP"])
 
 class TokenCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    access: dict[int, str] = {}  # {course_id: 'none'|'read'|'write'} — leer = pausiert
+    access: dict[int, str] = {}  # {course_id: 'none'|'read'|'write'} — empty = paused
 
 
 class TokenUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    access: dict[int, str] | None = None  # ersetzt alle Kurs-Zugriffe
+    access: dict[int, str] | None = None  # replaces all course accesses
 
 
 def _get_own_token(session: Session, user: User, token_id: int) -> McpToken:
@@ -72,7 +72,7 @@ async def list_tokens(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Eigene MCP-Tokens (ohne Klartext — der ist nie wieder lesbar)."""
+    """Own MCP tokens (without plaintext — it can never be read again)."""
     tokens = session.exec(
         select(McpToken).where(McpToken.user_id == user.id).order_by(McpToken.created_at.desc())  # type: ignore[attr-defined]
     ).all()
@@ -85,7 +85,7 @@ async def create_token(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Neues Token anlegen. Gibt das Klartext-Token EINMALS zurück."""
+    """Create a new token. Returns the plaintext token ONCE."""
     access = _validate(session, user, data.access)
 
     raw, token_hash = mcp_token_service.generate_token()
@@ -95,13 +95,13 @@ async def create_token(
         token_hash=token_hash,
     )
     session.add(token)
-    session.flush()  # token.id nötig
+    session.flush()  # token.id needed
     for cid, level in access.items():
         session.add(McpTokenCourse(token_id=token.id, course_id=cid, access=level))  # type: ignore[arg-type]
     session.commit()
     session.refresh(token)
 
-    logger.info("[MCP] User '%s' hat Token '%s' angelegt (Zugriff: %s).",
+    logger.info("[MCP] User '%s' created token '%s' (access: %s).",
                 user.username, token.name, access)
     return {
         "message": tr("Token '{name}' has been created.", name=token.name),
@@ -117,7 +117,7 @@ async def update_token(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Name und/oder Kurs-Zugriffe eines eigenen Tokens ändern (Autosave der UI)."""
+    """Change name and/or course accesses of an own token (UI autosave)."""
     token = _get_own_token(session, user, token_id)
 
     if data.name is not None:
@@ -126,9 +126,9 @@ async def update_token(
         access = _validate(session, user, data.access)
         for tc in list(token.courses):
             session.delete(tc)
-        # Collection bereinigen: die deleteden Instanzen durften nicht darin
-        # verbleiben, sonst crash der save-update-Cascade beim session.add(token)
-        # (InvalidRequestError) — s. PUT /api/mcp-tokens/{id} 500er.
+        # Clean up the collection: the deleted instances must not remain in it,
+        # otherwise the save-update cascade crashes on session.add(token)
+        # (InvalidRequestError) — see PUT /api/mcp-tokens/{id} 500 error.
         token.courses.clear()
         session.flush()
         for cid, level in access.items():
@@ -146,12 +146,12 @@ async def revoke_token(
     session: Session = Depends(get_session),
     user: User = Depends(get_current_user),
 ):
-    """Eigenes Token widerrufen (Allowlist-Zeilen mit-cascaden)."""
+    """Revoke own token (cascade the allowlist rows too)."""
     token = _get_own_token(session, user, token_id)
     name = token.name
     for tc in list(token.courses):
         session.delete(tc)
     session.delete(token)
     session.commit()
-    logger.info("[MCP] User '%s' hat Token '%s' widerrufen.", user.username, name)
+    logger.info("[MCP] User '%s' revoked token '%s'.", user.username, name)
     return {"message": tr("Token '{name}' has been revoked.", name=name)}

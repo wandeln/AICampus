@@ -1,15 +1,15 @@
 """
-BibTeX-Tools ohne externes Parsing-Package (reines Python).
+BibTeX tools without an external parsing package (pure Python).
 
-Nutzung:
-- Kurs-Quellen-Import:  POST /api/courses/{id}/references/import-bibtex (Einfügen)
-- Zip-Import-Wizard:    deterministische Quellen-Detektion (services/import_service.py)
+Usage:
+- Course reference import:  POST /api/courses/{id}/references/import-bibtex (paste)
+- Zip import wizard:       deterministic reference detection (services/import_service.py)
 
 - parse_bibtex(text)      → [{entry_type, key, fields: {name: value}}]
-- parse_bbl_keys(text)    → [key, ...]  (\\bibitem-Keys aus kompilierten .bbl-Dateien)
-- entry_to_reference(e)   → Felder des Kurs-Quellen-Modells (Key-Set = CourseReferenceBase)
+- parse_bbl_keys(text)    → [key, ...]  (\\bibitem keys from compiled .bbl files)
+- entry_to_reference(e)   → fields of the course reference model (key set = CourseReferenceBase)
 - split_authors(s)        → ["Last, First", "Last2, First2", ...]
-- format_entry(...)       → eindeutige formatierte Bibliographie-Zeile (UI/Refmap/LLM)
+- format_entry(...)       → unambiguous formatted bibliography line (UI/refmap/LLM)
 """
 
 import re
@@ -18,15 +18,15 @@ import re
 
 
 def _is_quote(text: str, i: int) -> bool:
-    # Anführungszeichen als String-Grenze? Nein, falls es backslash-escaped ist.
+    # Quote as string delimiter? No, if it is backslash-escaped.
     return text[i] == '"' and (i == 0 or text[i - 1] != '\\')
 
 
 def _read_balanced_braces(text: str, open_idx: int) -> tuple[int, int]:
-    """Inner-Bereich (start, end) des durch text[open_idx] = '{' geöffneten Blocks.
+    """Inner range (start, end) of the block opened by text[open_idx] = '{'.
 
-    Berücksichtigt geschachtelte {} und "Strings" (in Strings hat {} keine Tiefe).
-    Liefert (-1, -1), wenn kein schließendes '}' gefunden wird.
+    Accounts for nested {} and "strings" (inside strings, {} has no depth).
+    Returns (-1, -1) if no closing '}' is found.
     """
     depth = 0
     in_str = False
@@ -47,9 +47,9 @@ def _read_balanced_braces(text: str, open_idx: int) -> tuple[int, int]:
 
 
 def _split_top_level(body: str, sep: str = ",") -> list[str]:
-    """Teilt an sep auf, aber nur auf geschweifter Tiefe 0 und außerhalb von "Strings".
+    """Splits at sep, but only at brace depth 0 and outside "strings".
 
-    Dadurch überleben Kommas IN Werten (z.B. publisher = {Verlag, Stadt}).
+    This way commas INSIDE values survive (e.g. publisher = {Verlag, Stadt}).
     """
     parts: list[str] = []
     depth = 0
@@ -89,7 +89,7 @@ _LATEX_TILDE = {"n": "ñ", "N": "Ñ", "a": "ã", "A": "Ã", "o": "õ", "O": "Õ"
 
 
 def _clean_field_value(v: str) -> str:
-    """Entfernt äußere {} / "..." und entschlüsselt BibTeX-Escapes (best effort)."""
+    """Strips outer {} / "..." and decodes BibTeX escapes (best effort)."""
     v = v.strip()
     if v.startswith("{") and v.endswith("}"):
         depth = 0
@@ -106,13 +106,13 @@ def _clean_field_value(v: str) -> str:
             v = v[1:-1].strip()
     elif v.startswith('"') and v.endswith('"'):
         v = v[1:-1]
-    # LaTeX-Akzente → Unicode (\"o → ö, \'e → é, `a → à, \~n → ñ, \ss → ß)
+    # LaTeX accents → Unicode (\"o → ö, \'e → é, `a → à, \~n → ñ, \ss → ß)
     v = re.sub(r'\\"([A-Za-z])', lambda m: _LATEX_UMAUT.get(m.group(1), m.group(1)), v)
     v = re.sub(r"\\'([A-Za-z])", lambda m: _LATEX_AKU.get(m.group(1), m.group(1)), v)
     v = re.sub(r"`([A-Za-z])", lambda m: _LATEX_GRAV.get(m.group(1), m.group(1)), v)
     v = re.sub(r"\\~([A-Za-z])", lambda m: _LATEX_TILDE.get(m.group(1), m.group(1)), v)
     v = v.replace("\\ss", "ß")
-    # Verbleibende Escapes: \" → "  \& → &  \\ → \  übrige \cmd → cmd
+    # Remaining escapes: \" → "  \& → &  \\ → \  other \cmd → cmd
     v = v.replace('\\"', '"').replace("\\&", "&").replace("\\\\", "\\")
     v = re.sub(r"\\([a-zA-Z]+)", r"\1", v)
     v = v.replace("~", " ")
@@ -120,11 +120,11 @@ def _clean_field_value(v: str) -> str:
 
 
 def parse_bibtex(text: str) -> list[dict]:
-    """Parst BibTeX-Entries aus `text`.
+    """Parses BibTeX entries from `text`.
 
-    Returns: [{entry_type, key, fields: {name: value}}] in Vorkommensreihenfolge.
-    Unerkannte/defekte Entries werden still übersprungen; @comment/@preamble/
-    @string werden ignoriert.
+    Returns: [{entry_type, key, fields: {name: value}}] in order of occurrence.
+    Unrecognized/broken entries are silently skipped; @comment/@preamble/
+    @string are ignored.
     """
     entries: list[dict] = []
     pos = 0
@@ -164,7 +164,7 @@ _BIBITEM_RE = re.compile(r"\\bibitem(?:\*|\[\d+\])?\s*\{([^{}]*)\}")
 
 
 def parse_bbl_keys(text: str) -> list[str]:
-    """\\bibitem-Keys aus einer kompilierten .bbl-Datei (in Reihenfolge)."""
+    """\\bibitem keys from a compiled .bbl file (in order)."""
     out: list[str] = []
     for m in _BIBITEM_RE.finditer(text or ""):
         key = m.group(1).strip()
@@ -179,8 +179,8 @@ def parse_bbl_keys(text: str) -> list[str]:
 def split_authors(value: str) -> list[str]:
     """'Last, First and Last2, First2' → ['Last, First', 'Last2, First2'].
 
-    Der Trenner ist ' and ' (BibTeX-Konvention); ein Komma in 'Last, First'
-    gehört zum Namen und trennt keine Autoren.
+    The separator is ' and ' (BibTeX convention); a comma in 'Last, First'
+    belongs to the name and does not separate authors.
     """
     v = (value or "").strip()
     if not v:

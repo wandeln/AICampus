@@ -1,16 +1,16 @@
 """
-AICampus Transfer: Round-Trip-Export/Import von Kurs-Materialien (PROF/Admin).
+AICampus Transfer: round-trip export/import of course materials (PROF/admin).
 
-Export: ZIP mit human-readable JSON + Dateien (Medien, Workspace-, Upload-Dateien).
-Import: ZIP-Upload → Staging → Sektions-Preview → ausgewählte Inhalte importieren.
+Export: ZIP with human-readable JSON + files (media, workspace, upload files).
+Import: ZIP upload → staging → section preview → import selected contents.
 
-Sektionen: course (Kurzinfo, Beschreibung, Teaser), script (Kapitel), slides (Decks + Theme), tasks (alle Typen),
-media (Dateien), references (Quellen), files (Zusatzmaterialien, Auswahl je
-Top-Level-Eintrag). Alle sind im UI separat wählbar.
+Sections: course (short info, description, teaser), script (chapters), slides (decks + theme), tasks (all types),
+media (files), references (sources), files (supplementary materials, selection per
+top-level entry). All are selectable separately in the UI.
 
-Format: manifest.json ({format, version}). Unbekannte Sektionen/Felder werden
-beim Import ignoriert (graceful Vorwärts-/Rückwärtskompatibilität); neue
-Inhaltstypen = neues Top-Level-Verzeichnis + Eintrag in SECTION_ORDER.
+Format: manifest.json ({format, version}). Unknown sections/fields are ignored
+on import (graceful forward/backward compatibility); new
+content types = new top-level directory + entry in SECTION_ORDER.
 
 Staging: data/aicampus_transfer/course_{id}/{token}/ (upload.zip + extracted/).
 """
@@ -69,7 +69,7 @@ VERSION = 1
 
 SECTION_ORDER = ["course", "script", "slides", "tasks", "media", "references", "files"]
 
-# Medien-Referenz im Markdown: /media/{course_id}/<datei>
+# Media reference in Markdown: /media/{course_id}/<file>
 _MEDIA_REF_RE = re.compile(r"/media/(\d+)/([A-Za-z0-9._\-]+)")
 
 
@@ -126,7 +126,7 @@ def _as_list(v: Any) -> list:
 
 
 def _json_field(v: Any) -> Any:
-    """DB-Feld mit JSON-String (mc_data, workspace_engines) → geparsed."""
+    """DB field with JSON string (mc_data, workspace_engines) → parsed."""
     if v is None or isinstance(v, (dict, list)):
         return v
     if isinstance(v, str):
@@ -148,10 +148,10 @@ def rewrite_media_urls(
     dst_course_id: int,
     fname_map: dict[str, str],
 ) -> Optional[str]:
-    """/media/{src}/<fname> → /media/{dst}/<neu> — nur für importierte Medien.
+    """/media/{src}/<fname> → /media/{dst}/<new> — only for imported media.
 
-    fname_map: Quelldateiname → Zieldateiname (identisch außer bei
-    Content-Dedup, wo auf das vorhandene Medium im Zielkurs gemappt wird).
+    fname_map: source file name → target file name (identical except for
+    content dedup, where it maps to the existing medium in the target course).
     """
     if not text or not fname_map or not src_course_id:
         return text
@@ -237,7 +237,7 @@ def _max_display_order(session: Session, model, course_id: int) -> int:
 # ─── Export ──────────────────────────────────────────────────────────────
 
 def export_preview(session: Session, course: Course) -> dict:
-    """Alle aktiven Inhalte mit Default-Auswahl (Medien: nur verwendete)."""
+    """All active contents with default selection (media: only used ones)."""
     cid = course.id
     sections: dict[str, list[dict]] = {k: [] for k in SECTION_ORDER}
     sections["course"].append({"id": cid, "title": i18n.tr(COURSE_INFO_TITLE), "checked": True})
@@ -308,7 +308,7 @@ def export_preview(session: Session, course: Course) -> dict:
 
 
 def _files_preview(entries: list[dict]) -> list[dict]:
-    """Zusatzmaterialien: ein Auswahl-Eintrag je Top-Level-Datei/-Ordner."""
+    """Supplementary materials: one selection entry per top-level file/folder."""
     roots = sorted(course_files_service.roots_of(entries), key=lambda e: e.get("sort_order") or 0)
     return [{
         "id": e["key"], "title": str(e.get("name") or "?"),
@@ -320,12 +320,12 @@ def _files_preview(entries: list[dict]) -> list[dict]:
 
 
 def build_export_zip(session: Session, course: Course, selection: dict) -> tuple[io.BytesIO, str]:
-    """ZIP bauen (nur ausgewählte Inhalte). Returns (BytesIO, Dateiname)."""
+    """Build ZIP (selected contents only). Returns (BytesIO, file name)."""
     selected = _normalize_selection(selection)
     cid = course.id
     buf = io.BytesIO()
 
-    # Temp-Verzeichnis auf dem Data-Volume (/tmp im Container kann zu klein sein)
+    # Temp directory on the data volume (/tmp in the container may be too small)
     with tempfile.TemporaryDirectory(prefix="aicampus_export_", dir=TRANSFER_DIR) as tmp:
         root = Path(tmp)
 
@@ -436,7 +436,7 @@ def build_export_zip(session: Session, course: Course, selection: dict) -> tuple
                 fname = m.file_path.rsplit("/", 1)[-1]
                 src = MEDIA_DIR / m.file_path
                 if not src.is_file():
-                    continue  # Datei fehlt auf Disc → überspringen
+                    continue  # file missing on disk → skip
                 shutil.copy2(src, files_dir / fname)
                 entries.append({
                     "id": m.id, "title": m.title, "media_type": m.media_type,
@@ -498,14 +498,14 @@ def build_export_zip(session: Session, course: Course, selection: dict) -> tuple
                     zf.write(p, p.relative_to(root).as_posix())
 
     filename = f"aicampus_export_{_slugify(course.name)}_{datetime.now():%Y%m%d}.zip"
-    buf.seek(0)  # Zeiger nach Zip-Write am Ende — sonst streamt die Response leer
+    buf.seek(0)  # pointer is at the end after the zip write — otherwise the response streams empty
     return buf, filename
 
 
 # ─── Import: Staging + Preview ───────────────────────────────────────────
 
 def _extract_zip(zip_path: Path, extracted: Path) -> None:
-    """Zip sicher extrahieren (Zip-Slip/Symlink/Größen-Schutz, wie import_service)."""
+    """Extract zip safely (zip-slip/symlink/size protection, like import_service)."""
     total = 0
     with zipfile.ZipFile(zip_path) as zf:
         infos = [i for i in zf.infolist() if not i.is_dir()]
@@ -584,7 +584,7 @@ def stage_zip_upload(course_id: int, zip_path: Path) -> dict:
 
 
 def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
-    """Seiten der Preview aus den extrahierten JSONs bauen (IDs = Listenindizes)."""
+    """Build preview pages from the extracted JSONs (IDs = list indices)."""
     sections: dict[str, list[dict]] = {k: [] for k in SECTION_ORDER}
 
     script_raw = _as_list(_load_json_if(extracted / "script" / "sections.json", None))
@@ -627,7 +627,7 @@ def _import_preview(extracted: Path, src_course_id: Optional[int]) -> dict:
             "type": str(item.get("task_type") or "?"), "checked": True,
         })
 
-    # Welche Medien referenzieren welche Inhalte im ZIP (Listenindizes)?
+    # Which media reference which contents in the ZIP (list indices)?
     ref_re = re.compile(
         rf"/media/{src_course_id}/([A-Za-z0-9._\-]+)" if src_course_id
         else r"/media/[^/]+/([A-Za-z0-9._\-]+)"
@@ -687,10 +687,10 @@ def _file_entries(extracted: Path) -> list[dict]:
             if isinstance(e, dict) and isinstance(e.get("key"), int)]
 
 
-# ─── Import: Ausführung ──────────────────────────────────────────────────
+# ─── Import: execution ──────────────────────────────────────────────────
 
 def run_import(session: Session, user: User, course: Course, token: str, selection: dict) -> dict:
-    """Ausgewählte Inhalte aus dem gestagten Zip importieren. Returns Report."""
+    """Import selected contents from the staged zip. Returns report."""
     staging = staging_dir(course.id, token)
     extracted = staging / "extracted"
     if not extracted.is_dir():
@@ -714,9 +714,9 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
             if isinstance(i, int) and 0 <= i < len(data)
         )
 
-    # ── 1. Medien zuerst (für URL-Rewriting) ──
-    # Dedup per Content-Hash: identisches Medium existiert bereits im Zielkurs
-    # (z. B. zweiter Import derselben Zip) → wiederverwenden statt duplizieren.
+    # ── 1. Media first (for URL rewriting) ──
+    # Dedup by content hash: identical medium already exists in the target course
+    # (e.g. second import of the same zip) → reuse instead of duplicating.
     fname_map: dict[str, str] = {}  # Quelldateiname → Zieldateiname
     media_reused = 0
     media_entries = _as_list(_load_json_if(extracted / "media" / "media.json", None))
@@ -767,7 +767,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
     def rw(text: Optional[str]) -> Optional[str]:
         return rewrite_media_urls(text, src_course_id, dst_id, fname_map)
 
-    # ── 1b. Kurs-Info (versioniert → per Versionshistorie rückgängig machbar) ──
+    # ── 1b. Course info (versioned → can be undone via version history) ──
     course_data = _load_json_if(extracted / "course" / "course.json", report["warnings"])
     if 0 in selected["course"] and isinstance(course_data, dict):
         from services.course_service import update_course_settings
@@ -1022,12 +1022,12 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
                     i18n.tr("Upload files for „{title}“ are missing in the zip.", title=task.title)
                 )
 
-    # 5c. Initial-Versionen (nach Dateien: Task-Snapshot erfasst Workspace-Bau)
+    # 5c. Initial versions (after files: task snapshot captures workspace build)
     for idx, task in new_tasks:
         version_service.mark_created(session, user, "task", task.id)
     report["imported"]["tasks"] = len(new_tasks)
 
-    # 5d. Image-Spec-Warnungen (existiert im Zielkurs?)
+    # 5d. Image-Spec warnings (does it exist in the target course?)
     if workspace_sync_ids:
         from services import image_spec_service
         for _, task in new_tasks:
@@ -1039,7 +1039,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
                                 title=task.title, image=task.workspace_image)
                     )
 
-    # ── 5e. Zusatzmaterialien (Auswahl = Keys der Top-Level-Einträge) ──
+    # ── 5e. Supplementary materials (selection = keys of the top-level entries) ──
     file_roots = {i for i in selected["files"] if isinstance(i, int)}
     if file_roots:
         blobs = extracted / "files" / "blobs"
@@ -1056,7 +1056,7 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
     for tid in workspace_sync_ids:
         workspace_service.schedule_task_sync(tid)
 
-    # Staging räumen
+    # Clean up staging
     shutil.rmtree(staging, ignore_errors=True)
     course_base = staging.parent
     if course_base.is_dir() and not any(course_base.iterdir()):

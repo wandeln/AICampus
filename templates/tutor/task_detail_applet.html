@@ -2,16 +2,16 @@
 
 {% block type_section %}
 
-  <!-- ─── [Applet] Applet wählen/bearbeiten + Parameter + Test-Vorschau ───
-       PROF/Admin: integrierter Applet-Editor (Titel/Beschreibung/Code) mit
-       EIGENER Auto-Save + Versions-History (AV, entity "applet") —
-       getrennt von der Aufgabe. Das Aufgaben-LLM (oben) erzeugt Aufgabe und
-       Applet in einem Call (Hooks _appletLLMContext/_appletAiApply). Tutoren: nur Auswahl. -->
+  <!-- ─── [Applet] Select/edit applet + parameters + test preview ───
+       PROF/admin: integrated applet editor (title/description/code) with
+       OWN auto-save + version history (AV, entity "applet") —
+       separate from the task. The task LLM (above) generates task and
+       applet in one call (hooks _appletLLMContext/_appletAiApply). Tutors: selection only. -->
   {% set cur_src = task.applet_src if task and task.applet_src else '' %}
   {% set cur_url = cur_src.split('#')[0] %}
   {% set cur_params = cur_src.split('#', 1)[1] if '#' in cur_src else '' %}
   {% set can_edit_applet = current_user.role == "PROF" %}
-  {# Karte 1: Teil der AUFGABE (Auswahl, Parameter, Test-Vorschau) #}
+  {# Card 1: part of the TASK (selection, parameters, test preview) #}
   <div id="applet-section" class="card">
     <h2 class="font-semibold text-gray-800 mb-1">🧩 {{ _("Applet embedding") }}</h2>
     <p class="text-xs text-gray-400 mb-4">
@@ -62,7 +62,7 @@
   </div>
 
   {% if can_edit_applet %}
-  {# Karte 2: das APPLET selbst (Medium) — eigene Auto-Save + Versions-History #}
+  {# Card 2: the APPLET itself (medium) — own auto-save + version history #}
   <div id="applet-editor" class="card">
     <div class="flex items-center gap-3 mb-1">
       <h2 class="font-semibold text-gray-800">🎮 Applet</h2>
@@ -95,14 +95,14 @@
 {% endblock %}
 
 {% block type_scripts %}
-  // ─── Applet-Aufgabe: Auswahl, Applet-Editor (eigene AV), Test-Vorschau ───
+  // ─── Applet task: selection, applet editor (own AV), test preview ───
   (function () {
     const sel = document.getElementById("applet-select");
     const params = document.getElementById("applet-params");
     const preview = document.getElementById("applet-preview");
     if (!sel || !params || !preview) return;
     const cid = {{ course.id }};
-    let bust = 0;  // Cache-Bust: gespeicherter Code liegt unter derselben URL
+    let bust = 0;  // Cache-bust: saved code lives under the same URL
 
     function appletSrc() {
       const p = params.value.trim().replace(/^#/, "");
@@ -131,23 +131,23 @@
       t = setTimeout(() => renderPreview(), 600);
     });
     document.getElementById("applet-preview-reload").addEventListener("click", () => { bust++; renderPreview(true); });
-    setTimeout(() => renderPreview(), 0);  // av ist erst nach den type_scripts definiert
+    setTimeout(() => renderPreview(), 0);  // av is only defined after the type_scripts
 
     window._appletFields = () => ({ applet_src: appletSrc() || null });
-    // Aufgaben-LLM: generierte Parameter übernehmen
+    // Task LLM: apply generated parameters
     window._appletSetParams = (p) => {
       params.value = String(p || "").replace(/^#/, "");
       av.onChange();
       renderPreview();
     };
 
-    // ─── Applet-Editor (nur PROF/Admin) ───
+    // ─── Applet editor (PROF/admin only) ───
     const editor = document.getElementById("applet-editor");
     let selectApplet = async () => {};
     let refreshEditor = async () => {};
 
-    // Live-Update: gewähltes Applet extern geändert (MCP, LLM, anderer Tab) →
-    // Vorschau neu (Cache-Bust) + Editor still aktualisieren
+    // Live update: selected applet changed externally (MCP, LLM, other tab) →
+    // reload preview (cache-bust) + update editor silently
     aicampusWatchContent(cid, (data) => {
       const id = sel.selectedOptions[0] && sel.selectedOptions[0].dataset.id;
       if (!data.resync && !(data.entity_type === "applet" && String(data.entity_id) === id)) return;
@@ -194,7 +194,7 @@
           onRestored: () => { bust++; renderPreview(true); },
           onSaved: (info) => {
             if (info && info.created && info.id != null && createdUrl) {
-              // Neues Applet → in die Auswahl übernehmen + der Aufgabe zuweisen
+              // New applet → add to the selection + assign to the task
               mediaId = info.id;
               const opt = new Option(titleIn.value.trim() || "Applet", createdUrl);
               opt.dataset.id = String(info.id);
@@ -212,7 +212,7 @@
         });
       }
 
-      // Applet in den Editor laden (id = null → neues Applet)
+      // Load applet into the editor (id = null → new applet)
       selectApplet = async (id) => {
         if (appletAV) await appletAV.finish();
         loading = true;
@@ -227,7 +227,7 @@
         codeCM.setValue(d.media || "");
         mediaId = id;
         createdUrl = null;
-        buildAV();  // Baseline = geladener Stand
+        buildAV();  // Baseline = loaded state
         loading = false;
       };
       refreshEditor = async () => {
@@ -237,7 +237,7 @@
         const d = await res.json();
         const p = { title: d.title || "", media: d.media || "", llm_description: d.llm_description || "" };
         const pj = JSON.stringify(p);
-        if (pj === JSON.stringify(appletAV.getBaseline()) || pj === JSON.stringify(payload())) return;  // eigener Stand
+        if (pj === JSON.stringify(appletAV.getBaseline()) || pj === JSON.stringify(payload())) return;  // own state
         if (appletAV.dirty) {
           showToast(_("The applet was edited elsewhere — your unsaved changes were kept."), "info");
           return;
@@ -256,7 +256,7 @@
       titleIn.addEventListener("input", onEdit);
       descIn.addEventListener("input", onEdit);
 
-      // Unbekanntes Applet („⚠️ Nicht gefunden“) → Editor ausblenden
+      // Unknown applet ("⚠️ Not found") → hide editor
       const syncEditor = () => {
         const opt = sel.selectedOptions[0];
         editor.classList.toggle("hidden", !!(sel.value && !(opt && opt.dataset.id)));
@@ -270,13 +270,13 @@
         return r.ok || r.id == null;
       };
 
-      // Aufgaben-LLM (ein Call für Aufgabe + Applet): aktueller Editor-Stand
-      // als Kontext (null bei unbekanntem Applet → Server liest applet_src) …
+      // Task LLM (one call for task + applet): current editor state
+      // as context (null for unknown applet → server reads applet_src) …
       window._appletLLMContext = () => editor.classList.contains("hidden") ? null
         : { title: titleIn.value, description: descIn.value, code: codeCM.getValue() };
-      // … und generierte Applet-Felder übernehmen. Der Server hat das Applet
-      // schon gespeichert (Version „LLM“): neues Applet → auswählen + laden,
-      // sonst Werte setzen, Version übernehmen und normal auto-speichern.
+      // … and apply generated applet fields. The server has already
+      // saved the applet (version "LLM"): new applet → select + load,
+      // otherwise set values, adopt version and auto-save normally.
       window._appletAiApply = async (data) => {
         const changed = [];
         if (data.applet_title) changed.push(_("Applet title"));

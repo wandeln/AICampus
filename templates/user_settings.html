@@ -9,7 +9,7 @@
     <p class="text-gray-500 mt-1">{{ _("Change your name or password here.") }}</p>
   </div>
 
-  <!-- Profilbild -->
+  <!-- Profile picture -->
   <div id="avatar" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Profile picture") }}</h2>
     <div class="flex items-center gap-5">
@@ -62,14 +62,14 @@
     </div>
   </div>
 
-  <!-- Kamera-Modal (📸 Foto machen) -->
+  <!-- Camera modal (📸 Take photo) -->
   <div id="camera-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-2xl p-4 max-w-md w-full">
       <div class="flex items-center justify-between mb-3">
         <h3 class="font-semibold text-gray-800">📸 {{ _("Take profile photo") }}</h3>
         <button type="button" id="camera-close" class="text-gray-400 hover:text-gray-600 transition" title="{{ _('Close') }}">✕</button>
       </div>
-      {# scaleX(-1): Live-Vorschau gespiegelt (Selfie-Look); das aufgenommene Foto wird entsprechend im Canvas gespiegelt #}
+      {# scaleX(-1): live preview mirrored (selfie look); the captured photo is mirrored accordingly in the canvas #}
       <video id="camera-video" autoplay playsinline class="w-full rounded-lg bg-black" style="max-height: 320px; object-fit: contain; transform: scaleX(-1);"></video>
       <div class="flex justify-center gap-3 mt-4">
         <button type="button" id="camera-cancel" class="px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100 transition">{{ _("Cancel") }}</button>
@@ -78,7 +78,7 @@
     </div>
   </div>
 
-  <!-- Profil-Information -->
+  <!-- Profile information -->
   <div id="profil" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Profile") }}</h2>
     <div class="grid grid-cols-2 gap-4 text-sm">
@@ -106,7 +106,7 @@
     <p class="text-xs text-gray-400 mt-3">{{ _("Language of the platform (menus, buttons, notifications). The language of a course's content is set by its lecturers.") }}</p>
   </div>
 
-  <!-- Name ändern -->
+  <!-- Change name -->
   <div id="name"class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Change name") }}</h2>
     <form id="name-form" class="flex items-center gap-3 justify-between">
@@ -130,7 +130,7 @@
     <p class="text-xs text-gray-400 mt-2">{{ _("Just enter your new name and click Save.") }}</p>
   </div>
   
-  <!-- Steckbrief (öffentlich) -->
+  <!-- Bio (public) -->
   <div id="steckbrief" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <div class="flex items-center justify-between mb-1">
       <h2 class="text-lg font-semibold text-gray-700">{{ _("Profile description") }} <span class="text-xs font-normal text-gray-400">({{ _("public") }})</span></h2>
@@ -142,10 +142,10 @@
     <div id="profile-editor-container">
       <div class="flex items-center justify-between mb-2">
         <p class="text-xs text-gray-400">💡 {{ _("Markdown and LaTeX ($...$) are supported.") }}</p>
-        <!-- Edit/Preview-Toggle-Gruppe wird hier von createMdSplitView injiziert -->
+        <!-- Edit/preview toggle group is injected here by createMdSplitView -->
         <div id="profile-preview-anchor" class="flex items-center"></div>
       </div>
-      <!-- createMdSplitView() baut um die Textarea die Edit/Preview-Split-View (s. markdown-renderer.js) -->
+      <!-- createMdSplitView() builds the edit/preview split view around the textarea (see markdown-renderer.js) -->
       <textarea id="profile-textarea" rows="10"
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 placeholder="{{ _('Who are you?\n\n## Research interests\n…\n\n## Theses\n- Topic 1\n- Topic 2\n\n## Hobbies\n…') }}">{{ profile_md }}</textarea>
@@ -163,7 +163,7 @@
     </div>
   </div>
 
-  <!-- Passwort ändern -->
+  <!-- Change password -->
   <div id="passwort" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Change password") }}</h2>
 
@@ -207,7 +207,7 @@
     {% endif %}
   </div>
 
-  <!-- Push-Benachrichtigungen (M3) -->
+  <!-- Push notifications (M3) -->
   {% if push_config.enabled %}
   <div id="push" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-2">🔔 {{ _("Push notifications") }}</h2>
@@ -224,7 +224,7 @@
   </div>
   {% endif %}
 
-  <!-- MCP-Anbindung -->
+  <!-- MCP connection -->
   <div id="mcp" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-gray-700 mb-2">🔌 {{ _("MCP connection") }}</h2>
     <p class="text-sm text-gray-600">
@@ -236,7 +236,7 @@
       + {{ _("New token") }}
     </button>
 
-    <!-- Erzeugen (Popup) -->
+    <!-- Create (popup) -->
     <div id="mcp-create-modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
       <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
         <h3 class="text-lg font-semibold text-gray-700 mb-3">{{ _("New token") }}</h3>
@@ -259,7 +259,7 @@
       </div>
     </div>
 
-    <!-- Einmalige Klartext-Anzeige nach der Erzeugung -->
+    <!-- One-time plaintext display after creation -->
     <div id="mcp-new-token" class="hidden mt-4 border border-emerald-300 bg-emerald-50 rounded-lg p-4">
       <p class="text-sm text-emerald-800 font-medium">⚠️ {{ _("Copy the token now — it is only shown once.") }}</p>
       <div class="mt-2 flex items-center gap-2">
@@ -278,10 +278,10 @@
       </div>
     </div>
 
-    <!-- Token-Liste -->
+    <!-- Token list -->
     <div id="mcp-tokens" class="mt-4 space-y-3"></div>
 
-    <!-- OAuth-Verbindungen (ChatGPT & Co.) -->
+    <!-- OAuth connections (ChatGPT & co.) -->
     <div class="mt-5 pt-4 border-t border-gray-200">
       <p class="text-sm text-gray-600">
         {{ _("{oauth} (e.g. ChatGPT): enter the URL below there with {auth} — no token needed. After signing in in the browser, you set here per course whether the client may read or write.", oauth='<strong>%s</strong>'|format(_("OAuth connections")), auth='<strong>Auth: OAuth</strong>')|safe }}
@@ -297,7 +297,7 @@
     </div>
   </div>
 
-  <!-- Dangerzone -->
+  <!-- Danger zone -->
   <div id="dangerzone" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-red-200 p-6 mb-6">
     <h2 class="text-lg font-semibold text-red-600 mb-2">⚠️ Dangerzone</h2>
 
@@ -332,7 +332,7 @@
     {% endif %}
   </div>
 
-  <!-- Zurueck-Link -->
+  <!-- Back link -->
   <a href="/" class="text-sm text-blue-600 hover:text-blue-800 transition flex items-center gap-1">
     <span>←</span>
     <span>{{ _("Back to the dashboard") }}</span>
@@ -343,21 +343,21 @@
 
 {% block extra_scripts %}
 <script>
-  // ─── Profilbild ──────────────────────────────────────────
+  // ─── Profile picture ──────────────────────────────────────────
   const avatarInput = document.getElementById('avatar-input');
 
   function renderAvatar(url) {
-    // Preview auf dieser Seite
+    // Preview on this page
     document.getElementById('avatar-preview').innerHTML = url
       ? `<img src="${url}" alt="${_('Your profile picture')}" class="w-full h-full object-cover">`
       : '<span class="text-4xl">👤</span>';
-    // Navbar (Desktop + Mobile)
+    // Navbar (desktop + mobile)
     document.querySelectorAll('.nav-avatar').forEach((el) => {
       el.innerHTML = url
         ? `<img src="${url}" alt="" class="w-9 h-9 rounded-full object-cover border border-blue-300">`
         : '👤';
     });
-    // Lösch-Button ein-/ausblenden
+    // Show/hide delete button
     const delBtn = document.getElementById('avatar-delete');
     if (url && !delBtn) {
       const btn = document.createElement('button');
@@ -420,7 +420,7 @@
   const avatarDeleteBtn = document.getElementById('avatar-delete');
   if (avatarDeleteBtn) avatarDeleteBtn.addEventListener('click', deleteAvatar);
 
-  // ─── Profilbild: KI-Bearbeitung (Qwen Image Edit) ──────────
+  // ─── Profile picture: AI editing (Qwen Image Edit) ──────────
   async function editAvatar(btn, { instruction, campusStyle }) {
     btn.disabled = true;
     const orig = btn.innerHTML;
@@ -460,7 +460,7 @@
   const avatarCampusBtn = document.getElementById('avatar-campus-btn');
   if (avatarCampusBtn) avatarCampusBtn.addEventListener('click', () => editAvatar(avatarCampusBtn, { campusStyle: true }));
 
-  // ─── Profilbild: Verlauf (Undo) ─────────────────────────
+  // ─── Profile picture: history (undo) ─────────────────────────
   async function loadAvatarHistory() {
     try {
       const res = await fetch('/api/auth/settings/avatar/history', { credentials: 'same-origin' });
@@ -479,7 +479,7 @@
           <button type="button" data-hid="${it.id}" data-hact="del" title="${_('Remove permanently')}"
                   class="text-xs px-1.5 py-0.5 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition">✕</button>
         </div>`).join('');
-    } catch (err) { /* Verlauf ist Nice-to-have — leise verwerfen */ }
+    } catch (err) { /* History is nice-to-have — discard quietly */ }
   }
 
   document.getElementById('avatar-history-list').addEventListener('click', async (e) => {
@@ -513,7 +513,7 @@
 
   loadAvatarHistory();
 
-  // ─── Profilbild: Kamera (📸 Foto machen) ───────────────────
+  // ─── Profile picture: camera (📸 Take photo) ───────────────────
   let cameraStream = null;
   const cameraModal = document.getElementById('camera-modal');
 
@@ -549,13 +549,13 @@
   function shootCameraPhoto() {
     const video = document.getElementById('camera-video');
     if (!video || !video.videoWidth) return;
-    // quadratischer Mittel-Crop — Avatare werden rund angezeigt
+    // square center crop — avatars are displayed round
     const size = Math.min(video.videoWidth, video.videoHeight);
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext('2d');
-    // entspiegelt speichern (nur die Live-Vorschau ist gespiegelt)
+    // save un-mirrored (only the live preview is mirrored)
     ctx.drawImage(video, (video.videoWidth - size) / 2, (video.videoHeight - size) / 2, size, size, 0, 0, size, size);
     canvas.toBlob((blob) => {
       if (!blob) { showToast(_('Photo could not be created.'), 'error'); return; }
@@ -583,7 +583,7 @@
   document.getElementById('camera-shoot').addEventListener('click', shootCameraPhoto);
   cameraModal.addEventListener('click', (e) => { if (e.target === cameraModal) closeCamera(); });
 
-  // ─── Name ändern ────────────────────────────────────────────
+  // ─── Change name ────────────────────────────────────────────
   document.getElementById('name-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const newName = document.getElementById('new_name').value;
@@ -598,14 +598,14 @@
     const data = await res.json();
     if (res.ok) {
       showToast(data.message, "success");
-      // Navbar-Name aktualisieren (falls diese Seite die Navbar rendert)
+      // Update navbar name (if this page renders the navbar)
       document.title = 'AICampus - ' + _('Settings');
     } else {
       showToast(data.detail || _('An error occurred.'), "error");
     }
   });
 
-  // ─── Steckbrief (öffentlich, Markdown) ───────────────────────────
+  // ─── Bio (public, Markdown) ───────────────────────────
   (function initProfileEditor() {
     const btn = document.getElementById('profile-save-btn');
     const status = document.getElementById('profile-save-status');
@@ -652,7 +652,7 @@
     });
   })();
 
-  // ─── Passwort ändern ────────────────────────────────────────
+  // ─── Change password ────────────────────────────────────────
   const pwForm = document.getElementById('password-form');
   if (pwForm) {
     pwForm.addEventListener('submit', async (e) => {
@@ -685,7 +685,7 @@
       }
     });
   }
-  // ─── Push-Benachrichtigungen (M3) ─────────────────────────────
+  // ─── Push notifications (M3) ─────────────────────────────
   (function initPushSettings() {
     const body = document.getElementById('push-settings-body');
     if (!body) return;
@@ -708,7 +708,7 @@
       let sub = null;
       const reg = await navigator.serviceWorker.getRegistration('/');
       if (reg) {
-        try { sub = await reg.pushManager.getSubscription(); } catch { /* SW noch aktivierend */ }
+        try { sub = await reg.pushManager.getSubscription(); } catch { /* SW still activating */ }
       }
       body.classList.remove('hidden');
       if (sub) {
@@ -770,7 +770,7 @@
     }).catch(() => { unsupported.classList.remove('hidden'); });
   })();
 
-  // ─── MCP-Anbindung ─────────────────────────────────────────────
+  // ─── MCP connection ─────────────────────────────────────────────
   (function initMcpTokens() {
     const MCP_URL = "{{ mcp_url }}";
     const MCP_COURSES = {{ courses | tojson }};
@@ -791,12 +791,12 @@
       return data;
     }
 
-    // Schreibzugriff nur als Tutor/Prof (Global-Admin zählt wie Prof)
+    // Write access only as tutor/prof (global admin counts as prof)
     const IS_ADMIN = {{ 'true' if is_admin else 'false' }};
     const canWriteCourse = (c) => IS_ADMIN || c.role_in_course === 'PROF' || c.role_in_course === 'TUTOR';
     const ACCESS_LABELS = { none: _('No access'), read: _('Read access'), write: _('Write access') };
 
-    // Kurs-Liste mit Dropdown (kein / Lese- / Schreibzugriff); access = {course_id: 'read'|'write'}
+    // Course list with dropdown (none / read / write access); access = {course_id: 'read'|'write'}
     function accessSelects(access) {
       if (!MCP_COURSES.length) return '<p class="text-sm text-gray-400">' + _('You are currently not a member of any course.') + '</p>';
       return '<div class="space-y-1 max-h-60 overflow-y-auto">' + MCP_COURSES.map((c) => {
@@ -819,7 +819,7 @@
       return access;
     }
 
-    // Kopfzeile (Name, Status, zuletzt genutzt) + Buttons + Kurs-Dropdowns
+    // Header row (name, status, last used) + buttons + course dropdowns
     function accessCard(attr, name, access, lastUsed, revokeLabel) {
       return `
         <div class="border border-gray-200 rounded-lg p-4" ${attr}>
@@ -840,7 +840,7 @@
       try {
         await navigator.clipboard.writeText(text);
       } catch {
-        // Fallback (z. B. http ohne Secure-Context)
+        // Fallback (e.g. http without secure context)
         const ta = document.createElement('textarea');
         ta.value = text;
         document.body.appendChild(ta);
@@ -859,7 +859,7 @@
         : '<p class="text-sm text-gray-400">' + _('No tokens yet.') + '</p>';
     }
 
-    // Erzeugen
+    // Create
     const createModal = document.getElementById('mcp-create-modal');
     const closeCreate = () => createModal.classList.add('hidden');
     document.getElementById('mcp-open-create').addEventListener('click', () => {
@@ -896,7 +896,7 @@
       }
     });
 
-    // Kopier-Buttons
+    // Copy buttons
     document.getElementById('mcp-copy-token').addEventListener('click', () =>
       copyText(document.getElementById('mcp-new-token-value').value));
     document.getElementById('mcp-copy-cfg').addEventListener('click', () =>
@@ -904,7 +904,7 @@
     document.getElementById('mcp-copy-oauth-url').addEventListener('click', (e) =>
       copyText(e.currentTarget.dataset.url));
 
-    // ─── OAuth-Clients (Consent-Flow, s. api/mcp_oauth.py) ─────────
+    // ─── OAuth clients (consent flow, see api/mcp_oauth.py) ─────────
     async function loadOAuthClients() {
       const data = await api('/api/mcp-oauth/', 'GET');
       const list = document.getElementById('mcp-oauth-clients');
@@ -913,7 +913,7 @@
         : '<p class="text-sm text-gray-400">' + _('No OAuth connections yet.') + '</p>';
     }
 
-    // Token bzw. Client der Karte: [API-URL, Reload-Funktion, Widerrufs-Text]
+    // Token or client of the card: [API URL, reload function, revoke text]
     function cardTarget(row) {
       return row.dataset.tokenId
         ? ['/api/mcp-tokens/' + row.dataset.tokenId, loadTokens, _('Really revoke token? The tool loses access immediately.')]
@@ -929,7 +929,7 @@
       reload().catch((err) => showToast(err.message, 'error'));
     }
 
-    // Autosave bei Dropdown-Änderung, Widerrufen/Trennen (Delegation)
+    // Autosave on dropdown change, revoke/disconnect (delegation)
     ['mcp-tokens', 'mcp-oauth-clients'].forEach((id) => {
       const list = document.getElementById(id);
       list.addEventListener('change', (e) => {
@@ -955,7 +955,7 @@
     loadOAuthClients().catch((err) => showToast(err.message, 'error'));
   })();
 
-  // ─── Account löschen (Dangerzone) ──────────────────────────────
+  // ─── Delete account (danger zone) ──────────────────────────────
   const deleteBtn = document.getElementById('delete-account-btn');
   if (deleteBtn) {
     deleteBtn.addEventListener('click', async () => {
@@ -975,7 +975,7 @@
       const data = await res.json();
       if (res.ok) {
         showToast(data.message || _('Your account has been anonymized.'), "success");
-        // Session-Cookie entfernen und zur Login-Seite weiterleiten
+        // Remove session cookie and redirect to the login page
         await fetch('/api/auth/logout', {
           method: 'POST',
           credentials: 'same-origin',

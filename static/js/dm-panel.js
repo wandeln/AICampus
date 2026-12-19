@@ -1,11 +1,11 @@
 /* ──────────────────────────────────────────────────────────────────
-   DM-Panel: Nachrichten-Popup in der Navbar (1:1 + Gruppenchats).
+   DM panel: messages popup in the navbar (1:1 + group chats).
 
-   Links Chat-Liste, rechts Verlauf (Analog zum Kurs-Forum). Realtime:
-   Polling (Liste 15 s, aktiver Chat 4 s) + SSE-Event "dm_message"
-   vom Notification-Stream (Hook: window.dmOnSseEvent, vgl. base.html).
-   Mobil: Fullscreen an den Seitenkanten, Master-Detail über die
-   .mobile-viewing-Klasse (CSS in main.css).
+   Chat list on the left, history on the right (analogous to the course forum). Realtime:
+   polling (list 15 s, active chat 4 s) + SSE event "dm_message"
+   from the notification stream (hook: window.dmOnSseEvent, cf. base.html).
+   Mobile: fullscreen at the screen edges, master-detail via the
+   .mobile-viewing class (CSS in main.css).
    ────────────────────────────────────────────────────────────────── */
 (function () {
   const panel = document.getElementById("dm-panel");
@@ -18,8 +18,8 @@
     open: false,
     chats: [],
     activeChatId: null,
-    pendingChat: null, // gerade angelegter 1:1-Chat (noch ohne Nachrichten,
-    // daher noch nicht in der Liste — so lange nicht aus der Liste werfen)
+    pendingChat: null, // just-created 1:1 chat (no messages yet,
+    // hence not in the list yet — do not drop it from the list for now)
     lastMsgId: 0,
     readUpTo: 0,
     renderedIds: new Set(),
@@ -27,13 +27,13 @@
     pollingMsgs: false,
     dialogMode: null, // "create" | "manage" | "view"
     selectedUserIds: [],
-    selectedUsers: {}, // id → User-Dict (für die „Ausgewählt"-Sektion)
+    selectedUsers: {}, // id → user dict (for the "Selected" section)
     searchTimer: null,
-    pinned: false, // Desktop: Panel unten rechts angeheftet (bleibt beim
-    // Seitenwechsel offen — Zustand in localStorage)
+    pinned: false, // desktop: panel pinned at the bottom right (stays open
+    // across page changes — state in localStorage)
     pinSize: { w: 420, h: 540 },
-    restoreChatId: null, // beim Seitenwechsel-Restore: Chat öffnen, sobald
-    // die erste Chat-Liste da ist (ein Fetch statt zwei)
+    restoreChatId: null, // on restore after page change: open chat as soon as
+    // the first chat list is there (one fetch instead of two)
   };
 
   const PIN_KEY = "aicampus-dm-pin";
@@ -41,33 +41,33 @@
     try {
       const s = JSON.parse(localStorage.getItem(PIN_KEY) || "null");
       if (s && typeof s === "object") return s;
-    } catch { /* kaputt/privat → ignorieren */ }
+    } catch { /* broken/private → ignore */ }
     return null;
   }
   function savePinState() {
     try {
       localStorage.setItem(PIN_KEY, JSON.stringify({
         pinned: state.pinned,
-        // Sichtbarkeit: angeheftetes Fenster soll beim Seitenwechsel so
-        // bleiben, wie der User es gerade sieht (offen oder ausgeblendet).
+        // Visibility: a pinned window should stay across page changes
+        // as the user currently sees it (open or hidden).
         open: state.open,
         w: state.pinSize.w,
         h: state.pinSize.h,
         chatId: state.activeChatId,
       }));
-    } catch { /* privat → kein Remembering */ }
+    } catch { /* private → no remembering */ }
   }
   function applyPinStyle() {
     panel.classList.toggle("dm-pinned", state.pinned);
     panel.style.width = state.pinned ? state.pinSize.w + "px" : "";
     panel.style.height = state.pinned ? state.pinSize.h + "px" : "";
     updateNarrow();
-    // Pin (nicht angeheftet) bläulich, Pin-off (angeheftet) schlicht grau.
+    // Pin (not pinned) bluish, pin-off (pinned) plain gray.
     const btn = $("dm-pin-btn");
     if (btn) btn.classList.toggle("bg-blue-50", !state.pinned);
     if (btn) btn.classList.toggle("text-blue-600", !state.pinned);
     if (btn) btn.classList.toggle("text-gray-400", state.pinned);
-    // Icon: Pin ↔ Pin-off (durchgestrichen)
+    // Icon: pin ↔ pin-off (struck through)
     const pinIco = btn && btn.querySelector(".dm-pin-ico");
     const unpinIco = btn && btn.querySelector(".dm-unpin-ico");
     if (pinIco) pinIco.classList.toggle("hidden", state.pinned);
@@ -76,10 +76,10 @@
       ? _("Unpin: window becomes a centered pop-up again")
       : _("Pin: window stays open at the bottom right, even when changing pages");
   }
-  // Angeheftet + schmal: Master-Detail (Liste ODER Verlauf), sonst wäre
-  // der Verlauf unter ~560px unbrauchbar schmal (analog Forum/Mobilmodus).
-  // Nur messen, wenn das Panel sichtbar ist — hidden hat offsetWidth 0
-  // und würde fälschlich "narrow" melden (Bug beim Restore).
+  // Pinned + narrow: master-detail (list OR history), otherwise
+  // the history would be uselessly narrow below ~560px (analogous to forum/mobile mode).
+  // Only measure when the panel is visible — hidden has offsetWidth 0
+  // and would wrongly report "narrow" (bug on restore).
   function updateNarrow() {
     if (!state.open || panel.offsetWidth === 0) return;
     panel.classList.toggle("narrow", state.pinned && panel.offsetWidth < 560);
@@ -97,7 +97,7 @@
       try {
         const d = await res.json();
         if (d.detail) msg = typeof d.detail === "string" ? d.detail : _("Error ({status})", { status: res.status });
-      } catch { /* nicht-JSON */ }
+      } catch { /* non-JSON */ }
       const err = new Error(msg);
       err.status = res.status;
       throw err;
@@ -105,7 +105,7 @@
     return res.json();
   }
 
-  // ─── Öffnen / Schließen ─────────────────────────────────────────
+  // ─── Open / close ───────────────────────────────────────────────
 
   function setPanelOpen(open) {
     if (open === state.open) return;
@@ -116,17 +116,17 @@
     if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
     if (!open) state.pendingChat = null;
     if (open) {
-      // Andere Navbar-Menus schließen (Klick aufs Bubble-Icon kommt sonst
-      // für deren Outside-Handler "von außerhalb").
+      // Close other navbar menus (a click on the bubble icon would otherwise
+      // count as "from outside" for their outside handlers).
       if (typeof closeNotifMenu === "function") closeNotifMenu();
       if (typeof closeUserMenu === "function") closeUserMenu();
       if (typeof closeMobileMenu === "function") closeMobileMenu();
       loadChats().catch(() => {});
-      // Nachrichten, die während der Schließphase im aktiven Chat
-      // reinkamen: sofort nachladen, statt auf den ersten 4-s-Poll-Tick
-      // zu warten (Badge wäre sonst schneller als der Verlauf).
+      // Messages that arrived in the active chat during the
+      // closed phase: reload immediately instead of waiting for the first 4 s poll tick
+      // (the badge would otherwise be faster than the history).
       if (state.activeChatId != null) pollActiveMessages();
-      updateNarrow(); // erst jetzt sichtbar → Breite wirklich messbar
+      updateNarrow(); // only now visible → width can really be measured
     } else if (state.dialogMode) {
       dmCloseNewChat();
     }
@@ -140,28 +140,28 @@
     if (chatId) selectChat(Number(chatId));
   };
 
-  // ─── Chat-Liste + Badge ─────────────────────────────────────────
+  // ─── Chat list + badge ──────────────────────────────────────────
 
   async function loadChats() {
     const chats = await api("/api/dm/chats");
-    // Geöffneter, sichtbarer Chat zählt als gesehen — wer die Konversation
-    // direkt vor sich hat, soll beim Empfang keine rote Badge sehen, auch
-    // wenn der Read-State-Commit noch ein Tick hinterherhinkt.
+    // An open, visible chat counts as seen — whoever has the conversation
+    // right in front of them should not see a red badge on receipt, even
+    // if the read-state commit still lags a tick behind.
     if (state.open && state.activeChatId != null && !document.hidden) {
       const active = chats.find((c) => c.id === state.activeChatId);
       if (active) active.unread_count = 0;
     }
     state.chats = chats;
-    // Seitenwechsel-Restore: gespeicherten Chat öffnen, sobald die Liste
-    // da ist (einmalig; Chat in der Zwischenzeit weg → stumm bleiben).
+    // Page-change restore: open the saved chat as soon as the list
+    // is there (once; chat gone in the meantime → stay silent).
     if (state.restoreChatId != null) {
       const rid = state.restoreChatId;
       state.restoreChatId = null;
       if (chats.some((c) => c.id === rid)) {
         selectChat(rid);
       } else {
-        // Kein Zugriff / Chat weg: Lade-Text wieder auf die Standard-
-        // Leeransicht zurücksetzen.
+        // No access / chat gone: reset the loading text to the default
+        // empty view.
         $("dm-chat-empty").textContent = CHAT_EMPTY_TEXT;
       }
     }
@@ -172,18 +172,18 @@
       if (state.activeChatId != null && !active) {
         const pending = state.pendingChat && state.pendingChat.id === state.activeChatId;
         if (!pending) {
-          // Aktiver Chat ist weg (gelöscht oder leere 1:1-Chats, die die
-          // Liste ausblendet) → zurück zur Liste
+          // Active chat is gone (deleted or empty 1:1 chats that the
+          // list hides) → back to the list
           state.activeChatId = null;
           state.pendingChat = null;
           state.readUpTo = 0;
           panel.classList.remove("mobile-viewing");
-          savePinState(); // sonst öffnet ein Seitenwechsel den weggefallenen Chat wieder
+          savePinState(); // otherwise a page change reopens the vanished chat
           showChatEmpty();
           scheduleMsgPoll();
         }
-        // pending: Chat erst gerade angelegt, erste Nachricht noch offen —
-        // Konversation bleibt offen, bis der Chat in der Liste auftaucht.
+        // pending: chat just created, first message still pending —
+        // conversation stays open until the chat appears in the list.
       } else if (active) {
         state.pendingChat = null;
         renderChatHeader(active);
@@ -222,8 +222,8 @@
         if (c.last_message) {
           const mine = c.last_message.user_id === currentUserId;
           const prefix = mine ? _("You") + ": " : c.is_group ? escHtml((c.last_message.name || "").split(" ")[0]) + ": " : "";
-          // block: truncate (Ellipsis) wirkt nur auf Block-Elemente,
-          // sonst laufen lange Wörter über den Rand der Liste hinaus.
+          // block: truncate (ellipsis) only works on block elements,
+          // otherwise long words overflow the edge of the list.
           preview = `<span class="block text-xs text-gray-500 truncate">${prefix}${escHtml(c.last_message.content)}</span>`;
         } else {
           preview = '<span class="block text-xs text-gray-400 italic truncate">' + _("No messages yet") + '</span>';
@@ -253,10 +253,10 @@
 
   window.dmSelectChat = (id) => selectChat(id);
 
-  // Nur die Active-Zeile umfärben statt die ganze Liste neu zu rendern:
-  // Ein innerHTML-Reset würde den gerade geklickten Button aus dem DOM
-  // reißen, bevor der Klick weiterbubbt — der Outside-Click-Handler würde
-  // dann "Klick außerhalb" melden und das Panel schließen.
+  // Only recolor the active row instead of re-rendering the whole list:
+  // an innerHTML reset would tear the just-clicked button out of the DOM
+  // before the click bubbles on — the outside-click handler would
+  // then report "click outside" and close the panel.
   function markActiveRow() {
     document.querySelectorAll("#dm-chat-list .dm-chat-row").forEach((row) => {
       row.classList.toggle("bg-blue-50", Number(row.dataset.chatId) === state.activeChatId);
@@ -264,17 +264,17 @@
     });
   }
 
-  // Mobil: von der Konversation zurück zur Chat-Liste.
+  // Mobile: from the conversation back to the chat list.
   window.dmBackToList = () => {
     state.activeChatId = null;
     state.readUpTo = 0;
     panel.classList.remove("mobile-viewing");
-    savePinState(); // sonst öffnet ein Seitenwechsel den alten Chat wieder
+    savePinState(); // otherwise a page change reopens the old chat
     showChatEmpty();
     scheduleMsgPoll();
   };
 
-  // ─── Chat-Verlauf ───────────────────────────────────────────────
+  // ─── Chat history ───────────────────────────────────────────────
 
   const CHAT_EMPTY_TEXT = _("No chat selected — select one on the left or start a new one.");
   function showChatEmpty() {
@@ -296,7 +296,7 @@
     $("dm-chat-avatar").innerHTML = chat.is_group
       ? '<span class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center">👥</span>'
       : dmAvatarHtml(chat.other, "w-9 h-9 rounded-full");
-    // Menü nur bei Gruppen: 1:1s sind weder umbenenn- noch verlassbar.
+    // Menu only for groups: 1:1s can be neither renamed nor left.
     const hasMenu = !!chat.is_group;
     $("dm-chat-menu-btn").classList.toggle("hidden", !hasMenu);
     if (hasMenu) {
@@ -304,7 +304,7 @@
     }
   }
 
-  // ⋯-Menü → Mitglieder-Dialog (verwalten, wenn Ersteller, sonst nur ansehen).
+  // ⋯ menu → members dialog (manage if creator, otherwise view only).
   window.dmMenuMembers = () => {
     const chat = state.chats.find((c) => c.id === state.activeChatId);
     if (!chat) return;
@@ -318,13 +318,13 @@
     state.lastMsgId = 0;
     state.readUpTo = 0;
     state.renderedIds = new Set();
-    savePinState(); // angeheftetes Fenster: Chat überlebt Seitenwechsel
+    savePinState(); // pinned window: chat survives page change
     panel.classList.add("mobile-viewing");
     markActiveRow();
     const chat = chatDict || state.chats.find((c) => c.id === chatId);
     renderChatHeader(chat || { name: "…", is_group: false, members: [], can_manage: false });
-    // Laden-Zustand (wie im Forum): statt leerem Verlauf + leerer Liste
-    // kurz "Nachrichten werden geladen …", dann erst der echte Inhalt.
+    // Loading state (as in the forum): instead of empty history + empty list
+    // briefly "Loading messages …", then the real content.
     const emptyEl = $("dm-chat-empty");
     emptyEl.textContent = _("Loading messages …");
     emptyEl.classList.remove("hidden");
@@ -334,17 +334,17 @@
     scheduleMsgPoll();
     try {
       const msgs = await api(`/api/dm/chats/${chatId}/messages`);
-      if (state.activeChatId !== chatId) return; // in der Zeit auf anderen Chat gewechselt
+      if (state.activeChatId !== chatId) return; // switched to another chat in the meantime
       emptyEl.classList.add("hidden");
       $("dm-messages").classList.remove("hidden");
       $("dm-composer").classList.remove("hidden");
       appendMessages(msgs, true);
       markChatRead();
     } catch (e) {
-      if (state.activeChatId !== chatId) return; // in der Zeit auf anderen Chat gewechselt
+      if (state.activeChatId !== chatId) return; // switched to another chat in the meantime
       if (e.status === 403 || e.status === 404) {
-        // Kein Zugriff / Chat nicht mehr vorhanden (z. B. alter Deep-Link):
-        // schlicht die normale Leeransicht, kein Lade-Text für immer.
+        // No access / chat no longer exists (e.g. old deep link):
+        // simply the normal empty view, no loading text forever.
         state.activeChatId = null;
         state.readUpTo = 0;
         panel.classList.remove("mobile-viewing");
@@ -357,9 +357,9 @@
     }
   }
 
-  // Reaktions-Leiste (Messenger-Stil): bei Hover oben rechts an der
-  // Nachricht; die 8 häufigsten Emojis direkt, „…" öffnet den vollen
-  // Picker (emoji-picker.js). Auf Touch-Geräten per Tap (s. Init).
+  // Reaction bar (messenger style): on hover at the top right of the
+  // message; the 8 most common emojis directly, "…" opens the full
+  // picker (emoji-picker.js). On touch devices via tap (see init).
   function dmReactionBarHtml() {
     const emojis = (window.EMOJIS_QUICK || [])
       .map((e) => `<button type="button" class="react-emoji w-7 h-7 flex items-center justify-center rounded-md hover:bg-gray-100 transition text-base leading-none" data-emoji="${e}">${e}</button>`)
@@ -375,7 +375,7 @@
     const el = document.createElement("div");
     el.className = "dm-message relative flex gap-3 group";
     el.dataset.msgId = m.id;
-    // Avatar/Name → Profil (wie im Forum). "unknown" = gelöschter Nutzer.
+    // Avatar/name → profile (as in the forum). "unknown" = deleted user.
     const profile = m.username && m.username !== "unknown" ? `/u/${encodeURIComponent(m.username)}` : null;
     const avatar = profile
       ? `<a href="${profile}" title="${escHtml(_("Profile of {name}", { name: m.name }))}" class="block shrink-0 mt-0.5 hover:opacity-80 transition">${dmAvatarHtml(m, "w-9 h-9 rounded-full")}</a>`
@@ -397,7 +397,7 @@
     `;
     renderDmReactions(el.querySelector(".dm-reactions"), m.reactions);
     const md = el.querySelector(".dm-content");
-    // Dasselbe Markdown-Rendering wie Forum/Skript (breaks: Zeilenumbrüche bleiben).
+    // Same markdown rendering as forum/script (breaks: line breaks are kept).
     el._renderDone = renderMarkdown(m.content, md, { breaks: true }).catch((e) => {
       console.warn("DM: Markdown-Rendering fehlgeschlagen", e);
       md.textContent = m.content;
@@ -405,7 +405,7 @@
     return el;
   }
 
-  // ─── Emoji-Reaktionen (Messenger-Stil) ─────────────────────────
+  // ─── Emoji reactions (messenger style) ─────────────────────────
 
   function dmReactionChipsHtml(reactions) {
     return reactions
@@ -426,7 +426,7 @@
 
   function updateDmReactionsDom(messageId, reactions) {
     const el = document.querySelector(`#dm-messages .dm-message[data-msg-id="${messageId}"]`);
-    if (!el) return; // noch nicht gerendert (ältere Seite) — nächster (Re-)Load zeigt sie
+    if (!el) return; // not rendered yet (older page) — the next (re)load shows it
     renderDmReactions(el.querySelector(".dm-reactions"), reactions);
   }
 
@@ -449,7 +449,7 @@
     try {
       const res = await api(`/api/dm/chats/${state.activeChatId}/messages/${messageId}/reactions`);
       updateDmReactionsDom(messageId, res.reactions);
-    } catch { /* kein Netz — nächster Poll/Lad zeigt den Stand */ }
+    } catch { /* no network — the next poll/load shows the state */ }
   }
 
   function dmIsNearBottom() {
@@ -473,8 +473,8 @@
     }
     state.lastMsgId = Math.max(state.lastMsgId, ...fresh.map((m) => m.id));
     if (stick) {
-      // Erst nach dem Markdown-Rendering scrollen (sonst "Aufbläh"-Effekt,
-      // wie im Forum): auf jedes Render-Promise warten, dann neu scrollen.
+      // Scroll only after the markdown rendering (otherwise "inflate" effect,
+      // as in the forum): wait for every render promise, then scroll again.
       Array.from({ length: fresh.length }).forEach((_, i) => {
         const el = list.children[list.children.length - fresh.length + i];
         if (el && el._renderDone) el._renderDone.then(() => scrollToBottom());
@@ -483,9 +483,9 @@
     }
   }
 
-  // Gelesen-Stand vorrücken (nur vor, nie zurück; serverseitig wird der
-  // Stand geupsert). Dazu: eigene dm_message-Benachrichtigungen des Chats
-  // werden serverseitig beim Message-Fetch als gelesen markiert (Auto-Read).
+  // Advance read state (only forward, never back; the server upserts
+  // the state). In addition: own dm_message notifications of the chat
+  // are marked as read server-side on message fetch (auto-read).
   function markChatRead() {
     if (state.activeChatId == null || state.lastMsgId <= state.readUpTo) return;
     state.readUpTo = state.lastMsgId;
@@ -516,7 +516,7 @@
         appendMessages(msgs, false);
         markChatRead();
       }
-    } catch { /* kein Netz — nächster Tick */ } finally {
+    } catch { /* no network — next tick */ } finally {
       state.pollingMsgs = false;
     }
   }
@@ -528,23 +528,23 @@
     }
   }
 
-  // Vom Notification-Stream (base.html) hierher weitergeleitet.
+  // Forwarded here from the notification stream (base.html).
   window.dmOnSseEvent = (p) => {
     if (!p || !p.event) return;
     if (p.event === "dm_message") {
       if (!document.hidden) loadChats().catch(() => {});
-      // Sofort nachladen, statt den 4-s-Timer zurückzusetzen und zu warten.
+      // Reload immediately instead of resetting the 4 s timer and waiting.
       if (state.open && p.chat_id === state.activeChatId) pollActiveMessages();
     } else if (p.event === "dm_reaction") {
-      // Reaktions-Change auf eine ältere Nachricht (taucht im Poll nicht auf,
-      // der holt nur id > lastMsgId) → Reaktionen dieser Nachricht nachladen.
+      // Reaction change on an older message (does not show up in the poll,
+      // which only fetches id > lastMsgId) → reload the reactions of this message.
       if (state.open && p.chat_id === state.activeChatId) refreshDmReactions(p.message_id);
     } else if (p.event === "read") {
       if (!document.hidden) loadChats().catch(() => {});
     }
   };
 
-  // ─── Senden ─────────────────────────────────────────────────────
+  // ─── Sending ────────────────────────────────────────────────────
 
   async function dmSend() {
     const input = $("dm-input");
@@ -565,7 +565,7 @@
     }
   }
 
-  // ─── Neuer Chat / Mitglieder-Dialog ─────────────────────────────
+  // ─── New chat / members dialog ──────────────────────────────────
 
   function dmOpenNewChat(mode) {
     if (!state.open) setPanelOpen(true);
@@ -629,14 +629,14 @@
   window.dmRemoveMember = async (userId) => {
     if (state.activeChatId == null) return;
     try {
-      // res.deleted = der CHAT wurde gelöscht (keine Mitglieder mehr),
-      // nicht "Mitglied entfernt" — immer frische Daten vom Server holen,
-      // sonst rendert die Liste aus dem alten state.chats weiter.
+      // res.deleted = the CHAT was deleted (no members left),
+      // not "member removed" — always fetch fresh data from the server,
+      // otherwise the list keeps rendering from the old state.chats.
       await api(`/api/dm/chats/${state.activeChatId}/members/${userId}`, { method: "DELETE" });
       await loadChats();
       const chat = state.chats.find((c) => c.id === state.activeChatId);
       if (!chat) {
-        dmCloseNewChat(); // Chat ist weg (gelöscht oder verlassen)
+        dmCloseNewChat(); // chat is gone (deleted or left)
         return;
       }
       renderMemberList();
@@ -705,7 +705,7 @@
   }
   window.dmToggleChatMenu = dmToggleChatMenu;
 
-  // ─── User-Suche + Erstellen ─────────────────────────────────────
+  // ─── User search + create ───────────────────────────────────────
 
   async function dmSearchUsers() {
     const q = $("dm-search-input").value.trim();
@@ -716,7 +716,7 @@
     }
     try {
       const data = await api(`/api/users/search?q=${encodeURIComponent(q)}`);
-      // Cache für die „Ausgewählt"-Sektion (Name/Avatar über die Suche hinweg)
+      // Cache for the "Selected" section (name/avatar across the search)
       for (const u of data.users) state.selectedUsers[u.id] = u;
       results.innerHTML = data.users.length
         ? data.users
@@ -744,25 +744,25 @@
     }
   }
 
-  // Klick auf die ganze Zeile (nicht nur das Häkchen) toggelt die Auswahl.
+  // Click on the whole row (not only the checkbox) toggles the selection.
   window.dmToggleUserRow = (userId, row) => {
     const i = state.selectedUserIds.indexOf(userId);
     const next = i === -1;
     const cb = row.querySelector("input[type=checkbox]");
     if (cb) cb.checked = next;
     if (next && i === -1) state.selectedUserIds.push(userId);
-    // Cache-Nachtrag: NICHT löschen — der Cache dient nur als Name/Avatar-
-    // Lookup über die Suche hinweg; wäre er nach dem Deaktivieren weg,
-    // zeigte ein erneutes Aktivieren "User #id".
+    // Cache addition: do NOT delete — the cache only serves as a name/avatar
+    // lookup across the search; if it were gone after deactivating,
+    // re-activating would show "User #id".
     if (!next && i !== -1) state.selectedUserIds.splice(i, 1);
     row.classList.toggle("bg-blue-50", next);
     renderSelectedUsers();
     updateCreateButton();
   };
 
-  // „Ausgewählt"-Sektion (nur Create-Modus): die gewählten Personen bleiben
-  // sichtbar, auch wenn neue Suchergebnisse die Ergebnisliste ersetzen —
-  // sonst sieht man nicht mehr, wer schon in der Gruppe ist.
+  // "Selected" section (create mode only): the chosen people stay
+  // visible even if new search results replace the result list —
+  // otherwise you could no longer see who is already in the group.
   function renderSelectedUsers() {
     const box = $("dm-selected-users");
     if (!box) return;
@@ -786,14 +786,14 @@
         .join("");
   }
 
-  // ✕ in der „Ausgewählt"-Sektion: Person entfernen (auch aus der Ergebnisliste).
+  // ✕ in the "Selected" section: remove person (also from the result list).
   window.dmRemoveSelected = (userId) => {
     const i = state.selectedUserIds.indexOf(userId);
     if (i === -1) return;
     state.selectedUserIds.splice(i, 1);
     renderSelectedUsers();
     updateCreateButton();
-    dmSearchUsers(); // Ergebnisliste: Häkchen wieder raus
+    dmSearchUsers(); // result list: remove the checkmark again
   };
 
   window.updateCreateButton = function updateCreateButton() {
@@ -834,8 +834,8 @@
     }
   };
 
-  // Einstiegspunkt für Profil-/Mitglieder-/Forums-Buttons.
-  // dmStartChat(userId) bzw. dmStartChat({ username }) (Markdown-Verweise @username)
+  // Entry point for profile/member/forum buttons.
+  // dmStartChat(userId) or dmStartChat({ username }) (markdown references @username)
   window.dmStartChat = async (target) => {
     try {
       const chat = await api("/api/dm/chats", {
@@ -854,8 +854,8 @@
   // ─── Init ───────────────────────────────────────────────────────
 
   (function init() {
-    // Farbzustand des Pin-Buttons sofort setzen (blau = Pin), auch wenn
-    // noch nie getoggelt wurde.
+    // Set the color state of the pin button immediately (blue = pin), even if
+    // it has never been toggled.
     applyPinStyle();
 
     const composer = $("dm-composer");
@@ -871,16 +871,16 @@
       });
       input.addEventListener("input", () => {
         input.style.height = "";
-        // scrollHeight enthält das Padding, bei border-box aber nicht den
-        // Border — ohne Aufrechnung schrumpft das Feld beim ersten Tippen
-        // und zeigt eine Mini-Scrollbar (wie im Forum).
+        // scrollHeight includes the padding, but with border-box not the
+        // border — without compensation the field shrinks on the first keystroke
+        // and shows a mini scrollbar (as in the forum).
         const cs = getComputedStyle(input);
         const border = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
         input.style.height = Math.min(input.scrollHeight + border, 120) + "px";
       });
     }
 
-    // Emoji-Button im Composer: Picker öffnen, Auswahl an Cursorposition.
+    // Emoji button in the composer: open picker, selection at cursor position.
     const emojiBtn = $("dm-emoji-btn");
     if (emojiBtn && input) {
       emojiBtn.addEventListener("click", () => {
@@ -888,9 +888,9 @@
       });
     }
 
-    // Reaktionen: Event-Delegation über den Verlauf (dynamische Elemente).
-    // Chip- oder Leisten-Emoji = Toggle der eigenen Reaktion; „…" in der
-    // Hover-Leiste öffnet den vollen Picker (emoji-picker.js).
+    // Reactions: event delegation over the history (dynamic elements).
+    // Chip or bar emoji = toggle own reaction; "…" in the
+    // hover bar opens the full picker (emoji-picker.js).
     function closeDmReactionBars() {
       document.querySelectorAll("#dm-messages .react-bar.force-visible").forEach((b) => b.classList.remove("force-visible"));
     }
@@ -915,11 +915,11 @@
       }
     });
 
-    // Touch (kein Hover): Tap auf die Nachricht toggelt die Leiste,
-    // Tap woanders/andere Nachricht schließt sie.
+    // Touch (no hover): tap on the message toggles the bar,
+    // tap elsewhere/another message closes it.
     if (window.matchMedia("(hover: none)").matches) {
       $("dm-messages").addEventListener("click", (e) => {
-        if (e.target.closest(".react-bar")) return; // Bar-Interaktion läuft oben
+        if (e.target.closest(".react-bar")) return; // bar interaction handled above
         const msgEl = e.target.closest(".dm-message");
         if (!msgEl) return;
         const bar = msgEl.querySelector(".react-bar");
@@ -941,7 +941,7 @@
       });
     }
 
-    // Dialog-Backdrop: Klick darauf schließt den Dialog.
+    // Dialog backdrop: clicking it closes the dialog.
     const dialog = $("dm-new-chat");
     if (dialog) {
       dialog.addEventListener("click", (e) => {
@@ -949,19 +949,19 @@
       });
     }
 
-    // Chat-Menü (⋯): Klick außerhalb schließt es.
+    // Chat menu (⋯): click outside closes it.
     document.addEventListener("click", (e) => {
       const menu = $("dm-chat-menu");
       if (menu && !menu.classList.contains("hidden") &&
           !menu.contains(e.target) && !e.target.closest("#dm-chat-menu-btn")) {
         menu.classList.add("hidden");
       }
-      // Panel: Klick außerhalb (auch auf die Navbar) schließt es —
-      // außer angeheftet (bleibt per Definition beim Klicken stehen)
-      // oder Klick im Emoji-Popover (liegt im <body> über dem Panel,
-      // s. emoji-picker.js — wäre sonst "außerhalb").
-      // composedPath() = Event-Pfad vom Dispatch-Zeitpunkt, bleibt valide,
-      // wenn der Handler das DOM zwischenzeitlich neu gerendert hat.
+      // Panel: click outside (also on the navbar) closes it —
+      // except when pinned (stays by definition on click)
+      // or click in the emoji popover (lives in <body> above the panel,
+      // see emoji-picker.js — would otherwise be "outside").
+      // composedPath() = event path from dispatch time, stays valid
+      // if the handler re-rendered the DOM in the meantime.
       if (!state.open || state.pinned) return;
       const path = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
       const emojiPop = document.querySelector(".emoji-pop");
@@ -975,9 +975,9 @@
       else if (state.open && !state.pinned) setPanelOpen(false);
     });
 
-    // Resize-Handler (linke obere Ecke, nur angeheftet): ziehen vergrößert
-    // nach links/unten. Pointer-Capture, damit das Ziehen außerhalb des
-    // kleinen Handle-Bereichs nicht abbricht.
+    // Resize handler (top left corner, pinned only): dragging enlarges
+    // to the left/bottom. Pointer capture so that dragging does not abort outside the
+    // small handle area.
     const resizeEl = $("dm-resize");
     if (resizeEl) {
       resizeEl.addEventListener("pointerdown", (e) => {
@@ -985,7 +985,7 @@
         e.stopPropagation();
         const startX = e.clientX, startY = e.clientY;
         const startW = panel.offsetWidth, startH = panel.offsetHeight;
-        try { resizeEl.setPointerCapture(e.pointerId); } catch { /* ignorieren */ }
+        try { resizeEl.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         const move = (ev) => {
           const w = Math.min(960, Math.max(320, startW + (startX - ev.clientX)));
           const h = Math.min(window.innerHeight - 80, Math.max(320, startH + (startY - ev.clientY)));
@@ -1005,23 +1005,23 @@
         resizeEl.addEventListener("pointercancel", up);
       });
     }
-    // Viewport-Änderung (Browserfenster): Narrow-Schwelle neu prüfen.
+    // Viewport change (browser window): re-check the narrow threshold.
     window.addEventListener("resize", updateNarrow);
 
-    // Badge-Poll (15 s): läuft immer — der Ungelesen-Zähler in der Navbar
-    // soll aktuell sein, auch wenn das Panel zu ist. SSE (dm_message)
-    // aktualisiert zusätzlich sofort; Polling ist der Fallback.
+    // Badge poll (15 s): always runs — the unread counter in the navbar
+    // should be current even when the panel is closed. SSE (dm_message)
+    // additionally updates immediately; polling is the fallback.
     setInterval(() => { if (!document.hidden) loadChats().catch(() => {}); }, 15000);
 
-    // Deep-Link (z. B. aus einer Benachrichtigung): ?chat=<id>.
-    // Er hat Priorität vor dem gespeicherten Zustand — ein expliziter
-    // Klick auf einen bestimmten Chat zählt mehr als der Restore.
+    // Deep link (e.g. from a notification): ?chat=<id>.
+    // It takes priority over the saved state — an explicit
+    // click on a specific chat counts more than the restore.
     const urlChat = Number(new URLSearchParams(window.location.search).get("chat")) || null;
 
-    // Angeheftetes Fenster über Seitenwechsel (Voll-Reload) hinweg halten:
-    // Zustand (Pin, Größe, Chat, Sichtbarkeit) aus localStorage. Der
-    // zu öffnende Chat wird von loadChats() geöffnet, sobald die Liste
-    // da ist (restoreChatId) → ein Fetch statt zwei, kein Listen-Glitch.
+    // Keep the pinned window across page changes (full reload):
+    // state (pin, size, chat, visibility) from localStorage. The
+    // chat to open is opened by loadChats() as soon as the list
+    // is there (restoreChatId) → one fetch instead of two, no list glitch.
     const saved = loadPinState();
     if (saved && saved.pinned && window.matchMedia("(min-width: 640px)").matches) {
       state.pinned = true;
@@ -1030,12 +1030,12 @@
       const chatId = urlChat || (Number(saved.chatId) || null);
       if (chatId) {
         state.restoreChatId = chatId;
-        // Lücke bis die Chat-Liste da ist: sofort Lade-Text statt
-        // „Kein Chat ausgewählt".
+        // Gap until the chat list is there: show loading text immediately instead of
+        // "No chat selected".
         $("dm-chat-empty").textContent = _("Loading messages …");
       }
-      // So weiter, wie der User es verlassen hat — außer der Deep-Link
-      // verlangt explizit einen Chat (dann immer sichtbar machen).
+      // Continue as the user left it — unless the deep link
+      // explicitly demands a chat (then always make it visible).
       if (urlChat || saved.open !== false) setPanelOpen(true);
       else loadChats().catch(() => {});
       return;

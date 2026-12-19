@@ -1,7 +1,7 @@
-"""Template-Render-Smoke-Test für die Task-Seiten (Student + Tutor).
+"""Template render smoke test for the task pages (student + tutor).
 
-Rendert alle task_solve_*/task_detail_*-Templates mit einem realistischen
-Dummy-Context und wirft bei Jinja-Fehlern. Start:  python scripts/check_task_templates.py
+Renders all task_solve_*/task_detail_* templates with a realistic
+dummy context and raises on Jinja errors. Start:  python scripts/check_task_templates.py
 """
 import sys
 from datetime import datetime, timezone
@@ -19,7 +19,7 @@ class _FakeUrl:
 
 
 class _FakeRequest:
-    """Minimaler Request-Stub — base.html braucht headers/url für das SEO-Head."""
+    """Minimal request stub — base.html needs headers/url for the SEO head."""
     headers = {}
     url = _FakeUrl()
 
@@ -52,7 +52,7 @@ TASK_WS = {
 
 TASK_TEXT = dict(TASK_WS, id=44, task_type="text", title="Text-Aufgabe")
 
-# Kurs-Tab-Leiste (wie von _course_tab_context() gebaut)
+# Course tab bar (as built by _course_tab_context())
 TABS = [
     {"key": "script", "icon": "📖", "label": "Skript", "url": "/courses/1/script", "active": False},
     {"key": "slides", "icon": "📽️", "label": "Folien", "url": "/courses/1/slides", "active": False},

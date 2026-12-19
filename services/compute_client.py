@@ -1,10 +1,10 @@
 """
-HTTP-Client zum Compute-Agenten (httpx).
+HTTP client for the compute agent (httpx).
 
-Jede Request trägt ein HMAC-Op-Token (60 s, Scope je Operation).
-Der Client kennt die Agent-Endpoints 1:1 und übersetzt Agent-Fehler
-in ComputeAgentError (mit HTTP-Status). Kurze Downtimes (Tunnel-
-Reconnect) werden per Single-Retry mit Backoff absorbiert.
+Every request carries an HMAC op token (60 s, scope per operation).
+The client mirrors the agent endpoints 1:1 and translates agent errors
+into ComputeAgentError (with HTTP status). Short downtimes (tunnel
+reconnect) are absorbed by a single retry with backoff.
 """
 
 import base64
@@ -18,7 +18,7 @@ from services.i18n import tr
 
 
 class ComputeAgentError(Exception):
-    """Agent-Fehler (status: 4xx/5xx; message ist UI-tauglich)."""
+    """Agent error (status: 4xx/5xx; message is suitable for the UI)."""
 
     def __init__(self, message: str, status: int = 500):
         super().__init__(message)
@@ -27,7 +27,7 @@ class ComputeAgentError(Exception):
 
 
 class ComputeAgentUnavailable(ComputeAgentError):
-    """Agent nicht erreichbar (Down/Timeout) — degradierte Modus."""
+    """Agent unreachable (down/timeout) — degraded mode."""
 
     def __init__(self, message: str = ""):
         super().__init__(message or tr("Compute agent unreachable"), status=503)
@@ -78,7 +78,7 @@ class ComputeClient:
             raise ComputeAgentError(str(detail), status=resp.status_code)
         return resp
 
-    # ── Health & Übersicht ────────────────────────────────────────
+    # ── Health & overview ─────────────────────────────────────────
 
     def health(self, timeout: float = 5.0) -> dict:
         resp = self._request("GET", "/health", op="health", timeout=timeout)
@@ -153,7 +153,7 @@ class ComputeClient:
                       task_id=task, student_id=student,
                       json_body={"src": src, "dst": dst})
 
-    # ── Ausführung ────────────────────────────────────────────────
+    # ── Execution ─────────────────────────────────────────────────
 
     def exec_sync(self, key: str, command: str, timeout: int) -> dict:
         course, task, student = _key_parts(key)
@@ -191,8 +191,8 @@ class ComputeClient:
                       task_id=task, student_id=student)
 
     def disk(self, key: str) -> dict:
-        """Disk-Quota-Status des Workspaces: {usage (Bytes), quota_mb,
-        over, hard, mem_usage (Bytes)}."""
+        """Disk quota status of the workspace: {usage (bytes), quota_mb,
+        over, hard, mem_usage (bytes)}."""
         course, task, student = _key_parts(key)
         resp = self._request("GET", f"/workspaces/{key}/disk", op=f"ws:{key}",
                              task_id=task, student_id=student, timeout=60)
@@ -206,7 +206,7 @@ class ComputeClient:
         return resp.json()
 
     def restore_volume(self, key: str, data: bytes) -> dict:
-        """Sleep-Backup (tar.gz) in das (frische) Volume entpacken."""
+        """Extract a sleep backup (tar.gz) into the (fresh) volume."""
         course, task, student = _key_parts(key)
         resp = self._request("POST", f"/workspaces/{key}/restore", op=f"ws:{key}",
                              task_id=task, student_id=student,
@@ -228,10 +228,10 @@ class ComputeClient:
         return resp.json().get("ports") or []
 
     def kill_port(self, key: str, port: int, force: bool = False) -> None:
-        """Prozessbaum eines lauschenden Ports beenden.
+        """Terminate the process tree of a listening port.
 
-        ohne force: SIGTERM (+5 s Wartezeit) · force: SIGKILL.
-        Port frei → 404 · danach noch belegt → 409.
+        without force: SIGTERM (+5 s wait) · force: SIGKILL.
+        Port free → 404 · still occupied afterwards → 409.
         """
         course, task, student = _key_parts(key)
         self._request("POST",
@@ -246,10 +246,10 @@ class ComputeClient:
         return resp.content
 
     def volume_backup_tar(self, key: str) -> bytes | None:
-        """tar.gz des /workspace-Volumes (hostseitig; auch gestoppt).
+        """tar.gz of the /workspace volume (host side; also when stopped).
 
-        None = nicht möglich (keine Host-Sicht, Cap überschritten) —
-        dann bleibt es beim alten Verhalten (kein lesbarer Stand)."""
+        None = not possible (no host view, cap exceeded) —
+        then the old behavior remains (no readable state)."""
         course, task, student = _key_parts(key)
         try:
             resp = self._request("GET", f"/workspaces/{key}/volume-tar",
@@ -267,9 +267,9 @@ class ComputeClient:
         body: dict = {"files": files, "delete_missing": delete_missing}
         if folders:
             body["folders"] = folders
-        # Timeout > INIT_TIMEOUT: der Agent hält während eines laufenden
-        # Init-Builds die Task-Lock und der Sync wartet darauf, bevor er
-        # schreibt (Manifest-Race-Schutz, s. docker_ops.asset_sync_lock).
+        # Timeout > INIT_TIMEOUT: during a running init build the agent holds
+        # the task lock and the sync waits for it before
+        # writing (manifest race protection, see docker_ops.asset_sync_lock).
         resp = self._request("POST", f"/assets/{course}/{task}",
                              op=f"task:{course}:{task}", task_id=task,
                              json_body=body, timeout=3600)
@@ -281,8 +281,8 @@ class ComputeClient:
         return resp.json()["files"]
 
     def remove_init_artifact(self, course: int, task: int, path: str) -> dict:
-        """Getarnten Manifest-Eintrag (Task-Datei fälschlich als
-        Init-Artefakt gelistet) + Datei auf dem Agenten entfernen."""
+        """Remove a disguised manifest entry (task file wrongly listed as
+        init artifact) + the file on the agent."""
         resp = self._request("DELETE", f"/tasks/{course}/{task}/init-artifact",
                              op=f"task:{course}:{task}", task_id=task,
                              json_body={"path": path}, timeout=60)
@@ -296,16 +296,16 @@ class ComputeClient:
                    init_private_b64: str | None = None,
                    folders: list[str] | None = None,
                    force: bool = False) -> dict:
-        """Task-Image-Build (2-Phasen: .init.sh + .init_hidden.sh) starten;
-        startet nur den Background-Build → kurzer Timeout.
+        """Start the task image build (2 phases: .init.sh + .init_hidden.sh);
+        only starts the background build → short timeout.
 
-        readonly_paths/hidden_paths: Top-Level-🔒/👤-Pfade (rw-Mounts im
-        Build, aus der privaten Agenten-Region bzw. dem Asset-Dir);
-        init_b64/init_private_b64: 👤-Skripte (b64, persistiert in
-        .private/); folders: Ordner-Pfade der Aufgabe (explizite +
-        implizite) — der Agent legt sie in den Build-Quellen an, damit
-        .init.sh auch in bestehende Ordner schreiben kann (Build-Umgebung
-        ist sonst leer).
+        readonly_paths/hidden_paths: top-level 🔒/👤 paths (rw mounts in
+        the build, from the private agent region or the asset dir);
+        init_b64/init_private_b64: 👤 scripts (b64, persisted in
+        .private/); folders: folder paths of the task (explicit +
+        implicit) — the agent creates them in the build sources so that
+        .init.sh can also write into existing folders (build environment
+        is otherwise empty).
         """
         body: dict = {"image": image, "init_hash": init_hash}
         if deadline:
@@ -335,10 +335,10 @@ class ComputeClient:
 
     def init_artifacts(self, course: int, task: int,
                        scope: str = "all") -> dict:
-        """Init-Artefakte (Manifest) je Scope: shared|seed|private|all.
+        """Init artifacts (manifest) per scope: shared|seed|private|all.
 
-        Liefert {files: [{path, size, is_binary, scope}]} — Pfade sind
-        Workspace-Relative (Ziel-Pfad im Baum)."""
+        Returns {files: [{path, size, is_binary, scope}]} — paths are
+        workspace-relative (target path in the tree)."""
         resp = self._request(
             "GET", f"/tasks/{course}/{task}/init-artifacts?scope={scope}",
             op=f"task:{course}:{task}", task_id=task, timeout=60)
@@ -386,19 +386,19 @@ class ComputeClient:
         return resp.json()
 
     def images_spec_status(self, specs: list[dict]) -> list[dict]:
-        """Installationsstatus der Specs auf der Engine (UI-Filter).
+        """Installation status of the specs on the engine (UI filter).
 
-        specs: [{name, dockerfile}, …] → je Spec {refs, installed, building}
-        in gleicher Reihenfolge.
+        specs: [{name, dockerfile}, …] → per spec {refs, installed, building}
+        in the same order.
         """
         resp = self._request("POST", "/images/spec-status", op="images",
                              json_body={"specs": specs}, timeout=60)
         return resp.json().get("status") or []
 
     def images_remove(self, ref: str, force: bool = False) -> dict:
-        """Image entfernen; force beendet/entfernt die es nutzenden Container.
+        """Remove image; force stops/removes the containers using it.
 
-        Liefert {ok, removed_containers} des Agents.
+        Returns {ok, removed_containers} of the agent.
         """
         resp = self._request("DELETE", f"/images/{ref}", op="images",
                              json_body={"force": force})

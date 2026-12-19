@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# OBSOLET: Das Projekt nutzt seit der CM6-Migration CodeMirror 6 via CDN
-# (static/js/codemirror6-setup.js); die Vendor-Dateien unter
-# static/vendor/codemirror/ werden nirgends mehr referenziert und bleiben
-# nur für einen möglichen Rollback auf CM5 erhalten. Dieses Skript kann
-# ignoriert/entfernt werden.
+# OBSOLETE: Since the CM6 migration the project uses CodeMirror 6 via CDN
+# (static/js/codemirror6-setup.js); the vendor files under
+# static/vendor/codemirror/ are no longer referenced anywhere and are kept
+# only for a possible rollback to CM5. This script can be
+# ignored/removed.
 #
-# (Alt) Spiegelt die CodeMirror-5-Dateien (Core, Themes, Addons, Modes) von
-# cdn.jsdelivr.net nach static/vendor/codemirror/ — für jede Maschine
-# reproduzierbar (die Vendor-Dateien sind gitignored).
+# (Old) Mirrors the CodeMirror 5 files (core, themes, addons, modes) from
+# cdn.jsdelivr.net to static/vendor/codemirror/ — reproducible on every
+# machine (the vendor files are gitignored).
 #
 # Aufruf: bash scripts/sync_vendor_codemirror.sh
 #
-# Version: pinned (5.65.21). Bei einem Upgrade: Version hier anpassen und
-# die base.html-Skript-Tags prüfen.
+# Version: pinned (5.65.21). On upgrade: adjust the version here and
+# check the base.html script tags.
 set -euo pipefail
 
 VERSION="${1:-5.65.21}"
 BASE="https://cdn.jsdelivr.net/npm/codemirror@${VERSION}"
 DEST="static/vendor/codemirror"
 
-# Relativ zum Repo-Root ausführen (Skript aus scripts/ heraus)
+# Run relative to the repo root (script from scripts/)
 cd "$(dirname "$0")/.."
 
 FILES=(
-  # Core (im npm-Paket unter lib/, im Mirror flach abgelegt)
+  # Core (in the npm package under lib/, flat in the mirror)
   "lib/codemirror.min.js|codemirror.min.js"
   "lib/codemirror.min.css|codemirror.min.css"
   # Theme

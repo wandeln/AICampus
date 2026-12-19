@@ -1,32 +1,32 @@
 """
-Slide-Decks & Slide-Theme.
+Slide decks & slide theme.
 
-Format „Markdown plus":
-- Markdown ist die Single Source of Truth.
-- Folientrenner = eine eigene Zeile ``---`` (fence-aware: Codeblöcke werden
-  nicht gespalten).
-- Unterfolien-Trenner = eine eigene Zeile ``--`` (fence-aware), NUR innerhalb
-  einer Folie: teilt sie in vertikal gestapelte Unterfolien (Reveal-Nest
-  <section><section>…</section></section>). Jeder Segment wird wie eine
-  normale Folie geparsed (eigene Direktiven/Notiz/Hintergrund).
-- Pro Folie dürfen am Anfang (aufeinanderfolgenden Zeilen) Richtlinien stehen:
-    layout: center | topleft | default   (Default: default)
-    transition: fade | slide | zoom | none | autoanimate   (Default: autoanimate)
+Format "Markdown plus":
+- Markdown is the single source of truth.
+- Slide separator = a line of its own ``---`` (fence-aware: code blocks are
+  not split).
+- Subslide separator = a line of its own ``--`` (fence-aware), ONLY inside
+  a slide: splits it into vertically stacked subslides (Reveal nest
+  <section><section>…</section></section>). Each segment is parsed like a
+  normal slide (own directives/notes/background).
+- Each slide may start (consecutive lines) with directives:
+    layout: center | topleft | default   (default: default)
+    transition: fade | slide | zoom | none | autoanimate   (default: autoanimate)
     class: [A-Za-z0-9_-]+
-    notes: <eine Zeile>
-    background: ![Titel](/media/…/datei.png) oder ![Titel](/media/…/datei.html)
-      (Bild bzw. .html-Applet als vollflächiger Folienhintergrund)
-      optionales {zoom=X} (Punkt optional, X > 0) — nur bei .html-Applets,
-      skaliert das Applet um den Faktor X (Iframe selbst wird vergrößert,
-      Layout-Box wird um 1/X verkleinert, damit der Applet-Inhalt scharf
-      vergrößert wird statt gecropped)
-- Spalten: Renderer-Seite (markdown-renderer.js) — ``@startcolumn[:gewicht]`` …
-  ``@nextcolumn[:gewicht]`` … ``@endcolumn``, nicht Teil des Folien-Parsers.
+    notes: <one line>
+    background: ![Title](/media/…/file.png) or ![Title](/media/…/file.html)
+      (image or .html applet as a full-bleed slide background)
+      optional {zoom=X} (dot optional, X > 0) — only for .html applets,
+      scales the applet by factor X (the iframe itself is enlarged,
+      the layout box is shrunk by 1/X so that the applet content is
+      enlarged sharply instead of being cropped)
+- Columns: renderer side (markdown-renderer.js) — ``@startcolumn[:weight]`` …
+  ``@nextcolumn[:weight]`` … ``@endcolumn``, not part of the slide parser.
 
-Das Theme (Design) pro Kurs ist ein JSON-Objekt (eine DB-Zeile pro Kurs):
+The theme (design) per course is a JSON object (one DB row per course):
     {
       "template": "light" | "dark" | "serif" | "simple",
-      "colors": {"primary", "accent", "background", "text"},  # je #rrggbb
+      "colors": {"primary", "accent", "background", "text"},  # each #rrggbb
       "font_scale": 0.6–1.5,
       "padding_scale": 0.3–1.5,
       "footer": true/false,
@@ -42,18 +42,18 @@ from typing import Optional
 
 from services.i18n import N_, tr
 
-# "default" (Standard): Titel oben, übriger Inhalt vertikal zentriert;
-# "topleft": Inhalt direkt unter dem Titel (Folien mit viel Text).
+# "default" (standard): title on top, remaining content vertically centered;
+# "topleft": content directly below the title (slides with a lot of text).
 LAYOUTS = ("center", "topleft", "default")
-# "autoanimate" ist die Standard-Transition (Reveal-Auto-Animate: Inhalte
-# animieren zwischen den Folien ineinander); fade/slide/zoom/none sind die
-# klassischen Reveal-Transitions.
+# "autoanimate" is the default transition (Reveal auto-animate: contents
+# animate into each other between slides); fade/slide/zoom/none are the
+# classic Reveal transitions.
 TRANSITIONS = ("fade", "slide", "zoom", "none", "autoanimate")
 DEFAULT_TRANSITION = "autoanimate"
 COLOR_KEYS = ("primary", "accent", "background", "text")
 
-# Feste Seitenverhältnisse (Key → numerischer Wert Breite/Höhe).
-# Der Key wird im Theme gespeichert; Default ist "16:9".
+# Fixed aspect ratios (key → numeric width/height value).
+# The key is stored in the theme; default is "16:9".
 ASPECT_RATIOS: dict[str, float] = {
     "4:3": 4 / 3,
     "3:2": 3 / 2,
@@ -76,13 +76,13 @@ DEFAULT_ASPECT = "16:9"
 BOARD_THEMES = ("whiteboard", "chalkboard")
 DEFAULT_BOARD = "whiteboard"
 
-# Logo: Ecke der Folie (Key) + Skalierung (1.0 = Default-Größe 2.6em).
+# Logo: corner of the slide (key) + scale (1.0 = default size 2.6em).
 LOGO_POSITIONS = ("top-left", "top-right", "bottom-left", "bottom-right")
 DEFAULT_LOGO_POSITION = "top-right"
 LOGO_SCALE_MIN = 0.5
 LOGO_SCALE_MAX = 2.0
 
-# Template-Defaults (Farben; font: Serifen-Fallback für das "serif"-Template)
+# Template defaults (colors; font: serif fallback for the "serif" template)
 THEME_TEMPLATES: dict[str, dict] = {
     "light": {"primary": "#1d4ed8", "accent": "#2563eb", "background": "#ffffff", "text": "#1f2937", "font": ""},
     "dark": {"primary": "#60a5fa", "accent": "#fbbf24", "background": "#0f172a", "text": "#e5e7eb", "font": ""},
@@ -93,37 +93,37 @@ THEME_TEMPLATES: dict[str, dict] = {
 FONT_SCALE_MIN = 0.6
 FONT_SCALE_MAX = 1.5
 
-# Innenabstand der Folien (1.0 = Default 1.5em/2.5em/2.4em).
+# Slide padding (1.0 = default 1.5em/2.5em/2.4em).
 PADDING_SCALE_MIN = 0.3
 PADDING_SCALE_MAX = 2.0
 
-# Fußzeilen-Schriftgröße (1.0 = Default 0.5em).
+# Footer font size (1.0 = default 0.5em).
 FOOTER_SCALE_MIN = 0.5
 FOOTER_SCALE_MAX = 2.0
 
 
 class SlideError(ValueError):
-    """Fehler beim Parsen/Validieren von Slides oder Themes (deutsche Meldung)."""
+    """Error while parsing/validating slides or themes (German message)."""
 
 
 @dataclass
 class Slide:
-    """Eingeparste Folie: Direktiven + Folientext.
+    """Parsed slide: directives + slide text.
 
-    Ein Block mit ≥2 ``--``-Segmenten wird zu einem Stack: ``children`` ist
-    dann die Liste der (vertikalen) Unterfolien, der Stack selbst ist ein
-    leerer Container (``columns == [""]``, keine Direktiven)."""
+    A block with ≥2 ``--`` segments becomes a stack: ``children`` is
+    then the list of (vertical) subslides, the stack itself is an
+    empty container (``columns == [""]``, no directives)."""
 
-    layout: str = "default"  # Default: Titel oben, Rest vertikal zentriert
+    layout: str = "default"  # default: title on top, rest vertically centered
     transition: Optional[str] = None
     css_class: Optional[str] = None
     notes: Optional[str] = None
-    background: Optional[str] = None  # Rohwert der background:-Richtlinie (![Titel](…))
-    # Immer genau 1 Eintrag: der Folientext (Markdown).
-    # Spalten (@startcolumn … @nextcolumn … @endcolumn) sind Renderer-Seite
-    # (markdown-renderer.js) und Teil des Texts, kein eigener Parser-Begriff.
+    background: Optional[str] = None  # raw value of the background: directive (![Titel](…))
+    # Always exactly 1 entry: the slide text (Markdown).
+    # Columns (@startcolumn … @nextcolumn … @endcolumn) are renderer side
+    # (markdown-renderer.js) and part of the text, not a parser concept of their own.
     columns: list[str] = field(default_factory=lambda: [""])
-    children: list["Slide"] = field(default_factory=list)  # nur bei Stacks (`--`)
+    children: list["Slide"] = field(default_factory=list)  # only for stacks (`--`)
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -133,18 +133,18 @@ class Slide:
 _FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _DIRECTIVE = re.compile(r"^(layout|transition|class|notes|background):\s*(\S.*)$")
 _CLASS = re.compile(r"^[A-Za-z0-9_-]+$")
-# background: Markdown-Bild-/Applet-Snippet ![Titel](/media/…) ohne Zusätze
-# (kein Label/Attribute) — der Pfad darf kein Whitespace enthalten.
-# Optionales {zoom=X} am Ende (Punkt optional) — wird serverseitig nur auf
-# valide Syntax geprüft; die Auswirkung (Iframe skalieren) hat nur .html-
-# Applets (Klient-Seite, s. slides.js/wireBgZoom).
-# { im Pfad ausgeschlossen: sonst würde ein falsch platziertes {zoom=X}
-# (innerhalb der Klammer) stillschweigend als Pfadteil verschluckt.
+# background: Markdown image/applet snippet ![Title](/media/…) without extras
+# (no label/attributes) — the path must not contain whitespace.
+# Optional {zoom=X} at the end (dot optional) — on the server only checked for
+# valid syntax; the effect (scaling the iframe) applies only to .html
+# applets (client side, see slides.js/wireBgZoom).
+# { excluded from the path: otherwise a misplaced {zoom=X}
+# (inside the brackets) would be silently swallowed as part of the path.
 _BG_IMAGE = re.compile(r"^!\[[^\]]*\]\([^)\s{]+\)(?:[ \t]*\{\.?zoom=[\d.]+\})?$")
 
 
 def _split_slides(content: str) -> list[str]:
-    """Teilt den Inhalt an Zeilen mit exakt ``---`` (fence-aware)."""
+    """Splits the content at lines of exactly ``---`` (fence-aware)."""
     blocks: list[str] = []
     current: list[str] = []
     fence_char = ""
@@ -173,10 +173,10 @@ def _split_slides(content: str) -> list[str]:
 
 
 def _split_vertical(block: str) -> list[str]:
-    """Teilt einen Folien-Block an Zeilen mit exakt ``--`` (fence-aware) in
-    Segmente: 1 Segment = normale Folie, ≥2 = vertikal gestapelte
-    Unterfolien. Exakter Zeilenabgleich, damit ``--`` nie die ersten beiden
-    Zeichen von ``---`` matcht (dafür ist ``_split_slides`` zuständig)."""
+    """Splits a slide block at lines of exactly ``--`` (fence-aware) into
+    segments: 1 segment = normal slide, ≥2 = vertically stacked
+    subslides. Exact line matching so that ``--`` never matches the first two
+    characters of ``---`` (``_split_slides`` is responsible for that)."""
     segments: list[str] = []
     current: list[str] = []
     fence_char = ""
@@ -205,7 +205,7 @@ def _split_vertical(block: str) -> list[str]:
 
 
 def _parse_block(block: str, index: int) -> Slide:
-    """Parsert ein Folien-Block (Richtlinien + Folientext) streng."""
+    """Strictly parses a slide block (directives + slide text)."""
     lines = block.splitlines()
     slide = Slide()
     seen: set[str] = set()
@@ -254,19 +254,19 @@ def _parse_block(block: str, index: int) -> Slide:
             slide.notes = value
         i += 1
 
-    # Spalten (@startcolumn … @nextcolumn … @endcolumn) sind Renderer-Seite
-    # (markdown-renderer.js) — der Folientext bleibt ein einziger Part.
+    # Columns (@startcolumn … @nextcolumn … @endcolumn) are renderer side
+    # (markdown-renderer.js) — the slide text remains a single part.
     slide.columns = ["\n".join(lines[i:]).strip()]
     return slide
 
 
 def parse_slides(content: str) -> list[Slide]:
-    """Parst ein Slide-Deck (strikt). Leerer Inhalt → leere Liste.
+    """Parses a slide deck (strict). Empty content → empty list.
 
-    Ein Block mit ≥2 ``--``-Segmenten wird zu einem Stack: leerer
-    Eltern-Slide mit ``children`` (jedes Segment = eine Unterfolie; die
-    Fehlernummer bezieht sich auf die umgebende Folie, d.h. den
-    ``---``-Block)."""
+    A block with ≥2 ``--`` segments becomes a stack: empty
+    parent slide with ``children`` (each segment = one subslide; the
+    error number refers to the enclosing slide, i.e. the
+    ``---`` block)."""
     if not content or not content.strip():
         return []
     slides: list[Slide] = []
@@ -282,23 +282,23 @@ def parse_slides(content: str) -> list[Slide]:
 
 
 def slide_count(content: str) -> int:
-    """Anzahl anzeigbarer (Blatt-)Folien, fehlerverzeihend — für
-    Kachel-Badges & Listen. Ein Stack zählt jede ``--``-Unterfolie
-    (stimmt mit Reveal's Folienzähler überein)."""
+    """Number of displayable (leaf) slides, error-tolerant — for
+    tile badges & lists. A stack counts each ``--`` subslide
+    (matches Reveal's slide counter)."""
     if not content or not content.strip():
         return 0
     return sum(len(_split_vertical(b)) for b in _split_slides(content))
 
 
 def strip_slide_notes(content: str) -> str:
-    """Entfernt die ``notes:``-Richtlinien aus einem Slide-Deck (fence-aware).
+    """Removes the ``notes:`` directives from a slide deck (fence-aware).
 
-    Sprechernotizen dürfen Nicht-Tutoren nicht erreichen (API-Response →
-    nicht im DOM). Die Richtlinie wird nur in ihrer gültigen Position
-    (Richtlinienkette am Folienanfang, aufeinanderfolgende Zeilen) entfernt;
-    alles andere bleibt unverändert — auch ``notes: …`` im Fließtext oder
-    in Codeblöcken. ``--``-Zeilen sind ebenfalls Blockgrenzen (die
-    Richtlinienkette einer Unterfolie wird so korrekt erkannt).
+    Speaker notes must not reach non-tutors (API response →
+    not in the DOM). The directive is only removed in its valid position
+    (directive chain at the start of a slide, consecutive lines);
+    everything else stays unchanged — also ``notes: …`` in running text or
+    in code blocks. ``--`` lines are also block boundaries (the
+    directive chain of a subslide is thus recognized correctly).
     """
     if not content:
         return ""
@@ -309,8 +309,8 @@ def strip_slide_notes(content: str) -> str:
     fence_len = 0
 
     def flush_block() -> None:
-        # Richtlinienkette am Blockanfang (wie _parse_block): führende
-        # Leerzeilen überspringen, dann aufeinanderfolgende "key: value"-Zeilen.
+        # Directive chain at the block start (like _parse_block): skip leading
+        # blank lines, then consecutive "key: value" lines.
         n = len(block_lines)
         i = 0
         while i < n and not block_lines[i].strip():
@@ -321,7 +321,7 @@ def strip_slide_notes(content: str) -> str:
         for k in range(i, j):
             m = _DIRECTIVE.match(block_lines[k])
             if m and m.group(1) == "notes":
-                continue  # Sprechernotiz filtern
+                continue  # filter out speaker note
             out_lines.append(block_lines[k])
         out_lines.extend(block_lines[j:])
         block_lines.clear()
@@ -353,13 +353,13 @@ def strip_slide_notes(content: str) -> str:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# LLM-Edits: stellenweise Änderungen am bestehenden Deck
+# LLM edits: in-place changes to the existing deck
 # ═══════════════════════════════════════════════════════════════════
 
 def numbered_slide_content(content: str) -> str:
-    """Deck mit expliziten Foliennummern („%% Folie N %%“-Marker) — für den
-    LLM-Prompt, damit das LLM in „content_edits“ fehlerfrei auf Folien
-    referenzieren kann. Die Marker sind KEIN Teil des Deck-Inhalts.
+    """Deck with explicit slide numbers ("%% Folie N %%" markers) — for the
+    LLM prompt so the LLM can reference slides without error in "content_edits".
+    The markers are NOT part of the deck content.
     """
     if not content or not content.strip():
         return ""
@@ -368,8 +368,8 @@ def numbered_slide_content(content: str) -> str:
 
 
 def _validate_single_slide(block: str, edit_no: int, op: str) -> str:
-    """Validiert Folieninhalt für replace_slide/insert_slide_after:
-    nicht leer, ohne Folientrenner (fence-aware), strikt parsbar."""
+    """Validates slide content for replace_slide/insert_slide_after:
+    not empty, without slide separator (fence-aware), strictly parsable."""
     b = (block or "").strip()
     if not b:
         raise SlideError(tr("Edit {n} (“{op}”): slide content is empty.", n=edit_no, op=op))
@@ -382,8 +382,8 @@ def _validate_single_slide(block: str, edit_no: int, op: str) -> str:
 
 
 def _normalize_ws(text: str) -> tuple[str, list[int]]:
-    """Komprimiert Whitespace-Runs auf ein einzelnes Leerzeichen.
-    Liefert (normalisierte Zeichenkette, Originalindizes der normalisierten Zeichen)."""
+    """Collapses whitespace runs to a single space.
+    Returns (normalized string, original indices of the normalized characters)."""
     chars: list[str] = []
     pos: list[int] = []
     in_ws = False
@@ -401,11 +401,11 @@ def _normalize_ws(text: str) -> tuple[str, list[int]]:
 
 
 def _resolve_span(content: str, old: str, edit_no: int) -> tuple[int, int]:
-    """Span eines kurzen Snippets, das EXAKT EINMAL im Inhalt vorkommt und
-    innerhalb EINER (Unter-)Folie bleibt (kein Folien- oder Unterfolien-
-    trenner, fence-aware). Zuerst exakte Suche; als Fallback
-    whitespace-insensitive Suche (Zeilenumbrüche/mehrere Leerzeichen
-    normalisiert)."""
+    """Span of a short snippet that occurs EXACTLY ONCE in the content and
+    stays within ONE (sub)slide (no slide or subslide
+    separator, fence-aware). Exact search first; as a fallback
+    whitespace-insensitive search (line breaks/multiple spaces
+    normalized)."""
     if not (old or "").strip():
         raise SlideError(tr("Edit {n} (“replace_span”): “old” is empty.", n=edit_no))
     old_blocks = _split_slides(old)
@@ -435,8 +435,8 @@ def _resolve_span(content: str, old: str, edit_no: int) -> tuple[int, int]:
 
 
 def _slide_number(raw: object, edit_no: int, op: str) -> int:
-    """Foliennummer aus einem Edit („slide“) — int, ganzwertiges float oder
-    Ziffern-String; alle anderen Werte → SlideError."""
+    """Slide number from an edit ("slide") — int, integral float or
+    digit string; all other values → SlideError."""
     if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
         raise SlideError(tr("Edit {n} (“{op}”): “slide” must be a number.", n=edit_no, op=op))
     if isinstance(raw, str):
@@ -450,25 +450,25 @@ def _slide_number(raw: object, edit_no: int, op: str) -> int:
 
 
 def apply_slide_edits(content: str, edits: object) -> str:
-    """Wendet die LLM-Edit-Liste („content_edits“) auf ein bestehendes
-    Slide-Deck an.
+    """Applies the LLM edit list ("content_edits") to an existing
+    slide deck.
 
     Ops:
-    - {"op": "replace_slide", "slide": N, "content": "..."}   Folie N ersetzen
+    - {"op": "replace_slide", "slide": N, "content": "..."}   replace slide N
     - {"op": "insert_slide_after", "slide": N, "content": "..."}
-      neue Folie nach N (0 = als erste Folie)
-    - {"op": "delete_slide", "slide": N}                       Folie N löschen
+      new slide after N (0 = as first slide)
+    - {"op": "delete_slide", "slide": N}                       delete slide N
     - {"op": "replace_span", "old": "...", "new": "..."}
-      kurzes, eindeutig vorkommendes Snippet innerhalb EINER (Unter-)Folie
-      ersetzen (darf weder „---“ noch „--“ überspannen)
+      replace a short, uniquely occurring snippet within ONE (sub)slide
+      (must span neither "---" nor "--")
 
-    Die Foliennummern beziehen sich auf das Deck VOR der Bearbeitung. Eine
-    Folie kann „--“-Unterfolien enthalten: replace_slide/delete_slide wirken
-    auf die ganze Folie (inkl. aller Unterfolien); der „content“ von
-    replace_slide/insert_slide_after darf selbst „--“-Unterfolien enthalten.
-    Gibt den neuen Inhalt zurück; wirft SlideError, wenn ein Edit ungültig
-    oder mehrdeutig ist (unbekanntes op, Foliennummer außerhalb des Bereichs,
-    „old“ nicht eindeutig) — dann wird nichts angewendet.
+    The slide numbers refer to the deck BEFORE editing. A
+    slide can contain "--" subslides: replace_slide/delete_slide act
+    on the whole slide (incl. all subslides); the "content" of
+    replace_slide/insert_slide_after may itself contain "--" subslides.
+    Returns the new content; raises SlideError if an edit is invalid
+    or ambiguous (unknown op, slide number out of range,
+    "old" not unique) — then nothing is applied.
     """
     if not isinstance(edits, list) or not edits:
         raise SlideError(tr("“content_edits” is not a (non-empty) list of edit objects."))
@@ -482,7 +482,7 @@ def apply_slide_edits(content: str, edits: object) -> str:
     deleted: set[int] = set()
     inserts: dict[int, list[str]] = {}
     span_edits: list[tuple[int, str, str]] = []
-    touched: dict[int, str] = {}  # Folie → op (Konflikt-Erkennung replace/delete)
+    touched: dict[int, str] = {}  # slide → op (conflict detection replace/delete)
 
     for i, edit in enumerate(edits):
         edit_no = i + 1
@@ -527,9 +527,9 @@ def apply_slide_edits(content: str, edits: object) -> str:
         else:
             raise SlideError(tr("Edit {n}: unknown “op” {op}.", n=edit_no, op=repr(op)))
 
-    # Folien-Ops in einem Pass auf die Original-Blöcke (Einfüge-Reihenfolge
-    # der Edits erhalten); dann Snippet-Ops sequenziell auf den zusammen-
-    # gefügten Inhalt (frischer Eindeutigs-Check pro Edit).
+    # Slide ops in one pass on the original blocks (insertion order
+    # of the edits preserved); then snippet ops sequentially on the merged
+    # content (fresh uniqueness check per edit).
     out_blocks: list[str] = list(inserts.get(0, []))
     for k in range(1, n + 1):
         if k not in deleted:
@@ -542,9 +542,9 @@ def apply_slide_edits(content: str, edits: object) -> str:
         s, e = _resolve_span(new_content, old, edit_no)
         new_content = new_content[:s] + new + new_content[e:]
 
-    # Mehrere Leerzeilen, die durch Edits entstehen können, zusammenziehen.
+    # Collapse multiple blank lines that edits can produce.
     new_content = re.sub(r"\n{3,}", "\n\n", new_content)
-    # Finale strenge Validierung (leeres Deck nach Delete-all ist gültig).
+    # Final strict validation (an empty deck after delete-all is valid).
     parse_slides(new_content)
     return new_content
 
@@ -557,7 +557,7 @@ _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def _clamp_font_scale_lenient(value) -> float:
-    """Clamping für die Anzeige (unzulässige Werte → 1.0, kein Fehler)."""
+    """Clamping for display (invalid values → 1.0, no error)."""
     try:
         return min(FONT_SCALE_MAX, max(FONT_SCALE_MIN, float(value)))
     except (TypeError, ValueError):
@@ -565,7 +565,7 @@ def _clamp_font_scale_lenient(value) -> float:
 
 
 def _clamp_font_scale(value) -> float:
-    """Clamping für die Validierung (PUT); unzulässige Werte → SlideError."""
+    """Clamping for validation (PUT); invalid values → SlideError."""
     try:
         fs = float(value)
     except (TypeError, ValueError):
@@ -574,7 +574,7 @@ def _clamp_font_scale(value) -> float:
 
 
 def _clamp_padding_scale_lenient(value) -> float:
-    """Clamping für die Anzeige (unzulässige Werte → 1.0, kein Fehler)."""
+    """Clamping for display (invalid values → 1.0, no error)."""
     try:
         return min(PADDING_SCALE_MAX, max(PADDING_SCALE_MIN, float(value)))
     except (TypeError, ValueError):
@@ -582,7 +582,7 @@ def _clamp_padding_scale_lenient(value) -> float:
 
 
 def _clamp_padding_scale(value) -> float:
-    """Clamping für die Validierung (PUT); unzulässige Werte → SlideError."""
+    """Clamping for validation (PUT); invalid values → SlideError."""
     try:
         ps = float(value)
     except (TypeError, ValueError):
@@ -591,7 +591,7 @@ def _clamp_padding_scale(value) -> float:
 
 
 def _clamp_footer_scale_lenient(value) -> float:
-    """Clamping für die Anzeige (unzulässige Werte → 1.0, kein Fehler)."""
+    """Clamping for display (invalid values → 1.0, no error)."""
     try:
         return min(FOOTER_SCALE_MAX, max(FOOTER_SCALE_MIN, float(value)))
     except (TypeError, ValueError):
@@ -599,7 +599,7 @@ def _clamp_footer_scale_lenient(value) -> float:
 
 
 def _clamp_footer_scale(value) -> float:
-    """Clamping für die Validierung (PUT); unzulässige Werte → SlideError."""
+    """Clamping for validation (PUT); invalid values → SlideError."""
     try:
         fs = float(value)
     except (TypeError, ValueError):
@@ -608,7 +608,7 @@ def _clamp_footer_scale(value) -> float:
 
 
 def _clamp_logo_scale_lenient(value) -> float:
-    """Clamping für die Anzeige (unzulässige Werte → 1.0, kein Fehler)."""
+    """Clamping for display (invalid values → 1.0, no error)."""
     try:
         return min(LOGO_SCALE_MAX, max(LOGO_SCALE_MIN, float(value)))
     except (TypeError, ValueError):
@@ -616,7 +616,7 @@ def _clamp_logo_scale_lenient(value) -> float:
 
 
 def _clamp_logo_scale(value) -> float:
-    """Clamping für die Validierung (PUT); unzulässige Werte → SlideError."""
+    """Clamping for validation (PUT); invalid values → SlideError."""
     try:
         ls = float(value)
     except (TypeError, ValueError):
@@ -625,7 +625,7 @@ def _clamp_logo_scale(value) -> float:
 
 
 def resolve_theme(raw: Optional[dict]) -> dict:
-    """Füllt ein (ggf. unvollständiges) Theme mit Template-Defaults auf (lenient)."""
+    """Fills up a (possibly incomplete) theme with template defaults (lenient)."""
     raw = raw or {}
     template = raw.get("template") if raw.get("template") in THEME_TEMPLATES else "light"
     base = THEME_TEMPLATES[template]
@@ -658,7 +658,7 @@ def resolve_theme(raw: Optional[dict]) -> dict:
 
 
 def validate_theme(raw) -> dict:
-    """Validiert ein Theme streng (PUT) und liefert die normalisierte Form."""
+    """Strictly validates a theme (PUT) and returns the normalized form."""
     if not isinstance(raw, dict):
         raise SlideError(tr("The theme must be a JSON object."))
 

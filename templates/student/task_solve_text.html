@@ -7,9 +7,9 @@
           <div class="flex items-center justify-between mb-3">
             <div class="flex items-center gap-3">
               <h2 class="font-semibold text-gray-800">{{ _("Your solution") }}</h2>
-              <!-- Draft-Autosave-Status; Initialwert = letzter gespeicherter Stand
-                   (UTC-ISO per data-Attribut → JS rechnet in Browser-Lokalzeit um,
-                   identisch zur Live-Anzeige; s. [data-ts]-Muster in base.html) -->
+              <!-- Draft autosave status; initial value = last saved state
+                        (UTC ISO via data attribute → JS converts to browser local time,
+                        identical to the live display; see [data-ts] pattern in base.html) -->
               <span id="text-draft-state" class="text-xs text-gray-400"
                     {% if draft_updated_at %}data-updated-at="{{ utc_iso(draft_updated_at) }}"{% endif %}></span>
               <button id="reset-template-btn" type="button"
@@ -23,15 +23,15 @@
           {% if task.text_template %}
           <p class="text-xs text-gray-500 mb-2">💡 {{ _("Please enter your solution directly into the given template (e.g. gaps/table).") }}</p>
           {% endif %}
-          <!-- createMdSplitView() baut um die Textarea die Edit/Preview-Split-View
-               (Toggle, Panes mit Trenner, Höhen-Grip, Scroll-Sync; s. markdown-renderer.js) -->
+          <!-- createMdSplitView() builds the edit/preview split view around the textarea
+                    (toggle, panes with divider, height grip, scroll sync; see markdown-renderer.js) -->
           <textarea id="text-solution"
                     class="w-full text-sm"
                     placeholder="{{ _('Write your solution here...') }}&#10;&#10;{{ _('You can use Markdown: **bold**, *italic*, - lists, $Math$, $$Display-Math$$') }}">{% if draft_solution is not none %}{{ draft_solution }}{% else %}{{ task.text_template or '' }}{% endif %}</textarea>
-          <!-- Unified toolbar unter dem Editor: Edit/Preview (von
-               createMdSplitView injiziert) + Foto/Zeichnen-Toggle -->
+          <!-- Unified toolbar below the editor: edit/preview (injected by
+                    createMdSplitView) + photo/draw toggle -->
           <div id="text-editor-toolbar" class="flex items-center gap-2 mt-2">
-            <!-- Toggle buttons: Foto / Zeichnen -->
+            <!-- Toggle buttons: photo / draw -->
             <div id="latex-toggle-group" class="flex items-center rounded-lg border border-gray-300 overflow-hidden">
               <button id="latex-toggle-photo" type="button"
                       class="text-gray-500 hover:text-gray-700 text-sm px-3 py-1.5 transition inline-flex items-center gap-1.5"
@@ -182,7 +182,7 @@
 {% endblock %}
 
 {% block solve_scripts %}
-  // ─── Reset auf Vorlage ─────────────────────────────────────
+  // ─── Reset to template ─────────────────────────────────────
   const TEXT_TEMPLATE = {{ (task.text_template or '') | tojson }};
   (function () {
     document.getElementById("reset-template-btn")?.addEventListener("click", () => {
@@ -193,11 +193,11 @@
         : _("Delete your current text completely?");
       if (!confirm(msg)) return;
       ed.setValue(TEXT_TEMPLATE);
-      // Textarea-Fallback (ohne CodeMirror) feuert kein input-Event →
-      // Autosave (onValueChange) würde sonst nicht greifen.
+      // Textarea fallback (without CodeMirror) fires no input event →
+      // autosave (onValueChange) would otherwise not kick in.
       if (!ed.cm) ed.textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      // CM: setValue feuert change → Autosave läuft. Flush triggert beides
-      // sofort, statt das 3-s-Debounce abwarten zu müssen.
+      // CM: setValue fires change → autosave runs. Flush triggers both
+      // immediately instead of having to wait for the 3 s debounce.
       if (window._textDraftSave) window._textDraftSave.flush();
     });
   })();
@@ -383,7 +383,7 @@
     let currentStrokeWidth = 4;
 
     // Fixed high internal resolution – CSS object-contain handles visual scaling
-    // No toDataURL/drawImage round-trip → keine Block-Artefakte
+    // No toDataURL/drawImage round-trip → no block artifacts
     const INTERNAL_W = 2000, INTERNAL_H = 1125;
 
     function setupCanvas() {
@@ -451,7 +451,7 @@
         drawCanvasTop = r.top;
         // Snapshot for undo: synchronous but only ONCE per stroke (not 120×/sec)
         preStrokeSnapshot = saveCanvasSnapshot();
-        // Batch stroke: beginPath once, stroke once at end → ~40× weniger GPU-Flushes
+        // Batch stroke: beginPath once, stroke once at end → ~40× fewer GPU flushes
         const [sx, sy, scale] = getPos(e);
         latexCtx.beginPath();
         latexCtx.moveTo(sx, sy);
@@ -619,8 +619,8 @@
       showPhotoMode();
     }
 
-    // Manche Mobilgeraete melden andere MIMEs (z. B. "image/jpg" oder leer) —
-    // deshalb loest ueber MIME ODER Dateiendung.
+    // Some mobile devices report other MIMEs (e.g. "image/jpg" or empty) —
+    // therefore resolve via MIME OR file extension.
     function imageMime(file) {
       let t = (file.type || "").toLowerCase();
       if (t === "image/jpg") t = "image/jpeg";
@@ -713,8 +713,8 @@
         if (queueCancelled) break;
         await readQueueItem(item);
       }
-      // Value erst NACH dem Einlesen leeren: einige Browser (v. a. iOS)
-      // geben die gewaehlten Dateien nach einem Input-Reset nicht mehr frei.
+      // Clear the value only AFTER reading: some browsers (esp. iOS)
+      // no longer release the chosen files after an input reset.
       fileInput.value = "";
       const unreadCount = newItems.filter((q) => !q.dataUrl).length;
       if (unreadCount) showToast(_("{n} photo(s) could not be read – details in the list.", { n: unreadCount }), "error");
@@ -780,8 +780,8 @@
       if (queueSortable) queueSortable.option("disabled", queueProcessing);
     }
 
-    // Erstes Lesen kurz verzögert: Android-Chrome braucht nach schneller
-    // Multi-Auswahl noch einen Moment, bis die Dateien lesbar sind.
+    // First read slightly delayed: Android Chrome needs a moment after a quick
+    // multi-select until the files are readable.
     async function readQueueItem(item) {
       item.status = "reading";
       renderQueue();
@@ -923,7 +923,7 @@
         body: JSON.stringify({
           image_base64: base64Data,
           mime_type: mimeType,
-          // Nutzungs-Protokoll (Begleitforschung): nur Metadaten, kein Bild
+          // Usage log (accompanying research): metadata only, no image
           task_id: {{ task.id }},
           source: "photo"
         }),
@@ -968,7 +968,7 @@
         body: JSON.stringify({
           image_base64: base64Data,
           mime_type: "image/jpeg",
-          // Nutzungs-Protokoll (Begleitforschung): nur Metadaten, kein Bild
+          // Usage log (accompanying research): metadata only, no image
           task_id: {{ task.id }},
           source: "draw"
         }),
@@ -1017,9 +1017,9 @@
       const textarea = document.getElementById("text-solution");
 
       if (cm) {
-        // CodeMirror aktiv: an der Cursor-Position einfügen; das Change-
-        // Event aktualisiert die Live-Preview automatisch.
-        ed.ensureEdit(); // Editor sicher sichtbar (Split-View)
+        // CodeMirror active: insert at the cursor position; the change
+        // event updates the live preview automatically.
+        ed.ensureEdit(); // make sure editor is visible (split view)
         const pos = cm.getCursor();
         const before = cm.getValue().slice(0, cm.indexFromPos(pos));
         const prefix = (before.length > 0 && !before.endsWith("\n")) ? "\n" : "";

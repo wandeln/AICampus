@@ -1,14 +1,14 @@
 """
-Zusatzmaterialien (Info-Tab): Dateien + Ordner je Kurs.
+Additional materials (info tab): files + folders per course.
 
-  GET    /api/courses/{cid}/files                  Liste (flach, Client baut Baum)
-  POST   /api/courses/{cid}/files/folders          Ordner anlegen       (PROF/TUTOR)
-  POST   /api/courses/{cid}/files/upload           1 Datei hochladen    (PROF/TUTOR)
-  PATCH  /api/courses/{cid}/files/{id}             umbenennen           (PROF/TUTOR)
-  PUT    /api/courses/{cid}/files/arrange          verschieben/sortieren (PROF/TUTOR)
-  DELETE /api/courses/{cid}/files/{id}             Soft Delete inkl. Unterbaum
-  GET    /api/courses/{cid}/files/{id}/{name}      Download (Mitglieder; ?download=1 erzwingt Speichern)
-  GET    /api/courses/{cid}/files/zip[?folder_id=] Ordner / alle Zusatzmaterialien als Zip
+  GET    /api/courses/{cid}/files                  List (flat, client builds the tree)
+  POST   /api/courses/{cid}/files/folders          Create folder        (PROF/TUTOR)
+  POST   /api/courses/{cid}/files/upload           Upload 1 file        (PROF/TUTOR)
+  PATCH  /api/courses/{cid}/files/{id}             Rename               (PROF/TUTOR)
+  PUT    /api/courses/{cid}/files/arrange          Move/sort            (PROF/TUTOR)
+  DELETE /api/courses/{cid}/files/{id}             Soft delete incl. subtree
+  GET    /api/courses/{cid}/files/{id}/{name}      Download (members; ?download=1 forces saving)
+  GET    /api/courses/{cid}/files/zip[?folder_id=] Folder / all additional materials as zip
 
 Plan: docs/LLM-plans/course-files.md
 """
@@ -49,7 +49,7 @@ def _node(session: Session, course_id: int, file_id: int) -> CourseFile:
 
 
 def _folder_id(session: Session, course_id: int, parent_id: Optional[int]) -> Optional[int]:
-    """parent_id validieren (None = oberste Ebene)."""
+    """Validate parent_id (None = top level)."""
     if parent_id is None:
         return None
     f = _node(session, course_id, parent_id)
@@ -100,7 +100,7 @@ async def upload_file(
     course_id: int,
     file: UploadFile = File(...),
     parent_id: Optional[int] = Form(None),
-    path: str = Form(""),   # relativer Pfad beim Ordner-Upload, z. B. „Woche 1/blatt.pdf"
+    path: str = Form(""),   # relative path for folder upload, e.g. "Week 1/sheet.pdf"
     session: Session = Depends(get_session),
     uc: tuple[User, int] = Depends(_EDIT),
 ):
@@ -111,7 +111,7 @@ async def upload_file(
     if not name:
         raise HTTPException(400, tr("Invalid file name."))
 
-    # Erst auf Disk streamen (Größenlimit), dann DB-Zeile anlegen
+    # First stream to disk (size limit), then create the DB row
     d = cfs.course_dir(course_id)
     d.mkdir(parents=True, exist_ok=True)
     tmp = d / f".upload_{uuid.uuid4().hex}"
@@ -126,7 +126,7 @@ async def upload_file(
                 out.write(chunk)
 
         pid = _folder_id(session, course_id, parent_id)
-        for folder_name in parts[:-1]:  # Ordnerstruktur des Uploads nachbauen
+        for folder_name in parts[:-1]:  # Rebuild the folder structure of the upload
             pid = cfs.ensure_folder(session, course_id, pid, folder_name, user.id).id
         mime = mimetypes.guess_type(name)[0] or file.content_type or "application/octet-stream"
         f = CourseFile(
@@ -176,8 +176,8 @@ async def arrange_files(
     session: Session = Depends(get_session),
     uc: tuple[User, int] = Depends(_EDIT),
 ):
-    """Neue Reihenfolge eines Ordners: alle `ids` landen (in dieser
-    Reihenfolge) in `parent_id` — Verschieben + Sortieren in einem."""
+    """New order of a folder: all `ids` end up (in this
+    order) in `parent_id` — move + sort in one."""
     body = await request.json()
     parent_id = _folder_id(session, course_id, body.get("parent_id"))
     ids = [int(i) for i in body.get("ids") or []]
@@ -217,7 +217,7 @@ async def download_zip(
     session: Session = Depends(get_session),
     uc: tuple[User, int] = Depends(_ANY),
 ):
-    """Ordner (folder_id) oder alle Zusatzmaterialien als Zip (temporär auf Disk)."""
+    """Folder (folder_id) or all additional materials as zip (temporary on disk)."""
     if folder_id is not None:
         name = _node(session, course_id, _folder_id(session, course_id, folder_id)).name
     else:
@@ -262,7 +262,7 @@ async def download_file(
 
 
 def _track_download(session: Session, user: User, f: CourseFile) -> None:
-    """Nur Studierende zählen; Dedupe 10 min (PDF-Viewer lädt per Range-Requests)."""
+    """Only students count; dedupe 10 min (PDF viewer loads via range requests)."""
     member = session.exec(
         select(UserCourse).where(UserCourse.user_id == user.id)
         .where(UserCourse.course_id == f.course_id)

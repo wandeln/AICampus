@@ -1,31 +1,31 @@
-# AICampus — Entwicklungs-Overlay: Live-Code + Auto-Reload (kein --build)
+# AICampus — development overlay: live code + auto-reload (no --build)
 #
-# Immer ZUSAMMEN mit dem Basissetzen (vom Repo-Root):
+# ALWAYS together with the base setup (from the repo root):
 #   docker compose -f deploy/compose.local.yml -f deploy/compose.dev.yml up -d aicampus
 #
-# Danach genügt bei Code-Änderungen KEIN Rebuild und KEIN weiterer Aufruf:
-#   - Python: uvicorn --reload startet die App automatisch neu
-#   - Templates: greifen sofort (Jinja2 auto-reload)
-#   - CSS/JS: greifen sofort (Bind-Mount; ?v= kommt per AICAMPUS_DEV=1
-#     aus der Datei-Mtime, statt vom (beim Start gebauten) Inhalts-Hash)
+# After that, code changes need NO rebuild and NO further call:
+#   - Python: uvicorn --reload restarts the app automatically
+#   - Templates: take effect immediately (Jinja2 auto-reload)
+#   - CSS/JS: take effect immediately (bind mount; ?v= comes from the file
+#     mtime via AICAMPUS_DEV=1, instead of the content hash built at start)
 #
-# Das Basimage (aicampus-app:local) stellt nur die Abhängigkeiten — es wird
-# nur nach requirements.txt-Änderungen (oder beim allerersten Setup)
-# neu gebaut:  ... up -d --build aicampus
+# The base image (aicampus-app:local) only provides the dependencies — it is
+# only rebuilt after requirements.txt changes (or on the very first setup):
+# ... up -d --build aicampus
 #
-# Zurück zum Normalbetrieb (ohne Overlay):
+# Back to normal operation (without the overlay):
 #   docker compose -f deploy/compose.local.yml up -d aicampus
 #
-# Der compute-agent-Dienst bleibt bewusst unberührt (Agent-Änderungen
-# weiterhin wie üblich mit --build compute-agent).
+# The compute-agent service is deliberately left untouched (agent changes
+# continue as usual with --build compute-agent).
 
 services:
   aicampus:
     environment:
       AICAMPUS_DEV: "1"
     volumes:
-      # Repo live in den Container (überlagert den eingebackenen Code).
-      # data/ wird zusätzlich spezifischer gemountet — gleicher Inhalt.
+      # Repo live into the container (overlays the baked-in code).
+      # data/ is additionally mounted more specifically — same content.
       - ../:/app
     command: >-
       python -m uvicorn main:app

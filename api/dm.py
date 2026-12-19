@@ -1,32 +1,32 @@
 """
-Messaging: plattform-weite Direktnachrichten + Gruppenchats (kursübergreifend).
+Messaging: platform-wide direct messages + group chats (cross-course).
 
-Jeder eingeloggte User kann mit jedem chatten. Gruppenchats verwaltet
-(umbenennen, Mitglieder) nur der Ersteller; jeder kann den Chat verlassen.
-Kein Löschen von Nachrichten (bewusst, s. docs/LLM-plans/messaging.md).
+Every logged-in user can chat with anyone. Group chats are managed
+(rename, members) only by the creator; anyone can leave the chat.
+No deletion of messages (deliberate, see docs/LLM-plans/messaging.md).
 
-Architektur-Basis: Kurs-Forum (Polling ?after_id= + SSE-Trigger + Read-State
-+ Ungelesen-Zähler). Realtime über den bestehenden Notification-Stream
-(Event "dm_message", Payload ohne Inhalt).
+Architectural basis: course forum (polling ?after_id= + SSE trigger + read state
++ unread counter). Realtime via the existing notification stream
+(event "dm_message", payload without content).
 
 Chats:
-- GET    /api/dm/chats               (eigene Chats + Ungelesen + letzte Nachricht)
-- POST   /api/dm/chats               (1:1-Chat starten; bestehender wird wiederverwendet)
-- POST   /api/dm/chats/group         (Gruppen-Chat anlegen)
-- PATCH  /api/dm/chats/{id}          (umbenennen, nur Ersteller)
-- POST   /api/dm/chats/{id}/members  (Mitglied hinzufügen, nur Ersteller)
-- DELETE /api/dm/chats/{id}/members/{user_id} (entfernen; sich selbst = verlassen)
+- GET    /api/dm/chats               (own chats + unread + last message)
+- POST   /api/dm/chats               (start 1:1 chat; an existing one is reused)
+- POST   /api/dm/chats/group         (create group chat)
+- PATCH  /api/dm/chats/{id}          (rename, creator only)
+- POST   /api/dm/chats/{id}/members  (add member, creator only)
+- DELETE /api/dm/chats/{id}/members/{user_id} (remove; yourself = leave)
 
-Nachrichten (im Chat):
+Messages (in the chat):
 - GET    /api/dm/chats/{id}/messages?after_id=N  (Polling)
 - POST   /api/dm/chats/{id}/messages
 - POST   /api/dm/chats/{id}/read?up_to_id=N
 
-Emoji-Reaktionen (Messenger-Stil, Toggle):
+Emoji reactions (messenger style, toggle):
 - POST   /api/dm/chats/{id}/messages/{message_id}/reactions  (Body {emoji})
 - GET    /api/dm/chats/{id}/messages/{message_id}/reactions
 
-User-Suche (für „Neuer Chat"):
+User search (for "New chat"):
 - GET    /api/users/search?q=
 """
 
@@ -82,7 +82,7 @@ def _require_membership(session: Session, chat: DmChat, viewer: User) -> None:
 
 
 def chat_member_map(session: Session, chat_ids: list[int]) -> dict[int, list[int]]:
-    """chat_id → [user_id, …] in einem Query (ohne N+1)."""
+    """chat_id → [user_id, …] in one query (no N+1)."""
     if not chat_ids:
         return {}
     rows = session.exec(
@@ -106,7 +106,7 @@ def _users_by_id(session: Session, user_ids: set[int]) -> dict[int, User]:
 
 def chat_title(session: Session, chat: DmChat, viewer: User,
                members: list[int], users: dict[int, User]) -> str:
-    """Titel aus der Sicht des Viewers: Gruppenname oder Name des Gegenübers."""
+    """Title from the viewer's perspective: group name or name of the counterpart."""
     if chat.name:
         return chat.name
     others = [u for u in (users.get(uid) for uid in members) if u and u.id != viewer.id]
@@ -165,11 +165,11 @@ def _chat_dict(
 
 
 def load_unread_counts(session: Session, user_id: int) -> dict[int, int]:
-    """Ungelesene Nachrichten pro Chat (eine Query über alle eigenen Chats).
+    """Unread messages per chat (one query across all own chats).
 
-    Eigene Nachrichten zählen nie als ungelesen (man hat sie ja geschickt) —
-    sonst würde der eigene Senden-Trigger (SSE) vor dem Read-State-Commit
-    kurzzeitig ein rotes Badge auslösen.
+    Own messages never count as unread (you sent them, after all) —
+    otherwise the own send trigger (SSE) would briefly cause a red badge
+    before the read-state commit.
     """
     sql = """
         SELECT m.chat_id, COUNT(*) AS cnt
@@ -184,7 +184,7 @@ def load_unread_counts(session: Session, user_id: int) -> dict[int, int]:
 
 
 def load_chats_payload(session: Session, viewer: User) -> list[dict[str, Any]]:
-    """Alle Chats des Users, zuletzt aktiver zuerst (ohne N+1)."""
+    """All chats of the user, most recently active first (no N+1)."""
     chats = session.exec(
         select(DmChat)
         .join(DmChatMember, DmChatMember.chat_id == DmChat.id)
@@ -196,9 +196,9 @@ def load_chats_payload(session: Session, viewer: User) -> list[dict[str, Any]]:
     chat_ids = [c.id for c in chats]  # type: ignore[misc]
     members = chat_member_map(session, chat_ids)
 
-    # 1:1-Chats ohne Nachrichten sind für beide Seiten unsichtbar — der Chat
-    # „existiert" erst ab der ersten Nachricht (sonst bekäme das Gegenüber
-    # einen leeren Chat bloß fürs Reinklicken). Gruppen bleiben sichtbar.
+    # 1:1 chats without messages are invisible to both sides — the chat
+    # "exists" only from the first message (otherwise the counterpart would get
+    # an empty chat just from clicking in). Groups stay visible.
     last_ids = dict(
         session.execute(
             text("SELECT chat_id, MAX(id) AS mid FROM dm_messages GROUP BY chat_id")
@@ -235,7 +235,7 @@ def load_chats_payload(session: Session, viewer: User) -> list[dict[str, Any]]:
 
 
 def _chat_dict_for(session: Session, chat: DmChat, viewer: User) -> dict[str, Any]:
-    """Einzelnes Chat-Dict mit frischen Member-, Last-Msg- und Ungelesen-Daten."""
+    """Single chat dict with fresh member, last-msg and unread data."""
     members = notifications.chat_member_ids(session, chat.id)
     users = _users_by_id(session, set(members))
     last_id = latest_message_id(session, chat.id)
@@ -245,7 +245,7 @@ def _chat_dict_for(session: Session, chat: DmChat, viewer: User) -> dict[str, An
 
 
 def _find_one_on_one(session: Session, a_id: int, b_id: int) -> Optional[DmChat]:
-    """Bestehenden 1:1-Chat zwischen zwei Users finden (sonst None)."""
+    """Find an existing 1:1 chat between two users (otherwise None)."""
     row = session.execute(
         text(
             """
@@ -274,7 +274,7 @@ def _ensure_member(session: Session, chat: DmChat, user_id: int) -> None:
 
 
 def _delete_chat(session: Session, chat: DmChat) -> None:
-    """Chat inkl. Nachrichten, Reaktionen, Read-States + DM-Benachrichtigungen löschen."""
+    """Delete chat incl. messages, reactions, read states + DM notifications."""
     msgs = session.exec(select(DmMessage).where(DmMessage.chat_id == chat.id)).all()
     reactions.delete_reactions_for_messages(session, reactions.KIND_DM, [m.id for m in msgs])
     for m in msgs:
@@ -314,10 +314,10 @@ def load_messages_payload(
     viewer: User,
     after_id: Optional[int] = None,
 ) -> list[dict[str, Any]]:
-    """Nachrichten des Chats chronologisch + Sender-Infos (ohne N+1).
+    """Messages of the chat chronologically + sender info (no N+1).
 
-    after_id: None → letzte DM_PAGE_SIZE (Initial-Load),
-              sonst nur Nachrichten mit id > after_id (Polling).
+    after_id: None → last DM_PAGE_SIZE (initial load),
+              otherwise only messages with id > after_id (polling).
     """
     msgs = session.exec(
         select(DmMessage)
@@ -346,7 +346,7 @@ def latest_message_id(session: Session, chat_id: int) -> int:
 
 
 def advance_read_state(session: Session, user_id: int, chat_id: int, target: int) -> None:
-    """Gelesen-Stand eines Chats vorrücken (nie zurück). Commit beim Aufrufer."""
+    """Advance the read state of a chat (never backwards). Commit by the caller."""
     if target <= 0:
         return
     rs = session.exec(
@@ -368,9 +368,9 @@ def advance_read_state(session: Session, user_id: int, chat_id: int, target: int
 
 
 def _mark_chat_notifications_read(session: Session, viewer: User, chat_id: int) -> None:
-    """Auto-Read: eigene dm_message-Benachrichtigungen des Chats als gelesen.
+    """Auto-read: mark own dm_message notifications of the chat as read.
 
-    Wer den Chat aufruft, sieht die Nachrichten ja im Chat (wie im Forum).
+    Whoever opens the chat sees the messages in the chat anyway (as in the forum).
     """
     try:
         result = session.exec(
@@ -382,7 +382,7 @@ def _mark_chat_notifications_read(session: Session, viewer: User, chat_id: int) 
             .values(read_at=datetime.now())
         )
         session.commit()
-        if result.rowcount:  # Glocke sofort updaten (alle Tabs), statt Poll abzuwarten
+        if result.rowcount:  # Update the bell immediately (all tabs) instead of waiting for the poll
             notifications.notify_read(viewer.id)  # type: ignore[arg-type]
     except Exception:
         session.rollback()
@@ -396,7 +396,7 @@ async def list_dm_chats(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Alle eigenen Chats (zuletzt aktiver zuerst) + Ungelesen-Zähler."""
+    """All own chats (most recently active first) + unread counter."""
     return load_chats_payload(session, viewer)
 
 
@@ -406,7 +406,7 @@ async def start_one_on_one_chat(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """1:1-Chat mit einem User starten (bestehender wird wiederverwendet)."""
+    """Start a 1:1 chat with a user (an existing one is reused)."""
     if data.username:
         target = find_user_by_username(session, data.username)
     else:
@@ -435,7 +435,7 @@ async def create_group_chat(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Gruppen-Chat anlegen (Ersteller wird automatisch Mitglied)."""
+    """Create group chat (creator automatically becomes a member)."""
     name = data.name.strip()
     if not name:
         raise HTTPException(400, tr("Group name must not be empty."))
@@ -466,7 +466,7 @@ async def rename_chat(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Chat umbenennen (nur der Ersteller, nur Gruppen)."""
+    """Rename chat (creator only, groups only)."""
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
     if chat.name is None:
@@ -485,7 +485,7 @@ async def rename_chat(
     return {"ok": True, "name": chat.name}
 
 
-# ─── Mitglieder ────────────────────────────────────────────────────
+# ─── Members ────────────────────────────────────────────────────
 
 
 @router.post("/dm/chats/{chat_id}/members")
@@ -495,7 +495,7 @@ async def add_chat_member(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Mitglied hinzufügen (nur der Ersteller)."""
+    """Add member (creator only)."""
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
     if chat.created_by != viewer.id:
@@ -527,12 +527,12 @@ async def remove_chat_member(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Mitglied entfernen (nur Ersteller); sich selbst = Chat verlassen.
+    """Remove member (creator only); yourself = leave chat.
 
-    1:1-Chats (ohne Namen) sind unverlassbar. Verlässt der Ersteller eine
-    Gruppe, an der noch jemand hängen bleibt, wandert die Ersteller-Rolle
-    auf das älteste verbleibende Mitglied über. Sinkt die Mitgliederzahl
-    auf 0, wird der Chat gelöscht (Nachrichten und Read-States mit).
+    1:1 chats (without a name) cannot be left. If the creator leaves a
+    group that still has someone in it, the creator role passes
+    to the oldest remaining member. If the member count drops
+    to 0, the chat is deleted (messages and read states included).
     """
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
@@ -555,7 +555,7 @@ async def remove_chat_member(
     if not remaining:
         _delete_chat(session, chat)
     elif chat.created_by == user_id:
-        # Ersteller-Rolle auf das älteste verbleibende Mitglied übertragen
+        # Transfer creator role to the oldest remaining member
         earliest = session.exec(
             select(DmChatMember)
             .where(DmChatMember.chat_id == chat.id)
@@ -567,7 +567,7 @@ async def remove_chat_member(
     return {"ok": True, "deleted": not remaining}
 
 
-# ─── Nachrichten (pro Chat) ────────────────────────────────────────
+# ─── Messages (per chat) ────────────────────────────────────────
 
 
 @router.get("/dm/chats/{chat_id}/messages")
@@ -577,7 +577,7 @@ async def list_dm_messages(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Nachrichten des Chats (chronologisch). Auto-Read der DM-Benachrichtigungen."""
+    """Messages of the chat (chronological). Auto-read of the DM notifications."""
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
     payload = load_messages_payload(session, chat, viewer, after_id)
@@ -592,7 +592,7 @@ async def create_dm_message(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Nachricht in den Chat schreiben."""
+    """Write a message into the chat."""
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
     content = data.content.strip()
@@ -604,13 +604,13 @@ async def create_dm_message(
     session.commit()
     session.refresh(msg)
 
-    # Live: offene DM-Panels sofort updaten (statt 4-s-Poll abzuwarten).
-    # Kein Glocke-Eintrag: DMs leben im Sprechblasen-Badge, Doppel-Meldung
-    # war nur Lärm (entschieden 2026-11-06).
+    # Live: update open DM panels immediately (instead of waiting for the 4 s poll).
+    # No bell entry: DMs live in the speech-bubble badge, a double notification
+    # was just noise (decided 2026-11-06).
     notifications.push_dm_message(session, chat.id, msg.id)  # type: ignore[arg-type]
 
-    # Browser-Web-Push (ohne Glocke): weckt andere Tabs/Browser des
-    # Gegenübers; Link öffnet genau diesen Chat.
+    # Browser web push (without bell): wakes other tabs/browsers of the
+    # counterpart; the link opens exactly this chat.
     members = notifications.chat_member_ids(session, chat.id)
     users = _users_by_id(session, set(members))
     notifications.push_dm_webpush(session, chat.id, chat_title(session, chat, viewer, members, users), viewer, content)
@@ -637,8 +637,8 @@ async def toggle_dm_message_reaction(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Eigene Emoji-Reaktion auf die Nachricht setzen — oder entfernen, wenn sie
-    schon da ist (Toggle wie in Messengern). Liefert die neue Reaktionsliste."""
+    """Set own emoji reaction on the message — or remove it if it
+    already exists (toggle as in messengers). Returns the new reaction list."""
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
     msg = _get_dm_message(session, chat, message_id)
@@ -659,7 +659,7 @@ async def get_dm_message_reactions(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Aktuelle Reaktionen der Nachricht (z. B. nach einem Live-Reaktions-Event)."""
+    """Current reactions of the message (e.g. after a live reaction event)."""
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
     msg = _get_dm_message(session, chat, message_id)
@@ -674,7 +674,7 @@ async def mark_chat_read(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Chat als gelesen markieren (Stand rückt nur vor, nie zurück)."""
+    """Mark chat as read (state only advances, never backwards)."""
     chat = _get_chat_or_404(session, chat_id)
     _require_membership(session, chat, viewer)
 
@@ -685,7 +685,7 @@ async def mark_chat_read(
     return {"ok": True}
 
 
-# ─── User-Suche (für „Neuer Chat") ─────────────────────────────────
+# ─── User search (for "New chat") ─────────────────────────────────
 
 
 @router.get("/users/lookup")
@@ -694,11 +694,11 @@ async def lookup_users(
     session: Session = Depends(get_session),
     viewer: Optional[User] = Depends(get_optional_user),
 ):
-    """Name + Profilbild zu Usernamen (Markdown-Verweise @username / @profile:username).
+    """Name + profile picture for usernames (Markdown references @username / @profile:username).
 
-    Auch für Gäste (Profile sind öffentlich), aber ohne User-IDs. Key = angefragter
-    Username (Suche exakt, sonst case-insensitiv); unbekannte/gelöschte fehlen.
-    `username` = gespeicherte Schreibweise (nur für eingeloggte), `self` = man selbst.
+    Also for guests (profiles are public), but without user IDs. Key = requested
+    username (exact search, otherwise case-insensitive); unknown/deleted ones are missing.
+    `username` = stored spelling (logged-in users only), `self` = oneself.
     """
     names = list(dict.fromkeys(n for n in usernames.split(",") if n))[:50]
     users: dict[str, dict[str, Any]] = {}
@@ -718,7 +718,7 @@ async def search_users(
     session: Session = Depends(get_session),
     viewer: User = Depends(get_current_user),
 ):
-    """Globale User-Suche (username/name/email) für neue Chats, max. 10 Treffer."""
+    """Global user search (username/name/email) for new chats, max. 10 results."""
     users = session.exec(select(User)).all()
     if q:
         q_lower = q.lower()

@@ -1,29 +1,29 @@
 """
-In-house Nutzungs-Analytics: Page-View-Tracking + Aggregationen für das
-Analytics-Dashboard in der Admin-Konsole.
+In-house usage analytics: page-view tracking + aggregations for the
+analytics dashboard in the admin console.
 
-Keine externen Dienste: Die Einträge landen in der lokalen Datenbank
-(Tabelle page_views), alle Aggregationen laufen per SQL auf dem selben
-Server. Die Daten verlassen die Plattform nicht.
+No external services: entries are stored in the local database
+(table page_views), all aggregations run via SQL on the same
+server. The data does not leave the platform.
 
-Privacy: Es werden nur User-ID + Seite (path) + Seitenart (page_key) +
-Kurs-ID + Zeitstempel gespeichert — bewusst keine IP-Adressen, User-Agents
-oder Referrer.
+Privacy: only user ID + page (path) + page type (page_key) +
+course ID + timestamp are stored — deliberately no IP addresses, user agents
+or referrers.
 
-Tracking-Pipeline:
-1. main.py: HTTP-Middleware `_page_view_tracking` → maybe_track_page_view()
-2. maybe_track_page_view(): Filter (GET/200/HTML/logged-in/kein HTMX)
-   + User-ID aus dem JWT (kein DB-Lauf für den Filter)
-3. record_page_view(): Seiten-Klassifikation + Kurzzeit-Dedupe + DB-Insert
+Tracking pipeline:
+1. main.py: HTTP middleware `_page_view_tracking` → maybe_track_page_view()
+2. maybe_track_page_view(): filter (GET/200/HTML/logged-in/no HTMX)
+   + user ID from the JWT (no DB lookup for the filter)
+3. record_page_view(): page classification + short-term dedupe + DB insert
 
-Nur bekannte HTML-Seiten (Allowlist in _PAGE_RULES) werden gezählt —
-API-Endpunkte, Dateien, HTMX-Partials, Redirects und Gäste-Zugriffe bleiben
-außen vor. Neue Seiten müssen in _PAGE_RULES ergänzt werden, um gezählt
-zu werden.
+Only known HTML pages (allowlist in _PAGE_RULES) are counted —
+API endpoints, files, HTMX partials, redirects and guest requests are
+excluded. New pages must be added to _PAGE_RULES in order to be
+counted.
 
-MCP-Tracking (Tabelle mcp_events): api/mcp_server.py ruft bei jedem
-Tool-Call record_mcp_event() auf (User, Client, Kurs, Tool, Read/Write,
-Ergebnis) — ebenfalls nur für das Admin-Dashboard lesbar.
+MCP tracking (table mcp_events): api/mcp_server.py calls record_mcp_event()
+on every tool call (user, client, course, tool, read/write,
+result) — likewise readable only in the admin dashboard.
 """
 
 import logging
@@ -41,10 +41,10 @@ from services.timeutil import utc_iso
 
 
 def _ts_iso(ts: Any) -> str:
-    """Roher SQL-Zeitstempel → ISO-UTC (Z).
+    """Raw SQL timestamp → ISO UTC (Z).
 
-    Je nach DB kommt created_at als datetime ODER String zurück;
-    ohne Zonen-Marker = UTC (unser DB-Format).
+    Depending on the DB, created_at comes back as datetime OR string;
+    without a zone marker = UTC (our DB format).
     """
     if hasattr(ts, "isoformat"):
         return utc_iso(ts)
@@ -52,17 +52,17 @@ def _ts_iso(ts: Any) -> str:
 
 logger = logging.getLogger(__name__)
 
-# Aufbewahrungsfrist (Löschkonzept, docs/datenschutz/): Einträge älter als
-# 24 Monate werden täglich gelöscht (services/retention.py + App-Start).
-# Learning Analytics nutzt pseudonymisierte Exporte (nur mit Einwilligung).
+# Retention period (deletion concept, docs/datenschutz/): entries older than
+# 24 months are deleted daily (services/retention.py + app start).
+# Learning analytics uses pseudonymized exports (only with consent).
 RETENTION_DAYS: Optional[int] = 730
 
-# Dieselbe Seite desselben Users innerhalb des Zeitfensters zählt nur
-# einmal (schützt gegen F5-Flut).
+# The same page by the same user within the time window counts only
+# once (protects against F5 floods).
 DEDUP_SECONDS = 30
 
-# ─── Seiten-Klassifikation (Allowlist) ──────────────────────────
-# (Regex, page_key, Gruppe der Kurs-ID oder None)
+# ─── Page classification (allowlist) ──────────────────────────
+# (regex, page_key, course ID group or None)
 _PAGE_RULES: list[tuple[re.Pattern, str, Optional[int]]] = [
     (re.compile(r"^/$"), "home", None),
     # Startseiten-Reiter (Hash-Navigation → Beacon /api/analytics/home-tab)
@@ -103,7 +103,7 @@ _PAGE_RULES: list[tuple[re.Pattern, str, Optional[int]]] = [
 ]
 _JOIN_RE = re.compile(r"^/join/[A-Za-z0-9_\-]+$")
 
-# Pfade, die nie getrackt werden (Dateien, API, Docs, …).
+# Paths that are never tracked (files, API, docs, …).
 _EXCLUDED_PREFIXES = (
     "/static/", "/api/", "/media/", "/avatars/", "/preview/",
     "/docs", "/redoc", "/openapi.json", "/sw.js",
@@ -112,10 +112,10 @@ _EXCLUDED_PREFIXES = (
 
 
 def classify_path(path: str) -> Optional[tuple[str, Optional[int], str]]:
-    """Liefert (page_key, course_id, stored_path) für eine trackbare Seite.
+    """Returns (page_key, course_id, stored_path) for a trackable page.
 
-    None, wenn der Pfad nicht auf der Allowlist steht. Der Einladungs-Token
-    in /join/… wird maskiert, damit er nicht in der DB landet.
+    None if the path is not on the allowlist. The invitation token
+    in /join/… is masked so it does not end up in the DB.
     """
     for rx, page_key, group in _PAGE_RULES:
         m = rx.match(path)
@@ -130,9 +130,9 @@ def classify_path(path: str) -> Optional[tuple[str, Optional[int], str]]:
 # ─── Middleware-Hook ─────────────────────────────────────────────
 
 def maybe_track_page_view(request, response) -> None:
-    """Ruft das Tracking an (wird vom Middleware in main.py aufgerufen).
+    """Triggers tracking (called by the middleware in main.py).
 
-    Geht nie in die Knie: Fehler hier dürfen den Request nicht stören.
+    Never breaks: errors here must not disturb the request.
     """
     if request.method != "GET" or response.status_code != 200:
         return
@@ -141,11 +141,11 @@ def maybe_track_page_view(request, response) -> None:
         return
     if "text/html" not in response.headers.get("content-type", ""):
         return
-    if "HX-Request" in request.headers:  # HTMX-Partials zählen nicht als Seitenaufruf
+    if "HX-Request" in request.headers:  # HTMX partials do not count as page views
         return
     token = request.cookies.get("access_token")
     if not token:
-        return  # Gäste (Login/About) werden nicht getrackt
+        return  # guests (login/about) are not tracked
     payload = decode_access_token(token)
     if not payload:
         return
@@ -155,7 +155,7 @@ def maybe_track_page_view(request, response) -> None:
     record_page_view(user_id, path)
 
 
-# ─── Aufzeichnung (mit Kurzzeit-Dedupe) ─────────────────────────
+# ─── Recording (with short-term dedupe) ─────────────────────────
 _last_view: dict[int, tuple[str, float]] = {}
 
 
@@ -182,13 +182,13 @@ def record_page_view(user_id: int, path: str) -> None:
             ))
             session.commit()
     except Exception:
-        logger.exception("Analytics: Page-View konnte nicht gespeichert werden")
+        logger.exception("Analytics: page view could not be saved")
 
 
 def prune_old(days: Optional[int] = RETENTION_DAYS) -> None:
-    """Beim App-Start: Einträge außerhalb des Retention-Fensters löschen.
+    """At app start: delete entries outside the retention window.
 
-    days=None → unbegrenzte Retention, No-Op.
+    days=None → unlimited retention, no-op.
     """
     if days is None:
         return
@@ -209,13 +209,13 @@ def prune_old(days: Optional[int] = RETENTION_DAYS) -> None:
             )
             deleted = (result.rowcount or 0) + (mcp.rowcount or 0) + (hw.rowcount or 0)
         if deleted:
-            logger.info(f"Analytics: {deleted} Tracking-Einträge älter als {days} Tage gelöscht.")
+            logger.info(f"Analytics: deleted {deleted} tracking entries older than {days} days.")
     except Exception:
-        logger.exception("Analytics: Bereinigung alter Einträge fehlgeschlagen")
+        logger.exception("Analytics: cleanup of old entries failed")
 
 
-# ─── Aggregationen (Admin-Dashboard) ─────────────────────────────
-# Die Queries nutzen nur SQL, das in SQLite UND PostgreSQL läuft
+# ─── Aggregations (admin dashboard) ─────────────────────────────
+# The queries use only SQL that runs on SQLite AND PostgreSQL
 # (date(created_at), COUNT(DISTINCT …), JOINs).
 
 def _since(days: int) -> datetime:
@@ -223,9 +223,9 @@ def _since(days: int) -> datetime:
 
 
 def daily_active_users(days: int, course_id: Optional[int] = None) -> list[dict[str, Any]]:
-    """Aktive User pro Tag im Fenster (Lücken mit 0 aufgefüllt).
+    """Active users per day in the window (gaps filled with 0).
 
-    course_id: nur Page-Views dieser Kurse (Kurs-DAU).
+    course_id: only page views of these courses (course DAU).
     """
     sql = (
         "SELECT date(created_at) AS d, COUNT(DISTINCT user_id) AS n "
@@ -248,10 +248,10 @@ def daily_active_users(days: int, course_id: Optional[int] = None) -> list[dict[
 
 
 def avg_users_by_weekday(days: int) -> list[dict[str, Any]]:
-    """Ø aktive User je Wochentag (Mo..So) im Fenster.
+    """Avg. active users per weekday (Mon..Sun) in the window.
 
-    Durchschnitt der täglichen DAU-Werte über alle Vorkommnisse des
-    Wochentags (s. daily_active_users).
+    Average of the daily DAU values over all occurrences of the
+    weekday (see daily_active_users).
     """
     series = daily_active_users(days)
     sums = [0.0] * 7
@@ -271,17 +271,17 @@ def avg_users_by_weekday(days: int) -> list[dict[str, Any]]:
 
 
 def _hour_of(ts: Any) -> int:
-    """Stunde aus rohem SQL-Zeitstempel (datetime ODER String)."""
+    """Hour from raw SQL timestamp (datetime OR string)."""
     if hasattr(ts, "hour"):
         return ts.hour
     return int(str(ts)[11:13])
 
 
 def avg_users_by_hour(days: int) -> list[dict[str, Any]]:
-    """Ø aktive User je Uhrzeit (0-1 … 23-24) im Fenster.
+    """Avg. active users per hour of day (0-1 … 23-24) in the window.
 
-    Für jede Stunde: Ø der täglichen distinct-User-Zahlen über alle
-    Tage des Fensters (Tage ohne Aktivität zählen mit 0).
+    For each hour: average of the daily distinct-user counts over all
+    days of the window (days without activity count as 0).
     """
     since = _since(days)
     with Session(engine) as session:
@@ -307,7 +307,7 @@ def avg_users_by_hour(days: int) -> list[dict[str, Any]]:
 
 
 def count_active_users(days: int, course_id: Optional[int] = None) -> int:
-    """Distinct Users mit ≥1 Page-View im Fenster (Basis für MAU)."""
+    """Distinct users with ≥1 page view in the window (basis for MAU)."""
     sql = "SELECT COUNT(DISTINCT user_id) FROM page_views WHERE created_at >= :since"
     params: dict[str, Any] = {"since": _since(days)}
     if course_id is not None:
@@ -319,7 +319,7 @@ def count_active_users(days: int, course_id: Optional[int] = None) -> int:
 
 
 def count_views(days: int, course_id: Optional[int] = None) -> int:
-    """Anzahl Page-Views im Fenster."""
+    """Number of page views in the window."""
     sql = "SELECT COUNT(*) FROM page_views WHERE created_at >= :since"
     params: dict[str, Any] = {"since": _since(days)}
     if course_id is not None:
@@ -331,7 +331,7 @@ def count_views(days: int, course_id: Optional[int] = None) -> int:
 
 
 def top_pages(days: int, course_id: Optional[int] = None, limit: int = 20) -> list[dict[str, Any]]:
-    """Beliebteste Seitenarten (page_key), optional auf einen Kurs begrenzt."""
+    """Most popular page types (page_key), optionally limited to one course."""
     sql = (
         "SELECT pv.page_key, COUNT(*) AS views, COUNT(DISTINCT pv.user_id) AS users "
         "FROM page_views pv "
@@ -350,7 +350,7 @@ def top_pages(days: int, course_id: Optional[int] = None, limit: int = 20) -> li
 
 
 def top_courses(days: int, limit: int = 15) -> list[dict[str, Any]]:
-    """Beliebteste Kurse (Views + distinct User) im Fenster."""
+    """Most popular courses (views + distinct users) in the window."""
     sql = (
         "SELECT pv.course_id, c.name, c.short_info, COUNT(*) AS views, "
         "COUNT(DISTINCT pv.user_id) AS users "
@@ -375,7 +375,7 @@ def top_courses(days: int, limit: int = 15) -> list[dict[str, Any]]:
 
 
 def top_users(days: int, limit: int = 15) -> list[dict[str, Any]]:
-    """Aktivste User im Fenster (Views + Anzahl verschiedener Seiten)."""
+    """Most active users in the window (views + number of distinct pages)."""
     sql = (
         "SELECT pv.user_id, u.username, u.name, COUNT(*) AS views, "
         "COUNT(DISTINCT pv.path) AS pages "
@@ -408,24 +408,24 @@ def _std(vals: list[float]) -> float:
     return (sum((v - mean) ** 2 for v in vals) / (n - 1)) ** 0.5
 
 
-# Versuchs-Ränge ab hier (0 = letzter Versuch, gezählt vom letzten Versuch
-# eines Students je Aufgabe) werden zu einem Bucket zusammengefasst.
+# Attempt ranks from here on (0 = last attempt, counted from the last attempt
+# of a student per task) are merged into one bucket.
 ATTEMPT_OFFSET_CAP = 10
 
 
 def feedback_performance(days: int, course_id: Optional[int] = None) -> dict[str, Any]:
-    """Feedback-Performance im Fenster: Einreichungen, KI-/Menschen-Korrektur,
-    tägliche Serie, Ø-Leistung je Versuch und KI-vs.-Mensch-Vergleich.
+    """Feedback performance in the window: submissions, AI/human grading,
+    daily series, avg. performance per attempt and AI-vs.-human comparison.
 
-    Offizielle Punkte pro Einreichung = Mensch (Override) > LLM,
-    wie in main._get_best_score. Alle Prozentwerte beziehen sich auf die
-    erreichbaren Gesamtpunkte der Aufgabe (max_points).
+    Official points per submission = human (override) > LLM,
+    as in main._get_best_score. All percentages refer to the
+    achievable total points of the task (max_points).
 
-    Die Versuchs-Ränge zählen vom LETZTEN Versuch je (Student, Aufgabe)
-    rückwärts (0 = letzter, 1 = vorletzter, …), da die meisten Studierenden
-    bei 100 % aufhören — der letzte Versuch ist also der "Endzustand".
+    Attempt ranks count backwards from the LAST attempt per (student, task)
+    (0 = last, 1 = second to last, …), since most students
+    stop at 100 % — the last attempt is thus the "final state".
 
-    course_id: nur Aufgaben dieses Kurses (Kurs-Feedback).
+    course_id: only tasks of this course (course feedback).
     """
     since = _since(days)
     course_filter = " AND t.course_id = :course_id" if course_id is not None else ""
@@ -454,7 +454,7 @@ def feedback_performance(days: int, course_id: Optional[int] = None) -> dict[str
             params,
         ).all()
 
-    # Tägliche Serie mit 0 auffüllen (wie daily_active_users)
+    # Fill the daily series with 0 (like daily_active_users)
     counts = {str(r[0]): r[1] for r in daily}
     out_daily = []
     today = datetime.now().date()
@@ -462,7 +462,7 @@ def feedback_performance(days: int, course_id: Optional[int] = None) -> dict[str
         d = today - timedelta(days=i)
         out_daily.append({"date": d.isoformat(), "count": counts.get(d.isoformat(), 0)})
 
-    # Pro Einreichung: höchster LLM- + höchster Mensch-Wert
+    # Per submission: highest LLM and highest human value
     subs: dict[int, dict[str, Any]] = {}
     pair_subs: dict[tuple[int, int], list[tuple[Any, int]]] = {}
     for sub_id, student_id, task_id, submitted_at, max_points, source, points in rows:
@@ -531,11 +531,11 @@ def feedback_performance(days: int, course_id: Optional[int] = None) -> dict[str
 
 
 def hint_usage(days: int, course_id: Optional[int] = None) -> dict[str, Any]:
-    """Sokratische Hints im Fenster: KPIs, tägliche Serie, Top-Aufgaben.
+    """Socratic hints in the window: KPIs, daily series, top tasks.
 
-    Fehler = llm_response mit dem Präfix aus api/student.request_hint
+    Error = llm_response with the prefix from api/student.request_hint
     ("Fehler beim Generieren des Hinweises: …").
-    course_id: nur Aufgaben dieses Kurses.
+    course_id: only tasks of this course.
     """
     since = _since(days)
     course_filter = " AND t.course_id = :course_id" if course_id is not None else ""
@@ -574,7 +574,7 @@ def hint_usage(days: int, course_id: Optional[int] = None) -> dict[str, Any]:
             params,
         ).all()
 
-    # Tägliche Serie mit 0er auffüllen (wie daily_active_users)
+    # Fill the daily series with 0s (like daily_active_users)
     counts = {str(r[0]): r[1] for r in daily}
     out_daily = []
     today = datetime.now().date()
@@ -596,12 +596,12 @@ def hint_usage(days: int, course_id: Optional[int] = None) -> dict[str, Any]:
 
 
 def script_question_usage(days: int, course_id: Optional[int] = None) -> dict[str, Any]:
-    """Skript- und Folien-Fragen im Fenster: KPIs, tägliche Serie (getrennt
-    nach Skript/Folien), Top-Kapitel/Decks (kind: "script" | "slides").
+    """Script and slide questions in the window: KPIs, daily series (split
+    by script/slides), top chapters/decks (kind: "script" | "slides").
 
-    KI-Antworten = Responses mit source='llm'; Fehler = die Warnzeile aus
+    AI answers = responses with source='llm'; errors = the warning line from
     api/script_questions._llm_initial_answer ("⚠️ Die KI konnte gerade …").
-    course_id: nur Fragen dieses Kurses.
+    course_id: only questions of this course.
     """
     since = _since(days)
     course_filter = " AND q.course_id = :course_id" if course_id is not None else ""
@@ -676,10 +676,10 @@ def script_question_usage(days: int, course_id: Optional[int] = None) -> dict[st
 
 
 def script_note_usage(days: int) -> dict[str, Any]:
-    """Private Notizen/Markierungen (Skript + Folien) im Fenster — nur
-    aggregierte Zahlen, keine Inhalte (Notizen sind privat).
+    """Private notes/highlights (script + slides) in the window — only
+    aggregated numbers, no contents (notes are private).
 
-    Reine Markierung = leerer content; Folien = deck_id gesetzt.
+    Pure highlight = empty content; slides = deck_id set.
     """
     since = _since(days)
     params: dict[str, Any] = {"since": since}
@@ -738,9 +738,9 @@ def script_note_usage(days: int) -> dict[str, Any]:
 
 
 def gallery_usage(days: int) -> dict[str, Any]:
-    """Content Gallery: Aufrufe (Page-Views /#gallery — Startseiten-Tab und
-    Modal in der Medienbibliothek), geteilte Medien, Übernahmen, 👍,
-    tägliche Serie und Top-Medien (nach Übernahmen im Fenster)."""
+    """Content Gallery: views (page views /#gallery — home page tab and
+    modal in the media library), shared media, adoptions, 👍,
+    daily series and top media (by adoptions in the window)."""
     params: dict[str, Any] = {"since": _since(days)}
     one = lambda session, sql: session.execute(text(sql), params).first()  # noqa: E731
     with Session(engine) as session:
@@ -783,7 +783,7 @@ def gallery_usage(days: int) -> dict[str, Any]:
 
 
 def file_downloads(days: int, course_id: int) -> dict[str, Any]:
-    """Downloads der Zusatzmaterialien (nur Studierende, s. api/course_files.py)."""
+    """Downloads of supplementary materials (students only, see api/course_files.py)."""
     params: dict[str, Any] = {"since": _since(days), "course_id": course_id}
     where = "d.created_at >= :since AND d.course_id = :course_id"
     with Session(engine) as session:
@@ -816,9 +816,9 @@ def record_mcp_event(
     ok: bool,
     error: Optional[str] = None,
 ) -> None:
-    """MCP-Tool-Call (wird von api/mcp_server.py aufgerufen).
+    """MCP tool call (called by api/mcp_server.py).
 
-    Geht nie in die Knie: Tracking-Fehler dürfen den Tool-Call nicht stören.
+    Never breaks: tracking errors must not disturb the tool call.
     """
     try:
         with Session(engine) as session:
@@ -834,11 +834,11 @@ def record_mcp_event(
             ))
             session.commit()
     except Exception:
-        logger.exception("Analytics: MCP-Event konnte nicht gespeichert werden")
+        logger.exception("Analytics: MCP event could not be saved")
 
 
 def mcp_usage(days: int) -> dict[str, Any]:
-    """MCP-Nutzung im Fenster: KPIs + Top-Tools + Top-Clients."""
+    """MCP usage in the window: KPIs + top tools + top clients."""
     since = _since(days)
     with Session(engine) as session:
         row = session.execute(
@@ -888,11 +888,11 @@ def mcp_usage(days: int) -> dict[str, Any]:
 
 
 def dm_usage(days: int) -> dict[str, Any]:
-    """DM-Nutzung im Fenster: KPIs, tägliche Serie, Chat-Größen-Histogramm.
+    """DM usage in the window: KPIs, daily series, chat size histogram.
 
-    Die Größen-Verteilung ist ein aktueller Snapshot aller existierenden
-    Chats (strukturell, nicht fenstergebunden) — gelöschte Chats (unter 2
-    Mitglieder) fallen von selbst heraus.
+    The size distribution is a current snapshot of all existing
+    chats (structural, not window-bound) — deleted chats (under 2
+    members) drop out on their own.
     """
     since = _since(days)
     with Session(engine) as session:
@@ -920,7 +920,7 @@ def dm_usage(days: int) -> dict[str, Any]:
             )
         ).all()
 
-    # Tägliche Serie mit 0er auffüllen (wie daily_active_users)
+    # Fill the daily series with 0s (like daily_active_users)
     counts = {str(r[0]): r[1] for r in daily}
     out_daily = []
     today = datetime.now().date()
@@ -941,10 +941,10 @@ def dm_usage(days: int) -> dict[str, Any]:
 
 
 def handwriting_usage(days: int, course_id: Optional[int] = None) -> dict[str, Any]:
-    """Handschrift-→-LaTeX-Nutzung im Fenster: KPIs + Adoption.
+    """Handwriting-to-LaTeX usage in the window: KPIs + adoption.
 
-    Adoption: Anteil der Text-Einreichungen im Fenster, die mindestens eine
-    erfolgreiche Konvertierung tragen (Begleitforschung).
+    Adoption: share of text submissions in the window that carry at least one
+    successful conversion (accompanying research).
     """
     since = _since(days)
     conv_course_filter = " AND course_id = :course_id" if course_id is not None else ""
@@ -1027,7 +1027,7 @@ def mcp_recent(limit: int = 100) -> list[dict[str, Any]]:
 
 
 def recent_views(limit: int = 100, user_id: Optional[int] = None) -> list[dict[str, Any]]:
-    """Neueste Page-Views (optional: nur für einen User), inkl. User-/Kursname."""
+    """Latest page views (optionally: only for one user), incl. user/course name."""
     sql = (
         "SELECT pv.created_at, pv.user_id, u.username, u.name, pv.page_key, "
         "pv.path, pv.course_id, c.name AS course_name "

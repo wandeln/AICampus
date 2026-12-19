@@ -1,15 +1,15 @@
 """
-Zentrale Zeit-Helper: UTC-Serialisierung + Campus-Zone für Deadlines.
+Central time helpers: UTC serialization + campus zone for deadlines.
 
-Konvention:
-- In der DB liegen naive UTC-Zeitstempel (Container läuft mit TZ=UTC).
-- Zum Client wird immer ISO-8601 mit Zonen-Marker (…Z) geschickt, damit
-  der Browser in die lokale Zeit des Nutzers umrechnet (new Date(iso) in
-  den Seiten-Skripten bzw. [data-ts]-Elemente, s. base.html).
-- Deadlines sind semantisch anders: Sie werden lokal eingegeben
-  (PROF-Browser / MCP-Agent) und liegen oft ohne Zonen-Marker in der DB.
-  Naive Deadline-Strings gelten in der Campus-Zone (config.CAMPUS_TIMEZONE);
-  beim Speichern werden sie in einen UTC-Moment (…Z) überführt.
+Convention:
+- The DB stores naive UTC timestamps (the container runs with TZ=UTC).
+- ISO-8601 with a zone marker (…Z) is always sent to the client so that
+  the browser converts to the user's local time (new Date(iso) in
+  the page scripts or [data-ts] elements, see base.html).
+- Deadlines are semantically different: they are entered locally
+  (PROF browser / MCP agent) and are often stored without a zone marker.
+  Naive deadline strings are interpreted in the campus zone (config.CAMPUS_TIMEZONE);
+  when saving, they are converted to a UTC instant (…Z).
 """
 
 from datetime import datetime, timezone
@@ -21,9 +21,9 @@ from services.i18n import tr
 
 
 def utc_iso(dt: Optional[datetime]) -> Optional[str]:
-    """datetime → ISO-8601 in UTC mit Z.
+    """datetime → ISO-8601 in UTC with Z.
 
-    naive = UTC (unser DB-Format), aware = wird nach UTC konvertiert.
+    naive = UTC (our DB format), aware = converted to UTC.
     None → None.
     """
     if dt is None:
@@ -34,11 +34,11 @@ def utc_iso(dt: Optional[datetime]) -> Optional[str]:
 
 
 def parse_deadline(value: Optional[str]) -> Optional[datetime]:
-    """Deadline-String → aware UTC-Datetime.
+    """Deadline string → aware UTC datetime.
 
-    Ohne Zonen-Marker gilt die Campus-Zone (so wurden Deadlines
-    historisch eingegeben: lokale Wall-Clock). Leerer Wert → None.
-    Wirft ValueError bei unparsebaren Strings.
+    Without a zone marker the campus zone applies (this is how deadlines were
+    historically entered: local wall clock). Empty value → None.
+    Raises ValueError for unparsable strings.
     """
     if not value:
         return None
@@ -49,9 +49,9 @@ def parse_deadline(value: Optional[str]) -> Optional[datetime]:
 
 
 def deadline_iso(value: Optional[str]) -> Optional[str]:
-    """Deadline-String normalisieren (ISO-UTC mit Z) für die Ausgabe.
+    """Normalize a deadline string (ISO-UTC with Z) for output.
 
-    Unparsebare/leere Werte → None bzw. unverändert (defensiv).
+    Unparsable/empty values → None or unchanged (defensive).
     """
     if not value:
         return None
@@ -62,9 +62,9 @@ def deadline_iso(value: Optional[str]) -> Optional[str]:
 
 
 def deadline_expired(value: Optional[str]) -> bool:
-    """True, wenn die Deadline existiert und bereits verstrichen ist (UTC).
+    """True if the deadline exists and has already passed (UTC).
 
-    Unparsebare Werte → False (defensiv).
+    Unparsable values → False (defensive).
     """
     if not value:
         return False
@@ -76,11 +76,11 @@ def deadline_expired(value: Optional[str]) -> bool:
 
 
 def deadline_from_local(value: str, tz_name: Optional[str] = None) -> str:
-    """Lokaler Wall-Clock-Wert → ISO-UTC mit Z.
+    """Local wall-clock value → ISO-UTC with Z.
 
-    tz_name: IANA-Zone des Anlegers (Web-UI liefert die Browser-Zone);
-    fehlt = Campus-Zone (MCP-Pfad). Wirft ValueError (ungültiges Datum)
-    bzw. KeyError (unbekannte Zone).
+    tz_name: IANA zone of the creator (web UI supplies the browser zone);
+    if missing = campus zone (MCP path). Raises ValueError (invalid date)
+    or KeyError (unknown zone).
     """
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if dt.tzinfo is None:
@@ -89,7 +89,7 @@ def deadline_from_local(value: str, tz_name: Optional[str] = None) -> str:
 
 
 def campus_date(dt: Optional[datetime], fmt: Optional[str] = None) -> str:
-    """Datum in der Campus-Zone formatiert (naive = UTC); Default-Format je UI-Sprache."""
+    """Date formatted in the campus zone (naive = UTC); default format per UI language."""
     if dt is None:
         return ""
     if dt.tzinfo is None:

@@ -1,26 +1,26 @@
 """
-Serverseitiges Anwenden der LLM-„file_edits“ (stellenweise Edits) auf den
-Inhalt einer Workspace-Task-Datei (beliebige Text-/Code-Datei).
+Server-side application of the LLM "file_edits" (in-place edits) to the
+content of a workspace task file (any text/code file).
 
-Im Unterschied zu services/content_edits.py (Markdown-Kapitel) gibt es hier
-KEINE Heading-Logik (replace_section/insert_after/delete_section) — für
-Code-/Shell-Dateien wären #-Zeilen (Kommentare, Shebangs) falsche Anker.
-Einzige Operation ist die generische Snippet-Ersetzung:
+Unlike services/content_edits.py (Markdown chapters) there is NO
+heading logic here (replace_section/insert_after/delete_section) — for
+code/shell files #-lines (comments, shebangs) would be wrong anchors.
+The only operation is the generic snippet replacement:
 - {"op": "replace_span", "old": "...", "new": "..."}
-  kurzes, eindeutig vorkommendes Snippet ersetzen (mehrere Zeilen erlaubt;
-  "new" = "" löscht das Snippet)
+  replace a short, uniquely occurring snippet (multiple lines allowed;
+  "new" = "" deletes the snippet)
 
-Verwendet vom AI-Flow (api/tutor.py). Anwendung ist partiell: Jedes Edit
-wird unabhängig auf den VORHANDENEN Dateiinhalt aufgelöst; fehlgeschlagene
-Edits (Anker nicht gefunden/mehrdeutig, Überlappung, unbekanntes op) werden
-übersprungen und als Warnung gemeldet, die übrigen werden trotzdem
-angewendet. Bei Überlappung gewinnt das in der Liste zuerst genannte Edit.
-Wirft FileEditError, wenn gar kein Edit anwendbar ist — dann bleibt die
-Datei unverändert.
+Used by the AI flow (api/tutor.py). Application is partial: each edit
+is resolved independently against the EXISTING file content; failed
+edits (anchor not found/ambiguous, overlap, unknown op) are
+skipped and reported as a warning, the rest are applied
+anyway. On overlap the edit named first in the list wins.
+Raises FileEditError if no edit is applicable at all — then the
+file stays unchanged.
 
-Die Snippet-Auflösung (exakt + whitespace-insensitiver Fallback) wird aus
-services/content_edits.py wiederverwendet — exakt dieselbe Semantik wie
-bei den Skript-/Folien-Edits.
+Snippet resolution (exact + whitespace-insensitive fallback) is reused from
+services/content_edits.py — exactly the same semantics as
+for the script/slide edits.
 """
 
 from services.i18n import tr
@@ -32,12 +32,12 @@ from services.content_edits import (
 
 
 class FileEditError(ValueError):
-    """Edit ungültig oder unklar (deutsche Meldung)."""
+    """Edit invalid or unclear (German message)."""
 
 
 def _resolve_single_edit(content: str, edit: object) -> tuple[int, int, str]:
-    """Löst ein einzelnes Datei-Edit zu (start, end, Ersetzung) auf; wirft
-    FileEditError/ContentEditError, wenn es nicht anwendbar ist."""
+    """Resolves a single file edit to (start, end, replacement); raises
+    FileEditError/ContentEditError if it is not applicable."""
     if not isinstance(edit, dict):
         raise FileEditError(tr("LLM file edit not applicable: edit is not an object."))
     op = str(edit.get("op") or "").strip()
@@ -51,15 +51,15 @@ def _resolve_single_edit(content: str, edit: object) -> tuple[int, int, str]:
 
 
 def apply_file_edits(content: str, edits: object) -> tuple[str, int, list[str]]:
-    """Wendet die LLM-Edit-Liste („file_edits“) auf den Dateiinhalt an.
+    """Applies the LLM edit list ("file_edits") to the file content.
 
-    Partielle Anwendung: Jedes Edit wird unabhängig aufgelöst; fehlgeschlagene
-    Edits (Anker nicht gefunden/mehrdeutig, Überlappung, unbekanntes op) werden
-    übersprungen und als Warnung gemeldet, die übrigen werden trotzdem
-    angewendet. Bei Überlappung gewinnt das in der Liste zuerst genannte Edit.
+    Partial application: each edit is resolved independently; failed
+    edits (anchor not found/ambiguous, overlap, unknown op) are
+    skipped and reported as a warning, the rest are applied
+    anyway. On overlap the edit named first in the list wins.
 
-    Gibt (neuer_content, applied_count, warnings) zurück. Wirft FileEditError,
-    wenn gar kein Edit anwendbar ist — dann bleibt die Datei unverändert."""
+    Returns (new_content, applied_count, warnings). Raises FileEditError
+    if no edit is applicable at all — then the file remains unchanged."""
     if not isinstance(edits, list) or not edits:
         raise FileEditError(
             tr("Invalid LLM response: „edits“ is not a (non-empty) list of edit objects."))

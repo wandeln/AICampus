@@ -1,12 +1,12 @@
 """
-Datenbank-Modelle (SQLModel).
+Database models (SQLModel).
 
-Alle Tabellen von AICampus. Jede Tabelle hat:
-- Ein Table-Model (für die DB)
-- Ein CreateSchema (für POST/PUT)
-- Ein ReadSchema (für Responses)
+All tables of AICampus. Each table has:
+- A table model (for the DB)
+- A CreateSchema (for POST/PUT)
+- A ReadSchema (for responses)
 
-Das hält die API sauber und typisiert.
+This keeps the API clean and typed.
 """
 
 from datetime import date, datetime
@@ -22,19 +22,19 @@ from sqlmodel import SQLModel, Field, Relationship
 
 class GlobalUserRole(str, Enum):
     ADMIN = "ADMIN"
-    STAFF = "STAFF"   # wie USER + darf Kurse anlegen/duplizieren (Lehrende)
+    STAFF = "STAFF"   # like USER + may create/duplicate courses (teachers)
     USER = "USER"
 
 
-# ─── Import-Stage-Status (Kurs-Material-Import) ──────────────────
-# pending      noch nicht gestartet
-# running      Job läuft
-# paused       vom User pausiert
-# done         erfolgreich abgeschlossen
-# skipped      bewusst übersprungen (User)
-# error        Fehler (Details pro Einheit in chapter_plan/file_map/report)
-# cancelled    vom User abgebrochen
-# interrupted  App-Neustart während des Jobs (Runner startet stateless neu)
+# ─── Import stage status (course material import) ──────────────────
+# pending      not started yet
+# running      job is running
+# paused       paused by the user
+# done         completed successfully
+# skipped      deliberately skipped (user)
+# error        error (details per unit in chapter_plan/file_map/report)
+# cancelled    cancelled by the user
+# interrupted  app restart during the job (runner restarts statelessly)
 IMPORT_STAGE_STATUSES = (
     "pending", "running", "paused", "done", "skipped", "error", "cancelled", "interrupted",
 )
@@ -51,10 +51,10 @@ class CourseRole(str, Enum):
 class TaskType(str, Enum):
     TEXT = "text"
     WORKSPACE = "workspace"
-    MC = "mc"  # Multiple Choice (mehrere Fragen, sofortiges Feedback)
-    UPLOAD = "upload"  # Datei-/Zip-Einreichung (Template + Musterlösungs-Datei)
-    EXTERN = "extern"  # Externe Bewertung (keine Abgabe, kein LLM-Grading)
-    APPLET = "applet"  # Interaktives Applet bewertet selbst (Score + Feedback + State)
+    MC = "mc"  # Multiple choice (several questions, immediate feedback)
+    UPLOAD = "upload"  # File/zip submission (template + sample solution file)
+    EXTERN = "extern"  # External grading (no submission, no LLM grading)
+    APPLET = "applet"  # Interactive applet grades itself (score + feedback + state)
 
 
 
@@ -75,13 +75,13 @@ class FeedbackSource(str, Enum):
 
 class UserBase(SQLModel):
     username: str = Field(unique=True, index=True, max_length=100)
-    email: Optional[str] = Field(default=None, max_length=200)  # NULL bei anonymisierten (soft-gelöschten) Accounts
+    email: Optional[str] = Field(default=None, max_length=200)  # NULL for anonymized (soft-deleted) accounts
     name: str = Field(max_length=200)
-    role: GlobalUserRole = GlobalUserRole.USER    # Global: ADMIN, STAFF oder USER
-    password_hash: Optional[str] = Field(default=None)   # NULL bei LDAP-Users
+    role: GlobalUserRole = GlobalUserRole.USER    # Global: ADMIN, STAFF or USER
+    password_hash: Optional[str] = Field(default=None)   # NULL for LDAP users
     ldap_dn: Optional[str] = Field(default=None)         # Distinguished Name
-    avatar: Optional[str] = Field(default=None, max_length=255)  # relativer Pfad: avatars/<uuid>.<ext>
-    profile: Optional[str] = Field(default=None)  # Steckbrief (Markdown), öffentlich unter /u/<username>
+    avatar: Optional[str] = Field(default=None, max_length=255)  # relative path: avatars/<uuid>.<ext>
+    profile: Optional[str] = Field(default=None)  # profile bio (Markdown), public at /u/<username>
     ui_language: Optional[str] = Field(default=None, max_length=10)  # UI language (services/i18n.py); NULL = not detected yet
 
 
@@ -89,9 +89,9 @@ class User(UserBase, table=True):
     __tablename__ = "users"
     
     id: Optional[int] = Field(default=None, primary_key=True)
-    deleted_at: Optional[datetime] = Field(default=None)  # Soft Delete (null = aktiv)
+    deleted_at: Optional[datetime] = Field(default=None)  # soft delete (null = active)
     
-    # Relationships (mit back_populates, um SQLAlchemy-Warnings zu vermeiden)
+    # relationships (with back_populates, to avoid SQLAlchemy warnings)
     user_courses: List["UserCourse"] = Relationship(back_populates="user")
     created_tasks: List["Task"] = Relationship(back_populates="creator")
     submissions: List["Submission"] = Relationship(back_populates="student")
@@ -99,11 +99,11 @@ class User(UserBase, table=True):
 
 
 class UserIdentity(SQLModel, table=True):
-    """Externe Login-Identität (z.B. OIDC/Shibboleth) → AICampus-User.
+    """External login identity (e.g. OIDC/Shibboleth) → AICampus user.
 
-    Zuordnung NUR über (provider, subject), nie über den Username — Uni-ID und
-    LDAP-/AICampus-Namen können kollidieren, ohne dieselbe Person zu sein.
-    Mehrere Identitäten pro User möglich (später: Konto-Verknüpfung, SAML).
+    Mapping ONLY via (provider, subject), never via the username — university ID and
+    LDAP/AICampus names can collide without being the same person.
+    Multiple identities per user possible (later: account linking, SAML).
     """
 
     __tablename__ = "user_identities"
@@ -111,22 +111,22 @@ class UserIdentity(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
-    provider: str = Field(max_length=255)     # Issuer-URL des IdP (OIDC "iss")
-    subject: str = Field(max_length=255)      # stabiler "sub"-Claim des IdP
+    provider: str = Field(max_length=255)     # issuer URL of the IdP (OIDC "iss")
+    subject: str = Field(max_length=255)      # stable "sub" claim of the IdP
     created_at: datetime = Field(default_factory=datetime.now)
 
 
 class AvatarHistoryEntry(SQLModel, table=True):
-    """Version eines Profilbilds (Verlauf) — erlaubt, Änderungen rückgängig zu machen.
+    """Version of a profile picture (history) — allows undoing changes.
 
-    Datei liegt wie das aktuelle Profilbild unter avatars/<uuid>.<ext>.
+    File lives like the current profile picture under avatars/<uuid>.<ext>.
     """
 
     __tablename__ = "avatar_history"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
-    file_path: str = Field(max_length=255)  # relativer Pfad: avatars/<uuid>.<ext>
+    file_path: str = Field(max_length=255)  # relative path: avatars/<uuid>.<ext>
     created_at: datetime = Field(default_factory=datetime.now)
 
 
@@ -151,32 +151,32 @@ class UserInDB(UserBase):
 class CourseBase(SQLModel):
     name: str = Field(max_length=200)
     description: str = Field(default="", max_length=2000)
-    short_info: str = Field(default="", max_length=50)  # optional, z.B. "WS 2025/26" oder Modulnummer
-    toc_visible: bool = Field(default=True)  # Inhaltsverzeichnis für Studenten sichtbar
-    language: str = Field(default="en", max_length=10)  # course language (content labels, LLM output), s. services/i18n.py
+    short_info: str = Field(default="", max_length=50)  # optional, e.g. "WS 2025/26" or module number
+    toc_visible: bool = Field(default=True)  # table of contents visible to students
+    language: str = Field(default="en", max_length=10)  # course language (content labels, LLM output), see services/i18n.py
 
 
 class Course(CourseBase, table=True):
     __tablename__ = "courses"
     
-    # AUTOINCREMENT: verhindert die Wiederverwendung gelöschter Kurs-IDs.
-    # Sonst erbt ein neuer Kurs mit wiederverwendeter ID alle verwaisten
-    # Restdaten des gelöschten Kurses (s. _migrate_courses_autoincrement).
+    # AUTOINCREMENT: prevents reuse of deleted course IDs.
+    # Otherwise a new course with a reused ID inherits all orphaned
+    # leftover data of the deleted course (see _migrate_courses_autoincrement).
     id: Optional[int] = Field(
         default=None,
         sa_column=Column(Integer, primary_key=True, autoincrement=True),
     )
     created_by: int = Field(foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.now)
-    deleted_at: Optional[datetime] = Field(default=None)  # Soft Delete (null = aktiv)
-    teaser_media_id: Optional[int] = Field(default=None)  # Teaser-Medium aus den Kurs-Medien (Dashboard/Join)
-    # Lebenszyklus (s. services/enrollment_service.py, docs/LLM-plans/course-lifecycle.md)
-    enroll_open: bool = Field(default=False)                # Selbst-Beitritt erlaubt („Kurs freigeben“)
-    enroll_until: Optional[datetime] = Field(default=None)  # optionaler Anmeldeschluss
-    max_participants: Optional[int] = Field(default=None)   # max. STUDENT-Mitglieder (null = unbegrenzt)
-    archived_at: Optional[datetime] = Field(default=None)   # ab hier archiviert (darf in der Zukunft liegen)
+    deleted_at: Optional[datetime] = Field(default=None)  # soft delete (null = active)
+    teaser_media_id: Optional[int] = Field(default=None)  # teaser medium from the course media (dashboard/join)
+    # lifecycle (see services/enrollment_service.py, docs/LLM-plans/course-lifecycle.md)
+    enroll_open: bool = Field(default=False)                # self-enrollment allowed ("release course")
+    enroll_until: Optional[datetime] = Field(default=None)  # optional enrollment deadline
+    max_participants: Optional[int] = Field(default=None)   # max. STUDENT members (null = unlimited)
+    archived_at: Optional[datetime] = Field(default=None)   # archived from here on (may lie in the future)
 
-    # Relationships
+    # relationships
     course_members: List["UserCourse"] = Relationship(back_populates="course")
     tasks: List["Task"] = Relationship(back_populates="course")
     materials: List["CourseMaterial"] = Relationship(back_populates="course")
@@ -198,7 +198,7 @@ class CourseRead(CourseBase):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# USER-COURSE (M:N mit Rolle im Kurs)
+# USER-COURSE (M:N with role in the course)
 # ═══════════════════════════════════════════════════════════════════
 
 class UserCourseBase(SQLModel):
@@ -212,9 +212,9 @@ class UserCourse(UserCourseBase, table=True):
     
     id: Optional[int] = Field(default=None, primary_key=True)
     
-    # Freie Anmerkung der PROF/Tutors je Mitglied (z.B. "Übungsgruppe 2").
-    # In der Mitgliederübersicht editierbar, in der Punkteübersicht als
-    # Annotations-Filter nutzbar.
+    # free note by PROF/tutors per member (e.g. "exercise group 2").
+    # Editable in the member overview, usable as an
+    # annotation filter in the points overview.
     annotation: Optional[str] = Field(default=None)
 
     user: User = Relationship(back_populates="user_courses")
@@ -222,11 +222,11 @@ class UserCourse(UserCourseBase, table=True):
 
 
 class CourseDeparture(SQLModel, table=True):
-    """Austritt eines Studis aus einem Kurs (Mitgliedschaft wurde gelöscht).
+    """A student leaving a course (membership was deleted).
 
-    Lern-/Übungsdaten hängen an user_id und bleiben beim Austritt erhalten.
-    Diese Zeile erlaubt den jederzeitigen Wiederbeitritt (auch ohne Freigabe)
-    und stellt die Übungsgruppe (annotation) wieder her.
+    Learning/exercise data is tied to user_id and is kept on leaving.
+    This row allows re-joining at any time (even without approval)
+    and restores the exercise group (annotation).
     """
 
     __tablename__ = "course_departures"
@@ -240,7 +240,7 @@ class CourseDeparture(SQLModel, table=True):
 
 
 class UserCourseCreate(SQLModel):
-    user_ids: List[int] = Field(default=[])   # IDs der User hinzuzufügen
+    user_ids: List[int] = Field(default=[])   # IDs of the users to add
     role_in_course: CourseRole
 
 
@@ -254,50 +254,50 @@ class UserCourseRead(SQLModel):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# TASK (Aufgabe)
+# TASK
 # ═══════════════════════════════════════════════════════════════════
 
 class TaskBase(SQLModel):
     course_id: int = Field(foreign_key="courses.id")
-    title: str = Field(max_length=300)     # z.B. "Blatt3-01: Rekursion"
+    title: str = Field(max_length=300)     # e.g. "Sheet3-01: Recursion"
     task_type: TaskType
-    description: str                        # Aufgabenstellung
-    model_solution: Optional[str] = Field(default=None)  # Musterlösung (optional, versteckt für Studenten)
+    description: str                        # task statement
+    model_solution: Optional[str] = Field(default=None)  # sample solution (optional, hidden for students)
     max_points: int = Field(ge=0)
-    max_attempts: Optional[int] = Field(default=None)  # NULL = unlimitiert
-    deadline: Optional[str] = Field(default=None)      # ISO-Format: "2025-02-15T23:59"
-    text_template: Optional[str] = Field(default=None) # Für Text-Aufgaben: Antwort-Gerüst (Lückentext, Tabelle, …) als Markdown
-    is_visible: bool = Field(default=False)            # Für Studenten sichtbar (Default: versteckt)
-    display_order: int = Field(default=0)              # Anzeigereihenfolge im Kurs
-    hints_enabled: bool = Field(default=True)          # Socratic-Hints fuer Studenten
-    auto_grading_enabled: bool = Field(default=True)   # Automatische LLM-Korrektur bei Einreichung (Default: AN; MC wird immer deterministisch bewertet)
-    solution_release: str = Field(default="never", max_length=10)  # Musterlösung für Studenten: never | closed (wenn nicht mehr bearbeitbar) | always
-    # Workspace-Aufgaben (task_type=workspace):
-    # Skript-basiertes Modell: Run/Tests/Init laufen über Task-Dateien
+    max_attempts: Optional[int] = Field(default=None)  # NULL = unlimited
+    deadline: Optional[str] = Field(default=None)      # ISO format: "2025-02-15T23:59"
+    text_template: Optional[str] = Field(default=None) # For text tasks: answer scaffold (cloze, table, …) as Markdown
+    is_visible: bool = Field(default=False)            # visible to students (default: hidden)
+    display_order: int = Field(default=0)              # display order in the course
+    hints_enabled: bool = Field(default=True)          # Socratic hints for students
+    auto_grading_enabled: bool = Field(default=True)   # automatic LLM grading on submission (default: ON; MC is always graded deterministically)
+    solution_release: str = Field(default="never", max_length=10)  # sample solution for students: never | closed (when no longer editable) | always
+    # workspace tasks (task_type=workspace):
+    # script-based model: run/tests/init run via task files
     # (run.sh, test.sh, .test_private.sh, .init.sh, .init_hidden.sh, .test_solution.sh);
-    # die Umgebung wird hier per einfachen Feldern konfiguriert.
-    workspace_timeout: int = Field(default=900)                 # Run-Timeout (s, 1–7200)
-    workspace_cpu: float = Field(default=2.0)                   # CPU-Limit des Student-Containers
-    workspace_memory: str = Field(default="4g", max_length=10)  # Memory-Limit („512m“, „4g“, …)
-    workspace_disk_quota: float = Field(default=1.0)            # Disk-Quota des Student-Volumes in GB (0 = ohne Limit)
-    workspace_internet: bool = Field(default=False)             # Internet für Studenten-Läufe (Build hat immer)
-    workspace_main_file: Optional[str] = Field(default=None, max_length=200)  # Editor-Hauptdatei (relativ)
-    workspace_assets_status: Optional[str] = Field(default=None)  # JSON je Agent: assets + task_image-Status
-    # Compute-Engines + Image-Specs:
-    workspace_engines: Optional[str] = Field(default=None)      # JSON-Liste Engine-Namen (geordnet) — Pool für Routing/Prebuild
-    workspace_image: Optional[str] = Field(default=None, max_length=50)  # Image-Spec-Name (Kurs-Scope > global)
-    workspace_preview_root_ports: Optional[str] = Field(default=None)  # VERWORFEN (Subdomain-Preview) — Spalte bleibt, ungenutzt
-    # Multiple-Choice-Aufgaben (task_type=mc):
+    # the environment is configured here via simple fields.
+    workspace_timeout: int = Field(default=900)                 # run timeout (s, 1–7200)
+    workspace_cpu: float = Field(default=2.0)                   # CPU limit of the student container
+    workspace_memory: str = Field(default="4g", max_length=10)  # memory limit ("512m", "4g", …)
+    workspace_disk_quota: float = Field(default=1.0)            # disk quota of the student volume in GB (0 = no limit)
+    workspace_internet: bool = Field(default=False)             # internet for student runs (build always has it)
+    workspace_main_file: Optional[str] = Field(default=None, max_length=200)  # editor main file (relative)
+    workspace_assets_status: Optional[str] = Field(default=None)  # JSON per agent: assets + task_image status
+    # compute engines + image specs:
+    workspace_engines: Optional[str] = Field(default=None)      # JSON list of engine names (ordered) — pool for routing/prebuild
+    workspace_image: Optional[str] = Field(default=None, max_length=50)  # image spec name (course scope > global)
+    workspace_preview_root_ports: Optional[str] = Field(default=None)  # DISCARDED (subdomain preview) — column stays, unused
+    # multiple-choice tasks (task_type=mc):
     # JSON: {"penalty_enabled": bool, "questions": [{"question": str, "points": int,
     #   "multi_select": bool, "options": [{"text": str, "correct": bool, "feedback": str}]}]}
-    # max_points = Summe der Fragen-Punkte (serverseitig synchron gehalten).
+    # max_points = sum of the question points (kept in sync server-side).
     mc_data: Optional[str] = Field(default=None)
-    # Upload-Aufgaben (task_type=upload): Original-Dateinamen; Disk-Pfad ist
-    # deterministisch data/upload_tasks/{task_id}/<name> (Datei wie hochgeladen).
-    upload_template: Optional[str] = Field(default=None, max_length=500)      # Template-Datei (Download für Studenten)
-    upload_solution_file: Optional[str] = Field(default=None, max_length=500)  # Musterlösungs-Datei (versteckt, LLM-Grading)
-    # Applet-Aufgaben (task_type=applet): Applet-Medium inkl. optionaler
-    # Parameter als Hash, z. B. "/media/3/<uuid>.html#level=2"
+    # upload tasks (task_type=upload): original file names; disk path is
+    # deterministic data/upload_tasks/{task_id}/<name> (file as uploaded).
+    upload_template: Optional[str] = Field(default=None, max_length=500)      # template file (download for students)
+    upload_solution_file: Optional[str] = Field(default=None, max_length=500)  # sample solution file (hidden, LLM grading)
+    # applet tasks (task_type=applet): applet medium incl. optional
+    # parameters as hash, e.g. "/media/3/<uuid>.html#level=2"
     applet_src: Optional[str] = Field(default=None, max_length=500)
 
 
@@ -308,9 +308,9 @@ class Task(TaskBase, table=True):
     created_by: int = Field(foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
-    deleted_at: Optional[datetime] = Field(default=None)  # Soft Delete (null = aktiv)
+    deleted_at: Optional[datetime] = Field(default=None)  # soft delete (null = active)
     
-    # Relationships
+    # relationships
     course: Course = Relationship(back_populates="tasks")
     creator: User = Relationship(back_populates="created_tasks")
     submissions: List["Submission"] = Relationship(back_populates="task")
@@ -319,12 +319,12 @@ class Task(TaskBase, table=True):
 
 
 class TaskDraft(SQLModel, table=True):
-    """Draft (Autosave) einer Text-Aufgabe pro Student: ungespeicherter
-    Zwischenstand im Editor, unabhängig von Submissions (kein Versuch —
-    zählt nicht in max_attempts, taucht nirgends in History/Tutor-View
-    auf). Analog zum Workspace-Autosave (dort: per-Student-Volume auf
-    der Compute-Engine, hier: eine Row pro (task, user)).
-    Neue Tabelle wird beim App-Start per create_all angelegt."""
+    """Draft (autosave) of a text task per student: unsaved
+    intermediate state in the editor, independent of submissions (not an attempt —
+    doesn't count toward max_attempts, appears nowhere in history/tutor view).
+    Analogous to the workspace autosave (there: per-student volume on
+    the compute engine, here: one row per (task, user)).
+    New table is created at app start via create_all."""
     __tablename__ = "task_drafts"
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -337,12 +337,12 @@ class TaskDraft(SQLModel, table=True):
 
 
 class Challenge(SQLModel, table=True):
-    """Benannter, gespeicherter Aufgaben-Filter je Kurs (z.B. „Coding-Hero"
-    = Suche „Übungsaufgabe" + Typ workspace). Studenten sehen in „Dein
-    Punktestand" je Challenge eigene Punkte/Ø/Perzentil über die
-    matchenden Tasks (Semantik: task_filter.py — multi_keyword_matches +
-    parse_type_filter). Neue Tabelle wird beim App-Start per create_all
-    angelegt."""
+    """Named, saved task filter per course (e.g. "Coding Hero"
+    = search "exercise task" + type workspace). In "Your
+    score" students see own points/avg/percentile per challenge over the
+    matching tasks (semantics: task_filter.py — multi_keyword_matches +
+    parse_type_filter). New table is created at app start via create_all.
+    """
     __tablename__ = "challenges"
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -350,7 +350,7 @@ class Challenge(SQLModel, table=True):
     name: str = Field(max_length=100)
     filter_text: str = Field(default="")
     type_filter: str = Field(default="", max_length=100)
-    display_order: int = Field(default=0)  # Reihenfolge (Drag & Drop; Gleichstand → Name)
+    display_order: int = Field(default=0)  # order (drag & drop; tie → name)
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
 
@@ -382,7 +382,7 @@ class TaskCreate(SQLModel):
     hints_enabled: bool = Field(default=True)
     auto_grading_enabled: bool = Field(default=True)
     solution_release: str = Field(default="never", max_length=10)
-    # Workspace-Aufgaben (s. TaskBase)
+    # workspace tasks (see TaskBase)
     workspace_timeout: int = Field(default=900)
     workspace_cpu: float = Field(default=2.0)
     workspace_memory: str = Field(default="4g", max_length=10)
@@ -393,7 +393,7 @@ class TaskCreate(SQLModel):
     workspace_engines: Optional[str] = Field(default=None)
     workspace_image: Optional[str] = Field(default=None, max_length=50)
     mc_data: Optional[str] = Field(default=None)
-    # Upload-Aufgaben (s. TaskBase)
+    # upload tasks (see TaskBase)
     upload_template: Optional[str] = Field(default=None, max_length=500)
     upload_solution_file: Optional[str] = Field(default=None, max_length=500)
     applet_src: Optional[str] = Field(default=None, max_length=500)
@@ -407,7 +407,7 @@ class TaskRead(TaskBase):
 
 
 class TaskUpdate(SQLModel):
-    """Partial update — alle Felder optional"""
+    """Partial update — all fields optional"""
     title: Optional[str] = None
     task_type: Optional[TaskType] = None
     description: Optional[str] = None
@@ -419,14 +419,14 @@ class TaskUpdate(SQLModel):
     is_visible: Optional[bool] = None
     display_order: Optional[int] = None
     hints_enabled: Optional[bool] = None
-    # Workspace-Aufgaben (s. TaskBase)
+    # workspace tasks (see TaskBase)
     workspace_timeout: Optional[int] = None
     workspace_cpu: Optional[float] = None
     workspace_memory: Optional[str] = None
     workspace_disk_quota: Optional[float] = None
     workspace_internet: Optional[bool] = None
     workspace_main_file: Optional[str] = None
-    # Upload-Aufgaben (s. TaskBase)
+    # upload tasks (see TaskBase)
     upload_template: Optional[str] = None
     upload_solution_file: Optional[str] = None
     applet_src: Optional[str] = None
@@ -437,19 +437,19 @@ class TaskUpdate(SQLModel):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# IMAGE SPEC ("Rezept" für Workspace-Images)
+# IMAGE SPEC ("recipe" for workspace images)
 # ═══════════════════════════════════════════════════════════════════
 
 class ImageSpec(SQLModel, table=True):
-    """Image-Spec: reines Dockerfile (Name als eigene Spalte) zum Bauen
-    eines Workspace-Images auf den Compute-Engines. (scope, name) ist
-    eindeutig; dockerfile ist die Single Source of Truth.
-    GPU-Regeln gehören zur Compute-Engine (compute_agents-JSON, Key gpus)."""
+    """Image spec: plain Dockerfile (name as its own column) for building
+    a workspace image on the compute engines. (scope, name) is
+    unique; dockerfile is the single source of truth.
+    GPU rules belong to the compute engine (compute_agents JSON, key gpus)."""
     __tablename__ = "image_specs"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     scope: str = Field(max_length=50, index=True)     # "global" | str(course_id)
-    name: str = Field(max_length=50, index=True)      # slug (z.B. "python-ml")
+    name: str = Field(max_length=50, index=True)      # slug (e.g. "python-ml")
     dockerfile: str = Field(default="")
     created_by: Optional[int] = Field(default=None, foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.now)
@@ -468,47 +468,47 @@ class ImageSpecRead(SQLModel):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# TASK WORKSPACE FILE (Dateien einer Workspace-Aufgabe)
+# TASK WORKSPACE FILE (files of a workspace task)
 # ═══════════════════════════════════════════════════════════════════
 
 class TaskWorkspaceFile(SQLModel, table=True):
-    """Metadaten einer Workspace-Datei. Der Inhalt liegt auf Disk:
+    """Metadata of a workspace file. The content lives on disk:
     data/workspaces/{task_id}/<path>
 
-    # Zugriffsklassen (s. docs/user-guide.md §3.3):
-    `access` ist die EXPLIZITE Klasse der Datei (NULL = erben von den
-    Ordner-Vorfahren). Effektive Klasse = restriktivste von (eigene,
-    alle Ordner-Vorfahren): hidden > readonly > edit.
+    # access classes (see docs/user-guide.md §3.3):
+    `access` is the EXPLICIT class of the file (NULL = inherit from the
+    folder ancestors). Effective class = most restrictive of (own,
+    all folder ancestors): hidden > readonly > edit.
     """
     __tablename__ = "task_workspace_files"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     task_id: int = Field(foreign_key="tasks.id", index=True)
-    path: str = Field(max_length=500)        # relativer Pfad (z.B. main.py, data/mnist.csv)
+    path: str = Field(max_length=500)        # relative path (e.g. main.py, data/mnist.csv)
     size: int = Field(default=0)
-    checksum: Optional[str] = Field(default=None, max_length=64)  # SHA256 des Inhalts
-    access: Optional[str] = Field(default=None, max_length=16)    # NULL=erben; "readonly"|"hidden"
-    is_binary: bool = Field(default=False)   # Dataset/Binary vs. Textdatei
-    sort_order: Optional[int] = Field(default=None)  # manuelle Reihenfolge je Ordner
+    checksum: Optional[str] = Field(default=None, max_length=64)  # SHA256 of the content
+    access: Optional[str] = Field(default=None, max_length=16)    # NULL=inherit; "readonly"|"hidden"
+    is_binary: bool = Field(default=False)   # dataset/binary vs. text file
+    sort_order: Optional[int] = Field(default=None)  # manual order per folder
     updated_at: datetime = Field(default_factory=datetime.now)
 
     task: Optional[Task] = Relationship(back_populates="workspace_files")
 
 
 class TaskWorkspaceFolder(SQLModel, table=True):
-    """Expliziter Workspace-Ordner (Zugriffsklasse wirkt per Erbung auf
-    alle Dateien/Unterordner darunter).
+    """Explicit workspace folder (access class applies via inheritance to
+    all files/subfolders below it).
 
-    Eine Zeile = der Ordner ist explizit (persistiert, auch wenn er leer
-    bleibt). ``access=None`` (NULL) = explizit „edit“; "readonly"/
-    "hidden" setzen eine restriktivere Klasse. Ohne Zeile erbt der
-    Ordner nur von seinen Vorfahren.
+    One row = the folder is explicit (persisted, even if it stays
+    empty). ``access=None`` (NULL) = explicitly "edit"; "readonly"/
+    "hidden" set a more restrictive class. Without a row the
+    folder only inherits from its ancestors.
     """
     __tablename__ = "task_workspace_folders"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     task_id: int = Field(foreign_key="tasks.id", index=True)
-    path: str = Field(max_length=500)                 # relativer Ordnerpfad (ohne Slash am Ende)
+    path: str = Field(max_length=500)                 # relative folder path (without trailing slash)
     access: Optional[str] = Field(default=None, max_length=16)  # NULL=edit | "readonly" | "hidden"
     updated_at: datetime = Field(default_factory=datetime.now)
 
@@ -516,18 +516,18 @@ class TaskWorkspaceFolder(SQLModel, table=True):
 
 
 class TaskWorkspaceOrder(SQLModel, table=True):
-    """Anzeige-Reihenfolge je Ordner für Ordner und [init]-Artefakte.
+    """Display order per folder for folders and [init] artifacts.
 
-    Dateien behalten ``task_workspace_files.sort_order``; Ordner (egal ob
-    mit Zugriffs-Klasse) und [init]-Artefakte (virtuell, keine Datei-Zeile)
-    liegen hier. Rein kosmetisch — wirkt weder auf Disk/Sync noch auf das
-    Grading.
+    Files keep ``task_workspace_files.sort_order``; folders (regardless of whether
+    with an access class) and [init] artifacts (virtual, no file row)
+    live here. Purely cosmetic — affects neither disk/sync nor
+    grading.
     """
     __tablename__ = "task_workspace_orders"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     task_id: int = Field(foreign_key="tasks.id", index=True)
-    path: str = Field(max_length=500)        # relativer Pfad (Ordner oder [init]-Datei)
+    path: str = Field(max_length=500)        # relative path (folder or [init] file)
     sort_order: int = Field(default=0)
 
     __table_args__ = (UniqueConstraint("task_id", "path", name="uq_ws_order_task_path"),)
@@ -545,7 +545,7 @@ class TaskWorkspaceFileRead(SQLModel):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# COURSE MATERIAL (Vorlesungsskript & Slides)
+# COURSE MATERIAL (lecture script & slides)
 # ═══════════════════════════════════════════════════════════════════
 
 class MaterialType(str, Enum):
@@ -557,10 +557,10 @@ class CourseMaterialBase(SQLModel):
     course_id: int = Field(foreign_key="courses.id", index=True)
     title: str = Field(max_length=300)
     material_type: MaterialType
-    content: str = Field(default="")              # Markdown (Slides: Folien mit `---` getrennt)
-    is_visible: bool = Field(default=True)        # Für Studenten sichtbar
-    display_order: int = Field(default=0)         # Reihenfolge (wichtig für mehrere Slide-Decks)
-    summary: str = Field(default="")              # Interne LLM-Zusammenfassung (NICHT für Studenten; Konsistenz zwischen Decks)
+    content: str = Field(default="")              # Markdown (slides: slides separated by `---`)
+    is_visible: bool = Field(default=True)        # visible to students
+    display_order: int = Field(default=0)         # order (important for multiple slide decks)
+    summary: str = Field(default="")              # internal LLM summary (NOT for students; consistency between decks)
 
 
 class CourseMaterial(CourseMaterialBase, table=True):
@@ -570,9 +570,9 @@ class CourseMaterial(CourseMaterialBase, table=True):
     created_by: int = Field(foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
-    deleted_at: Optional[datetime] = Field(default=None)  # Soft Delete (null = aktiv)
+    deleted_at: Optional[datetime] = Field(default=None)  # soft delete (null = active)
 
-    # Relationships
+    # relationships
     course: Course = Relationship(back_populates="materials")
 
 
@@ -591,7 +591,7 @@ class CourseMaterialRead(CourseMaterialBase):
 
 
 class CourseSlidesTheme(SQLModel, table=True):
-    """Design (Theme) für die Slide-Decks eines Kurses (eine Zeile pro Kurs)."""
+    """Design (theme) for the slide decks of a course (one row per course)."""
     __tablename__ = "course_slides_theme"
 
     course_id: int = Field(foreign_key="courses.id", primary_key=True)
@@ -600,16 +600,16 @@ class CourseSlidesTheme(SQLModel, table=True):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# SCRIPT SECTIONS (Vorlesungsskript als mehrere Markdown-Kapitel)
+# SCRIPT SECTIONS (lecture script as multiple Markdown chapters)
 # ═══════════════════════════════════════════════════════════════════
 
 class ScriptSectionBase(SQLModel):
     course_id: int = Field(foreign_key="courses.id", index=True)
-    title: str = Field(max_length=300)         # z.B. "Rekursion" (Nummer wird automatisch angezeigt)
-    content: str = Field(default="")           # Markdown (mit LaTeX/Mermaid); Kapitel-Label = {#sec:label} als eigene Zeile am Anfang
-    is_visible: bool = Field(default=False)    # für Studenten freigeschaltet
-    display_order: int = Field(default=0)      # Reihenfolge im Skript
-    summary: str = Field(default="")           # Interne LLM-Zusammenfassung (NICHT für Studenten; Konsistenz zwischen Kapiteln)
+    title: str = Field(max_length=300)         # e.g. "Recursion" (number is displayed automatically)
+    content: str = Field(default="")           # Markdown (with LaTeX/Mermaid); chapter label = {#sec:label} as its own line at the start
+    is_visible: bool = Field(default=False)    # unlocked for students
+    display_order: int = Field(default=0)      # order in the script
+    summary: str = Field(default="")           # internal LLM summary (NOT for students; consistency between chapters)
 
 
 class ScriptSection(ScriptSectionBase, table=True):
@@ -619,54 +619,54 @@ class ScriptSection(ScriptSectionBase, table=True):
     created_by: int = Field(foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
-    deleted_at: Optional[datetime] = Field(default=None)  # Soft Delete (null = aktiv)
+    deleted_at: Optional[datetime] = Field(default=None)  # soft delete (null = active)
 
-    # Relationships
+    # relationships
     course: Course = Relationship(back_populates="script_sections")
 
 
 # ═══════════════════════════════════════════════════════════════════
-# CONTENT VERSIONS (Versions-History für bearbeitbare Elemente)
+# CONTENT VERSIONS (version history for editable elements)
 # ═══════════════════════════════════════════════════════════════════
-# Generisch über (entity_type, entity_id), damit dieselbe History-Logik für
-# Skript-Kapitel, Slide-Decks und (später) Applets/Aufgaben wiederverwendet
-# werden kann. `snapshot` ist ein JSON-Dict mit den bearbeitbaren Feldern
-# (aktuell: {title, content, summary}); je Entity-Typ entscheidet der
-# Adapter (services/version_service.py), welche Felder auf das Element
-# angewendet werden.
+# Generic over (entity_type, entity_id), so the same history logic can be
+# reused for script chapters, slide decks and (later) applets/tasks.
+# `snapshot` is a JSON dict with the editable fields
+# (currently: {title, content, summary}); per entity type the
+# adapter (services/version_service.py) decides which fields are
+# applied to the element.
 class ContentVersion(SQLModel, table=True):
     __tablename__ = "content_versions"
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    entity_type: str = Field(max_length=50, index=True)   # z.B. "script_section", "slide_deck"
+    entity_type: str = Field(max_length=50, index=True)   # e.g. "script_section", "slide_deck"
     entity_id: int = Field(index=True)
-    # Versionen-Name; leer = Default (Zeitraffer letzter Bearbeitung, updated_at)
+    # version name; empty = default (timestamp of last edit, updated_at)
     name: str = Field(default="", max_length=200)
-    # Snapshot der bearbeitbaren Felder im Zeitpunkt des letzten Autosave
+    # snapshot of the editable fields at the time of the last autosave
     snapshot: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
-    # Optionaler Snapshot des Workspace-Dateibaus (nur Task-Versionen mit
-    # Aufgabentyp Workspace): relativer Pfad
-    # version_snapshots/{version_id}/workspace.tar.gz (+ meta.json daneben)
+    # optional snapshot of the workspace file tree (only task versions with
+    # task type workspace): relative path
+    # version_snapshots/{version_id}/workspace.tar.gz (+ meta.json next to it)
     file_snapshot: Optional[str] = Field(default=None, max_length=300)
     created_by: int = Field(foreign_key="users.id")
-    # Anlegt = Start der Bearbeitungs-Session; updated_at = letzter Autosave
+    # created = start of the editing session; updated_at = last autosave
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
 
 
 # ═══════════════════════════════════════════════════════════════════
-# COURSE MEDIA (Bilder/Applets je Kurs)
+# COURSE MEDIA (images/applets per course)
 # ═══════════════════════════════════════════════════════════════════
 
 class CourseMediaBase(SQLModel):
     course_id: int = Field(foreign_key="courses.id", index=True)
     title: str = Field(max_length=300)
-    file_path: str = Field(max_length=500, unique=True)  # relativ zu MEDIA_DIR: course_1/<uuid>.png
-    media_type: str = Field(default="image", max_length=50)  # image (später: applet, figure)
+    file_path: str = Field(max_length=500, unique=True)  # relative to MEDIA_DIR: course_1/<uuid>.png
+    media_type: str = Field(default="image", max_length=50)  # image (later: applet, figure)
     mime_type: str = Field(default="image/png", max_length=100)
     file_size: int = Field(default=0)
-    content_hash: Optional[str] = Field(default=None, max_length=64, index=True)  # SHA256 der Quelldatei (Medien-Import-Dedup)
-    llm_description: Optional[str] = Field(default=None, max_length=2000)  # Was zeigt das Medium? (für LLM-Pipeline)
+    content_hash: Optional[str] = Field(default=None, max_length=64, index=True)  # SHA256 of the source file (media import dedup)
+    llm_description: Optional[str] = Field(default=None, max_length=2000)  # what does the medium show? (for LLM pipeline)
 
 
 class CourseMedia(CourseMediaBase, table=True):
@@ -675,17 +675,17 @@ class CourseMedia(CourseMediaBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     created_by: int = Field(foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.now)
-    deleted_at: Optional[datetime] = Field(default=None)  # Soft Delete (null = aktiv)
+    deleted_at: Optional[datetime] = Field(default=None)  # soft delete (null = active)
 
-    # Relationships
+    # relationships
     course: Course = Relationship(back_populates="media")
     usages: List["MediaUsage"] = Relationship(back_populates="media")
 
 
 class AppletState(SQLModel, table=True):
-    """Gespeicherter Zustand eines Applets pro User (AICampus.saveState/loadState).
-    ctx trennt Einbettungen: "task:<id>" im Aufgabenkontext, sonst der
-    Parameter-Hash des Applets ("" = ohne Parameter). Neue Tabelle → create_all."""
+    """Saved state of an applet per user (AICampus.saveState/loadState).
+    ctx separates embeddings: "task:<id>" in the task context, otherwise the
+    parameter hash of the applet ("" = without parameters). New table → create_all."""
     __tablename__ = "applet_states"
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -705,24 +705,24 @@ class CourseMediaRead(CourseMediaBase):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# COURSE REFERENCE (Quellen-Bibliothek, BibTeX-artig, PROF/TUTOR/Admin)
+# COURSE REFERENCE (source library, BibTeX-like, PROF/TUTOR/Admin)
 # ═══════════════════════════════════════════════════════════════════
 
 class CourseReferenceBase(SQLModel):
     course_id: int = Field(foreign_key="courses.id", index=True)
-    key: str = Field(max_length=100)            # BibTeX-Schlüssel (einzig pro Kurs; @cite:{key})
+    key: str = Field(max_length=100)            # BibTeX key (unique per course; @cite:{key})
     entry_type: str = Field(default="misc", max_length=50)   # article/book/inproceedings/...
     authors: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     title: str = Field(default="", max_length=500)
     year: str = Field(default="", max_length=10)
-    venue: str = Field(default="", max_length=300)   # Zeitschrift / Konferenz / Verlag
-    detail: str = Field(default="", max_length=200)   # Band(Heft), Seiten, Edition ...
+    venue: str = Field(default="", max_length=300)   # journal / conference / publisher
+    detail: str = Field(default="", max_length=200)   # volume(issue), pages, edition ...
     address: str = Field(default="", max_length=200)
     doi: str = Field(default="", max_length=200)
-    url: str = Field(default="", max_length=500)      # Link zur Quelle (Nachschlagen)
+    url: str = Field(default="", max_length=500)      # link to the source (lookup)
     note: str = Field(default="", max_length=500)
-    description: str = Field(default="")   # Inhalt/Kernpunkte — wann soll die Quelle zitiert werden?
-    display_order: int = Field(default=0)  # Reihenfolge = globale Zitations-Nummer (stabil pro Kurs)
+    description: str = Field(default="")   # content/key points — when should the source be cited?
+    display_order: int = Field(default=0)  # order = global citation number (stable per course)
 
 
 class CourseReference(CourseReferenceBase, table=True):
@@ -732,7 +732,7 @@ class CourseReference(CourseReferenceBase, table=True):
     created_by: int = Field(foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.now)
 
-    # Relationships
+    # relationships
     course: Course = Relationship(back_populates="references")
 
 
@@ -743,14 +743,14 @@ class CourseReferenceRead(CourseReferenceBase):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# MEDIA USAGE (wo ein Medium eingebunden ist — abgeleitet aus Markdown)
+# MEDIA USAGE (where a medium is embedded — derived from Markdown)
 # ═══════════════════════════════════════════════════════════════════
 
 class MediaUsage(SQLModel, table=True):
-    """Ableitung aus dem Markdown-Inhalt (Single Source of Truth = Task/Material).
+    """Derived from the Markdown content (single source of truth = task/material).
 
-    Wird von services.media_service.sync_media_usages() bei jeder
-    Änderung von Aufgaben/Materialien/Medien neu aufgebaut.
+    Rebuilt by services.media_service.sync_media_usages() on every
+    change of tasks/materials/media.
     """
     __tablename__ = "media_usages"
 
@@ -758,9 +758,9 @@ class MediaUsage(SQLModel, table=True):
     media_id: int = Field(foreign_key="course_media.id", index=True)
     task_id: Optional[int] = Field(default=None, foreign_key="tasks.id", index=True)
     material_id: Optional[int] = Field(default=None, foreign_key="course_materials.id", index=True)
-    location: str = Field(default="", max_length=500)  # z.B. "Aufgabe: Blatt3-01" / "Skript: Kapitel 2"
+    location: str = Field(default="", max_length=500)  # e.g. "Task: Sheet3-01" / "Script: Chapter 2"
 
-    # Relationships
+    # relationships
     media: CourseMedia = Relationship(back_populates="usages")
 
 
@@ -783,7 +783,7 @@ class HintExchange(HintExchangeBase, table=True):
     created_at: datetime = Field(default_factory=datetime.now)
     response_at: Optional[datetime] = None          # Timestamp when LLM responded
 
-    # Relationships
+    # relationships
     task: Task = Relationship(back_populates="hint_exchanges")
 
 
@@ -805,20 +805,20 @@ class HintExchangeRead(SQLModel):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# SUBMISSION (Einreichung)
+# SUBMISSION
 # ═══════════════════════════════════════════════════════════════════
 
 class SubmissionBase(SQLModel):
     task_id: int = Field(foreign_key="tasks.id")
     student_id: int = Field(foreign_key="users.id")
-    solution: str = Field(default="")          # Für Text-Aufgaben
-    mc_answers: str = Field(default="")        # MC-Antworten (mc:v1:<json>-Payload)
+    solution: str = Field(default="")          # for text tasks
+    mc_answers: str = Field(default="")        # MC answers (mc:v1:<json> payload)
     attempt_number: int = Field(default=1)
-    solve_time_seconds: float = Field(default=0.0)  # Zeit in Sekunden bis zum Einreichen
-    workspace_snapshot: Optional[str] = Field(default=None, max_length=500)  # Pfad zu workspace.tar.gz (Workspace-Aufgaben)
-    mc_result: Optional[str] = Field(default=None)  # MC: persistiertes Grading-Ergebnis (JSON)
-    upload_file: Optional[str] = Field(default=None, max_length=500)  # Upload-Aufgaben: Original-Dateiname (data/submissions/{id}/<name>)
-    applet_result: Optional[str] = Field(default=None)  # Applet-Aufgaben: JSON {score, feedback, state}
+    solve_time_seconds: float = Field(default=0.0)  # time in seconds until submission
+    workspace_snapshot: Optional[str] = Field(default=None, max_length=500)  # path to workspace.tar.gz (workspace tasks)
+    mc_result: Optional[str] = Field(default=None)  # MC: persisted grading result (JSON)
+    upload_file: Optional[str] = Field(default=None, max_length=500)  # upload tasks: original file name (data/submissions/{id}/<name>)
+    applet_result: Optional[str] = Field(default=None)  # applet tasks: JSON {score, feedback, state}
 
 
 class Submission(SubmissionBase, table=True):
@@ -828,7 +828,7 @@ class Submission(SubmissionBase, table=True):
     submitted_at: datetime = Field(default_factory=datetime.now)
     status: SubmissionStatus = SubmissionStatus.PENDING
     
-    # Relationships
+    # relationships
     task: Task = Relationship(back_populates="submissions")
     student: User = Relationship(back_populates="submissions")
     feedback_list: List["Feedback"] = Relationship(back_populates="submission")
@@ -852,7 +852,7 @@ class SubmissionRead(SubmissionBase):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# WORKSPACE RUN (Lauf-Historie von Workspace-Ausführungen)
+# WORKSPACE RUN (run history of workspace executions)
 # ═══════════════════════════════════════════════════════════════════
 
 class WorkspaceRunStatus(str, Enum):
@@ -863,15 +863,15 @@ class WorkspaceRunStatus(str, Enum):
 
 
 class WorkspaceRun(SQLModel, table=True):
-    """Historie der Run-Jobs einer Workspace-Aufgabe (nützlich für Tutor-Debugging).
-    stdout/stderr werden beim Schreiben auf ~1 MB getruncatet (Log-Tail).
-    submission_id: gesetzt bei Grading-/Tutor-Rerun (Link zu einer Einreichung);
-    Student-Läufe im eigenen Workspace haben submission_id = None.
+    """History of the run jobs of a workspace task (useful for tutor debugging).
+    stdout/stderr are truncated to ~1 MB on write (log tail).
+    submission_id: set on grading/tutor rerun (link to a submission);
+    student runs in their own workspace have submission_id = None.
     """
     __tablename__ = "workspace_runs"
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    run_id: str = Field(max_length=64, index=True)  # run_id des Compute-Agenten
+    run_id: str = Field(max_length=64, index=True)  # run_id of the compute agent
     task_id: int = Field(foreign_key="tasks.id", index=True)
     student_id: int = Field(foreign_key="users.id", index=True)
     submission_id: Optional[int] = Field(default=None, foreign_key="submissions.id", index=True)
@@ -899,7 +899,7 @@ class WorkspaceRunRead(SQLModel):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# FEEDBACK (LLM + manuell)
+# FEEDBACK (LLM + manual)
 # ═══════════════════════════════════════════════════════════════════
 
 class FeedbackBase(SQLModel):
@@ -913,10 +913,10 @@ class Feedback(FeedbackBase, table=True):
     __tablename__ = "feedback"
     
     id: Optional[int] = Field(default=None, primary_key=True)
-    giver_id: Optional[int] = Field(default=None, foreign_key="users.id")  # NULL bei LLM
+    giver_id: Optional[int] = Field(default=None, foreign_key="users.id")  # NULL for LLM
     created_at: datetime = Field(default_factory=datetime.now)
     
-    # Relationships
+    # relationships
     submission: Submission = Relationship(back_populates="feedback_list")
     giver: Optional[User] = Relationship(back_populates="feedback_given")
 
@@ -936,18 +936,18 @@ class FeedbackRead(FeedbackBase):
 
 
 # ================================================================
-# GLOBAL SETTINGS (LLM-Config, LDAP, Prompts — instanzweit)
+# GLOBAL SETTINGS (LLM config, LDAP, prompts — instance-wide)
 # ================================================================
 #
-# Diese Tabelle hat genau eine Zeile und bildet die globale Basis-
-# Konfiguration.  course_settings kann einzelne Felder pro Kurs
-# überschreiben.
+# This table has exactly one row and forms the global base
+# configuration.  course_settings can override individual fields per
+# course.
 #
-# Priorität (höchste → tiefste):
-#   1. course_settings  (Kurs-Override)
-#   2. global_settings   (Admin-Dashboard)
-#   3. .env              (Umgebungsvariablen)
-#   4. config.py Default (hardcoded Fallback)
+# Priority (highest → lowest):
+#   1. course_settings  (course override)
+#   2. global_settings   (admin dashboard)
+#   3. .env              (environment variables)
+#   4. config.py default (hardcoded fallback)
 #
 
 class GlobalSettings(SQLModel, table=True):
@@ -958,12 +958,12 @@ class GlobalSettings(SQLModel, table=True):
     llm_api_key: Optional[str] = None
     llm_model: Optional[str] = None
     grading_prompt: Optional[str] = None
-    # Public Endpoint für nicht-sensitive Aufgaben (z. B. Task-/Musterlösung-Generierung).
-    # Leer = Private Endpoint (llm_api_url) wird verwendet.
+    # Public endpoint for non-sensitive tasks (e.g. task/sample solution generation).
+    # Empty = private endpoint (llm_api_url) is used.
     llm_api_url_public: Optional[str] = None
     llm_api_key_public: Optional[str] = None
     llm_model_public: Optional[str] = None
-    # Image-Endpoint (Bilder erstellen/editieren, z. B. Qwen-Image via vLLM-Omni).
+    # Image endpoint (create/edit images, e.g. Qwen-Image via vLLM-Omni).
     llm_image_api_url: Optional[str] = None
     llm_image_api_key: Optional[str] = None
     llm_image_model: Optional[str] = None
@@ -973,21 +973,21 @@ class GlobalSettings(SQLModel, table=True):
     ldap_bind_dn: Optional[str] = None
     ldap_bind_pw: Optional[str] = None
     ldap_user_search: Optional[str] = None
-    # OIDC (Shibboleth der Uni via OpenID Connect) — Login-Button auf /login
+    # OIDC (university Shibboleth via OpenID Connect) — login button on /login
     use_oidc: bool = Field(default=False)
     oidc_discovery_url: Optional[str] = None   # …/.well-known/openid-configuration
     oidc_client_id: Optional[str] = None
     oidc_client_secret: Optional[str] = None
-    oidc_scopes: Optional[str] = None          # leer = "openid profile email"
-    oidc_allowed_affiliations: Optional[str] = None  # kommagetrennt, leer = alle
-    oidc_button_label: Optional[str] = None    # leer = "Mit Uni-ID anmelden"
-    # Compute/Workspaces: Anbindung an Compute-Agents (per-Student-Docker-Container)
+    oidc_scopes: Optional[str] = None          # empty = "openid profile email"
+    oidc_allowed_affiliations: Optional[str] = None  # comma-separated, empty = all
+    oidc_button_label: Optional[str] = None    # empty = "Sign in with university ID"
+    # compute/workspaces: connection to compute agents (per-student Docker containers)
     compute_enabled: bool = Field(default=False)
-    # JSON-Liste: [{"name": ..., "url": ..., "key": ..., "gpu": true/false}]
+    # JSON list: [{"name": ..., "url": ..., "key": ..., "gpu": true/false}]
     compute_agents: Optional[str] = None
-    compute_idle_timeout: int = Field(default=1200)   # Sekunden bis Container-Abort bei Inaktivität
+    compute_idle_timeout: int = Field(default=1200)   # seconds until container abort on inactivity
     workspace_gpu_enabled: bool = Field(default=False)
-    compute_gpu_max_jobs: int = Field(default=8)       # parallele GPU-Jobs pro Agent (GPU nicht voll auslasten)
+    compute_gpu_max_jobs: int = Field(default=8)       # parallel GPU jobs per agent (don't fully utilize the GPU)
 
 
 class GlobalSettingsUpdate(SQLModel):
@@ -1046,24 +1046,24 @@ class GlobalSettingsRead(SQLModel, from_attributes=True):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# COURSE SETTINGS (pro Kurs: LLM-Config, LDAP, Prompts)
+# COURSE SETTINGS (per course: LLM config, LDAP, prompts)
 # ═══════════════════════════════════════════════════════════════════
 
 class CourseSettingsBase(SQLModel):
     course_id: int = Field(foreign_key="courses.id", unique=True)
-    llm_api_url: Optional[str] = None          # Override global LLM-URL
-    llm_model: Optional[str] = None            # Override globales LLM-Modell
-    grading_prompt: Optional[str] = None       # Custom grading prompt
+    llm_api_url: Optional[str] = None          # override global LLM URL
+    llm_model: Optional[str] = None            # override global LLM model
+    grading_prompt: Optional[str] = None       # custom grading prompt
     use_ldap: bool = Field(default=False)
     ldap_server: Optional[str] = None
     ldap_base_dn: Optional[str] = None
     ldap_bind_dn: Optional[str] = None
     ldap_bind_pw: Optional[str] = None
     ldap_user_search: Optional[str] = None  # e.g. (uid={username}) or (sAMAccountName={username})
-    # Compute/Workspace-Overrides (None = globale Settings folgen, s. settings_resolver)
-    compute_enabled: Optional[bool] = None         # Workspace-Aufgaben im Kurs (Override)
-    compute_gpu_enabled: Optional[bool] = None     # GPU-Passthrough im Kurs (Override)
-    compute_agents: Optional[str] = None           # JSON-Liste [{name,url,key,gpu}] (Override)
+    # compute/workspace overrides (None = follow global settings, see settings_resolver)
+    compute_enabled: Optional[bool] = None         # workspace tasks in the course (override)
+    compute_gpu_enabled: Optional[bool] = None     # GPU passthrough in the course (override)
+    compute_agents: Optional[str] = None           # JSON list [{name,url,key,gpu}] (override)
 
 
 class CourseSettings(CourseSettingsBase, table=True):
@@ -1100,23 +1100,23 @@ class CourseSettingsUpdate(SQLModel):
     ldap_bind_dn: Optional[str] = None
     ldap_bind_pw: Optional[str] = None
     ldap_user_search: Optional[str] = None
-    # Compute-Overrides: null = zurück auf global (wird im Endpoint per Raw-Body gehandhabt)
+    # compute overrides: null = back to global (handled in the endpoint via raw body)
     compute_enabled: Optional[bool] = None
     compute_gpu_enabled: Optional[bool] = None
     compute_agents: Optional[str] = None
 
 
 # ═══════════════════════════════════════════════════════════════════
-# COURSE INVITE (Einladungslink)
+# COURSE INVITE (invite link)
 # ═══════════════════════════════════════════════════════════════════
 
 class CourseInviteBase(SQLModel):
     course_id: int = Field(foreign_key="courses.id")
     token: str = Field(unique=True, index=True, max_length=100)
-    expires_at: Optional[datetime] = None  # NULL = kein Ablauf
-    max_uses: Optional[int] = None  # NULL = unbegrenzt
+    expires_at: Optional[datetime] = None  # NULL = no expiry
+    max_uses: Optional[int] = None  # NULL = unlimited
     used_count: int = Field(default=0)
-    role: CourseRole = Field(default=CourseRole.STUDENT)  # Rolle, mit der man beitritt
+    role: CourseRole = Field(default=CourseRole.STUDENT)  # role with which one joins
 
 
 class CourseInvite(CourseInviteBase, table=True):
@@ -1149,7 +1149,7 @@ class CourseInviteRead(SQLModel):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# FORUM (Kurs-Forum: Chat in Kanälen, offen für alle Kurs-Rollen)
+# FORUM (course forum: chat in channels, open to all course roles)
 # ═══════════════════════════════════════════════════════════════════
 
 class ForumChannelBase(SQLModel):
@@ -1216,11 +1216,11 @@ class ForumMessageRead(SQLModel):
 
 
 class ForumChannelReadState(SQLModel, table=True):
-    """Letzter gelesener Nachrichten-Stand je User und Forum-Kanal.
+    """Last read message state per user and forum channel.
 
-    Basis für die Ungelesen-Zähler: Alle Nachrichten mit
-    id > last_read_message_id sind ungelesen (0 = Kanal noch nie gelesen).
-    Neue Tabelle wird beim App-Start per create_all angelegt.
+    Basis for the unread counters: all messages with
+    id > last_read_message_id are unread (0 = channel never read).
+    New table is created at app start via create_all.
     """
 
     __tablename__ = "forum_channel_read_state"
@@ -1234,13 +1234,13 @@ class ForumChannelReadState(SQLModel, table=True):
 
 
 class ForumChannelMute(SQLModel, table=True):
-    """Forum-Kanäle, die ein User gemutet hat (keine Glocke-Benachrichtigungen).
+    """Forum channels a user has muted (no bell notifications).
 
-    Das Muten ist rein persönlich: Der User kann den Kanal weiterhin lesen
-    (der Ungelesen-Zähler bleibt in der Sidebar sichtbar, grau statt rot),
-    bekommt aber keine forum_message-Benachrichtigungen mehr und der Kanal
-    zählt nicht auf das Forum-Tab-Badge. Neue Tabelle wird beim App-Start
-    per create_all angelegt.
+    The mute is purely personal: the user can still read the channel
+    (the unread counter stays visible in the sidebar, gray instead of red),
+    but no longer receives forum_message notifications and the channel
+    doesn't count toward the forum tab badge. New table is created at app start
+    via create_all.
     """
 
     __tablename__ = "forum_channel_mutes"
@@ -1254,12 +1254,12 @@ class ForumChannelMute(SQLModel, table=True):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# MESSAGING (Direktnachrichten + Gruppenchats, plattform-weit;
-# Architektur-Basis: Kurs-Forum, s. docs/LLM-plans/messaging.md)
+# MESSAGING (direct messages + group chats, platform-wide;
+# architecture basis: course forum, see docs/LLM-plans/messaging.md)
 # ═══════════════════════════════════════════════════════════════════
 
 class DmChatBase(SQLModel):
-    # NULL = 1:1-Chat (Titel wird aus dem Gegenüber abgeleitet)
+    # NULL = 1:1 chat (title is derived from the counterpart)
     name: Optional[str] = Field(default=None, max_length=100)
     created_by: int = Field(foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.now)
@@ -1275,9 +1275,9 @@ class DmChat(DmChatBase, table=True):
 
 
 class DmChatMember(SQLModel, table=True):
-    """Mitgliedschaft in einem Chat (N:M Chat↔User).
+    """Membership in a chat (N:M chat↔user).
 
-    Neue Tabelle wird beim App-Start per create_all angelegt.
+    New table is created at app start via create_all.
     """
 
     __tablename__ = "dm_chat_members"
@@ -1306,11 +1306,11 @@ class DmMessage(DmMessageBase, table=True):
 
 
 class DmChatReadState(SQLModel, table=True):
-    """Letzter gelesener Nachrichten-Stand je User und Chat.
+    """Last read message state per user and chat.
 
-    Basis für die Ungelesen-Zähler: Alle Nachrichten mit
-    id > last_read_message_id sind ungelesen (0 = Chat noch nie gelesen).
-    Neue Tabelle wird beim App-Start per create_all angelegt.
+    Basis for the unread counters: all messages with
+    id > last_read_message_id are unread (0 = chat never read).
+    New table is created at app start via create_all.
     """
 
     __tablename__ = "dm_chat_read_state"
@@ -1324,8 +1324,8 @@ class DmChatReadState(SQLModel, table=True):
 
 
 class DmChatCreate(SQLModel):
-    # 1:1-Chat mit diesem User (bestehender wird wiederverwendet); alternativ per
-    # username (Markdown-Verweise @username kennen keine User-IDs)
+    # 1:1 chat with this user (an existing one is reused); alternatively via
+    # username (Markdown references @username don't know user IDs)
     member_id: Optional[int] = None
     username: Optional[str] = Field(default=None, max_length=100)
 
@@ -1364,12 +1364,12 @@ class MessageReactionBase(SQLModel):
 
 
 class MessageReaction(MessageReactionBase, table=True):
-    """Emoji-Reaktion auf eine Forum- oder DM-Nachricht (Messenger-Stil).
+    """Emoji reaction to a forum or DM message (messenger style).
 
-    Polymorph über ``kind`` — keine FK, da zwei verschiedene
-    Nachrichten-Tabellen (forum_messages / dm_messages). Maximal eine
-    Reaktion pro User+Emoji: erneut reagieren entfernt sie (Toggle).
-    Neue Tabelle wird beim App-Start per create_all angelegt.
+    Polymorphic via ``kind`` — no FK, since there are two different
+    message tables (forum_messages / dm_messages). At most one
+    reaction per user+emoji: reacting again removes it (toggle).
+    New table is created at app start via create_all.
     """
 
     __tablename__ = "message_reactions"
@@ -1382,40 +1382,40 @@ class MessageReaction(MessageReactionBase, table=True):
 
 
 class MessageReactionToggle(SQLModel):
-    """Body für das Toggle-Endpoint: welches Emoji."""
+    """Body for the toggle endpoint: which emoji."""
 
     emoji: str = Field(min_length=1, max_length=16)
 
 
 # ═══════════════════════════════════════════════════════════════════
-# SKRIPT-FRAGEN (Studenten-Fragen zum Skript, inkl. LLM- +
-# Human-Antworten; für Tutoren/Profs zur Skript-Verbesserung)
+# SCRIPT QUESTIONS (student questions about the script, incl. LLM +
+# human answers; for tutors/profs to improve the script)
 # ═══════════════════════════════════════════════════════════════════
 
 class ScriptQuestionBase(SQLModel):
     course_id: int = Field(foreign_key="courses.id", index=True)
-    # None = Allgemeine Frage (kein konkretes Kapitel / Kapitel gelöscht)
+    # None = general question (no specific chapter / chapter deleted)
     section_id: Optional[int] = Field(default=None, foreign_key="course_script_sections.id", index=True)
     student_id: int = Field(foreign_key="users.id", index=True)
     question: str = Field(max_length=2000)
-    # Optionaler Text-Exkurs aus dem Skript, auf den sich die Frage bezieht
+    # optional text excerpt from the script the question refers to
     quote: str = Field(default="", max_length=1000)
-    # Kontext um die Quote (Quote + ~120 Zeichen vor/nachher, normalisiert),
-    # damit die Stelle im Skript eindeutig zu finden ist; None bei älteren Fragen
+    # context around the quote (quote + ~120 characters before/after, normalized),
+    # so the place in the script can be found unambiguously; None for older questions
     quote_ctx: Optional[str] = Field(default=None, max_length=2000)
-    # Startoffset der Quote innerhalb von quote_ctx (normalisierter String)
+    # start offset of the quote within quote_ctx (normalized string)
     quote_off: int = Field(default=0)
-    # Anonyme Frage: Name/Rolle/Avatar werden allen außer dem/der
-    # Fragesteller:in selbst ausgeblendet (student_id bleibt gespeichert)
+    # anonymous question: name/role/avatar are hidden from everyone except
+    # the asker (student_id stays stored)
     is_anonymous: bool = Field(default=False)
-    # Folien statt Skript (Präsentation): Deck + Folie beim Anlegen.
-    # deck_id gesetzt → section_id ist None; Fragen/Notizen zu Skript und
-    # Folien werden getrennt gelistet (API-Parameter deck_id).
+    # slides instead of script (presentation): deck + slide at creation.
+    # deck_id set → section_id is None; questions/notes on script and
+    # slides are listed separately (API parameter deck_id).
     deck_id: Optional[int] = Field(default=None, foreign_key="course_materials.id", index=True)
     slide_uid: Optional[str] = Field(default=None, max_length=64)
     slide_h: int = Field(default=0)
     slide_v: int = Field(default=0)
-    # "open" | "addressed" (von Tutoren/Profs umschaltbar)
+    # "open" | "addressed" (switchable by tutors/profs)
     status: str = Field(default="open", max_length=20)
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
@@ -1434,7 +1434,7 @@ class ScriptQuestionResponse(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     question_id: int = Field(foreign_key="script_questions.id", index=True)
-    # None = LLM-Antwort (source == "llm")
+    # None = LLM answer (source == "llm")
     user_id: Optional[int] = Field(default=None, foreign_key="users.id")
     # "llm" | "human"
     source: str = Field(default="human", max_length=10)
@@ -1445,28 +1445,28 @@ class ScriptQuestionResponse(SQLModel, table=True):
 
 
 class ScriptNote(SQLModel, table=True):
-    """Private Notiz/Markierung im Skript — nur für den/die Ersteller:in sichtbar.
+    """Private note/highlight in the script — visible only to its creator.
 
-    Verortung im Text wie bei ScriptQuestion (quote + quote_ctx/quote_off).
-    Leerer content = reine Markierung; leere quote = Notiz ohne Markierung.
+    Location in the text as with ScriptQuestion (quote + quote_ctx/quote_off).
+    Empty content = pure highlight; empty quote = note without highlight.
     """
     __tablename__ = "script_notes"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     course_id: int = Field(foreign_key="courses.id", index=True)
-    # None = Allgemeine Notiz (kein Kapitel / Kapitel gelöscht)
+    # None = general note (no chapter / chapter deleted)
     section_id: Optional[int] = Field(default=None, foreign_key="course_script_sections.id", index=True)
     user_id: int = Field(foreign_key="users.id", index=True)
     content: str = Field(default="", max_length=8000)
     quote: str = Field(default="", max_length=1000)
     quote_ctx: Optional[str] = Field(default=None, max_length=2000)
     quote_off: int = Field(default=0)
-    # Position der Markierung im (normalisierten) Kapiteltext beim Anlegen —
-    # nur zum Sortieren der Notizliste „nach Position im Text“
+    # position of the highlight in the (normalized) chapter text at creation —
+    # only for sorting the note list "by position in the text"
     pos: int = Field(default=0)
-    # Folien statt Skript (Präsentation): Deck + Folie beim Anlegen.
-    # deck_id gesetzt → section_id ist None; Fragen/Notizen zu Skript und
-    # Folien werden getrennt gelistet (API-Parameter deck_id).
+    # slides instead of script (presentation): deck + slide at creation.
+    # deck_id set → section_id is None; questions/notes on script and
+    # slides are listed separately (API parameter deck_id).
     deck_id: Optional[int] = Field(default=None, foreign_key="course_materials.id", index=True)
     slide_uid: Optional[str] = Field(default=None, max_length=64)
     slide_h: int = Field(default=0)
@@ -1476,9 +1476,9 @@ class ScriptNote(SQLModel, table=True):
 
 
 class ScriptQASeen(SQLModel, table=True):
-    """Wann hat der/die Nutzer:in den Fragen-Dialog (Skript bzw. Deck) zuletzt
-    geöffnet? Basis für die rote Zahl am „?“-Button (geräteübergreifend).
-    deck_id None = Skript-Fragen des Kurses.
+    """When did the user last open the questions dialog (script or deck)?
+    Basis for the red number on the "?" button (across devices).
+    deck_id None = script questions of the course.
     """
     __tablename__ = "script_qa_seen"
 
@@ -1490,47 +1490,47 @@ class ScriptQASeen(SQLModel, table=True):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# COURSE IMPORT (Kurs-Materialien aus einem Zip importieren, PROF/Admin)
+# COURSE IMPORT (import course materials from a zip, PROF/admin)
 # ═══════════════════════════════════════════════════════════════════
 
 class CourseImport(SQLModel, table=True):
-    """Eine Zeile pro Zip-Import. Max. ein Import pro Kurs (gelöscht via API).
+    """One row per zip import. Max. one import per course (deleted via API).
 
-    Der Status pro Stufe IST das Steuerungs-Flag (kein separates paused-Feld):
-    pending → running → done / error, dazwischen pausierbar (paused),
-    abbrechbar (cancelled), bei App-Neustart interrupted. Der Runner liest
-    den Status stateless aus der DB (frische Session pro Gate/Unit) —
-    Pause/Resume/Cancel/Neustart laufen über denselben Code-Pfad.
+    The status per stage IS the control flag (no separate paused field):
+    pending → running → done / error, pausable in between (paused),
+    cancellable (cancelled), interrupted on app restart. The runner reads
+    the status statelessly from the DB (fresh session per gate/unit) —
+    pause/resume/cancel/restart all go through the same code path.
 
-    JSON-Spalten:
+    JSON columns:
     - manifest:     [{path, type, size, read_path?, pages?, line_count?, main_tex?}]
-                    (klassifizierte Zip-Einträge; read_path = Datei, die gelesen
-                    wird = Sidecar (.md) für docx/pptx/pdf, sonst die Originale)
+                    (classified zip entries; read_path = file that is read
+                    = sidecar (.md) for docx/pptx/pdf, otherwise the originals)
     - file_map:     {path: {status, chunks: [{start_line, end_line, summary,
                     headings: [{text, line, level}], error?}], error?}}
-                    (LLM-Struktur-Digests der Text-Dateien; Zeilen 1-basiert, inclusive)
-    - media_map:    {path: {url, urls?, media_id, media_ids?}} (importierte Medien)
+                    (LLM structure digests of the text files; lines 1-based, inclusive)
+    - media_map:    {path: {url, urls?, media_id, media_ids?}} (imported media)
     - reference_map: {key: {entry_type, authors, title, year, venue, detail, address,
                     doi, url, note, stub?, sources: [Datei], imported_ref_id?}}
-                    (detected Quellen aus .bib-Files + \\cite-Keys; stub = Key ohne Bib-Daten)
+                    (detected sources from .bib files + \\cite keys; stub = key without bib data)
     - chapter_plan: [{title, enabled, description?, section_id?,
                     script_status: pending|done|error, script_error?}]
-                    (Skript-Plan; description nennt die Text-Quelldateien mit
-                    Pfad + Zeilenbereich. sources/sections (Gather-Ergebnis) und
-                    section_id (generiertes Kapitel, Edit-Modus/Reihenfolge) werden
-                    zur Laufzeit ergänzt; ältere Pläne können zusätzlich „sources“/
-                    „slides“ enthalten und werden toleriert, aber ignoriert)
+                    (script plan; description names the text source files with
+                    path + line range. sources/sections (gather result) and
+                    section_id (generated chapter, edit mode/order) are added
+                    at runtime; older plans may additionally contain "sources"/
+                    "slides" and are tolerated but ignored)
     - slides_plan:  [{title, enabled, description?, material_id?,
                     slides_status: pending|done|error, slides_error?}]
-                    (Folien-Plan; description nennt Quelldateien inkl. pptx-Pfad
-                    + Folienbereich. sources/sections (Gather-Ergebnis) und
-                    material_id (generiertes Deck) werden zur Laufzeit ergänzt)
+                    (slide plan; description names source files incl. pptx path
+                    + slide range. sources/sections (gather result) and
+                    material_id (generated deck) are added at runtime)
     - tasks_plan:   [{title, enabled, points, task_type: text|mc|workspace,
                     description?, task_id?, tasks_status: pending|done|error,
                     tasks_error?}]
-                    (Aufgaben-Plan, 1 Eintrag = 1 Übungsaufgabe; description nennt
-                    Quelldatei + Zeilenbereich + Aufgaben-Kennung. task_id (generierter
-                    Task) wird zur Laufzeit ergänzt)
+                    (task plan, 1 entry = 1 exercise task; description names
+                    source file + line range + task identifier. task_id (generated
+                    task) is added at runtime)
     - progress:     {current: str, stages: {stage: {total, done, failed}},
                     units: {unit_key: {done, total}}}
     - report:       {warnings: [], errors: [], summary?, slides_options?: {...}}
@@ -1539,7 +1539,7 @@ class CourseImport(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     course_id: int = Field(foreign_key="courses.id", index=True)
-    # Staging-Verzeichnisname: data/imports/course_{id}/{job_id}/
+    # staging directory name: data/imports/course_{id}/{job_id}/
     job_id: str = Field(max_length=32, unique=True)
     zip_name: str = Field(max_length=300)
     created_by: int = Field(foreign_key="users.id")
@@ -1549,13 +1549,13 @@ class CourseImport(SQLModel, table=True):
     filemap_status: str = Field(default="pending", max_length=20)
     media_status: str = Field(default="pending", max_length=20)
     references_status: str = Field(default="pending", max_length=20)
-    ref_extract_status: str = Field(default="pending", max_length=20)  # LLM-Quellen-Extraktion
-    plan_status: str = Field(default="pending", max_length=20)  # Skript-Kapitel-Planner
-    slides_plan_status: str = Field(default="pending", max_length=20)  # Folien-Planner
+    ref_extract_status: str = Field(default="pending", max_length=20)  # LLM source extraction
+    plan_status: str = Field(default="pending", max_length=20)  # script chapter planner
+    slides_plan_status: str = Field(default="pending", max_length=20)  # slide planner
     script_status: str = Field(default="pending", max_length=20)
     slides_status: str = Field(default="pending", max_length=20)
-    tasks_plan_status: str = Field(default="pending", max_length=20)  # Aufgaben-Planner
-    tasks_status: str = Field(default="pending", max_length=20)  # Aufgaben-Generierung
+    tasks_plan_status: str = Field(default="pending", max_length=20)  # task planner
+    tasks_status: str = Field(default="pending", max_length=20)  # task generation
 
     manifest: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     file_map: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
@@ -1569,13 +1569,13 @@ class CourseImport(SQLModel, table=True):
 
 
 class LLMDebugEntry(SQLModel, table=True):
-    """Persistentes LLM-Debug-Log für die Admin-Konsole (Tab "LLM-Debug-Log").
+    """Persistent LLM debug log for the admin console (tab "LLM debug log").
 
-    Jeder LLM-Call wird mit Prompt-Typ, auslösendem Nutzer, Modell/URL,
-    public/private, System-Prompt, Prompt, Antwort, Thinking, Latenz und
-    Status protokolliert.
-    Retention: 7 Tage — alte Einträge werden beim Purgen gelöscht
-    (services/llm_service.py). Neue Tabelle wird beim App-Start per create_all angelegt.
+    Each LLM call is logged with prompt type, triggering user, model/URL,
+    public/private, system prompt, prompt, response, thinking, latency and
+    status.
+    Retention: 7 days — old entries are deleted on purge
+    (services/llm_service.py). New table is created at app start via create_all.
     """
     __tablename__ = "llm_debug_entries"
 
@@ -1585,7 +1585,7 @@ class LLMDebugEntry(SQLModel, table=True):
     model: str = Field(default="", max_length=200)
     url: str = Field(default="", max_length=500)
     is_public: bool = False
-    user_id: Optional[int] = Field(default=None, index=True)  # auslösender User (NULL = kein User-Kontext)
+    user_id: Optional[int] = Field(default=None, index=True)  # triggering user (NULL = no user context)
     system_prompt: str = ""
     prompt: str = ""
     response: str = ""
@@ -1597,31 +1597,30 @@ class LLMDebugEntry(SQLModel, table=True):
 
 
 # ═══════════════════════════════════════════════════════════════
-# NOTIFICATIONS (in-App-Benachrichtigungen, Glocke in der Top-Bar)
+# NOTIFICATIONS (in-app notifications, bell in the top bar)
 # ═══════════════════════════════════════════════════════════════
 
 class Notification(SQLModel, table=True):
-    """Benachrichtigung für einen Plattform-User (Glocke in der Top-Bar).
+    """Notification for a platform user (bell in the top bar).
 
-    Typen (type):
-    - "forum_message": neue Forum-Nachricht (alle Kurs-Mitglieder außer Absender)
-    - "script_question_answer": neue Antwort auf eine Skript-Frage (Fragesteller)
-    - "llm_feedback": LLM-Feedback nach Abgabe (Student; Erfolg oder Fehler)
-    - "dm_message": neue Direktnachricht (alle Chat-Mitglieder außer Absender)
+    Types (type):
+    - "forum_message": new forum message (all course members except the sender)
+    - "script_question_answer": new answer to a script question (asker)
+    - "llm_feedback": LLM feedback after submission (student; success or error)
+    - "dm_message": new direct message (all chat members except the sender)
 
-    title/body sind beim Erstellen vor-berechnete Snapshots (kein Join nötig
-    für die Listen-Anzeige). Neue Tabelle wird beim App-Start per create_all
-    angelegt.
+    title/body are precomputed snapshots at creation (no join needed
+    for the list display). New table is created at app start via create_all.
     """
 
     __tablename__ = "notifications"
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: int = Field(foreign_key="users.id", index=True)  # Empfänger
+    user_id: int = Field(foreign_key="users.id", index=True)  # recipient
     course_id: Optional[int] = Field(default=None, foreign_key="courses.id", index=True)
-    channel_id: Optional[int] = Field(default=None, index=True)  # Forum-Kanal (nur forum_message)
-    chat_id: Optional[int] = Field(default=None, index=True)  # DM-Chat (nur dm_message; Auto-Read beim Chat-Öffnen)
-    actor_id: Optional[int] = Field(default=None, foreign_key="users.id")  # None = System (LLM)
+    channel_id: Optional[int] = Field(default=None, index=True)  # forum channel (forum_message only)
+    chat_id: Optional[int] = Field(default=None, index=True)  # DM chat (dm_message only; auto-read on chat open)
+    actor_id: Optional[int] = Field(default=None, foreign_key="users.id")  # None = system (LLM)
     # "forum_message" | "script_question_answer" | "llm_feedback" | "dm_message"
     type: str = Field(max_length=30)
     title: str = Field(max_length=200)
@@ -1632,13 +1631,13 @@ class Notification(SQLModel, table=True):
 
 
 class PushSubscription(SQLModel, table=True):
-    """Browser-Web-Push-Subscription (M3): eine Zeile pro Browser/Gerät.
+    """Browser web push subscription (M3): one row per browser/device.
 
-    Der Service Worker (static/sw.js) meldet die PushManager-Subscription
-    per POST /api/push/subscribe; das Endpoint-URL (FCM) ist pro Gerät
-    eindeutig und dient als Dedupe-Key. Der Server braucht nur endpoint
-    + p256dh/auth, um per pywebpush (VAPID-JWT) eine Push-Nachricht zu
-    verschicken. Neue Tabelle wird beim App-Start per create_all angelegt.
+    The service worker (static/sw.js) reports the PushManager subscription
+    via POST /api/push/subscribe; the endpoint URL (FCM) is unique
+    per device and serves as the dedupe key. The server only needs endpoint
+    + p256dh/auth to send a push message via pywebpush (VAPID JWT).
+    New table is created at app start via create_all.
     """
 
     __tablename__ = "push_subscriptions"
@@ -1646,48 +1645,48 @@ class PushSubscription(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
     endpoint: str = Field(unique=True, max_length=500)
-    p256dh: str = Field(max_length=255)  # E2E-Verschlüsselung (AES128GCM)
+    p256dh: str = Field(max_length=255)  # E2E encryption (AES128GCM)
     auth: str = Field(max_length=255)
     user_agent: str = Field(default="", max_length=300)
     created_at: datetime = Field(default_factory=datetime.now)
 
 
 # ═══════════════════════════════════════════════════════════════════
-# ANALYTICS: PAGE-VIEW-TRACKING (in-house, s. services/analytics.py)
+# ANALYTICS: PAGE VIEW TRACKING (in-house, see services/analytics.py)
 # ═══════════════════════════════════════════════════════════════════
 
 class PageView(SQLModel, table=True):
-    """Nutzungs-Tracking (in-house Analytics): wer hat wann welche Seite geöffnet.
+    """Usage tracking (in-house analytics): who opened which page when.
 
-    Wird vom Tracking-Middleware (main.py) bei jedem Aufruf einer HTML-Seite
-    eines eingeloggten Users gefüllt und ausschließlich vom Analytics-
-    Dashboard in der Admin-Konsole (api/analytics.py) gelesen. Bewusst ohne
-    IP / User-Agent / Referrer: nur User-ID, Seite, Kurs und Zeitstempel.
-    Alte Einträge werden beim App-Start bereinigt (RETENTION_DAYS).
+    Filled by the tracking middleware (main.py) on every call of an HTML page
+    of a logged-in user and read exclusively by the analytics
+    dashboard in the admin console (api/analytics.py). Deliberately without
+    IP / user agent / referrer: only user ID, page, course and timestamp.
+    Old entries are cleaned up at app start (RETENTION_DAYS).
     """
 
     __tablename__ = "page_views"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="users.id", index=True)
-    path: str = Field(max_length=500)              # maskierter Pfad (z. B. /join/<token>)
-    page_key: str = Field(max_length=50, index=True)  # normalisierte Seitenart (s. analytics.classify_path)
+    path: str = Field(max_length=500)              # masked path (e.g. /join/<token>)
+    page_key: str = Field(max_length=50, index=True)  # normalized page type (see analytics.classify_path)
     course_id: Optional[int] = Field(default=None, foreign_key="courses.id", index=True)
     created_at: datetime = Field(default_factory=datetime.now, index=True)
 
 
 class HandwritingConversion(SQLModel, table=True):
-    """Nutzungs-Protokoll der Handschrift-→-LaTeX-Konvertierung (Foto / Zeichnen).
+    """Usage log of the handwriting → LaTeX conversion (photo / drawing).
 
-    Eine Zeile pro Aufruf von POST /api/student/latex-from-image. Dient der
-    Auswertung, wie häufig und wann Studierende ihre Lösungen handschriftlich
-    erarbeiten (Begleitforschung, Wirksamkeitsanalyse).
+    One row per call of POST /api/student/latex-from-image. Serves to
+    evaluate how often and when students work out their solutions by hand
+    (accompanying research, effectiveness analysis).
 
-    Bewusst gespeichert werden NUR Metadaten — weder das Bild noch der
-    erkannte LaTeX-Text. submission_id wird beim nächsten Einreichen derselben
-    Aufgabe gesetzt (s. api/student.submit_solution) und verknüpft so die
-    Konvertierungen mit der Einreichung, in die sie eingeflossen sind.
-    Neue Tabelle wird beim App-Start per create_all angelegt.
+    Deliberately ONLY metadata is stored — neither the image nor the
+    recognized LaTeX text. submission_id is set on the next submission of the same
+    task (see api/student.submit_solution) and thereby links the
+    conversions to the submission they went into.
+    New table is created at app start via create_all.
     """
 
     __tablename__ = "handwriting_conversions"
@@ -1700,24 +1699,24 @@ class HandwritingConversion(SQLModel, table=True):
     source: str = Field(default="unknown", max_length=10)  # "photo" | "draw" | "unknown"
     success: bool = True
     latency_ms: int = 0
-    image_kb: int = 0  # Größe des übertragenen Bildes (nur Kennzahl, Bild wird NICHT gespeichert)
+    image_kb: int = 0  # size of the transferred image (metric only, the image is NOT stored)
     created_at: datetime = Field(default_factory=datetime.now, index=True)
 
 
 # ═══════════════════════════════════════════════════════════════════
-# MCP TOKENS (MCP-Anbindung: ein Token pro User + Kurs-Allowlist)
+# MCP TOKENS (MCP connection: one token per user + course allowlist)
 # ═══════════════════════════════════════════════════════════════════
 
 class McpToken(SQLModel, table=True):
-    """MCP-Zugangstoken (analog GitHub-PATs).
+    """MCP access token (analogous to GitHub PATs).
 
-    Der Token selbst (Format `aic_<64 hex>`) wird NIE gespeichert — nur
-    sein SHA-256-Hash (Lookup-Index). Ein Token pro User mit einer
-    Kurs-Allowlist (McpTokenCourse); die Rolle wird pro Request live aus
-    UserCourse abgeleitet (s. services/mcp_token_service.py).
+    The token itself (format `aic_<64 hex>`) is NEVER stored — only
+    its SHA-256 hash (lookup index). One token per user with a
+    course allowlist (McpTokenCourse); the role is derived live per request from
+    UserCourse (see services/mcp_token_service.py).
 
-    Zugriff pro Kurs: McpTokenCourse.access ('read'/'write'). allow_write ist
-    LEGACY (vor 2026-12 globaler Write-Schalter) und wird nicht mehr genutzt.
+    Access per course: McpTokenCourse.access ('read'/'write'). allow_write is
+    LEGACY (global write switch before 2026-12) and no longer used.
     """
 
     __tablename__ = "mcp_tokens"
@@ -1729,17 +1728,17 @@ class McpToken(SQLModel, table=True):
     allow_write: bool = Field(default=True)
     created_at: datetime = Field(default_factory=datetime.now)
     last_used_at: Optional[datetime] = Field(default=None)
-    expires_at: Optional[datetime] = Field(default=None)  # NULL = kein Ablauf
+    expires_at: Optional[datetime] = Field(default=None)  # NULL = no expiry
 
     courses: List["McpTokenCourse"] = Relationship(back_populates="token")
 
 
 class McpTokenCourse(SQLModel, table=True):
-    """Allowlist-Eintrag: welchen Kurs dieses Token adressieren darf.
+    """Allowlist entry: which course this token may address.
 
-    access = 'read' | 'write' (keine Zeile = kein Zugriff). 'write' nur mit
-    Tutor-/Prof-Rolle; bei Rollen-Downgrade → 'read' (mcp_token_service.sync_user_access).
-    Zugriffs-Check = Allowlist-Row UND Kurs-Mitgliedschaft — s. api/mcp_server.py.
+    access = 'read' | 'write' (no row = no access). 'write' only with
+    tutor/prof role; on role downgrade → 'read' (mcp_token_service.sync_user_access).
+    Access check = allowlist row AND course membership — see api/mcp_server.py.
     """
 
     __tablename__ = "mcp_token_courses"
@@ -1753,14 +1752,14 @@ class McpTokenCourse(SQLModel, table=True):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# MCP OAUTH (Authorization-Code-Flow + PKCE für ChatGPT & Co.)
+# MCP OAUTH (authorization code flow + PKCE for ChatGPT & co.)
 # ═══════════════════════════════════════════════════════════════════
 
 class McpOAuthClient(SQLModel, table=True):
-    """OAuth-Client, registriert via DCR (RFC 7591) durch den MCP-Client.
+    """OAuth client, registered via DCR (RFC 7591) by the MCP client.
 
-    ChatGPT & Co. registrieren sich selbst per POST /mcp/register beim
-    ersten Verbindungsversuch. client_secret nur für confiante Clients
+    ChatGPT & co. register themselves via POST /mcp/register on the
+    first connection attempt. client_secret only for confidential clients
     (token_endpoint_auth_method != 'none').
     """
 
@@ -1769,22 +1768,22 @@ class McpOAuthClient(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     client_id: str = Field(max_length=100, unique=True, index=True)
     client_name: Optional[str] = Field(default=None, max_length=200)
-    redirect_uris: str  # JSON-Liste, z. B. '["https://chatgpt.com/mcp/oauth/callback"]'
-    token_endpoint_auth_method: str = "none"  # 'none' (Public Client) etc.
-    grant_types: str  # JSON-Liste, z. B. '["authorization_code", "refresh_token"]'
+    redirect_uris: str  # JSON list, e.g. '["https://chatgpt.com/mcp/oauth/callback"]'
+    token_endpoint_auth_method: str = "none"  # 'none' (public client) etc.
+    grant_types: str  # JSON list, e.g. '["authorization_code", "refresh_token"]'
     client_secret: Optional[str] = Field(default=None, max_length=255)
     created_at: datetime = Field(default_factory=datetime.now)
     last_used_at: Optional[datetime] = Field(default=None)
 
 
 class McpOAuthCode(SQLModel, table=True):
-    """Authorization-Code des OAuth-Flusses (Einmal-Code, 10 Min. gültig).
+    """Authorization code of the OAuth flow (one-time code, valid 10 min).
 
-    Gespeichert wird nur der SHA-256-Hash — der Klartext-Code wandert
-    einmalig in den Redirect an den Client. user_id bleibt NULL, bis der
-    User die Consent-Seite bestätigt; ein Code ohne Consent ist nicht
-    einlösbar. course_ids = Consent-Entscheidung als JSON {course_id: 'read'|'write'}
-    (alt: JSON-Liste + allow_write — beim Einlösen noch toleriert).
+    Only the SHA-256 hash is stored — the plaintext code goes
+    once into the redirect to the client. user_id stays NULL until the
+    user confirms the consent page; a code without consent can't be
+    redeemed. course_ids = consent decision as JSON {course_id: 'read'|'write'}
+    (old: JSON list + allow_write — still tolerated on redemption).
     """
 
     __tablename__ = "mcp_oauth_codes"
@@ -1794,23 +1793,23 @@ class McpOAuthCode(SQLModel, table=True):
     client_id: str = Field(max_length=100, index=True)
     user_id: Optional[int] = Field(default=None, foreign_key="users.id", index=True)
     code_challenge: Optional[str] = Field(default=None, max_length=128)  # PKCE S256
-    redirect_uri: str  # URL des Clients, an die der Code zurückgeht
-    redirect_uri_explicit: bool = False  # True → Token-Request muss sie übergeben
-    state: Optional[str] = Field(default=None, max_length=512)  # wird unverändert zurückgegeben
-    course_ids: str = "{}"  # JSON {course_id: 'read'|'write'} (Consent-Entscheidung)
-    allow_write: bool = False  # LEGACY (vor per-Kurs-Zugriff)
+    redirect_uri: str  # URL of the client the code goes back to
+    redirect_uri_explicit: bool = False  # True → token request must pass it
+    state: Optional[str] = Field(default=None, max_length=512)  # is returned unchanged
+    course_ids: str = "{}"  # JSON {course_id: 'read'|'write'} (consent decision)
+    allow_write: bool = False  # LEGACY (before per-course access)
     expires_at: datetime
     used_at: Optional[datetime] = Field(default=None)
 
 
 class McpOAuthToken(SQLModel, table=True):
-    """OAuth-Token-Paar (Access + Refresh) pro User+Client.
+    """OAuth token pair (access + refresh) per user+client.
 
-    Access (`aio_<64 hex>`) läuft nach 1 h ab, Refresh (`aioR_<64 hex>`) nach
-    90 Tagen; der Refresh wird bei jedem Einsatz rotiert (neuer Hash auf
-    derselben Zeile, der Alte ist sofort ungültig). Es existiert genau EIN
-    gültiges Paar pro User+Client (ältere werden beim nächsten Consent
-    gelöscht). allow_write ist LEGACY — Zugriff steht pro Kurs in
+    Access (`aio_<64 hex>`) expires after 1 h, refresh (`aioR_<64 hex>`) after
+    90 days; the refresh is rotated on every use (new hash on the
+    same row, the old one is immediately invalid). Exactly ONE
+    valid pair exists per user+client (older ones are deleted on the next
+    consent). allow_write is LEGACY — access is stored per course in
     McpOAuthGrantCourse.access.
     """
 
@@ -1826,18 +1825,18 @@ class McpOAuthToken(SQLModel, table=True):
     refresh_expires_at: datetime
     created_at: datetime = Field(default_factory=datetime.now)
     last_used_at: Optional[datetime] = Field(default=None)
-    # Replay-Toleranz nach Refresh-Rotation: der alte Hash bleibt kurz gültig,
-    # damit parallele/retierende Client-Requests (z. B. ChatGPT) den Grant
-    # nicht mit einem 400 brechen (RFC 6749 §10.4).
+    # replay tolerance after refresh rotation: the old hash stays valid briefly,
+    # so parallel/retrying client requests (e.g. ChatGPT) don't break the grant
+    # with a 400 (RFC 6749 §10.4).
     prev_refresh_hash: Optional[str] = Field(default=None, max_length=64)
     prev_refresh_valid_until: Optional[datetime] = Field(default=None)
 
 
 class McpOAuthGrantCourse(SQLModel, table=True):
-    """Pro-Client Kurs-Allowlist (OAuth): welche Kurse dieser Client erreicht.
+    """Per-client course allowlist (OAuth): which courses this client can reach.
 
-    Setzt sich die Consent-Seite; in den User-Settings nachträglich
-    editierbar. Analog McpTokenCourse (inkl. access 'read'/'write').
+    Set by the consent page; editable afterwards in the user settings.
+    Analogous to McpTokenCourse (incl. access 'read'/'write').
     """
 
     __tablename__ = "mcp_oauth_grant_courses"
@@ -1850,13 +1849,13 @@ class McpOAuthGrantCourse(SQLModel, table=True):
 
 
 class McpEvent(SQLModel, table=True):
-    """MCP-Nutzungs-Tracking (Analytics-Dashboard): welcher User hat über
-    welchen Client welches Tool in welchem Kurs mit welchem Ergebnis aufgerufen.
+    """MCP usage tracking (analytics dashboard): which user called
+    which tool via which client in which course with which result.
 
-    Wird bei jedem Tool-Call von api/mcp_server.py geschrieben und
-    ausschließlich von api/analytics.py gelesen. Wie bei PageView Privacy:
-    nur User, Client-Name, Kurs, Tool, Read/Write und Ergebnis — kein
-    Inhalt, keine IPs.
+    Written on every tool call by api/mcp_server.py and
+    read exclusively by api/analytics.py. As with PageView, privacy:
+    only user, client name, course, tool, read/write and result — no
+    content, no IPs.
     """
 
     __tablename__ = "mcp_events"
@@ -1865,61 +1864,61 @@ class McpEvent(SQLModel, table=True):
     user_id: int = Field(foreign_key="users.id", index=True)
     course_id: Optional[int] = Field(default=None, foreign_key="courses.id", index=True)
     tool_name: str = Field(max_length=100, index=True)
-    client: Optional[str] = Field(default=None, max_length=100)  # PAT-Token-Name oder OAuth-Client-Name
+    client: Optional[str] = Field(default=None, max_length=100)  # PAT token name or OAuth client name
     is_write: bool = Field(default=False)
     ok: bool = Field(default=True)
-    error: Optional[str] = Field(default=None, max_length=500)  # Fehlermeldung (gekürzt), nur bei ok=False
+    error: Optional[str] = Field(default=None, max_length=500)  # error message (shortened), only when ok=False
     created_at: datetime = Field(default_factory=datetime.now, index=True)
 
 
 class McpClientContext(SQLModel, table=True):
-    """Aktueller UI-Zustand des Users für das MCP-Tool get_user_focus
-    (welche Seite/Kapitel/Folie offen, welcher Text markiert).
+    """Current UI state of the user for the MCP tool get_user_focus
+    (which page/chapter/slide is open, which text is selected).
 
-    Eine Zeile pro User; der Browser meldet ihn via POST
-    /api/mcp/client-context (Session-Auth), last-write-wins — bei mehreren
-    Tabs zählt der zuletzt aktive (versteckte Tabs melden nicht).
-    Nur nicht-sensible UI-Zustände (keine Studierenden-Daten); kein
-    Logging des Inhalts (s. docs/LLM-plans/mcp-client-context.md).
+    One row per user; the browser reports it via POST
+    /api/mcp/client-context (session auth), last-write-wins — with several
+    tabs the most recently active one counts (hidden tabs don't report).
+    Only non-sensitive UI states (no student data); no
+    logging of the content (see docs/LLM-plans/mcp-client-context.md).
     """
 
     __tablename__ = "mcp_client_context"
 
     user_id: int = Field(foreign_key="users.id", primary_key=True)
-    url: str = Field(max_length=500)  # pathname der letzten gemeldeten Seite
+    url: str = Field(max_length=500)  # pathname of the last reported page
     selection: Optional[str] = Field(default=None, max_length=1000)
     selection_context: Optional[str] = Field(default=None, max_length=2000)
     selection_offset: Optional[int] = Field(default=None)
-    section_id: Optional[int] = Field(default=None)  # Skript: aktuelles Kapitel
+    section_id: Optional[int] = Field(default=None)  # script: current chapter
     slide_index: Optional[int] = Field(default=None)
     slide_count: Optional[int] = Field(default=None)
     slide_text: Optional[str] = Field(default=None, max_length=2000)
     updated_at: datetime = Field(default_factory=datetime.now, index=True)
 
 # ═══════════════════════════════════════════════════════════════════
-# SLIDE-NOTIZEN (Stift/Whiteboard, live geteilt — docs/LLM-plans/slide-annotations-live-share.md)
+# SLIDE NOTES (pen/whiteboard, live shared — docs/LLM-plans/slide-annotations-live-share.md)
 # ═══════════════════════════════════════════════════════════════════
-# Bewusst OHNE FK auf course_materials: Zeilen dürfen Deck-Löschungen
-# überleben (Soft Delete) und blockieren keine Hard-Deletes.
+# Deliberately WITHOUT FK on course_materials: rows may survive deck
+# deletions (soft delete) and don't block hard deletes.
 
 class SlideIndex(SQLModel, table=True):
-    """Folien-Index pro Deck: stabile slide_uid + Inhalts-Hash je Blatt-Folie
-    (Reihenfolge = Reveal-Zählung). Notizen hängen an der slide_uid; der
-    Abgleich passiert lazy in slide_index_service.get_slide_uids()."""
+    """Slide index per deck: stable slide_uid + content hash per leaf slide
+    (order = Reveal count). Notes attach to the slide_uid; the
+    reconciliation happens lazily in slide_index_service.get_slide_uids()."""
 
     __tablename__ = "slide_indexes"
 
     deck_id: int = Field(primary_key=True)
     uids: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     hashes: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
-    # [{uid, hash, at}] — Folien, die verschwunden sind, deren Notizen aber
-    # noch existieren (Revive bei Edit-Undo/Restore, ≤ 30 Tage)
+    # [{uid, hash, at}] — slides that have disappeared but whose notes
+    # still exist (revive on edit undo/restore, ≤ 30 days)
     orphans: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
 
 
 class SlideAnnotation(SQLModel, table=True):
-    """Event-Log einer Folie: Modus 0 = Folien-Stift, 1 = Whiteboard
-    (je Fragment-Index f). events = Liste der Chalkboard-Events."""
+    """Event log of a slide: mode 0 = slide pen, 1 = whiteboard
+    (per fragment index f). events = list of the chalkboard events."""
 
     __tablename__ = "slide_annotations"
     __table_args__ = (UniqueConstraint("deck_id", "mode", "slide_uid", "f", name="uq_slide_annotation"),)
@@ -1935,7 +1934,7 @@ class SlideAnnotation(SQLModel, table=True):
 
 
 class SlideAnnotationShare(SQLModel, table=True):
-    """Freigabe der Notizen eines Decks an Studierende."""
+    """Sharing of a deck's notes with students."""
 
     __tablename__ = "slide_annotation_shares"
 
@@ -1946,10 +1945,10 @@ class SlideAnnotationShare(SQLModel, table=True):
 
 
 class SlideInvite(SQLModel, table=True):
-    """Einladungslink eines Decks für Externe ohne Account (Taste I in der Präsentation).
+    """Invite link of a deck for externals without an account (key I in the presentation).
 
-    Zeile vorhanden = Link aktiv (Löschen = Link ungültig). Gäste haben dieselben
-    Rechte wie Studierende (Deck-Zugriffsstufe: versteckt/sichtbar/mit Notizen)."""
+    Row present = link active (delete = link invalid). Guests have the same
+    rights as students (deck access level: hidden/visible/with notes)."""
 
     __tablename__ = "slide_invites"
 
@@ -1961,21 +1960,21 @@ class SlideInvite(SQLModel, table=True):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# COURSE FILES (Zusatzmaterialien im Info-Tab, docs/LLM-plans/course-files.md)
+# COURSE FILES (additional materials in the info tab, docs/LLM-plans/course-files.md)
 # ═══════════════════════════════════════════════════════════════════
 
 class CourseFile(SQLModel, table=True):
-    """Datei oder Ordner der Zusatzmaterialien (Baum über parent_id).
+    """File or folder of the additional materials (tree via parent_id).
 
-    Inhalt auf Disk: data/course_files/course_{course_id}/{id}
-    (Umbenennen/Verschieben ändern nur die DB-Zeile). parent_id ohne FK:
-    Soft-gelöschte Unterbäume dürfen in beliebiger Reihenfolge gepurged werden.
+    Content on disk: data/course_files/course_{course_id}/{id}
+    (rename/move only change the DB row). parent_id without FK:
+    soft-deleted subtrees may be purged in any order.
     """
     __tablename__ = "course_files"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     course_id: int = Field(foreign_key="courses.id", index=True)
-    parent_id: Optional[int] = Field(default=None, index=True)  # NULL = oberste Ebene
+    parent_id: Optional[int] = Field(default=None, index=True)  # NULL = top level
     is_folder: bool = Field(default=False)
     name: str = Field(max_length=255)
     size: int = Field(default=0)
@@ -1984,11 +1983,11 @@ class CourseFile(SQLModel, table=True):
     created_by: Optional[int] = Field(default=None, foreign_key="users.id")
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
-    deleted_at: Optional[datetime] = Field(default=None)  # Soft Delete (null = aktiv)
+    deleted_at: Optional[datetime] = Field(default=None)  # soft delete (null = active)
 
 
 class CourseFileDownload(SQLModel, table=True):
-    """Download-Log der Zusatzmaterialien (nur Studierende, für Kurs-Analytics)."""
+    """Download log of the additional materials (students only, for course analytics)."""
     __tablename__ = "course_file_downloads"
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -1999,14 +1998,14 @@ class CourseFileDownload(SQLModel, table=True):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# KALENDER (Termine je Kurs, s. docs/LLM-plans/course-calendar.md)
+# CALENDAR (events per course, see docs/LLM-plans/course-calendar.md)
 # ═══════════════════════════════════════════════════════════════════
 
 class CourseEvent(SQLModel, table=True):
-    """Kurs-Termin. Zeiten = naive UTC. Ganztägig: start/end = Mitternacht
-    (Campus-Zone), Ende exklusiv. repeat_until: wöchentlich bis inkl. Datum
-    (Instanzen werden beim Lesen expandiert, s. services/calendar_service.py).
-    group_filter: wie Annotations-Filter der Punkteübersicht (leer = alle)."""
+    """Course event. Times = naive UTC. All-day: start/end = midnight
+    (campus zone), end exclusive. repeat_until: weekly up to and including the date
+    (instances are expanded on read, see services/calendar_service.py).
+    group_filter: like the annotation filter of the points overview (empty = all)."""
     __tablename__ = "course_events"
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -2020,13 +2019,13 @@ class CourseEvent(SQLModel, table=True):
     group_filter: Optional[str] = Field(default=None, max_length=200)
     color: Optional[str] = Field(default=None, max_length=20)
     description: Optional[str] = Field(default=None, max_length=5000)
-    created_by: Optional[int] = Field(default=None)  # ohne FK: User-Purge lässt Termine stehen
+    created_by: Optional[int] = Field(default=None)  # without FK: user purge leaves events in place
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
 
 
 class CalendarFeedToken(SQLModel, table=True):
-    """Geheimer Token für das ICS-Abo (/calendar/{token}.ics) — einer je User."""
+    """Secret token for the ICS subscription (/calendar/{token}.ics) — one per user."""
     __tablename__ = "calendar_feed_tokens"
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -2036,12 +2035,12 @@ class CalendarFeedToken(SQLModel, table=True):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# CONTENT GALLERY (kursübergreifend geteilte Medien, s. docs/LLM-plans/content-gallery.md)
+# CONTENT GALLERY (media shared across courses, see docs/LLM-plans/content-gallery.md)
 # ═══════════════════════════════════════════════════════════════════
-# Kopier-Semantik: Teilen kopiert die Datei nach data/gallery/, Übernehmen
-# kopiert sie zurück in einen Kurs (neues CourseMedia). Kurs-/Medien-IDs sind
-# bewusst KEINE FKs (Kurse/Medien können gepurged werden, Gallery bleibt).
-# Neue Tabellen → create_all beim App-Start.
+# Copy semantics: sharing copies the file to data/gallery/, adopting
+# copies it back into a course (new CourseMedia). Course/media IDs are
+# deliberately NOT FKs (courses/media can be purged, gallery stays).
+# New tables → create_all at app start.
 
 class GalleryItem(SQLModel, table=True):
     __tablename__ = "gallery_items"
@@ -2051,19 +2050,19 @@ class GalleryItem(SQLModel, table=True):
     description: str = Field(default="", max_length=2000)
     media_type: str = Field(max_length=50)                 # applet | image | video
     mime_type: str = Field(max_length=100)
-    file_path: str = Field(max_length=200, unique=True)    # Dateiname relativ zu GALLERY_DIR
+    file_path: str = Field(max_length=200, unique=True)    # file name relative to GALLERY_DIR
     file_size: int = Field(default=0)
-    content_hash: str = Field(max_length=64, index=True)   # SHA256 (Dedup)
-    owner_id: int = Field(foreign_key="users.id", index=True)  # hat geteilt → darf updaten/zurückziehen
-    credits: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))  # User-IDs (Reihenfolge = Nennung)
-    source_course_id: Optional[int] = Field(default=None, index=True)  # Herkunfts-Kurs (Suche/Kontext)
-    source_media_id: Optional[int] = Field(default=None, index=True)   # Original-Medium (Update teilen)
-    parent_item_id: Optional[int] = Field(default=None, index=True)    # Variante von
+    content_hash: str = Field(max_length=64, index=True)   # SHA256 (dedup)
+    owner_id: int = Field(foreign_key="users.id", index=True)  # has shared → may update/withdraw
+    credits: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))  # user IDs (order = mention order)
+    source_course_id: Optional[int] = Field(default=None, index=True)  # origin course (search/context)
+    source_media_id: Optional[int] = Field(default=None, index=True)   # original medium (share update)
+    parent_item_id: Optional[int] = Field(default=None, index=True)    # variant of
     version: int = Field(default=1)
-    rights_accepted_at: datetime = Field(default_factory=datetime.now)  # CC0-Zustimmung (letzte)
+    rights_accepted_at: datetime = Field(default_factory=datetime.now)  # CC0 consent (latest)
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
-    deleted_at: Optional[datetime] = Field(default=None)   # zurückgezogen (null = aktiv)
+    deleted_at: Optional[datetime] = Field(default=None)   # withdrawn (null = active)
 
 
 class GalleryLike(SQLModel, table=True):
@@ -2078,7 +2077,7 @@ class GalleryLike(SQLModel, table=True):
 
 
 class GalleryImport(SQLModel, table=True):
-    """Übernahme eines Gallery-Mediums in einen Kurs (Zähler + Herkunft der Kopie)."""
+    """Adoption of a gallery medium into a course (counter + origin of the copy)."""
     __tablename__ = "gallery_imports"
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -2086,5 +2085,5 @@ class GalleryImport(SQLModel, table=True):
     item_version: int = Field(default=1)
     user_id: int = Field(foreign_key="users.id", index=True)
     course_id: int = Field(index=True)
-    media_id: int = Field(index=True)   # entstandenes CourseMedia
+    media_id: int = Field(index=True)   # resulting CourseMedia
     created_at: datetime = Field(default_factory=datetime.now)

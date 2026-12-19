@@ -1,4 +1,4 @@
-"""Read-only-Inspektion: letzte Einreichung eines Students zu einer Aufgabe.
+"""Read-only inspection: a student's latest submission for a task.
 
 Start: python scripts/inspect_submission.py <task_id> <student_id>
 """
@@ -21,7 +21,7 @@ def main():
             .order_by(Submission.submitted_at.desc())
         ).all()
         print(f"Task {task_id}: {task.title} (typ={task.task_type.value})")
-        print(f"Submissions von Student {student_id}: {len(subs)}")
+        print(f"Submissions of student {student_id}: {len(subs)}")
         if not subs:
             return
         latest = subs[0]
@@ -30,7 +30,7 @@ def main():
             f"status={latest.status.value} submitted_at={latest.submitted_at} "
             f"snapshot={bool(latest.workspace_snapshot)} upload={latest.upload_file}"
         )
-        print("--- Feedbacks der letzten Einreichung ---")
+        print("--- Feedbacks of the latest submission ---")
         for fb in latest.feedback_list:
             print(
                 f"  [{fb.id}] source={fb.source.value} points={fb.points_earned} "

@@ -1,48 +1,48 @@
 /* ──────────────────────────────────────────────────────────────────
-   Emoji-Picker + Emojis: geteilt von Forum und DM-Panel.
+   Emoji picker + emojis: shared by forum and DM panel.
 
-   window.emojiPicker.open(anchorEl, onPick) → Popover-Grid mit allen Emojis
-   window.EMOJIS_QUICK   → die 8 häufigsten (für die Reaktions-Leiste, die
-                           bei Message-Hover inline eingeblendet wird)
-   window.insertEmojiAtCursor(textarea, emoji) → Emoji an Cursorposition
+   window.emojiPicker.open(anchorEl, onPick) → popover grid with all emojis
+   window.EMOJIS_QUICK   → the 8 most common (for the reaction bar, which
+                           is shown inline on message hover)
+   window.insertEmojiAtCursor(textarea, emoji) → insert emoji at cursor position
 
-   Das Popover (position: fixed, z über .dm-panel) schließt bei Klick
-   außerhalb, Escape oder Auswahl. Klick-Ziele werden per composedPath
-   geprüft — bleibt valide, auch wenn ein Handler dazwischen DOM rendert.
-   Kein externes Picker-Plugin (KISS).
+   The popover (position: fixed, z above .dm-panel) closes on click
+   outside, Escape or selection. Click targets are checked via composedPath
+   — stays valid even if a handler renders DOM in between.
+   No external picker plugin (KISS).
    ────────────────────────────────────────────────────────────────── */
 (function () {
   "use strict";
 
-  // Schnell-Reaktionen (Messenger-Konvention: die häufigsten 8)
+  // Quick reactions (messenger convention: the 8 most common)
   const QUICK = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🎉", "🔥"];
 
   const EMOJIS = [
-    // Gesichter
+    // Faces
     "😀","😃","😄","😁","😆","😅","🤣","😂","🙂","😉","😊","😇","🥰","😍","🤩","😘","😗","😚","😙","😋","😜","🤪","🤨","🧐","🤓","😎","🥳","😏","😒","😞","😔","😟","😕","🙁","😣","😖","😫","😩","🥺","😢","😭","😤","😠","😡","🤯","😳","🥵","🥶","😱","😨","😰","😥","🤗","🤔","🤭","🤫","🤥","😶","😐","😑","🙄","😯","😦","😮","😲","🥱","😴","🤤","😪","😷","🤒","🤕","🤢","🤮","🤧","😵","🤠","🤡","🥴","😈","👻","💀","👽","🤖",
-    // Gesten
+    // Gestures
     "👍","👎","👌","🤌","🤏","✌️","🤞","🤟","🤘","🤙","👈","👉","👆","👇","☝️","✋","🤚","🖐️","🖖","👋","🫱","🫲","🤝","🙏","💪","✊","👊","🫰",
-    // Tiere & Natur
+    // Animals & nature
     "🐶","🐱","🐭","🐹","🐰","🦊","🐻","🐼","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🙈","🙉","🙊","🐔","🐧","🐦","🐤","🦆","🦅","🦉","🦇","🐺","🐴","🦄","🐝","🦋","🐌","🐞","🐢","🐍","🦖","🦕","🐙","🦀","🐬","🐳","🐋","🦈","🌸","🌹","🌺","🌷","🌻","🌼","🌿","🍀","🍁","🍂","🍄","🌈","☀️","⛅","☁️","❄️","⛄","☔","🌙","⭐","🌟","✨","⚡","🔥","💧","🌊",
-    // Essen & Trinken
+    // Food & drink
     "🍏","🍎","🍊","🍋","🍌","🍉","🍇","🍓","🍒","🍑","🥭","🍍","🥥","🥝","🍅","🥑","🥦","🥕","🌽","🌶️","🥔","🍞","🥐","🥖","🧀","🥚","🍳","🥓","🍗","🍖","🌭","🍔","🍟","🍕","🥪","🌮","🌯","🍜","🍝","🍲","🍣","🍱","🥟","🍤","🍙","🍚","🍧","🍨","🍦","🥧","🧁","🍰","🎂","🍮","🍭","🍬","🍫","🍿","🍩","🍪","🥛","☕","🍵","🥤","🍺","🍻","🥂","🍷","🥃","🍸","🍹",
-    // Sport & Hobby
+    // Sports & hobbies
     "⚽","🏀","🏈","⚾","🎾","🏐","🏉","🎱","🏓","🏸","🥊","🥋","🎽","🛹","🛼","⛸️","🎿","⛷️","🏂","🤸","🏌️","🏇","🧘","🏄","🏊","🤽","🚣","🧗","🚵","🚴","🏆","🥇","🥈","🥉","🏅","🎖️","🎫","🎟️","🎪","🤹","🎭","🩰","🎨","🎬","🎤","🎧","🎼","🎹","🥁","🎷","🎺","🎸","🎻","🎲","♟️","🎯","🎳","🎮","🎰","🧩",
-    // Dinge
+    // Things
     "⌚","📱","💻","⌨️","🖥️","📷","📸","📹","🎥","📞","📺","📻","⏰","⌛","⏳","📡","🔋","🔌","💡","🔦","🕯️","🧯","💸","💵","💰","💳","💎","⚖️","🧰","🔧","🔨","⚙️","🧲","🪓","🔪","🗡️","⚔️","🛡️","⚗️","🔭","🔬","🧬","🧪","💊","💉","🩹","🚽","🚪","🛏️","🛋️","🪑","🖼️","🧸","🎁","🎈","🎉","🎊","🏮","🎐","🧧","✉️","📩","📨","📧","💌","📦","🏷️","📜","📄","📑","📊","📈","📉","📝","✏️","🖊️","✒️","📌","📍","📎","📏","📚","📖","🔗",
-    // Symbole & Farben
+    // Symbols & colors
     "❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","💟","💌","❤️‍🔥","💯","💢","💥","💫","💦","💨","💬","💭","🗯️","🔊","🔉","🔈","🔇","🔔","🔕","📣","📢","✅","❌","⭕","🛑","⛔","🚫","♻️","©️","®️","™️","➕","➖","➗","✖️","✔️","☑️","🔘","🔵","🔴","🟢","🟡","🟣","🟠","⚪","⚫","🟤","🔶","🔷","🔸","🔹","⬜","⬛",
-    // Reisen & Orte
+    // Travel & places
     "🚗","🚕","🚙","🚌","🏎️","🚓","🚑","🚒","🚚","🚲","🛵","🏍️","🚨","✈️","🚀","🛸","🚁","⛵","🚤","🛶","🚢","⚓","🚦","🗺️","🏔️","⛰️","🌋","🗻","🏕️","🏖️","🏝️","🏟️","🎡","🎢","🎠","🏛️","🏗️","🏭","🏢","🏬","🏣","🏥","🏦","🏨","🏪","🏫","💒","🏠","🏡",
-    // Flaggen (Europa + übliche)
+    // Flags (Europe + common)
     "🇩🇪","🇦🇹","🇨🇭","🇫🇷","🇬🇧","🇺🇸","🇪🇸","🇮🇹","🇳🇱","🇵🇹","🇵🇱","🇸🇪","🇳🇴","🇩🇰","🇫🇮","🇮🇪","🇧🇪","🇱🇺","🇨🇿","🇹🇷","🇯🇵","🇰🇷","🇨🇳","🇮🇳","🇧🇷","🇲🇽","🇦🇷","🇬🇷","🇵🇪","🇿🇦",
   ];
 
-  // Breite fix inline (8 × 36 + 7 × 2 + 2 × 8 + 2 Border): Das Projekt nutzt
-  // den Tailwind-Play-CDN, der Klassen erst bei Sichtbarkeit im DOM
-  // asynchron generiert. Ohne fester Breite wäre die Positions-Messung beim
-  // ERSTEN Öffnen falsch (Grid noch ungestyled → Popover so breit wie der
-  // Viewport → Auswahl links am Rand statt über dem Anker).
+  // Fixed width inline (8 × 36 + 7 × 2 + 2 × 8 + 2 border): the project uses
+  // the Tailwind Play CDN, which generates classes only when visible in the DOM,
+  // asynchronously. Without a fixed width the position measurement on the
+  // FIRST open would be wrong (grid still unstyled → popover as wide as the
+  // viewport → picker at the left edge instead of above the anchor).
   const POP_WIDTH = 320;
 
   let pop = null;
@@ -52,7 +52,7 @@
     if (pop) return pop;
     pop = document.createElement("div");
     pop.className = "emoji-pop fixed hidden bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden text-left";
-    pop.style.zIndex = "100"; // über .dm-panel (z-60)
+    pop.style.zIndex = "100"; // above .dm-panel (z-60)
     pop.style.width = POP_WIDTH + "px";
     document.body.appendChild(pop);
 
@@ -65,8 +65,8 @@
       if (cb) cb(emoji);
     });
 
-    // Klick außerhalb / Escape schließt. composedPath = Pfad vom Dispatch-
-    // Zeitpunkt: bleibt valide, auch wenn ein Handler dazwischen rendert.
+    // Click outside / Escape closes. composedPath = path from dispatch
+    // time: stays valid even if a handler renders in between.
     document.addEventListener("click", (e) => {
       if (!pop || pop.classList.contains("hidden")) return;
       const path = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
@@ -81,8 +81,8 @@
   }
 
   function renderGrid() {
-    // max-height/overflow inline: auch hier nicht auf JIT-Generierung warten
-    // (s. POP_WIDTH). max-h-56/overflow-y-auto wirken gleich.
+    // max-height/overflow inline: here too, do not wait for JIT generation
+    // (see POP_WIDTH). max-h-56/overflow-y-auto have the same effect.
     pop.innerHTML =
       '<div style="max-height:224px;overflow-y:auto" class="grid grid-cols-8 gap-0.5 p-2">' +
       EMOJIS.map((e) =>
@@ -91,8 +91,8 @@
       "</div>";
   }
 
-  // Über dem Anker (rechte Kante bündig), in den Viewport geklemmt;
-  // nicht genug Platz oben → unter den Anker.
+  // Above the anchor (right edge flush), clamped to the viewport;
+  // not enough room above → below the anchor.
   function position(anchor) {
     const r = anchor.getBoundingClientRect();
     const w = pop.offsetWidth;
@@ -108,7 +108,7 @@
   function open(anchor, onPick) {
     if (!anchor) return;
     const el = ensurePop();
-    // Zweiter Klick auf denselben Button = schließen (Toggle).
+    // Second click on the same button = close (toggle).
     if (!el.classList.contains("hidden") && state.anchor === anchor) {
       close();
       return;
@@ -124,10 +124,10 @@
     state = { anchor: null, cb: null };
   }
 
-  // Popover mit Grid vor-geladen (verborgen): Der Tailwind-Play-CDN
-  // generiert die Grid-Klassen erst, wenn sie im DOM sichtbar werden —
-  // ohne Warm-Up wäre das ERSTE Öffnen kurz ungestyled (Messung + Look).
-  // Bei "interactive" (Script am Body-Ende) direkt, sonst nach DOM-Ready.
+  // Popover with grid preloaded (hidden): the Tailwind Play CDN
+  // generates the grid classes only when they become visible in the DOM —
+  // without warm-up the FIRST open would be briefly unstyled (measurement + look).
+  // With "interactive" (script at end of body) directly, otherwise after DOM ready.
   function warmUp() {
     ensurePop();
     renderGrid();
@@ -141,7 +141,7 @@
   window.EMOJIS_QUICK = QUICK;
   window.emojiPicker = { open };
 
-  // Emoji an die Cursorposition des Textareas einfügen (Selection ersetzt).
+  // Insert emoji at the cursor position of the textarea (replaces selection).
   window.insertEmojiAtCursor = function insertEmojiAtCursor(textarea, emoji) {
     if (!textarea) return;
     const start = textarea.selectionStart != null ? textarea.selectionStart : textarea.value.length;
@@ -150,7 +150,7 @@
     const pos = start + emoji.length;
     textarea.setSelectionRange(pos, pos);
     textarea.focus();
-    // "input" → Autosize-Listener der Compose-Felder reagiert.
+    // "input" → autosize listener of the compose fields reacts.
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
   };
 })();

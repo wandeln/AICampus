@@ -1,12 +1,12 @@
-"""Agent-Version: Content-Hash der eigenen Quelldateien.
+"""Agent version: content hash of its own source files.
 
-Das AICampus-Backend berechnet über dieselbe Funktion denselben Hash
-über seine `compute_agent/`-Kopie und vergleicht ihn mit dem Wert aus
-dem `/health`-Report — so ist auf einen Blick sichtbar, welche Engines
-veralteten Agent-Code fahren (z. B. nach einem Update von
-`compute_agent/`, für das das Agent-Image nicht neu gebaut wurde).
-Die Funktion liegt bewusst hier (und nicht im Backend), damit beide
-Seiten immer exakt denselben Algorithmus nutzen.
+The AICampus backend computes the same hash with the same function
+over its `compute_agent/` copy and compares it with the value from
+the `/health` report — so it is visible at a glance which engines
+run outdated agent code (e.g. after an update of
+`compute_agent/` for which the agent image was not rebuilt).
+The function deliberately lives here (and not in the backend) so both
+sides always use exactly the same algorithm.
 """
 from __future__ import annotations
 
@@ -17,11 +17,11 @@ _VERSION: str | None = None
 
 
 def _hashed_files(root: pathlib.Path) -> list[pathlib.Path]:
-    """Quelldateien, die das Agent-Verhalten definieren:
-    Python-Module, Go-Quellcode des Relay (+ go.mod) und die
-    Python-Abhängigkeiten. Build-Artefakte (Relay-Binary, __pycache__)
-    werden bewusst ausgeschlossen — sie sind deterministisch aus den
-    Quellen erzeugt."""
+    """Source files that define the agent's behavior:
+    Python modules, Go source of the relay (+ go.mod) and the
+    Python dependencies. Build artifacts (relay binary, __pycache__)
+    are deliberately excluded — they are deterministically derived from the
+    sources."""
     out: list[pathlib.Path] = []
     for p in sorted(root.rglob("*")):
         if not p.is_file() or "__pycache__" in p.parts:
@@ -32,7 +32,7 @@ def _hashed_files(root: pathlib.Path) -> list[pathlib.Path]:
 
 
 def agent_version() -> str:
-    """sha256 über (Pfad, Inhalt) aller Agent-Quelldateien; 8 Hex-Zeichen."""
+    """sha256 over (path, content) of all agent source files; 8 hex chars."""
     global _VERSION
     if _VERSION is None:
         root = pathlib.Path(__file__).resolve().parent

@@ -1,32 +1,32 @@
 #!/usr/bin/env python3
 """
-One-Shot-Migration: Workspace-YAML-Spec → skriptbasiertes Modell.
+One-shot migration: workspace YAML spec → script-based model.
 
-Für alle Tasks mit task_type=workspace und nicht leerem `workspace_spec`:
-  - `run`                          → Datei run.sh
-  - `test`                         → Datei tests/test_public.sh
-  - `verify.command` bzw. `verify` (String)
-                                    → Datei .solution/test_private.sh
-  - `packages` und/oder Dataset-URL → Datei init.sh
+For all tasks with task_type=workspace and non-empty `workspace_spec`:
+  - `run`                          → file run.sh
+  - `test`                         → file tests/test_public.sh
+  - `verify.command` or `verify` (string)
+                                    → file .solution/test_private.sh
+  - `packages` and/or dataset URL  → file init.sh
   - `timeout`/`limits`/`internet`/`artifacts`/`main_file`
-                                    → neue Simple-Task-Felder
+                                    → new simple-task fields
   - workspace_spec + workspace_dataset → NULL
 
-Ein manuell angepasstes `.solution/verify.sh` wird stattdessen in
-`.solution/test_private.sh` UMBENANNNT (der Spec-Verify-Befehl wird dann
-ignoriert — die manuelle Datei ist aktueller).
+A manually customized `.solution/verify.sh` is RENAMED to
+`.solution/test_private.sh` instead (the spec verify command is then
+ignored — the manual file is more current).
 
-Idempotent: Tasks, die bereits eine run.sh haben, werden übersprungen
-(es sei denn --force).
+Idempotent: tasks that already have a run.sh are skipped
+(unless --force).
 
-Aufruf (im AICampus-Container, damit Code + DB zusammenpassen):
+Usage (in the AICampus container so code + DB match):
     sudo docker compose -f deploy/compose.local.yml exec aicampus \\
         timeout 120 python -m scripts.migrate_workspace_scripts --dry-run
     sudo docker compose -f deploy/compose.local.yml exec aicampus \\
         timeout 120 python -m scripts.migrate_workspace_scripts
 
-Nach erfolgreichem Lauf: die Legacy-Spalten in database/base.py in
-`column_drops` vermerken und den Server neu starten.
+After a successful run: note the legacy columns in database/base.py in
+`column_drops` and restart the server.
 """
 
 import argparse
@@ -56,7 +56,7 @@ from sqlalchemy import text  # noqa: E402
 
 
 def _sh_script(command: str) -> bytes:
-    """Skript aus einem einfachen Shell-Command (working_dir=/workspace)."""
+    """Script from a simple shell command (working_dir=/workspace)."""
     return f"#!/bin/sh\nset -e\ncd /workspace\n{command}\n".encode("utf-8")
 
 
@@ -95,7 +95,7 @@ def _dataset_dict(ds_raw, spec: dict) -> Optional[dict]:
 
 
 def _init_sh(spec: dict, ds: Optional[dict]) -> Optional[bytes]:
-    """init.sh aus `packages` und/oder Dataset-URL — None, wenn beides leer."""
+    """init.sh from `packages` and/or dataset URL — None if both are empty."""
     body: list[str] = []
     pkgs = spec.get("packages") or []
     if isinstance(pkgs, str):
@@ -122,7 +122,7 @@ def _init_sh(spec: dict, ds: Optional[dict]) -> Optional[bytes]:
 
 def _plan_task(session: Session, task: Task, spec: dict,
                ds_raw) -> tuple[list[tuple[str, bytes]], dict, Optional[str]]:
-    """(Dateien, Feld-Overrides, ggf. zu löschende verify.sh) planen."""
+    """Plan (files, field overrides, verify.sh to delete if any)."""
     existing = {f.path for f in workspace_service.task_files(session, task)}
     if not isinstance(spec, dict):
         raise ValueError(f"Workspace-Spec ist kein Mapping: {spec!r}")
@@ -179,8 +179,8 @@ def main() -> int:
     migrate_schema()
 
     with Session(engine) as session:
-        # Legacy-Spalten existieren noch in der DB, aber NICHT mehr im
-        # Task-Modell (bewusst entfernt) → nur per rohem SQL lesbar.
+        # Legacy columns still exist in the DB, but NOT in the
+        # task model anymore (deliberately removed) → only readable via raw SQL.
         legacy = {
             r[0]: (r[1], r[2])
             for r in session.exec(text(
@@ -198,12 +198,12 @@ def main() -> int:
         for task in tasks:
             old_spec_raw, old_ds_raw = legacy.get(task.id, (None, None))
             if not (old_spec_raw or "").strip():
-                print(f"Task {task.id} ({task.title!r}): übersprungen (keine Spec)")
+                print(f"Task {task.id} ({task.title!r}): skipped (no spec)")
                 continue
             existing = {f.path for f in workspace_service.task_files(session, task)}
             if "run.sh" in existing and not args.force:
-                print(f"Task {task.id} ({task.title!r}): übersprungen "
-                      "(hat bereits run.sh — --force für Override)")
+                print(f"Task {task.id} ({task.title!r}): skipped "
+                      "(already has run.sh — --force to override)")
                 continue
             try:
                 spec = yaml.safe_load(old_spec_raw) or {}
@@ -232,7 +232,7 @@ def main() -> int:
                 setattr(task, k, v)
             session.add(task)
             session.commit()
-            # Legacy-Spalten leeren (rohes SQL — Attribut existiert nicht mehr):
+            # Clear legacy columns (raw SQL — attribute no longer exists):
             session.exec(text(
                 "update tasks set workspace_spec=NULL, workspace_dataset=NULL "
                 "where id=:id"), params={"id": task.id})
@@ -240,11 +240,11 @@ def main() -> int:
             migrated += 1
 
         if args.dry_run:
-            print("\n[dry-run] keine Änderungen vorgenommen.")
+            print("\n[dry-run] no changes made.")
         elif migrated:
             print(f"\nFertig: {migrated} Task(s) migriert.")
-            print("Nächste Schritte je Task in der Tutor-UI: 🔄 Sync ausführen")
-            print("und — falls init.sh entstanden ist — Init-Build starten.")
+            print("Next steps per task in the tutor UI: run 🔄 Sync")
+            print("and — if init.sh was created — start the init build.")
         else:
             print("\nNichts migriert.")
     return 0

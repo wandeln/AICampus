@@ -1,15 +1,15 @@
 """
-Emoji-Reaktionen auf Nachrichten (Forum + DM, gemeinsame Tabelle
-message_reactions, s. database/models.py).
+Emoji reactions on messages (forum + DM, shared table
+message_reactions, see database/models.py).
 
-Eine Reaktion = (kind, message_id, user_id, emoji), eindeutig. Erneut
-auf dasselbe Emoji reagieren entfernt die eigene Reaktion (Toggle).
-Serialisiert wird pro Nachricht eine Liste (nach Häufigkeit sortiert):
+One reaction = (kind, message_id, user_id, emoji), unique. Reacting again
+with the same emoji removes one's own reaction (toggle).
+Per message a list is serialized (sorted by frequency):
 
     [{"emoji", "count", "mine", "users": [{"id", "name"}, …]}, …]
 
-„mine" ist aus Sicht des anfragenden Users; „users" für den Tooltip
-(wer reagiert hat).
+"mine" is from the requesting user's point of view; "users" for the tooltip
+(who reacted).
 """
 
 from typing import Any
@@ -23,9 +23,9 @@ KIND_DM = "dm"
 
 
 def load_reactions(session: Session, kind: str, message_ids: list[int], viewer_id: int) -> dict[int, list[dict[str, Any]]]:
-    """Reaktionen mehrerer Nachrichten in einem Query (ohne N+1).
+    """Reactions of several messages in one query (no N+1).
 
-    Rückgabe: message_id → serialisierte Liste (fehlende IDs nicht enthalten).
+    Returns: message_id → serialized list (missing IDs not included).
     """
     if not message_ids:
         return {}
@@ -59,10 +59,10 @@ def load_reactions(session: Session, kind: str, message_ids: list[int], viewer_i
 def toggle_reaction(
     session: Session, kind: str, message_id: int, user_id: int, emoji: str
 ) -> list[dict[str, Any]]:
-    """Eigene Reaktion auf ein Emoji setzen oder entfernen (je nach Vorhandensein).
+    """Set or remove one's own reaction on an emoji (depending on whether it exists).
 
-    Der Commit bleibt beim Aufrufer; zurückgegeben wird die neue
-    Reaktionsliste der Nachricht (aus Sicht des reagierenden Users).
+    The commit is left to the caller; returns the new
+    reaction list of the message (from the reacting user's point of view).
     """
     existing = session.exec(
         select(MessageReaction)
@@ -82,7 +82,7 @@ def toggle_reaction(
 
 
 def delete_reactions_for_messages(session: Session, kind: str, message_ids: list[int]) -> None:
-    """Reaktionen löschen, wenn ihre Nachrichten wegfallen (Commit beim Aufrufer)."""
+    """Delete reactions when their messages go away (commit by the caller)."""
     if not message_ids:
         return
     for r in session.exec(

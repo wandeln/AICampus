@@ -1,11 +1,11 @@
 """
-Excel-Export-Service: Generiert .xlsx-Dateien aus Übersichtstabellen.
+Excel export service: generates .xlsx files from overview tables.
 
-Exportiert alle Students × Tasks mit erreichten Punkten + Summen.
-Summe und Anteil werden als Excel-Formeln berechnet, sodass man
-nachträglich noch Korrekturen in den Zellen vornehmen kann.
+Exports all students × tasks with achieved points + sums.
+Sum and share are computed as Excel formulas so that corrections
+can still be made in the cells afterwards.
 
-Unterstützt Filter nach Blatt/Typ und Styling.
+Supports filtering by sheet/type and styling.
 """
 
 import io
@@ -22,7 +22,7 @@ from services.task_filter import multi_keyword_matches
 
 class ExportService:
     """
-    Generiert Excel-Exporte für Tutor-Übersichten.
+    Generates Excel exports for tutor overviews.
 
     Usage:
         export = ExportService()
@@ -34,7 +34,7 @@ class ExportService:
     HEADER_FONT = Font(name="Calibri", bold=True, size=12, color="FFFFFF")
     HEADER_FILL = PatternFill(start_color="2E74B5", end_color="2E74B5", fill_type="solid")
     SUM_FONT = Font(name="Calibri", bold=True, size=11)
-    PASS_FILL = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")  # Grün
+    PASS_FILL = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")  # green
     FAIL_FILL = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")  # Rot
     THIN_BORDER = Border(
         left=Side(style="thin"),
@@ -54,14 +54,14 @@ class ExportService:
         annotations: Optional[dict] = None,  # {student_id: annotation}
     ) -> Workbook:
         """
-        Generiert eine Excel-Übersicht.
+        Generates an Excel overview.
 
         Structure:
           Row 1: Course header (merged)
           Row 2: Headers (Name, Matr.-Nr., Gruppe, Task1, Task2, ..., Summe, Anteil)
           Row 3+: Data (name, matrnr, annotation, points, ..., SUM-formula, %-formula)
 
-        Summe und Anteil werden als Excel-Formeln berechnet!
+        Sum and share are computed as Excel formulas!
         """
         wb = Workbook()
         ws = wb.active
@@ -73,7 +73,7 @@ class ExportService:
         if annotations is None:
             annotations = {}
 
-        # ─── Filter Tasks wenn nötig ────────────────────────────
+        # ─── Filter tasks if needed ─────────────────────────────
         if filter_text:
             tasks = [t for t in tasks if multi_keyword_matches(t.title, filter_text)]
 
@@ -122,13 +122,13 @@ class ExportService:
             )
             ws.cell(row=row_idx, column=COL_NAME).border = self.THIN_BORDER
 
-            # Matr.-Nr. (username als Ersatz)
+            # Matriculation no. (username as fallback)
             ws.cell(row=row_idx, column=COL_MATRNR, value=student.username).font = Font(
                 name="Calibri"
             )
             ws.cell(row=row_idx, column=COL_MATRNR).border = self.THIN_BORDER
 
-            # Annotation (z.B. Übungsgruppe)
+            # Annotation (e.g. exercise group)
             ws.cell(row=row_idx, column=COL_ANNOT, value=annotations.get(student_id, "")).font = Font(
                 name="Calibri"
             )
@@ -141,12 +141,12 @@ class ExportService:
                 cell.alignment = Alignment(horizontal="center")
                 cell.border = self.THIN_BORDER
 
-                # Bedingte Formatierung: Grün/Rot basierend auf %
+                # Conditional formatting: green/red based on %
                 if task.max_points > 0:
                     pct = points / task.max_points
                     cell.fill = self.PASS_FILL if pct >= 0.5 else self.FAIL_FILL
 
-            # Summe als Excel-Formel: =SUM(C{row}:D{row})
+            # Sum as Excel formula: =SUM(C{row}:D{row})
             sum_cell = ws.cell(row=row_idx, column=COL_SUM)
             task_range_start = get_column_letter(COL_FIRST_TASK)
             task_range_end = get_column_letter(COL_FIRST_TASK + num_tasks - 1)
@@ -155,7 +155,7 @@ class ExportService:
             sum_cell.border = self.THIN_BORDER
             sum_cell.alignment = Alignment(horizontal="center")
 
-            # Anteil % als Excel-Formel: =IF(max_possible>0, Summe/max_possible*100, 0)
+            # Share % as Excel formula: =IF(max_possible>0, Sum/max_possible*100, 0)
             pct_cell = ws.cell(row=row_idx, column=COL_PCT)
             sum_col_letter = get_column_letter(COL_SUM)
             if max_possible > 0:
@@ -191,7 +191,7 @@ class ExportService:
         filter_text: Optional[str] = None,
         annotations: Optional[dict] = None,
     ) -> bytes:
-        """Wie generate_overview, aber gibt Bytes zurück (für Response)."""
+        """Like generate_overview, but returns bytes (for response)."""
         wb = self.generate_overview(
             course_name, students, tasks, scores, session, filter_text, annotations
         )
