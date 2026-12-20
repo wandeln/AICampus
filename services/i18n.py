@@ -41,12 +41,17 @@ def _load(lang: str) -> dict:
 
 
 def languages() -> dict[str, str]:
-    """Supported languages {code: native name}, English first."""
+    """Supported languages {code: native name}: English first, then by code
+    (a dictionary may set "_before": "<code>" to be listed right before another)."""
+    codes = sorted(p.stem for p in I18N_DIR.glob("*.json") if p.stem != DEFAULT_LANG)
+    for code in list(codes):  # optional "_before": "<code>" in the dictionary (e.g. uk before ru)
+        before = _load(code).get("_before")
+        if before in codes:
+            codes.remove(code)
+            codes.insert(codes.index(before), code)
     out = {DEFAULT_LANG: "English"}
-    for path in sorted(I18N_DIR.glob("*.json")):
-        code = path.stem
-        if code != DEFAULT_LANG:
-            out[code] = _load(code).get("_name", code)
+    for code in codes:
+        out[code] = _load(code).get("_name", code)
     return out
 
 

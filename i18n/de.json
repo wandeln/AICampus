@@ -311,7 +311,7 @@
   "I make this medium available to all lecturers under {license}: it may be used, modified and shared without restriction.": "Ich stelle dieses Medium unter {license} allen Lehrenden zur Verfügung: Es darf ohne Einschränkung genutzt, verändert und weitergegeben werden.",
   "I confirm that no third-party rights are infringed (e.g. figures from textbooks).": "Ich versichere, dass dabei keine Rechte Dritter verletzt werden (z. B. Abbildungen aus Lehrbüchern).",
   "Update": "Aktualisieren",
-  "Share": "Anteil",
+  "Share": "Teilen",
   "Image specs": "Image-Specs",
   "Spec = image „recipe“ (plain Dockerfile on a public base image). Installation builds the concrete image on an engine (deterministic tag, idempotent — no-op specs with only FROM build nothing). New specs and changes are applied per row via „💾 Save“.": "Spec = Image-„Rezept“ (reines Dockerfile auf öffentlichem Base-Image). Installation baut das konkrete Image auf einer Engine (deterministisches Tag, idempotent — No-op-Specs mit nur FROM bauen nichts). Neue Specs und Änderungen werden pro Zeile per „💾 Speichern“ übernommen.",
   "Add image spec": "Image-spec hinzufügen",

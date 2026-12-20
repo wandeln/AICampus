@@ -1824,3 +1824,8 @@ a.aicampus-xref {
    lock is also released if the iframe is removed along the way. */
 html:has(iframe.aicampus-applet:popover-open),
 html:has(iframe.aicampus-applet:popover-open) body { overflow: hidden !important; }
+
+/* Course-language filter: "All languages" looks like a placeholder
+   (same gray as Tailwind's input placeholder), the options stay normal. */
+#kurse-lang:has(option[value=""]:checked) { color: #9ca3af; }
+#kurse-lang option { color: initial; }
