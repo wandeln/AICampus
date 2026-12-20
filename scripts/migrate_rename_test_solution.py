@@ -130,7 +130,7 @@ def main() -> int:
             print("\n[dry-run] no changes made.")
         else:
             print(f"\nFertig: {renamed} Task(s) umbenannt, "
-                  f"{updated} Stub(s) aktualisiert.")
+                  f"{updated} stub(s) updated.")
     return 0
 
 

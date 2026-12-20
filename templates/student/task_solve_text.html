@@ -641,7 +641,7 @@
         return;
       }
       if (file.size > MAX_IMAGE_BYTES) {
-        console.warn("latex-upload: abgelehnt (Groesse)", file.name, file.type, file.size);
+        console.warn("latex-upload: rejected (size)", file.name, file.type, file.size);
         showToast(_("Image too large. Maximum is 20 MB."), "error");
         return;
       }

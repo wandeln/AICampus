@@ -47,7 +47,7 @@ SORTS = ("popular", "imports", "newest", "updated")
 _STAFF_ROLES = (CourseRole.PROF, CourseRole.TUTOR)
 
 
-# ─── Zugriff ──────────────────────────────────────────────────────
+# ─── Access ────────────────────────────────────────────────────────
 
 def can_use_gallery(session: Session, user: User) -> bool:
     """Gallery for teachers only: global role STAFF or ADMIN."""
@@ -329,7 +329,7 @@ def share_status(session: Session, user: User, media: CourseMedia) -> dict:
 
 
 def share(session: Session, user: User, media: CourseMedia, title: str, description: str) -> tuple[GalleryItem, bool]:
-    """Neu teilen bzw. (Owner/Admin) bestehenden Eintrag aktualisieren.
+    """Share anew or (owner/admin) update an existing entry.
     Returns: (item, created)."""
     if media.media_type not in MEDIA_TYPES:
         raise HTTPException(400, tr("This media type cannot be shared."))

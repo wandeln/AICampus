@@ -43,7 +43,7 @@
       .gal-scroll::-webkit-scrollbar-track { background: transparent; margin-block: 14px; }
       .gal-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
       .gal-scroll::-webkit-scrollbar-thumb:hover { background-color: #9ca3af; }
-      /* Aktionszeile: wird sie zu schmal, rutscht NUR „Übernehmen“ in eine eigene Zeile (volle Breite) */
+      /* Action row: if it gets too narrow, ONLY "Import" wraps onto its own line (full width) */
       .gal-actions { container-type: inline-size; }
       @container (max-width: 250px) { .gal-import { flex-basis: 100%; } }
       @container (max-width: 330px) { .gal-actions:has([data-edit]) .gal-import { flex-basis: 100%; } }`;

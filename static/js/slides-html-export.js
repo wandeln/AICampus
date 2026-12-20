@@ -113,7 +113,7 @@
       + `const AUTOANIMATE_TEXT_NODES = ${AUTOANIMATE_TEXT_NODES};\n`
       + wirePerSlideTransitions + "\n" + wireBgZoom + "\n" + aicampusAutoAnimateMatcher + "\n"
       + `const deck = new Reveal(document.getElementById("reveal-root"), Object.assign(${JSON.stringify(cfg)}, { autoAnimateMatcher: aicampusAutoAnimateMatcher, plugins: ${o.speakerNotes ? "[RevealNotes]" : "[]"} }));\n`
-      + "// Stift-Notizen: Overlay der aktuellen Folie + Fragment-Stufe (ohne Fragment = -1)\n"
+      + "// Pen notes: overlay of the current slide + fragment step (no fragment = -1)\n"
       + "function aicNotes() {\n"
       + "  const s = deck.getCurrentSlide(), f = deck.getIndices().f;\n"
       + "  const cur = typeof f === 'number' ? f : -1;\n"

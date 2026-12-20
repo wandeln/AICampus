@@ -70,7 +70,7 @@ def verify_token(session: Session, raw: str) -> Optional[McpToken]:
     return token
 
 
-# ─── Zugriff pro Kurs (PAT + OAuth gemeinsam) ─────────────────────
+# ─── Access per course (PAT + OAuth shared) ─────────────────────
 
 def writable_courses(session: Session, user: User) -> dict[int, bool]:
     """Own courses → may the user grant write access there (tutor/prof/admin)?"""

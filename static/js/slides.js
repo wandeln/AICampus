@@ -313,7 +313,7 @@ async function parseSlides(content, slideUids) {
   const blocks = _splitSlideBlocks(content);
   const leafTotal = blocks.reduce((n, segs) => n + segs.length, 0);
   const uids = Array.isArray(slideUids) && slideUids.length === leafTotal ? slideUids : null;
-  if (slideUids && !uids) console.warn("[slides] slide_uids passen nicht zum Deck — Live-Notizen deaktiviert.");
+  if (slideUids && !uids) console.warn("[slides] slide_uids do not match the deck — live notes disabled.");
   let leaf = 0;
   let slides = blocks
     .map((segs, i) => {

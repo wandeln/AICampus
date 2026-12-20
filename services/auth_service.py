@@ -182,7 +182,7 @@ async def authenticate_user(
                 session.refresh(user)
                 return user
             else:
-                logger.warning(f"[Auth] LDAP-Auth fuer '{username}' fehlgeschlagen.")
+                logger.warning(f"[Auth] LDAP auth for '{username}' failed.")
                 return None
         else:
             logger.warning(f"[Auth] User '{username}' not found in DB.")
@@ -196,7 +196,7 @@ async def authenticate_user(
             logger.warning(f"[Auth] Password login for SSO account '{username}' rejected.")
             return None
 
-    # 3. Auth-Modus waehlen
+    # 3. Choose the auth mode
     if use_ldap and not user.password_hash:
         # LDAP user (no DB password) -> LDAP only
         user_dn = try_ldap_auth(
@@ -259,7 +259,7 @@ def try_ldap_auth(
         return None
 
     try:
-        # 1. Server-Verbindung (ohne TLS-Verifikation fuer Dev; fuer Prod: tls=Tls(validate=ssl.CERT_REQUIRED))
+        # 1. Server connection (no TLS verification for dev; for prod: tls=Tls(validate=ssl.CERT_REQUIRED))
         ldap_conn = None
         try:
             ldap_server_obj = Server(server, get_info=ALL)
@@ -297,10 +297,10 @@ def try_ldap_auth(
             ldap_server_obj2 = Server(server, get_info=ALL)
             user_conn = Connection(ldap_server_obj2, user=user_dn, password=password, auto_bind=True)
         except Exception as e:
-            logger.error(f"[LDAP] Ungueltige Credentials fuer '{username}': {e}")
+            logger.error(f"[LDAP] Invalid credentials for '{username}': {e}")
             return None
 
-        logger.info(f"[LDAP] Login erfolgreich fuer '{username}'")
+        logger.info(f"[LDAP] Login successful for '{username}'")
         user_conn.unbind()
 
         return user_dn

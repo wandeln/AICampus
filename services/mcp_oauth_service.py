@@ -91,7 +91,7 @@ def get_client_row(session: Session, client_id: str) -> Optional[McpOAuthClient]
 
 
 def touch_client(session: Session, client_id: str):
-    """last_used aktualisieren (max. 1×/Min, KISS-Guard)."""
+    """Update last_used (max. once per minute, KISS guard)."""
     row = get_client_row(session, client_id)
     if not row:
         return
@@ -266,7 +266,7 @@ def lookup_any(session: Session, raw: str) -> Optional[McpOAuthToken]:
     return session.exec(select(McpOAuthToken).where(McpOAuthToken.refresh_hash == h)).first()
 
 
-# ─── Grants (pro-Client Zugriff pro Kurs) ─────────────────────────
+# ─── Grants (per-client access per course) ─────────────────────────
 
 def code_access(row: McpOAuthCode) -> Dict[int, str]:
     """Consent decision of the code → {course_id: access}.
