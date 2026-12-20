@@ -86,6 +86,13 @@
         if (data.origin_media) {
           (window.aicampusMediaBusts = window.aicampusMediaBusts || {})[data.origin_media] = Date.now();
         }
+        // Course language changed → swap the content dictionary, then re-render everything
+        if (data.entity_type === "course" && data.course_lang && data.course_lang !== window.courseLang &&
+            typeof window.setCourseLang === "function") {
+          window.setCourseLang(data.course_lang).then(() =>
+            schedule(h, { ...data, entity_type: "*", entity_id: null, resync: true }));
+          return;
+        }
         schedule(h, data);
       });
     } catch { /* EventSource unsupported → no live update */ }

@@ -359,7 +359,7 @@ _MCP_INSTRUCTIONS = (
         "with import_gallery_item (write) — before building an "
         "applet yourself, it is worth checking the gallery. "
         "As prof: edit_course changes the course title, short info, description "
-        "(Markdown, also targeted via description_edits) and teaser "
+        "(Markdown, also targeted via description_edits), teaser and course language "
         "(individual fields possible). "
         "Exercise tasks: "
         "create_task (type 'text', 'mc', 'upload', 'extern' or 'applet' — workspace tasks only "
@@ -515,6 +515,7 @@ async def list_courses(ctx: Context) -> str:
                 "course_id": course.id,
                 "name": course.name,
                 "short_info": course.short_info,
+                "language": course.language,
                 "role": ROLE_LABELS[role],
                 "can_write": access[cid] == "write" and _is_tutor(role),
             })
@@ -769,6 +770,7 @@ async def course_overview(course_id: int, ctx: Context) -> str:
                 "course_id": course.id,
                 "name": course.name,
                 "short_info": course.short_info,
+                "language": course.language,
                 "description": course.description,  # Markdown (info tab)
                 "teaser_media_id": teaser.id if teaser and not teaser.deleted_at else None,
             },
@@ -3193,6 +3195,7 @@ async def edit_course(
     description: Optional[str] = None,
     description_edits: Optional[list[dict]] = None,
     teaser_media_id: Optional[int] = None,
+    language: Optional[str] = None,
     version_label: Optional[str] = None,
 ) -> str:
     """Changes the basic course data (professor only). ONLY the
@@ -3216,6 +3219,9 @@ async def edit_course(
       applied.
     - teaser_media_id: medium ID from list_media (image/video/applet) as
       course teaser; 0 = remove teaser
+    - language: course language code (e.g. "en", "de") — language of content
+      labels (Fig./Abb., box titles, …) and of AI answers in this course.
+      Does NOT translate existing content.
 
     Before the first change, the initial state is saved as a version;
     after the edit, the version "MCP Edit" (new state) is created
@@ -3244,10 +3250,12 @@ async def edit_course(
                 raise McpToolError(str(e))
         if teaser_media_id is not None:
             fields["teaser_media_id"] = teaser_media_id or None  # 0 = remove
+        if language is not None:
+            fields["language"] = language.strip().lower()
         if not fields:
             raise McpToolError(
                 "Nothing to change: specify 'name', 'short_info', 'description', "
-                "'description_edits' or 'teaser_media_id'."
+                "'description_edits', 'teaser_media_id' or 'language'."
             )
         label = (version_label or "").strip()[:200] or "MCP Edit"
         try:

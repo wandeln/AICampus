@@ -1764,6 +1764,8 @@ aicampusMountDeck();
 // medium) was changed — the server sends this only to decks that
 // use it → reload ref map (task boxes/citations) + force remount.
 aicampusWatchContent(courseId, async (data) => {
+  // Course language changed → force a remount (labels/box titles via _c)
+  if (data.resync && data.course_lang) { aicampusMountDeck(true); return; }
   if (data.resync) data = { entity_type: "slide_deck", entity_id: DECK_ID };  // still: only remount on change
   if (data.entity_type !== "slide_deck" || data.entity_id !== DECK_ID) return;
   const viaRef = data.origin_type === "task" || data.origin_type === "reference";

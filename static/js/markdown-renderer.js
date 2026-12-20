@@ -480,20 +480,20 @@ const BOX_TYPE_ALIASES = {
 };
 const boxType = (t) => (Object.hasOwn(BOX_TYPE_ALIASES, t) ? BOX_TYPE_ALIASES[t] : t);
 const CALLOUT_TYPES = {
-  keypoint: { icon: '📌', title: _c('Key point') },
-  hint: { icon: '💡', title: _c('Hint') },
-  remark: { icon: 'ℹ️', title: _c('Remark') },
-  warning: { icon: '⚠️', title: _c('Warning') },
-  example: { icon: '📎', title: _c('Example') },
-  code: { icon: '💻', title: _c('Code') },
-  definition: { icon: '📖', title: _c('Definition') },
-  satz: { icon: '📜', title: _c('Theorem (satz)') },
-  theorem: { icon: '⭐', title: _c('Theorem') },
-  lemma: { icon: '🧩', title: _c('Lemma') },
-  proposition: { icon: '📃', title: _c('Proposition') },
-  corollary: { icon: '🌟', title: _c('Corollary') },
-  proof: { icon: '🧮', title: _c('Proof') },
-  question: { icon: '❔', title: _c('Question') },
+  keypoint: { icon: '📌', get title() { return _c('Key point'); } },
+  hint: { icon: '💡', get title() { return _c('Hint'); } },
+  remark: { icon: 'ℹ️', get title() { return _c('Remark'); } },
+  warning: { icon: '⚠️', get title() { return _c('Warning'); } },
+  example: { icon: '📎', get title() { return _c('Example'); } },
+  code: { icon: '💻', get title() { return _c('Code'); } },
+  definition: { icon: '📖', get title() { return _c('Definition'); } },
+  satz: { icon: '📜', get title() { return _c('Theorem (satz)'); } },
+  theorem: { icon: '⭐', get title() { return _c('Theorem'); } },
+  lemma: { icon: '🧩', get title() { return _c('Lemma'); } },
+  proposition: { icon: '📃', get title() { return _c('Proposition'); } },
+  corollary: { icon: '🌟', get title() { return _c('Corollary'); } },
+  proof: { icon: '🧮', get title() { return _c('Proof'); } },
+  question: { icon: '❔', get title() { return _c('Question'); } },
 };
 // Box title for cross-references (type from refmap/markdown, possibly German alias)
 const boxTitle = (t) => (t && CALLOUT_TYPES[boxType(t)] ? CALLOUT_TYPES[boxType(t)].title : 'Box');

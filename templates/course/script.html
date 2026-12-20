@@ -1723,7 +1723,7 @@
 
   // Resync (missed events unknown): reconcile all chapters —
   // changed/deleted, new, order, cross-references (all silently).
-  async function sqLiveResync() {
+  async function sqLiveResync(force = false) {
     const container = document.getElementById('script-reading');
     if (container.querySelector('[data-new]')) return; // new chapter in progress
     const refsChanged = await refreshCourseRefMapChanged();
@@ -1731,7 +1731,7 @@
     if (!res.ok) return;
     const sections = await res.json();
     const cur = [...container.querySelectorAll('.script-chapter-card[data-section-id]')].map((c) => c.getAttribute('data-section-id'));
-    for (const id of cur) await sqLiveEditSection(id);
+    for (const id of cur) await sqLiveEditSection(id, force);
     for (const s of sections) if (!cur.includes(String(s.id))) await sqLiveCreateSection(s.id);
     await sqLiveReorderSections();
     if (refsChanged) await sqRerenderCitations();
@@ -1774,7 +1774,12 @@
 
   aicampusWatchContent(courseId, async (data) => {
     // Questions (script_question*): handled by content-qa.js (qaInit)
-    if (data.resync) { await sqLiveResync(); return; }
+    if (data.resync) {
+      // course_lang: course language changed → re-render all chapters + TOC with the new labels
+      await sqLiveResync(!!data.course_lang);
+      if (data.course_lang) { await sqUpdateChapterNumbers(); await sqBuildToc(); }
+      return;
+    }
     if (data.entity_type !== 'script_section') return;
     if (data.origin_type === 'reorder') { await sqLiveReorderSections(); return; }
     // embedded: embedded element changed (the server only sends this to

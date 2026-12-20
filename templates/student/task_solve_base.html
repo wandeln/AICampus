@@ -585,6 +585,10 @@
   // (reload = lost work). The toast triggers
   // the manual reload.
   aicampusWatchContent(courseId, (data) => {
+    if (data.resync && data.course_lang) {
+      showToast(_('The course language was changed — please reload the page.'), 'info');
+      return;
+    }
     if (data.entity_type !== "task" || Number(data.entity_id) !== Number(taskId)) return;
     showToast(data.embedded
       ? _('An embedded medium was updated — please reload the page to see the new version.')

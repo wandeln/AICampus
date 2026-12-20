@@ -1115,6 +1115,11 @@
   aicampusWatchContent(courseId, async (data) => {
     if (av.id == null) return;
     if (!data.resync && (data.entity_type !== "task" || Number(data.entity_id) !== Number(av.id))) return;
+    if (data.resync && data.course_lang) {  // course language changed → previews with the new labels
+      descEditor.refreshPreview();
+      if (solEditor) solEditor.refreshPreview();
+      return;
+    }
     if (data.embedded) {  // embedded medium changed (cache-bust: content-live) → reload previews
       descEditor.refreshPreview();
       if (solEditor) solEditor.refreshPreview();

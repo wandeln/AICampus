@@ -3829,5 +3829,6 @@
   "Unknown task — does not exist (anymore) or is not released": "Aufgabe unbekannt — existiert nicht (mehr) oder ist nicht freigeschaltet",
   "Video — play in the browser": "Video — im Browser abspielen",
   "Warning": "Warnung",
-  "All languages": "Alle Sprachen"
+  "All languages": "Alle Sprachen",
+  "The course language was changed — please reload the page.": "Die Kurssprache wurde geändert — bitte lade die Seite neu."
 }

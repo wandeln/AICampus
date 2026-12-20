@@ -274,6 +274,9 @@ def _push_content(session: Session, course_id: int, entity_type: str, entity_id:
         payload["embedded"] = True
     if widget:  # @task_mc:/@task_applet: widget affected → re-render content (not just the refmap)
         payload["widget"] = True
+    if entity_type == "course":  # course settings → open pages switch content labels live
+        from services import i18n
+        payload["course_lang"] = i18n.course_language(course_id)
     for uid in course_member_ids(session, course_id):
         _push(uid, payload)
     if entity_type == "slide_deck":   # guests (invite link) get it via the deck WebSocket

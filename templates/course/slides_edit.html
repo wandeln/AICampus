@@ -1364,6 +1364,8 @@
   aicampusWatchContent(courseId, async (data) => {
     // Resync (missed events unknown): check refmap + treat own deck like a normal update
     if (data.resync) {
+      // Course language changed → re-render the preview with the new labels
+      if (data.course_lang) { renderPreview(contentGet(), true); return; }
       if (await refreshCourseRefMapChanged()) renderPreview(contentGet(), true);
       data = { entity_type: "slide_deck", entity_id: material.id };
     }
