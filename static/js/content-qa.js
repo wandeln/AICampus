@@ -139,10 +139,13 @@ function sqTabHasDirtyInput(tabEl) {
 
 async function sqRenderTab(which) {
   const list = which === 'mine' ? document.getElementById('sq-body-mine') : document.getElementById('sq-body-all');
-  const scrollTop = list.scrollTop; // otherwise the list jumps to the top on re-render (status change, polling)
-  list.innerHTML = '';
   let items = which === 'mine' ? sqData.filter((q) => q.is_mine) : sqData;
   if (sqFilter !== 'all') items = items.filter((q) => q.status === sqFilter);
+  // Unchanged data (polling, reopening) → keep the DOM: a re-render would
+  // interrupt a running scroll and shift the scroll position
+  const sig = JSON.stringify([sqFilter, items]);
+  if (list.dataset.sig === sig) return;
+  list.dataset.sig = sig;
   if (!items.length) {
     const hasAny = which === 'mine' ? sqData.some((q) => q.is_mine) : sqData.length > 0;
     list.innerHTML = hasAny && sqFilter !== 'all'
@@ -152,7 +155,12 @@ async function sqRenderTab(which) {
         : `<p class="text-center text-sm text-gray-400 py-6">${_('No questions {about} yet.', { about: QA_CFG.ofContent })}</p>`;
     return;
   }
-  for (const q of items) list.appendChild(await sqThreadEl(q));
+  // Build off-DOM, then swap at once (otherwise the list collapses meanwhile
+  // and the scroll position jumps)
+  const frag = document.createDocumentFragment();
+  for (const q of items) frag.appendChild(await sqThreadEl(q));
+  const scrollTop = list.scrollTop;
+  list.replaceChildren(frag);
   list.scrollTop = scrollTop;
 }
 
@@ -454,11 +462,12 @@ function sqOpenDialog(focusInput = false) {
   // closed phase (as with the DM panel, otherwise the last
   // rendered state shows until the next poll).
   sqLoaded = true;
-  sqLoad();
+  const loaded = sqLoad();
   sqMarkSeen();
   sqAutoReadAnswerNotifs();
   sqShowPending();
   if (focusInput) setTimeout(() => document.getElementById('sq-input').focus(), 50);
+  return loaded;
 }
 
 // Close dialog (✕, button, click beside) = discard selection →
@@ -476,6 +485,8 @@ function sqCloseDialog(dlg) {
 // themselves open a dialog. composedPath: the target may already have been
 // removed from the DOM during the click (re-render in the dialog).
 document.addEventListener('click', (e) => {
+  // Programmatic clicks (e.g. expanding a chapter when jumping from the dialog) never close
+  if (!e.isTrusted) return;
   const dlg = !sqDialog.classList.contains('hidden') ? sqDialog
     : !snDialog.classList.contains('hidden') ? snDialog : null;
   if (!dlg) return;
@@ -1231,7 +1242,7 @@ function sqScrollToQuestion(q, kind = 'sq') { QA_CFG.jumpTo(q, kind); }
 
 // Click on highlight → open question dialog + highlight thread
 // (innermost highlight counts; note highlight/icon → notes dialog)
-function sqOnContentClick(e) {
+async function sqOnContentClick(e) {
   const mark = e.target.closest('mark.sq-mark, mark.sn-mark, .sn-icon');
   if (!mark) return;
   if (!mark.classList.contains('sq-mark')) {
@@ -1241,20 +1252,19 @@ function sqOnContentClick(e) {
   }
   const first = (mark.getAttribute('data-qids') || '').split(',')[0];
   if (!first) return;
-  sqOpenDialog();
+  // Wait for the reload, otherwise its re-render interrupts the scrolling
+  await sqOpenDialog();
   const qid = parseInt(first);
   const q = sqData.find((x) => x.id === qid);
   if (!q) return;
   // Switch only if the question is not visible in the active tab
   // (in the "All questions" tab all questions are visible → stay there)
   if (sqActiveTab === 'mine' && !q.is_mine) sqSwitchTab('all');
-  setTimeout(() => {
-    // Search only in the active tab: the own question is in both lists,
-    // sqDialog.querySelector would otherwise possibly find the (hidden) one in the other tab
-    const list = sqActiveTab === 'mine' ? document.getElementById('sq-body-mine') : document.getElementById('sq-body-all');
-    const el = list.querySelector(`.sq-thread[data-sq-id="${qid}"]`);
-    if (el) sqFlashEl(el);
-  }, 80);
+  // Search only in the active tab: the own question is in both lists,
+  // sqDialog.querySelector would otherwise possibly find the (hidden) one in the other tab
+  const list = sqActiveTab === 'mine' ? document.getElementById('sq-body-mine') : document.getElementById('sq-body-all');
+  const el = list.querySelector(`.sq-thread[data-sq-id="${qid}"]`);
+  if (el) requestAnimationFrame(() => sqFlashEl(el)); // after layout of the just-shown tab
 }
 
 // ─── Private notes / highlights (only for oneself) ─────────────
