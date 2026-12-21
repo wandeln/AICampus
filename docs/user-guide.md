@@ -346,9 +346,9 @@ manually. Lecture notes, slides, tasks and applets keep a **version history**.
 
 ## 12. Security
 
-- **Workspace containers:** read-only root FS, no network by default
-  (internet opt-in per task), CPU/RAM/PID limits, disk quota, only
-  `/workspace` writable.
+- **Workspace containers:** no network by default (internet opt-in per
+  task, internal networks always blocked), CPU/RAM/PID limits, disk quota,
+  only `/workspace` is persistent (system installs are ephemeral).
 - **Auth:** JWT in httpOnly cookies, salted password hashes, optional LDAP /
   OIDC, role-based access (global + course roles).
 - **Compute agent:** reachable only on localhost / the Compose network /

@@ -3830,5 +3830,6 @@
   "Video — play in the browser": "Видео — воспроизведение в браузере",
   "Warning": "Предупреждение",
   "All languages": "Все языки",
-  "The course language was changed — please reload the page.": "Язык курса изменён — перезагрузите страницу."
+  "The course language was changed — please reload the page.": "Язык курса изменён — перезагрузите страницу.",
+  "Network guard inactive: containers can reach internal networks": "Сетевая защита неактивна: контейнеры могут обращаться к внутренним сетям"
 }

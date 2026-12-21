@@ -3830,5 +3830,6 @@
   "Video — play in the browser": "動画 — ブラウザで再生",
   "Warning": "警告",
   "All languages": "すべての言語",
-  "The course language was changed — please reload the page.": "コースの言語が変更されました — ページを再読み込みしてください。"
+  "The course language was changed — please reload the page.": "コースの言語が変更されました — ページを再読み込みしてください。",
+  "Network guard inactive: containers can reach internal networks": "ネットワーク保護が無効: コンテナーが内部ネットワークにアクセスできます"
 }

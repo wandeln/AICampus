@@ -3830,5 +3830,6 @@
   "Video — play in the browser": "동영상 — 브라우저에서 재생",
   "Warning": "경고",
   "All languages": "모든 언어",
-  "The course language was changed — please reload the page.": "강의 언어가 변경되었습니다 — 페이지를 새로고침해 주세요."
+  "The course language was changed — please reload the page.": "강의 언어가 변경되었습니다 — 페이지를 새로고침해 주세요.",
+  "Network guard inactive: containers can reach internal networks": "네트워크 보호 비활성: 컨테이너가 내부 네트워크에 접근할 수 있습니다"
 }

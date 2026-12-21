@@ -24,7 +24,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import Response
 from starlette.websockets import WebSocketDisconnect
 
-from . import auth, config, docker_ops, image_spec, preview, runs, spec, terminal, version
+from . import auth, config, docker_ops, image_spec, netguard, preview, runs, spec, terminal, version
 from .reaper import REGISTRY, reaper_loop
 
 app = FastAPI(title="AICampus Compute-Agent", version="1.0")
@@ -37,6 +37,7 @@ async def _startup() -> None:
     logger.info("Agent start (port %s), registry: %d workspace(s) from Docker",
                 config.PORT, rebuilt)
     threading.Thread(target=reaper_loop, args=(_stop_event,), daemon=True).start()
+    threading.Thread(target=netguard.guard_loop, args=(_stop_event,), daemon=True).start()
     await preview.server.start()  # preview tunnel (second port, see preview.py)
 
 
@@ -104,6 +105,7 @@ def health(payload: dict = Depends(auth.verify_token)) -> dict:
         "idle_timeout": config.IDLE_TIMEOUT,
         "workspaces": len(REGISTRY.all_items()),
         "version": version.agent_version(),
+        "netguard": dict(netguard.STATUS),
         "time": time.time(),
     }
 

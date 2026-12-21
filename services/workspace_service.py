@@ -785,6 +785,7 @@ class WorkspaceService:
                            "gpu_info": info.get("gpu_info", ""),
                            "gpus": info.get("gpus") or [],
                            "version": v,
+                           "netguard": info.get("netguard") or {},
                            "version_current": bool(v) and v == expected_version})
         return {
             "enabled": self.is_enabled(session, course_id),

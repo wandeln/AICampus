@@ -10,10 +10,13 @@ later via the idempotent POST /workspaces). Workspaces with an active
 run job are immune (no kill in the middle of training).
 """
 
+import logging
 import threading
 import time
 
 from . import backup, config, docker_ops, runs
+
+logger = logging.getLogger(__name__)
 
 
 class WorkspaceRegistry:
@@ -228,12 +231,32 @@ def _note_runs_for_quota_kill(key: str, usage: int, quota_mb: int) -> None:
         runs.stop_run(key, rid)
 
 
+def _check_rootfs() -> None:
+    """Root FS watchdog: the writable container layer (apt/pip installs,
+    HOME, desktop settings) is outside the volume quota. Above
+    ROOTFS_LIMIT the container is removed (volume = student files stays);
+    the next access recreates it with a fresh layer."""
+    for key, size in docker_ops.all_rootfs_usage().items():
+        if size <= config.ROOTFS_LIMIT:
+            continue
+        logger.warning("Root FS of %s too large (%d MB) — container is recreated",
+                       key, size // (1024 * 1024))
+        try:
+            docker_ops.stop_container_only(key)
+        except Exception:
+            pass
+
+
 def reaper_loop(stop_event: threading.Event) -> None:
     """Background loop (every 30 s), runs in its own thread."""
     last_prune = 0.0
+    last_rootfs = 0.0
     while not stop_event.is_set():
         try:
             _sweep()
+            if time.time() - last_rootfs >= 300:  # `docker ps --size` is slow
+                last_rootfs = time.time()
+                _check_rootfs()
             runs.maybe_garbage_collect()
             docker_ops.cull_deadline_images()  # task images after deadline
             now = time.time()

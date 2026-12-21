@@ -60,7 +60,7 @@ class TerminalSession:
         # whole tree).
         # Full session: bash if present in the image —
         # interactive bash provides tab completion (readline), expands
-        # \u/\h/\w in the prompt and reads ~/.bashrc (HOME=/tmp, tmpfs).
+        # \u/\h/\w in the prompt and reads ~/.bashrc (HOME from the image).
         # PS1 is set in the wrapper because the shell type is only
         # known there: dash (fallback) does NOT expand \w escape sequences
         # (would be displayed literally) → static prompt there.

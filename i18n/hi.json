@@ -3830,5 +3830,6 @@
   "Video — play in the browser": "वीडियो — ब्राउज़र में चलाएँ",
   "Warning": "चेतावनी",
   "All languages": "सभी भाषाएँ",
-  "The course language was changed — please reload the page.": "पाठ्यक्रम की भाषा बदल दी गई — कृपया पेज रीलोड करें।"
+  "The course language was changed — please reload the page.": "पाठ्यक्रम की भाषा बदल दी गई — कृपया पेज रीलोड करें।",
+  "Network guard inactive: containers can reach internal networks": "नेटवर्क सुरक्षा निष्क्रिय: कंटेनर आंतरिक नेटवर्क तक पहुँच सकते हैं"
 }

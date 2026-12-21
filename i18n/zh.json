@@ -3830,5 +3830,6 @@
   "Video — play in the browser": "视频——请在浏览器中播放",
   "Warning": "警告",
   "All languages": "所有语言",
-  "The course language was changed — please reload the page.": "课程语言已更改——请重新加载页面。"
+  "The course language was changed — please reload the page.": "课程语言已更改——请重新加载页面。",
+  "Network guard inactive: containers can reach internal networks": "网络防护未启用：容器可以访问内部网络"
 }

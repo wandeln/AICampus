@@ -21,9 +21,10 @@ ENV PYTHONUNBUFFERED=1 \
     # compose network / host-bound port — see deploy/README.md)
     AGENT_HOST=0.0.0.0
 
-# docker-CLI (talks to the host daemon via socket)
+# docker-CLI (talks to the host daemon via socket); iptables for the
+# network guard helper container (netguard.py, runs this image with --net=host)
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends docker-cli ca-certificates \
+    && apt-get install -y --no-install-recommends docker-cli ca-certificates iptables \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

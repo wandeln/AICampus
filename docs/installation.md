@@ -522,9 +522,15 @@ submitted solutions are always stored in `data/submissions/`.
   external access path is an SSH tunnel with key auth.
 - Every AICampus → agent request carries an HMAC operation token (60 s,
   scoped to workspace/task). Empty key = open (development only!).
-- Workspace containers: read-only root FS, `/tmp` as tmpfs,
-  `--network=none` by default (internet is opt-in per task), CPU/RAM/PID
-  limits, disk quota watchdog, only `/workspace` writable.
+- Workspace containers: `--network=none` by default (internet is opt-in per
+  task), CPU/RAM/PID limits, disk quota watchdog, only `/workspace`
+  persistent. The root FS is writable but ephemeral (image entrypoints such
+  as the s6 init of desktop images need it; its size is watched, grading
+  runs in a fresh container).
+- Network guard: all container networks use `aic-*` bridges; the agent
+  installs host firewall rules (position 1 of FORWARD/INPUT) so containers
+  reach the internet and the host only on 80/443 — never private ranges,
+  the tailnet or host ports such as SSH/LLM tunnels. Status: engine badge.
 - Private files (`.solution/`, private tests) live only on the AICampus disk
   and are injected into a fresh container only for grading — never into the
   student volume.

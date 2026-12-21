@@ -240,8 +240,8 @@ test behavior of test.sh/.test_private.sh).
     not available. Only deliver a script if its function makes sense for the
     task.
     - PREVIEW APPS (web UIs in the student container — e.g. Jupyter
-      Notebook, TensorBoard, Streamlit, Gradio, FastAPI or a
-      noVNC desktop): deliver them as additional run scripts (e.g. "jupyter.sh",
+      Notebook, TensorBoard, Streamlit, Gradio, FastAPI): deliver them as
+      additional run scripts (e.g. "jupyter.sh",
       "tensorboard.sh", access: "readonly") if a web UI
       makes sense for the solution (e.g. notebook for EDA/training).
       Students start the script via the play button (▶) in the file tree
@@ -259,9 +259,9 @@ test behavior of test.sh/.test_private.sh).
       * Streamlit: `streamlit run app.py --server.port 8501`
       * Gradio: app code with `server_port=7860` (no root_path!)
       * FastAPI: `uvicorn app:app --host 0.0.0.0 --port 8000`
-      * noVNC desktop (VNC server, e.g. `vncserver :1` on VNC port
-        5901; noVNC web on port 6081 — the port to open):
-        `websockify --web /usr/share/novnc 6081 127.0.0.1:5901`
+      * Linux desktop (GUI programs): NO script — choose a desktop image
+        spec (e.g. "webtop"); the desktop starts automatically with the
+        container, students open port 3000 in the browser preview.
 - "folders": Object { <folder path>: "readonly" | "hidden" } — the
   access classes of FOLDERS (inherited by all files below them; the
   most restrictive class wins). ONLY list folders that should NOT be

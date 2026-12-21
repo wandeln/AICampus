@@ -3830,5 +3830,6 @@
   "Video — play in the browser": "Vídeo — reproduzir no navegador",
   "Warning": "Aviso",
   "All languages": "Todos os idiomas",
-  "The course language was changed — please reload the page.": "O idioma do curso foi alterado — recarregue a página."
+  "The course language was changed — please reload the page.": "O idioma do curso foi alterado — recarregue a página.",
+  "Network guard inactive: containers can reach internal networks": "Proteção de rede inativa: os contêineres podem acessar redes internas"
 }

@@ -1422,12 +1422,15 @@
     gpu.classList.toggle('hidden', !gpu.textContent);
     if (ver) {
       if (st && st.version) {
-        ver.textContent = st.version;
-        ver.title = st.version_current
+        const ng = st.netguard || {};
+        const ngBad = ng.state === 'error';
+        ver.textContent = st.version + (ngBad ? ' · ⚠️' : '');
+        ver.title = (st.version_current
           ? _("Agent version (content hash of the agent source code) — up to date")
-          : _("Agent version OUTDATED — rebuild the agent image (deploy/compute-agent-update.sh)");
+          : _("Agent version OUTDATED — rebuild the agent image (deploy/compute-agent-update.sh)"))
+          + (ngBad ? '\n⚠️ ' + _('Network guard inactive: containers can reach internal networks') + ' — ' + (ng.error || '') : '');
         ver.className = 'eng-ver text-[10px] px-1.5 py-0.5 rounded font-mono whitespace-nowrap flex-shrink-0 ' +
-          (st.version_current ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700');
+          (ngBad ? 'bg-red-100 text-red-700' : st.version_current ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700');
       } else {
         ver.classList.add('hidden');
       }

@@ -284,6 +284,7 @@ def _compose_content(task: Task, slug: str, has_init: bool,
             "    # Aufgabe es doch benötigt.",
             "    network_mode: none",
         ]
+    L.append("    shm_size: 1g")
     L.append("    command: sleep infinity")
 
     if has_init:

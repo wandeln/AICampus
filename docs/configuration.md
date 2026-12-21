@@ -155,6 +155,9 @@ compute server):
 | `AICAMPUS_URL` | *(empty)* | URL of the AICampus app; enables sleep backups (idle workspace volumes are moved to the server and restored on return) |
 | `QUOTA_KILL_FACTOR` | `1.5` | Container is stopped when disk usage exceeds factor × quota |
 | `AGENT_AUTOPULL` | `false` | Pull missing public images at startup |
+| `AGENT_ROOTFS_LIMIT_MB` | `4096` | Max. size of a container's writable root FS layer; above it the container is recreated (volume stays) |
+| `AGENT_NET_GUARD` | `true` | Host firewall for container networks (no private ranges/tailnet, host only 80/443) |
+| `AGENT_NET_BLOCK_EXTRA` | *(empty)* | Additional blocked destination ranges (comma list, e.g. a university network that trusts the engine IP) |
 
 ## Web push (optional)
 

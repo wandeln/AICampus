@@ -4,9 +4,14 @@ Docker operations of the compute agent (via docker CLI, subprocess).
 All functions are synchronous; FastAPI runs them in the thread pool
 (sync-def endpoints). Container model:
 - Container `aicampus-{key}`, key = ws-{course}-{task}-{student}
-- Volume `aicampus-{key}` → /workspace (the only writable place)
-- Read-only root FS, /tmp as tmpfs; for each 🔒 path (spec.readonly_paths)
-  a ro bind mount from the shared asset directory to /workspace
+- Volume `aicampus-{key}` → /workspace (the only PERSISTENT place)
+- Writable root FS (ephemeral container layer, size watched by the reaper),
+  /tmp as tmpfs; for each 🔒 path (spec.readonly_paths) a ro bind mount
+  from the shared asset directory to /workspace
+- The image's own ENTRYPOINT runs (e.g. s6 /init of desktop images),
+  CMD = sleep infinity
+- Networks: bridge interfaces named `aic-*` → host firewall (netguard.py)
+  blocks internal targets for all of them
 - Container is ephemeral (reaper), state lives in the volume
 """
 
@@ -61,17 +66,44 @@ def ws_network_name(key: str) -> str:
     return f"aicampus-net-{key}"
 
 
-def ensure_ws_network(key: str) -> None:
-    """Isolated bridge network for the workspace container (idempotent).
+# Bridge interface prefix of ALL AICampus container networks — the host
+# firewall (netguard.py) matches `-i aic+` (max. 15 chars per interface).
+BRIDGE_PREFIX = "aic-"
+INIT_NETWORK = "aicampus-net-init"
 
-    Only for internet=true workspaces: outbound to the internet still
-    works (NAT), but the container is invisible to other containers
-    — and vice versa (no mutual port access between students).
+
+def _bridge_name(network: str) -> str:
+    return BRIDGE_PREFIX + hashlib.sha1(network.encode()).hexdigest()[:11]
+
+
+def ensure_network(network: str) -> None:
+    """Isolated bridge network with an `aic-*` interface (idempotent).
+
+    Outbound to the internet works (NAT), internal targets are blocked by
+    the host firewall (netguard.py); the container is invisible to other
+    containers — and vice versa (no mutual port access between students).
+    Old networks without the `aic-*` interface (before the firewall) are
+    replaced (only possible without attached containers — callers remove
+    the container first).
     """
-    proc = _docker("network", "create", ws_network_name(key),
-                   check=False, timeout=30)
+    bridge = _bridge_name(network)
+    proc = _docker("network", "inspect", "-f",
+                   '{{index .Options "com.docker.network.bridge.name"}}',
+                   network, check=False, timeout=30)
+    if proc.returncode == 0:
+        if proc.stdout.decode().strip() == bridge:
+            return
+        _docker("network", "rm", network, check=False, timeout=30)
+    proc = _docker("network", "create",
+                   "-o", f"com.docker.network.bridge.name={bridge}",
+                   network, check=False, timeout=30)
     if proc.returncode != 0 and "already exists" not in proc.stderr.decode():
         raise DockerError("Workspace-Netzwerk konnte nicht angelegt werden", 500)
+
+
+def ensure_ws_network(key: str) -> None:
+    """Network of an internet=true workspace (see ensure_network)."""
+    ensure_network(ws_network_name(key))
 
 
 def remove_ws_network(key: str) -> None:
@@ -576,7 +608,8 @@ def _gpu_args(spec: dict) -> list[str]:
 _TMPFS_SPEC = "/tmp:rw,nosuid,exec,size=256m,mode=1777"
 
 
-def _build_create_args(key: str, spec: dict, image: str) -> list[str]:
+def _build_create_args(key: str, spec: dict, image: str,
+                       override_entrypoint: bool = False) -> list[str]:
     course, _task, _student = key_parts(key)
     args = [
         "create",
@@ -584,8 +617,15 @@ def _build_create_args(key: str, spec: dict, image: str) -> list[str]:
         "--label", f"aicampus.ws={key}",
         "--label", f"aicampus.course={course}",
         "--label", f"aicampus.mounts={_mounts_hash(spec, course, _task)}",
-        "--read-only",
+        # No --read-only: images with their own init (e.g. s6 in
+        # linuxserver/webtop) need a writable root FS. Students are root
+        # in the container anyway; the root FS is the ephemeral container
+        # layer (gone on recreate, size watched by the reaper, grading
+        # runs in a fresh one-shot container). Persistent = /workspace.
         "--tmpfs", _TMPFS_SPEC,
+        # 64 MB default is too small for desktops/browsers (Chromium,
+        # Selkies); /dev/shm only counts against the memory limit when used.
+        "--shm-size", "1g",
         "-v", f"{volume_name(key)}:/workspace",
         # 1024 (was 256→512): ML kernels are thread-hungry — a
         # torch training without OMP_NUM_THREADS sizes OpenBLAS/OMP/CPU pools
@@ -602,7 +642,6 @@ def _build_create_args(key: str, spec: dict, image: str) -> list[str]:
         "--network", (ws_network_name(key) if spec["internet"] else "none"),
         "-w", spec["working_dir"],
         "-e", "PYTHONDONTWRITEBYTECODE=1",
-        "-e", "HOME=/tmp",
     ]
     limits = spec.get("limits") or {}
     if limits.get("cpu"):
@@ -622,10 +661,47 @@ def _build_create_args(key: str, spec: dict, image: str) -> list[str]:
         src = a_dir / rp
         if src.exists():
             args += ["-v", f"{_daemon_path(src.resolve())}:/workspace/{rp}:ro"]
-    # Deterministic entry point (images with their own ENTRYPOINT would
-    # otherwise not be suitable for sleep infinity)
-    args += ["--entrypoint", "/bin/sh", image, "-c", "sleep infinity"]
+    # The image's own ENTRYPOINT stays (s6 /init of desktop images starts
+    # its services and then runs the CMD; wrapper scripts `exec "$@"`),
+    # only the CMD is replaced. override_entrypoint=True = fallback for
+    # images whose ENTRYPOINT is a program (would exit immediately).
+    if override_entrypoint:
+        args += ["--entrypoint", "/bin/sh", image, "-c", "sleep infinity"]
+    else:
+        args += [image, "sleep", "infinity"]
     return args
+
+
+_ENTRYPOINT_CACHE: dict[str, bool] = {}
+
+
+# Plain shell entrypoints (e.g. task images committed by older init builds:
+# ENTRYPOINT ["/bin/sh"]) are not an init — they get the old override.
+_SHELL_ENTRYPOINTS = {"", "null", "[]", '["/bin/sh"]', '["sh"]', '["/bin/bash"]',
+                      '["bash"]', '["/bin/sh","-c"]', '["/bin/bash","-c"]'}
+
+
+def image_has_entrypoint(image: str) -> bool:
+    """True if the image defines its own (non-shell) ENTRYPOINT (cached)."""
+    if image not in _ENTRYPOINT_CACHE:
+        proc = _docker("image", "inspect", "-f", "{{json .Config.Entrypoint}}",
+                       image, check=False, timeout=30)
+        out = proc.stdout.decode().strip()
+        _ENTRYPOINT_CACHE[image] = (proc.returncode == 0
+                                    and out not in _SHELL_ENTRYPOINTS)
+    return _ENTRYPOINT_CACHE[image]
+
+
+def _image_entry_changes(image: str) -> list[str]:
+    """`docker commit --change` args that restore the ENTRYPOINT of
+    `image` (build containers run with --entrypoint /bin/sh, which would
+    otherwise end up in the committed task image)."""
+    proc = _docker("image", "inspect", "-f", "{{json .Config.Entrypoint}}",
+                   image, check=False, timeout=30)
+    ep = proc.stdout.decode().strip() if proc.returncode == 0 else ""
+    if ep in ("", "null"):
+        ep = "[]"
+    return ["--change", f"ENTRYPOINT {ep}"]
 
 
 def _mounts_hash(spec: dict, course: int, task: int) -> str:
@@ -644,7 +720,9 @@ def _mounts_hash(spec: dict, course: int, task: int) -> str:
     # (which carry the old limit) on agent update. IMPORTANT: marker
     # and create args always deploy together, otherwise the hash never matches
     # and the container is recreated on every access.
-    parts = [f"tmpfs:{_TMPFS_SPEC}", "pvb:4"]  # Spec change forces a one-time recreate
+    # `rw:5` = writable root FS + own ENTRYPOINT + shm + aic-* network
+    # (firewall) — forces a one-time recreate of all old containers.
+    parts = [f"tmpfs:{_TMPFS_SPEC}", "pvb:4", "rw:5"]
     for rp in sorted(spec.get("readonly_paths") or []):
         src = a_dir / rp
         if src.is_dir():
@@ -707,10 +785,28 @@ def create_container(key: str, spec: dict) -> str:
     if spec["internet"]:
         ensure_ws_network(key)
     image = resolve_image(_desired_image(key, spec))
-    args = _build_create_args(key, spec, image)
-    _docker(*args, timeout=120)
+    native = image_has_entrypoint(image)
+    _docker(*_build_create_args(key, spec, image, override_entrypoint=not native),
+            timeout=120)
     _docker("start", container_name(key), timeout=60)
+    if native and not _stays_running(key):
+        # ENTRYPOINT is a program, not an init/wrapper → container exited
+        # right away. Fallback: old deterministic entry point.
+        _docker("rm", "-f", container_name(key), timeout=60, check=False)
+        _docker(*_build_create_args(key, spec, image, override_entrypoint=True),
+                timeout=120)
+        _docker("start", container_name(key), timeout=60)
     return image
+
+
+def _stays_running(key: str, wait: float = 3.0) -> bool:
+    """Container still running `wait` seconds after the start?"""
+    deadline = time.time() + wait
+    while time.time() < deadline:
+        if container_state(key) != "running":
+            return False
+        time.sleep(0.5)
+    return container_state(key) == "running"
 
 
 def ensure_container(key: str, spec: dict) -> dict:
@@ -1680,6 +1776,28 @@ def all_workspace_mem_usage() -> dict[str, int]:
         return {}
 
 
+def all_rootfs_usage() -> dict[str, int]:
+    """Size of the writable container layer (SizeRw) of all workspace
+    containers in ONE `docker ps --size` call. {key: bytes}; best effort."""
+    try:
+        proc = _docker("ps", "-a", "--size", "--filter", "label=aicampus.ws",
+                       "--format", "{{.Names}}\t{{.Size}}",
+                       check=False, timeout=120)
+        if proc.returncode != 0:
+            return {}
+        out: dict[str, int] = {}
+        for line in proc.stdout.decode(errors="replace").splitlines():
+            name, _, size = line.partition("\t")
+            m = re.match(r"([\d.]+)\s*([kKMGT]?i?B)\b", size)
+            if name.startswith("aicampus-ws-") and m:
+                unit = m.group(2).replace("kB", "KB")
+                out[name[len("aicampus-"):]] = int(
+                    float(m.group(1)) * _MEM_UNIT_MULT.get(unit, 1))
+        return out
+    except Exception:
+        return {}
+
+
 # ── Assets (shared public files per task) ───────────────────
 
 # Reserved directories in the asset dir (NEVER listed, synced
@@ -2428,6 +2546,10 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
         live_tail["cur"] = tail.decode(errors="replace")
         _live()
 
+    # Committed task images keep the base image's ENTRYPOINT (build
+    # containers run with --entrypoint /bin/sh, see _commit).
+    entry_changes = _image_entry_changes(image)
+
     def _make_container(img: str, private_phase: bool) -> None:
         args = [
             "create",
@@ -2438,7 +2560,8 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
         ]
         if deadline:
             args += ["--label", f"aicampus.task.deadline={deadline}"]
-        args += ["--network", "bridge", "--pids-limit", "1024",
+        ensure_network(INIT_NETWORK)
+        args += ["--network", INIT_NETWORK, "--pids-limit", "1024",
                  "--tmpfs", "/tmp:rw,noexec,nosuid,size=256m,mode=1777"]
         # ✏️ area = host temp dir (rw); 🔒 areas = shared asset dir
         # (rw, so .init.sh may write). 👤 paths ONLY in phase 2
@@ -2466,7 +2589,7 @@ def _do_init_build_core(id_key: str, course: int, task: int, init_hash: str,
         # build container and are inherited by the commit.
         _docker("stop", name, timeout=60)
         _docker("commit", "--change", 'CMD ["sleep", "infinity"]',
-                name, target_ref, timeout=600)
+                *entry_changes, name, target_ref, timeout=600)
 
     def _run_script(script_name: str) -> str:
         left = int(deadline_ts - time.time())
