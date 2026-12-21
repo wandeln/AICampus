@@ -18,11 +18,18 @@
   /* Search + filter: sticky below the tab bar; slides away under the tabs when scrolling down,
      comes back when scrolling up (like the script toolbar, listener below). */
   #kurse-toolbar { position:sticky; top:calc(var(--navbar-height,60px) + var(--tab-height,43px) + .5rem); z-index:20;
-                   transition:transform .3s ease, opacity .3s ease; }
-  /* page-coloured backdrop (fades out downwards) so cards scrolling underneath don't shine through */
-  #kurse-toolbar::before { content:""; position:absolute; inset:-.5rem -.5rem 0; z-index:-1; pointer-events:none;
-                           background:linear-gradient(to bottom, rgb(249 250 251) 70%, rgb(249 250 251 / 0)); }
-  body.kurse-tb-hidden #kurse-toolbar { transform:translateY(calc(-100% - 1rem)); opacity:0; pointer-events:none; }
+                   transition:transform .3s ease; }
+  /* fade the children + backdrop individually: opacity on the bar itself would switch off the
+     backdrop blur (backdrop root) until the fade-in has finished */
+  #kurse-toolbar > *, #kurse-toolbar::before { transition:opacity .3s ease; }
+  body.kurse-tb-hidden #kurse-toolbar > *, body.kurse-tb-hidden #kurse-toolbar::before { opacity:0; }
+  /* page-coloured, blurred backdrop (fades out downwards) so cards scrolling underneath don't shine through;
+     full viewport width via the full-bleed geometry of the tab bar (--tab-page-x / --tab-sb, see main.css) */
+  #kurse-toolbar::before { content:""; position:absolute; top:-.5rem; bottom:0; z-index:-1; pointer-events:none;
+                           left:calc(-1 * var(--tab-page-x, .5rem)); width:calc(100vw - var(--tab-sb, 0px) - 1px);
+                           background:rgb(249 250 251 / .6); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+                           -webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent); mask-image:linear-gradient(to bottom, #000 70%, transparent); }
+  body.kurse-tb-hidden #kurse-toolbar { transform:translateY(calc(-100% - 1rem)); pointer-events:none; }
 </style>
 {% endblock %}
 
