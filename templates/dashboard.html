@@ -19,6 +19,9 @@
      comes back when scrolling up (like the script toolbar, listener below). */
   #kurse-toolbar { position:sticky; top:calc(var(--navbar-height,60px) + var(--tab-height,43px) + .5rem); z-index:20;
                    transition:transform .3s ease, opacity .3s ease; }
+  /* page-coloured backdrop (fades out downwards) so cards scrolling underneath don't shine through */
+  #kurse-toolbar::before { content:""; position:absolute; inset:-.5rem -.5rem 0; z-index:-1; pointer-events:none;
+                           background:linear-gradient(to bottom, rgb(249 250 251) 70%, rgb(249 250 251 / 0)); }
   body.kurse-tb-hidden #kurse-toolbar { transform:translateY(calc(-100% - 1rem)); opacity:0; pointer-events:none; }
 </style>
 {% endblock %}
@@ -318,15 +321,18 @@
     if (langSel) langSel.addEventListener('change', () => { localStorage.setItem('kurse-lang', langSel.value); apply(); });
     apply();
 
-    // Scrolling up shows search/filter, scrolling down hides it — but only if the bar
-        // is already docked (small threshold against trackpad jitter).
+    // Scrolling up shows search/filter, scrolling down hides it — but only once the bar has been
+    // docked for at least its own height (otherwise its original spot is left as an empty gap;
+    // small threshold against trackpad jitter). The bar is the first child of the panel.
     const bar = document.getElementById('kurse-toolbar');
+    const panel = document.getElementById('dash-panel-kurse');
     let lastY = window.scrollY;
     window.addEventListener('scroll', () => {
       const y = window.scrollY;
       if (Math.abs(y - lastY) < 8) return;
-      const docked = bar.getBoundingClientRect().top <= parseFloat(getComputedStyle(bar).top) + 1;
-      document.body.classList.toggle('kurse-tb-hidden', y > lastY && docked && document.activeElement !== search && !search.value);
+      const past = parseFloat(getComputedStyle(bar).top) - panel.getBoundingClientRect().top;  // px scrolled since docking
+      const away = past > bar.offsetHeight + 16;
+      document.body.classList.toggle('kurse-tb-hidden', y > lastY && away && document.activeElement !== search && !search.value);
       lastY = y;
     }, { passive: true });
   })();
