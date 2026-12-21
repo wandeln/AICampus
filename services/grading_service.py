@@ -74,8 +74,15 @@ class GradingService:
 
     @staticmethod
     def _previous_feedback_text(task: Task, submission: Submission, session: Session) -> str:
-        """LLM feedback on this student's earlier attempts (context for
-        consistent grading). Empty string if there is none yet."""
+        """Per-student context for the grading prompt: attempt info (hints vs.
+        full explanation) + LLM feedback on earlier attempts (consistency)."""
+        n = submission.attempt_number
+        if not task.max_attempts:
+            attempts = f"ATTEMPT: #{n} (unlimited attempts, further attempts remain)"
+        elif n >= task.max_attempts:
+            attempts = f"ATTEMPT: #{n} of {task.max_attempts} (this is the LAST attempt)"
+        else:
+            attempts = f"ATTEMPT: #{n} of {task.max_attempts} (further attempts remain)"
         prev = session.exec(
             select(Submission)
             .where(Submission.task_id == task.id)
@@ -88,10 +95,10 @@ class GradingService:
         for sub in prev:
             for fb in sub.feedback_list:
                 if fb.source == FeedbackSource.LLM and fb.comment.strip():
-                    lines.append(f"Versuch #{sub.attempt_number}: {fb.comment}")
+                    lines.append(f"Attempt #{sub.attempt_number}: {fb.comment}")
         if not lines:
-            return ""
-        return "DAS FEEDBACK AUS DEN LETZTEN SESSIONS WAR:\n" + "\n\n".join(lines)
+            return attempts
+        return attempts + "\n\nFEEDBACK ON EARLIER ATTEMPTS:\n" + "\n\n".join(lines)
 
     def get_llm_config(self, task: Task, session: Session) -> dict:
         """Liest LLM-Config via Resolver (course > global > .env > default)."""
@@ -144,7 +151,7 @@ class GradingService:
         llm_cfg = self.get_llm_config(task, session)
         data = self._require_success(await self.llm.grade_text_task(
             task_description=task.description,
-            model_solution=task.model_solution or "(Keine Musterloesung hinterlegt — bitte eigenstaendig bewerten)",
+            model_solution=task.model_solution or "(No model solution provided — grade independently)",
             student_solution=submission.solution,
             max_points=task.max_points,
             text_template=task.text_template,
@@ -283,8 +290,7 @@ class GradingService:
                     "\n\n".join(raw_err),
                 )
             else:
-                test_output = ("(Keine Test-Skripte hinterlegt — Grading "
-                               "ohne Test-Ausgaben)")
+                test_output = "(No test scripts provided — grading without test output)"
                 _finalize_run(WorkspaceRunStatus.DONE, 0)
         except Exception as e:  # noqa: BLE001 — Run-Row finalisieren, Fehler weiterwerfen
             if not run_finalized:
@@ -308,7 +314,7 @@ class GradingService:
         data = self._require_success(await self.llm.grade_workspace_task(
             task_description=task.description,
             private_files=self._format_files(ctx.get("private_files") or {}) or
-                               "(Keine privaten Dateien hinterlegt — bitte eigenstaendig bewerten)",
+                               "(No private files provided — grade independently)",
             student_files=self._format_files(ctx.get("student_files") or {}),
             test_results=test_output,
             max_points=task.max_points,
@@ -358,11 +364,11 @@ class GradingService:
         llm_cfg = self.get_llm_config(task, session)
         data = self._require_success(await self.llm.grade_upload_task(
             task_description=task.description,
-            model_solution=task.model_solution or "(Keine Musterloesung hinterlegt — bitte eigenstaendig bewerten)",
+            model_solution=task.model_solution or "(No model solution provided — grade independently)",
             model_solution_files=self._format_files(model_files) or
-                                  "(Keine Musterloesungs-Dateien hinterlegt)",
+                                  "(No model solution files provided)",
             student_files=self._format_files(student_files) or
-                           "(Keine lesbaren Dateien eingereicht)",
+                           "(No readable files submitted)",
             max_points=task.max_points,
             custom_prompt=custom_prompt,
             previous_feedback=self._previous_feedback_text(task, submission, session),
@@ -392,7 +398,7 @@ class GradingService:
     def _format_files(files: dict[str, str]) -> str:
         """File directory (path → text) for the LLM prompt."""
         if not files:
-            return "(Keine Dateien hintergelegt)"
+            return "(No files provided)"
         parts = []
         for name in sorted(files):
             parts.append(f"=== {name} ===\n{files[name]}")
