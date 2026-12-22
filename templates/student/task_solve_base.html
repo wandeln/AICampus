@@ -139,7 +139,8 @@
                    style="min-width: 0;"
                    onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); requestHint();}"></textarea>
             <button type="button" id="hint-send-btn" onclick="requestHint()"
-                    class="shrink-0 bg-blue-600 text-white px-3 py-2 rounded-lg text-lg font-bold hover:bg-blue-700 transition">
+                    class="shrink-0 bg-blue-600 text-white px-3 rounded-lg text-lg leading-none font-bold hover:bg-blue-700 transition"
+                    style="height: 38px;">{# = single-line textarea: 20px line + 16px padding + 2px border #}
               ⌕
             </button>
           </div>
