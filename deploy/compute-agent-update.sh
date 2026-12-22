@@ -2,7 +2,7 @@
 # Compute agent update on a compute server:
 #
 # Fetches new commits and rebuilds the agent image ONLY if
-# `compute_agent/` changed upstream. AICampus backend updates that
+# `compute_agent/` changed since the last build (marker deploy/.compute-agent-built). AICampus backend updates that
 # don't touch the agent code thus have no effect (that is the
 # norm, since the agent changes less often than the backend).
 #
@@ -17,21 +17,25 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-git fetch origin
+git fetch origin +refs/heads/main:refs/remotes/origin/main
+git reset --hard origin/main
 
-if [ "$(git rev-parse HEAD:compute_agent 2>/dev/null)" = \
-     "$(git rev-parse origin/main:compute_agent)" ]; then
+# Rebuild only if compute_agent/ differs from the last BUILT state
+# (marker file, ignored by git) — also catches a checkout that was
+# updated by a manual pull without rebuilding the image.
+MARKER=deploy/.compute-agent-built
+TREE="$(git rev-parse HEAD:compute_agent)"
+if [ -f "$MARKER" ] && [ "$(cat "$MARKER")" = "$TREE" ]; then
   echo "compute_agent/ aktuell — nichts zu tun."
   exit 0
 fi
 
 echo "compute_agent/ geändert — Agent-Image wird aktualisiert …"
-git reset --hard origin/main
-
 EXTRA=""
 if docker info --format '{{json .Runtimes}}' | grep -q '"nvidia"'; then
   EXTRA="-f deploy/compose.compute-only.gpu.yml"
 fi
 # shellcheck disable=SC2086
 docker compose -f deploy/compose.compute-only.yml $EXTRA up -d --build
+echo "$TREE" > "$MARKER"
 echo "Fertig."

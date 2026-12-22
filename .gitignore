@@ -41,6 +41,7 @@ migrate_twocol_to_columns.py
 # Environment (contains secrets!)
 .env
 deploy/.env
+deploy/.compute-agent-built
 
 # reveal.js-Build (npm-Abhängigkeiten)
 static/vendor/reveal/reveal-build/node_modules/
