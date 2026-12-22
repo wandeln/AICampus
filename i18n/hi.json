@@ -2586,7 +2586,7 @@
   "Memory (RAM)": "मेमोरी (RAM)",
   "GB, e.g. 4": "स्टोरेज (डिस्क)",
   "Storage (disk)": "GB, जैसे 4",
-  "GB, e.g. 1; 0 = no limit": "GB, जैसे 1; 0 = कोई सीमा नहीं",
+  "GB, e.g. 1; empty = no limit": "GB, जैसे 1; खाली = कोई सीमा नहीं",
   "Internet access for the student container at runtime (the .init.sh build always has internet)": "रनटाइम पर विद्यार्थी कंटेनर के लिए इंटरनेट एक्सेस (.init.sh बिल्ड में हमेशा इंटरनेट होता है)",
   "Internet (student container)": "इंटरनेट (विद्यार्थी कंटेनर)",
   "Files & workspace": "फ़ाइलें और Workspace",
@@ -3636,7 +3636,7 @@
   "workspace_cpu must be between 0.1 and 32": "workspace_cpu 0.1 और 32 के बीच होना चाहिए",
   "workspace_cpu must be greater than 0 (max. 32).": "workspace_cpu 0 से बड़ा होना चाहिए (अधिकतम 32)।",
   "workspace_disk_quota must be a number.": "workspace_disk_quota एक संख्या होनी चाहिए।",
-  "workspace_disk_quota must be between 0 and 100 GB (0 = no limit).": "workspace_disk_quota 0 और 100 GB के बीच होना चाहिए (0 = कोई सीमा नहीं)।",
+  "workspace_disk_quota must not be negative (empty/0 = no limit).": "workspace_disk_quota ऋणात्मक नहीं हो सकता (खाली/0 = कोई सीमा नहीं)।",
   "workspace_engines must be a list": "workspace_engines एक सूची होनी चाहिए",
   "workspace_engines must be a list or null": "workspace_engines सूची या null होनी चाहिए",
   "workspace_main_file must be a relative path": "workspace_main_file एक सापेक्ष पाथ होना चाहिए",
@@ -3798,5 +3798,6 @@
   "Network guard inactive: containers can reach internal networks": "नेटवर्क सुरक्षा निष्क्रिय: कंटेनर आंतरिक नेटवर्क तक पहुँच सकते हैं",
   "image ready": "इमेज तैयार",
   "image is built on save": "सहेजने पर इमेज बनेगी",
-  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU अपने-आप पहचाना जाता है। कार्य सहेजने पर गायब इमेज इंजन पर बनाई जाती है (कुछ मिनट)।"
+  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU अपने-आप पहचाना जाता है। कार्य सहेजने पर गायब इमेज इंजन पर बनाई जाती है (कुछ मिनट)।",
+  "no limit": "कोई सीमा नहीं"
 }

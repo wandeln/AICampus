@@ -35,7 +35,7 @@ from services.compute_client import ComputeAgentError
 from services.i18n import tr
 from services.llm_service import LLMService
 from services.settings_resolver import get_effective_llm_config
-from services.workspace_service import workspace_service
+from services.workspace_service import resync_tasks_using_spec, workspace_service
 
 router = APIRouter(tags=["Image-Specs"])
 logger = logging.getLogger(__name__)
@@ -126,6 +126,7 @@ def _save_spec(body: dict, session: Session, scope: str,
                                            created_by=created_by)
     except image_spec_service.ImageSpecError as e:
         raise HTTPException(422, str(e))
+    resync_tasks_using_spec(session, row.scope, row.name)
     return image_spec_service.spec_info(row)
 
 
@@ -204,6 +205,7 @@ async def admin_update_spec(
                                            created_by=user.id)
     except image_spec_service.ImageSpecError as e:
         raise HTTPException(422, str(e))
+    resync_tasks_using_spec(session, row.scope, row.name)
     return image_spec_service.spec_info(row)
 
 
@@ -326,6 +328,7 @@ async def course_update_spec(
                                            created_by=user.id)
     except image_spec_service.ImageSpecError as e:
         raise HTTPException(422, str(e))
+    resync_tasks_using_spec(session, row.scope, row.name)
     return image_spec_service.spec_info(row)
 
 

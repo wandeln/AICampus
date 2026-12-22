@@ -2586,7 +2586,7 @@
   "Memory (RAM)": "메모리(RAM)",
   "GB, e.g. 4": "GB, 예: 4",
   "Storage (disk)": "저장 공간(디스크)",
-  "GB, e.g. 1; 0 = no limit": "GB, 예: 1; 0 = 제한 없음",
+  "GB, e.g. 1; empty = no limit": "GB, 예: 1; 비우면 = 제한 없음",
   "Internet access for the student container at runtime (the .init.sh build always has internet)": "런타임 중 학생 컨테이너의 인터넷 접근(.init.sh 빌드에서는 항상 인터넷을 사용할 수 있습니다)",
   "Internet (student container)": "인터넷(학생 컨테이너)",
   "Files & workspace": "파일 및 Workspace",
@@ -3636,7 +3636,7 @@
   "workspace_cpu must be between 0.1 and 32": "workspace_cpu는 0.1과 32 사이여야 합니다",
   "workspace_cpu must be greater than 0 (max. 32).": "workspace_cpu는 0보다 커야 합니다(최대 32).",
   "workspace_disk_quota must be a number.": "workspace_disk_quota는 숫자여야 합니다.",
-  "workspace_disk_quota must be between 0 and 100 GB (0 = no limit).": "workspace_disk_quota는 0과 100 GB 사이여야 합니다(0 = 제한 없음).",
+  "workspace_disk_quota must not be negative (empty/0 = no limit).": "workspace_disk_quota는 음수일 수 없습니다 (비움/0 = 제한 없음).",
   "workspace_engines must be a list": "workspace_engines는 목록이어야 합니다",
   "workspace_engines must be a list or null": "workspace_engines는 목록이거나 null이어야 합니다",
   "workspace_main_file must be a relative path": "workspace_main_file은 상대 경로여야 합니다",
@@ -3798,5 +3798,6 @@
   "Network guard inactive: containers can reach internal networks": "네트워크 보호 비활성: 컨테이너가 내부 네트워크에 접근할 수 있습니다",
   "image ready": "이미지 준비됨",
   "image is built on save": "저장 시 이미지 빌드",
-  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU는 자동으로 감지됩니다. 없는 이미지는 과제를 저장할 때 엔진에서 빌드됩니다 (몇 분)."
+  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU는 자동으로 감지됩니다. 없는 이미지는 과제를 저장할 때 엔진에서 빌드됩니다 (몇 분).",
+  "no limit": "제한 없음"
 }

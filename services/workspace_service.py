@@ -175,13 +175,15 @@ def apply_workspace_env_fields(task: Task, body: dict) -> None:
         if not _WS_MEM_RE.match(m):
             raise HTTPException(400, tr("workspace_memory: number in GB (e.g. 4) or string with unit (e.g. '512m')."))
         task.workspace_memory = m
-    if "workspace_disk_quota" in body and body["workspace_disk_quota"] is not None:
+    if "workspace_disk_quota" in body:
+        # empty/None/0 = no limit (stored as 0); no upper bound
+        raw = body["workspace_disk_quota"]
         try:
-            d = float(body["workspace_disk_quota"])
+            d = float(raw) if raw not in (None, "") else 0.0
         except (TypeError, ValueError):
             raise HTTPException(400, tr("workspace_disk_quota must be a number."))
-        if not (0 <= d <= 100):
-            raise HTTPException(400, tr("workspace_disk_quota must be between 0 and 100 GB (0 = no limit)."))
+        if d < 0:
+            raise HTTPException(400, tr("workspace_disk_quota must not be negative (empty/0 = no limit)."))
         task.workspace_disk_quota = d
     if "workspace_internet" in body:
         task.workspace_internet = bool(body["workspace_internet"])
@@ -2558,3 +2560,23 @@ def apply_workspace_changes(session: Session, task: Task, cleaned: dict,
     res.update({"written": written, "edited": edited, "deleted": deleted,
                 "warnings": warnings, "changed": changed})
     return res
+
+
+def resync_tasks_using_spec(session: Session, scope: str, name: str) -> int:
+    """After saving an image spec: schedule the sync of all workspace tasks
+    that resolve to this spec (scope + name) — the changed Dockerfile gets a
+    new image tag, the sync builds it on the tasks' engines (otherwise the
+    tasks would only start again after their next save). Returns the count."""
+    from services import image_spec_service
+    q = select(Task).where(Task.workspace_image == name)
+    if scope != "global":
+        q = q.where(Task.course_id == int(scope))
+    n = 0
+    for t in session.exec(q).all():
+        if t.task_type.value != "workspace":
+            continue
+        row = image_spec_service.resolve_spec(session, t.course_id, name)
+        if row is not None and row.scope == scope:
+            schedule_task_sync(t.id)
+            n += 1
+    return n

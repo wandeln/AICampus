@@ -2586,7 +2586,7 @@
   "Memory (RAM)": "Speicher (RAM)",
   "GB, e.g. 4": "GB, z. B. 4",
   "Storage (disk)": "Speicher (Disk)",
-  "GB, e.g. 1; 0 = no limit": "GB, z. B. 1; 0 = ohne Limit",
+  "GB, e.g. 1; empty = no limit": "GB, z. B. 1; leer = ohne Limit",
   "Internet access for the student container at runtime (the .init.sh build always has internet)": "Internet-Zugriff für den Student-Container zur Laufzeit (der .init.sh-Build hat immer Internet)",
   "Internet (student container)": "Internet (Student-Container)",
   "Files & workspace": "Dateien & Workspace",
@@ -3636,7 +3636,7 @@
   "workspace_cpu must be between 0.1 and 32": "workspace_cpu muss zwischen 0.1 und 32 liegen",
   "workspace_cpu must be greater than 0 (max. 32).": "workspace_cpu muss größer 0 (max. 32) sein.",
   "workspace_disk_quota must be a number.": "workspace_disk_quota muss eine Zahl sein.",
-  "workspace_disk_quota must be between 0 and 100 GB (0 = no limit).": "workspace_disk_quota muss zwischen 0 und 100 GB liegen (0 = ohne Limit).",
+  "workspace_disk_quota must not be negative (empty/0 = no limit).": "workspace_disk_quota darf nicht negativ sein (leer/0 = ohne Limit).",
   "workspace_engines must be a list": "workspace_engines muss eine Liste sein",
   "workspace_engines must be a list or null": "workspace_engines muss eine Liste oder null sein",
   "workspace_main_file must be a relative path": "workspace_main_file muss ein relativer Pfad sein",
@@ -3798,5 +3798,6 @@
   "Network guard inactive: containers can reach internal networks": "Netzschutz inaktiv: Container können interne Netze erreichen",
   "image ready": "Image bereit",
   "image is built on save": "Image wird beim Speichern gebaut",
-  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU wird automatisch erkannt. Ein fehlendes Image wird beim Speichern der Aufgabe auf der Engine gebaut (einige Minuten)."
+  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU wird automatisch erkannt. Ein fehlendes Image wird beim Speichern der Aufgabe auf der Engine gebaut (einige Minuten).",
+  "no limit": "ohne Limit"
 }

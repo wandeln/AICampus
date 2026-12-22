@@ -432,7 +432,8 @@ that belong to the task (images, PDFs, small/private datasets): pass
 .init.sh (downloaded once per engine, not stored in AICampus).
 After saving, the task is synced to the engines and the init build
 (.init.sh) runs in the background (status: read_task → workspace.sync).
-New image specs (Dockerfiles) can only be created in the web UI.
+New or changed image specs (Dockerfiles): save_image_spec (prof/admin) —
+only if no existing spec fits; specs are few shared base environments.
 """
 
 

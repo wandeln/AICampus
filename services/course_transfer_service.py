@@ -943,7 +943,8 @@ def run_import(session: Session, user: User, course: Course, token: str, selecti
             workspace_timeout=int(item.get("workspace_timeout") or 900),
             workspace_cpu=float(item.get("workspace_cpu") or 2.0),
             workspace_memory=str(item.get("workspace_memory") or "4g")[:10],
-            workspace_disk_quota=float(item.get("workspace_disk_quota") or 1.0),
+            workspace_disk_quota=(float(item["workspace_disk_quota"])
+                                  if item.get("workspace_disk_quota") is not None else 1.0),
             workspace_internet=bool(item.get("workspace_internet", False)),
             workspace_main_file=s("workspace_main_file", 200),
             workspace_engines=(

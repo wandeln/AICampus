@@ -186,7 +186,7 @@ def parse_spec(spec) -> dict:
     disk_quota_mb = None
     if spec.get("disk_quota_mb") is not None:
         disk_quota_mb = _int(spec["disk_quota_mb"], "disk_quota_mb",
-                             0, 100 * 1024)
+                             0, 1 << 40)  # no practical upper bound
         if disk_quota_mb == 0:
             disk_quota_mb = None
 

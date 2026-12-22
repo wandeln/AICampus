@@ -103,6 +103,7 @@ from services.workspace_service import (
     effective_file_access,
     environment_context,
     file_disk_path,
+    resync_tasks_using_spec,
     task_workspace_dir,
     workspace_service,
 )
@@ -376,7 +377,8 @@ _MCP_INSTRUCTIONS = (
         "create_task (type 'text', 'mc', 'upload', 'extern', 'applet' or 'workspace') and "
         "edit_task (existing tasks, incl. MC question replacement); workspace tasks "
         "(coding in a Docker container per student): rules via workspace_manual(), "
-        "environments via list_workspace_environments, files via read_workspace_file; "
+        "environments via list_workspace_environments, files via read_workspace_file, "
+        "new/changed Docker environments via save_image_spec (prof/admin); "
         "upload tasks: set the template/sample solution file "
         "with set_upload_task_file (text, data: URL or URL) and read it "
         "with read_upload_task_file (tutor/prof). "
@@ -1110,9 +1112,13 @@ async def workspace_manual(ctx: Context) -> str:
 @mcp_tool
 async def list_workspace_environments(course_id: int, ctx: Context) -> str:
     """Work environments for workspace tasks (tutor/prof): compute engines
-    (online, GPU, image specs already installed there) and the image specs
-    (name + Dockerfile; course specs override global ones). Choose
-    workspace_image (spec name) + workspace_engines (engine names) from it."""
+    (online, GPUs, image specs already built there), the image specs
+    (name, scope, Dockerfile; course specs override global ones with the same
+    name) and the environment fields (env) with defaults/ranges.
+    Choose workspace_image (spec name) + workspace_engines (engine names):
+    prefer an engine on which the spec is already built (starts at once,
+    saves build time/disk) — otherwise it is built automatically when the
+    task is saved (a few minutes). New/changed specs: save_image_spec."""
     with Session(engine) as session:
         _user, _token, role = _auth(ctx, session, course_id,
                                     tool_name="list_workspace_environments")
@@ -1121,11 +1127,74 @@ async def list_workspace_environments(course_id: int, ctx: Context) -> str:
         engines, specs = environment_context(session, course_id)
         return _json({
             "engines": [{"name": a["name"], "online": bool(a.get("healthy")),
+                         "gpu_count": len(a.get("gpus") or []),
                          "gpu": a.get("gpu_info") or None,
-                         "installed_specs": [x["name"] for x in a.get("installed_specs") or []]}
+                         "built_specs": [x["name"] for x in a.get("installed_specs") or []]}
                         for a in engines],
             "image_specs": [{"name": x["name"], "scope": x.get("scope"),
+                             "base": x.get("base") or None,
                              "dockerfile": x.get("dockerfile")} for x in specs],
+            "env_fields": {
+                "workspace_timeout": "seconds per run/grading, 1–7200 (default 900)",
+                "workspace_cpu": "CPU cores, 0.1–32 (default 2)",
+                "workspace_memory": "RAM in GB, e.g. 4 (default 4)",
+                "workspace_disk_quota": "student volume limit in GB (default 1; 0/null = no limit)",
+                "workspace_internet": "internet at runtime, bool (default false; "
+                                      "internal networks are always blocked)",
+                "workspace_main_file": "relative path of the main file (editor)",
+            },
+        })
+
+
+@mcp_tool
+async def save_image_spec(course_id: int, name: str, dockerfile: str, ctx: Context,
+                          scope: str = "course") -> str:
+    """Creates or updates an image spec (Docker work environment for workspace
+    tasks). Same name = edit (the Dockerfile is replaced). Prefer existing specs
+    (list_workspace_environments) — specs are FEW shared base environments;
+    task-specific packages/datasets belong in the task's .init.sh.
+
+    scope = "course" (default; prof of the course or global admin — a course
+    spec overrides a global spec with the same name in this course) or
+    "global" (global admins only; applies to all courses).
+    name: slug [a-z0-9-_]. Dockerfile rules: first instruction FROM with a
+    PUBLIC base image; no COPY/ADD (empty build context); packages via
+    RUN pip install --no-cache-dir … / RUN apt-get update && apt-get install
+    -y --no-install-recommends … && rm -rf /var/lib/apt/lists/*; end with
+    WORKDIR /workspace. Images with their own ENTRYPOINT (e.g. linuxserver
+    webtop: desktop on port 3000) are started with it.
+    The image is built automatically on the engines of the tasks that use it
+    (now for existing tasks with this spec, otherwise when a task is saved);
+    the build has internet but no access to internal networks."""
+    with Session(engine) as session:
+        user, _token, role = _auth(ctx, session, course_id, write=True,
+                                   tool_name="save_image_spec")
+        from services import image_spec_service
+        if scope == "global":
+            if user.role != GlobalUserRole.ADMIN:
+                raise McpToolError("Global image specs: global admins only.")
+            sc = "global"
+        elif scope == "course":
+            if role != CourseRole.PROF and user.role != GlobalUserRole.ADMIN:
+                raise McpToolError("Course image specs: profs of the course (or admins) only.")
+            sc = str(course_id)
+        else:
+            raise McpToolError('scope must be "course" or "global".')
+        existed = any(x["scope"] == sc and x["name"] == name.strip()
+                      for x in image_spec_service.list_specs(session, course_id))
+        try:
+            row = image_spec_service.save_spec(session, sc, name, dockerfile,
+                                               created_by=user.id)
+        except image_spec_service.ImageSpecError as e:
+            raise McpToolError(str(e))
+        n = resync_tasks_using_spec(session, row.scope, row.name)
+        info = image_spec_service.spec_info(row)
+        return _json({
+            "name": row.name, "scope": "global" if sc == "global" else "course",
+            "base": info.get("base"), "updated": existed,
+            "note": (f"Spec {'updated' if existed else 'created'}. "
+                     + (f"Rebuild started for {n} task(s) using it." if n
+                        else "It is built when a workspace task using it is saved.")),
         })
 
 

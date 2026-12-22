@@ -94,8 +94,8 @@
           <input type="number" id="ws-env-memory" step="0.1" min="0.1" max="64" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm" placeholder="4">
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-env-disk">{{ _("Storage (disk)") }} <span class="text-gray-400">({{ _("GB, e.g. 1; 0 = no limit") }})</span></label>
-          <input type="number" id="ws-env-disk" min="0" max="100" step="0.1" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm" placeholder="1">
+          <label class="block text-xs font-medium text-gray-600 mb-1" for="ws-env-disk">{{ _("Storage (disk)") }} <span class="text-gray-400">({{ _("GB, e.g. 1; empty = no limit") }})</span></label>
+          <input type="number" id="ws-env-disk" min="0" step="0.1" class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm" placeholder="{{ _("no limit") }}">
         </div>
         <div class="flex items-end pb-1.5">
           <label class="flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer"
@@ -232,6 +232,7 @@
   const wsCpuInput = document.getElementById("ws-env-cpu");
   const wsMemoryInput = document.getElementById("ws-env-memory");
   const wsDiskInput = document.getElementById("ws-env-disk");
+  const wsDiskShow = (v) => (v == null || Number(v) === 0) ? "" : v;  // 0 = no limit
   const wsInternetChk = document.getElementById("ws-env-internet");
 
   // Memory: DB/LLM deliver "4g" strings → UI shows a GB number
@@ -250,7 +251,8 @@
     if (WS_TIMEOUT_INIT != null) wsTimeoutInput.value = WS_TIMEOUT_INIT;
     if (WS_CPU_INIT != null) wsCpuInput.value = WS_CPU_INIT;
     if (WS_MEMORY_INIT != null) wsMemoryInput.value = wsMemToGb(WS_MEMORY_INIT);
-    if (WS_DISK_INIT != null) wsDiskInput.value = WS_DISK_INIT;
+    // 0 = no limit → empty field; new task → small default (1 GB)
+    wsDiskInput.value = WS_DISK_INIT == null ? 1 : wsDiskShow(WS_DISK_INIT);
     wsInternetChk.checked = !!WS_INTERNET_INIT;
   })();
 
@@ -265,7 +267,7 @@
     const memGb = parseFloat(wsMemoryInput.value);
     if (memGb > 0) out.workspace_memory = memGb + "g";
     const diskGb = parseFloat(wsDiskInput.value);
-    if (!Number.isNaN(diskGb) && diskGb >= 0) out.workspace_disk_quota = diskGb;
+    out.workspace_disk_quota = (!Number.isNaN(diskGb) && diskGb > 0) ? diskGb : 0;  // empty/0 = no limit
     out.workspace_internet = wsInternetChk.checked;
     out.workspace_main_file = wsUI.getMainFile() || null;
     return out;
@@ -427,7 +429,7 @@
     wsTimeoutInput.value = p.workspace_timeout != null ? p.workspace_timeout : "";
     wsCpuInput.value = p.workspace_cpu != null ? p.workspace_cpu : "";
     wsMemoryInput.value = p.workspace_memory != null ? wsMemToGb(p.workspace_memory) : "";
-    wsDiskInput.value = p.workspace_disk_quota != null ? p.workspace_disk_quota : "";
+    wsDiskInput.value = wsDiskShow(p.workspace_disk_quota);
     wsInternetChk.checked = !!p.workspace_internet;
 
     wsPendingImage = p.workspace_image || "";
@@ -870,7 +872,7 @@
       if (data.workspace_timeout != null) wsTimeoutInput.value = data.workspace_timeout;
       if (data.workspace_cpu != null) wsCpuInput.value = data.workspace_cpu;
       if (data.workspace_memory != null) wsMemoryInput.value = wsMemToGb(data.workspace_memory);
-      if (data.workspace_disk_quota != null) wsDiskInput.value = data.workspace_disk_quota;
+      if (data.workspace_disk_quota != null) wsDiskInput.value = wsDiskShow(data.workspace_disk_quota);
       if (data.workspace_internet !== undefined) wsInternetChk.checked = !!data.workspace_internet;
       if (data.workspace_main_file !== undefined) wsUI.setMainFile(data.workspace_main_file || "");
       applied.push(_("Environment"));

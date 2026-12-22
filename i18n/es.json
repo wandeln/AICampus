@@ -2586,7 +2586,7 @@
   "Memory (RAM)": "Memoria (RAM)",
   "GB, e.g. 4": "GB, p. ej., 4",
   "Storage (disk)": "Almacenamiento (disco)",
-  "GB, e.g. 1; 0 = no limit": "GB, p. ej., 1; 0 = sin límite",
+  "GB, e.g. 1; empty = no limit": "GB, p. ej. 1; vacío = sin límite",
   "Internet access for the student container at runtime (the .init.sh build always has internet)": "Acceso a internet del contenedor del estudiante en tiempo de ejecución (la compilación de .init.sh siempre tiene internet)",
   "Internet (student container)": "Internet (contenedor del estudiante)",
   "Files & workspace": "Archivos y workspace",
@@ -3636,7 +3636,7 @@
   "workspace_cpu must be between 0.1 and 32": "workspace_cpu debe estar entre 0,1 y 32",
   "workspace_cpu must be greater than 0 (max. 32).": "workspace_cpu debe ser mayor que 0 (máx. 32).",
   "workspace_disk_quota must be a number.": "workspace_disk_quota debe ser un número.",
-  "workspace_disk_quota must be between 0 and 100 GB (0 = no limit).": "workspace_disk_quota debe estar entre 0 y 100 GB (0 = sin límite).",
+  "workspace_disk_quota must not be negative (empty/0 = no limit).": "workspace_disk_quota no puede ser negativo (vacío/0 = sin límite).",
   "workspace_engines must be a list": "workspace_engines debe ser una lista",
   "workspace_engines must be a list or null": "workspace_engines debe ser una lista o null",
   "workspace_main_file must be a relative path": "workspace_main_file debe ser una ruta relativa",
@@ -3798,5 +3798,6 @@
   "Network guard inactive: containers can reach internal networks": "Protección de red inactiva: los contenedores pueden acceder a redes internas",
   "image ready": "imagen lista",
   "image is built on save": "la imagen se construye al guardar",
-  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "La GPU se detecta automáticamente. Una imagen que falte se construye en el motor al guardar la tarea (unos minutos)."
+  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "La GPU se detecta automáticamente. Una imagen que falte se construye en el motor al guardar la tarea (unos minutos).",
+  "no limit": "sin límite"
 }

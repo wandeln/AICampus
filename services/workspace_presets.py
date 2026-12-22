@@ -92,6 +92,15 @@ def validate_workspace_generation(
                 if not _MEM_RE.match(m):
                     raise ValueError(tr("workspace_memory has an invalid format (number in GB, e.g. 4)"))
                 clean["workspace_memory"] = m
+            d = env.get("workspace_disk_quota")
+            if d is not None:
+                try:
+                    d = float(d)
+                except (TypeError, ValueError) as e:
+                    raise ValueError(tr("workspace_disk_quota must be a number.")) from e
+                if d < 0:
+                    raise ValueError(tr("workspace_disk_quota must not be negative (empty/0 = no limit)."))
+                clean["workspace_disk_quota"] = d
             i = env.get("workspace_internet")
             if i is not None:
                 clean["workspace_internet"] = bool(i)

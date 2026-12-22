@@ -2586,7 +2586,7 @@
   "Memory (RAM)": "内存（RAM）",
   "GB, e.g. 4": "GB，例如 4",
   "Storage (disk)": "存储（磁盘）",
-  "GB, e.g. 1; 0 = no limit": "GB，例如 1；0 = 不限制",
+  "GB, e.g. 1; empty = no limit": "GB，例如 1；留空 = 不限",
   "Internet access for the student container at runtime (the .init.sh build always has internet)": "学生容器运行时的互联网访问（.init.sh 构建时始终有互联网）",
   "Internet (student container)": "互联网（学生容器）",
   "Files & workspace": "文件和 Workspace",
@@ -3636,7 +3636,7 @@
   "workspace_cpu must be between 0.1 and 32": "workspace_cpu 必须在 0.1 到 32 之间",
   "workspace_cpu must be greater than 0 (max. 32).": "workspace_cpu 必须大于 0（最大 32）。",
   "workspace_disk_quota must be a number.": "workspace_disk_quota 必须是数字。",
-  "workspace_disk_quota must be between 0 and 100 GB (0 = no limit).": "workspace_disk_quota 必须在 0 到 100 GB 之间（0 = 无限制）。",
+  "workspace_disk_quota must not be negative (empty/0 = no limit).": "workspace_disk_quota 不能为负数（留空/0 = 不限）。",
   "workspace_engines must be a list": "workspace_engines 必须是列表",
   "workspace_engines must be a list or null": "workspace_engines 必须是列表或 null",
   "workspace_main_file must be a relative path": "workspace_main_file 必须是相对路径",
@@ -3798,5 +3798,6 @@
   "Network guard inactive: containers can reach internal networks": "网络防护未启用：容器可以访问内部网络",
   "image ready": "镜像就绪",
   "image is built on save": "保存时构建镜像",
-  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU 会自动检测。缺少的镜像会在保存任务时于引擎上构建（几分钟）。"
+  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU 会自动检测。缺少的镜像会在保存任务时于引擎上构建（几分钟）。",
+  "no limit": "不限"
 }

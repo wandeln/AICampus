@@ -2587,7 +2587,7 @@
   "Memory (RAM)": "Пам’ять (RAM)",
   "GB, e.g. 4": "ГБ, напр. 4",
   "Storage (disk)": "Сховище (диск)",
-  "GB, e.g. 1; 0 = no limit": "ГБ, напр. 1; 0 = без ліміту",
+  "GB, e.g. 1; empty = no limit": "ГБ, напр. 1; порожньо = без обмеження",
   "Internet access for the student container at runtime (the .init.sh build always has internet)": "Доступ до інтернету для контейнера студента під час виконання (збірка .init.sh завжди має інтернет)",
   "Internet (student container)": "Інтернет (контейнер студента)",
   "Files & workspace": "Файли та Workspace",
@@ -3637,7 +3637,7 @@
   "workspace_cpu must be between 0.1 and 32": "workspace_cpu має бути від 0,1 до 32",
   "workspace_cpu must be greater than 0 (max. 32).": "workspace_cpu має бути більшим за 0 (макс. 32).",
   "workspace_disk_quota must be a number.": "workspace_disk_quota має бути числом.",
-  "workspace_disk_quota must be between 0 and 100 GB (0 = no limit).": "workspace_disk_quota має бути від 0 до 100 ГБ (0 = без ліміту).",
+  "workspace_disk_quota must not be negative (empty/0 = no limit).": "workspace_disk_quota не може бути від’ємним (порожньо/0 = без обмеження).",
   "workspace_engines must be a list": "workspace_engines має бути списком",
   "workspace_engines must be a list or null": "workspace_engines має бути списком або null",
   "workspace_main_file must be a relative path": "workspace_main_file має бути відносним шляхом",
@@ -3799,5 +3799,6 @@
   "Network guard inactive: containers can reach internal networks": "Мережевий захист неактивний: контейнери можуть звертатися до внутрішніх мереж",
   "image ready": "образ готовий",
   "image is built on save": "образ збирається під час збереження",
-  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU визначається автоматично. Відсутній образ збирається на рушії під час збереження завдання (кілька хвилин)."
+  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU визначається автоматично. Відсутній образ збирається на рушії під час збереження завдання (кілька хвилин).",
+  "no limit": "без обмеження"
 }

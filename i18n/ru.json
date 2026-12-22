@@ -2586,7 +2586,7 @@
   "Memory (RAM)": "Память (ОЗУ)",
   "GB, e.g. 4": "ГБ, напр. 4",
   "Storage (disk)": "Хранилище (диск)",
-  "GB, e.g. 1; 0 = no limit": "ГБ, напр. 1; 0 = без ограничений",
+  "GB, e.g. 1; empty = no limit": "ГБ, напр. 1; пусто = без ограничения",
   "Internet access for the student container at runtime (the .init.sh build always has internet)": "Доступ контейнера студента в интернет во время выполнения (сборка .init.sh всегда имеет доступ в интернет)",
   "Internet (student container)": "Интернет (контейнер студента)",
   "Files & workspace": "Файлы и Workspace",
@@ -3636,7 +3636,7 @@
   "workspace_cpu must be between 0.1 and 32": "workspace_cpu должен быть от 0,1 до 32",
   "workspace_cpu must be greater than 0 (max. 32).": "workspace_cpu должен быть больше 0 (макс. 32).",
   "workspace_disk_quota must be a number.": "workspace_disk_quota должен быть числом.",
-  "workspace_disk_quota must be between 0 and 100 GB (0 = no limit).": "workspace_disk_quota должен быть от 0 до 100 ГБ (0 = без ограничений).",
+  "workspace_disk_quota must not be negative (empty/0 = no limit).": "workspace_disk_quota не может быть отрицательным (пусто/0 = без ограничения).",
   "workspace_engines must be a list": "workspace_engines должен быть списком",
   "workspace_engines must be a list or null": "workspace_engines должен быть списком или null",
   "workspace_main_file must be a relative path": "workspace_main_file должен быть относительным путём",
@@ -3798,5 +3798,6 @@
   "Network guard inactive: containers can reach internal networks": "Сетевая защита неактивна: контейнеры могут обращаться к внутренним сетям",
   "image ready": "образ готов",
   "image is built on save": "образ собирается при сохранении",
-  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU определяется автоматически. Отсутствующий образ собирается на движке при сохранении задания (несколько минут)."
+  "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU определяется автоматически. Отсутствующий образ собирается на движке при сохранении задания (несколько минут).",
+  "no limit": "без ограничения"
 }
