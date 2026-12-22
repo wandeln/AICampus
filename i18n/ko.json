@@ -3799,5 +3799,6 @@
   "image ready": "이미지 준비됨",
   "image is built on save": "저장 시 이미지 빌드",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU는 자동으로 감지됩니다. 없는 이미지는 과제를 저장할 때 엔진에서 빌드됩니다 (몇 분).",
-  "no limit": "제한 없음"
+  "no limit": "제한 없음",
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "이미지 빌드 실패 — 이미지 스펙(Dockerfile)을 수정하고 저장하세요:"
 }

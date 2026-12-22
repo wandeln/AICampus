@@ -72,6 +72,7 @@
           </div>
         </div>
         <div id="ws-asset-status-list" class="mt-2 flex flex-wrap gap-2"></div>
+        <div id="ws-build-errors" class="mt-2 space-y-2"></div>
         <div id="ws-init-log-wrap" class="hidden mt-2">
           <div class="text-[11px] text-gray-500 mb-1">{{ _("Init build log (tail):") }}</div>
           <pre id="ws-init-log" class="text-[11px] font-mono bg-gray-900 rounded-lg p-2 max-h-40 overflow-y-auto whitespace-pre-wrap"></pre>
@@ -485,7 +486,44 @@
   }
 
   // Renders the status chips; returns true while still "pending".
+  // Live build state per engine (GET …/build-status): {name: {url, image,
+  // image_error, init, init_error}} — overrides the stored image chip and
+  // shows build errors (the stored status only knows the trigger time).
+  let wsLiveBuild = {};
+  let wsLiveSig = null;  // image states → on change refresh the engine dropdown labels
+  let wsLastAssetJson = "";
+  async function wsLoadBuildStatus() {
+    if (!WS_TASK_ID) return false;
+    try {
+      const r = await fetch("/api/tasks/" + WS_TASK_ID + "/workspace/build-status",
+                            { credentials: "same-origin" });
+      if (!r.ok) return false;
+      wsLiveBuild = (await r.json()).engines || {};
+    } catch (e) { return false; }
+    const sig = JSON.stringify(Object.entries(wsLiveBuild).map(([n, st]) => [n, st.image]));
+    if (wsLiveSig !== null && sig !== wsLiveSig) wsLoadSpecs();  // new tags + "image ready"
+    wsLiveSig = sig;
+    wsRenderAssetStatus(wsLastAssetJson);
+    const box = document.getElementById("ws-build-errors");
+    box.innerHTML = "";
+    Object.entries(wsLiveBuild).forEach(([name, st]) => {
+      const err = st.image_error || st.error;
+      if (!err || st.image === "ready") return;
+      const d = document.createElement("div");
+      d.innerHTML = '<div class="text-[11px] text-red-600 mb-1">❌ ' + escapeHtml(name) + ": " +
+        escapeHtml(_("Image build failed — fix the image spec (Dockerfile) and save it:")) + "</div>" +
+        '<pre class="text-[11px] font-mono bg-gray-900 text-red-300 rounded-lg p-2 max-h-40 overflow-y-auto whitespace-pre-wrap"></pre>';
+      d.querySelector("pre").textContent = err;
+      box.appendChild(d);
+      const pre = d.querySelector("pre"); pre.scrollTop = pre.scrollHeight;
+    });
+    return Object.values(wsLiveBuild).some(st => st.image === "building");
+  }
+
   function wsRenderAssetStatus(jsonStr) {
+    wsLastAssetJson = jsonStr;
+    const live = {};
+    Object.entries(wsLiveBuild).forEach(([n, st]) => { live[st.url] = Object.assign({ name: n }, st); });
     const list = document.getElementById("ws-asset-status-list");
     let status = null;
     if (jsonStr) {
@@ -498,9 +536,11 @@
     list.innerHTML = "";
     let pending = false;
     Object.entries(status).forEach(([url, st]) => {
-      const name = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
-      const stObj = (typeof st === "object" && st) ? st
-                   : { assets: st, task_image: null, image: null };
+      const lv = live[url];
+      const name = lv ? lv.name : url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+      const stObj = Object.assign({}, (typeof st === "object" && st) ? st
+                   : { assets: st, task_image: null, image: null });
+      if (lv && lv.image) stObj.image = lv.image;
       const wrap = document.createElement("div");
       wrap.className = "flex items-center gap-1.5 flex-wrap border border-gray-200 rounded-lg px-2 py-1 bg-white";
       wrap.innerHTML = '<span class="text-xs font-medium text-gray-700">' + escapeHtml(name) + "</span>" +
@@ -588,6 +628,7 @@
       }
       wsPrevInit = initState;
     } catch (e) { /* Agent briefly down — keep polling */ }
+    if (await wsLoadBuildStatus()) building = true;
     if ((!assetsPending && !building) || wsPollTries >= 120) {
       wsStopPolling();
       const syncBtn = document.getElementById("ws-sync-btn");
@@ -609,7 +650,16 @@
   wsRenderAssetStatus(WS_ASSETS_INIT);
   if (WS_ASSETS_INIT && /"pending"|"building"/.test(WS_ASSETS_INIT)) {
     wsStartPolling();
+  } else {
+    wsLoadBuildStatus().then(b => { if (b) wsStartPolling(); });
   }
+  // Back in the tab (e.g. spec edited in the course settings) → live status,
+  // spec list + dropdown labels fresh; poll again while something is building.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || wsPollTimer) return;
+    wsLoadSpecs();
+    wsLoadBuildStatus().then(b => { if (b) wsStartPolling(); });
+  });
 
   document.getElementById("ws-sync-btn").addEventListener("click", async () => {
     if (!WS_TASK_ID) {

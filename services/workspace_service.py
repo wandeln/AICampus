@@ -44,6 +44,7 @@ from database.base import engine
 from services.i18n import tr
 from database.models import (
     Course,
+    ImageSpec,
     Task,
     TaskWorkspaceFile,
     TaskWorkspaceFolder,
@@ -2603,8 +2604,44 @@ def task_build_status(session: Session, task: Task) -> dict:
                     st["init_error"] = str(init["error"])[-1500:]
         except ComputeAgentError as e:
             st["error"] = str(e)
+        st["url"] = agent["url"]
         out[agent["name"]] = st
     return out
+
+
+def prune_stale_spec_images(course_id: Optional[int] = None) -> None:
+    """Background: remove spec images (aicampus/spec/*) that are no longer the
+    current version of ANY image spec (all scopes) from the engines (global +
+    course). Without force — the agent refuses images still used by
+    containers; those are retried after the next spec save/delete."""
+
+    def _work() -> None:
+        from services import image_spec_service
+        try:
+            with Session(engine) as s:
+                current = {t for row in s.exec(select(ImageSpec)).all()
+                           for t in image_spec_service.spec_info(row)["tags"]}
+                agents = {a["url"]: a for cid in {None, course_id}
+                          for a in workspace_service.get_agents(s, cid)}
+        except Exception:  # noqa: BLE001
+            logger.exception("Spec image prune: setup failed")
+            return
+        for agent in agents.values():
+            try:
+                client = workspace_service.client_for(agent)
+                refs = [i["ref"] for i in client.images_list()]
+            except ComputeAgentError:
+                continue
+            for ref in refs:
+                if not ref.startswith("aicampus/spec/") or ref in current:
+                    continue
+                try:
+                    client.images_remove(ref)
+                    logger.info("Spec image removed on %s: %s", agent["name"], ref)
+                except ComputeAgentError as e:
+                    logger.info("Spec image %s on %s kept: %s", ref, agent["name"], e)
+
+    threading.Thread(target=_work, daemon=True).start()
 
 
 def resync_tasks_using_spec(session: Session, scope: str, name: str) -> int:
@@ -2624,4 +2661,5 @@ def resync_tasks_using_spec(session: Session, scope: str, name: str) -> int:
         if row is not None and row.scope == scope:
             schedule_task_sync(t.id)
             n += 1
+    prune_stale_spec_images(None if scope == "global" else int(scope))
     return n

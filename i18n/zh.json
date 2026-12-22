@@ -3799,5 +3799,6 @@
   "image ready": "镜像就绪",
   "image is built on save": "保存时构建镜像",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU 会自动检测。缺少的镜像会在保存任务时于引擎上构建（几分钟）。",
-  "no limit": "不限"
+  "no limit": "不限",
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "镜像构建失败 — 请修正镜像规格（Dockerfile）并保存："
 }

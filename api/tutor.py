@@ -3612,6 +3612,21 @@ async def workspace_init_status(
     return {"agents": out, "status": overall, "init_hash": init_hash}
 
 
+@router.get("/tasks/{task_id}/workspace/build-status")
+async def workspace_build_status(
+    task_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Live image/init build state per engine incl. error log (same as MCP
+    read_task → workspace.build) — the stored sync status only knows the
+    state at trigger time."""
+    task = await _load_workspace_task(task_id, session, user)
+    _require_workspace_task(task)
+    from services.workspace_service import task_build_status
+    return {"engines": await asyncio.to_thread(task_build_status, session, task)}
+
+
 @router.post("/tasks/{task_id}/workspace/init/stop")
 async def workspace_init_stop(
     task_id: int,

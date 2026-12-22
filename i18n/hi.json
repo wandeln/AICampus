@@ -3799,5 +3799,6 @@
   "image ready": "इमेज तैयार",
   "image is built on save": "सहेजने पर इमेज बनेगी",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU अपने-आप पहचाना जाता है। कार्य सहेजने पर गायब इमेज इंजन पर बनाई जाती है (कुछ मिनट)।",
-  "no limit": "कोई सीमा नहीं"
+  "no limit": "कोई सीमा नहीं",
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "इमेज बिल्ड विफल — इमेज स्पेक (Dockerfile) ठीक करें और सहेजें:"
 }

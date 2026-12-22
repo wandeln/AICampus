@@ -3799,5 +3799,6 @@
   "image ready": "образ готов",
   "image is built on save": "образ собирается при сохранении",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU определяется автоматически. Отсутствующий образ собирается на движке при сохранении задания (несколько минут).",
-  "no limit": "без ограничения"
+  "no limit": "без ограничения",
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "Сборка образа не удалась — исправьте image spec (Dockerfile) и сохраните:"
 }

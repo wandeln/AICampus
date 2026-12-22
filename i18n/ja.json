@@ -3799,5 +3799,6 @@
   "image ready": "イメージ準備完了",
   "image is built on save": "保存時にイメージをビルド",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU は自動検出されます。不足しているイメージは課題の保存時にエンジン上でビルドされます（数分）。",
-  "no limit": "無制限"
+  "no limit": "無制限",
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "イメージのビルドに失敗しました — イメージスペック（Dockerfile）を修正して保存してください:"
 }

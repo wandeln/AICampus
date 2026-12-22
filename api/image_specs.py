@@ -35,7 +35,11 @@ from services.compute_client import ComputeAgentError
 from services.i18n import tr
 from services.llm_service import LLMService
 from services.settings_resolver import get_effective_llm_config
-from services.workspace_service import resync_tasks_using_spec, workspace_service
+from services.workspace_service import (
+    prune_stale_spec_images,
+    resync_tasks_using_spec,
+    workspace_service,
+)
 
 router = APIRouter(tags=["Image-Specs"])
 logger = logging.getLogger(__name__)
@@ -222,6 +226,7 @@ async def admin_delete_spec(
         image_spec_service.delete_spec(session, spec_id)
     except image_spec_service.ImageSpecError as e:
         raise HTTPException(409, str(e))
+    prune_stale_spec_images(None)
     return {"ok": True}
 
 
@@ -348,6 +353,7 @@ async def course_delete_spec(
         image_spec_service.delete_spec(session, spec_id)
     except image_spec_service.ImageSpecError as e:
         raise HTTPException(409, str(e))
+    prune_stale_spec_images(course_id)
     return {"ok": True}
 
 

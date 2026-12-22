@@ -3799,5 +3799,6 @@
   "image ready": "immagine pronta",
   "image is built on save": "l’immagine viene costruita al salvataggio",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "La GPU viene rilevata automaticamente. Un’immagine mancante viene costruita sul motore al salvataggio dell’attività (alcuni minuti).",
-  "no limit": "nessun limite"
+  "no limit": "nessun limite",
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "Build dell'immagine non riuscita — correggi l'image spec (Dockerfile) e salvala:"
 }

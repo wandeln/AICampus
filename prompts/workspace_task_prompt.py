@@ -440,6 +440,9 @@ removes the folder class). Effective class = strictest of file + parent
 folders (read_task → workspace.files shows it).
 New or changed image specs (Dockerfiles): save_image_spec (prof/admin) —
 only if no existing spec fits; specs are few shared base environments.
+Base images: prefer Ubuntu/Debian (glibc) — no Alpine for GPU/CUDA (nvidia-smi
+and CUDA need glibc) or pip-heavy Python (many wheels missing on musl); specs
+on the same base share its layers on the engines (saves disk).
 Builds run in the background after saving (minutes): check read_task →
 workspace.build (per engine: image / init = ready|building|failed, with
 image_error / init_error = last build-log lines) and fix the Dockerfile
