@@ -1032,7 +1032,6 @@
     let engineStatus = {};  // name → health dict (gpus = detected GPUs)
     let engineSessions = {};  // name → [{key, image, task, user}] (COURSE sessions only)
     let sessionsLoaded = false;
-    let specsCache = null;  // Promise: course + global specs for the install picker
     let saving = false;
 
     function escHtml(s) {
@@ -1360,12 +1359,6 @@
             '<input class="eng-key w-full border border-gray-300 rounded px-2 py-1.5 text-xs font-mono" type="password" placeholder="' + _('HMAC key (empty = open/dev)') + '" value="' + escHtml(a.key) + '"></div>'
           : '<div><label class="block text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">HMAC-Key</label>' +
             '<div class="text-xs text-gray-400">' + _('managed in the admin console') + '</div></div>';
-        const installRow = isCourse
-          ? '<div class="flex flex-wrap gap-2 items-center mt-2">' +
-            '<select class="eng-imgs-spec flex-1 min-w-[10rem] border border-gray-300 rounded px-2 py-1 text-xs bg-white"><option value="">(' + _('Select image spec …') + ')</option></select>' +
-            '<button class="eng-imgs-add px-2 py-1 rounded bg-purple-600 text-white hover:bg-purple-700 whitespace-nowrap text-xs">＋ ' + _('Install image') + '</button>' +
-            '</div>'
-          : '';
         const delRow = isCourse
           ? '<div class="mt-3 pt-3 border-t border-gray-100 flex justify-end">' +
             '<button class="eng-del text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50" title="' + _('Only delete the connection in this course — the images remain on the engine') + '">🗑 ' + _('Remove engine…') + '</button>' +
@@ -1398,7 +1391,6 @@
           '<button class="eng-imgs-refresh px-1.5 py-0.5 rounded border border-gray-300 text-gray-600 hover:bg-gray-100" title="' + _('Reload images') + '">⟳</button>' +
           '</div>' +
           '<div class="eng-imgs-list border border-gray-200 rounded bg-gray-50 p-2 text-xs text-gray-500 min-h-[2rem]">…</div>' +
-          installRow +
           delRow +
           '</div>';
         // Interactive elements in the summary must not toggle the details
@@ -1420,7 +1412,6 @@
             saveCourseEngines();
           };
           d.querySelector('.eng-del').onclick = () => removeCourseEngine(i);
-          d.querySelector('.eng-imgs-add').onclick = () => installEngineImage(d, i);
         }
         d.querySelector('.eng-test').onclick = () => testCourseEngine(i);
         d.querySelector('.eng-sess-refresh').onclick = () => loadEngineSessions();
@@ -1429,7 +1420,6 @@
         d.addEventListener('toggle', () => {
           if (d.open && !d.dataset.imgsLoaded) { loadEngineImages(d, i); }
         });
-        updateEngineSpecOptions(d, {});
         updateEngineStatus(d, engineStatus[a.name] || null, i);
         renderEngineSessions(d);
         list.appendChild(d);
@@ -1503,71 +1493,6 @@
 
     // ─── Images per engine (in the dropdown of the engine row) ───────────
 
-    // Fill the spec dropdown — course + global specs; already installed
-    // specs are hidden, running builds disabled.
-    function updateEngineSpecOptions(panel, specStatus) {
-      panel._specStatus = specStatus || {}; // last known status wins
-      const sel = panel.querySelector('.eng-imgs-spec');
-      if (!sel) { return; }
-      if (!specsCache) {
-        specsCache = fetch(api + '/image-specs', { credentials: 'same-origin' })
-          .then(r => { if (!r.ok) { throw new Error(r.status); } return r.json(); })
-          .then(d => d.specs || [])
-          .catch(() => []);
-      }
-      specsCache.then(specs => {
-        if (!panel.querySelector('.eng-imgs-spec')) { return; } // panel gone
-        const st = panel._specStatus || {};
-        sel.innerHTML = '<option value="">(' + _('Select image spec …') + ')</option>';
-        specs.forEach(s => {
-          const status = st[s.id];
-          if (status && status.installed) { return; } // already installed
-          const opt = document.createElement('option');
-          opt.value = String(s.id);
-          opt.textContent = s.name +
-            (s.base ? ' · ' + s.base : '') +
-            (s.scope === 'global' ? ' (global)' : '') +
-            (status && status.building ? ' (' + _('build running …') + ')' : '');
-          if (status && status.building) { opt.disabled = true; }
-          sel.appendChild(opt);
-        });
-      });
-    }
-
-    async function installEngineImage(d, i) {
-      const eng = engines[i];
-      const sel = d.querySelector('.eng-imgs-spec');
-      const specId = sel.value;
-      if (!specId) { showToast(_('Please select an image spec.'), 'warning'); return; }
-      const specLabel = sel.options[sel.selectedIndex]
-        ? sel.options[sel.selectedIndex].textContent
-        : 'Spec ' + specId;
-      const btn = d.querySelector('.eng-imgs-add');
-      btn.disabled = true;
-      btn.textContent = '⏳';
-      try {
-        const res = await fetch(api + '/image-specs/' + specId + '/install', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ engine: eng.name }),
-        });
-        const data = await res.json();
-        if (!res.ok) { throw new Error(data.detail || res.status); }
-        if (data.status === 'ready') {
-          showToast(_('"{spec}" is already installed on "{engine}".', { spec: specLabel, engine: eng.name }), 'success');
-        } else {
-          showToast(_('Build on "{engine}" started — progress in the image list.', { engine: eng.name }), 'success');
-        }
-        loadEngineImages(d, i);
-      } catch (err) {
-        showToast(_('Installation failed: {msg}', { msg: err.message }), 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '＋ ' + _('Install image');
-      }
-    }
-
     async function loadEngineImages(d, i) {
       const a = engines[i];
       d.dataset.imgsLoaded = '1';
@@ -1575,19 +1500,16 @@
       if (!a || !a.name || !a.url) { listEl.innerHTML = _('Engine incomplete (name + URL required).'); return; }
       listEl.innerHTML = _('Loading …');
       let images;
-      let specStatus = {};
       try {
         const res = await fetch(api + '/compute/engines/' + encodeURIComponent(a.name) + '/images',
           { credentials: 'same-origin' });
         const data = await res.json();
         if (!res.ok) { throw new Error(data.detail || res.status); }
         images = data.images || [];
-        specStatus = data.spec_status || {};
       } catch (err) {
         listEl.innerHTML = '<span class="text-red-500">' + _('Images could not be loaded: {msg}', { msg: escHtml(err.message) }) + '</span>';
         return;
       }
-      updateEngineSpecOptions(d, specStatus);
       if (!images.length) {
         listEl.innerHTML = '<span class="text-gray-400">(' + _('no images on this engine') + ')</span>';
         return;
@@ -1663,9 +1585,6 @@
       specsUrl: api + '/image-specs',
       title: '📦 ' + _('Image specs (course + global, global read-only)'),
       readonlyScopes: ['global'],
-      // Image installation/deletion happens per engine (in the
-      // engine list above) → no 📦 button/install modal on the spec
-      installModal: false,
     });
   })();
   </script>

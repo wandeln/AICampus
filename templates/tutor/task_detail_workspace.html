@@ -279,7 +279,7 @@
   const wsEngineHintEl = document.getElementById("ws-engine-hint");
   let WS_SPECS = [];    // [{id, scope, name, base, dockerfile}]
   let WS_ENGINES = [];  // [{name, healthy, gpu, gpu_info, scope, …}]
-  let WS_INSTALLED = null; // Set(engine names) with the chosen spec installed; null = no filter
+  let WS_INSTALLED = null; // Set(engine names) with the chosen spec's image ready; null = unknown
   let wsEngineRefreshP = Promise.resolve();
   // Version restore: image/engine selection set from the snapshot.
   // The selects fill asynchronously → buffer the value and apply it when rendering
@@ -292,30 +292,18 @@
       (a.gpu_info ? " · " + a.gpu_info : (a.gpu ? " · GPU" : "")) +
       (a.healthy
         ? (a.version && !a.version_current ? " · ⚠️ " + _("agent outdated") : "")
-        : " (offline)");
+        : " (offline)") +
+      (WS_INSTALLED && a.healthy
+        ? (WS_INSTALLED.has(a.name) ? " · ✓ " + _("image ready") : " · 📦 " + _("image is built on save"))
+        : "");
   }
 
-  // Render engine options (filtered to engines with the image installed)
+  // Render engine options (all engines; label shows whether the image is ready —
+  // missing images are built automatically by the task sync on save)
   function wsRenderEngineOptions() {
     const current = wsEngineSel.value;
     wsEngineSel.innerHTML = '<option value="">— ' + _('Select engine (required)') + ' —</option>';
-    let candidates = WS_ENGINES;
-    if (WS_INSTALLED) {
-      candidates = WS_ENGINES.filter(a => WS_INSTALLED.has(a.name));
-      if (!candidates.length) {
-        // Show only the 📭 option (disabled → value stays "" → save hook returns [])
-        wsEngineSel.innerHTML = "";
-        const opt = document.createElement("option");
-        opt.value = "";
-        opt.disabled = true;
-        opt.selected = true;
-        opt.textContent = "📭 " + _("Image has not been installed on any engine yet");
-        wsEngineSel.appendChild(opt);
-        wsEngineHintEl.textContent =
-          _("Please install the image on an engine first (course settings or admin console → Compute/Workspace).");
-        return;
-      }
-    }
+    const candidates = WS_ENGINES;
     candidates.forEach(a => {
       const opt = document.createElement("option");
       opt.value = a.name;
@@ -337,9 +325,8 @@
                    : (candidates.some(a => a.name === initEng) ? initEng : "");
       if (wanted) wsEngineSel.value = wanted;
     }
-    wsEngineHintEl.textContent = WS_INSTALLED
-      ? _("Only engines with the selected spec's image installed · GPU is detected automatically.")
-      : _("All engines available · GPU is detected automatically.");
+    wsEngineHintEl.textContent =
+      _("GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).");
     wsUpdateMissingHints();
   }
 
@@ -353,9 +340,8 @@
     } catch (e) { /* Engine list stays empty (degraded) */ }
   }
 
-  // Checks on which engines the chosen spec is installed
-  // (spec_status; fallback: images[].spec_name).
-  // Offline engines cannot be verified → drop out when filtering.
+  // Checks on which engines the chosen spec's image (current version =
+  // spec.tags) is ready — only for the label, no filtering.
   function wsRefreshInstalled() {
     wsEngineRefreshP = (async () => {
       const spec = WS_SPECS.find(x => x.name === wsSpecSel.value);
@@ -367,10 +353,12 @@
             { credentials: "same-origin" });
           if (!res.ok) throw new Error(res.status);
           const data = await res.json();
-          const st = (data.spec_status || {})[String(spec.id)];
-          if (st) return { name: a.name, installed: !!st.installed, ok: true };
-          // Fallback: spec_status empty (e.g. agent without support) → compare image list
-          return { name: a.name, installed: (data.images || []).some(i => i.spec_name === spec.name), ok: true };
+          const tags = spec.tags || [];
+          const images = data.images || [];
+          const ready = tags.length
+            ? images.some(i => tags.includes(i.ref) && !i.building && !i.build_failed)
+            : images.some(i => i.spec_name === spec.name);
+          return { name: a.name, installed: ready, ok: true };
         } catch (e) {
           return { name: a.name, installed: false, ok: false }; // offline/unavailable
         }

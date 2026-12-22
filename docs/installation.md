@@ -352,8 +352,10 @@ Name: compute-2   URL: http://host.docker.internal:8702   Key: …
 Each engine has a test button and GPU checkboxes (GPUs reported by the
 engine; default all, "none" = CPU only). Changes are saved immediately. The
 status area shows the health of all engines (30-second cache). Image specs
-(the Docker images of workspace tasks) are installed on the engines from
-the same page. Courses can add their own engines in the course settings.
+(the Docker images of workspace tasks) are managed on the same page; there is
+no manual installation — the image is built automatically on a task's engines
+when the workspace task is saved. Each engine row lists its images (delete to
+free up space). Courses can add their own engines in the course settings.
 
 ### 4.4 Operational checks
 

@@ -54,7 +54,7 @@ from starlette.websockets import WebSocket as StarletteWebSocket
 from compute_agent.auth import make_token
 from compute_agent.preview_pipe import (HeadError, build_request_head,
                                         parse_response_head, read_head)
-from config import PREVIEW_AGENT_PORT, PREVIEW_BASE_DOMAIN, SECRET_KEY
+from config import PREVIEW_BASE_DOMAIN, SECRET_KEY
 from services import i18n
 from services.i18n import tr
 
@@ -427,10 +427,13 @@ class PreviewSubdomainMiddleware:
 # ── Agent link: TCP + WS frames + chunked ──────────────────────
 
 async def _connect_agent(agent_url: str):
+    """Raw connection to the agent's public port (same as the API: the agent
+    front answers /ws-preview/… itself, see compute_agent/preview.py)."""
     split = urlsplit(agent_url)
     host = split.hostname or "127.0.0.1"
+    port = split.port or (443 if split.scheme == "https" else 80)
     return await asyncio.wait_for(
-        asyncio.open_connection(host, PREVIEW_AGENT_PORT), timeout=5)
+        asyncio.open_connection(host, port), timeout=5)
 
 
 async def _aclose(writer) -> None:

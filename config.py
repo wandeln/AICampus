@@ -78,9 +78,6 @@ VERSION_SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8000"))
 DEBUG = os.getenv("DEBUG", "true").lower() in ("true", "1", "yes")
-# Port of the agent preview server (compute_agent, PREVIEW_AGENT_PORT there;
-# agent network only, no host publish) — target of the backend preview proxy.
-PREVIEW_AGENT_PORT = int(os.getenv("PREVIEW_AGENT_PORT", "8701"))
 # Base domain of the preview subdomains (workspace web UIs): each app
 # gets https://<task>-<port>-<user>-<h6>.<PREVIEW_BASE_DOMAIN>/ —
 # the apps run on / (no base path), routing/auth is handled by the

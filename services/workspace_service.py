@@ -2442,3 +2442,119 @@ class WorkspaceService:
 
 # Singleton (stateless — the session always comes along)
 workspace_service = WorkspaceService()
+
+
+# ═══════════════════════════════════════════════════════════════════
+# Shared by the web LLM generator (api/tutor.py) and MCP (api/mcp_server.py)
+# ═══════════════════════════════════════════════════════════════════
+
+def environment_context(session: Session, course_id: int) -> tuple[list[dict], list[dict]]:
+    """(engines, image_specs) for choosing a work environment.
+    engines: workspace_service.status() entries + "installed_specs"
+    (specs already built on that engine; offline → empty)."""
+    from services import image_spec_service
+    engines = workspace_service.status(session, course_id).get("agents") or []
+    specs = image_spec_service.list_specs(session, course_id)
+    for a in engines:
+        a["installed_specs"] = []
+        if not specs:
+            continue
+        try:
+            statuses = workspace_service.client_for(a).images_spec_status(
+                [{"name": s["name"], "dockerfile": s["dockerfile"]} for s in specs])
+        except ComputeAgentError:
+            continue
+        for s, st in zip(specs, statuses):
+            if isinstance(st, dict) and st.get("installed"):
+                a["installed_specs"].append(
+                    {"name": s["name"], "dockerfile": s["dockerfile"]})
+    return engines, specs
+
+
+def apply_workspace_changes(session: Session, task: Task, cleaned: dict,
+                            strict: bool = False) -> dict:
+    """Apply validated changes (output of validate_workspace_generation:
+    env, files (content|edits|data), delete_files, folders, workspace_image,
+    workspace_engines) to a workspace task, commit and schedule the sync.
+
+    strict=False (web LLM): unknown image/engine names are discarded.
+    strict=True (MCP): they raise. ValueError on invalid input (files
+    written before the error stay written — like a manual save).
+    Returns a summary dict (written/edited/deleted/warnings/…)."""
+    from services import file_edits, image_spec_service
+    res: dict = {}
+    changed = False
+    if cleaned.get("env"):
+        try:
+            apply_workspace_env_fields(task, cleaned["env"])
+        except HTTPException as e:
+            raise ValueError(e.detail) from e
+        changed = True
+    written: list[str] = []
+    edited: list[str] = []
+    deleted: list[str] = []
+    warnings: list[str] = []
+    total = sum(f.size for f in workspace_service.task_files(session, task))
+    for f in cleaned.get("files") or []:
+        p = f["path"]
+        if "edits" in f:
+            if workspace_service.get_task_file(session, task, p) is None:
+                raise ValueError(tr("LLM edits for “{path}” not possible: "
+                                    "file does not exist in the task.", path=p))
+            try:
+                existing = file_disk_path(task.id, p).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as e:
+                raise ValueError(tr("LLM edits for “{path}” not possible: "
+                                    "not a readable text file (binary file?).", path=p)) from e
+            new_content, applied, warns = file_edits.apply_file_edits(existing, f["edits"])
+            warnings.extend(warns)
+            data = new_content.encode("utf-8")
+            edited.append(tr("{path} ({n} edits)", path=p, n=applied))
+        else:  # "data" = bytes from a URL upload (MCP), otherwise text content
+            data = f["data"] if "data" in f else f["content"].encode("utf-8")
+            written.append(p)
+        total += len(data)
+        if total > MAX_WORKSPACE_TOTAL_BYTES:
+            raise ValueError(tr("Workspace volume exceeded (max. 512 MB in total)."))
+        workspace_service.save_task_file(session, task, p, data, access=f.get("access"))
+    # Deletions: ONLY real task files — init artifacts (no DB row) are skipped.
+    for p in cleaned.get("delete_files") or []:
+        if workspace_service.get_task_file(session, task, p) is None:
+            warnings.append(
+                tr("“{path}” not deleted: does not exist as a task file "
+                   "(possibly a .init.sh result — managed by the init build).", path=p))
+            continue
+        workspace_service.delete_task_file(session, task, p)
+        deleted.append(p)
+    for p, a in (cleaned.get("folders") or {}).items():
+        workspace_service.set_folder_access(session, task, p, a)
+        changed = True
+    if written or edited or deleted:
+        changed = True
+    if "workspace_image" in cleaned:
+        name = cleaned["workspace_image"]
+        if name and image_spec_service.resolve_spec(session, task.course_id, name):
+            task.workspace_image = name
+        elif strict:
+            raise ValueError(tr("Image spec '{name}' does not exist (global or course)",
+                                name=name))
+        res["workspace_image"] = name if (name and task.workspace_image == name) else None
+        changed = True
+    if "workspace_engines" in cleaned:
+        known = {a["name"] for a in workspace_service.get_agents(session, task.course_id)}
+        wanted = cleaned["workspace_engines"] or []
+        missing = [n for n in wanted if n not in known]
+        if strict and missing:
+            raise ValueError(tr("Workspace task: compute engine(s) not registered: {names}.",
+                                names=', '.join(missing)))
+        names = [n for n in wanted if n in known]
+        task.workspace_engines = json.dumps(names) if names else None
+        res["workspace_engines"] = names or None
+        changed = True
+    if changed:
+        session.add(task)
+        session.commit()
+        schedule_task_sync(task.id)
+    res.update({"written": written, "edited": edited, "deleted": deleted,
+                "warnings": warnings, "changed": changed})
+    return res

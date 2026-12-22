@@ -28,7 +28,6 @@ the admin API.
 | `DEBUG` | `true` | Debug mode; also enables `/docs`, `/redoc`, `/openapi.json` — **set `false` in production** |
 | `DATABASE_URL` | `sqlite:///<repo>/data/aicampus.db` | SQLAlchemy URL. SQLite (WAL mode) is the supported database; in Docker the compose file sets `sqlite:////app/data/aicampus.db` |
 | `PUBLIC_DOMAIN` | *(empty)* | Public domain used for URLs shown in the UI (e.g. the MCP URL in the user settings). Empty = derived from the request |
-| `PREVIEW_AGENT_PORT` | `8701` | Port of the agent's preview server (agent network only) — target of the backend preview proxy |
 | `PREVIEW_BASE_DOMAIN` | *(empty = off)* | Base domain for **preview subdomains** of workspace web UIs: each app gets `https://<task>-<port>-<user>-<h6>.<domain>/`. Requires wildcard DNS + wildcard TLS certificate + an nginx server block without `X-Frame-Options` ([installation.md §3.3](installation.md#33-preview-subdomains-wildcard-dns--certificate-via-dns-01)). Empty = previews run through the same-origin proxy `/preview/…` |
 | `CAMPUS_TIMEZONE` | `Europe/Berlin` | Time zone for deadlines without an explicit zone (MCP, legacy data); the web UI sends the browser's zone |
 

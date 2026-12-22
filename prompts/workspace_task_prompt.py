@@ -119,10 +119,12 @@ with the same name — each spec is a Dockerfile describing the environment):
 Choice of environment:
 - Choose the image (workspace_image) so that the environment fits the task
   (language/packages) — read the Dockerfiles of the image specs and the
-  installation list of the engines. The chosen image must be installed on at least
-  one of the chosen engines.
-- If individual packages are missing in the chosen image, .init.sh may add them with
-  `pip install` (built once into the task image).
+  installation list of the engines. Prefer an image that is already installed
+  on the chosen engine (otherwise it is built automatically when the task is
+  saved — takes a few minutes until students can start).
+- Image specs are FEW shared base environments: everything task-specific
+  (extra pip/apt packages, datasets) belongs in .init.sh (built once into
+  the task image).
   Larger environment gaps belong in a suitable/new image spec
   (proposed_image_spec).
 {% else %}
@@ -275,8 +277,8 @@ test behavior of test.sh/.test_private.sh).
   (called via `bash <script>`, shebang optional).
 {% if require_image_selection %}
 - "workspace_image": Name of ONE of the IMAGE SPECS above (string, MANDATORY).
-  The chosen spec must fit the content (language/packages) and be installed on
-  at least one of the chosen engines.
+  The chosen spec must fit the content (language/packages); ideally it is
+  already installed on the chosen engine.
 - "workspace_engines": List of engine names from the engine list above
   (ordered; v1: ONLY ONE name), MANDATORY at least one name.
   For GPU training choose an engine WITH GPU (see health info).
@@ -411,3 +413,44 @@ ALLOWED FIELDS (process in this order): {{ generate_list }}
 TOPIC / TUTOR'S INSTRUCTION:
 {{ topic }}
 """
+
+
+MCP_WORKSPACE_PREFACE = """\
+WORKSPACE TASKS VIA MCP — the rules below are shared with the web UI's
+LLM generator. They speak of "keys"/"fields"; via MCP these are the
+PARAMETERS of create_task(type="workspace", …) / edit_task(…):
+files, delete_files (edit_task only), folders, env, workspace_image,
+workspace_engines — plus title, description, model_solution, max_points.
+Ignore the JSON-output rules (no "ALLOWED FIELDS" list): pass the values as
+tool parameters. Choose workspace_image + workspace_engines with
+list_workspace_environments(course_id); inspect existing tasks with
+read_task / read_workspace_file. Max. 20 files per call (text: 100 KB per
+file, 1 MB per call) — call edit_task again for more. Binary or larger files
+that belong to the task (images, PDFs, small/private datasets): pass
+{"path", "url", "access"} with an https:// or data:…;base64 URL instead of
+"content" (max. 50 MB per file). Large PUBLIC datasets still belong in
+.init.sh (downloaded once per engine, not stored in AICampus).
+After saving, the task is synced to the engines and the init build
+(.init.sh) runs in the background (status: read_task → workspace.sync).
+New image specs (Dockerfiles) can only be created in the web UI.
+"""
+
+
+def workspace_manual_text() -> str:
+    """Workspace rules for MCP clients (from the generator prompt, without
+    the course/assignment parts)."""
+    import re
+    from jinja2 import Template
+    marker = "§§FILES§§"
+    txt = Template(WORKSPACE_TASK_PROMPT_TEMPLATE).render(
+        require_image_selection=True, engines=[], image_specs=[],
+        current_files=[{"path": marker, "content": ""}],
+        generate_list='"files", "delete_files"', course_context="",
+        topic="", difficulty="", max_points="")
+    body = txt[txt.index("MEANING OF THE ALLOWED KEYS"):txt.index("\n==========\nASSIGNMENT")]
+    # drop the (dummy) existing-files listing, keep the edits/delete docs
+    a = body.index("EXISTING FILES OF THE TASK")
+    b = body.index("LOCAL FILE EDITING")
+    body = re.sub(r"\n{3,}", "\n\n", body[:a] + body[b:])
+    return (MCP_WORKSPACE_PREFACE + "\n" + body.strip()
+            + "\n\nDATASET CATALOG (for .init.sh downloads):\n" + DATASET_CATALOG)

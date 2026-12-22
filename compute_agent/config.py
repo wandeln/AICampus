@@ -33,10 +33,13 @@ HOST: str = os.getenv("AGENT_HOST", "127.0.0.1")
 # engine). The agent uses its own AGENT_KEY as HMAC for this.
 AICAMPUS_URL: str = os.getenv("AICAMPUS_URL", "").strip()
 PORT: int = int(os.getenv("AGENT_PORT", "8700"))
-# Preview tunnel (raw asyncio, see preview.py): reachable only via the
-# Compose network (NO host publish); the only client is the AICampus
-# backend preview proxy (ASGI routes on the backend main port,
-# see services/preview_proxy.py).
+# Single public port: the raw preview front (preview.py) listens on
+# HOST:PORT, answers preview requests itself and passes everything else
+# byte-for-byte to the API (uvicorn) on 127.0.0.1:API_INTERNAL_PORT. So remote
+# engines need only ONE port/tunnel for API + preview.
+API_INTERNAL_PORT: int = int(os.getenv("AGENT_API_INTERNAL_PORT", "8699"))
+# Legacy second preview port (Compose network only) — kept for AICampus
+# versions that still connect to it.
 PREVIEW_PORT: int = int(os.getenv("PREVIEW_PORT", "8701"))
 
 # ── Directories on this host ──────────────────────────────────────

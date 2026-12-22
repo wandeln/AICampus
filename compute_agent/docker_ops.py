@@ -221,10 +221,15 @@ def resolve_image(image: str) -> str:
         except DockerError as e:
             raise DockerError(f"Image-Pull fehlgeschlagen: {e}", 409) from e
     if not image_exists(image):
+        if image.startswith("aicampus/spec/") and spec_build_running(image):
+            raise DockerError(
+                f"Image {image} wird gerade gebaut — bitte in ein paar "
+                "Minuten erneut versuchen", 409)
         if image.startswith("aicampus/spec/"):
             raise DockerError(
-                f"Image {image} fehlt auf diesem Node — bitte die "
-                "Image-Spec in der AICampus-UI auf der Engine installieren", 409)
+                f"Image {image} fehlt auf diesem Node — es wird beim "
+                "Speichern der Aufgabe automatisch gebaut (Status in der "
+                "Aufgabe ansehen)", 409)
         if image.startswith("aicampus/task/"):
             raise DockerError(
                 f"Task-Image {image} fehlt auf diesem Node — die "
@@ -373,13 +378,19 @@ def _do_spec_build(ref: str, dockerfile: str,
     with tempfile.TemporaryDirectory(prefix="aicampus-imgbuild-") as tmp:
         ctx = Path(tmp)
         (ctx / "Dockerfile").write_text(dockerfile, encoding="utf-8")
-        args = ["docker", "build", "-t", ref, "-f", str(ctx / "Dockerfile")]
+        # Same isolated network as init builds (netguard: internet yes,
+        # internal networks/tailnet/host ports no). Works with the classic
+        # builder (the agent image has no buildx; BuildKit would reject a
+        # custom network → the build fails loudly instead of running open).
+        args = ["docker", "build", "--network", INIT_NETWORK,
+                "-t", ref, "-f", str(ctx / "Dockerfile")]
         if spec_name:
             args += ["--label", f"aicampus.spec.name={spec_name}"]
         if spec_hash:
             args += ["--label", f"aicampus.spec.hash={spec_hash}"]
         args.append(str(ctx))
         try:
+            ensure_network(INIT_NETWORK)
             proc = subprocess.run(
                 args,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=_BUILD_TIMEOUT)
@@ -447,6 +458,18 @@ def install_spec_image(spec_dict: dict) -> dict:
     return {"status": status,
             "tags": [d["ref"] for d in details],
             "details": details}
+
+
+def spec_build_running(ref: str) -> bool:
+    with _BUILDS_LOCK:
+        return (_BUILDS.get(ref) or {}).get("status") == "building"
+
+
+def wait_spec_build(ref: str, timeout: float = _BUILD_TIMEOUT) -> None:
+    """Block while a spec build for `ref` runs on this node."""
+    end = time.time() + timeout
+    while spec_build_running(ref) and time.time() < end:
+        time.sleep(5)
 
 
 def spec_image_status(spec_dict: dict) -> dict:
@@ -2429,6 +2452,10 @@ def _do_init_build(id_key: str, course: int, task: int, init_hash: str,
                    readonly_paths: list[str], hidden_paths: list[str],
                    folders: list[str]) -> None:
     """2-phase init build + cleanup of the old task image variants."""
+    # Task save starts the spec build and the init build together: the init
+    # build needs the spec image as its base → wait until that build is done.
+    _set_init_status(id_key, "building", log_tail=f"Warte auf Image-Build {image} …")
+    wait_spec_build(image)
     _do_init_build_core(id_key, course, task, init_hash, image, deadline,
                         readonly_paths, hidden_paths, folders)
     # Clean up AFTER the build (the build container is removed in finally

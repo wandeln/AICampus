@@ -96,6 +96,17 @@ from services.mc_service import McValidationError, mc_total_points, parse_mc_dat
 from services.media_service import sync_media_usages
 from services.slides_service import SlideError, apply_slide_edits, parse_slides
 from services.timeutil import deadline_from_local, deadline_iso
+from services.workspace_presets import validate_workspace_generation
+from services.workspace_service import (
+    MAX_FILE_BYTES as WS_MAX_FILE_BYTES,
+    apply_workspace_changes,
+    effective_file_access,
+    environment_context,
+    file_disk_path,
+    task_workspace_dir,
+    workspace_service,
+)
+from prompts.workspace_task_prompt import workspace_manual_text
 
 logger = logging.getLogger(__name__)
 
@@ -362,9 +373,11 @@ _MCP_INSTRUCTIONS = (
         "(Markdown, also targeted via description_edits), teaser and course language "
         "(individual fields possible). "
         "Exercise tasks: "
-        "create_task (type 'text', 'mc', 'upload', 'extern' or 'applet' — workspace tasks only "
-        "in the course web UI) and edit_task (existing tasks, incl. "
-        "MC question replacement); upload tasks: set the template/sample solution file "
+        "create_task (type 'text', 'mc', 'upload', 'extern', 'applet' or 'workspace') and "
+        "edit_task (existing tasks, incl. MC question replacement); workspace tasks "
+        "(coding in a Docker container per student): rules via workspace_manual(), "
+        "environments via list_workspace_environments, files via read_workspace_file; "
+        "upload tasks: set the template/sample solution file "
         "with set_upload_task_file (text, data: URL or URL) and read it "
         "with read_upload_task_file (tutor/prof). "
         "Course calendar: list_events (all), create_event / edit_event / "
@@ -442,7 +455,8 @@ def _record_call(ok: bool, error: Optional[str] = None) -> None:
 
 
 _READ_PREFIXES = ("list_", "read_", "search_", "get_")
-_READ_TOOLS = {"aicampus_mcp_instructions", "course_overview", "markdown_manual"}
+_READ_TOOLS = {"aicampus_mcp_instructions", "course_overview", "markdown_manual",
+               "workspace_manual"}
 
 
 def _tool_annotations(name: str) -> ToolAnnotations:
@@ -968,6 +982,10 @@ async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
                 )
         if task.task_type.value == "applet":
             out["applet_src"] = task.applet_src
+        if task.task_type.value == "workspace" and tutor:
+            out["workspace"] = _workspace_info(session, task)
+            out["hint"] = ("Read file content: read_workspace_file(course_id, task_id, path); "
+                           "rules: workspace_manual()")
         if tutor and task.model_solution:
             out["model_solution"] = task.model_solution
         if task.task_type.value == "mc" and task.mc_data:
@@ -981,6 +999,167 @@ async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
             except McValidationError:
                 pass
         return _json(out)
+
+
+_WS_ENV_FIELDS = ("workspace_timeout", "workspace_cpu", "workspace_memory",
+                  "workspace_disk_quota", "workspace_internet", "workspace_main_file")
+
+
+def _workspace_info(session: Session, task: Task) -> dict:
+    """Workspace details of a task for read_task (tutor view)."""
+    fm = workspace_service.folder_map(session, task)
+    names = {a["url"]: a["name"] for a in workspace_service.get_agents(session, task.course_id)}
+    try:
+        sync = json.loads(task.workspace_assets_status or "{}")
+    except ValueError:
+        sync = {}
+    return {
+        "workspace_image": task.workspace_image,
+        "workspace_engines": workspace_service.task_engine_names(task) or [],
+        "env": {k: getattr(task, k) for k in _WS_ENV_FIELDS},
+        "folders": fm,
+        "files": [
+            {"path": f.path, "size": f.size,
+             "access": effective_file_access(f.path, f.access, fm),
+             **({"binary": True} if f.is_binary else {})}
+            for f in workspace_service.task_files(session, task)
+        ],
+        "ready": workspace_service.validate_task_ready(session, task) or "ok",
+        "sync": {names.get(k, k): v for k, v in sync.items()},
+    }
+
+
+def _workspace_task(session: Session, course_id: int, ref: Union[int, str]) -> Task:
+    task = _resolve(session, Task, course_id, ref, "Task")
+    if task.task_type.value != "workspace":
+        raise McpToolError("Not a workspace task.")
+    return task
+
+
+async def _workspace_changes(**params) -> dict:
+    """Validate the workspace parameters of create_task/edit_task (only the
+    passed ones) — same validation as the web LLM generator. Files with
+    "url" (https:// or data: URL) are downloaded → "data" (bytes)."""
+    files = params.get("files")
+    urls: dict[int, str] = {}
+    if isinstance(files, list):
+        stub = []
+        for f in files:
+            if isinstance(f, dict) and "url" in f:
+                if "content" in f or "edits" in f:
+                    raise McpToolError(f"'{f.get('path')}': exactly one of content / edits / url.")
+                urls[len(stub)] = str(f.get("url") or "").strip()
+                f = {"path": f.get("path"), "content": "",
+                     **({"access": f["access"]} if f.get("access") is not None else {})}
+            stub.append(f)
+        params["files"] = stub
+    data = {k: v for k, v in params.items() if v is not None}
+    if not data:
+        return {}
+    try:
+        cleaned = validate_workspace_generation(data)
+    except ValueError as e:
+        raise McpToolError(str(e))
+    for i, src in urls.items():
+        entry = cleaned["files"][i]
+        if src.startswith("data:"):
+            raw = _decode_data_url(src)
+        elif src.startswith(("http://", "https://")):
+            raw = await _fetch_file_bytes(src, WS_MAX_FILE_BYTES, timeout=60.0)
+        else:
+            raise McpToolError(f"'{entry['path']}': url must be https:// or a data: URL.")
+        if len(raw) > WS_MAX_FILE_BYTES:
+            raise McpToolError(f"'{entry['path']}': file too large "
+                               f"(max. {WS_MAX_FILE_BYTES // (1024 * 1024)} MB).")
+        entry.pop("content")
+        entry["data"] = raw
+    return cleaned
+
+
+def _check_workspace_names(session: Session, course_id: int, ws: dict) -> None:
+    """Image spec / engine names must exist (checked BEFORE writing)."""
+    from services import image_spec_service
+    name = ws.get("workspace_image")
+    if name and image_spec_service.resolve_spec(session, course_id, name) is None:
+        raise McpToolError(f"Image spec '{name}' does not exist "
+                           "(list: list_workspace_environments).")
+    known = {a["name"] for a in workspace_service.get_agents(session, course_id)}
+    missing = [n for n in ws.get("workspace_engines") or [] if n not in known]
+    if missing:
+        raise McpToolError(f"Unknown compute engine(s): {', '.join(missing)} "
+                           "(list: list_workspace_environments).")
+
+
+def _ws_summary(res: dict) -> dict:
+    return {k: res[k] for k in ("written", "edited", "deleted", "warnings") if res.get(k)}
+
+
+@mcp_tool
+async def workspace_manual(ctx: Context) -> str:
+    """Rules for workspace tasks (code runs in a Docker container per
+    student): file/access model (✏️ editable / 🔒 readonly / 👤 hidden),
+    system scripts (run.sh, test.sh, .init.sh, .test_private.sh,
+    .solution/ …), environment fields, preview apps / Linux desktop,
+    dataset catalog. Call BEFORE create_task(type="workspace") or editing
+    workspace files."""
+    with Session(engine) as session:
+        _auth(ctx, session, None, tool_name="workspace_manual")
+    return workspace_manual_text()
+
+
+@mcp_tool
+async def list_workspace_environments(course_id: int, ctx: Context) -> str:
+    """Work environments for workspace tasks (tutor/prof): compute engines
+    (online, GPU, image specs already installed there) and the image specs
+    (name + Dockerfile; course specs override global ones). Choose
+    workspace_image (spec name) + workspace_engines (engine names) from it."""
+    with Session(engine) as session:
+        _user, _token, role = _auth(ctx, session, course_id,
+                                    tool_name="list_workspace_environments")
+        if not _is_tutor(role):
+            raise McpToolError("Only for tutors/profs of the course.")
+        engines, specs = environment_context(session, course_id)
+        return _json({
+            "engines": [{"name": a["name"], "online": bool(a.get("healthy")),
+                         "gpu": a.get("gpu_info") or None,
+                         "installed_specs": [x["name"] for x in a.get("installed_specs") or []]}
+                        for a in engines],
+            "image_specs": [{"name": x["name"], "scope": x.get("scope"),
+                             "dockerfile": x.get("dockerfile")} for x in specs],
+        })
+
+
+@mcp_tool
+async def read_workspace_file(course_id: int, ref: Union[int, str], path: str,
+                              ctx: Context) -> str:
+    """Content of a file of a workspace task (tutor/prof; all access classes
+    incl. 👤 hidden). ref = task ID or exact title; path = relative path
+    from read_task → workspace.files. Text files only (max. 200 KB shown)."""
+    with Session(engine) as session:
+        _user, _token, role = _auth(ctx, session, course_id, tool_name="read_workspace_file")
+        if not _is_tutor(role):
+            raise McpToolError("Only for tutors/profs of the course.")
+        task = _workspace_task(session, course_id, ref)
+        p = str(path or "").replace("\\", "/").lstrip("/")
+        row = workspace_service.get_task_file(session, task, p)
+        if row is None:
+            raise McpToolError(f"File '{p}' not found (list: read_task → workspace.files).")
+        if row.is_binary:
+            raise McpToolError(f"'{p}' is a binary file ({row.size} bytes) — not readable via MCP.")
+        fp = file_disk_path(task.id, p)
+        if not fp.resolve().is_relative_to(task_workspace_dir(task.id).resolve()):
+            raise McpToolError("Invalid path.")
+        try:
+            raw = fp.read_bytes()
+        except OSError:
+            raise McpToolError(f"File '{p}' missing on disk.")
+        try:
+            text = raw[:200_000].decode("utf-8")
+        except UnicodeDecodeError:
+            raise McpToolError(f"'{p}' is not a UTF-8 text file.")
+        if len(raw) > 200_000:
+            text += f"\n… (truncated, {len(raw)} bytes in total)"
+        return text
 
 
 @mcp_tool
@@ -2768,6 +2947,11 @@ async def create_task(
     text_template: Optional[str] = None,
     mc_questions: Optional[list[dict]] = None,
     applet_src: Optional[str] = None,
+    files: Optional[list[dict]] = None,
+    folders: Optional[dict] = None,
+    env: Optional[dict] = None,
+    workspace_image: Optional[str] = None,
+    workspace_engines: Optional[list[str]] = None,
     is_visible: bool = False,
     version_label: Optional[str] = None,
 ) -> str:
@@ -2782,9 +2966,11 @@ async def create_task(
     interactive HTML applet grades by itself and submits via
     AICampus.submit({points, feedback}) — create the applet beforehand with
     create_applet, task mode see markdown_manual("applet");
-    keep the task description as SHORT as possible, the applet itself self-explanatory).
-    Workspace tasks
-    (code runs) are NOT supported via MCP — please use the course web UI.
+    keep the task description as SHORT as possible, the applet itself self-explanatory)
+    or "workspace" (coding task: students work in their own Docker
+    container with files + shell scripts; graded via test scripts + LLM —
+    READ workspace_manual() FIRST and pick workspace_image/workspace_engines
+    via list_workspace_environments).
 
     description / text_template / model_solution: AICampus Markdown as
     in the script (details: markdown_manual("script")) — **bold**, lists,
@@ -2819,6 +3005,15 @@ async def create_task(
     Rules: at least 2 options per question; multi_select=false → exactly ONE
     correct option; multi_select=true → at least 1 correct AND at least 1
     wrong; at least 1 point in total.
+    files / folders / env / workspace_image / workspace_engines
+    (type="workspace" only; format + conventions: workspace_manual()):
+    files = [{"path": "main.py", "content": "...", "access": null|"readonly"|"hidden"}]
+    (max. 20 per call); binary/other files (images, small datasets, PDFs):
+    {"path": …, "url": "https://…" or "data:…;base64,…"} instead of "content"
+    (max. 50 MB per file; large public datasets better via .init.sh), folders = {"data": "readonly", ".solution": "hidden"},
+    env = {"workspace_timeout": s, "workspace_cpu": n, "workspace_memory": GB,
+    "workspace_disk_quota": GB, "workspace_internet": bool, "workspace_main_file": path},
+    workspace_image = image spec name, workspace_engines = [engine name] (both required).
     max_attempts: max. number of attempts (optional, omitted =
     unlimited). deadline: "2025-02-15T23:59" (optional; without time zone
     = campus zone Europe/Berlin, stored internally in UTC).
@@ -2827,12 +3022,23 @@ async def create_task(
     label for the initial version (default "Created")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_task")
-        if type not in ("text", "mc", "upload", "extern", "applet"):
+        if type not in ("text", "mc", "upload", "extern", "applet", "workspace"):
             raise McpToolError(
-                "type must be 'text', 'mc', 'upload', 'extern' or 'applet' "
-                "(workspace tasks are not supported via MCP — "
-                "please create them in the course web UI)."
-            )
+                "type must be 'text', 'mc', 'upload', 'extern', 'applet' or 'workspace'.")
+        ws = await _workspace_changes(files=files, folders=folders, env=env,
+                                workspace_image=workspace_image,
+                                workspace_engines=workspace_engines)
+        if type == "workspace":
+            if not ws.get("workspace_image") or not ws.get("workspace_engines"):
+                raise McpToolError(
+                    "type='workspace' requires workspace_image and workspace_engines "
+                    "(choose via list_workspace_environments).")
+            # check names BEFORE creating the task (no half-created task)
+            _check_workspace_names(session, course_id, ws)
+        elif ws:
+            raise McpToolError(
+                "files/folders/env/workspace_image/workspace_engines are only allowed "
+                "for type='workspace'.")
         if not (title or "").strip():
             raise McpToolError("The title must not be empty.")
         if not (description or "").strip():
@@ -2852,7 +3058,7 @@ async def create_task(
         else:
             if mc_questions is not None:
                 raise McpToolError("mc_questions is only allowed for type='mc'.")
-            if type in ("upload", "extern", "applet") and text_template is not None:
+            if type in ("upload", "extern", "applet", "workspace") and text_template is not None:
                 raise McpToolError("text_template is only allowed for type='text'.")
             if max_points is None:
                 raise McpToolError(f"type='{type}' requires max_points.")
@@ -2889,6 +3095,18 @@ async def create_task(
         session.commit()
         session.refresh(task)
         sync_media_usages(session, course_id)
+        ws_result: dict = {}
+        if type == "workspace":
+            # stale-dir protection (task ID reuse) — like the web UI
+            import shutil
+            shutil.rmtree(task_workspace_dir(task.id), ignore_errors=True)
+            try:
+                ws_result = apply_workspace_changes(session, task, ws, strict=True)
+                workspace_service.ensure_system_stubs(session, task)
+            except ValueError as e:
+                raise McpToolError(
+                    f"Task {task.id} created, but the workspace setup failed: {e} — "
+                    "fix it with edit_task.")
         version_service.mark_created(session, user, "task", int(task.id), name=version_label)
         return _json({
             "id": task.id,
@@ -2907,7 +3125,12 @@ async def create_task(
                    if task.task_type.value == "extern" else "")
                 + (" The applet grades by itself (AICampus.submit({points, feedback}))."
                    if task.task_type.value == "applet" else "")
+                + (" Workspace: files saved; sync + init build run in the background "
+                   "(status: read_task → workspace.sync). Test the sample solution in the "
+                   "web UI (🧪 Test sample solution)."
+                   if type == "workspace" else "")
             ),
+            **({"workspace": _ws_summary(ws_result)} if ws_result else {}),
         })
 
 
@@ -2927,6 +3150,12 @@ async def edit_task(
     text_template: Optional[str] = None,
     mc_questions: Optional[list[dict]] = None,
     applet_src: Optional[str] = None,
+    files: Optional[list[dict]] = None,
+    delete_files: Optional[list[str]] = None,
+    folders: Optional[dict] = None,
+    env: Optional[dict] = None,
+    workspace_image: Optional[str] = None,
+    workspace_engines: Optional[list[str]] = None,
     version_label: Optional[str] = None,
 ) -> str:
     """Edits an existing exercise task. ref = task ID or
@@ -2948,6 +3177,13 @@ async def edit_task(
       (format as in create_task)
     - applet_src: only for applet tasks — applet URL incl. optional
       #parameter hash (e.g. "/media/3/ab12.html#level=3")
+    - files / delete_files / folders / env / workspace_image / workspace_engines:
+      only for workspace tasks (rules: workspace_manual()). files: ONLY new or
+      changed files — full text via "content", a download via "url"
+      (https:// or data: URL, e.g. binary files), or local changes via
+      "edits": [{"op": "replace_span", "old": "...", "new": "..."}]
+      (read the file first: read_workspace_file). delete_files: list of paths.
+      folders: {path: "readonly"|"hidden"}. env: only the keys to change.
 
     After the edit, the version "MCP Edit" (new state) is created
     automatically — the previous state is the version before it
@@ -2960,12 +3196,14 @@ async def edit_task(
         params = (
             title, description, model_solution, max_points, max_attempts,
             deadline, hints_enabled, is_visible, text_template, mc_questions, applet_src,
+            files, delete_files, folders, env, workspace_image, workspace_engines,
         )
         if all(p is None for p in params):
             raise McpToolError(
                 "Nothing to change: specify at least one field (title, description, "
                 "model_solution, max_points, max_attempts, deadline, hints_enabled, "
-                "is_visible, text_template, mc_questions, applet_src)."
+                "is_visible, text_template, mc_questions, applet_src, files, delete_files, "
+                "folders, env, workspace_image, workspace_engines)."
             )
         _validate_deadline(deadline)
         if max_attempts is not None and max_attempts < 1:
@@ -2983,6 +3221,15 @@ async def edit_task(
             raise McpToolError("mc_questions is only allowed for MC tasks.")
         if applet_src is not None and ttype != TaskType.APPLET:
             raise McpToolError("applet_src is only allowed for applet tasks.")
+        ws = await _workspace_changes(files=files, delete_files=delete_files, folders=folders,
+                                env=env, workspace_image=workspace_image,
+                                workspace_engines=workspace_engines)
+        if ws and ttype != TaskType.WORKSPACE:
+            raise McpToolError(
+                "files/delete_files/folders/env/workspace_image/workspace_engines are only "
+                "allowed for workspace tasks.")
+        if ws:
+            _check_workspace_names(session, course_id, ws)
         if max_points is not None and ttype == TaskType.MC:
             raise McpToolError(
                 "For MC tasks, max_points is derived from the sum of the question points "
@@ -3031,6 +3278,15 @@ async def edit_task(
             if not task.applet_src:
                 raise McpToolError("applet_src must not be empty for applet tasks.")
             changed.append("applet_src")
+        ws_result: dict = {}
+        if ws:
+            try:
+                ws_result = apply_workspace_changes(session, task, ws, strict=True)
+            except ValueError as e:
+                raise McpToolError(str(e))
+            changed += [k for k in ws if k not in ("files", "delete_files")]
+            changed += ["files"] if ws_result["written"] or ws_result["edited"] else []
+            changed += ["delete_files"] if ws_result["deleted"] else []
         task.updated_at = datetime.now(timezone.utc)
         session.add(task)
         session.commit()
@@ -3043,6 +3299,7 @@ async def edit_task(
             "type": task.task_type.value,
             "max_points": task.max_points,
             "changed": changed,
+            **({"workspace": _ws_summary(ws_result)} if _ws_summary(ws_result) else {}),
             "note": version_note,
         })
 

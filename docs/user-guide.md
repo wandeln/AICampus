@@ -64,7 +64,9 @@ or remote, optional GPU).
   visible to students) or ✏️ editable.
 - **Image specs:** each task uses a Docker image (e.g. Python-ML, C++,
   webtop) from the global or course registry; the LLM can propose a new spec.
-  Engines and GPU access are chosen per task.
+  Engines and GPU access are chosen per task. Saving the task builds the image
+  on its engines automatically (first time: a few minutes); task-specific
+  packages/datasets go into `.init.sh`.
 - **Submission:** snapshot of the workspace (tar.gz). Tutors can open a
   submission in a separate **review workspace** and run it live; edits there
   are discarded.

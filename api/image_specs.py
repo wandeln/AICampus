@@ -3,15 +3,15 @@ Image spec endpoints: global specs (admin) + course specs (prof) +
 engine image proxy.
 
 Roles:
-- Admin: manage global specs (CRUD + LLM generation), install on
-  global AND course engines (course_id in the body).
-- Prof: manage course specs, install only on COURSE engines.
+- Admin: manage global specs (CRUD + LLM generation), list/delete images
+  on engines.
+- Prof: manage course specs, list/delete images on COURSE engines.
   (Global specs are readable in the course, editable only via the admin console.)
 - Tutor: read-only access to course specs + engine status (task editor:
   image spec/engine selection for workspace tasks).
 
-Engine selection for installation: `engine` = name from the effective
-agent registry (course override > global > .env).
+There is no manual installation: the task sync (workspace_service.on_task_saved)
+builds the spec image on the task's engines when a workspace task is saved.
 """
 
 import logging
@@ -86,24 +86,6 @@ def _get_spec_or_404(session: Session, spec_id: int) -> ImageSpec:
         raise HTTPException(404, tr("Image spec not found."))
     return row
 
-
-def _engine_spec_status(client, session: Session,
-                        course_id: Optional[int]) -> dict[str, dict]:
-    """spec_id → {refs, installed, building} on an engine (UI filter).
-
-    Optional: on errors (e.g. older agent version without /images/spec-status)
-    empty — the UI then shows all specs as installable (old behavior).
-    """
-    specs = image_spec_service.list_specs(session, course_id)
-    if not specs:
-        return {}
-    try:
-        statuses = client.images_spec_status(
-            [{"name": s["name"], "dockerfile": s["dockerfile"]} for s in specs])
-    except ComputeAgentError:
-        return {}
-    return {str(s["id"]): st for s, st in zip(specs, statuses)
-            if isinstance(st, dict)}
 
 
 def _json_body(request_body: dict, *fields: str) -> dict:
@@ -241,7 +223,7 @@ async def admin_delete_spec(
     return {"ok": True}
 
 
-# ── Admin: Engines + Installation ─────────────────────────────────
+# ── Admin: Engines + images ─────────────────────────────────
 
 @router.get("/api/admin/compute/engines/{name}/images")
 async def admin_engine_images(
@@ -254,10 +236,7 @@ async def admin_engine_images(
     agent = _agent_by_name(session, course_id, name)
     try:
         client = workspace_service.client_for(agent)
-        return {
-            "images": client.images_list(),
-            "spec_status": _engine_spec_status(client, session, course_id),
-        }
+        return {"images": client.images_list()}
     except ComputeAgentError as e:
         raise _engine_images_error(e)
 
@@ -277,51 +256,6 @@ async def admin_remove_engine_image(
     """
     body = _json_body(await request.json(), "ref")
     agent = _agent_by_name(session, None, name)
-    try:
-        result = workspace_service.client_for(agent).images_remove(
-            str(body["ref"]).strip(), force=bool(body.get("force")))
-    except ComputeAgentError as e:
-        raise _engine_images_error(e)
-    result.setdefault("ok", True)
-    return result
-
-
-@router.post("/api/admin/image-specs/{spec_id}/install")
-async def admin_install_spec(
-    spec_id: int,
-    request: Request,
-    session: Session = Depends(get_session),
-    user: User = Depends(require_global_admin()),
-):
-    """Install spec on an engine (idempotent; build in the background).
-
-    Body: {engine, course_id?} — without course_id: global engine registry.
-    """
-    _get_spec_or_404(session, spec_id)
-    body = _json_body(await request.json(), "engine")
-    agent = _agent_by_name(session, body.get("course_id"),
-                           str(body["engine"]).strip())
-    row = image_spec_service.get_by_id(session, spec_id)
-    try:
-        result = workspace_service.client_for(agent).images_install(
-            {"name": row.name, "dockerfile": row.dockerfile})
-    except ComputeAgentError as e:
-        raise _engine_images_error(e)
-    result["engine"] = agent["name"]
-    return result
-
-
-@router.delete("/api/admin/image-specs/{spec_id}/install")
-async def admin_uninstall_spec(
-    spec_id: int,
-    request: Request,
-    session: Session = Depends(get_session),
-    user: User = Depends(require_global_admin()),
-):
-    """Remove image tag from an engine. Body: {engine, ref, force?, course_id?}."""
-    body = _json_body(await request.json(), "engine", "ref")
-    agent = _agent_by_name(session, body.get("course_id"),
-                           str(body["engine"]).strip())
     try:
         result = workspace_service.client_for(agent).images_remove(
             str(body["ref"]).strip(), force=bool(body.get("force")))
@@ -414,7 +348,7 @@ async def course_delete_spec(
     return {"ok": True}
 
 
-# ── Course: engines + installation (COURSE engines only) ───────────────
+# ── Course: engines + images (COURSE engines only) ───────────────
 
 @router.get("/api/courses/{course_id}/compute/engines/{name}/images")
 async def course_engine_images(
@@ -427,10 +361,7 @@ async def course_engine_images(
     agent = _agent_by_name(session, course_id, name)
     try:
         client = workspace_service.client_for(agent)
-        return {
-            "images": client.images_list(),
-            "spec_status": _engine_spec_status(client, session, course_id),
-        }
+        return {"images": client.images_list()}
     except ComputeAgentError as e:
         raise _engine_images_error(e)
 
@@ -452,52 +383,6 @@ async def course_remove_engine_image(
     _check_course_prof_admin(user, course_id, session)
     body = _json_body(await request.json(), "ref")
     agent = _agent_by_name(session, course_id, name)
-    try:
-        result = workspace_service.client_for(agent).images_remove(
-            str(body["ref"]).strip(), force=bool(body.get("force")))
-    except ComputeAgentError as e:
-        raise _engine_images_error(e)
-    result.setdefault("ok", True)
-    return result
-
-
-@router.post("/api/courses/{course_id}/image-specs/{spec_id}/install")
-async def course_install_spec(
-    course_id: int,
-    spec_id: int,
-    request: Request,
-    session: Session = Depends(get_session),
-    user: User = Depends(get_current_user),
-):
-    """Install spec on a COURSE engine (course or global spec).
-
-    Body: {engine}
-    """
-    _check_course_prof_admin(user, course_id, session)
-    row = _get_spec_or_404(session, spec_id)
-    body = _json_body(await request.json(), "engine")
-    agent = _agent_by_name(session, course_id, str(body["engine"]).strip())
-    try:
-        result = workspace_service.client_for(agent).images_install(
-            {"name": row.name, "dockerfile": row.dockerfile})
-    except ComputeAgentError as e:
-        raise _engine_images_error(e)
-    result["engine"] = agent["name"]
-    return result
-
-
-@router.delete("/api/courses/{course_id}/image-specs/{spec_id}/install")
-async def course_uninstall_spec(
-    course_id: int,
-    spec_id: int,
-    request: Request,
-    session: Session = Depends(get_session),
-    user: User = Depends(get_current_user),
-):
-    """Remove image tag from a COURSE engine. Body: {engine, ref, force?}."""
-    _check_course_prof_admin(user, course_id, session)
-    body = _json_body(await request.json(), "engine", "ref")
-    agent = _agent_by_name(session, course_id, str(body["engine"]).strip())
     try:
         result = workspace_service.client_for(agent).images_remove(
             str(body["ref"]).strip(), force=bool(body.get("force")))

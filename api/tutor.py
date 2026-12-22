@@ -51,7 +51,6 @@ from database.models import (
 )
 from services.auth_service import get_current_user, require_course_access
 from services.i18n import tr
-from services import file_edits
 from services import notifications
 from services import trash_service
 from services import version_service
@@ -88,11 +87,13 @@ from services.workspace_service import (
     MAX_FILE_BYTES,
     MAX_WORKSPACE_TOTAL_BYTES,
     TEST_SOLUTION_SCRIPT,
+    apply_workspace_changes as _apply_workspace_changes,
     apply_workspace_env_fields as _apply_workspace_env_fields,
     check_image_spec as _check_image_spec,
     effective_file_access,
     effective_folder_access,
     ensure_fresh_workspace,
+    environment_context as _ws_environment_context,
     file_disk_path,
     parse_engine_list as _parse_engine_list,
     schedule_task_sync as _schedule_workspace_sync,
@@ -2046,37 +2047,14 @@ async def ai_generate_task(
         # Engine/image spec context:
         # the LLM chooses from registered engines + existing specs or
         # proposes a new spec (proposed_image_spec, UI confirms).
-        from services import image_spec_service
-        from services.compute_client import ComputeAgentError
         ws_engines: list[dict] = []
         ws_specs: list[dict] = []
-        ws_engine_names: set[str] = set()
         if require_image_selection:
-            ws_status = workspace_service.status(session, course_id)
-            ws_engines = ws_status.get("agents") or []
+            ws_engines, ws_specs = _ws_environment_context(session, course_id)
             if not ws_engines:
                 raise HTTPException(
                     400, tr("No compute engine registered — please add an engine in the "
                             "settings (admin console or course) first."))
-            ws_engine_names = {a["name"] for a in ws_engines}
-            ws_specs = image_spec_service.list_specs(session, course_id)
-            # LLM context: per engine the installed image specs (with
-            # Dockerfile), so that the LLM chooses a suitable image+engine pair.
-            # Offline engine → installed images unknown (empty).
-            for a in ws_engines:
-                a["installed_specs"] = []
-            if ws_specs:
-                for a in ws_engines:
-                    try:
-                        statuses = workspace_service.client_for(a).images_spec_status(
-                            [{"name": s["name"], "dockerfile": s["dockerfile"]}
-                             for s in ws_specs])
-                    except ComputeAgentError:
-                        continue
-                    for s, st in zip(ws_specs, statuses):
-                        if isinstance(st, dict) and st.get("installed"):
-                            a["installed_specs"].append(
-                                {"name": s["name"], "dockerfile": s["dockerfile"]})
 
         # Release DB connection before the long LLM call (otherwise the
         # session holds it for the entire generation; see database/base.py). The
@@ -2167,112 +2145,33 @@ async def ai_generate_task(
             response["latency_ms"] = latency_ms
             return response
 
-        ws_changed = False
-        # The LLM may also return "env" as null/{} → apply only if a
-        # non-empty object is present (otherwise the existing values stay).
-        if gen_env and cleaned.get("env"):
-            _apply_workspace_env_fields(task, cleaned["env"])
-            response["workspace_timeout"] = task.workspace_timeout
-            response["workspace_cpu"] = task.workspace_cpu
-            response["workspace_memory"] = task.workspace_memory
-            response["workspace_disk_quota"] = task.workspace_disk_quota
-            response["workspace_internet"] = task.workspace_internet
-            response["workspace_main_file"] = task.workspace_main_file
-            ws_changed = True
+        sel = {k: cleaned[k] for k in ("workspace_image", "workspace_engines")
+               if require_image_selection and k in cleaned}
+        changes = {**({"env": cleaned["env"]} if gen_env and cleaned.get("env") else {}),
+                   **({k: cleaned.get(k) for k in ("files", "delete_files", "folders")}
+                      if gen_files else {}),
+                   **sel}
+        try:
+            applied = _apply_workspace_changes(session, task, changes)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if changes.get("env"):
+            for k in ("workspace_timeout", "workspace_cpu", "workspace_memory",
+                      "workspace_disk_quota", "workspace_internet", "workspace_main_file"):
+                response[k] = getattr(task, k)
         if gen_files:
-            written: list[str] = []
-            edited: list[str] = []
-            deleted: list[str] = []
-            file_warnings: list[str] = []
-            for f in cleaned.get("files") or []:
-                p = _safe_task_path(f["path"])
-                is_edit = "edits" in f
-                applied = 0
-                if is_edit:
-                    # Partial editing of an existing file
-                    if workspace_service.get_task_file(session, task, p) is None:
-                        raise HTTPException(
-                            422, tr("LLM edits for “{path}” not possible: "
-                                    "file does not exist in the task.", path=f['path']))
-                    try:
-                        existing = file_disk_path(task.id, p).read_text(
-                            encoding="utf-8")
-                    except (OSError, UnicodeDecodeError) as e:
-                        raise HTTPException(
-                            422, tr("LLM edits for “{path}” not possible: "
-                                    "not a readable text file (binary file?).", path=f['path'])) from e
-                    try:
-                        new_content, applied, warns = file_edits.apply_file_edits(
-                            existing, f["edits"])
-                    except file_edits.FileEditError as e:
-                        raise HTTPException(422, str(e)) from e
-                    file_warnings.extend(warns)
-                    file_bytes = new_content.encode("utf-8")
-                else:
-                    file_bytes = f["content"].encode("utf-8")
-                _check_workspace_size(session, task, len(file_bytes))
-                try:
-                    workspace_service.save_task_file(
-                        session, task, p, file_bytes, access=f.get("access"))
-                except ValueError as e:
-                    raise HTTPException(422, str(e)) from e
-                if is_edit:
-                    edited.append(tr("{path} ({n} edits)", path=f['path'], n=applied))
-                else:
-                    written.append(f["path"])
-            # File deletions ("delete_files"): ONLY real task files (DB
-            # rows) — init artifacts (no DB row) are skipped.
-            for p in cleaned.get("delete_files") or []:
-                sp = _safe_task_path(p)
-                if workspace_service.get_task_file(session, task, sp) is None:
-                    file_warnings.append(
-                        tr("“{path}” not deleted: does not exist as a task file "
-                           "(possibly a .init.sh result — managed by the init build).", path=p))
-                    continue
-                workspace_service.delete_task_file(session, task, sp)
-                deleted.append(sp)
-            response["workspace_files"] = written
-            if edited:
-                response["workspace_files_edited"] = edited
-            if deleted:
-                response["workspace_files_deleted"] = deleted
-            if file_warnings:
-                response["workspace_file_warnings"] = file_warnings
-            if written or edited or deleted:
-                ws_changed = True
-            # Folder access classes (inheritance to all files below)
-            folders = cleaned.get("folders")
-            if folders:
-                for p, a in folders.items():
-                    try:
-                        workspace_service.set_folder_access(session, task, p, a)
-                    except ValueError as e:
-                        raise HTTPException(422, str(e)) from e
-                ws_changed = True
-        if ws_changed:
-            session.add(task)
-            session.commit()
-            _schedule_workspace_sync(task.id)
+            response["workspace_files"] = applied["written"]
+            if applied["edited"]:
+                response["workspace_files_edited"] = applied["edited"]
+            if applied["deleted"]:
+                response["workspace_files_deleted"] = applied["deleted"]
+            if applied["warnings"]:
+                response["workspace_file_warnings"] = applied["warnings"]
         if task_created:
             response["task_created"] = True
             response["task_id"] = task.id
-        # Engine + image spec: LLM names must exist (otherwise discard)
-        if require_image_selection:
-            if "workspace_image" in cleaned:
-                name = cleaned["workspace_image"]
-                if name and image_spec_service.resolve_spec(session, course_id, name):
-                    task.workspace_image = name
-                    session.add(task)
-                    session.commit()
-                response["workspace_image"] = cleaned["workspace_image"] \
-                    if (name and task.workspace_image == name) else None
-            if "workspace_engines" in cleaned:
-                names = [n for n in (cleaned["workspace_engines"] or [])
-                         if n in ws_engine_names]
-                task.workspace_engines = json.dumps(names) if names else None
-                session.add(task)
-                session.commit()
-                response["workspace_engines"] = names or None
+        for k in sel:
+            response[k] = applied.get(k)
         if cleaned.get("proposed_image_spec"):
             response["proposed_image_spec"] = cleaned["proposed_image_spec"]
 

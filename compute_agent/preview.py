@@ -4,10 +4,13 @@ Workspace preview server of the agent (raw asyncio, second agent port).
 Why not FastAPI/ASGI: Uvicorn intercepts `Upgrade: websocket`
 requests and converts them into the ASGI WebSocket flow — the raw
 HTTP→101 passthrough needed for the relay tunnel is not possible
-via ASGI. The server is therefore its own asyncio server on
-PREVIEW_PORT (compose network only, NO host publish; the only client is
-the backend preview proxy, ASGI routes on the backend main port,
-see services/preview_proxy.py).
+via ASGI. The server is therefore its own asyncio server — and the FRONT of
+the agent: it listens on the public agent port (config.PORT), handles
+/ws-preview/… itself and passes every other connection byte-for-byte to
+the API (uvicorn on 127.0.0.1:API_INTERNAL_PORT). One port per engine
+for API + preview (SSH tunnels forward only that port). Additionally on the
+legacy PREVIEW_PORT (compose network). The only preview client is the
+backend preview proxy (services/preview_proxy.py).
 
 Request (from the backend):  <METHOD> /ws-preview/{key}/preview/{port}{target}
 Auth: X-Agent-Token (HMAC, op = ws:{key}) — manually via verify_token_raw.
@@ -139,7 +142,7 @@ class PreviewServer:
     """Raw TCP server for the preview tunnel (single instance: `server`)."""
 
     def __init__(self) -> None:
-        self._server: asyncio.Server | None = None
+        self._servers: list[asyncio.Server] = []
         self._relay_slots: dict[tuple[str, int], asyncio.Semaphore] = {}
 
     def _relay_sem(self, key: str, port: int) -> asyncio.Semaphore:
@@ -150,16 +153,19 @@ class PreviewServer:
         return sem
 
     async def start(self) -> None:
-        self._server = await asyncio.start_server(
-            self._handle, "0.0.0.0", config.PREVIEW_PORT)
-        logger.info("Preview server listening on port %s (agent network only)",
-                    config.PREVIEW_PORT)
+        self._servers = [
+            await asyncio.start_server(self._handle, config.HOST, config.PORT),
+            await asyncio.start_server(self._handle, "0.0.0.0", config.PREVIEW_PORT),
+        ]
+        logger.info("Agent front on %s:%s (API → 127.0.0.1:%s + preview), "
+                    "legacy preview port %s", config.HOST, config.PORT,
+                    config.API_INTERNAL_PORT, config.PREVIEW_PORT)
 
     async def stop(self) -> None:
-        if self._server is not None:
-            self._server.close()
-            await self._server.wait_closed()
-            self._server = None
+        for srv in self._servers:
+            srv.close()
+            await srv.wait_closed()
+        self._servers = []
 
     # ── Connection ────────────────────────────────────────────────
 
@@ -175,13 +181,45 @@ class PreviewServer:
             except Exception:
                 pass
 
+    @staticmethod
+    async def _pass_to_api(reader, writer, first: bytes) -> None:
+        """Not a preview request → raw pass-through to the API (uvicorn).
+        The whole connection stays with the API (keep-alive, WebSocket
+        upgrades for the terminal, streaming) — no idle timeout, the API
+        and the client end it."""
+        try:
+            a_reader, a_writer = await asyncio.wait_for(asyncio.open_connection(
+                "127.0.0.1", config.API_INTERNAL_PORT), timeout=5)
+        except (OSError, asyncio.TimeoutError):
+            await _write_all(writer, build_error(502))
+            return
+        try:
+            await _write_all(a_writer, first)
+
+            async def w_api(data: bytes) -> None:
+                await _write_all(a_writer, data)
+
+            async def w_client(data: bytes) -> None:
+                await _write_all(writer, data)
+
+            await pump_pair(lambda: reader.read(65536), w_api,
+                            lambda: a_reader.read(65536), w_client)
+        finally:
+            try:
+                a_writer.close()
+                await a_writer.wait_closed()
+            except Exception:
+                pass
+
     async def _handle_conn(self, reader, writer) -> None:
         loop = asyncio.get_running_loop()
         try:
             head_b, leftover = await asyncio.wait_for(
                 read_head(reader), timeout=_HEAD_TIMEOUT)
         except (HeadError, asyncio.TimeoutError):
-            await _write_all(writer, build_error(400))
+            # Idle/closed client (e.g. pooled keep-alive connection that
+            # never sent a request) → close silently: an unsolicited 400
+            # could be read as the answer to its next request.
             return
         try:
             method, target, headers = parse_request_head(head_b)
@@ -191,7 +229,7 @@ class PreviewServer:
 
         m = _ROUTE_RE.match(target.split("?", 1)[0])
         if not m:
-            await _write_all(writer, build_error(404))
+            await self._pass_to_api(reader, writer, head_b + leftover)
             return
         key = m.group("key")
         port = int(m.group("port"))
