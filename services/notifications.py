@@ -277,6 +277,12 @@ def _push_content(session: Session, course_id: int, entity_type: str, entity_id:
     if entity_type == "course":  # course settings → open pages switch content labels live
         from services import i18n
         payload["course_lang"] = i18n.course_language(course_id)
+        # header (all course pages) updates name/short info directly from the event
+        # (only course members receive it — they see both anyway)
+        course = session.get(Course, course_id)
+        if course is not None:
+            payload["course_name"] = course.name
+            payload["course_short_info"] = course.short_info or ""
     for uid in course_member_ids(session, course_id):
         _push(uid, payload)
     if entity_type == "slide_deck":   # guests (invite link) get it via the deck WebSocket

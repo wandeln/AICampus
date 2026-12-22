@@ -20,7 +20,6 @@ from database.models import (
     CourseRole,
     CourseSettings,
     CourseSettingsUpdate,
-    ForumChannel,
     GlobalSettings,
     GlobalSettingsUpdate,
     GlobalSettingsRead,
@@ -28,7 +27,6 @@ from database.models import (
     User,
     UserCourse,
 )
-from services import i18n
 from services.i18n import tr
 from services import course_service, mcp_token_service, user_service
 from services.timeutil import utc_iso
@@ -72,35 +70,9 @@ async def create_course(
     user: User = Depends(require_global_admin(allow_staff=True)),
 ):
     """Create a new course (ADMIN or STAFF; creator becomes PROF)."""
-    course = Course(
-        name=data.name,
-        description=data.description,
-        short_info=data.short_info,
-        language=i18n.get_lang(),  # new course: creator's UI language (changeable in the course settings)
-        created_by=user.id,  # type: ignore[arg-type]
-    )
-    session.add(course)
-    session.commit()
-    session.refresh(course)
-    
-    # Automatically add creator as course member with PROF role
-    membership = UserCourse(
-        user_id=user.id,  # type: ignore[arg-type]
-        course_id=course.id,  # type: ignore[arg-type]
-        role_in_course=CourseRole.PROF,
-    )
-    session.add(membership)
-    session.commit()
-
-    # Create default forum channel
-    session.add(
-        ForumChannel(
-            course_id=course.id,  # type: ignore[arg-type]
-            name=tr("General", lang=course.language),
-            created_by=user.id,  # type: ignore[arg-type]
-        )
-    )
-    session.commit()
+    course = course_service.create_course(
+        session, user, data.name, description=data.description,
+        short_info=data.short_info)
 
     return {
         "message": tr("Course '{name}' created.", name=course.name),

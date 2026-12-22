@@ -156,10 +156,6 @@
         const res = await fetch(location.pathname, { credentials: 'same-origin' });
         if (!res.ok) return;
         const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-        for (const id of ['course-name', 'course-subtitle']) {
-          const n = doc.getElementById(id), o = document.getElementById(id);
-          if (n && o) o.textContent = n.textContent;
-        }
         const n = doc.getElementById('course-info'), o = document.getElementById('course-info');
         if (n && o && (mediaChanged || n.dataset.sig !== o.dataset.sig)) {  // unchanged → no flicker (teaser)
           if (mediaChanged) n.querySelectorAll('iframe[src], video[src], img[src]').forEach(

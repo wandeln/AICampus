@@ -67,7 +67,9 @@ from database.models import (
     GlobalUserRole,
     MaterialType,
     McpClientContext,
+    McpOAuthGrantCourse,
     McpToken,
+    McpTokenCourse,
     ScriptSection,
     Task,
     TaskType,
@@ -90,6 +92,7 @@ from services import notifications as notify
 from services import course_service, gallery_service, media_service, upload_service, version_service
 from services import applet_task_service
 from services.auth_service import set_current_user_id
+from services import i18n
 from services.i18n import tr
 from services.content_edits import ContentEditError, _resolve_span, apply_content_edits
 from services.mc_service import McValidationError, mc_total_points, parse_mc_data, student_view, tutor_view
@@ -222,15 +225,17 @@ def _auth(
 
     if course_id not in access:
         raise McpToolError(
-            f"Course {course_id} is not enabled for this token. "
-            "Check list_courses for your courses; the user can enable the course at "
-            f"{_MCP_SETTINGS_URL}."
+            f"Course {course_id} is not enabled for this AI client. "
+            "TELL THE USER (with this link): enable the course for this AI agent at "
+            f"{_MCP_SETTINGS_URL} (Settings → MCP), then retry."
         )
 
     if write and access[course_id] != "write":
         raise McpToolError(
-            "This tool requires write access — it has not been granted to this "
-            f"client in this course (the user can grant it at {_MCP_SETTINGS_URL})."
+            "This tool requires write access — not granted to this AI client in "
+            "this course. TELL THE USER (with this link): grant write access for "
+            f"this AI agent at {_MCP_SETTINGS_URL} (Settings → MCP; requires the "
+            "tutor/prof role in the course), then retry."
         )
 
     if user.role == GlobalUserRole.ADMIN:
@@ -405,6 +410,11 @@ _MCP_INSTRUCTIONS = (
         " or change content, call markdown_manual(kind) to learn the "
         "AICampus Markdown syntax (KaTeX, figures/labels, "
         "cross-references, slide directives, applets).\n"
+        f"Access: if a course is missing in list_courses or a tool reports missing "
+        f"course/write access, tell the user and give them the link {_MCP_SETTINGS_URL} "
+        f"(Settings → MCP) to enable the course / write access for this AI agent. "
+        f"If the course does not exist yet, admins/staff can create it with "
+        f"create_course — ONLY after asking the user (avoid duplicates).\n"
         f"Links: When the user asks for a link to a course element, "
         f"construct the URL directly from the IDs returned by the tools "
         f"(base URL {_MCP_BASE}): "
@@ -540,10 +550,13 @@ async def list_courses(ctx: Context) -> str:
             "courses": courses,
             "can_use_gallery": gallery_service.can_use_gallery(session, user),
             "hint": (
-                "Use the course_id from this list for all other tools. If a "
-                "course is missing or write permissions are missing (can_write=false), the user can "
-                f"enable that at {_MCP_SETTINGS_URL} for this token/client "
-                "(write permissions additionally only as tutor/prof)."
+                "Use the course_id from this list for all other tools. If the "
+                "course the user wants is missing, or write access is needed but "
+                "can_write=false: TELL THE USER (with this link) to enable the course / "
+                f"write access for this AI agent at {_MCP_SETTINGS_URL} (Settings → MCP; "
+                "write access additionally requires the tutor/prof role in the course). "
+                "If the course does not exist at all: admins/staff can create it with "
+                "create_course — only after asking the user."
             ),
         })
 
@@ -622,6 +635,69 @@ def _focus_hint(page: str, entity_id: Optional[int], section: Optional[dict], ca
     return "Details: course_overview / read_… tools; editing: the write tools."
 
 
+
+@mcp_tool
+async def create_course(name: str, ctx: Context, short_info: str = "", description: str = "",
+                        language: Optional[str] = None,
+                        allow_duplicate_name: bool = False) -> str:
+    """Creates a NEW, empty course (global admins and staff only). You become
+    PROF of the course, and this AI client automatically gets WRITE access to
+    it (no extra step in the settings).
+
+    ONLY after explicit confirmation by the user: if a course is missing in
+    list_courses, first ASK the user whether it should be created (it may just
+    not be enabled for this AI client — then give them the settings link from
+    list_courses instead). Call it ONCE; never retry blindly (duplicates).
+    A course with the same name that you are already a member of is rejected
+    unless allow_duplicate_name=true (also only after asking the user).
+
+    - name: course title; short_info: max. 50 characters (e.g. "WS 2026/27")
+    - description: course description (AICampus Markdown, markdown_manual)
+    - language: course language code (e.g. "de", "en"; default: user language)"""
+    with Session(engine) as session:
+        user, token, _ = _auth(ctx, session, None, write=True, tool_name="create_course")
+        if user.role not in (GlobalUserRole.ADMIN, GlobalUserRole.STAFF):
+            raise McpToolError("Creating courses: global admins and staff only.")
+        name = (name or "").strip()
+        if not name:
+            raise McpToolError("name must not be empty.")
+        if len(short_info or "") > 50:
+            raise McpToolError("short_info: max. 50 characters.")
+        lang = None
+        if language:
+            lang = i18n.normalize(language)
+            if not lang:
+                raise McpToolError(f"Unsupported language: {language!r}.")
+        if not allow_duplicate_name:
+            dup = session.exec(
+                select(Course).join(UserCourse, UserCourse.course_id == Course.id)
+                .where(UserCourse.user_id == user.id)
+                .where(func.lower(Course.name) == name.lower())).first()
+            if dup:
+                raise McpToolError(
+                    f"You already have a course named {dup.name!r} (course_id {dup.id}). "
+                    "Ask the user whether to use it (it may need to be enabled for this "
+                    f"AI client at {_MCP_SETTINGS_URL}) or to really create a second one "
+                    "(then allow_duplicate_name=true).")
+        course = course_service.create_course(
+            session, user, name, description=description or "",
+            short_info=short_info or "", language=lang)
+        # this AI client gets write access to the new course
+        if isinstance(token, McpToken):
+            session.add(McpTokenCourse(token_id=token.id, course_id=course.id, access="write"))
+        else:
+            session.add(McpOAuthGrantCourse(user_id=user.id, client_id=token.client_id,
+                                            course_id=course.id, access="write"))
+        session.commit()
+        return _json({
+            "course_id": course.id, "name": course.name, "short_info": course.short_info,
+            "language": course.language, "role": ROLE_LABELS[CourseRole.PROF],
+            "can_write": True,
+            "url": f"{_MCP_BASE}/courses/{course.id}",
+            "note": "Course created (empty; you are PROF). This AI client has write "
+                    "access to it — use course_id for all other tools.",
+        })
+
 @mcp_tool
 async def get_user_focus(ctx: Context) -> str:
     """What is the user currently looking at in AICampus?
@@ -664,9 +740,6 @@ async def get_user_focus(ctx: Context) -> str:
             reason = str(e)
             note = (f"The user currently has open: {course_name} – page \"{page}\" — but "
                     f"this token has no access there. Reason: {reason}")
-            if "not enabled for this token" in reason:
-                note += (f" Please ask the user to enable the course at {_MCP_SETTINGS_URL} "
-                         "for this token/client.")
             return _json({
                 "focus": page,
                 "course_id": course_id,

@@ -159,6 +159,34 @@ def restore_course(session: Session, course: Course) -> None:
     session.commit()
 
 
+def create_course(session: Session, user: User, name: str, description: str = "",
+                  short_info: str = "", language: str | None = None) -> Course:
+    """New empty course (web admin/staff + MCP): creator becomes PROF,
+    default forum channel. language: course language (default = UI language)."""
+    course = Course(
+        name=name,
+        description=description,
+        short_info=short_info,
+        language=language or i18n.get_lang(),
+        created_by=user.id,  # type: ignore[arg-type]
+    )
+    session.add(course)
+    session.commit()
+    session.refresh(course)
+    session.add(UserCourse(
+        user_id=user.id,  # type: ignore[arg-type]
+        course_id=course.id,  # type: ignore[arg-type]
+        role_in_course=CourseRole.PROF,
+    ))
+    session.add(ForumChannel(
+        course_id=course.id,  # type: ignore[arg-type]
+        name=i18n.tr("General", lang=course.language),
+        created_by=user.id,  # type: ignore[arg-type]
+    ))
+    session.commit()
+    return course
+
+
 def duplicate_course_content(
     session: Session,
     user: User,

@@ -15,3 +15,18 @@
     {% if preview and enroll %}{% include "course/_enroll_button.html" %}{% endif %}
   </div>
 </div>
+<script>
+  // Live: course name/short info changed (course settings/MCP) → update header
+  (() => {
+    const es = window.aicampusStream && window.aicampusStream();
+    if (!es) return;
+    es.addEventListener("message", (e) => {
+      let p;
+      try { p = JSON.parse(e.data); } catch { return; }
+      if (p.event !== "content_updated" || p.entity_type !== "course" ||
+          p.course_id !== {{ course.id }} || !("course_name" in p)) return;
+      document.getElementById("course-name").textContent = p.course_name;
+      document.getElementById("course-subtitle").textContent = p.course_short_info;
+    });
+  })();
+</script>
