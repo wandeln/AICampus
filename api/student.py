@@ -2238,6 +2238,22 @@ async def workspace_status(
     return out
 
 
+@router.get("/tasks/{task_id}/workspace/ports")
+async def workspace_ports(
+    task_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Only the listening ports (light fast poll of the IDE after terminal
+    input / Run — the full status would ensure/list assets/disk too)."""
+    task = await _load_ws_task(task_id, session, user)
+    client = _ws_client_or_error(session, task)
+    try:
+        return {"ports": await asyncio.to_thread(client.ports, _ws_key(task, user))}
+    except ComputeAgentError as e:
+        raise _agent_http(e)
+
+
 @router.post("/tasks/{task_id}/workspace/ports/{port}/kill")
 async def workspace_port_kill(
     task_id: int,

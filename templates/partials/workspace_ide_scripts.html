@@ -700,6 +700,7 @@
     // non-strict JS and the handler is never registered.
     s.term.onData((data) => {
       if (s.ws.readyState !== WebSocket.OPEN) return;
+      if (data.includes("\r")) wsPortBurst();  // command entered → server may start
       try {
         s.ws.send(wsTermEncoder.encode(data));
       } catch (err) { /* ignore */ }
@@ -831,6 +832,35 @@
     wsTermSelect(s);
     s.runActive = true;
     wsUI.setScriptRun(path, true);
+    wsPortBurst();
+  }
+
+  // Fast port poll (1.5 s, only ports) for 30 s after a command/Run — a
+  // started server (Jupyter, marimo, …) shows up in seconds instead of
+  // waiting for the 8 s status poll (+ its two-scan confirmation).
+  let wsPortFastUntil = 0;
+  function wsPortBurst() {
+    const running = Date.now() < wsPortFastUntil;
+    wsPortFastUntil = Date.now() + 30000;
+    if (!running) wsPortFastTick();
+  }
+  async function wsPortFastTick() {
+    if (Date.now() >= wsPortFastUntil) return;
+    const st = wsState.status;
+    if (!document.hidden && st && !st.degraded) {
+      try {
+        const r = await fetch(WS_API + "/ports", { credentials: "same-origin" });
+        if (r.ok) {
+          const ports = (await r.json()).ports || [];
+          if (JSON.stringify(ports) !== JSON.stringify(st.ports || [])) {
+            st.ports = ports;
+            wsPortsRender();
+            if (ports.length) wsPortFastUntil = 0;  // server found → burst done
+          }
+        }
+      } catch (e) { /* next tick */ }
+    }
+    setTimeout(wsPortFastTick, 1500);
   }
   function wsStopScript(path) {
     const s = wsScriptSessionFor(path);

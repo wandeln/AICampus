@@ -471,6 +471,23 @@ async def review_workspace_ide_fragment(
     return resp
 
 
+@router.get("/tasks/{task_id}/submissions/{submission_id}/workspace/ports")
+async def review_workspace_ports(
+    task_id: int,
+    submission_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Only the listening ports (light fast poll of the IDE)."""
+    submission, task, _privileged = _load_review_context(
+        task_id, submission_id, session, user)
+    client = _client_or_error(session, task)
+    try:
+        return {"ports": await asyncio.to_thread(client.ports, _key(task, submission))}
+    except ComputeAgentError as e:
+        raise _agent_http(e)
+
+
 @router.post("/tasks/{task_id}/submissions/{submission_id}/workspace/ports/{port}/kill")
 async def review_workspace_port_kill(
     task_id: int,
