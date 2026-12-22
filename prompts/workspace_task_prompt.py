@@ -432,8 +432,18 @@ that belong to the task (images, PDFs, small/private datasets): pass
 .init.sh (downloaded once per engine, not stored in AICampus).
 After saving, the task is synced to the engines and the init build
 (.init.sh) runs in the background (status: read_task → workspace.sync).
+Access classes via MCP: per file "access": null (keep / editable for new
+files) | "readonly" | "hidden" | "edit" (remove the file's own class); an
+entry with ONLY {"path", "access"} reclassifies an existing file without
+changing its content; folders: {path: "readonly"|"hidden"|"edit"} ("edit"
+removes the folder class). Effective class = strictest of file + parent
+folders (read_task → workspace.files shows it).
 New or changed image specs (Dockerfiles): save_image_spec (prof/admin) —
 only if no existing spec fits; specs are few shared base environments.
+Builds run in the background after saving (minutes): check read_task →
+workspace.build (per engine: image / init = ready|building|failed, with
+image_error / init_error = last build-log lines) and fix the Dockerfile
+(save_image_spec) or .init.sh accordingly.
 """
 
 

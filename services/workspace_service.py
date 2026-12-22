@@ -2470,6 +2470,8 @@ def environment_context(session: Session, course_id: int) -> tuple[list[dict], l
             if isinstance(st, dict) and st.get("installed"):
                 a["installed_specs"].append(
                     {"name": s["name"], "dockerfile": s["dockerfile"]})
+            elif isinstance(st, dict) and st.get("failed"):
+                a.setdefault("failed_specs", {})[s["name"]] = st.get("error") or ""
     return engines, specs
 
 
@@ -2495,10 +2497,19 @@ def apply_workspace_changes(session: Session, task: Task, cleaned: dict,
     written: list[str] = []
     edited: list[str] = []
     deleted: list[str] = []
+    reclassified: list[str] = []
     warnings: list[str] = []
     total = sum(f.size for f in workspace_service.task_files(session, task))
     for f in cleaned.get("files") or []:
         p = f["path"]
+        acc = f.get("access")  # None = keep, "edit" = own class off (inherit)
+        exists = workspace_service.get_task_file(session, task, p) is not None
+        if exists and not ({"content", "edits", "data"} & f.keys()):
+            # access-only entry → change the class, keep the content
+            workspace_service.set_file_access(session, task, p,
+                                              None if acc == "edit" else acc)
+            reclassified.append(p)
+            continue
         if "edits" in f:
             if workspace_service.get_task_file(session, task, p) is None:
                 raise ValueError(tr("LLM edits for “{path}” not possible: "
@@ -2513,12 +2524,15 @@ def apply_workspace_changes(session: Session, task: Task, cleaned: dict,
             data = new_content.encode("utf-8")
             edited.append(tr("{path} ({n} edits)", path=p, n=applied))
         else:  # "data" = bytes from a URL upload (MCP), otherwise text content
-            data = f["data"] if "data" in f else f["content"].encode("utf-8")
+            data = f["data"] if "data" in f else f.get("content", "").encode("utf-8")
             written.append(p)
         total += len(data)
         if total > MAX_WORKSPACE_TOTAL_BYTES:
             raise ValueError(tr("Workspace volume exceeded (max. 512 MB in total)."))
-        workspace_service.save_task_file(session, task, p, data, access=f.get("access"))
+        workspace_service.save_task_file(session, task, p, data,
+                                         access=None if acc == "edit" else acc)
+        if acc == "edit" and exists and system_file_access(p) is None:
+            workspace_service.set_file_access(session, task, p, None)
     # Deletions: ONLY real task files — init artifacts (no DB row) are skipped.
     for p in cleaned.get("delete_files") or []:
         if workspace_service.get_task_file(session, task, p) is None:
@@ -2529,9 +2543,9 @@ def apply_workspace_changes(session: Session, task: Task, cleaned: dict,
         workspace_service.delete_task_file(session, task, p)
         deleted.append(p)
     for p, a in (cleaned.get("folders") or {}).items():
-        workspace_service.set_folder_access(session, task, p, a)
+        workspace_service.set_folder_access(session, task, p, None if a == "edit" else a)
         changed = True
-    if written or edited or deleted:
+    if written or edited or deleted or reclassified:
         changed = True
     if "workspace_image" in cleaned:
         name = cleaned["workspace_image"]
@@ -2558,8 +2572,39 @@ def apply_workspace_changes(session: Session, task: Task, cleaned: dict,
         session.commit()
         schedule_task_sync(task.id)
     res.update({"written": written, "edited": edited, "deleted": deleted,
-                "warnings": warnings, "changed": changed})
+                "reclassified": reclassified, "warnings": warnings, "changed": changed})
     return res
+
+
+def task_build_status(session: Session, task: Task) -> dict:
+    """Live build status per engine of the task (for MCP/LLM authors):
+    {engine: {"image": ready|building|failed|missing, "image_error",
+    "init": none|ready|building|failed|idle, "init_error"}} — errors with the
+    last build-log lines so the Dockerfile / .init.sh can be fixed."""
+    from services import image_spec_service
+    row = (image_spec_service.resolve_spec(session, task.course_id, task.workspace_image)
+           if task.workspace_image else None)
+    out: dict = {}
+    for agent in workspace_service.target_agents(session, task):
+        st: dict = {}
+        try:
+            if row is not None:
+                img = (workspace_service.client_for(agent).images_spec_status(
+                    [{"name": row.name, "dockerfile": row.dockerfile}]) or [{}])[0]
+                st["image"] = ("ready" if img.get("installed") else
+                               "building" if img.get("building") else
+                               "failed" if img.get("failed") else "missing")
+                if img.get("error"):
+                    st["image_error"] = img["error"]
+            if st.get("image") in (None, "ready"):
+                init = workspace_service.init_status(session, task, agent)
+                st["init"] = init.get("status")
+                if init.get("error"):
+                    st["init_error"] = str(init["error"])[-1500:]
+        except ComputeAgentError as e:
+            st["error"] = str(e)
+        out[agent["name"]] = st
+    return out
 
 
 def resync_tasks_using_spec(session: Session, scope: str, name: str) -> int:

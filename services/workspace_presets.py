@@ -131,9 +131,9 @@ def validate_workspace_generation(
             access = f.get("access")
             if access is not None:
                 access = str(access).strip().lower()
-                if access not in ("readonly", "hidden"):
+                if access not in ("readonly", "hidden", "edit"):
                     raise ValueError(
-                        tr("Invalid access value: '{value}' (allowed: 'readonly' | 'hidden')", value=access))
+                        tr("Invalid access value: '{value}' (allowed: 'readonly' | 'hidden' | 'edit')", value=access))
             if "content" in f and "edits" in f:
                 raise ValueError(
                     tr("\"{path}\": \"content\" and \"edits\" are mutually exclusive (exactly one per file)", path=path))
@@ -167,6 +167,10 @@ def validate_workspace_generation(
                     raise ValueError(tr("Total size of the files too large (>1 MB)"))
                 clean_files.append({"path": path, "edits": clean_edits,
                                     **({"access": access} if access is not None else {})})
+            elif "content" not in f and access is not None:
+                # Access-only entry: change the class of an existing file
+                # without touching its content (new path → empty file).
+                clean_files.append({"path": path, "access": access})
             else:
                 content = str(f.get("content") or "")
                 if len(content) > 100_000:
@@ -210,9 +214,9 @@ def validate_workspace_generation(
                 if not p or p.endswith("/") or ".." in p.split("/"):
                     raise ValueError(tr("Invalid folder path: '{path}'", path=p))
                 a = str(a).strip().lower()
-                if a not in ("readonly", "hidden"):
+                if a not in ("readonly", "hidden", "edit"):
                     raise ValueError(
-                        tr("Invalid folder access: '{value}' (allowed: 'readonly' | 'hidden')", value=a))
+                        tr("Invalid folder access: '{value}' (allowed: 'readonly' | 'hidden' | 'edit')", value=a))
                 clean_folders[p] = a
             out["folders"] = clean_folders or None
 

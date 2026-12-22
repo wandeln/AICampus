@@ -104,6 +104,7 @@ from services.workspace_service import (
     environment_context,
     file_disk_path,
     resync_tasks_using_spec,
+    task_build_status,
     task_workspace_dir,
     workspace_service,
 )
@@ -1019,7 +1020,7 @@ def _workspace_info(session: Session, task: Task) -> dict:
         "workspace_image": task.workspace_image,
         "workspace_engines": workspace_service.task_engine_names(task) or [],
         "env": {k: getattr(task, k) for k in _WS_ENV_FIELDS},
-        "folders": fm,
+        "folders": {k: v for k, v in fm.items() if v},  # only restricted folders
         "files": [
             {"path": f.path, "size": f.size,
              "access": effective_file_access(f.path, f.access, fm),
@@ -1028,6 +1029,8 @@ def _workspace_info(session: Session, task: Task) -> dict:
         ],
         "ready": workspace_service.validate_task_ready(session, task) or "ok",
         "sync": {names.get(k, k): v for k, v in sync.items()},
+        # live from the engines: image/init build state incl. error log
+        "build": task_build_status(session, task),
     }
 
 
@@ -1093,7 +1096,8 @@ def _check_workspace_names(session: Session, course_id: int, ws: dict) -> None:
 
 
 def _ws_summary(res: dict) -> dict:
-    return {k: res[k] for k in ("written", "edited", "deleted", "warnings") if res.get(k)}
+    return {k: res[k] for k in ("written", "edited", "deleted", "reclassified", "warnings")
+            if res.get(k)}
 
 
 @mcp_tool
@@ -1129,7 +1133,8 @@ async def list_workspace_environments(course_id: int, ctx: Context) -> str:
             "engines": [{"name": a["name"], "online": bool(a.get("healthy")),
                          "gpu_count": len(a.get("gpus") or []),
                          "gpu": a.get("gpu_info") or None,
-                         "built_specs": [x["name"] for x in a.get("installed_specs") or []]}
+                         "built_specs": [x["name"] for x in a.get("installed_specs") or []],
+                         **({"failed_specs": a["failed_specs"]} if a.get("failed_specs") else {})}
                         for a in engines],
             "image_specs": [{"name": x["name"], "scope": x.get("scope"),
                              "base": x.get("base") or None,
@@ -1194,7 +1199,9 @@ async def save_image_spec(course_id: int, name: str, dockerfile: str, ctx: Conte
             "base": info.get("base"), "updated": existed,
             "note": (f"Spec {'updated' if existed else 'created'}. "
                      + (f"Rebuild started for {n} task(s) using it." if n
-                        else "It is built when a workspace task using it is saved.")),
+                        else "It is built when a workspace task using it is saved.")
+                     + " Build status/errors: read_task → workspace.build or "
+                       "list_workspace_environments → failed_specs."),
         })
 
 
@@ -3252,7 +3259,14 @@ async def edit_task(
       (https:// or data: URL, e.g. binary files), or local changes via
       "edits": [{"op": "replace_span", "old": "...", "new": "..."}]
       (read the file first: read_workspace_file). delete_files: list of paths.
-      folders: {path: "readonly"|"hidden"}. env: only the keys to change.
+      Access classes: per file "access": "readonly" | "hidden" | "edit"
+      ("edit" = remove the file's own class → editable unless a parent folder
+      is stricter); an entry with ONLY path + access changes the class of an
+      existing file without touching its content. folders: {path:
+      "readonly"|"hidden"|"edit"} ("edit" = remove the folder's class).
+      The strictest class of file + parent folders wins; system scripts
+      (run.sh/test.sh 🔒, .init.sh/.test_private.sh/… 👤) are fixed.
+      env: only the keys to change.
 
     After the edit, the version "MCP Edit" (new state) is created
     automatically — the previous state is the version before it
@@ -3354,7 +3368,8 @@ async def edit_task(
             except ValueError as e:
                 raise McpToolError(str(e))
             changed += [k for k in ws if k not in ("files", "delete_files")]
-            changed += ["files"] if ws_result["written"] or ws_result["edited"] else []
+            changed += ["files"] if (ws_result["written"] or ws_result["edited"]
+                                     or ws_result["reclassified"]) else []
             changed += ["delete_files"] if ws_result["deleted"] else []
         task.updated_at = datetime.now(timezone.utc)
         session.add(task)

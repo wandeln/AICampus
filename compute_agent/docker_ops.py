@@ -382,7 +382,7 @@ def _do_spec_build(ref: str, dockerfile: str,
         # internal networks/tailnet/host ports no). Works with the classic
         # builder (the agent image has no buildx; BuildKit would reject a
         # custom network → the build fails loudly instead of running open).
-        args = ["docker", "build", "--network", INIT_NETWORK,
+        args = ["docker", "build", "--network", INIT_NETWORK, "--force-rm",
                 "-t", ref, "-f", str(ctx / "Dockerfile")]
         if spec_name:
             args += ["--label", f"aicampus.spec.name={spec_name}"]
@@ -486,12 +486,20 @@ def spec_image_status(spec_dict: dict) -> dict:
     else:
         refs = image_spec.image_tags(spec_dict["name"], spec_dict["dockerfile"])
     with _BUILDS_LOCK:
-        building = any(_BUILDS.get(r, {}).get("status") == "building" for r in refs)
-    return {
+        builds = [dict(_BUILDS.get(r) or {}) for r in refs]
+    installed = all(image_exists(r) for r in refs)
+    out = {
         "refs": refs,
-        "installed": all(image_exists(r) for r in refs),
-        "building": building,
+        "installed": installed,
+        "building": any(b.get("status") == "building" for b in builds),
     }
+    failed = [b for b in builds if b.get("status") == "failed"]
+    if failed and not installed:
+        # last build log lines → the author (LLM/MCP) can fix the Dockerfile
+        out["failed"] = True
+        log = failed[0].get("log_tail") or failed[0].get("error") or ""
+        out["error"] = re.sub(r"\x1b\[[0-9;]*m", "", log)[-1500:]
+    return out
 
 
 def remove_image(ref: str, force: bool = False) -> int:
@@ -819,7 +827,20 @@ def create_container(key: str, spec: dict) -> str:
         _docker(*_build_create_args(key, spec, image, override_entrypoint=True),
                 timeout=120)
         _docker("start", container_name(key), timeout=60)
+    elif native:
+        _link_workspace_home(key)
     return image
+
+
+def _link_workspace_home(key: str) -> None:
+    """Desktop images (own ENTRYPOINT, e.g. webtop: HOME=/config) start
+    file manager/terminal/IDE in HOME — make /workspace (the only
+    persistent place) visible there: link on the desktop + in HOME.
+    Best effort (root FS is writable; recreated with the container)."""
+    _docker("exec", container_name(key), "sh", "-c",
+            'mkdir -p "$HOME/Desktop" && ln -sfn /workspace "$HOME/Desktop/workspace" '
+            '&& ln -sfn /workspace "$HOME/workspace"',
+            timeout=30, check=False)
 
 
 def _stays_running(key: str, wait: float = 3.0) -> bool:
