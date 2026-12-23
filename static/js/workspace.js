@@ -1543,7 +1543,7 @@
       ]);
     }
 
-    async function refresh(openPath) {
+    async function refresh(openPath, silent = false) {
       if (!apiBase) {
         renderTree();
         return;
@@ -1572,7 +1572,7 @@
         renderTree();
         if (onFilesLoaded) onFilesLoaded(state.files);
         const sig = treeSignature();
-        if (lastTreeSig !== null && sig !== lastTreeSig && onChanged) onChanged();
+        if (!silent && lastTreeSig !== null && sig !== lastTreeSig && onChanged) onChanged();
         lastTreeSig = sig;
         if (openPath) {
           await openFile(openPath);
@@ -2106,6 +2106,34 @@
       }
     }
 
+    // Files changed elsewhere (MCP, other tab): update tree + open file quietly
+    // — no onChanged (already versioned there), view/cursor/scroll stay.
+    async function syncExternal() {
+      if (!apiBase) return;
+      const path = state.currentFile;
+      const size = () => (state.files.find(f => f.path === path) || {}).size;
+      const oldSize = size();
+      await refresh(null, true);
+      if (!path || state.currentFile !== path || state.dirty) return;
+      if (state.currentViewKind !== "editor") {
+        if (size() !== oldSize) { state.currentFile = null; await openFile(path); }
+        return;
+      }
+      try {
+        const res = await fetch(apiBase + "/files/" + encPath(path), { credentials: "same-origin", cache: "no-store" });
+        if (!res.ok) return;
+        const text = await res.text();
+        // Meanwhile typed or switched file → do not touch the editor
+        if (state.currentFile !== path || state.dirty || cm.getValue() === text) return;
+        const cur = cm.getCursor(), pos = cm.getScrollInfo();
+        state.suppressChange = true;
+        cm.setValue(text);
+        state.suppressChange = false;
+        cm.setCursor(cur, null, { scroll: false });
+        cm.scrollTo(pos.left, pos.top);
+      } catch (err) { /* offline → next event */ }
+    }
+
     async function showMediaView(kind, path, res) {
       const blob = await res.blob();
       if (state.mediaUrl) URL.revokeObjectURL(state.mediaUrl);
@@ -2467,6 +2495,7 @@
       isDirty: () => state.dirty,
       clearEditorState,
       restoreReload,
+      syncExternal,
       closeMediaView,
       // Re-measure CodeMirror (after unhide, e.g. return from
       // terminal/preview view)

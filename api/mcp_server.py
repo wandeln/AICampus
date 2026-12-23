@@ -3333,7 +3333,8 @@ async def edit_task(
       changed files — full text via "content", a download via "url"
       (https:// or data: URL, e.g. binary files), or local changes via
       "edits": [{"op": "replace_span", "old": "...", "new": "..."}]
-      (read the file first: read_workspace_file). delete_files: list of paths.
+      (read the file first: read_workspace_file). delete_files: list of paths;
+      a trailing "/" ("data/") deletes the whole folder incl. contents.
       Access classes: per file "access": "readonly" | "hidden" | "edit"
       ("edit" = remove the file's own class → editable unless a parent folder
       is stricter); an entry with ONLY path + access changes the class of an

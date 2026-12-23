@@ -641,7 +641,7 @@ def snapshot_current(
     unchanged) — e.g. "MCP Edit" after an MCP edit or "Created"
     on element creation. Rollback: restore_version().
 
-    `skip_if_same_as_latest`: if the state exactly matches the latest version
+    `skip_if_same_as_latest`: if the state (incl. workspace files) exactly matches the latest version
     (e.g. MCP edit without an actual change), no
     version is created → None."""
     _adapter, entity = _load_entity_checked(session, user, entity_type, entity_id)
@@ -653,7 +653,9 @@ def snapshot_current(
             .where(ContentVersion.entity_id == entity_id)
             .order_by(ContentVersion.updated_at.desc(), ContentVersion.id.desc())  # type: ignore[attr-defined]
         ).first()
-        if latest is not None and latest.snapshot == snapshot:
+        if latest is not None and latest.snapshot == snapshot and (
+                entity_type != "task"
+                or workspace_service.version_files_unchanged(session, entity, latest.id)):
             logger.info(
                 "snapshot_current: %s %s — no new version (identical to v%s).",
                 entity_type, entity_id, latest.id,

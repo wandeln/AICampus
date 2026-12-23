@@ -1167,6 +1167,8 @@
         }
       } catch { /* Fetch error → treat as external change */ }
     }
+    // Workspace files are not part of the field snapshot → always sync the tree
+    if (PAGE_TYPE === "workspace" && window._wsUI) window._wsUI.syncExternal();
     let snap = null;
     try { snap = await fetchCurrent(); } catch { /* offline → next event */ }
     if (!snap) return;
@@ -1188,7 +1190,6 @@
     applyPayload(snap);
     av.reload(buildTaskBody());
     savedTitle = String(taskTitleInput.value).trim() || savedTitle;
-    if (PAGE_TYPE === "workspace" && window._wsUI) window._wsUI.restoreReload();
   });
 </script>
 {% endblock %}

@@ -190,11 +190,12 @@ def validate_workspace_generation(
         clean_dels, seen_dels = [], set()
         for p in dels:
             p = str(p or "").strip().replace("\\", "/").lstrip("/")
-            if not p or ".." in p.split("/") or p.endswith("/"):
+            is_dir = p.endswith("/")  # "dir/" = folder incl. contents
+            if any(x in ("", ".", "..") for x in p.removesuffix("/").split("/")):
                 raise ValueError(tr("Invalid delete path: '{path}'", path=p))
             if p in seen_dels:
                 continue
-            if p in file_paths:
+            if p in file_paths or (is_dir and any(f.startswith(p) for f in file_paths)):
                 raise ValueError(
                     tr("\"{path}\" must not be in both \"files\" and \"delete_files\".", path=p))
             seen_dels.add(p)

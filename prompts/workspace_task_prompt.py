@@ -401,7 +401,7 @@ Rules for "edits":
 - Do NOT revise files with truncated content ("… truncated …") or without content ("(not loaded — context limit)") — they stay unchanged.
 {% if '"delete_files"' in generate_list %}
 DELETING FILES ("delete_files"):
-If the instruction asks for removing existing files, deliver the key "delete_files" with a LIST of the file paths to delete (exactly the paths from "EXISTING FILES OF THE TASK"). Do NOT deliver a "files" entry for deleted files. Omitted or [] = delete nothing.
+If the instruction asks for removing existing files, deliver the key "delete_files" with a LIST of the file paths to delete (exactly the paths from "EXISTING FILES OF THE TASK"). A path ending in "/" (e.g. "data/") deletes the whole folder incl. all its contents. Do NOT deliver a "files" entry for deleted files. Omitted or [] = delete nothing.
 {% endif %}
 {% endif %}
 

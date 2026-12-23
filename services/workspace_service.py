@@ -1873,6 +1873,15 @@ class WorkspaceService:
         hash_path.write_text(digest, encoding="utf-8")
         return f"version_snapshots/{version_id}/workspace.tar.gz"
 
+    def version_files_unchanged(self, session: Session, task: Task,
+                                version_id: int) -> bool:
+        """True if the version's file snapshot matches the current files."""
+        if task.task_type.value != "workspace":
+            return True
+        hash_path = VERSION_SNAPSHOT_DIR / str(version_id) / "manifest.sha256"
+        return hash_path.exists() and hash_path.read_text().strip() == \
+            self._version_digest(task, self._version_meta(session, task))
+
     @staticmethod
     def _version_meta(session: Session, task: Task) -> dict:
         """Metadata that lives in the DB and NOT in the file build itself
@@ -2108,6 +2117,23 @@ class WorkspaceService:
             workspace_service.client_for(agent).delete_workspace(key)
         except ComputeAgentError:
             pass  # was already gone
+
+    def has_init_artifacts_in(self, session: Session, task: Task, prefix: str,
+                              task_paths: set[str]) -> bool:
+        """Does the folder ("dir/") contain .init.sh results (manifest of the
+        first reachable pool agent)? Real task files do not count."""
+        if not task_has_init(task):
+            return False
+        for agent in self.target_agents(session, task):
+            try:
+                data = self.client_for(agent).init_artifacts(
+                    task.course_id, task.id, "all")
+            except ComputeAgentError:
+                continue
+            return any(str(e.get("path") or "").startswith(prefix)
+                       and e["path"] not in task_paths
+                       for e in data.get("files", []))
+        return False
 
     def _private_init_artifact_entries(self, session: Session,
                                        task: Task) -> list[dict]:
@@ -2535,7 +2561,23 @@ def apply_workspace_changes(session: Session, task: Task, cleaned: dict,
         if acc == "edit" and exists and system_file_access(p) is None:
             workspace_service.set_file_access(session, task, p, None)
     # Deletions: ONLY real task files — init artifacts (no DB row) are skipped.
+    # "dir/" = folder incl. contents.
     for p in cleaned.get("delete_files") or []:
+        if p.endswith("/"):
+            inside = [f.path for f in workspace_service.task_files(session, task)
+                      if f.path.startswith(p)]
+            if workspace_service.has_init_artifacts_in(session, task, p, set(inside)):
+                warnings.append(p + ": " + tr(
+                    "Contains init artifacts — these are read-only "
+                    "(regenerate them with a new init build)."))
+                continue
+            try:
+                workspace_service.delete_task_folder(session, task, p.rstrip("/"))
+            except ValueError as e:
+                warnings.append(f"{p}: {e}")
+                continue
+            deleted.extend(inside or [p])
+            continue
         if workspace_service.get_task_file(session, task, p) is None:
             warnings.append(
                 tr("“{path}” not deleted: does not exist as a task file "
