@@ -244,6 +244,7 @@ def push_content_updated(session: Session, course_id: int, entity_type: str, ent
     origin_type without embedded: kind of change ("reorder", "visibility").
     """
     try:
+        origin_media = origin_media or _media_file(session, entity_type, entity_id)
         _push_content(session, course_id, entity_type, entity_id, origin_type, origin_media)
         if origin_type == "reorder":
             return
@@ -288,6 +289,14 @@ def _push_content(session: Session, course_id: int, entity_type: str, entity_id:
     if entity_type == "slide_deck":   # guests (invite link) get it via the deck WebSocket
         from services import slide_live
         slide_live.notify_content(entity_id, payload)
+
+
+def _media_file(session: Session, entity_type: str, entity_id: int) -> str | None:
+    """File name of a medium (also deleted ones), otherwise None."""
+    if entity_type not in ("applet", "image", "media"):
+        return None
+    m = session.get(CourseMedia, entity_id, execution_options=SOFT_DELETE_BYPASS)
+    return ((m.file_path if m else "") or "").rsplit("/", 1)[-1] or None
 
 
 def _task_widget_pattern(task_ids: list[int]) -> "re.Pattern":

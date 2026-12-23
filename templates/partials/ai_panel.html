@@ -34,6 +34,10 @@
       <form id="ai-composer" class="border-t border-gray-200 bg-white p-2.5">
         <button type="button" id="ai-context" class="hidden max-w-full mb-1.5 px-2 py-0.5 rounded-full border text-xs truncate transition"
                 title="{{ _('The assistant sees this page and your selection. Click to switch it on or off.') }}"></button>
+        <div id="ai-quote" class="hidden mb-1.5 flex items-start gap-2 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-700">
+          <span id="ai-quote-text" class="flex-1 min-w-0 break-words line-clamp-2"></span>
+          <button type="button" id="ai-quote-clear" class="text-gray-400 hover:text-gray-600 leading-none" title="{{ _('Remove selection') }}">✕</button>
+        </div>
         <div id="ai-files-row" class="flex flex-wrap gap-1 mb-1.5 empty:hidden"></div>
         <input type="file" id="ai-file-input" multiple class="hidden">
         <div class="flex items-end gap-2">

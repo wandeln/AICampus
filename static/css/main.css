@@ -1340,6 +1340,7 @@ body {
 .ai-part > :first-child { margin-top: 0; }
 .ai-part > :last-child { margin-bottom: 0; }
 .ai-part { line-height: 1.5; }
+::highlight(ai-selection) { background-color: #e9d5ff; } /* text quoted in the AI chat (js/mcp-context.js) */
 #ai-panel.ai-drop { outline: 3px dashed #a855f7; outline-offset: -6px; } /* drag & drop of files */
 
 /* Bell menu in mobile mode (< sm = 640px): centered ON THE SCREEN

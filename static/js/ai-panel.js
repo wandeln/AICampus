@@ -75,6 +75,7 @@
       showChat(state.chatId);
     } else {
       closeStream();
+      updateContext(); // removes the highlight on the page
     }
   }
   window.aiTogglePanel = () => setOpen(!state.open);
@@ -237,6 +238,29 @@
   const taskCourse = new Map(), courseMaps = new Map(); // ID → promise
   const getJson = (url) => fetch(url, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
+  async function courseMap(cid) {
+    if (!courseMaps.has(cid)) courseMaps.set(cid, getJson(`/api/courses/${cid}/script-refmap`));
+    const req = courseMaps.get(cid), map = await req;
+    if (!map && courseMaps.get(cid) === req) courseMaps.delete(cid); // error → try again next time
+    return map;
+  }
+
+  // Links to labels in a script or to references (/courses/5/script#eq:x) get the
+  // hover preview of cross-references. The course is part of the link → one
+  // answer can refer to several courses.
+  const REF_LINK = /\/courses\/(\d+)\/(?:script#((?:fig|eq|sec|code|box|tab):[^\s)"]+)|references#ref-([^\s)"]+))/;
+  const linkPreviews = (root) => Promise.all([...root.querySelectorAll('a[href*="#"]')].map(async (a) => {
+    const m = REF_LINK.exec(a.getAttribute("href"));
+    const map = m && await courseMap(Number(m[1]));
+    if (!map) return;
+    const key = decodeURIComponent(m[2] || m[3]);
+    const hit = (m[2] ? map.labels : map.references)[key];
+    const preview = hit && (m[2] ? hit.preview : hit.entry || hit.title);
+    if (!preview) return;
+    a.classList.add("aicampus-xref");
+    a.dataset.xrefTip = JSON.stringify({ k: m[2] ? hit.kind : "cite", p: preview });
+  }));
+
   async function taskMap(text) {
     const map = { labels: {}, tasks: {}, hiddenTasks: {} };
     const ids = [...new Set([...text.matchAll(/@task(?:_mc|_applet)?:(\d+)/g)].map((m) => m[1]))];
@@ -248,9 +272,8 @@
     await Promise.all(ids.map(async (id) => {
       const cid = await taskCourse.get(id);
       if (!cid) { taskCourse.delete(id); return; }
-      if (!courseMaps.has(cid)) courseMaps.set(cid, getJson(`/api/courses/${cid}/script-refmap`));
-      const course = await courseMaps.get(cid);
-      if (!course) { courseMaps.delete(cid); return; }
+      const course = await courseMap(cid);
+      if (!course) return;
       for (const list of ["tasks", "hiddenTasks"]) {
         if (course[list][id]) map[list][id] = { ...course[list][id], courseId: cid, mode: course.mode };
       }
@@ -261,13 +284,55 @@
 
   // Render off-screen, then swap: no flicker while the text is growing.
   async function markdown(text, el, breaks) {
+    el.dataset.md = "";
+    el._md = { text, breaks }; // for the live update below
     const tmp = document.createElement("div");
     try {
       await renderMarkdown(text, tmp, { breaks: !!breaks, refMap: await taskMap(text) });
+      if (!el._live) await linkPreviews(tmp).catch(() => {}); // stays a normal link
       el.replaceChildren(...tmp.childNodes);
     } catch (e) {
       el.textContent = text;
     }
+  }
+
+  // Live: tasks, applets and images shown in the chat changed in their course →
+  // drop cached data, re-render only the texts that contain them.
+  const changed = { ids: new Set(), files: new Set(), courses: new Set(), all: false };
+  let changedTimer = null;
+  function refreshPreviews() {
+    const { ids, files, courses, all } = { ...changed };
+    Object.assign(changed, { ids: new Set(), files: new Set(), courses: new Set(), all: false });
+    if (!state.open) return; // rendered again on opening
+    for (const el of $("ai-messages").querySelectorAll("[data-md]")) {
+      const { text, breaks } = el._md;
+      if (el._live || !(/@task(?:_mc|_applet)?:|\/media\//.test(text) || REF_LINK.test(text))) continue;
+      if (all || [...text.matchAll(/@task(?:_mc|_applet)?:(\d+)/g)].some((m) => ids.has(m[1])) ||
+          [...files].some((f) => text.includes(f)) || [...courses].some((c) => text.includes(`/courses/${c}/`))) markdown(text, el, breaks).then(stick);
+    }
+  }
+  function contentChanged(p) { // p = event "content_updated"; null = events missed → everything
+    const id = p && p.entity_type === "task" ? String(p.entity_id) : null;
+    const labels = p && !p.embedded && ["script_section", "reference"].includes(p.entity_type);
+    if (p && !id && !labels && !p.origin_media) return;
+    if (labels) { changed.courses.add(p.course_id); courseMaps.delete(p.course_id); }
+    if (id) changed.ids.add(id);
+    if (p && p.origin_media) {
+      changed.files.add(p.origin_media);
+      (window.aicampusMediaBusts = window.aicampusMediaBusts || {})[p.origin_media] = Date.now();
+    }
+    if (!p) { changed.all = true; courseMaps.clear(); } else if (id) courseMaps.delete(p.course_id);
+    for (const w of [window.aicampusTaskMc, window.aicampusTaskApplet]) if (w && (id || !p)) w.invalidate(id);
+    clearTimeout(changedTimer);
+    changedTimer = setTimeout(refreshPreviews, 700); // series of edits → once
+  }
+  const events = window.aicampusStream && aicampusStream();
+  if (events) {
+    events.addEventListener("resync", () => contentChanged(null));
+    events.addEventListener("message", (e) => {
+      if (!e.data.includes('"content_updated"')) return;
+      try { contentChanged(JSON.parse(e.data)); } catch { /* foreign event */ }
+    });
   }
 
   // Growing text: always render the latest state, at most ~4×/s.
@@ -458,14 +523,19 @@
 
   function updateContext() {
     const ctx = context(), chip = $("ai-context");
+    const on = state.useContext, quote = on && ctx && ctx.selection;
+    $("ai-quote").classList.toggle("hidden", !quote);
+    $("ai-quote-text").textContent = $("ai-quote-text").title = quote ? `📖 „${quote}“` : "";
+    if (ctx) aicMcpHighlightSelection(state.open && !!quote);
     chip.classList.toggle("hidden", !ctx);
     if (!ctx) return;
-    chip.textContent = "📍 " + (ctx.selection ? `„${ctx.selection.slice(0, 80)}“` : document.title.replace(/^AICampus\s*-\s*/, ""));
-    const on = state.useContext;
+    chip.textContent = "📍 " + document.title.replace(/^AICampus\s*-\s*/, "");
     chip.className = "max-w-full mb-1.5 px-2 py-0.5 rounded-full border text-xs truncate transition " +
       (on ? "bg-purple-50 border-purple-200 text-purple-700" : "bg-white border-gray-200 text-gray-400 line-through");
   }
   $("ai-context").onclick = () => { state.useContext = !state.useContext; updateContext(); };
+  $("ai-quote-clear").onclick = () => { aicMcpClearSelection(); updateContext(); $("ai-input").focus(); };
+  window.addEventListener("aic-selection", () => { if (state.open) updateContext(); });
   panel.addEventListener("pointerenter", updateContext);
   panel.addEventListener("focusin", updateContext);
 
@@ -536,7 +606,7 @@
     const content = input.value.trim(), files = state.files;
     if (!content && !files.length) return;
     if (files.some((f) => !f.path)) { showToast(_("Please wait until the files are uploaded."), "warning"); return; }
-    const chatId = state.chatId;
+    const chatId = state.chatId, ctx = state.useContext ? context() : null;
     setRunning(true); // no double send
     state.sending = true;
     draft.set(chatId, "");
@@ -544,7 +614,9 @@
     renderFiles();
     try {
       const data = await api("/messages", "POST", {
-        chat_id: chatId, content, files: files.map((f) => f.path), context: state.useContext ? context() : null });
+        chat_id: chatId, content, files: files.map((f) => f.path), context: ctx });
+      // The quote belongs to this message (keep one selected in the meantime)
+      if (ctx && ctx.selection && context().selection === ctx.selection) { aicMcpClearSelection(); updateContext(); }
       loadChats().catch(() => {});
       if (state.chatId !== chatId) return; // switched in the meantime
       const box = $("ai-messages");

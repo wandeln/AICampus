@@ -1157,6 +1157,18 @@
       if (solEditor) solEditor.refreshPreview();
       return;
     }
+    // Visibility switched elsewhere (task list): creates no version → take over
+    // only the toggle; otherwise the next auto-save would write the old value back
+    if (data.origin_type === "visibility") {
+      try {
+        const snap = await fetchCurrent();
+        if (!snap) return;
+        setVisibilityToggle(snap.is_visible);
+        if (av.versionId == null && !av.dirty) serverSnap = JSON.stringify(snap);
+        if (!av.dirty) av.setBaseline(buildTaskBody());
+      } catch { /* offline → next event */ }
+      return;
+    }
     // Own auto-save: newest version = own session version → nothing new
     if (av.versionId != null) {
       try {

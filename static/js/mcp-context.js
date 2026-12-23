@@ -176,11 +176,14 @@
 
   // Selection of the page. While the user works in the AI/DM panel, the last
   // selection made before still counts (clicking into the input field clears it).
-  let pageSel = null;
+  let pageSel = null, pageRange = null; // pageRange: its place in the DOM
   const inPanel = (n) => !!(n && (n.nodeType === Node.ELEMENT_NODE ? n : n.parentElement)?.closest("#ai-panel, #dm-panel"));
   function pageSelection() {
     const sel = window.getSelection();
-    if (!inPanel(document.activeElement) && !inPanel(sel && sel.anchorNode)) pageSel = captureSelection();
+    if (!inPanel(document.activeElement) && !inPanel(sel && sel.anchorNode)) {
+      pageSel = captureSelection();
+      pageRange = pageSel && sel.getRangeAt(0).cloneRange();
+    }
     return pageSel;
   }
   document.addEventListener("pointerdown", (e) => { if (inPanel(e.target)) pageSelection(); }, true);
@@ -286,7 +289,7 @@
   // only on change — a collapsed selection reports selection: null once.
   let lastSelJson = "";
   let selTimer = null;
-  document.addEventListener("selectionchange", () => {
+  function selectionChanged() {
     if (!isActive()) return;
     clearTimeout(selTimer);
     selTimer = setTimeout(() => {
@@ -294,8 +297,30 @@
       if (json === lastSelJson) return;
       lastSelJson = json;
       report();
+      window.dispatchEvent(new Event("aic-selection")); // AI panel: update the quote
     }, 300);
-  });
+  }
+  document.addEventListener("selectionchange", selectionChanged);
+  // Click on the page while the selection was held for the panel → released,
+  // even if the browser reports no selection change
+  document.addEventListener("pointerup", (e) => { if (!inPanel(e.target)) selectionChanged(); });
+
+  // AI panel open: keep the selection visible in purple (the browser's own
+  // disappears on a click into the input). CSS highlight = the DOM stays
+  // untouched, works on every page; older browsers just show no color.
+  window.aicMcpHighlightSelection = function (on) {
+    if (!window.CSS || !CSS.highlights) return;
+    if (on && pageRange) CSS.highlights.set("ai-selection", new Highlight(pageRange));
+    else CSS.highlights.delete("ai-selection");
+  };
+
+  // AI panel: ✕ on the quote / message sent
+  window.aicMcpClearSelection = function () {
+    pageSel = pageRange = null;
+    const sel = window.getSelection();
+    if (sel && !inPanel(sel.anchorNode)) sel.removeAllRanges();
+    selectionChanged();
+  };
 
   // Tab/window re-activated (tab switch, window switch, back from
   // bfcache) → immediately report own state (most recently active wins).
