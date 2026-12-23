@@ -82,7 +82,11 @@
   window.aiClosePanel = () => setOpen(false);
 
   $("ai-pin-btn").onclick = () => { state.pinned = !state.pinned; applyLayout(); save(); };
-  window.addEventListener("resize", () => { if (state.open) applyLayout(); });
+  window.addEventListener("resize", () => {
+    if (!state.open) return;
+    applyLayout();
+    stick(); // e.g. keyboard opened
+  });
 
   $("ai-resize").addEventListener("pointerdown", (e) => {
     e.preventDefault();

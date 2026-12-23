@@ -2,7 +2,8 @@
 <html lang="{{ ui_lang() }}">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {# resizes-content: the on-screen keyboard shrinks the page (dvh) instead of covering it → chat inputs stay visible #}
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
   {# Browser chrome (esp. mobile address bar) matching the nav (bg-blue-700) #}
   <meta name="theme-color" content="#1d4ed8">
   <!-- Favicon (own platform icon) -->

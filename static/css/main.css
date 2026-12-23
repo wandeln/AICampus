@@ -1284,6 +1284,7 @@ body {
     height: calc(100dvh - 56px) !important;
     border-radius: 0;
   }
+  .dm-panel .dm-input { font-size: 16px; } /* smaller → iOS zooms in on focus */
   .dm-panel.dm-pinned .dm-resize { display: none; }
   .dm-panel.mobile-viewing .dm-chat-pane { display: flex; }
   .dm-panel.mobile-viewing .dm-list-pane { display: none; }
