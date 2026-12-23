@@ -15,27 +15,6 @@
   @keyframes greetIn { from { opacity: 0; transform: translateY(6px); } }
   .greeting { animation: greetIn 0.9s ease-out 0.15s both; }
   html[data-dash-tab="kalender"] #dash-panel-kurse, html[data-dash-tab="dashboard"] #dash-panel-kurse, html[data-dash-tab="gallery"] #dash-panel-kurse { display:none; }
-  /* Search + filter: sticky below the tab bar; slides away under the tabs when scrolling down,
-     comes back when scrolling up (like the script toolbar, listener below). */
-  #kurse-toolbar { position:sticky; top:calc(var(--navbar-height,60px) + var(--tab-height,43px) + .5rem); z-index:20;
-                   transition:transform .3s ease; }
-  /* fade the children + backdrop individually: opacity on the bar itself would switch off the
-     backdrop blur (backdrop root) until the fade-in has finished */
-  #kurse-toolbar > *, #kurse-toolbar::before, #kurse-toolbar::after { transition:opacity .3s ease; }
-  body.kurse-tb-hidden #kurse-toolbar > *, body.kurse-tb-hidden #kurse-toolbar::before, body.kurse-tb-hidden #kurse-toolbar::after { opacity:0; }
-  /* page-coloured, blurred backdrop so cards scrolling underneath don't shine through; full viewport width
-     via the full-bleed geometry of the tab bar (--tab-page-x / --tab-sb, see main.css).
-     Progressive blur: a mask only fades the opacity of a blur, not its radius (looks cut off) → two layers,
-     the strong blur (::after) ends earlier, the light one (::before, with the tint) runs out at the lower edge of the bar. */
-  #kurse-toolbar::before, #kurse-toolbar::after {
-    content:""; position:absolute; top:-.5rem; bottom:0; z-index:-1; pointer-events:none;
-    left:calc(-1 * var(--tab-page-x, .5rem)); width:calc(100vw - var(--tab-sb, 0px) - 1px);
-    -webkit-backdrop-filter:blur(var(--blur)); backdrop-filter:blur(var(--blur));
-    -webkit-mask-image:var(--fade); mask-image:var(--fade); }
-  #kurse-toolbar::before { --blur:2px; --fade:linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
-                           background:rgb(249 250 251 / .6); }
-  #kurse-toolbar::after { --blur:6px; --fade:linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent calc(100% - .5rem)); }
-  body.kurse-tb-hidden #kurse-toolbar { transform:translateY(calc(-100% - 1rem)); pointer-events:none; }
 </style>
 {% endblock %}
 
@@ -189,7 +168,7 @@
   <div id="dash-panel-kurse">
   {# Search + filter: Discover | My courses (default) | Archive (?kurse=…). Search grows preferentially (grow-[999]),
      the filter bar fills the rest or, after wrapping, the whole row. #}
-  <div id="kurse-toolbar" class="flex flex-wrap items-center gap-3 mb-4">
+  <div id="kurse-toolbar" class="scroll-toolbar flex flex-wrap items-center gap-3 mb-4">
     <div class="relative grow-[999] basis-48 min-w-[12rem]">
       <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input type="search" id="kurse-search" autocomplete="off" placeholder="{{ _('Search courses …') }}"
@@ -333,21 +312,6 @@
     search.addEventListener('input', apply);
     if (langSel) langSel.addEventListener('change', () => { localStorage.setItem('kurse-lang', langSel.value); apply(); });
     apply();
-
-    // Scrolling up shows search/filter, scrolling down hides it — but only once the bar has been
-    // docked for at least its own height (otherwise its original spot is left as an empty gap;
-    // small threshold against trackpad jitter). The bar is the first child of the panel.
-    const bar = document.getElementById('kurse-toolbar');
-    const panel = document.getElementById('dash-panel-kurse');
-    let lastY = window.scrollY;
-    window.addEventListener('scroll', () => {
-      const y = window.scrollY;
-      if (Math.abs(y - lastY) < 8) return;
-      const past = parseFloat(getComputedStyle(bar).top) - panel.getBoundingClientRect().top;  // px scrolled since docking
-      const away = past > bar.offsetHeight + 16;
-      document.body.classList.toggle('kurse-tb-hidden', y > lastY && away && document.activeElement !== search && !search.value);
-      lastY = y;
-    }, { passive: true });
   })();
   </script>
 
@@ -430,6 +394,7 @@
 </script>
 {% endif %}
 <script src="{{ asset('js/content-live.js') }}"></script>
+<script src="{{ asset('js/scroll-toolbar.js') }}"></script>
 <script src="{{ asset('js/calendar.js') }}"></script>
 <script src="{{ asset('js/challenge-card.js') }}"></script>
 {% if can_use_gallery %}<script src="{{ asset('js/gallery.js') }}"></script>{% endif %}

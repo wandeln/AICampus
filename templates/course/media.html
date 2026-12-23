@@ -12,13 +12,30 @@
    (authenticated, no static map).
    ───────────────────────────────────────────────────────────────────── #}
 
+{% block extra_head %}
+<style>
+  /* Mobile: no gap between tab bar and first card (like script) */
+  @media (max-width: 639px) {
+    #course-tab-bar { margin-bottom: 0; }
+  }
+  /* Two-column layout: search bar backdrop only behind its own column; "Create media" stays
+     visible while scrolling (same docking height as the search bar, scrolls itself in low windows) */
+  @media (min-width: 1024px) {
+    #media-create { --top: calc(var(--navbar-height, 60px) + var(--tab-height, 43px) + .5rem);
+                    position: sticky; top: var(--top); max-height: calc(100vh - var(--top) - .5rem); overflow-y: auto; }
+    /* 1rem overhang = page padding (more would overflow the window): room for the blur to run out sideways */
+    #media-toolbar::before, #media-toolbar::after { left: -1rem; width: calc(100% + 2rem); }
+  }
+</style>
+{% endblock %}
+
 {% block course_content %}
 
-<div class="grid gap-6 lg:grid-cols-3">
+<div class="grid gap-4 lg:gap-6 lg:grid-cols-3">
 
   <!-- Upload -->
   <div>
-    <div class="bg-white border border-gray-200 shadow-sm p-5 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl">
+    <div id="media-create" class="bg-white border border-gray-200 shadow-sm p-5 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl">
       <h2 class="font-bold text-gray-800 mb-3">🖼️ {{ _("Create media") }}</h2>
       <div class="space-y-3">
         <div>
@@ -84,29 +101,33 @@
        no grid, -mx-4 cancels the px-4 of the main container; min-w-0: long
        single-line texts must not widen the column) -->
   <div class="min-w-0 lg:col-span-2">
-    <div class="flex flex-wrap items-center gap-2 mb-3">
+    <!-- Search + dropdowns (like the gallery): when wrapping, both dropdowns move to the
+         second row together, each row fills the full width; sticky: scroll-toolbar.js -->
+    <div id="media-toolbar" class="scroll-toolbar flex flex-wrap items-center gap-2 mb-4">
       <input type="search" id="media-search" placeholder="{{ _('Search (title/description)…') }}"
-             class="flex-1 min-w-40 text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white
+             class="grow-[999] basis-64 min-w-0 text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white
                     focus:ring-2 focus:ring-blue-500 focus:outline-none">
-      <select id="media-filter" title="{{ _('Filter') }}"
-              class="text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white
-                     focus:ring-2 focus:ring-blue-500 focus:outline-none">
-        <option value="all">{{ _("All") }}</option>
-        <option value="duplicate">{{ _("Duplicate warning") }}</option>
-        <option value="no-desc">{{ _("No description") }}</option>
-        <option value="none">{{ _("Not embedded") }}</option>
-        <option value="exactly-1">{{ _("Embedded (×1)") }}</option>
-        <option value="at-least-1">{{ _("Embedded (≥1)") }}</option>
-        <option value="more-than-1">{{ _("Embedded (>1)") }}</option>
-      </select>
-      <select id="media-sort" title="{{ _('Sort') }}"
-              class="text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white
-                     focus:ring-2 focus:ring-blue-500 focus:outline-none">
-        <option value="newest" selected>{{ _("Newest first") }}</option>
-        <option value="oldest">{{ _("Oldest first") }}</option>
-        <option value="title-asc">{{ _("Title A–Z") }}</option>
-        <option value="title-desc">{{ _("Title Z–A") }}</option>
-      </select>
+      <div class="grow flex gap-2">
+        <select id="media-filter" title="{{ _('Filter') }}"
+                class="flex-1 min-w-0 text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white
+                       focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          <option value="all">{{ _("All") }}</option>
+          <option value="duplicate">{{ _("Duplicate warning") }}</option>
+          <option value="no-desc">{{ _("No description") }}</option>
+          <option value="none">{{ _("Not embedded") }}</option>
+          <option value="exactly-1">{{ _("Embedded (×1)") }}</option>
+          <option value="at-least-1">{{ _("Embedded (≥1)") }}</option>
+          <option value="more-than-1">{{ _("Embedded (>1)") }}</option>
+        </select>
+        <select id="media-sort" title="{{ _('Sort') }}"
+                class="flex-1 min-w-0 text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white
+                       focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          <option value="newest" selected>{{ _("Newest first") }}</option>
+          <option value="oldest">{{ _("Oldest first") }}</option>
+          <option value="title-asc">{{ _("Title A–Z") }}</option>
+          <option value="title-desc">{{ _("Title Z–A") }}</option>
+        </select>
+      </div>
     </div>
     <div id="media-grid" class="sm:grid sm:grid-cols-2 sm:gap-4">
       <p class="text-gray-400 text-sm col-span-2">{{ _("Loading…") }}</p>
@@ -204,6 +225,7 @@
 
 {% block extra_scripts %}
 <script src="{{ asset('js/content-live.js') }}"></script>
+<script src="{{ asset('js/scroll-toolbar.js') }}"></script>
 {% if can_use_gallery %}<script src="{{ asset('js/gallery.js') }}"></script>{% endif %}
 <script>
 (function() {

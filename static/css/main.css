@@ -1029,17 +1029,42 @@ body {
   scroll-margin-top: 100px;
 }
 
-/* Course tab bar: full viewport width (full bleed). course/base.html measures
-   the column offset (--tab-page-x) and the scrollbar width (--tab-sb) —
-   100vw alone would count the scrollbar and leave a gap on the right.
-   The additional -1px is a safety margin: any overhang, however small
-   (e.g. subpixel rounding), would trigger a horizontal scrollbar
-   that would then stay permanently. Since the bar has the same background
-   as the page, the 1px offset on the right is not visible. */
+/* Course tab bar: full viewport width (full bleed). course/_tabs.html measures
+   the column offset (--tab-page-x) and the page width without scrollbar
+   (--tab-page-w) — 100vw would count the scrollbar. Both are exact subpixel
+   values: no gap on the right and no overhang (horizontal scrollbar). */
 #course-tab-bar.tab-full-bleed {
-  width: calc(100vw - var(--tab-sb, 0px) - 1px);
+  width: var(--tab-page-w, 100%);
   margin-left: calc(-1 * var(--tab-page-x, 0px));
 }
+
+/* Search/filter bar (home page, media): sticky below the tab bar; slides away under the tabs
+   when scrolling down, comes back when scrolling up (class .tb-hidden: js/scroll-toolbar.js). */
+.scroll-toolbar {
+  position: sticky;
+  top: calc(var(--navbar-height, 60px) + var(--tab-height, 43px) + .5rem);
+  z-index: 20;
+  transition: transform .3s ease;
+}
+.scroll-toolbar.tb-hidden { transform: translateY(calc(-100% - 1rem)); pointer-events: none; }
+/* Fade the children + backdrop individually: opacity on the bar itself would switch off the
+   backdrop blur (backdrop root) until the fade-in has finished */
+.scroll-toolbar > *, .scroll-toolbar::before, .scroll-toolbar::after { transition: opacity .3s ease; }
+.scroll-toolbar.tb-hidden > *, .scroll-toolbar.tb-hidden::before, .scroll-toolbar.tb-hidden::after { opacity: 0; }
+/* Page-coloured, blurred backdrop so cards scrolling underneath don't shine through; full viewport
+   width via the full-bleed geometry of the tab bar (see above).
+   Progressive blur: a mask only fades the opacity of a blur, not its radius (looks cut off) → two layers,
+   the strong blur (::after) ends earlier, the light one (::before, with the tint) runs out at the
+   lower edge of the bar. */
+.scroll-toolbar::before, .scroll-toolbar::after {
+  content: ""; position: absolute; top: -.5rem; bottom: 0; z-index: -1; pointer-events: none;
+  left: calc(-1 * var(--tab-page-x, .5rem)); width: var(--tab-page-w, 100%);
+  -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur));
+  -webkit-mask-image: var(--fade); mask-image: var(--fade);
+}
+.scroll-toolbar::before { --blur: 2px; --fade: linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
+                          background: rgb(249 250 251 / .6); }
+.scroll-toolbar::after { --blur: 6px; --fade: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent calc(100% - .5rem)); }
 
 /* ════════════════════════════════════════════════════════════
    KaTeX

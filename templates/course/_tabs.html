@@ -14,7 +14,7 @@
    The bar is sticky directly below the main navigation: the script
    below keeps --navbar-height (fallback 60px) current via ResizeObserver
    and pulls the bar to the full viewport width via .tab-full-bleed (main.css)
-   (--tab-page-x / --tab-sb). The inner box mirrors
+   (--tab-page-x / --tab-page-w). The inner box mirrors
    exactly the structure of <main> → content column (container px-4 >
    content column) so that the tabs stay at the content edges.
    ───────────────────────────────────────────────────────────────────── #}
@@ -45,7 +45,7 @@
 
 <script>
   // Sticky tab bar: align --navbar-height with the main nav (top offset)
-  // and keep the full-bleed geometry (--tab-sb / --tab-page-x / --tab-height) current.
+  // and keep the full-bleed geometry (--tab-page-w / --tab-page-x / --tab-height) current.
   (function () {
     const nav = document.querySelector("body > nav");
     const bar = document.getElementById("course-tab-bar");
@@ -59,16 +59,17 @@
       setNavHeight(nav.offsetHeight);
     }
     // Full-bleed: pull the bar exactly to the visible viewport width
-    // (100vw would include the vertical scrollbar — hence sb + column offset).
+    // (100vw would include the vertical scrollbar — hence the measured page width;
+    // getBoundingClientRect: exact subpixel value, clientWidth/innerWidth are rounded).
     // ResizeObserver on <body>: also catches the scrollbar change, which
     // triggers no viewport resize — when the scrollbar appears,
     // the body becomes narrower by exactly its width.
     if (bar) {
       const applyBleed = () => {
-        const sb = window.innerWidth - document.documentElement.clientWidth;
+        const w = document.documentElement.getBoundingClientRect().width;
         const x = bar.parentElement.getBoundingClientRect().left;
         const root = document.documentElement.style;
-        root.setProperty("--tab-sb", sb + "px");
+        root.setProperty("--tab-page-w", w + "px");
         root.setProperty("--tab-page-x", x + "px");
         root.setProperty("--tab-height", bar.offsetHeight + "px");
         bar.classList.add("tab-full-bleed");
