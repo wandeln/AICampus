@@ -346,7 +346,6 @@
   "Dockerfile missing.": "Falta el Dockerfile.",
   "Spec „{name}“ saved.": "Especificación “{name}” guardada.",
   "Saving failed: {msg}": "Error al guardar: {msg}",
-  "Really delete image spec „{name}“?\n\nAlready installed images remain on the engines.": "¿Seguro que quieres eliminar la especificación de imagen “{name}”?\n\nLas imágenes ya instaladas permanecen en los engines.",
   "Spec „{name}“ deleted.": "Especificación “{name}” eliminada.",
   "Delete failed: {msg}": "Error al eliminar: {msg}",
   "Course": "Curso",
@@ -3583,7 +3582,6 @@
   "Source and destination are identical.": "El origen y el destino son idénticos.",
   "Source file not found.": "Archivo de origen no encontrado.",
   "Source folder not found.": "Carpeta de origen no encontrada.",
-  "Spec '{name}' is used by task '{task}'": "La especificación “{name}” la usa la tarea “{task}”",
   "Student snapshot is corrupted or incomplete — please submit the solution again": "La instantánea del estudiante está dañada o incompleta — vuelve a entregar la solución",
   "Submission not found.": "Entrega no encontrada.",
   "Target folder already exists.": "La carpeta de destino ya existe.",
@@ -3800,5 +3798,11 @@
   "image is built on save": "la imagen se construye al guardar",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "La GPU se detecta automáticamente. Una imagen que falte se construye en el motor al guardar la tarea (unos minutos).",
   "no limit": "sin límite",
-  "Image build failed — fix the image spec (Dockerfile) and save it:": "Error al construir la imagen — corrige la image spec (Dockerfile) y guárdala:"
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "Error al construir la imagen — corrige la image spec (Dockerfile) y guárdala:",
+  "Delete anyway": "Eliminar de todos modos",
+  "No task uses this image spec.": "Ninguna tarea usa esta especificación de imagen.",
+  "Really delete image spec „{name}“?": "¿Seguro que quieres eliminar la especificación de imagen “{name}”?",
+  "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "Estas tareas usan la especificación de imagen. Sin una nueva selección, se quedarán sin imagen tras la eliminación y los estudiantes no podrán iniciarlas:",
+  "These tasks will then use the global image spec of the same name:": "Estas tareas usarán después la especificación de imagen global del mismo nombre:",
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "La imagen también se elimina de los engines de cómputo. Los workspaces que aún la usen se detienen (los archivos se conservan)."
 }

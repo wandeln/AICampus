@@ -346,7 +346,6 @@
   "Dockerfile missing.": "Dockerfile manquant.",
   "Spec „{name}“ saved.": "Spec « {name} » enregistrée.",
   "Saving failed: {msg}": "L’enregistrement a échoué : {msg}",
-  "Really delete image spec „{name}“?\n\nAlready installed images remain on the engines.": "Vraiment supprimer la spécification d’image « {name} » ?\n\nLes images déjà installées restent sur les moteurs.",
   "Spec „{name}“ deleted.": "Spec « {name} » supprimée.",
   "Delete failed: {msg}": "La suppression a échoué : {msg}",
   "Course": "Cours",
@@ -3583,7 +3582,6 @@
   "Source and destination are identical.": "La source et la destination sont identiques.",
   "Source file not found.": "Fichier source introuvable.",
   "Source folder not found.": "Dossier source introuvable.",
-  "Spec '{name}' is used by task '{task}'": "La spec « {name} » est utilisée par l’exercice « {task} »",
   "Student snapshot is corrupted or incomplete — please submit the solution again": "L’instantané de l’étudiant est corrompu ou incomplet — veuillez rendre la solution à nouveau",
   "Submission not found.": "Rendu introuvable.",
   "Target folder already exists.": "Le dossier de destination existe déjà.",
@@ -3800,5 +3798,11 @@
   "image is built on save": "l’image est construite à l’enregistrement",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "Le GPU est détecté automatiquement. Une image manquante est construite sur le moteur lors de l’enregistrement de la tâche (quelques minutes).",
   "no limit": "sans limite",
-  "Image build failed — fix the image spec (Dockerfile) and save it:": "Échec de la construction de l’image — corrigez l’image spec (Dockerfile) et enregistrez-la :"
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "Échec de la construction de l’image — corrigez l’image spec (Dockerfile) et enregistrez-la :",
+  "Delete anyway": "Supprimer quand même",
+  "No task uses this image spec.": "Aucun exercice n’utilise cette spécification d’image.",
+  "Really delete image spec „{name}“?": "Vraiment supprimer la spécification d’image « {name} » ?",
+  "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "Ces exercices utilisent la spécification d’image. Sans nouvelle sélection, ils n’auront plus d’image après la suppression et les étudiants ne pourront pas les démarrer :",
+  "These tasks will then use the global image spec of the same name:": "Ces exercices utiliseront ensuite la spécification d’image globale du même nom :",
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "L’image est également supprimée des moteurs de calcul. Les workspaces qui l’utilisent encore sont arrêtés (les fichiers sont conservés)."
 }

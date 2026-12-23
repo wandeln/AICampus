@@ -26,6 +26,7 @@ from database.models import (
     CourseRole,
     GlobalUserRole,
     ImageSpec,
+    TaskType,
     User,
     UserCourse,
 )
@@ -38,6 +39,7 @@ from services.settings_resolver import get_effective_llm_config
 from services.workspace_service import (
     prune_stale_spec_images,
     resync_tasks_using_spec,
+    schedule_task_sync,
     workspace_service,
 )
 
@@ -134,6 +136,32 @@ def _save_spec(body: dict, session: Session, scope: str,
     return image_spec_service.spec_info(row)
 
 
+def _spec_usage(session: Session, row: ImageSpec) -> dict:
+    """Tasks affected by deleting the spec (warning dialog)."""
+    tasks = [t for t in image_spec_service.tasks_using_spec(session, row)
+             if t.deleted_at is None and t.task_type == TaskType.WORKSPACE]
+    names = {cid: c.name for cid in {t.course_id for t in tasks}
+             if (c := session.get(Course, cid))}
+    return {
+        "tasks": [{"id": t.id, "title": t.title, "course_id": t.course_id,
+                   "course_name": names.get(t.course_id, "")} for t in tasks],
+        "global_fallback": image_spec_service.has_global_fallback(session, row),
+    }
+
+
+def _delete_spec(session: Session, row: ImageSpec, course_id: Optional[int]) -> dict:
+    tags = image_spec_service.spec_info(row)["tags"]
+    tasks, switched = image_spec_service.delete_spec(session, row)
+    if switched:
+        for t in tasks:
+            schedule_task_sync(t.id)
+        prune_stale_spec_images(course_id)
+    else:
+        prune_stale_spec_images(course_id, force_refs=tags,
+                                tasks=[(t.course_id, t.id) for t in tasks])
+    return {"ok": True}
+
+
 async def _generate_spec(session: Session, body: dict,
                          course_id: Optional[int] = None) -> dict:
     """LLM Dockerfile draft (validated, but NOT saved — UI confirms).
@@ -213,6 +241,15 @@ async def admin_update_spec(
     return image_spec_service.spec_info(row)
 
 
+@router.get("/api/admin/image-specs/{spec_id}/usage")
+async def admin_spec_usage(
+    spec_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(require_global_admin()),
+):
+    return _spec_usage(session, _get_spec_or_404(session, spec_id))
+
+
 @router.delete("/api/admin/image-specs/{spec_id}")
 async def admin_delete_spec(
     spec_id: int,
@@ -222,12 +259,7 @@ async def admin_delete_spec(
     row = _get_spec_or_404(session, spec_id)
     if row.scope != "global":
         raise HTTPException(403, tr("Only global specs can be deleted here."))
-    try:
-        image_spec_service.delete_spec(session, spec_id)
-    except image_spec_service.ImageSpecError as e:
-        raise HTTPException(409, str(e))
-    prune_stale_spec_images(None)
-    return {"ok": True}
+    return _delete_spec(session, row, None)
 
 
 # ── Admin: Engines + images ─────────────────────────────────
@@ -337,6 +369,20 @@ async def course_update_spec(
     return image_spec_service.spec_info(row)
 
 
+@router.get("/api/courses/{course_id}/image-specs/{spec_id}/usage")
+async def course_spec_usage(
+    course_id: int,
+    spec_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    _check_course_prof_admin(user, course_id, session)
+    row = _get_spec_or_404(session, spec_id)
+    if row.scope != str(course_id):
+        raise HTTPException(404, tr("Image spec not found."))
+    return _spec_usage(session, row)
+
+
 @router.delete("/api/courses/{course_id}/image-specs/{spec_id}")
 async def course_delete_spec(
     course_id: int,
@@ -349,12 +395,7 @@ async def course_delete_spec(
     if row.scope != str(course_id):
         raise HTTPException(
             403, tr("Only course specs can be deleted here (global specs: admin console)."))
-    try:
-        image_spec_service.delete_spec(session, spec_id)
-    except image_spec_service.ImageSpecError as e:
-        raise HTTPException(409, str(e))
-    prune_stale_spec_images(course_id)
-    return {"ok": True}
+    return _delete_spec(session, row, course_id)
 
 
 # ── Course: engines + images (COURSE engines only) ───────────────

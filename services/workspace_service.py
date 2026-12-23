@@ -27,7 +27,7 @@ import time
 import zlib
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 from fastapi import HTTPException
 from sqlmodel import Session, select
@@ -2609,11 +2609,17 @@ def task_build_status(session: Session, task: Task) -> dict:
     return out
 
 
-def prune_stale_spec_images(course_id: Optional[int] = None) -> None:
+def prune_stale_spec_images(course_id: Optional[int] = None,
+                            force_refs: Iterable[str] = (),
+                            tasks: Iterable[tuple[int, int]] = ()) -> None:
     """Background: remove spec images (aicampus/spec/*) that are no longer the
     current version of ANY image spec (all scopes) from the engines (global +
     course). Without force — the agent refuses images still used by
-    containers; those are retried after the next spec save/delete."""
+    containers; those are retried after the next spec save/delete.
+
+    After deleting a spec: force_refs (its tags) are removed together with the
+    containers using them (files stay in the volumes), as are the .init.sh
+    images of the tasks (course_id, task_id) that lost their image."""
 
     def _work() -> None:
         from services import image_spec_service
@@ -2621,7 +2627,7 @@ def prune_stale_spec_images(course_id: Optional[int] = None) -> None:
             with Session(engine) as s:
                 current = {t for row in s.exec(select(ImageSpec)).all()
                            for t in image_spec_service.spec_info(row)["tags"]}
-                agents = {a["url"]: a for cid in {None, course_id}
+                agents = {a["url"]: a for cid in {None, course_id, *(c for c, _ in tasks)}
                           for a in workspace_service.get_agents(s, cid)}
         except Exception:  # noqa: BLE001
             logger.exception("Spec image prune: setup failed")
@@ -2636,10 +2642,15 @@ def prune_stale_spec_images(course_id: Optional[int] = None) -> None:
                 if not ref.startswith("aicampus/spec/") or ref in current:
                     continue
                 try:
-                    client.images_remove(ref)
+                    client.images_remove(ref, force=ref in force_refs)
                     logger.info("Spec image removed on %s: %s", agent["name"], ref)
                 except ComputeAgentError as e:
                     logger.info("Spec image %s on %s kept: %s", ref, agent["name"], e)
+            for cid, tid in tasks:
+                try:
+                    client.delete_task_images(cid, tid)
+                except ComputeAgentError as e:
+                    logger.info("Task images %s/%s on %s kept: %s", cid, tid, agent["name"], e)
 
     threading.Thread(target=_work, daemon=True).start()
 

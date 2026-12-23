@@ -346,7 +346,6 @@
   "Dockerfile missing.": "缺少 Dockerfile。",
   "Spec „{name}“ saved.": "规格“{name}”已保存。",
   "Saving failed: {msg}": "保存失败：{msg}",
-  "Really delete image spec „{name}“?\n\nAlready installed images remain on the engines.": "确定要删除镜像规格“{name}”吗？\n\n已安装的镜像仍保留在引擎上。",
   "Spec „{name}“ deleted.": "规格“{name}”已删除。",
   "Delete failed: {msg}": "删除失败：{msg}",
   "Course": "课程",
@@ -3583,7 +3582,6 @@
   "Source and destination are identical.": "源和目标相同。",
   "Source file not found.": "未找到源文件。",
   "Source folder not found.": "未找到源文件夹。",
-  "Spec '{name}' is used by task '{task}'": "规格“{name}”正被任务“{task}”使用",
   "Student snapshot is corrupted or incomplete — please submit the solution again": "学生快照已损坏或不完整——请重新提交解答",
   "Submission not found.": "未找到提交。",
   "Target folder already exists.": "目标文件夹已存在。",
@@ -3800,5 +3798,11 @@
   "image is built on save": "保存时构建镜像",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU 会自动检测。缺少的镜像会在保存任务时于引擎上构建（几分钟）。",
   "no limit": "不限",
-  "Image build failed — fix the image spec (Dockerfile) and save it:": "镜像构建失败 — 请修正镜像规格（Dockerfile）并保存："
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "镜像构建失败 — 请修正镜像规格（Dockerfile）并保存：",
+  "Delete anyway": "仍然删除",
+  "No task uses this image spec.": "没有任务使用此镜像规格。",
+  "Really delete image spec „{name}“?": "确定要删除镜像规格“{name}”吗？",
+  "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "以下任务正在使用该镜像规格。如果不重新选择，删除后它们将没有镜像，学生无法启动：",
+  "These tasks will then use the global image spec of the same name:": "以下任务之后将使用同名的全局镜像规格：",
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "镜像也会从计算引擎中移除。仍在使用该镜像运行的工作区将被停止（文件会保留）。"
 }

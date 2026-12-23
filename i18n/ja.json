@@ -346,7 +346,6 @@
   "Dockerfile missing.": "Dockerfileがありません。",
   "Spec „{name}“ saved.": "仕様「{name}」を保存しました。",
   "Saving failed: {msg}": "保存に失敗しました：{msg}",
-  "Really delete image spec „{name}“?\n\nAlready installed images remain on the engines.": "イメージ仕様「{name}」を本当に削除しますか？\n\nインストール済みのイメージはエンジンに残ります。",
   "Spec „{name}“ deleted.": "仕様「{name}」を削除しました。",
   "Delete failed: {msg}": "削除に失敗しました：{msg}",
   "Course": "コース",
@@ -3583,7 +3582,6 @@
   "Source and destination are identical.": "コピー元とコピー先が同じです。",
   "Source file not found.": "コピー元のファイルが見つかりません。",
   "Source folder not found.": "コピー元のフォルダが見つかりません。",
-  "Spec '{name}' is used by task '{task}'": "仕様「{name}」は、課題「{task}」で使用されています",
   "Student snapshot is corrupted or incomplete — please submit the solution again": "受講生のスナップショットが破損しているか、不完全です — 解答をもう一度提出してください",
   "Submission not found.": "提出が見つかりません。",
   "Target folder already exists.": "コピー先のフォルダはすでに存在します。",
@@ -3800,5 +3798,11 @@
   "image is built on save": "保存時にイメージをビルド",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU は自動検出されます。不足しているイメージは課題の保存時にエンジン上でビルドされます（数分）。",
   "no limit": "無制限",
-  "Image build failed — fix the image spec (Dockerfile) and save it:": "イメージのビルドに失敗しました — イメージスペック（Dockerfile）を修正して保存してください:"
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "イメージのビルドに失敗しました — イメージスペック（Dockerfile）を修正して保存してください:",
+  "Delete anyway": "それでも削除",
+  "No task uses this image spec.": "このイメージ仕様を使用している課題はありません。",
+  "Really delete image spec „{name}“?": "イメージ仕様「{name}」を本当に削除しますか？",
+  "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "以下の課題がこのイメージ仕様を使用しています。新しく選択しない場合、削除後はイメージがなくなり、学生は課題を開始できません：",
+  "These tasks will then use the global image spec of the same name:": "以下の課題は、削除後に同名のグローバルイメージ仕様を使用します：",
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "イメージはコンピュートエンジンからも削除されます。このイメージで実行中のワークスペースは停止されます（ファイルは保持されます）。"
 }

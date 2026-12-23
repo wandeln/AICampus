@@ -346,7 +346,6 @@
   "Dockerfile missing.": "Dockerfile नहीं है।",
   "Spec „{name}“ saved.": "स्पेक “{name}” सहेजा गया।",
   "Saving failed: {msg}": "सहेजना विफल रहा: {msg}",
-  "Really delete image spec „{name}“?\n\nAlready installed images remain on the engines.": "क्या आप वाकई इमेज स्पेक “{name}” हटाना चाहते हैं?\n\nपहले से इंस्टॉल की गई इमेज इंजन पर बनी रहती हैं।",
   "Spec „{name}“ deleted.": "स्पेक “{name}” हटा दिया गया।",
   "Delete failed: {msg}": "हटाना विफल रहा: {msg}",
   "Course": "पाठ्यक्रम",
@@ -3583,7 +3582,6 @@
   "Source and destination are identical.": "स्रोत और गंतव्य समान हैं।",
   "Source file not found.": "स्रोत फ़ाइल नहीं मिली।",
   "Source folder not found.": "स्रोत फ़ोल्डर नहीं मिला।",
-  "Spec '{name}' is used by task '{task}'": "स्पेक ‘{name}’ कार्य ‘{task}’ द्वारा उपयोग में है",
   "Student snapshot is corrupted or incomplete — please submit the solution again": "विद्यार्थी स्नैपशॉट दूषित या अधूरा है — कृपया समाधान फिर से जमा करें",
   "Submission not found.": "सबमिशन नहीं मिला।",
   "Target folder already exists.": "लक्ष्य फ़ोल्डर पहले से मौजूद है।",
@@ -3800,5 +3798,11 @@
   "image is built on save": "सहेजने पर इमेज बनेगी",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU अपने-आप पहचाना जाता है। कार्य सहेजने पर गायब इमेज इंजन पर बनाई जाती है (कुछ मिनट)।",
   "no limit": "कोई सीमा नहीं",
-  "Image build failed — fix the image spec (Dockerfile) and save it:": "इमेज बिल्ड विफल — इमेज स्पेक (Dockerfile) ठीक करें और सहेजें:"
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "इमेज बिल्ड विफल — इमेज स्पेक (Dockerfile) ठीक करें और सहेजें:",
+  "Delete anyway": "फिर भी हटाएँ",
+  "No task uses this image spec.": "कोई भी कार्य इस इमेज स्पेक का उपयोग नहीं करता।",
+  "Really delete image spec „{name}“?": "क्या आप वाकई इमेज स्पेक “{name}” हटाना चाहते हैं?",
+  "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "ये कार्य इस इमेज स्पेक का उपयोग करते हैं। नया चयन किए बिना, हटाने के बाद इनके पास कोई इमेज नहीं रहेगी और छात्र इन्हें शुरू नहीं कर पाएँगे:",
+  "These tasks will then use the global image spec of the same name:": "इसके बाद ये कार्य इसी नाम के ग्लोबल इमेज स्पेक का उपयोग करेंगे:",
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "इमेज कंप्यूट इंजनों से भी हटा दी जाती है। इससे अभी चल रहे वर्कस्पेस रोक दिए जाते हैं (फ़ाइलें बनी रहती हैं)।"
 }

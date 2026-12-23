@@ -364,8 +364,11 @@ def _task_apply(session: Session, entity: Task, snapshot: dict) -> None:
     if task_type == TaskType.WORKSPACE:
         apply_workspace_env_fields(entity, snapshot)
         entity.workspace_engines = parse_engine_list(snapshot.get("workspace_engines"))
-        entity.workspace_image = check_image_spec(
-            session, entity.course_id, snapshot.get("workspace_image"))
+        try:
+            entity.workspace_image = check_image_spec(
+                session, entity.course_id, snapshot.get("workspace_image"))
+        except HTTPException:  # spec deleted since then → "not set yet"
+            entity.workspace_image = None
     # Upload: apply file names — ONLY if explicitly in the snapshot
     # (version restore; the UI payloads manage the files via their own
     # endpoints and do not deliver the keys). Stale files (no longer

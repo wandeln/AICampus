@@ -238,18 +238,31 @@ def save_spec(session: Session, scope: str, name: str, dockerfile: str,
     return row
 
 
-def delete_spec(session: Session, spec_id: int) -> None:
-    row = get_by_id(session, spec_id)
-    if row is None:
-        return
-    for task in session.exec(
-        select(Task).where(Task.workspace_image == row.name)
-    ).all():
-        if row.scope == "global" or row.scope == str(task.course_id):
-            raise ImageSpecError(
-                tr("Spec '{name}' is used by task '{task}'", name=row.name, task=task.title))
+def tasks_using_spec(session: Session, row: ImageSpec) -> list[Task]:
+    """Tasks whose workspace_image resolves to exactly this spec (incl. trash)."""
+    return [t for t in session.exec(
+                select(Task).where(Task.workspace_image == row.name)).all()
+            if (r := resolve_spec(session, t.course_id, row.name)) and r.id == row.id]
+
+
+def has_global_fallback(session: Session, row: ImageSpec) -> bool:
+    """Course spec with a global spec of the same name → tasks switch to it."""
+    return row.scope != "global" and resolve_spec(session, None, row.name) is not None
+
+
+def delete_spec(session: Session, row: ImageSpec) -> tuple[list[Task], bool]:
+    """Delete the spec. Tasks using it switch to the global spec of the same
+    name, otherwise their image selection is cleared ("not set yet").
+    Returns (affected tasks, switched to global?)."""
+    tasks = tasks_using_spec(session, row)
+    fallback = has_global_fallback(session, row)
+    if not fallback:
+        for t in tasks:
+            t.workspace_image = None
+            session.add(t)
     session.delete(row)
     session.commit()
+    return tasks, fallback
 
 
 # ── Task resolution (routing/image ref) ──────────────────────────

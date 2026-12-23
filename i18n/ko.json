@@ -346,7 +346,6 @@
   "Dockerfile missing.": "Dockerfile이 없습니다.",
   "Spec „{name}“ saved.": "스펙 “{name}”을(를) 저장했습니다.",
   "Saving failed: {msg}": "저장에 실패했습니다: {msg}",
-  "Really delete image spec „{name}“?\n\nAlready installed images remain on the engines.": "이미지 스펙 “{name}”을(를) 정말 삭제하시겠어요?\n\n이미 설치된 이미지는 엔진에 그대로 남습니다.",
   "Spec „{name}“ deleted.": "스펙 “{name}”을(를) 삭제했습니다.",
   "Delete failed: {msg}": "삭제에 실패했습니다: {msg}",
   "Course": "강의",
@@ -3583,7 +3582,6 @@
   "Source and destination are identical.": "원본과 대상이 같습니다.",
   "Source file not found.": "원본 파일을 찾을 수 없습니다.",
   "Source folder not found.": "원본 폴더를 찾을 수 없습니다.",
-  "Spec '{name}' is used by task '{task}'": "스펙 ‘{name}’이(가) 과제 ‘{task}’에서 사용 중입니다",
   "Student snapshot is corrupted or incomplete — please submit the solution again": "학생 스냅샷이 손상되었거나 불완전합니다 — 풀이를 다시 제출해 주세요",
   "Submission not found.": "제출물을 찾을 수 없습니다.",
   "Target folder already exists.": "대상 폴더가 이미 있습니다.",
@@ -3800,5 +3798,11 @@
   "image is built on save": "저장 시 이미지 빌드",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU는 자동으로 감지됩니다. 없는 이미지는 과제를 저장할 때 엔진에서 빌드됩니다 (몇 분).",
   "no limit": "제한 없음",
-  "Image build failed — fix the image spec (Dockerfile) and save it:": "이미지 빌드 실패 — 이미지 스펙(Dockerfile)을 수정하고 저장하세요:"
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "이미지 빌드 실패 — 이미지 스펙(Dockerfile)을 수정하고 저장하세요:",
+  "Delete anyway": "그래도 삭제",
+  "No task uses this image spec.": "이 이미지 스펙을 사용하는 과제가 없습니다.",
+  "Really delete image spec „{name}“?": "이미지 스펙 “{name}”을(를) 정말 삭제하시겠어요?",
+  "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "다음 과제가 이 이미지 스펙을 사용합니다. 새로 선택하지 않으면 삭제 후 이미지가 없어져 학생들이 과제를 시작할 수 없습니다:",
+  "These tasks will then use the global image spec of the same name:": "다음 과제는 삭제 후 같은 이름의 전역 이미지 스펙을 사용합니다:",
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "이미지는 컴퓨트 엔진에서도 제거됩니다. 이 이미지로 실행 중인 워크스페이스는 중지됩니다(파일은 유지됨)."
 }

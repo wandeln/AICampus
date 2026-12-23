@@ -347,7 +347,6 @@
   "Dockerfile missing.": "Бракує Dockerfile.",
   "Spec „{name}“ saved.": "Специфікацію «{name}» збережено.",
   "Saving failed: {msg}": "Не вдалося зберегти: {msg}",
-  "Really delete image spec „{name}“?\n\nAlready installed images remain on the engines.": "Справді видалити специфікацію образу «{name}»?\n\nУже встановлені образи залишаються на рушіях.",
   "Spec „{name}“ deleted.": "Специфікацію «{name}» видалено.",
   "Delete failed: {msg}": "Не вдалося видалити: {msg}",
   "Course": "Курс",
@@ -3584,7 +3583,6 @@
   "Source and destination are identical.": "Джерело й призначення збігаються.",
   "Source file not found.": "Вихідний файл не знайдено.",
   "Source folder not found.": "Вихідну теку не знайдено.",
-  "Spec '{name}' is used by task '{task}'": "Специфікація '{name}' використовується завданням '{task}'",
   "Student snapshot is corrupted or incomplete — please submit the solution again": "Знімок студента пошкоджено або він неповний — подайте розв’язок ще раз",
   "Submission not found.": "Подання не знайдено.",
   "Target folder already exists.": "Цільова тека вже існує.",
@@ -3801,5 +3799,11 @@
   "image is built on save": "образ збирається під час збереження",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU визначається автоматично. Відсутній образ збирається на рушії під час збереження завдання (кілька хвилин).",
   "no limit": "без обмеження",
-  "Image build failed — fix the image spec (Dockerfile) and save it:": "Збірка образу не вдалася — виправте image spec (Dockerfile) і збережіть:"
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "Збірка образу не вдалася — виправте image spec (Dockerfile) і збережіть:",
+  "Delete anyway": "Усе одно видалити",
+  "No task uses this image spec.": "Жодне завдання не використовує цю специфікацію образу.",
+  "Really delete image spec „{name}“?": "Справді видалити специфікацію образу «{name}»?",
+  "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "Ці завдання використовують специфікацію образу. Якщо не вибрати нову, після видалення вони залишаться без образу і студенти не зможуть їх запустити:",
+  "These tasks will then use the global image spec of the same name:": "Після цього ці завдання використовуватимуть глобальну специфікацію образу з тією ж назвою:",
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "Образ також видаляється з обчислювальних рушіїв. Робочі простори, які ще працюють на ньому, буде зупинено (файли збережуться)."
 }

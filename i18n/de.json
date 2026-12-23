@@ -346,7 +346,6 @@
   "Dockerfile missing.": "Dockerfile fehlt.",
   "Spec „{name}“ saved.": "Spec „{name}“ gespeichert.",
   "Saving failed: {msg}": "Speichern fehlgeschlagen: {msg}",
-  "Really delete image spec „{name}“?\n\nAlready installed images remain on the engines.": "Image-Spec „{name}“ wirklich löschen?\n\nBereits installierte Images bleiben auf den Engines erhalten.",
   "Spec „{name}“ deleted.": "Spec „{name}“ gelöscht.",
   "Delete failed: {msg}": "Löschen fehlgeschlagen: {msg}",
   "Course": "Kurs",
@@ -3583,7 +3582,6 @@
   "Source and destination are identical.": "Quelle und Ziel sind identisch.",
   "Source file not found.": "Quelldatei nicht gefunden.",
   "Source folder not found.": "Quellordner nicht gefunden.",
-  "Spec '{name}' is used by task '{task}'": "Spec '{name}' wird von Aufgabe '{task}' verwendet",
   "Student snapshot is corrupted or incomplete — please submit the solution again": "Student-Snapshot ist beschädigt oder unvollständig — bitte die Lösung erneut einreichen",
   "Submission not found.": "Einreichung nicht gefunden.",
   "Target folder already exists.": "Zielordner existiert bereits.",
@@ -3800,5 +3798,11 @@
   "image is built on save": "Image wird beim Speichern gebaut",
   "GPU is detected automatically. A missing image is built on the engine when the task is saved (a few minutes).": "GPU wird automatisch erkannt. Ein fehlendes Image wird beim Speichern der Aufgabe auf der Engine gebaut (einige Minuten).",
   "no limit": "ohne Limit",
-  "Image build failed — fix the image spec (Dockerfile) and save it:": "Image-Build fehlgeschlagen — Image-Spec (Dockerfile) korrigieren und speichern:"
+  "Image build failed — fix the image spec (Dockerfile) and save it:": "Image-Build fehlgeschlagen — Image-Spec (Dockerfile) korrigieren und speichern:",
+  "Delete anyway": "Trotzdem löschen",
+  "No task uses this image spec.": "Keine Aufgabe verwendet diese Image-Spec.",
+  "Really delete image spec „{name}“?": "Image-Spec „{name}“ wirklich löschen?",
+  "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "Diese Aufgaben verwenden die Image-Spec. Ohne neue Auswahl haben sie nach dem Löschen kein Image mehr und können von Studierenden nicht gestartet werden:",
+  "These tasks will then use the global image spec of the same name:": "Diese Aufgaben verwenden danach die gleichnamige globale Image-Spec:",
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "Das Image wird auch von den Compute-Engines entfernt. Workspaces, die noch damit laufen, werden gestoppt (Dateien bleiben erhalten)."
 }

@@ -51,6 +51,59 @@
     return data;
   }
 
+  // Delete dialog: lists the tasks using the spec (links in a new tab; the list
+  // refreshes when the user comes back). Resolves true = delete.
+  async function _confirmDelete(usageUrl, name) {
+    let usage = await _fetchJson(usageUrl);
+    return new Promise(resolve => {
+      const el = document.createElement("div");
+      el.className = "fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4";
+      el.innerHTML =
+        '<div role="dialog" aria-modal="true" class="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[80vh] flex flex-col p-5">' +
+        '<h3 class="text-base font-semibold text-gray-800 mb-2">' + _esc(_("Really delete image spec „{name}“?", { name: name })) + "</h3>" +
+        '<div class="spec-usage overflow-y-auto text-sm text-gray-600"></div>' +
+        '<div class="flex justify-end gap-2 mt-4">' +
+        '<button type="button" class="spec-no px-3 py-1.5 text-sm rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100">' + _esc(_("Cancel")) + "</button>" +
+        '<button type="button" class="spec-yes px-3 py-1.5 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700"></button>' +
+        "</div></div>";
+      const render = () => {
+        const n = usage.tasks.length;
+        const hint = usage.global_fallback
+          ? _("These tasks will then use the global image spec of the same name:")
+          : _("These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:");
+        el.querySelector(".spec-usage").innerHTML = !n
+          ? _esc(_("No task uses this image spec."))
+          : '<p class="mb-2">⚠️ ' + _esc(hint) + '</p><ul class="list-disc pl-5 space-y-1">' +
+            usage.tasks.map(t => '<li><a class="text-blue-600 hover:underline" target="_blank" rel="noopener" href="/courses/' +
+              t.course_id + "/tasks/" + t.id + '">' + _esc(t.title) + '</a> <span class="text-xs text-gray-400">' +
+              _esc(t.course_name) + "</span></li>").join("") + "</ul>";
+        if (!usage.global_fallback) {
+          el.querySelector(".spec-usage").innerHTML += '<p class="mt-3 text-xs text-gray-500">' +
+            _esc(_("The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).")) + "</p>";
+        }
+        el.querySelector(".spec-yes").textContent = n ? _("Delete anyway") : _("Delete");
+      };
+      const refresh = async () => {
+        try { usage = await _fetchJson(usageUrl); render(); } catch (e) { /* keep the old list */ }
+      };
+      const onKey = e => { if (e.key === "Escape") { close(false); } };
+      const close = ok => {
+        window.removeEventListener("focus", refresh);
+        document.removeEventListener("keydown", onKey);
+        el.remove();
+        resolve(ok);
+      };
+      window.addEventListener("focus", refresh);
+      document.addEventListener("keydown", onKey);
+      el.onclick = e => { if (e.target === el) { close(false); } };
+      el.querySelector(".spec-no").onclick = () => close(false);
+      el.querySelector(".spec-yes").onclick = () => close(true);
+      render();
+      document.body.appendChild(el);
+      el.querySelector(".spec-no").focus();
+    });
+  }
+
   function init(opts) {
     const mount = opts.mount;
     const specsUrl = opts.specsUrl;
@@ -292,8 +345,8 @@
       if (delBtn) {
         delBtn.onclick = async () => {
           if (isNew) { d.remove(); return; }
-          if (!confirm(_("Really delete image spec „{name}“?\n\nAlready installed images remain on the engines.", { name: s.name }))) { return; }
           try {
+            if (!await _confirmDelete(specsUrl + "/" + s.id + "/usage", s.name)) { return; }
             await _fetchJson(specsUrl + "/" + s.id, { method: "DELETE" });
             _toast(_("Spec „{name}“ deleted.", { name: s.name }), "success");
             loadSpecs();
