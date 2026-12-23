@@ -332,9 +332,9 @@
     if (td) setCellTitle(td);
   });
 
-  // ─── Metric rows (Ø/Md points, share, time + participation) ──
-  // Four rows at the top of the table: per task Ø/Md achieved points,
-  // Ø/Md achieved share, Ø/Md processing time and the participation rate.
+  // ─── Metric rows (Ø/Md points, share, time, attempts + hints, participation) ──
+  // Rows at the top of the table: per task Ø/Md achieved points, share,
+  // processing time and attempts, number of hints and the participation rate.
   // Ø/Md rows count only submissions; a click on the label cell toggles
   // mean/median. The values are computed in updateAvgRows and updated on
   // filter/column change. The rows have no
@@ -380,14 +380,21 @@
     html += taskCols();
     html += '<td data-avg-time-sum class="' + sumCellCls + '"></td>';
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td></tr>';
-    // Row 4: number of Socratic hints (sum over all students, no Ø/Md)
+    // Row 4: Ø attempts (sum column = Ø total attempts, submissions only)
+    html += '<tr class="' + rowClass + '" data-avg-row="attempts">';
+    html += '<td data-avg-label="attempts" title="' + labelTitle + '" class="' + labelCell + '">' + prefix + _('Attempts') + '</td>';
+    html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
+    html += taskCols();
+    html += '<td data-avg-attempts-sum class="' + sumCellCls + '"></td>';
+    html += '<td class="' + sumCellCls + ' text-gray-400">—</td></tr>';
+    // Row 5: number of Socratic hints (sum over all students, no Ø/Md)
     html += '<tr class="' + rowClass + '" data-avg-row="hints">';
     html += '<td class="' + labelBase + '" title="' + _('Number of Socratic hint requests (sum over all visible students)') + '">' + _('Number of hints') + '</td>';
     html += '<td class="' + emptyCell + '"></td><td class="' + emptyCell + '"></td>';
     html += taskCols();
     html += '<td data-avg-hints-sum class="' + sumCellCls + '"></td>';
     html += '<td class="' + sumCellCls + ' text-gray-400">—</td></tr>';
-    // Row 5: participation rate (% of visible students with a submission).
+    // Row 6: participation rate (% of visible students with a submission).
     // The total rate is in the share column (rightmost), as it is a % value.
     html += '<tr class="' + rowClass + '" data-avg-row="part">';
     html += '<td class="' + labelBase + '" title="' + _('Share of visible students with at least one submission') + '">' + _('Participation') + '</td>';
@@ -422,13 +429,15 @@
     const pointsRow = document.querySelector('#table-body tr[data-avg-row="points"]');
     const pctRow = document.querySelector('#table-body tr[data-avg-row="pct"]');
     const timeRow = document.querySelector('#table-body tr[data-avg-row="time"]');
+    const attemptsRow = document.querySelector('#table-body tr[data-avg-row="attempts"]');
     const partRow = document.querySelector('#table-body tr[data-avg-row="part"]');
     const hintsRow = document.querySelector('#table-body tr[data-avg-row="hints"]');
-    if (!pointsRow || !pctRow || !timeRow || !partRow || !hintsRow) return;
+    if (!pointsRow || !pctRow || !timeRow || !attemptsRow || !partRow || !hintsRow) return;
 
     const getPts = (sid, taskId) => (overviewData.scores[sid] || {})[taskId] || 0;
     const getSub = (sid, taskId) => !!overviewData.has_submitted?.[sid]?.[taskId];
     const getTime = (sid, taskId) => (overviewData.solve_time?.[sid] || {})[taskId] || 0;
+    const getAttempts = (sid, taskId) => (overviewData.attempt_counts?.[sid] || {})[taskId] || 0;
     const getHint = (sid, taskId) => (overviewData.hint_counts?.[sid] || {})[taskId] || 0;
     const fmtPts = v => v === null ? '—' : v.toFixed(1);
     const fmtPct = v => v === null ? '—' : v.toFixed(1) + '%';
@@ -439,7 +448,7 @@
       if (c) c.textContent = text;
     };
 
-    // Per task: points, share, time (Ø/Md only over submissions),
+    // Per task: points, share, time, attempts (Ø/Md only over submissions),
     // hints (sum over all students) and participation (%)
     visibleTasks.forEach(i => {
       const task = overviewData.tasks[i];
@@ -450,6 +459,7 @@
         ? fmtPct(agg(submitted.map(sid => (getPts(sid, task.id) / task.max_points) * 100)))
         : '—');
       taskCell(timeRow, i, fmtTime(agg(submitted.map(sid => getTime(sid, task.id)))));
+      taskCell(attemptsRow, i, fmtPts(agg(submitted.map(sid => getAttempts(sid, task.id)))));
       taskCell(hintsRow, i, count > 0 ? fmtCnt(sids.reduce((a, sid) => a + getHint(sid, task.id), 0)) : '—');
       taskCell(partRow, i, count > 0 ? fmtPct(submitted.length / count * 100) : '—');
     });
@@ -474,18 +484,20 @@
     if (pctCell) pctCell.textContent = maxTotal > 0
       ? fmtPct(agg(withSub.map(x => (x.total / maxTotal) * 100))) : '—';
 
-    // Sum column (time): total time per student, only students with at least 1 submission
-    const timeTotals = [];
+    // Sum column (time/attempts): total per student, only students with at least 1 submission
+    const timeTotals = [], attemptTotals = [];
     sids.forEach(sid => {
-      let t = 0, any = false;
+      let t = 0, n = 0;
       visibleTasks.forEach(i => {
         const task = overviewData.tasks[i];
-        if (getSub(sid, task.id)) { t += getTime(sid, task.id); any = true; }
+        if (getSub(sid, task.id)) { t += getTime(sid, task.id); n += getAttempts(sid, task.id); }
       });
-      if (any) timeTotals.push(t);
+      if (n > 0) { timeTotals.push(t); attemptTotals.push(n); }
     });
     const timeSumCell = timeRow.querySelector('[data-avg-time-sum]');
     if (timeSumCell) timeSumCell.textContent = fmtTime(agg(timeTotals));
+    const attemptsSumCell = attemptsRow.querySelector('[data-avg-attempts-sum]');
+    if (attemptsSumCell) attemptsSumCell.textContent = fmtPts(agg(attemptTotals));
 
     // Participation column sum: % of students with at least 1 submission (visible tasks)
     const partSumCell = partRow.querySelector('[data-avg-part-sum]');
@@ -503,7 +515,7 @@
   // Toggle Ø/Md (click on the left label cell) + values + label anew
   function toggleAvgMode() {
     avgMode = avgMode === 'mean' ? 'median' : 'mean';
-    const names = { points: _('Points'), pct: _('Percentage'), time: _('Time') };
+    const names = { points: _('Points'), pct: _('Percentage'), time: _('Time'), attempts: _('Attempts') };
     const prefix = avgMode === 'mean' ? 'Ø ' : 'Md ';
     document.querySelectorAll('#table-body td[data-avg-label]').forEach(td => {
       td.textContent = prefix + names[td.dataset.avgLabel];

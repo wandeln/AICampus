@@ -21,7 +21,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
-from sqlmodel import Session, SQLModel, delete, select
+from sqlmodel import Session, SQLModel, delete, func, select
 
 from database.base import engine, get_session
 from database.models import (
@@ -1414,6 +1414,17 @@ def get_course_overview(
         ).all():
             hint_counts[he.student_id][he.task_id] = hint_counts[he.student_id].get(he.task_id, 0) + 1
 
+    # Number of attempts (submissions) per student/task (empty dict = 0)
+    attempt_counts = {sid: {} for sid in student_ids}
+    if task_ids and student_ids:
+        for sid, tid, n in session.execute(
+            select(Submission.student_id, Submission.task_id, func.count())
+            .where(Submission.task_id.in_(task_ids))  # type: ignore[attr-defined]
+            .where(Submission.student_id.in_(student_ids))  # type: ignore[attr-defined]
+            .group_by(Submission.student_id, Submission.task_id)
+        ).all():
+            attempt_counts[sid][tid] = n
+
     return {
         "tasks": [
             {
@@ -1431,6 +1442,7 @@ def get_course_overview(
         "has_feedback": has_feedback,
         "solve_time": solve_time,
         "hint_counts": hint_counts,
+        "attempt_counts": attempt_counts,
         "max_total": max_total,
     }
 
