@@ -1,5 +1,6 @@
 """
-AI assistant: one container per user with a headless OpenCode server.
+AI assistant for staff/admins: one container per user with a headless OpenCode server.
+(Everyone else: services/ai_light.py, without a container.)
 
 Runs on the normal compute-agent infrastructure (limits, idle stop, sleep
 backup, firewall) under the key ws-0-0-{user}. The backend talks to OpenCode
@@ -27,6 +28,7 @@ from compute_agent.auth import make_token
 from compute_agent.image_spec import image_tags as _image_tags
 from config import AI_CONTEXT_TOKENS, AI_ENGINE, AI_OUTPUT_TOKENS, PUBLIC_DOMAIN
 from database.base import engine
+from database.models import GlobalUserRole, User
 from prompts.ai_assistant_prompt import AI_ASSISTANT_PROMPT
 from services import ai_token
 from services.compute_client import ComputeAgentError, ComputeAgentUnavailable, ComputeClient
@@ -60,12 +62,19 @@ CMD ["bash"]
 _SPEC = {
     "image": _image_tags(IMAGE_SPEC["name"], IMAGE_SPEC["dockerfile"])[0],
     "gpus": "none",
-    "limits": {"cpu": 2.0, "memory": "2g"},
     # No internet, only https://PUBLIC_DOMAIN (LLM proxy + MCP): the assistant may
     # see personal data, nothing must get out. Enforced by netguard.
     "internet": True, "only_host": PUBLIC_DOMAIN,
+    "limits": {"cpu": 2.0, "memory": "2g"},
     "disk_quota_mb": 2048,
+    "idle_timeout": 300,  # a restart takes only a few seconds
 }
+
+
+
+def allowed(user: User | None) -> bool:
+    """Container with files and tools? Everyone else chats without one (ai_light.py)."""
+    return bool(user and user.role in (GlobalUserRole.STAFF, GlobalUserRole.ADMIN))
 
 
 def image_tags() -> list[str]:

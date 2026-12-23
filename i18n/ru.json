@@ -3818,6 +3818,8 @@
   "Restored": "Восстановлено",
   "Stopped.": "Остановлено.",
   "The AI assistant is not enabled for you.": "ИИ-ассистент для вас не включён.",
+  "Delete all chats with the AI assistant.": "Удалить все чаты с ИИ-ассистентом.",
+  "The language model is not reachable.": "Языковая модель недоступна.",
   "The AI workspace is being set up. This happens only once and takes a few minutes …": "Рабочая область ИИ настраивается. Это происходит один раз и занимает несколько минут …",
   "The answer took too long and was stopped.": "Ответ занял слишком много времени и был остановлен.",
   "The answer was interrupted by a server restart. Please send the message again.": "Ответ был прерван перезапуском сервера. Отправьте сообщение ещё раз.",

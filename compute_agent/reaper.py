@@ -130,7 +130,8 @@ def _sweep() -> None:
             REGISTRY.set_mem(key, {"usage": mem, "at": now})
         if key in active:
             continue
-        if now - info["last_activity"] <= config.IDLE_TIMEOUT:
+        idle = (info.get("spec") or {}).get("idle_timeout") or config.IDLE_TIMEOUT
+        if now - info["last_activity"] <= idle:
             continue
         if docker_ops.container_state(key) is not None:
             try:

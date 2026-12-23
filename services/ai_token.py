@@ -17,7 +17,7 @@ from typing import Optional
 
 from sqlmodel import Session, select
 
-from config import SECRET_KEY
+from config import AI_CHAT_USERS, SECRET_KEY
 from database.models import Course, GlobalUserRole, User
 from services import mcp_token_service
 
@@ -33,8 +33,9 @@ class AiToken:
 
 
 def ai_allowed(user: Optional[User]) -> bool:
-    """Who may use the AI chat? Rollout: admins → staff → everyone."""
-    return bool(user and user.deleted_at is None and user.role == GlobalUserRole.ADMIN)
+    """Who may use the AI chat? (config AI_CHAT_USERS)"""
+    return bool(user and user.deleted_at is None
+                and AI_CHAT_USERS & {"all", user.role.value.lower(), user.username.lower()})
 
 
 def _sign(purpose: str, value: str) -> str:

@@ -1,6 +1,7 @@
 {% from "partials/icons.html" import trash_icon %}
 {# Settings → AI assistant: files of the AI workspace (js/workspace.js on
    /api/ai/workspace, see api/ai_files.py), reset, delete chats. #}
+{% if current_user.ai_files %}
 <div id="ai-files" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
   <h2 class="text-lg font-semibold text-gray-700 mb-2">🗂️ {{ _("Workspace") }}</h2>
   <p class="text-sm text-gray-600 mb-4">{{ _("The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.") }}</p>
@@ -27,14 +28,17 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 <div class="bg-white rounded-xl shadow-md border border-red-200 p-6 mb-6 space-y-4">
+  {% if current_user.ai_files %}
   <div class="flex flex-col sm:flex-row sm:items-center gap-3">
     <p class="flex-1 text-sm text-gray-600">{{ _("Reset the workspace: deletes all files and starts with an empty environment. Your chats are kept.") }}</p>
     <button type="button" id="ai-reset-btn" class="shrink-0 px-4 py-2 rounded-lg text-sm font-medium border border-red-300 text-red-600 hover:bg-red-50 transition disabled:opacity-50">↺ {{ _("Reset workspace") }}</button>
   </div>
+  {% endif %}
   <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-    <p class="flex-1 text-sm text-gray-600">{{ _("Delete all chats with the AI assistant. Content created in courses and files in the workspace are kept.") }}</p>
+    <p class="flex-1 text-sm text-gray-600">{{ _("Delete all chats with the AI assistant. Content created in courses and files in the workspace are kept.") if current_user.ai_files else _("Delete all chats with the AI assistant.") }}</p>
     <button type="button" id="ai-delete-chats-btn" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium border border-red-300 text-red-600 hover:bg-red-50 transition disabled:opacity-50">{{ trash_icon() }} {{ _("Delete all chats") }}</button>
   </div>
 </div>
@@ -45,6 +49,7 @@
   const $ = (id) => document.getElementById(id);
   let ui = null;
 
+  {% if current_user.ai_files %}
   // Only when the tab is opened: this starts the container
   $('tab-ai').addEventListener('tab-shown', () => {
     if (ui) { ui.refreshEditor(); return; }
@@ -64,6 +69,7 @@
     };
   });
 
+  {% endif %}
   async function run(btn, question, url, method, done) {
     if (!confirm(question)) return;
     btn.disabled = true;
@@ -76,12 +82,14 @@
     btn.disabled = false;
   }
 
+  {% if current_user.ai_files %}
   $('ai-reset-btn').onclick = (e) => run(e.currentTarget,
     _('Really delete all files in the AI workspace? This cannot be undone.'),
     '/api/ai/workspace/reset', 'POST', () => {
       if (ui) ui.restoreReload();
       showToast(_('The AI workspace was reset.'), 'success');
     });
+  {% endif %}
   $('ai-delete-chats-btn').onclick = (e) => run(e.currentTarget,
     _('Really delete all chats with the AI assistant? This cannot be undone.'),
     '/api/ai/chats', 'DELETE', () => {

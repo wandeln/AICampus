@@ -3818,6 +3818,8 @@
   "Restored": "Restaurado",
   "Stopped.": "Parado.",
   "The AI assistant is not enabled for you.": "O assistente de IA não está ativado para si.",
+  "Delete all chats with the AI assistant.": "Excluir todos os chats com o assistente de IA.",
+  "The language model is not reachable.": "O modelo de linguagem não está acessível.",
   "The AI workspace is being set up. This happens only once and takes a few minutes …": "O espaço de trabalho de IA está a ser preparado. Isto acontece só uma vez e demora alguns minutos …",
   "The answer took too long and was stopped.": "A resposta demorou demasiado e foi interrompida.",
   "The answer was interrupted by a server restart. Please send the message again.": "A resposta foi interrompida por um reinício do servidor. Envie a mensagem novamente.",

@@ -3819,6 +3819,8 @@
   "Restored": "Відновлено",
   "Stopped.": "Зупинено.",
   "The AI assistant is not enabled for you.": "ШІ-асистент для вас не ввімкнено.",
+  "Delete all chats with the AI assistant.": "Видалити всі чати з ШІ-асистентом.",
+  "The language model is not reachable.": "Мовна модель недоступна.",
   "The AI workspace is being set up. This happens only once and takes a few minutes …": "Робочий простір ШІ налаштовується. Це відбувається лише раз і триває кілька хвилин …",
   "The answer took too long and was stopped.": "Відповідь тривала надто довго й була зупинена.",
   "The answer was interrupted by a server restart. Please send the message again.": "Відповідь перервано перезапуском сервера. Надішліть повідомлення ще раз.",

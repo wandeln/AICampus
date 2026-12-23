@@ -118,6 +118,8 @@ LLM_MODEL_PUBLIC = os.getenv("LLM_MODEL_PUBLIC", "")
 
 # AI assistant (OpenCode container per user, see docs/LLM-plans/ai-chat-opencode.md)
 AI_ENGINE = os.getenv("AI_ENGINE", "")  # compute engine name (empty = first reachable, local first)
+# Who may use the AI chat: comma list of roles (admin, staff, user) and/or usernames; "all" = everyone
+AI_CHAT_USERS = {x.strip().lower() for x in os.getenv("AI_CHAT_USERS", "admin").split(",") if x.strip()}
 AI_MAX_CONCURRENT = int(os.getenv("AI_MAX_CONCURRENT", "4"))  # parallel LLM requests, all users
 AI_MAX_CONCURRENT_USER = int(os.getenv("AI_MAX_CONCURRENT_USER", "2"))
 AI_CONTEXT_TOKENS = int(os.getenv("AI_CONTEXT_TOKENS", "200000"))  # older history gets summarized

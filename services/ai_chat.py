@@ -5,7 +5,7 @@ One asyncio task (Run) per running answer — it continues when the user changes
 the page. The browser follows it via stream(); finished answers are in the DB
 (AiMessage.parts). After a server restart, resume_interrupted() picks up
 answers that are still running in the container.
-Container + OpenCode API: services/ai_workspace.py
+Container + OpenCode API: services/ai_workspace.py; without container (students): ai_light.py
 Plan: docs/LLM-plans/ai-chat-opencode.md
 """
 
@@ -24,7 +24,7 @@ from sqlmodel import Session, select
 
 from database.base import engine
 from database.models import AiChat, AiMessage, User
-from services import ai_workspace, notifications
+from services import ai_light, ai_workspace, notifications
 from services.compute_client import ComputeAgentError
 from services.i18n import tr
 
@@ -366,7 +366,16 @@ def _transcript(run: Run) -> str:
     return "\n\n".join(lines)[-_HISTORY_CHARS:]
 
 
+def _has_container(user_id: int) -> bool:
+    with Session(engine) as session:
+        return ai_workspace.allowed(session.get(User, user_id))
+
+
 async def _answer(run: Run, prompt: Optional[list[dict]]) -> None:
+    if not _has_container(run.user_id):
+        if prompt is None:
+            raise ComputeAgentError(tr("The answer was interrupted by a server restart. Please send the message again."))
+        return await ai_light.answer(run, prompt, _tool_part)
     is_new = await _connect(run)
     oc, sid = run.oc, run.session_id
     if prompt is None and (is_new or run.offset is None):

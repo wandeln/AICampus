@@ -39,7 +39,7 @@ from api.mcp_server import focus_info
 from config import AI_MAX_CONCURRENT, AI_MAX_CONCURRENT_USER
 from database.base import engine, get_session
 from database.models import AiChat, AiMessage, ContentVersion, Task, User
-from services import ai_chat, ai_token, version_service
+from services import ai_chat, ai_token, ai_workspace, version_service
 from services.auth_service import get_current_user
 from services.i18n import tr
 from services.settings_resolver import get_effective_llm_config
@@ -106,6 +106,8 @@ async def send_message(data: MessageIn, session: Session = Depends(get_session),
                        user: User = Depends(ai_user)):
     text = data.content.strip()
     files = [safe_path(f) for f in data.files]
+    if files and not ai_workspace.allowed(user):
+        raise HTTPException(403, tr("The AI assistant is not enabled for you."))
     if not text and not files:
         raise HTTPException(400, tr("The message is empty."))
     if data.chat_id is None:

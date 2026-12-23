@@ -30,7 +30,7 @@ class SpecError(Exception):
 
 ALLOWED_KEYS = {
     "image", "task_image", "limits", "timeout", "gpus",
-    "internet", "only_host", "main_file", "readonly_paths", "disk_quota_mb",
+    "internet", "only_host", "idle_timeout", "main_file", "readonly_paths", "disk_quota_mb",
 }
 
 _HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
@@ -130,7 +130,7 @@ def parse_spec(spec) -> dict:
 
     Returns a dict with guaranteed present, clean keys:
     image, task_image, working_dir, limits, timeout, gpus, internet,
-    only_host, main_file, readonly_paths, disk_quota_mb. (`image` is required,
+    only_host, idle_timeout, main_file, readonly_paths, disk_quota_mb. (`image` is required,
     `task_image`, `main_file` and `disk_quota_mb` optional — the image
     is injected by AICampus from the task's image spec.)
     """
@@ -207,6 +207,9 @@ def parse_spec(spec) -> dict:
         "gpus": gpus,
         "internet": _bool(spec.get("internet", False), "internet"),
         "only_host": only_host,
+        # seconds without activity until the container is removed (None = IDLE_TIMEOUT)
+        "idle_timeout": (_int(spec["idle_timeout"], "idle_timeout", 60, 86400)
+                         if spec.get("idle_timeout") is not None else None),
         "main_file": main_file,
         "readonly_paths": readonly_paths,
         "disk_quota_mb": disk_quota_mb,

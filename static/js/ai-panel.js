@@ -589,12 +589,13 @@
     }
     renderFiles();
   }
-  $("ai-attach-btn").onclick = () => $("ai-file-input").click();
+  const canAttach = !!$("ai-attach-btn"); // only with a workspace (staff/admins)
+  if (canAttach) $("ai-attach-btn").onclick = () => $("ai-file-input").click();
   $("ai-file-input").onchange = (e) => { attach(e.target.files); e.target.value = ""; };
   input.addEventListener("paste", (e) => {
-    if (e.clipboardData.files.length) { e.preventDefault(); attach(e.clipboardData.files); }
+    if (canAttach && e.clipboardData.files.length) { e.preventDefault(); attach(e.clipboardData.files); }
   });
-  const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const hasFiles = (e) => canAttach && e.dataTransfer && [...e.dataTransfer.types].includes("Files");
   panel.addEventListener("dragover", (e) => { if (hasFiles(e)) { e.preventDefault(); panel.classList.add("ai-drop"); } });
   panel.addEventListener("dragleave", (e) => { if (!panel.contains(e.relatedTarget)) panel.classList.remove("ai-drop"); });
   panel.addEventListener("drop", (e) => {

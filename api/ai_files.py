@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from pydantic import BaseModel
 from sqlmodel import Session
 
-from api.ai import ai_user, safe_path
+from api.ai import ai_user as _chat_user, safe_path
 from database.base import engine
 from database.models import User
 from services import ai_chat, ai_workspace
@@ -36,6 +36,12 @@ router = APIRouter(prefix="/api/ai/workspace", tags=["AI"])
 
 MAX_BYTES = 50 * 1024 * 1024  # = compute_agent MAX_FILE_SIZE
 _INLINE = {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"}
+
+
+def ai_user(user: User = Depends(_chat_user)) -> User:
+    if not ai_workspace.allowed(user):
+        raise HTTPException(403, tr("The AI assistant is not enabled for you."))
+    return user
 
 
 class FileIn(BaseModel):

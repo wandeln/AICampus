@@ -72,7 +72,7 @@ from services.grading_service import max_grading_seconds
 from services import i18n
 from services.i18n import tr
 from services.auth_service import decode_access_token
-from services import admin_warnings, ai_token, analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
+from services import admin_warnings, ai_token, ai_workspace, analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
 from services.media_service import sync_media_usages
 from services.task_release import solution_released
 from services.mc_service import (
@@ -750,6 +750,7 @@ def _user_ctx(user: User, role: str) -> dict[str, Any]:
         "avatar": media_service.avatar_url(user.avatar),
         "has_avatar": bool(user.avatar),
         "ai_chat": bool(PUBLIC_DOMAIN) and ai_token.ai_allowed(user),
+        "ai_files": ai_workspace.allowed(user),
     }
 
 

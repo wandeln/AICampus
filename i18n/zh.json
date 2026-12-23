@@ -3818,6 +3818,8 @@
   "Restored": "已恢复",
   "Stopped.": "已停止。",
   "The AI assistant is not enabled for you.": "您尚未启用 AI 助手。",
+  "Delete all chats with the AI assistant.": "删除与 AI 助手的所有聊天。",
+  "The language model is not reachable.": "无法连接语言模型。",
   "The AI workspace is being set up. This happens only once and takes a few minutes …": "正在设置 AI 工作区。仅需一次，大约几分钟 …",
   "The answer took too long and was stopped.": "回答耗时过长，已停止。",
   "The answer was interrupted by a server restart. Please send the message again.": "回答因服务器重启而中断。请重新发送消息。",

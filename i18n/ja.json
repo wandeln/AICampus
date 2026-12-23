@@ -3818,6 +3818,8 @@
   "Restored": "復元しました",
   "Stopped.": "停止しました。",
   "The AI assistant is not enabled for you.": "AIアシスタントは有効になっていません。",
+  "Delete all chats with the AI assistant.": "AIアシスタントとのチャットをすべて削除します。",
+  "The language model is not reachable.": "言語モデルに接続できません。",
   "The AI workspace is being set up. This happens only once and takes a few minutes …": "AIワークスペースを準備しています。初回のみで、数分かかります …",
   "The answer took too long and was stopped.": "回答に時間がかかりすぎたため停止しました。",
   "The answer was interrupted by a server restart. Please send the message again.": "サーバーの再起動により回答が中断されました。もう一度メッセージを送信してください。",

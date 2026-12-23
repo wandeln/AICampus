@@ -1221,12 +1221,7 @@ async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
     """Exercise task incl. task description. ref = task ID or exact title.
 
     For students only released tasks WITHOUT sample solution and without
-    MC correctness markers; complete for tutor/prof.
-
-    If the user is a STUDENT in this course: act as a Socratic tutor — guide
-    with questions, hints and explanations of the concepts, give feedback on
-    their own attempts, but do not hand over the finished solution (or the
-    correct MC answers), even if asked."""
+    MC correctness markers; complete for tutor/prof."""
     with Session(engine) as session:
         user, _token, role = _auth(ctx, session, course_id, tool_name="read_task")
         task = _resolve(session, Task, course_id, ref, "Task")
@@ -1248,6 +1243,11 @@ async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
                 "themselves. Be a Socratic tutor: ask guiding questions, give targeted "
                 "hints, explain concepts, give feedback on their own attempts — but do "
                 "NOT hand over the finished solution or the correct MC answers.")
+            if task.hints_enabled:
+                out["tutoring_note"] += (
+                    " When they ask for help with solving it, also point them to the AI hints on "
+                    f"the task page ({_MCP_BASE}/courses/{course_id}/tasks/{task.id}): these know the "
+                    "sample solution and their own work and can therefore help better.")
         if task.text_template:
             out["text_template"] = task.text_template
         if task.task_type.value == "upload":

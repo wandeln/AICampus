@@ -3818,6 +3818,8 @@
   "Restored": "पुनर्स्थापित",
   "Stopped.": "रोका गया।",
   "The AI assistant is not enabled for you.": "AI सहायक आपके लिए सक्षम नहीं है।",
+  "Delete all chats with the AI assistant.": "AI सहायक के साथ सभी चैट हटाएँ।",
+  "The language model is not reachable.": "भाषा मॉडल उपलब्ध नहीं है।",
   "The AI workspace is being set up. This happens only once and takes a few minutes …": "AI वर्कस्पेस तैयार किया जा रहा है। यह केवल एक बार होता है और कुछ मिनट लगते हैं …",
   "The answer took too long and was stopped.": "उत्तर में बहुत समय लगा और उसे रोक दिया गया।",
   "The answer was interrupted by a server restart. Please send the message again.": "सर्वर के पुनः आरंभ होने से उत्तर बाधित हुआ। कृपया संदेश फिर से भेजें।",

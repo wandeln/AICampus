@@ -3818,6 +3818,8 @@
   "Restored": "복원됨",
   "Stopped.": "중지됨.",
   "The AI assistant is not enabled for you.": "AI 어시스턴트가 활성화되어 있지 않습니다.",
+  "Delete all chats with the AI assistant.": "AI 도우미와의 모든 채팅을 삭제합니다.",
+  "The language model is not reachable.": "언어 모델에 연결할 수 없습니다.",
   "The AI workspace is being set up. This happens only once and takes a few minutes …": "AI 작업 공간을 준비하고 있습니다. 처음 한 번만 진행되며 몇 분 정도 걸립니다 …",
   "The answer took too long and was stopped.": "답변이 너무 오래 걸려 중지되었습니다.",
   "The answer was interrupted by a server restart. Please send the message again.": "서버 재시작으로 답변이 중단되었습니다. 메시지를 다시 보내 주세요.",
