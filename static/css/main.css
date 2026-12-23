@@ -1284,12 +1284,21 @@ body {
     height: calc(100dvh - 56px) !important;
     border-radius: 0;
   }
+  /* Keyboard open on iOS: exactly the visible area (ios-keyboard.js) */
+  .ios-keyboard .dm-panel {
+    top: var(--vv-top) !important;
+    height: var(--vv-height) !important;
+  }
+  /* Chat open (fullscreen): the page behind it must not scroll along.
+     Only html — overflow on body would break the sticky navbar. */
+  html:has(.dm-panel:not(.hidden)) { overflow: hidden; }
   .dm-panel .dm-input { font-size: 16px; } /* smaller → iOS zooms in on focus */
   .dm-panel.dm-pinned .dm-resize { display: none; }
   .dm-panel.mobile-viewing .dm-chat-pane { display: flex; }
   .dm-panel.mobile-viewing .dm-list-pane { display: none; }
 }
 .dm-panel .dm-scroll {
+  overscroll-behavior: contain; /* do not scroll the page behind */
   scrollbar-width: thin;
   scrollbar-color: rgba(0, 0, 0, 0.25) transparent;
 }

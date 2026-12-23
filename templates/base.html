@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   {# resizes-content: the on-screen keyboard shrinks the page (dvh) instead of covering it → chat inputs stay visible #}
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+  <script>
+    // iOS zooms into input fields with small text. maximum-scale=1 stops that; zooming with
+    // two fingers still works there (on Android it would not, hence iOS only).
+    if (CSS.supports("-webkit-touch-callout", "none"))
+      document.querySelector('meta[name="viewport"]').content += ", maximum-scale=1";
+  </script>
   {# Browser chrome (esp. mobile address bar) matching the nav (bg-blue-700) #}
   <meta name="theme-color" content="#1d4ed8">
   <!-- Favicon (own platform icon) -->
@@ -996,6 +1002,7 @@
        (list poll 15 s, active chat 4 s, SSE dm_message as early warning) -->
   <script src="{{ asset('js/dm-panel.js') }}"></script>
   {% if current_user.ai_chat %}<script src="{{ asset('js/ai-panel.js') }}"></script>{% endif %}
+  <script src="{{ asset('js/ios-keyboard.js') }}"></script>
   {% endif %}
 
   <!-- LLM boxes: Ctrl+Enter (Mac: Cmd+Enter) starts the generation

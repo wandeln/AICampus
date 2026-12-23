@@ -1012,6 +1012,11 @@
     // Viewport change (browser window): re-check the narrow threshold.
     window.addEventListener("resize", updateNarrow);
 
+    // Keep the newest messages in view when the list shrinks (e.g. keyboard opened).
+    let atBottom = true;
+    $("dm-messages").addEventListener("scroll", () => { atBottom = dmIsNearBottom(); });
+    new ResizeObserver(() => { if (atBottom) scrollToBottom(); }).observe($("dm-messages"));
+
     // Badge poll (15 s): always runs — the unread counter in the navbar
     // should be current even when the panel is closed. SSE (dm_message)
     // additionally updates immediately; polling is the fallback.

@@ -82,11 +82,7 @@
   window.aiClosePanel = () => setOpen(false);
 
   $("ai-pin-btn").onclick = () => { state.pinned = !state.pinned; applyLayout(); save(); };
-  window.addEventListener("resize", () => {
-    if (!state.open) return;
-    applyLayout();
-    stick(); // e.g. keyboard opened
-  });
+  window.addEventListener("resize", () => { if (state.open) applyLayout(); });
 
   $("ai-resize").addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -460,6 +456,7 @@
     const b = $("ai-messages");
     if (atBottom) b.scrollTop = b.scrollHeight;
   }
+  new ResizeObserver(stick).observe($("ai-messages")); // e.g. keyboard opened
 
   function closeStream() {
     if (state.stream) state.stream.close();
