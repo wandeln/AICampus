@@ -1038,7 +1038,7 @@ body {
   margin-left: calc(-1 * var(--tab-page-x, 0px));
 }
 
-/* Search/filter bar (home page, media): sticky below the tab bar; slides away under the tabs
+/* Search/filter bar (home page, media, references): sticky below the tab bar; slides away under the tabs
    when scrolling down, comes back when scrolling up (class .tb-hidden: js/scroll-toolbar.js). */
 .scroll-toolbar {
   position: sticky;
@@ -1065,6 +1065,16 @@ body {
 .scroll-toolbar::before { --blur: 2px; --fade: linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
                           background: rgb(249 250 251 / .6); }
 .scroll-toolbar::after { --blur: 6px; --fade: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent calc(100% - .5rem)); }
+/* Two-column pages (media, references; from lg): backdrop only behind its own column
+   (1rem overhang = page padding, more would overflow the window: room for the blur to run out sideways);
+   the card on the left stays visible while scrolling (same docking height, scrolls itself in low windows) */
+@media (min-width: 1024px) {
+  .scroll-toolbar.tb-column::before, .scroll-toolbar.tb-column::after { left: -1rem; width: calc(100% + 2rem); }
+  .sticky-side-card {
+    --top: calc(var(--navbar-height, 60px) + var(--tab-height, 43px) + .5rem);
+    position: sticky; top: var(--top); max-height: calc(100vh - var(--top) - .5rem); overflow-y: auto;
+  }
+}
 
 /* ════════════════════════════════════════════════════════════
    KaTeX
