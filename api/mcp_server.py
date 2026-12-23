@@ -2197,7 +2197,9 @@ Design (HTML applets are embedded frameless with a transparent background):
   state without click/start button must already show something meaningful). The full functionality/
   description does not need to be visible there (controls/texts may be dropped entirely),
   but the core message should come across visually (visualization
-  visible, not covered by controls, no empty area).
+  visible, not covered by controls, no empty area). Recommendation: no
+  border/rounded corners around the visualization in the tile (the tile
+  already has its own frame) — in the normal view they are fine.
 - NARROW WINDOWS (phone, ~360 px width, normal height — full functionality
   stays reachable): no horizontal scrolling, no
   overlapping/cut-off controls (wrap the control bar,
