@@ -127,6 +127,8 @@
   // Shared view for all roles; tutor/PROF/admin additionally with
   // editing (drag handle, toolbar, inline form, new chapter).
   const SQ_IS_TUTOR = {{ 'true' if is_tutor or is_admin else 'false' }};
+  // Card headers: with drag handle narrow on the left (like tasks/references)
+  const SQ_HEADER_PX = SQ_IS_TUTOR ? 'pl-1 pr-6' : 'px-6';
   // Deep-Link /script/{section_id}: expand chapter + add #chapter hash
   const SQ_OPEN_SECTION = {{ open_section_id or 'null' }};
   // Chapters (incl. role-dependent number) + TOC visibility: embedded
@@ -1022,11 +1024,11 @@
   // No overflow-hidden on the card (as with the chapters): it would make the
   // card a scroll container and trap the sticky chapter header.
   // Structure exactly like the chapter header so "Table of contents" starts at the same
-  // x position as the chapter titles: [tutor: 20 px placeholder for the
+  // x position as the chapter titles: [tutor: 32 px placeholder for the
   // drag handle] + titlewrap (icon w-12 = chip w-12, gap-2) + chevron.
   function sqTocCardHtml(tocVisible) {
-    return '<button type="button" class="sq-toc-toggle sq-chapter-header w-full flex items-center gap-3 px-6 py-4 text-left hover:bg-gray-50 transition">' +
-      (SQ_IS_TUTOR ? '<span class="w-5 flex-shrink-0" aria-hidden="true"></span>' : '') +
+    return '<button type="button" class="sq-toc-toggle sq-chapter-header w-full flex items-center gap-3 ' + SQ_HEADER_PX + ' py-4 text-left hover:bg-gray-50 transition">' +
+      (SQ_IS_TUTOR ? '<span class="w-8 -mr-2 flex-shrink-0" aria-hidden="true"></span>' : '') +
       '<span class="sq-toc-titlewrap flex items-center gap-2 min-w-0 flex-1"><span class="w-12 text-xl text-center flex-shrink-0" aria-hidden="true">📑</span><span class="text-lg font-semibold text-blue-600 truncate">' + _c('Table of contents') + '</span>' +
       (SQ_IS_TUTOR && !tocVisible ? '<span class="sq-hidden-badge ml-auto px-1.5 py-0.5 rounded text-[10px] font-bold bg-gray-200 text-gray-500 shrink-0">' + _('hidden') + '</span>' : '') +
       '</span>' +
@@ -1353,17 +1355,17 @@
 
     const header = document.createElement("button");
     header.type = "button";
-    header.className = "w-full flex items-center gap-3 px-6 py-4 text-left hover:bg-gray-50 transition";
+    header.className = `w-full flex items-center gap-3 ${SQ_HEADER_PX} py-4 text-left hover:bg-gray-50 transition`;
 
     if (SQ_IS_TUTOR) {
       const handle = document.createElement("div");
-      handle.className = "sq-drag-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-1 -m-1";
+      handle.className = "sq-drag-handle cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-1 -mr-2";
       handle.title = _("Drag to change order");
       handle.innerHTML =
-        '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">' +
-        '<circle cx="9" cy="5" r="1.5"></circle><circle cx="15" cy="5" r="1.5"></circle>' +
+        '<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">' +
+        '<circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle>' +
         '<circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle>' +
-        '<circle cx="9" cy="19" r="1.5"></circle><circle cx="15" cy="19" r="1.5"></circle></svg>';
+        '<circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>';
       header.appendChild(handle);
     }
 

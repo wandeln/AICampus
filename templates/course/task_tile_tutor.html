@@ -1,13 +1,13 @@
 {% from "partials/icons.html" import eye_icon, trash_icon, copy_icon %}
 {# Tutor-Task-Kachel (einzige Markup-Quelle: tasks_tutor.html UND
    task_list_fragment_tutor.html). Kontext: task, course. #}
-<div class="flex items-center justify-between gap-4 px-4 sm:px-6 py-4 bg-white border border-gray-200 shadow-sm -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl overflow-clip"
+<div class="flex items-center justify-between gap-4 pl-1 pr-4 sm:pr-6 py-4 bg-white border border-gray-200 shadow-sm -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl overflow-clip"
       id="task-row-{{ task.id }}" data-task-id="{{ task.id }}"
       data-title="{{ task.title | e }}" data-type="{{ task.task_type }}"
       data-visible="{{ 1 if task.is_visible else 0 }}">
-  <div class="flex items-center gap-3 flex-1 min-w-0">
+  <div class="flex items-center gap-1 flex-1 min-w-0">
     <!-- Drag Handle -->
-    <div class="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-2"
+    <div class="cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 transition select-none p-1"
          title="{{ _('Drag to reorder') }}">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor">
         <circle cx="9" cy="6" r="1.5"/>
