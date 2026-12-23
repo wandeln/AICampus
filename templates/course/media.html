@@ -18,7 +18,7 @@
 
   <!-- Upload -->
   <div>
-    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+    <div class="bg-white border border-gray-200 shadow-sm p-5 -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl">
       <h2 class="font-bold text-gray-800 mb-3">🖼️ {{ _("Create media") }}</h2>
       <div class="space-y-3">
         <div>
@@ -80,8 +80,10 @@
 
   </div>
 
-  <!-- Media grid -->
-  <div class="lg:col-span-2">
+  <!-- Media grid (on mobile like gallery/slides: tiles full-bleed without vertical gap —
+       no grid, -mx-4 cancels the px-4 of the main container; min-w-0: long
+       single-line texts must not widen the column) -->
+  <div class="min-w-0 lg:col-span-2">
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <input type="search" id="media-search" placeholder="{{ _('Search (title/description)…') }}"
              class="flex-1 min-w-40 text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white
@@ -106,7 +108,7 @@
         <option value="title-desc">{{ _("Title Z–A") }}</option>
       </select>
     </div>
-    <div id="media-grid" class="grid gap-4 sm:grid-cols-2">
+    <div id="media-grid" class="sm:grid sm:grid-cols-2 sm:gap-4">
       <p class="text-gray-400 text-sm col-span-2">{{ _("Loading…") }}</p>
     </div>
     <!-- Infinite scroll sentinel: the observer loads the next page when
@@ -366,7 +368,7 @@
 
   function mediaCard(m, ts, bust = false) {
     const card = document.createElement("div");
-    card.className = "bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col";
+    card.className = "bg-white border border-gray-200 shadow-sm overflow-hidden flex flex-col -mx-4 border-x-0 border-t-0 rounded-none sm:mx-0 sm:border-t sm:border-x sm:rounded-xl";
     card.dataset.mediaId = m.id;
 
     // Preview: image → <img>; SVG applet → <img> (SMIL/CSS animations also run
