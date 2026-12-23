@@ -1038,7 +1038,7 @@ body {
   margin-left: calc(-1 * var(--tab-page-x, 0px));
 }
 
-/* Search/filter bar (home page, media, references): sticky below the tab bar; slides away under the tabs
+/* Search/filter bar (home page, media, references, tasks): sticky below the tab bar; slides away under the tabs
    when scrolling down, comes back when scrolling up (class .tb-hidden: js/scroll-toolbar.js). */
 .scroll-toolbar {
   position: sticky;
