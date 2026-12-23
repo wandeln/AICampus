@@ -3802,5 +3802,8 @@
   "Really delete image spec „{name}“?": "确定要删除镜像规格“{name}”吗？",
   "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "以下任务正在使用该镜像规格。如果不重新选择，删除后它们将没有镜像，学生无法启动：",
   "These tasks will then use the global image spec of the same name:": "以下任务之后将使用同名的全局镜像规格：",
-  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "镜像也会从计算引擎中移除。仍在使用该镜像运行的工作区将被停止（文件会保留）。"
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "镜像也会从计算引擎中移除。仍在使用该镜像运行的工作区将被停止（文件会保留）。",
+  "AI workspace": "AI 工作区",
+  "The AI assistant requires PUBLIC_DOMAIN to be configured.": "AI 助手需要配置 PUBLIC_DOMAIN。",
+  "The AI assistant could not be started.": "无法启动 AI 助手。"
 }

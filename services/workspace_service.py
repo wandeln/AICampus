@@ -866,7 +866,7 @@ class WorkspaceService:
                     "active": self._ws_running(w.get("state")),
                     "image": w.get("image") or "",
                     "course": courses[c].name if c in courses else "",
-                    "task": tasks[t].title if t in tasks else "",
+                    "task": tasks[t].title if t in tasks else (tr("AI workspace") if c == t == 0 else ""),
                     # student_id=0 = tutor test run (no user)
                     "user": u.name if u else ("Tutor-Testlauf" if s == 0 else ""),
                     # bytes (None = agent build does not report it / unmeasured)
@@ -2663,11 +2663,12 @@ def prune_stale_spec_images(course_id: Optional[int] = None,
     images of the tasks (course_id, task_id) that lost their image."""
 
     def _work() -> None:
-        from services import image_spec_service
+        from services import ai_workspace, image_spec_service
         try:
             with Session(engine) as s:
                 current = {t for row in s.exec(select(ImageSpec)).all()
                            for t in image_spec_service.spec_info(row)["tags"]}
+                current.update(ai_workspace.image_tags())
                 agents = {a["url"]: a for cid in {None, course_id, *(c for c, _ in tasks)}
                           for a in workspace_service.get_agents(s, cid)}
         except Exception:  # noqa: BLE001

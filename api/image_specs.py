@@ -30,7 +30,7 @@ from database.models import (
     User,
     UserCourse,
 )
-from services import image_spec_service
+from services import ai_workspace, image_spec_service
 from services.auth_service import get_current_user, require_global_admin
 from services.compute_client import ComputeAgentError
 from services.i18n import tr
@@ -196,7 +196,9 @@ async def admin_list_specs(
     session: Session = Depends(get_session),
     user: User = Depends(require_global_admin()),
 ):
-    return {"specs": image_spec_service.list_specs(session)}
+    # The built-in image of the AI workspaces is shown read-only (defined in code)
+    ai_spec = {"id": "ai", "scope": "ai", **ai_workspace.IMAGE_SPEC}
+    return {"specs": [*image_spec_service.list_specs(session), ai_spec]}
 
 
 @router.post("/api/admin/image-specs")

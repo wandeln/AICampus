@@ -3802,5 +3802,8 @@
   "Really delete image spec „{name}“?": "Действительно удалить спецификацию образа «{name}»?",
   "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "Эти задания используют спецификацию образа. Если не выбрать новую, после удаления они останутся без образа и студенты не смогут их запустить:",
   "These tasks will then use the global image spec of the same name:": "После этого эти задания будут использовать глобальную спецификацию образа с тем же именем:",
-  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "Образ также удаляется с вычислительных движков. Рабочие пространства, которые ещё работают на нём, будут остановлены (файлы сохранятся)."
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "Образ также удаляется с вычислительных движков. Рабочие пространства, которые ещё работают на нём, будут остановлены (файлы сохранятся).",
+  "AI workspace": "Рабочее пространство ИИ",
+  "The AI assistant requires PUBLIC_DOMAIN to be configured.": "Для ИИ-ассистента необходимо настроить PUBLIC_DOMAIN.",
+  "The AI assistant could not be started.": "Не удалось запустить ИИ-ассистента."
 }

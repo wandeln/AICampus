@@ -34,7 +34,7 @@ from mcp.server.auth.provider import (
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 
-from services import i18n
+from services import ai_token, i18n
 from services.i18n import tr
 from config import BASE_DIR
 from database.base import engine, get_session
@@ -258,6 +258,10 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
                     resource=None,
                     subject=str(t.user_id),
                 )
+            if token_str.startswith(ai_token.PREFIX):  # AICampus AI chat (internal)
+                ai = ai_token.verify_token(session, token_str)
+                return ai and AccessToken(token=token_str, client_id="ai", scopes=[],
+                                          subject=str(ai.user_id))
             row = mcp_oauth_service.lookup_access(session, token_str)
             if not row:
                 return None

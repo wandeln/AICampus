@@ -3802,5 +3802,8 @@
   "Really delete image spec „{name}“?": "क्या आप वाकई इमेज स्पेक “{name}” हटाना चाहते हैं?",
   "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "ये कार्य इस इमेज स्पेक का उपयोग करते हैं। नया चयन किए बिना, हटाने के बाद इनके पास कोई इमेज नहीं रहेगी और छात्र इन्हें शुरू नहीं कर पाएँगे:",
   "These tasks will then use the global image spec of the same name:": "इसके बाद ये कार्य इसी नाम के ग्लोबल इमेज स्पेक का उपयोग करेंगे:",
-  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "इमेज कंप्यूट इंजनों से भी हटा दी जाती है। इससे अभी चल रहे वर्कस्पेस रोक दिए जाते हैं (फ़ाइलें बनी रहती हैं)।"
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "इमेज कंप्यूट इंजनों से भी हटा दी जाती है। इससे अभी चल रहे वर्कस्पेस रोक दिए जाते हैं (फ़ाइलें बनी रहती हैं)।",
+  "AI workspace": "AI वर्कस्पेस",
+  "The AI assistant requires PUBLIC_DOMAIN to be configured.": "AI सहायक के लिए PUBLIC_DOMAIN कॉन्फ़िगर होना आवश्यक है।",
+  "The AI assistant could not be started.": "AI सहायक शुरू नहीं किया जा सका।"
 }

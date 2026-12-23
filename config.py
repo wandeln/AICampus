@@ -116,6 +116,13 @@ LLM_API_URL_PUBLIC = os.getenv("LLM_API_URL_PUBLIC", "")
 LLM_API_KEY_PUBLIC = os.getenv("LLM_API_KEY_PUBLIC", "")
 LLM_MODEL_PUBLIC = os.getenv("LLM_MODEL_PUBLIC", "")
 
+# AI assistant (OpenCode container per user, see docs/LLM-plans/ai-chat-opencode.md)
+AI_ENGINE = os.getenv("AI_ENGINE", "")  # compute engine name (empty = first reachable, local first)
+AI_MAX_CONCURRENT = int(os.getenv("AI_MAX_CONCURRENT", "4"))  # parallel LLM requests, all users
+AI_MAX_CONCURRENT_USER = int(os.getenv("AI_MAX_CONCURRENT_USER", "2"))
+AI_CONTEXT_TOKENS = int(os.getenv("AI_CONTEXT_TOKENS", "200000"))  # older history gets summarized
+AI_OUTPUT_TOKENS = int(os.getenv("AI_OUTPUT_TOKENS", "32000"))
+
 # Image endpoint (create/edit images, e.g. Qwen-Image via vLLM-Omni).
 # OpenAI-compatible /v1 with /v1/images/generations + /v1/images/edits.
 # Default points to the venusberg image tunnel (8002).

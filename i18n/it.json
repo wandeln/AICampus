@@ -3802,5 +3802,8 @@
   "Really delete image spec „{name}“?": "Vuoi davvero eliminare l'image spec «{name}»?",
   "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "Questi esercizi usano l'image spec. Senza una nuova selezione, dopo l'eliminazione non avranno più un'immagine e gli studenti non potranno avviarli:",
   "These tasks will then use the global image spec of the same name:": "Questi esercizi useranno poi l'image spec globale con lo stesso nome:",
-  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "L'immagine viene rimossa anche dagli engine di calcolo. I workspace che la usano ancora vengono arrestati (i file restano)."
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "L'immagine viene rimossa anche dagli engine di calcolo. I workspace che la usano ancora vengono arrestati (i file restano).",
+  "AI workspace": "Workspace IA",
+  "The AI assistant requires PUBLIC_DOMAIN to be configured.": "L'assistente IA richiede che PUBLIC_DOMAIN sia configurato.",
+  "The AI assistant could not be started.": "Impossibile avviare l'assistente IA."
 }

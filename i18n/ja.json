@@ -3802,5 +3802,8 @@
   "Really delete image spec „{name}“?": "イメージ仕様「{name}」を本当に削除しますか？",
   "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "以下の課題がこのイメージ仕様を使用しています。新しく選択しない場合、削除後はイメージがなくなり、学生は課題を開始できません：",
   "These tasks will then use the global image spec of the same name:": "以下の課題は、削除後に同名のグローバルイメージ仕様を使用します：",
-  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "イメージはコンピュートエンジンからも削除されます。このイメージで実行中のワークスペースは停止されます（ファイルは保持されます）。"
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "イメージはコンピュートエンジンからも削除されます。このイメージで実行中のワークスペースは停止されます（ファイルは保持されます）。",
+  "AI workspace": "AIワークスペース",
+  "The AI assistant requires PUBLIC_DOMAIN to be configured.": "AIアシスタントにはPUBLIC_DOMAINの設定が必要です。",
+  "The AI assistant could not be started.": "AIアシスタントを起動できませんでした。"
 }

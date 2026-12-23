@@ -83,7 +83,7 @@ from prompts.markdown_manual import (
     SLIDES_CONTENT_EDITS_SPEC,
     SLIDES_MARKDOWN_MANUAL,
 )
-from services import analytics
+from services import ai_token, analytics
 from services import calendar_service
 from services import bibtex as bib
 from services import mcp_oauth_service
@@ -192,6 +192,10 @@ def _auth(
         token = mcp_token_service.verify_token(session, raw)
         if not token:
             raise McpToolError("Token is invalid, unknown or expired.")
+    elif raw.startswith(ai_token.PREFIX):  # AICampus AI chat (internal)
+        token = ai_token.verify_token(session, raw)
+        if not token:
+            raise McpToolError("Token is invalid, unknown or expired.")
     else:
         token = mcp_oauth_service.lookup_access(session, raw)
         if not token:
@@ -210,7 +214,7 @@ def _auth(
         "is_write": write,
         "client": (
             token.name
-            if isinstance(token, McpToken)
+            if isinstance(token, (McpToken, ai_token.AiToken))
             else mcp_oauth_service.client_name(session, token.client_id)
         ),
     })
@@ -261,6 +265,8 @@ def _token_access(session: Session, token) -> dict[int, str]:
     """{course_id: 'read'|'write'} of the token (PAT or OAuth)."""
     if isinstance(token, McpToken):
         return {tc.course_id: tc.access for tc in token.courses}
+    if isinstance(token, ai_token.AiToken):
+        return ai_token.course_access(session, token.user_id)
     return mcp_oauth_service.grant_access(session, token.user_id, token.client_id)
 
 
@@ -685,7 +691,7 @@ async def create_course(name: str, ctx: Context, short_info: str = "", descripti
         # this AI client gets write access to the new course
         if isinstance(token, McpToken):
             session.add(McpTokenCourse(token_id=token.id, course_id=course.id, access="write"))
-        else:
+        elif not isinstance(token, ai_token.AiToken):  # AI chat: access follows the role
             session.add(McpOAuthGrantCourse(user_id=user.id, client_id=token.client_id,
                                             course_id=course.id, access="write"))
         session.commit()

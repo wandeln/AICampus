@@ -19,7 +19,7 @@ from sqlmodel import Session, select
 from compute_agent.auth import verify_token_with_key
 from config import COMPUTE_AGENT_KEY, WORKSPACE_BACKUP_DIR
 from database.base import get_session
-from database.models import CourseSettings, GlobalSettings, Task
+from database.models import CourseSettings, GlobalSettings, Task, User
 from services import settings_resolver
 
 logger = logging.getLogger("agent_api")
@@ -79,9 +79,12 @@ async def workspace_backup(
     if not m:
         raise HTTPException(status_code=400, detail="Ungültiger Workspace-Key")
     course_id, task_id, student_id = int(m.group(1)), int(m.group(2)), int(m.group(3))
-    task = session.exec(select(Task).where(
-        Task.id == task_id, Task.course_id == course_id)).first()
-    if task is None:
+    if (course_id, task_id) == (0, 0):  # AI workspace of a user (services/ai_workspace.py)
+        known = session.get(User, student_id)
+    else:
+        known = session.exec(select(Task).where(
+            Task.id == task_id, Task.course_id == course_id)).first()
+    if known is None:
         raise HTTPException(status_code=404, detail="Aufgabe für Backup unbekannt")
     data = await request.body()
     if not data:

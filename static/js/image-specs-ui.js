@@ -202,7 +202,9 @@
           ? '<span class="tspec-sum-name font-mono text-sm font-semibold text-gray-800 truncate min-w-0">' + _esc(s.name) + "</span>"
           : '<input type="text" class="tspec-name w-full min-w-0 sm:w-52 border border-gray-300 rounded px-2 py-1 text-sm font-mono" placeholder="' + _("Name (slug, e.g. dl-torch)") + '" spellcheck="false" title="' + _("Name (slug) — apply changes via „💾 Save“") + '">'
         ) +
-        (s ? (ro
+        (s ? (s.scope === "ai"
+          ? '<span class="text-[10px] px-1 rounded bg-purple-50 text-purple-600 whitespace-nowrap">' + _("AI workspace") + " (" + _("read-only") + ")</span>"
+          : ro
           ? '<span class="text-[10px] px-1 rounded bg-blue-50 text-blue-600 whitespace-nowrap" title="' + _("Global specs are managed in the admin console") + '">' + _("global (read-only)") + '</span>'
           : '<span class="text-[10px] px-1 rounded bg-indigo-50 text-indigo-600 whitespace-nowrap">' + _("course") + '</span>')
           : '<span class="text-[10px] px-1 rounded bg-gray-100 text-gray-500 whitespace-nowrap">' + _("new draft") + '</span>') +

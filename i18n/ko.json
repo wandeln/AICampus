@@ -3802,5 +3802,8 @@
   "Really delete image spec „{name}“?": "이미지 스펙 “{name}”을(를) 정말 삭제하시겠어요?",
   "These tasks use the image spec. Without a new selection they have no image after deletion, and students cannot start them:": "다음 과제가 이 이미지 스펙을 사용합니다. 새로 선택하지 않으면 삭제 후 이미지가 없어져 학생들이 과제를 시작할 수 없습니다:",
   "These tasks will then use the global image spec of the same name:": "다음 과제는 삭제 후 같은 이름의 전역 이미지 스펙을 사용합니다:",
-  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "이미지는 컴퓨트 엔진에서도 제거됩니다. 이 이미지로 실행 중인 워크스페이스는 중지됩니다(파일은 유지됨)."
+  "The image is also removed from the compute engines. Workspaces still running with it are stopped (files are kept).": "이미지는 컴퓨트 엔진에서도 제거됩니다. 이 이미지로 실행 중인 워크스페이스는 중지됩니다(파일은 유지됨).",
+  "AI workspace": "AI 워크스페이스",
+  "The AI assistant requires PUBLIC_DOMAIN to be configured.": "AI 어시스턴트를 사용하려면 PUBLIC_DOMAIN이 설정되어 있어야 합니다.",
+  "The AI assistant could not be started.": "AI 어시스턴트를 시작할 수 없습니다."
 }
