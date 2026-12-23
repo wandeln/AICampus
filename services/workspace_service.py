@@ -2473,7 +2473,7 @@ workspace_service = WorkspaceService()
 
 
 # ═══════════════════════════════════════════════════════════════════
-# Shared by the web LLM generator (api/tutor.py) and MCP (api/mcp_server.py)
+# Used by MCP (api/mcp_server.py)
 # ═══════════════════════════════════════════════════════════════════
 
 def environment_context(session: Session, course_id: int) -> tuple[list[dict], list[dict]]:

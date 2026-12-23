@@ -58,8 +58,7 @@ TASK MODE (only if the applet is meant as a graded exercise, e.g. simulator/game
 - Parameters/levels: AICampus.params contains the hash parameters of the applet URL (…/applet.html#level=2 → AICampus.params.level === "2"); sensible defaults without parameters. This way one applet serves several tasks/levels. List supported parameters (name, values, default) in the applet description — the task chooses its parameters from them.
 - The applet generates random variants itself (e.g. Math.random at startup)."""
 
-# Technical/design rules + task mode — shared by the Applet Studio
-# (APPLET_PROMPT_TEMPLATE) and applet tasks (prompts/applet_task_prompt.py).
+# Technical/design rules + task mode of the Applet Studio (APPLET_PROMPT_TEMPLATE).
 APPLET_RULES = """\
 The applet is embedded in a sandboxed iframe (<iframe
 sandbox="allow-scripts">, without allow-same-origin) and loaded as a classic

@@ -3115,7 +3115,6 @@ async def new_task_page(
             "tpl_type": tpl_type,
             "is_tutor": True,
             "code_editor": True,  # CodeMirror (Markdown mode) for task description/model solution
-            "LLM_TIMEOUT": LLM_TIMEOUT,
         },
     )
 

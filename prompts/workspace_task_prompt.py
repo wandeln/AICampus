@@ -416,8 +416,7 @@ TOPIC / TUTOR'S INSTRUCTION:
 
 
 MCP_WORKSPACE_PREFACE = """\
-WORKSPACE TASKS VIA MCP — the rules below are shared with the web UI's
-LLM generator. They speak of "keys"/"fields"; via MCP these are the
+WORKSPACE TASKS VIA MCP — the rules below speak of "keys"/"fields"; these are the
 PARAMETERS of create_task(type="workspace", …) / edit_task(…):
 files, delete_files (edit_task only), folders, env, workspace_image,
 workspace_engines — plus title, description, model_solution, max_points.

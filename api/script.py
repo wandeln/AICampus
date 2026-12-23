@@ -5,7 +5,6 @@ Rules (analogous to the exercise tasks):
 - Order via display_order (drag and drop → PATCH .../reorder).
 - is_visible = released for students (default: off).
 - Create/edit/order/visibility/delete: PROF/TUTOR.
-- LLM generation: POST .../ai-generate (title/content).
 - After every content change: sync_media_usages() (media embedding).
 """
 
@@ -17,7 +16,6 @@ from sqlmodel import Session, select
 
 from database.base import get_session
 from database.models import (
-
     Course,
     CourseReference,
     CourseRole,
@@ -32,21 +30,15 @@ from database.models import (
 )
 from services import enrollment_service
 from services import bibtex as bib
-from services import content_edits
 from services import slide_invite_service
 from services import version_service
 from services.auth_service import get_current_user, get_optional_user, require_course_access
-from services.content_edits import ContentEditError
-from services.llm_context import tutor_course_context
-from services.llm_service import LLMService
 from services import trash_service
 from services.media_service import sync_media_usages
-from services.settings_resolver import get_effective_llm_config
 from services.i18n import tr
 from services.timeutil import utc_iso
 
 router = APIRouter(prefix="/api", tags=["Skript"])
-llm_service = LLMService()
 
 # Label/object scanner: services/script_scan.py (pure functions).
 from services.script_scan import (  # noqa: F401 (partly re-export for api/slides.py)
@@ -62,27 +54,6 @@ from services.script_scan import (  # noqa: F401 (partly re-export for api/slide
     _local_section_numbers,
     _chapter_label,
 )
-
-
-# ─── LLM edits: partial changes to existing content ────────────
-# For local changes the LLM may return a list of edit objects
-# ("content_edits") instead of the full text. These are applied server-side
-# (services.content_edits) to the existing content — the anchor
-# (heading or short snippet) must be unique. Edits that cannot be applied
-# are skipped and reported as a warning, the others are
-# applied anyway; only if none at all is applicable does the content stay
-# unchanged (HTTP 400).
-
-def _apply_content_edits(content: str, edits: object) -> tuple[str, int, list[str]]:
-    """HTTP wrapper around content_edits.apply_content_edits (ContentEditError →
-    HTTP 400; the content stays unchanged). Returns
-    (new_content, applied_count, warnings)."""
-    try:
-        return content_edits.apply_content_edits(content, edits)
-    except ContentEditError as e:
-        raise HTTPException(400, str(e))
-
-
 
 
 def _section_to_dict(s: ScriptSection, include_content: bool = False, include_summary: bool = False) -> dict:
@@ -797,91 +768,3 @@ async def reorder_sections(
 
     return {"message": tr("Order updated.")}
 
-
-@router.post("/courses/{course_id}/script-sections/ai-generate")
-async def ai_generate_section(
-    course_id: int,
-    request: Request,
-    session: Session = Depends(get_session),
-    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
-):
-    """
-    LLM generates/changes the requested fields of a script chapter.
-
-    Request:
-        {
-            "topic": "Recursion / Add an example with a tree diagram",
-            "section_id": 3,            // optional: chapter currently being edited
-            "current_title": "...",
-            "current_content": "...",
-            "generate_fields": {"title": true, "content": true, "summary": true}
-        }
-
-    Response:
-        {
-            // Empty field = LLM did not change the field (existing value stays).
-            "title": "...", "content": "...", "summary": "...",
-            "edits_applied": 0,   // number of "content_edits" actually applied
-            "warnings": [],       // e.g. failed edits, removed/duplicate fig/eq labels
-            "latency_ms": 123
-        }
-    """
-    body = await request.json()
-    gen = body.get("generate_fields", {}) or {}
-    generate_fields = [f for f in ("title", "content", "summary") if gen.get(f)]
-    if not generate_fields:
-        raise HTTPException(400, tr("No fields requested."))
-
-    course = session.get(Course, course_id)
-    if not course:
-        raise HTTPException(404, tr("Course not found."))
-
-    # Course-wide COURSE CONTEXT (all chapters incl. label index, media, tasks,
-    # references) — at the very front of the prompt, identical for all tutor flows of the course
-    # (KV cache reuse, see services/llm_context.py).
-    course_context = tutor_course_context(session, course_id)
-
-    current_title = (body.get("current_title") or "").strip()
-    current_content = (body.get("current_content") or "").strip()
-    llm_cfg = get_effective_llm_config(session, course_id)
-
-    # Release DB connection before the long LLM call (otherwise the
-    # session holds it for the entire generation; see database/base.py). The
-    # rollback only ends the read transaction — ORM objects remain usable.
-    session.rollback()
-
-    result = await llm_service.generate_script_section(
-        course_name=course.name,
-        topic=(body.get("topic") or "").strip(),
-        generate_fields=generate_fields,
-        current_title=current_title,
-        current_content=current_content,
-        course_context=course_context,
-        config=llm_cfg,
-    )
-    if not result.get("success"):
-        raise HTTPException(502, tr("LLM error: {error}", error=result.get("error") or tr("Unknown error")))
-
-    data = result.get("data") or {}
-    response = {"title": "", "content": "", "summary": "", "edits_applied": 0, "warnings": []}
-    if "title" in generate_fields:
-        response["title"] = (data.get("title") or "").strip()
-    if "content" in generate_fields:
-        new_content = (data.get("content") or "").strip()
-        content_edits = data.get("content_edits")
-        if new_content:
-            response["content"] = new_content
-        elif content_edits:
-            # Partial editing: apply edits server-side to the existing
-            # content (anchors must be unique, otherwise HTTP 400).
-            if not current_content:
-                raise HTTPException(400, tr("The LLM returned partial edits („content_edits“), but there is no content to edit. Please try again."))
-            merged, applied, warnings = _apply_content_edits(current_content, content_edits)
-            response["content"] = merged
-            response["edits_applied"] = applied
-            response["warnings"] = warnings
-        # otherwise: LLM delivered neither "content" nor "content_edits" → ""
-    if "summary" in generate_fields:
-        response["summary"] = (data.get("summary") or "").strip()
-    response["latency_ms"] = result.get("latency_ms", 0)
-    return response

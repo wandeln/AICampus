@@ -10,20 +10,14 @@ Shared course contexts for LLM prompts.
   prompt and is byte-identical for all these flows of a course → the
   LLM server can reuse the KV cache (prefix caching). Therefore:
   fixed order, no request-specific content in here.
-- tutor_course_context: same principle for tutor flows (task, script
-  and slides generation): ALL chapters/media/tasks + references, at the very
-  start of the prompt, byte-identical for all these flows of a course.
 """
 
 from sqlmodel import Session, select
 
-from database.models import CourseRole, ScriptSection, Task, User, UserCourse
+from database.models import CourseRole, ScriptSection, User, UserCourse
 from services.media_service import (
-    all_media_for_course,
     student_media_context,
-    unused_media_for_script,
 )
-from services.references_service import build_references_text
 from services.script_scan import label_index_lines
 from services.username_service import MENTION_RE
 
@@ -116,32 +110,3 @@ def summary_with_labels(summary: str, content: str) -> str:
         return (summary or "").strip()
     return (summary or "").strip() + "\n  Labels:\n" + "\n".join("  " + l for l in labels)
 
-
-def tutor_course_context(session: Session, course_id: int) -> str:
-    """COURSE CONTEXT for tutor flows (task/script/slides generation):
-    all chapters (summary + label index), all media (with a note whether
-    used in the script), all tasks (ID — title) and references."""
-    chapters = script_chapters_context(session, course_id, visible_only=False)
-    unused = {m["url"] for m in unused_media_for_script(session, course_id)}
-    media = [
-        f"- {m['title']}{' — ' + ' '.join(m['description'].split()) if m['description'] else ''}"
-        f"{'' if m['url'] in unused else ' (already used in the script)'} | ![{m['title']}]({m['url']})"
-        for m in all_media_for_course(session, course_id)
-    ]
-    tasks = session.exec(
-        select(Task).where(Task.course_id == course_id)
-        .order_by(Task.display_order.asc(), Task.id.asc())  # type: ignore[attr-defined]
-    ).all()
-    references = build_references_text(session, course_id)
-    parts = [
-        "COURSE CONTEXT (all contents of the course — background; the actual instruction follows further below)",
-        "SCRIPT CHAPTERS OF THE COURSE (internal summary + labeled objects, label: shortened content):\n"
-        + (chapters or "(no chapters yet)"),
-        "COURSE MEDIA (title — description | embed snippet; media with .html extension are "
-        "interactive applets):\n" + ("\n".join(media) or "(none)"),
-        "COURSE EXERCISES (ID — title):\n"
-        + ("\n".join(f"- {t.id} — {t.title}" for t in tasks) or "(none)"),
-        "COURSE BIBLIOGRAPHY (citation keys, authors, title, key points):\n"
-        + (references or "(no references)"),
-    ]
-    return "\n\n".join(parts)

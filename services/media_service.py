@@ -787,23 +787,6 @@ def reference_counts(session: Session, course_id: int) -> dict[str, RefInfo]:
     return result
 
 
-def all_media_for_course(session: Session, course_id: int) -> list[dict]:
-    """All media of the course for LLM prompts (e.g. task description).
-
-    Returns: [{"title", "description", "url"}]
-    """
-    return [
-        {
-            "title": m.title,
-            "description": (m.llm_description or "").strip(),
-            "url": media_url(m),
-        }
-        for m in session.exec(
-            select(CourseMedia).where(CourseMedia.course_id == course_id).order_by(CourseMedia.id)
-        ).all()
-    ]
-
-
 def student_media_context(session: Session, course_id: int) -> str:
     """Prompt block with embeddable media for student LLM answers
     (task hints, script questions) — incl. embedding rules.
@@ -843,30 +826,3 @@ def student_media_context(session: Session, course_id: int) -> str:
         + "\n- Schreibe einen /media/…-Pfad NIEMALS als Text, Link oder in Backticks — im Fließtext nennst du ein Medium nur bei seinem Titel bzw. verweist per @fig:label auf eine Skript-Abbildung."
     )
 
-
-def unused_media_for_script(session: Session, course_id: int) -> list[dict]:
-    """Visible media not referenced in any script chapter.
-
-    For the LLM prompt, so the LLM can embed suitable media.
-    Returns: [{"title", "description", "url"}]
-    """
-    pattern = _reference_pattern(course_id)
-    used: set[str] = set()
-    for s in session.exec(
-        select(ScriptSection).where(ScriptSection.course_id == course_id)
-    ).all():
-        used.update(pattern.findall(s.content or ""))
-
-    result = []
-    for m in session.exec(
-        select(CourseMedia).where(CourseMedia.course_id == course_id)
-    ).all():
-        fname = m.file_path.rsplit("/", 1)[-1]
-        if fname in used:
-            continue
-        result.append({
-            "title": m.title,
-            "description": (m.llm_description or "").strip(),
-            "url": media_url(m),
-        })
-    return result

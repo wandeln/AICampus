@@ -90,7 +90,7 @@
    markers in the reading flow) are available to all roles.
    Tutor/PROF/Admin additionally: drag handle to reorder,
    toolbar per chapter (edit/visibility/delete) and
-   "New chapter" (inline form, incl. LLM chapter generation).
+   "New chapter" (inline form).
    ───────────────────────────────────────────────────────────────────── #}
 
 {% block course_content %}
@@ -117,6 +117,7 @@
   {% endwith %}
   {% endif %}
 
+{% if is_tutor or is_admin %}{% with md_help = "script" %}{% include "partials/md_help_dialog.html" %}{% endwith %}{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}
@@ -312,40 +313,30 @@
   // Form HTML; KEY makes all IDs unique per card
   function sqEditFormHtml(key) {
     return `
-      <div data-llm-box class="bg-purple-50 border-2 border-purple-300 rounded-xl p-4 mb-4">
-        <h3 class="font-semibold text-gray-800 mb-3 text-sm">🤖 ${_("Generate chapter with LLM")}</h3>
-        <div class="flex flex-wrap gap-x-4 gap-y-2 mb-3">
-          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="sqe-ft-${key}" checked class="rounded text-purple-600">${_("Title")}
-          </label>
-          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="sqe-fc-${key}" checked class="rounded text-purple-600">${_("Content")}
-          </label>
-          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="${_("Internal summary for LLM consistency between chapters (not visible to students)")}">
-            <input type="checkbox" id="sqe-fs-${key}" checked class="rounded text-purple-600">${_("Summary (internal)")}
-          </label>
-        </div>
-        <textarea id="sqe-topic-${key}" rows="2" placeholder="${_("Topic / requested change (e.g. „add an example with a tree diagram“, „make it shorter“) — leave empty to let the LLM revise freely.")}"
-                  class="w-full border border-purple-300 rounded px-3 py-1.5 text-sm mb-3"></textarea>
-        <div id="sqe-progress-${key}" class="hidden mb-3">
-          <div class="flex items-center gap-2 text-sm text-purple-700">
-            <span id="sqe-pstatus-${key}">⏳ ${_("LLM is generating/changing the chapter…")}</span>
-            <span id="sqe-ptimer-${key}" class="font-mono">0s</span>
-          </div>
-          <div class="mt-2 w-full bg-purple-200 rounded-full h-2">
-            <div id="sqe-pbar-${key}" class="bg-purple-600 h-2 rounded-full transition-all" style="width: 0%"></div>
-          </div>
-          <p class="mt-1.5 text-xs text-amber-600">⚠️ ${_("Warning: LLMs can make mistakes – please check the result yourself.")}</p>
-        </div>
-        <div class="flex items-center justify-end gap-2">
-          <span class="text-xs text-purple-400 select-none" title="${_("Ctrl+Enter starts the generation")}">${_("Ctrl+Enter")}</span>
-          <button type="button" id="sqe-ai-${key}" data-llm-generate-btn class="bg-purple-600 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-purple-700 transition font-medium">${_("Generate / Change")}</button>
-        </div>
-      </div>
       <div class="mb-4">
         <h3 class="font-semibold text-gray-800 mb-2 text-sm">${_("Title")} <span class="text-red-500">*</span></h3>
         <input type="text" id="sqe-title-${key}" maxlength="300" placeholder="${_("e.g. Chapter 1: Basics")}"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+      </div>
+      <div id="sqe-content-${key}" class="mb-4">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h3 class="font-semibold text-gray-800 text-sm">${_("Content")}</h3>
+          <!-- Edit/preview toggle group is injected here by createMdSplitView
+               (at least one mode is always active) -->
+          <div id="sqe-content-anchor-${key}" class="flex items-center"></div>
+        </div>
+        <!-- createMdSplitView() builds the edit/preview split view from it
+             (toggle, panes with divider, height grip, scroll sync, dblclick;
+             see markdown-renderer.js + .md-split-* in main.css) -->
+        <textarea id="sqe-content-ta-${key}" rows="18"
+                  placeholder="${_("Markdown content of the chapter (bold, italic, lists, $Math$, Mermaid)…")}"
+                  class="w-full h-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        <div class="flex flex-wrap items-center gap-3 mt-2">
+          <button type="button" onclick="document.getElementById('md-help').showModal()"
+                  class="text-sm border border-blue-200 bg-blue-50 rounded-lg px-3 py-1.5 text-blue-700 hover:bg-blue-100 transition font-medium">
+            ❓ ${_("Markdown help")}
+          </button>
+        </div>
       </div>
       <details class="mb-3">
         <summary class="cursor-pointer select-none text-sm font-medium text-gray-700 hover:text-gray-900">
@@ -360,22 +351,7 @@
                     placeholder="${_("Created by the LLM (3-6 sentences): key terms, notation, important definitions/theorems.")}"
                     class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
         </div>
-      </details>
-      <div id="sqe-content-${key}" class="mb-4">
-        <div class="flex items-center justify-between gap-2 mb-2">
-          <h3 class="font-semibold text-gray-800 text-sm">${_("Content")}</h3>
-          <!-- Edit/preview toggle group is injected here by createMdSplitView
-               (at least one mode is always active) -->
-          <div id="sqe-content-anchor-${key}" class="flex items-center"></div>
-        </div>
-        <!-- createMdSplitView() builds the edit/preview split view from it
-             (toggle, panes with divider, height grip, scroll sync, dblclick;
-             see markdown-renderer.js + .md-split-* in main.css) -->
-        <textarea id="sqe-content-ta-${key}" rows="18"
-                  placeholder="${_("Markdown content of the chapter (bold, italic, lists, $Math$, Mermaid)…")}"
-                  class="w-full h-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
-        <p class="text-xs text-gray-400 mt-2">💡 ${_("Markdown and LaTeX are supported (media: {height} = max. height in px, applets additionally {zoom}).", { height: "<code>{height=X}</code>", zoom: "<code>{zoom=X}</code>" })}</p>
-      </div>`;
+      </details>`;
   }
 
   // Edit mode: autosave runs automatically; "Done" ends edit mode.
@@ -478,16 +454,6 @@
           contentEditor,
           summaryEditor,
           titleInput: form.querySelector('#sqe-title-' + key),
-          fieldTitle: form.querySelector('#sqe-ft-' + key),
-          fieldContent: form.querySelector('#sqe-fc-' + key),
-          fieldSummary: form.querySelector('#sqe-fs-' + key),
-          topic: form.querySelector('#sqe-topic-' + key),
-          progress: form.querySelector('#sqe-progress-' + key),
-          progressTimer: form.querySelector('#sqe-ptimer-' + key),
-          progressBar: form.querySelector('#sqe-pbar-' + key),
-          aiBtn: form.querySelector('#sqe-ai-' + key),
-          aiTimer: null,
-          aiBarTimer: null,
         };
         card._edit.titleInput.value = card.getAttribute('data-section-title') || '';
         card._edit.titleInput.addEventListener('input', () => { if (card._av) card._av.onChange(); });
@@ -500,7 +466,6 @@
         });
         card._edit.modes = contentEditor && contentEditor.modes;
         card._edit.applyModes = contentEditor && contentEditor.applyModes;
-        card._edit.aiBtn.addEventListener('click', () => sqAiGenerate(card));
         md.classList.add('hidden');
         sqSetEditToolbar(card);
         // Autosave + version history: baseline = the state just loaded
@@ -671,107 +636,6 @@
     sqBuildToc(); // update TOC + chapter numbers with the new refmap
   }
 
-  // LLM generation (same endpoint as the edit page)
-  async function sqAiGenerate(card) {
-    const edit = card._edit;
-    if (!edit || !edit.aiBtn) return;
-    const generateFields = {
-      title: edit.fieldTitle.checked,
-      content: edit.fieldContent.checked,
-      summary: edit.fieldSummary.checked,
-    };
-    if (!generateFields.title && !generateFields.content && !generateFields.summary) {
-      showToast(_('Select at least one field.'), 'error');
-      return;
-    }
-
-    edit.aiBtn.disabled = true;
-    edit.aiBtn.textContent = '⏳ ' + _('Generating…');
-    edit.progress.classList.remove('hidden');
-
-    // Timer + animated progress bar (asymptotic up to ~95 %, then 100 % when done)
-    let seconds = 0;
-    edit.progressTimer.textContent = '0s';
-    edit.aiTimer = setInterval(() => { seconds++; edit.progressTimer.textContent = seconds + 's'; }, 1000);
-    let bar = 5;
-    edit.progressBar.style.width = bar + '%';
-    edit.aiBarTimer = setInterval(() => {
-      bar = bar + (95 - bar) * 0.04;
-      edit.progressBar.style.width = bar + '%';
-    }, 300);
-
-    try {
-      const res = await fetch(`/api/courses/${courseId}/script-sections/ai-generate`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          topic: edit.topic.value.trim() || "allgemein",
-          section_id: edit.sectionId,
-          current_title: edit.titleInput.value,
-          current_content: mdEditorVal(edit.contentEditor, edit.contentTa),
-          generate_fields: generateFields,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || _('LLM generation failed.'));
-
-      if (generateFields.title && data.title) {
-        edit.titleInput.value = data.title;
-        if (edit.syncTitle) edit.syncTitle();
-      }
-      // setValue triggers the (debounced) live preview incl. question markers;
-      // only toggle along a hidden preview
-      if (generateFields.content && data.content) {
-        mdEditorSet(edit.contentEditor, edit.contentTa, data.content);
-        if (edit.modes && edit.applyModes && !edit.modes.preview) {
-          edit.modes.preview = true;
-          edit.applyModes();
-        }
-      }
-      if (generateFields.summary && data.summary) {
-        mdEditorSet(edit.summaryEditor, edit.summaryTa, data.summary);
-        (async () => {
-          // First merge new/changed labels of the (unsaved) content into the
-          // refmap so the references in the summary preview resolve
-          // immediately — no need to save + reopen.
-          if (generateFields.content) {
-            await syncRefMapChapter(edit.sectionId, mdEditorVal(edit.contentEditor, edit.contentTa), edit.titleInput.value);
-          }
-          edit.summaryEditor.renderPreview();
-          if (!edit.summaryEditor.isPreview()) edit.summaryEditor.toggleBtn.click();
-        })();
-      }
-      // LLM changes are changes too → autosave trigger
-      // (additionally covers setting the title without an input event)
-      if (card._av) card._av.onChange();
-      // Empty fields in the response = LLM did not change the field
-      const changed = [], unchanged = [];
-      if (generateFields.title) (data.title ? changed : unchanged).push(_('Title'));
-      if (generateFields.content) (data.content ? changed : unchanged).push(_('Content'));
-      if (generateFields.summary) (data.summary ? changed : unchanged).push(_('Summary'));
-      let msg = data.edits_applied
-        ? _('LLM: {n} local edits applied', { n: data.edits_applied })
-        : _('LLM content generated');
-      if (edit.sectionId !== null && unchanged.length) {
-        msg += ' — ' + _('{fields} left unchanged', { fields: unchanged.join(' & ') });
-      }
-      showToast(msg + ' — ' + _('please check (saved automatically).'), 'success');
-      if (Array.isArray(data.warnings) && data.warnings.length) {
-        showToast('⚠️ ' + data.warnings.join(' '), 'warning');
-      }
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      clearInterval(edit.aiTimer);
-      clearInterval(edit.aiBarTimer);
-      edit.progressBar.style.width = '100%';
-      edit.aiBtn.disabled = false;
-      edit.aiBtn.textContent = _('Generate / Change');
-      setTimeout(() => edit.progress.classList.add('hidden'), 500);
-    }
-  }
-
   // ─── Tutor: new chapter (card directly in edit mode) ─────────
   function sqAddNewSection() {
     const container = document.getElementById('script-reading');
@@ -837,18 +701,7 @@
       contentEditor,
       summaryEditor,
       titleInput: form.querySelector('#sqe-title-' + key),
-      fieldTitle: form.querySelector('#sqe-ft-' + key),
-      fieldContent: form.querySelector('#sqe-fc-' + key),
-      fieldSummary: form.querySelector('#sqe-fs-' + key),
-      topic: form.querySelector('#sqe-topic-' + key),
-      progress: form.querySelector('#sqe-progress-' + key),
-      progressTimer: form.querySelector('#sqe-ptimer-' + key),
-      progressBar: form.querySelector('#sqe-pbar-' + key),
-      aiBtn: form.querySelector('#sqe-ai-' + key),
-      aiTimer: null,
-      aiBarTimer: null,
     };
-    card._edit.aiBtn.addEventListener('click', () => sqAiGenerate(card));
     card._edit.titleInput.addEventListener('input', () => { if (card._av) card._av.onChange(); });
     // Carry the card title live (gray placeholder → blue title)
     card._edit.syncTitle = AV.bindTitleSync(card._edit.titleInput, (v) => {

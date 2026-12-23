@@ -5,8 +5,7 @@
   <!-- ─── [Applet] Select/edit applet + parameters + test preview ───
        PROF/admin: integrated applet editor (title/description/code) with
        OWN auto-save + version history (AV, entity "applet") —
-       separate from the task. The task LLM (above) generates task and
-       applet in one call (hooks _appletLLMContext/_appletAiApply). Tutors: selection only. -->
+       separate from the task. Tutors: selection only. -->
   {% set cur_src = task.applet_src if task and task.applet_src else '' %}
   {% set cur_url = cur_src.split('#')[0] %}
   {% set cur_params = cur_src.split('#', 1)[1] if '#' in cur_src else '' %}
@@ -134,13 +133,6 @@
     setTimeout(() => renderPreview(), 0);  // av is only defined after the type_scripts
 
     window._appletFields = () => ({ applet_src: appletSrc() || null });
-    // Task LLM: apply generated parameters
-    window._appletSetParams = (p) => {
-      params.value = String(p || "").replace(/^#/, "");
-      av.onChange();
-      renderPreview();
-    };
-
     // ─── Applet editor (PROF/admin only) ───
     const editor = document.getElementById("applet-editor");
     let selectApplet = async () => {};
@@ -270,44 +262,6 @@
         return r.ok || r.id == null;
       };
 
-      // Task LLM (one call for task + applet): current editor state
-      // as context (null for unknown applet → server reads applet_src) …
-      window._appletLLMContext = () => editor.classList.contains("hidden") ? null
-        : { title: titleIn.value, description: descIn.value, code: codeCM.getValue() };
-      // … and apply generated applet fields. The server has already
-      // saved the applet (version "LLM"): new applet → select + load,
-      // otherwise set values, adopt version and auto-save normally.
-      window._appletAiApply = async (data) => {
-        const changed = [];
-        if (data.applet_title) changed.push(_("Applet title"));
-        if (data.applet_description) changed.push(_("Applet description"));
-        if (data.applet_code) changed.push(_("Applet code"));
-        if (data.applet_id != null && data.applet_id !== mediaId) {
-          let opt = [...sel.options].find((o) => o.dataset.id === String(data.applet_id));
-          if (!opt) {
-            opt = new Option(data.applet_title || "Applet", data.applet_url);
-            opt.dataset.id = String(data.applet_id);
-            sel.add(opt);
-          }
-          sel.value = opt.value;
-          editor.classList.remove("hidden");
-          await selectApplet(data.applet_id);
-          if (data.applet_version_id) appletAV.adopt(null, data.applet_version_id);
-        } else if (changed.length) {
-          loading = true;
-          if (data.applet_title) titleIn.value = data.applet_title;
-          if (data.applet_description) descIn.value = data.applet_description;
-          if (data.applet_code) codeCM.setValue(data.applet_code);
-          loading = false;
-          if (data.applet_version_id) appletAV.adopt(null, data.applet_version_id);
-          appletAV.onChange();
-        }
-        const opt = sel.selectedOptions[0];
-        if (opt && opt.dataset.id === String(mediaId) && titleIn.value.trim()) opt.textContent = titleIn.value.trim();
-        bust++;
-        renderPreview(true);
-        return changed;
-      };
     }
 
     sel.addEventListener("change", async () => {

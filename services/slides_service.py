@@ -356,17 +356,6 @@ def strip_slide_notes(content: str) -> str:
 # LLM edits: in-place changes to the existing deck
 # ═══════════════════════════════════════════════════════════════════
 
-def numbered_slide_content(content: str) -> str:
-    """Deck with explicit slide numbers ("%% Folie N %%" markers) — for the
-    LLM prompt so the LLM can reference slides without error in "content_edits".
-    The markers are NOT part of the deck content.
-    """
-    if not content or not content.strip():
-        return ""
-    blocks = [b.strip() for b in _split_slides(content)]
-    return "\n\n---\n\n".join(f"%% Folie {i} %%\n{b}" for i, b in enumerate(blocks, start=1))
-
-
 def _validate_single_slide(block: str, edit_no: int, op: str) -> str:
     """Validates slide content for replace_slide/insert_slide_after:
     not empty, without slide separator (fence-aware), strictly parsable."""

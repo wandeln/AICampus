@@ -1,9 +1,8 @@
 """
-Slides API: slide theme (design) per course + LLM deck generation.
+Slides API: slide theme (design) per course.
 
 - GET /api/courses/{cid}/slides-theme: resolved theme + logo URL (all members)
 - PUT /api/courses/{cid}/slides-theme: set theme (PROF/TUTOR)
-- POST /api/courses/{cid}/slides/ai-generate: LLM generates/changes a slide deck (PROF/TUTOR)
 
 The theme is a JSON object (validated: services.slides_service.validate_theme);
 resolution to template defaults is handled by resolve_theme().
@@ -27,7 +26,6 @@ from api.script import (
 )
 from database.base import get_session
 from database.models import (
-    Course,
     CourseMaterial,
     CourseMedia,
     CourseRole,
@@ -42,21 +40,15 @@ from services import enrollment_service
 from services import media_service, slide_invite_service
 from services.auth_service import get_current_user, get_optional_user, require_course_access
 from services.i18n import tr
-from services.llm_service import LLMService
-from services.llm_context import tutor_course_context
-from services.settings_resolver import get_effective_llm_config
 from services.slides_service import (
     SlideError,
     THEME_TEMPLATES,
-    apply_slide_edits,
-    numbered_slide_content,
     parse_slides,
     resolve_theme,
     validate_theme,
 )
 
 router = APIRouter(prefix="/api", tags=["Folien"])
-llm_service = LLMService()
 
 
 def _check_member(user: User, session: Session, course_id: int) -> None:
@@ -143,141 +135,6 @@ async def put_slides_theme(
         "theme": theme,
         "logo_url": _logo_url(session, course_id, theme),
     }
-
-
-@router.post("/courses/{course_id}/slides/ai-generate")
-async def ai_generate_slide_deck(
-    course_id: int,
-    request: Request,
-    session: Session = Depends(get_session),
-    _user_and_course: tuple[User, int] = Depends(require_course_access(CourseRole.PROF, CourseRole.TUTOR)),
-):
-    """
-    LLM generates/changes title, content and/or internal summary of a slide deck.
-
-    Request:
-        {
-            "deck_id": 5,
-            "topic": "Create slides for chapter 3 (recursion)",
-            "minutes": 90,
-            "current_title": "...",
-            "current_content": "...",
-            "generate_fields": {"title": true, "content": true, "summary": true}
-        }
-
-    Response:
-        {
-            // Empty field = LLM did not change the field (existing value stays).
-            "title": "...", "content": "...", "summary": "...",
-            "edits_applied": 2,  // number of applied "content_edits" (0 = full text/no change)
-            "warnings": [],
-            "latency_ms": 123
-        }
-    """
-    body = await request.json()
-    gen = body.get("generate_fields", {}) or {}
-    generate_fields = [f for f in ("title", "content", "summary") if gen.get(f)]
-    if not generate_fields:
-        raise HTTPException(400, tr("No fields requested."))
-
-    deck_id = body.get("deck_id")
-    deck = session.get(CourseMaterial, deck_id) if deck_id else None
-    if not deck or deck.course_id != course_id or deck.material_type != MaterialType.SLIDES:
-        raise HTTPException(404, tr("Slide deck not found."))
-
-    course = session.get(Course, course_id)
-    if not course:
-        raise HTTPException(404, tr("Course not found."))
-
-    # Course-wide COURSE CONTEXT (all chapters incl. label index, media, tasks,
-    # references) — at the very front of the prompt, identical for all tutor flows of the course
-    # (KV cache reuse, see services/llm_context.py).
-    course_context = tutor_course_context(session, course_id)
-
-    # Script chapters with (shortened) CONTENT — the LLM builds the slides from it
-    # (max. 20 chapters; the labels are in the COURSE CONTEXT).
-    chapters = [
-        {"title": s.title, "content": (s.content or "")[:4000]}
-        for s in session.exec(
-            select(ScriptSection)
-            .where(ScriptSection.course_id == course_id)
-            .order_by(ScriptSection.display_order.asc(), ScriptSection.id.asc())  # type: ignore[attr-defined]
-        ).all()[:20]
-    ]
-
-    try:
-        minutes = int(body.get("minutes"))
-    except (TypeError, ValueError):
-        minutes = 90
-    minutes = max(5, min(minutes, 480))
-
-    current_title = (body.get("current_title") or "").strip()
-    current_content = (body.get("current_content") or "").strip()
-    # For the LLM: slides with explicit numbers ("%% Folie N %%" markers — kept
-    # literally, they are stripped/parsed elsewhere), so that it can reference
-    # slides reliably in "content_edits" (only if "content" is requested —
-    # otherwise the marker explanation and the local-edits section are
-    # missing). The raw version is kept for applying the edits server-side.
-    llm_content = (
-        numbered_slide_content(current_content)
-        if current_content and "content" in generate_fields
-        else current_content
-    )
-    llm_cfg = get_effective_llm_config(session, course_id)
-
-    # Release DB connection before the long LLM call (otherwise the
-    # session holds it for the entire generation; see database/base.py). The
-    # rollback only ends the read transaction — ORM objects remain usable.
-    session.rollback()
-
-    result = await llm_service.generate_slide_deck(
-        course_name=course.name,
-        topic=(body.get("topic") or "").strip(),
-        minutes=minutes,
-        generate_fields=generate_fields,
-        current_title=current_title,
-        current_content=llm_content,
-        chapters=chapters,
-        course_context=course_context,
-        config=llm_cfg,
-    )
-    if not result.get("success"):
-        raise HTTPException(502, tr("LLM error: {error}", error=result.get("error") or tr("Unknown error")))
-
-    data = result.get("data") or {}
-    response = {
-        "title": "", "content": "", "summary": "", "edits_applied": 0, "warnings": [],
-        "latency_ms": result.get("latency_ms", 0),
-    }
-    if "title" in generate_fields:
-        response["title"] = (data.get("title") or "").strip()
-    if "content" in generate_fields:
-        new_content = (data.get("content") or "").strip()
-        content_edits = data.get("content_edits")
-        if new_content:
-            # Validate server-side so that a format error never reaches the
-            # editor (parse_slides is strict and raises SlideError
-            # with a localized message).
-            try:
-                parse_slides(new_content)
-            except SlideError as e:
-                raise HTTPException(400, tr("The LLM returned an invalid slide deck: {error}", error=str(e)))
-            response["content"] = new_content
-        elif content_edits:
-            # Partial editing: apply edits server-side to the existing
-            # content (anchors must be unique, otherwise HTTP 400 —
-            # the content stays unchanged).
-            if not current_content:
-                raise HTTPException(400, tr("The LLM returned partial edits (“content_edits”), but there is no content to edit. Please try again."))
-            try:
-                merged = apply_slide_edits(current_content, content_edits)
-            except SlideError as e:
-                raise HTTPException(400, tr("LLM edits not applicable: {error}", error=str(e)))
-            response["content"] = merged
-            response["edits_applied"] = len(content_edits)
-    if "summary" in generate_fields:
-        response["summary"] = (data.get("summary") or "").strip()
-    return response
 
 
 @router.get("/courses/{course_id}/slides-refmap")

@@ -1336,7 +1336,7 @@ def _workspace_task(session: Session, course_id: int, ref: Union[int, str]) -> T
 
 async def _workspace_changes(**params) -> dict:
     """Validate the workspace parameters of create_task/edit_task (only the
-    passed ones) — same validation as the web LLM generator. Files with
+    passed ones) — validated. Files with
     "url" (https:// or data: URL) are downloaded → "data" (bytes)."""
     files = params.get("files")
     urls: dict[int, str] = {}

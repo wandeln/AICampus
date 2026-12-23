@@ -1,0 +1,96 @@
+{# Markdown help of the script editor (English); German: md_help_script_de.html #}
+<h4 class="text-sm font-semibold text-gray-800 mb-3">📝 Markdown guide for script chapters</h4>
+{% raw %}<div class="grid gap-x-8 gap-y-4 text-xs text-gray-600 leading-relaxed md:grid-cols-2">
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Text &amp; headings</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>**bold**</code>, <code>*italic*</code>, <code>~~strikethrough~~</code>, <code>[link](https://…)</code>, lists with <code>-</code> or <code>1.</code></li>
+      <li><code>##</code> section, <code>###</code> subsection — no <code>#</code>: the chapter title goes into the “Title” field</li>
+      <li>Chapters, sections, figures, formulas etc. are numbered automatically — do not write numbers by hand</li>
+      <li>Line break: two spaces at the end of the line</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Labels &amp; references</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li>Set a label: <code>## Basics {#sec:basics}</code> — likewise <code>#fig:</code>, <code>#eq:</code>, <code>#code:</code>, <code>#box:</code>, <code>#tab:</code>; each label only once per course</li>
+      <li>Refer to it in the text: <code>@sec:label</code>, <code>@fig:label</code>, <code>@eq:label</code>, <code>@code:label</code>, <code>@box:label</code>, <code>@tab:label</code> — also across chapters</li>
+      <li><code>{#sec:label}</code> alone on the first line → label of the whole chapter</li>
+      <li>Literature: <code>@cite:key</code> (“[N]”), <code>@citet:key</code> (“Author (Year)”), <code>@citep:key</code> (“(Author, Year)”)</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Formulas (LaTeX)</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>$…$</code> inline, <code>$$…$$</code> as a display formula</li>
+      <li><code>$$…$$ {#eq:label}</code> → numbered; <code>{#eq:label tag=Ex}</code> → “(Ex)” instead of a number</li>
+      <li>The same <code>{#eq:label}</code> again = repeat the formula (same number)</li>
+      <li>Formulas that are too wide are scaled down automatically; <code>{zoom=1.5}</code> at the very end → fixed size</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Media (images, videos, applets)</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>![Caption](/media/…){#fig:label}</code> → “Fig. N: Caption”</li>
+      <li><code>{height=400}</code> → max. height in px; <code>{zoom=1.5}</code> → zoom for applets</li>
+      <li>Videos: <code>{autoplay=true}</code>, <code>{loop=true}</code>, <code>{muted=true}</code>, <code>{controls=false}</code></li>
+      <li>Several side by side: <code>![Overall caption](![A](/media/…) ![B](/media/…)){#fig:label}</code> → a), b), …</li>
+      <li>Websites and YouTube links are embedded the same way: <code>![Title](https://…)</code></li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Boxes</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>@startbox:theorem[Name] {#box:label}</code> … <code>@endbox</code> — each marker on its own line, name and label optional, nestable</li>
+      <li>Mathematics: <code>definition</code>, <code>theorem</code>, <code>lemma</code>, <code>proposition</code>, <code>corollary</code>, <code>proof</code>, <code>example</code></li>
+      <li>Notes: <code>keypoint</code>, <code>hint</code>, <code>remark</code>, <code>warning</code>, <code>question</code></li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Tasks &amp; people</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>@task:243</code> (own line) → task box; the number is the task ID</li>
+      <li><code>@task_mc:243</code> / <code>@task_applet:243</code> (own line) → solve the task directly in the script</li>
+      <li><code>@username</code> → name, a click opens a direct message; <code>@profile:username</code> (own line) → profile card</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Columns</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>@startcolumn[:weight]</code> … <code>@nextcolumn[:weight]</code> … <code>@endcolumn</code> — each marker on its own line; weight = share of the width (e.g. <code>@startcolumn:2</code> / <code>@nextcolumn:1</code> = 2:1)</li>
+      <li>Only one <code>@endcolumn</code> at the very end; nestable</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Tables</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li>Header row <code>| A | B |</code>, below it <code>|---|---|</code>, then <code>| 1 | 2 |</code> per row</li>
+      <li><code>{#tab:label}[Caption]</code> on the line directly below the table → “Table N”; <code>{zoom=0.8}</code> at the end → smaller font</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Code blocks</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>```python {#code:label}[Caption]</code> … <code>```</code> → syntax highlighting, line numbers and “Code N: Caption”</li>
+      <li><code>{.zoom=1.5}</code> → fixed font size; <code>{.height=300}</code> → max. height with scrolling</li>
+    </ul>
+  </section>
+
+  <section>
+    <h5 class="text-xs font-semibold text-gray-800 mb-1">Diagrams (Mermaid)</h5>
+    <ul class="list-disc pl-4 space-y-1">
+      <li><code>```mermaid</code> … <code>```</code> — label and caption as for code blocks</li>
+      <li>Texts with special characters in quotes: <code>C["H(X) = 1"]</code>; formulas: <code>A["$$x^2$$"]</code></li>
+    </ul>
+  </section>
+
+</div>{% endraw %}

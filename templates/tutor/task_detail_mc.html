@@ -312,7 +312,7 @@
     if (!mcState.questions.length) {
       const empty = document.createElement("p");
       empty.className = "text-sm text-gray-400 italic";
-      empty.textContent = _("No questions yet — click “➕ Add question” or generate them with the LLM.");
+      empty.textContent = _("No questions yet — click “➕ Add question”.");
       mcListEl.appendChild(empty);
     }
     mcState.questions.forEach((q, qi) => {
@@ -558,13 +558,6 @@
     }
     mcState = mcNormalize(data);
     mcRender();
-  };
-
-  // LLM generation: mc_data (server-normalized dict) → UI
-  window._mcAiApply = function (mc_data) {
-    if (!mc_data || !Array.isArray(mc_data.questions)) return [];
-    window._mcApplyEnv({ mc_data: mc_data });
-    return [_("Questions + answers + feedback")];
   };
 
   // Init: render existing data (new task = empty list)

@@ -10,8 +10,7 @@
  *      compute engine rows / course material import):
  *      - Summary: editable name (like engine rows), scope badge, chevron
  *      - Expanded: Dockerfile editor, then LLM box (prompt +
- *        "🤖 Generate draft" / "🤖 Apply change", design like
- *        the LLM boxes in script chapters), below it red
+ *        "🤖 Generate draft" / "🤖 Apply change", purple), below it red
  *        "🗑 Remove spec…" (or "✕ Discard draft" for new,
  *        not yet saved specs) and on the right "💾 Save"
  *      - Read-only scopes (readonlyScopes): Dockerfile view only, no actions

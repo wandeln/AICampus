@@ -283,7 +283,6 @@
   let WS_SPECS = [];    // [{id, scope, name, base, dockerfile}]
   let WS_ENGINES = [];  // [{name, healthy, gpu, gpu_info, scope, …}]
   let WS_INSTALLED = null; // Set(engine names) with the chosen spec's image ready; null = unknown
-  let wsEngineRefreshP = Promise.resolve();
   // Version restore: image/engine selection set from the snapshot.
   // The selects fill asynchronously → buffer the value and apply it when rendering
   // the option lists (null = no restore pending).
@@ -345,31 +344,28 @@
 
   // Checks on which engines the chosen spec's image (current version =
   // spec.tags) is ready — only for the label, no filtering.
-  function wsRefreshInstalled() {
-    wsEngineRefreshP = (async () => {
-      const spec = WS_SPECS.find(x => x.name === wsSpecSel.value);
-      if (!spec) { WS_INSTALLED = null; wsRenderEngineOptions(); return; }
-      const results = await Promise.all(WS_ENGINES.map(async (a) => {
-        try {
-          const res = await fetch(
-            "/api/courses/" + courseId + "/compute/engines/" + encodeURIComponent(a.name) + "/images",
-            { credentials: "same-origin" });
-          if (!res.ok) throw new Error(res.status);
-          const data = await res.json();
-          const tags = spec.tags || [];
-          const images = data.images || [];
-          const ready = tags.length
-            ? images.some(i => tags.includes(i.ref) && !i.building && !i.build_failed)
-            : images.some(i => i.spec_name === spec.name);
-          return { name: a.name, installed: ready, ok: true };
-        } catch (e) {
-          return { name: a.name, installed: false, ok: false }; // offline/unavailable
-        }
-      }));
-      WS_INSTALLED = new Set(results.filter(r => r.ok && r.installed).map(r => r.name));
-      wsRenderEngineOptions();
-    })();
-    return wsEngineRefreshP;
+  async function wsRefreshInstalled() {
+    const spec = WS_SPECS.find(x => x.name === wsSpecSel.value);
+    if (!spec) { WS_INSTALLED = null; wsRenderEngineOptions(); return; }
+    const results = await Promise.all(WS_ENGINES.map(async (a) => {
+      try {
+        const res = await fetch(
+          "/api/courses/" + courseId + "/compute/engines/" + encodeURIComponent(a.name) + "/images",
+          { credentials: "same-origin" });
+        if (!res.ok) throw new Error(res.status);
+        const data = await res.json();
+        const tags = spec.tags || [];
+        const images = data.images || [];
+        const ready = tags.length
+          ? images.some(i => tags.includes(i.ref) && !i.building && !i.build_failed)
+          : images.some(i => i.spec_name === spec.name);
+        return { name: a.name, installed: ready, ok: true };
+      } catch (e) {
+        return { name: a.name, installed: false, ok: false }; // offline/unavailable
+      }
+    }));
+    WS_INSTALLED = new Set(results.filter(r => r.ok && r.installed).map(r => r.name));
+    wsRenderEngineOptions();
   }
 
   async function wsLoadSpecs(selectName) {
@@ -908,81 +904,6 @@
     const r = e.currentTarget.getBoundingClientRect();
     wsUI.uploadMenu(r.left, r.bottom + 4, "");
   });
-
-  // ─── LLM generation: hooks for the AI box in the base template ───
-  // (task_detail_base.html calls window._workspaceAiApply(data)
-  //  when the workspace checkboxes were active.)
-  window._workspaceAiApply = function (data) {
-    const applied = [];
-    // Environment fields (flat keys from the LLM response)
-    const envKeys = ["workspace_timeout", "workspace_cpu", "workspace_memory",
-                     "workspace_disk_quota", "workspace_internet",
-                     "workspace_main_file"];
-    if (envKeys.some(k => data[k] !== undefined)) {
-      if (data.workspace_timeout != null) wsTimeoutInput.value = data.workspace_timeout;
-      if (data.workspace_cpu != null) wsCpuInput.value = data.workspace_cpu;
-      if (data.workspace_memory != null) wsMemoryInput.value = wsMemToGb(data.workspace_memory);
-      if (data.workspace_disk_quota != null) wsDiskInput.value = wsDiskShow(data.workspace_disk_quota);
-      if (data.workspace_internet !== undefined) wsInternetChk.checked = !!data.workspace_internet;
-      if (data.workspace_main_file !== undefined) wsUI.setMainFile(data.workspace_main_file || "");
-      applied.push(_("Environment"));
-    }
-    // Engine + image spec (LLM chooses from registered engines/specs)
-    // Set the spec first (triggers the async re-filtering of the engine options),
-    // then the engine — otherwise the engine would be checked against the old filter.
-    let specChanged = false;
-    if (data.workspace_image !== undefined) {
-      const newImage = data.workspace_image || "";
-      if (newImage && Array.from(wsSpecSel.options).some(o => o.value === newImage)) {
-        wsSpecSel.value = newImage;
-        applied.push(_("Image spec"));
-        specChanged = true;
-      } else if (!newImage) {
-        wsSpecSel.value = "";
-        specChanged = true;
-      }
-      if (specChanged) {
-        wsUpdateSpecInfo();
-        wsRefreshInstalled();
-      }
-    }
-    if (data.workspace_engines !== undefined) {
-      const eng = (data.workspace_engines || [])[0];
-      const tryApplyEngine = () => {
-        if (eng && Array.from(wsEngineSel.options).some(o => o.value === eng)) {
-          wsEngineSel.value = eng;
-          return true;
-        }
-        return false;
-      };
-      if (tryApplyEngine()) {
-        applied.push("Engine");
-      } else if (eng && specChanged) {
-        // Engine options are currently being re-filtered → retry after completion
-        wsEngineRefreshP.then(tryApplyEngine);
-      }
-    }
-    // Novel image spec proposed (no matching one available) — specs
-    // are created in the settings (course/admin → compute/workspace).
-    if (data.proposed_image_spec && data.proposed_image_spec.dockerfile) {
-      showToast(_("The LLM suggested a new image spec (“{name}”) — please create it in settings → Compute/Workspace.", { name: data.proposed_image_spec.name || _("unnamed") }), "warning");
-    }
-    const nWritten = (data.workspace_files || []).length;
-    const nEdited = (data.workspace_files_edited || []).length;
-    const nDeleted = (data.workspace_files_deleted || []).length;
-    if (nWritten || nEdited || nDeleted) {
-      wsUI.refresh();
-      const parts = [];
-      if (nWritten) parts.push(_("{n} new/written", { n: nWritten }));
-      if (nEdited) parts.push(_("{n} edited locally", { n: nEdited }));
-      if (nDeleted) parts.push(_("{n} deleted", { n: nDeleted }));
-      applied.push(_("Files: {list}", { list: parts.join(", ") }));
-    }
-    (data.workspace_file_warnings || []).forEach((w) => {
-      showToast("⚠️ " + w, "warning");
-    });
-    return applied;
-  };
 
   // Init
   wsUI.refresh();

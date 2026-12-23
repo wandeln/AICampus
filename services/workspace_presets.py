@@ -16,23 +16,11 @@ from services.i18n import tr
 # z. B. "4g", "512m" — unit REQUIRED; matches _WS_MEM_RE (api/tutor.py)
 _MEM_RE = re.compile(r"^\d+(\.\d+)?[bkmg]$")
 
-# Keys of the engine/image selection — REQUIRED in the LLM output as soon as
-# environment/files are generated (require_image_selection). The prompt call
-# (services/llm_service.py) and validation (api/tutor.py) share the list.
-IMAGE_SELECTION_FIELDS = (
-    "workspace_image", "workspace_engines", "proposed_image_spec")
-
-
-def validate_workspace_generation(
-    data: dict, allowed: set[str] | None = None,
-) -> dict:
+def validate_workspace_generation(data: dict) -> dict:
     """Validates & sanitizes LLM output (untrusted input).
 
     Raises ValueError with a UI-suitable message. Returns a sanitized
     dict ONLY with the keys actually passed.
-    allowed: set of permitted top-level keys (= "ALLOWED FIELDS"
-    in the prompt). Passed keys outside of it are IGNORED
-    (not validated, not in `out`); None = allow everything.
     """
     import json as _json
 
@@ -43,10 +31,6 @@ def validate_workspace_generation(
     if isinstance(inner, dict):
         for k, v in inner.items():
             data.setdefault(k, v)
-    if allowed is not None:
-        # The LLM may only edit the listed fields — everything else is
-        # silently ignored (also not validated, not returned).
-        data = {k: v for k, v in data.items() if k in allowed}
     if isinstance(data.get("env"), str):
         try:
             data["env"] = _json.loads(data["env"])

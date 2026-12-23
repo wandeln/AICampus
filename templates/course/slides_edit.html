@@ -11,11 +11,11 @@
    JSON escape problems arise in the template.
 
    Tutor/PROF: 2-column layout (responsive)
-     left:  LLM box (generate/revise deck) + slide preview
+     left:  slide preview
              (real embedded Reveal.js mini presentation, updated live
               while typing, clickable via arrow buttons)
      right: title + Markdown editor (slides)
-     mobile: LLM box → preview → title/editor
+     mobile: preview → title/editor
    (Students are redirected by the route directly to the presentation.)
 
    Slide format:
@@ -178,54 +178,12 @@
   </script>
 
   {% if is_tutor or is_admin %}
-  <!-- ═══ Tutor/PROF: 2-column layout (left LLM+preview, right title+editor) ═══
-       Mobile: left column first (LLM box → preview → title/editor). -->
+  <!-- ═══ Tutor/PROF: 2-column layout (left preview, right title+editor) ═══
+       Mobile: left column first (preview → title/editor). -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
 
-    <!-- Left column: LLM box + slide preview -->
+    <!-- Left column: slide preview -->
     <div class="space-y-4 min-w-0">
-
-      <!-- LLM box -->
-      <div data-llm-box class="bg-purple-50 border-2 border-purple-300 rounded-xl p-4">
-        <h3 class="font-semibold text-gray-800 mb-3 text-sm">🤖 {{ _("Generate LLM deck") }}</h3>
-        <div class="flex flex-wrap gap-x-4 gap-y-2 mb-3">
-          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="slide-fg-title" checked class="rounded text-purple-600">{{ _("Title") }}
-          </label>
-          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer">
-            <input type="checkbox" id="slide-fg-content" checked class="rounded text-purple-600">{{ _("Content") }}
-          </label>
-          <label class="flex items-center gap-1.5 text-sm text-gray-800 cursor-pointer" title="{{ _('Internal summary for LLM consistency between decks (not visible to students)') }}">
-            <input type="checkbox" id="slide-fg-summary" checked class="rounded text-purple-600">{{ _("Summary (internal)") }}
-          </label>
-        </div>
-        <textarea id="slide-topic" rows="2"
-                  placeholder="{{ _('Topic / instruction (e.g. „Create slides for chapter 3: recursion“, „Add exercises at the end“, „Make it shorter“) — leave empty to let the LLM revise freely.') }}"
-                  class="w-full border border-purple-300 rounded px-3 py-1.5 text-sm mb-3"></textarea>
-        <div class="flex items-center gap-2 mb-3">
-          <label for="slide-minutes" class="text-sm text-gray-800 shrink-0">{{ _("Presentation duration:") }}</label>
-          <input type="number" id="slide-minutes" value="90" min="5" max="480" step="5"
-                 class="w-20 border border-purple-300 rounded px-2 py-1 text-sm">
-          <span class="text-sm text-gray-500">{{ _("minutes") }}</span>
-        </div>
-        <div id="slide-progress" class="hidden mb-3">
-          <div class="flex items-center gap-2 text-sm text-purple-700">
-            <span id="slide-pstatus">⏳ {{ _("LLM is generating/editing the deck…") }}</span>
-            <span id="slide-ptimer" class="font-mono">0s</span>
-          </div>
-          <div class="mt-2 w-full bg-purple-200 rounded-full h-2">
-            <div id="slide-pbar" class="bg-purple-600 h-2 rounded-full transition-all" style="width: 0%"></div>
-          </div>
-          <p class="mt-1.5 text-xs text-amber-600">⚠️ {{ _("Warning: LLMs can make mistakes – please check the result yourself.") }}</p>
-        </div>
-        <div class="flex items-center justify-end gap-2">
-          <span class="text-xs text-purple-400 select-none" title="{{ _('Ctrl+Enter starts the generation') }}">{{ _("Ctrl+Enter") }}</span>
-          <button type="button" id="slide-ai-btn" data-llm-generate-btn onclick="slideAiGenerate()"
-                  class="bg-purple-600 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-purple-700 transition font-medium">
-            ✨ {{ _("Generate / revise") }}
-          </button>
-        </div>
-      </div>
 
       <!-- Slide preview (rendered slides) -->
       <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
@@ -273,7 +231,17 @@
         <label class="block text-sm font-medium text-gray-700 mb-1" for="material-title-input">{{ _("Title") }}</label>
         <input id="material-title-input" type="text" maxlength="300"
                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none mb-3">
-        <details class="mb-3">
+        <label class="block text-sm font-medium text-gray-700 mb-1" for="material-textarea">{{ _("Slides (Markdown)") }}</label>
+        <textarea id="material-textarea" rows="24"
+                  placeholder="{{ _("Separate slides with a line containing only '---'…") }}"
+                  class="w-full h-[55vh] font-mono text-sm leading-relaxed border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-500 focus:outline-none resize-y"></textarea>
+        <div class="flex items-center mt-2">
+          <button type="button" onclick="document.getElementById('md-help').showModal()"
+                  class="text-sm border border-blue-200 bg-blue-50 rounded-lg px-3 py-1.5 text-blue-700 hover:bg-blue-100 transition font-medium">
+            ❓ {{ _("Markdown help") }}
+          </button>
+        </div>
+        <details class="mt-4">
           <summary class="cursor-pointer select-none text-sm font-medium text-gray-700 hover:text-gray-900">
             📝 {{ _("Internal summary (not visible to students)") }}
           </summary>
@@ -287,23 +255,11 @@
                       class="w-full text-sm border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
           </div>
         </details>
-        <label class="block text-sm font-medium text-gray-700 mb-1" for="material-textarea">{{ _("Slides (Markdown)") }}</label>
-        <textarea id="material-textarea" rows="24"
-                  placeholder="{{ _("Separate slides with a line containing only '---'…") }}"
-                  class="w-full h-[55vh] font-mono text-sm leading-relaxed border border-gray-300 rounded-lg p-3 focus:ring-2 focus:ring-blue-500 focus:outline-none resize-y"></textarea>
-        <div class="flex items-center mt-2">
-          <button type="button" id="md-help-btn" onclick="toggleMdHelp()"
-                  class="text-sm border border-blue-200 bg-blue-50 rounded-lg px-3 py-1.5 text-blue-700 hover:bg-blue-100 transition font-medium">
-            ❓ {{ _("Markdown help") }}
-          </button>
-        </div>
-        <div id="md-help" class="hidden mt-2 bg-blue-50/60 border border-blue-200 rounded-lg p-4">
-          {% include "partials/md_help_slides_" ~ ("de" if ui_lang() == "de" else "en") ~ ".html" %}
-        </div>
       </div>
     </div>
 
   </div>
+  {% with md_help = "slides" %}{% include "partials/md_help_dialog.html" %}{% endwith %}
   {% endif %}
 
 {% endblock %}
@@ -515,18 +471,8 @@
   function renderPreview(content, force = false) {
     // Same content as the already running/rendered deck → do not
     // queue again (force bypasses the skip — e.g. sources change:
-    // content unchanged, but the refmap has changed). IMPORTANT:
-    // the LLM flow fires TWO renders per response (direct
-    // renderPreview(data.content) + the debounced schedulePreview coming from the
-    // setValue change event). Without this skip the debounce would, with
-    // larger decks (>500 ms build), overtake the first render in the middle of the build —
-    // its prevIndex (position restore after the re-render)
-    // would be lost, the preview would land on slide 1, the editor on the
-    // old line.
+    // content unchanged, but the refmap has changed).
     if (!force && content === lastRenderedContent && (previewRenderContent !== null || previewReveal)) {
-      // If NO render is currently running (deck already done), the alignment is
-      // obsolete → clear the flag. If one is still running, it consumes it itself.
-      if (previewRenderContent === null) alignEditorContentFor = null;
       return;
     }
     const seq = ++previewSeq;
@@ -619,12 +565,6 @@
   let lastViewedIndex = urlSlideSeed
     ? { h: urlSlideSeed.h, v: urlSlideSeed.v }
     : { h: 0, v: 0 };
-  // Content for which the editor should be aligned to the line of the
-  // current slide after the re-render (LLM update). Content comparison
-  // instead of boolean, because the render the alignment is meant for
-  // can be superseded by a newer one — only the render with exactly
-  // this content performs it (at the end of renderPreviewInner).
-  let alignEditorContentFor = null;
   // Last rendered content: duplicate requests with the same content
   // (CM's setValue() fires change → schedulePreview) do not render again.
   let lastRenderedContent = null;
@@ -997,20 +937,6 @@
       // the restore jump above is discarded via pendingSkipSlide → bring the notes panel
       // up to date once here.
       updatePreviewNotes();
-      // LLM re-render finished: align the editor to the (restored) current
-      // slide instead of staying at the old pixel position
-      // (contentSet's scroll restore would otherwise end up "in the middle").
-      if (alignEditorContentFor === content && cmContent) {
-        alignEditorContentFor = null;
-        try {
-          const idx = inst.getIndices();
-          const entry = lineMap[idx.h];
-          if (entry) {
-            const line = idx.v != null && idx.v < entry.subs.length ? entry.subs[idx.v] : entry.line;
-            if (line != null) cmContent.scrollToLineTop(Math.min(line, cmContent.lastLine()));
-          }
-        } catch (e) { /* instance being rebuilt */ }
-      }
       // Background fit: deliver the slides not fitted before display
       // (fitPending) — yield per slide, editor stays
       // usable. Running (not in the render queue): must not block the next
@@ -1040,117 +966,6 @@
       }
     }
   }
-  // ─── LLM: generate / revise deck ────────────────────
-
-  const aiBtn = document.getElementById("slide-ai-btn");
-  const topicInput = document.getElementById("slide-topic");
-  const minutesInput = document.getElementById("slide-minutes");
-  const fieldTitle = document.getElementById("slide-fg-title");
-  const fieldContent = document.getElementById("slide-fg-content");
-  const fieldSummary = document.getElementById("slide-fg-summary");
-  const progress = document.getElementById("slide-progress");
-  const pTimer = document.getElementById("slide-ptimer");
-  const pBar = document.getElementById("slide-pbar");
-
-  window.slideAiGenerate = async function () {
-    const generateFields = {
-      title: fieldTitle.checked,
-      content: fieldContent.checked,
-      summary: fieldSummary.checked,
-    };
-    if (!generateFields.title && !generateFields.content && !generateFields.summary) {
-      showToast(_("Select at least one field."), "error");
-      return;
-    }
-    aiBtn.disabled = true;
-    aiBtn.textContent = "⏳ " + _("Generating…");
-    progress.classList.remove("hidden");
-
-    // Timer + animated progress bar (asymptotic up to ~95 %, then 100 % when done)
-    let seconds = 0;
-    pTimer.textContent = "0s";
-    const aiTimer = setInterval(() => { seconds++; pTimer.textContent = seconds + "s"; }, 1000);
-    let bar = 5;
-    pBar.style.width = bar + "%";
-    const barTimer = setInterval(() => {
-      bar = bar + (95 - bar) * 0.04;
-      pBar.style.width = bar + "%";
-    }, 300);
-
-    try {
-      const res = await fetch(`/api/courses/${courseId}/slides/ai-generate`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          deck_id: material.id,
-          topic: topicInput.value.trim(),
-          minutes: parseInt(minutesInput.value, 10) || 90,
-          current_title: titleInput.value,
-          current_content: contentGet(),
-          generate_fields: generateFields,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || _("LLM generation failed."));
-
-      // Fields that were not enabled are not in the response at all → stay unchanged.
-      // Empty fields in the response = LLM did not change the field.
-      const changed = [], unchanged = [];
-      if (generateFields.title) {
-        if (data.title) { titleInput.value = data.title; syncTitle(); changed.push(_("Title")); }
-        else unchanged.push(_("Title"));
-      }
-      if (generateFields.content) {
-        if (data.content) {
-          alignEditorContentFor = data.content;
-          contentSet(data.content);
-          renderPreview(data.content);
-          changed.push(_("Content"));
-        } else unchanged.push(_("Content"));
-      }
-      if (generateFields.summary) {
-        if (data.summary) {
-          summarySet(data.summary);
-          // Render immediately + switch to preview mode so the
-          // result is visible (like script edit).
-          if (summaryEditor) {
-            (async () => {
-              await renderMarkdown(data.summary, summaryEditor.previewDiv, { preview: true });
-              if (!summaryEditor.isPreview()) summaryEditor.toggleBtn.click();
-            })();
-          }
-          changed.push(_("Summary"));
-        } else unchanged.push(_("Summary"));
-      }
-      // LLM changes are changes too → autosave trigger
-      // (additionally covers setting the title without an input event)
-      av.onChange();
-      let msg = _("LLM deck generated");
-      if (data.edits_applied > 0) msg += " (" + (data.edits_applied === 1 ? _("1 local change applied") : _("{n} local changes applied", { n: data.edits_applied })) + ")";
-      if (unchanged.length) msg += " — " + _("{fields} left unchanged", { fields: unchanged.join(" & ") });
-      showToast(msg + " — " + _("please check (saved automatically)."), "success");
-    } catch (err) {
-      showToast(err.message, "error");
-    } finally {
-      clearInterval(aiTimer);
-      clearInterval(barTimer);
-      pBar.style.width = "100%";
-      aiBtn.disabled = false;
-      aiBtn.textContent = "✨ " + _("Generate / revise");
-      setTimeout(() => progress.classList.add("hidden"), 500);
-    }
-  };
-
-  // ─── Show/hide Markdown help ─────────────────────────
-
-  const mdHelpBtn = document.getElementById("md-help-btn");
-  const mdHelpPanel = document.getElementById("md-help");
-  window.toggleMdHelp = function () {
-    const open = !mdHelpPanel.classList.toggle("hidden");
-    mdHelpBtn.textContent = open ? _("Hide help") : "❓ " + _("Markdown help");
-  };
-
   // ─── Save / visibility / delete ─────────────────────
 
   window.saveMaterial = async function () {
