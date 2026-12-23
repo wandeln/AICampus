@@ -1,0 +1,90 @@
+{# Duplicate (modal) + delete a task — shared by the task list (tasks_tutor.html)
+   and the task editor (task_detail_base.html).
+   The page defines onTaskDuplicated(newTask). #}
+<!-- ═══ Aufgabe-Duplizieren-Modal ═══ -->
+<div id="duplicate-task-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 mx-4">
+    <h2 class="text-xl font-bold text-gray-800 mb-2">{{ _("Duplicate task") }}</h2>
+    <p id="duplicate-source-name" class="text-sm text-gray-500 mb-4"></p>
+
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Title") }} <span class="text-red-500">*</span></label>
+        <input id="duplicate-task-title" type="text"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+               placeholder="{{ _('Task (copy)') }}" maxlength="300">
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3 mt-6">
+      <button onclick="closeDuplicateTaskModal()"
+              class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition">
+        {{ _("Cancel") }}
+      </button>
+      <button onclick="duplicateTask()"
+              class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">
+        {{ _("Duplicate") }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let duplicateSourceId = null;
+
+  function showDuplicateTaskModal(taskId, title) {
+    duplicateSourceId = taskId;
+    document.getElementById('duplicate-source-name').textContent = _('Original: {title}', { title });
+    document.getElementById('duplicate-task-title').value = _('{title} (copy)', { title });
+    document.getElementById('duplicate-task-modal').classList.remove('hidden');
+  }
+
+  function closeDuplicateTaskModal() {
+    document.getElementById('duplicate-task-modal').classList.add('hidden');
+  }
+
+  async function duplicateTask() {
+    const title = document.getElementById('duplicate-task-title').value.trim();
+    if (!title) {
+      showToast(_('Title must not be empty.'), 'error');
+      return;
+    }
+    try {
+      const res = await fetch('/api/tasks/' + duplicateSourceId + '/duplicate', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.detail || _('Error while duplicating.'), 'error');
+        return;
+      }
+      showToast(data.message || _('Task duplicated.'), 'success');
+      closeDuplicateTaskModal();
+      onTaskDuplicated(data.task);
+    } catch (err) {
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
+    }
+  }
+
+  // Confirm + move to the trash; true if deleted.
+  async function deleteTask(taskId, title) {
+    const msg = _('Do you really want to move "{title}" to the trash?', { title }) + '\n\n' + _('Test cases, submissions and feedback are kept. The LECTURER can restore the task via course settings → trash.');
+    if (!confirm(msg)) return false;
+    try {
+      const res = await fetch('/api/tasks/' + taskId, { method: 'DELETE', credentials: 'same-origin' });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.detail || _('Error while deleting.'), 'error');
+        return false;
+      }
+      showToast(data.message || _('Task deleted.'), 'success');
+      return true;
+    } catch (err) {
+      showToast(_('Error: {msg}', { msg: err.message }), 'error');
+      return false;
+    }
+  }
+</script>

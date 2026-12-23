@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/icons.html" import chevron, eye_icon %}
+{% from "partials/icons.html" import chevron, eye_icon, trash_icon, copy_icon %}
 
 {% set code_editor = true %}
 
@@ -67,6 +67,17 @@
           {% else %}
           {{ eye_icon(true, 'h-5 w-5') }}
           {% endif %}
+        </button>
+        {# Hidden until the task exists (see activateCreatedTask) #}
+        <button type="button" data-task-action onclick="duplicateThisTask()"
+                class="{% if not (task and task.id) %}hidden {% endif %}text-gray-400 hover:text-blue-600 transition text-lg p-1.5 rounded hover:bg-gray-100"
+                title="{{ _('Duplicate task') }}">
+          {{ copy_icon('h-5 w-5') }}
+        </button>
+        <button type="button" data-task-action onclick="deleteThisTask()"
+                class="{% if not (task and task.id) %}hidden {% endif %}text-gray-400 hover:text-red-600 transition text-lg p-1.5 rounded hover:bg-red-50"
+                title="{{ _('Delete task') }}">
+          {{ trash_icon('h-5 w-5') }}
         </button>
         <a id="student-view-link" href="/courses/{{ course.id }}/tasks/{{ task.id if task else '' }}?as_student=1"
            class="bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition text-sm font-medium flex items-center gap-2">
@@ -318,6 +329,8 @@
   </form>
 
 </div>
+
+{% include "course/_task_actions.html" %}
 {% endblock %}
 
 {% block extra_scripts %}
@@ -395,6 +408,7 @@
     }
     const svl = document.getElementById("student-view-link");
     if (svl) svl.href = url + "?as_student=1";
+    document.querySelectorAll("[data-task-action]").forEach((el) => el.classList.remove("hidden"));
     syncTaskTitle();  // Heading: "… — Edit"
     if (typeof window._wsActivate === "function") window._wsActivate(taskId);
     if (typeof window._uploadActivate === "function") window._uploadActivate(taskId);
@@ -1102,6 +1116,24 @@
     setVisibilityToggle(!isCurrentlyVisible);
     av.onChange();
   });
+
+  // ─── Duplicate / delete (header, see course/_task_actions.html) ───
+  window.duplicateThisTask = async function () {
+    // The server copies the saved state → flush the auto-saves first
+    if ((typeof window._appletFlush === "function" && !(await window._appletFlush()))
+        || !(await av.finish()).ok) {
+      showToast(_("The last auto-save has not finished yet – please wait a moment."), "warning");
+      return;
+    }
+    showDuplicateTaskModal(av.id, savedTitle);
+  };
+  window.onTaskDuplicated = (newTask) => { window.location.href = `/courses/${courseId}/tasks/${newTask.id}`; };
+  window.deleteThisTask = async function () {
+    await av.finish();  // no pending auto-save may hit the deleted task
+    if (!(await deleteTask(av.id, savedTitle))) return;
+    // On to the next task, otherwise back to the task collection
+    window.location.replace("/courses/{{ course.id }}/tasks{% if next_task %}/{{ next_task.id }}{% endif %}");
+  };
 
   // ─── Live update (MCP, LLM in the background, other tab): apply external change
   // silently to the fields — like a version restore, without reload.

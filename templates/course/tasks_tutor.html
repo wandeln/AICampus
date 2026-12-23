@@ -72,34 +72,7 @@
     {{ plus_icon("h-7 w-7") }}
   </a>
 
-<!-- ═══ Aufgabe-Duplizieren-Modal ═══ -->
-<div id="duplicate-task-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 mx-4">
-    <h2 class="text-xl font-bold text-gray-800 mb-2">{{ _("Duplicate task") }}</h2>
-    <p id="duplicate-source-name" class="text-sm text-gray-500 mb-4"></p>
-
-    <div class="space-y-4">
-      <input type="hidden" id="duplicate-source-id">
-      <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">{{ _("Title") }} <span class="text-red-500">*</span></label>
-        <input id="duplicate-task-title" type="text"
-               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-               placeholder="{{ _('Task (copy)') }}" maxlength="300">
-      </div>
-    </div>
-
-    <div class="flex justify-end gap-3 mt-6">
-      <button onclick="closeDuplicateTaskModal()"
-              class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 transition">
-        {{ _("Cancel") }}
-      </button>
-      <button onclick="duplicateTask()"
-              class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition font-semibold">
-        {{ _("Duplicate") }}
-      </button>
-    </div>
-  </div>
-</div>
+{% include "course/_task_actions.html" %}
 
 <!-- ═══ Challenge-Formular (Neu / Bearbeiten) ═══ -->
 <div id="challenge-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
@@ -319,94 +292,24 @@
   }
 
   async function confirmDeleteTask(taskId, title) {
-    const msg = _('Do you really want to move "{title}" to the trash?', { title }) + '\n\n' + _('Test cases, submissions and feedback are kept. The LECTURER can restore the task via course settings → trash.');
-    if (!confirm(msg)) {
-      return;
-    }
-
-    try {
-      const res = await fetch('/api/tasks/' + taskId, {
-        method: 'DELETE',
-        credentials: 'same-origin',
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        showToast(data.detail || _('Error while deleting.'), 'error');
-        return;
-      }
-
-      showToast(data.message || _('Task deleted.'), 'success');
-
-      // Remove entry with fade-out (then update filter state,
-            // e.g. for the "No tasks found" message)
-      const row = document.getElementById('task-row-' + taskId);
-      if (row) {
-        row.style.opacity = '0';
-        row.style.transition = 'opacity 0.3s';
-        setTimeout(() => {
-          row.remove();
-          applyTaskFilter();
-        }, 300);
-      } else if (isFilterActive()) {
+    if (!(await deleteTask(taskId, title))) return;
+    // Remove entry with fade-out (then update filter state,
+    // e.g. for the "No tasks found" message)
+    const row = document.getElementById('task-row-' + taskId);
+    if (row) {
+      row.style.opacity = '0';
+      row.style.transition = 'opacity 0.3s';
+      setTimeout(() => {
+        row.remove();
         applyTaskFilter();
-      }
-
-    } catch (err) {
-      showToast(_('Error: {msg}', { msg: err.message }), 'error');
+      }, 300);
+    } else if (isFilterActive()) {
+      applyTaskFilter();
     }
   }
 
-  // ─── Aufgabe duplizieren Modal ────────────────────────────────
-  function showDuplicateTaskModal(btn) {
-    const id = parseInt(btn.getAttribute('data-task-id'));
-    const title = decodeHtml(btn.getAttribute('data-task-title') || '');
-    document.getElementById('duplicate-source-id').value = id;
-    document.getElementById('duplicate-source-name').textContent = _('Original: {title}', { title });
-    document.getElementById('duplicate-task-title').value = _('{title} (copy)', { title });
-    document.getElementById('duplicate-task-modal').classList.remove('hidden');
-  }
-
-  function decodeHtml(text) {
-    return text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-  }
-
-  function closeDuplicateTaskModal() {
-    document.getElementById('duplicate-task-modal').classList.add('hidden');
-    document.getElementById('duplicate-task-title').value = '';
-  }
-
-  async function duplicateTask() {
-    const sourceId = document.getElementById('duplicate-source-id').value;
-    const title = document.getElementById('duplicate-task-title').value.trim();
-
-    if (!title) {
-      showToast(_('Title must not be empty.'), 'error');
-      return;
-    }
-
-    try {
-      const res = await fetch('/api/tasks/' + sourceId + '/duplicate', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.detail || _('Error while duplicating.'), 'error');
-        return;
-      }
-
-      showToast(data.message || _('Task duplicated.'), 'success');
-      closeDuplicateTaskModal();
-      window.location.reload();
-    } catch (err) {
-      showToast(_('Error: {msg}', { msg: err.message }), 'error');
-    }
-  }
+  // Hook of course/_task_actions.html
+  function onTaskDuplicated() { window.location.reload(); }
 
     // ─── Visibility Toggle ────────────────────────────────────────
     const EYE_ICONS = {

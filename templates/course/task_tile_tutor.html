@@ -54,15 +54,13 @@
       {% endif %}
     </button>
     <button type="button"
-            onclick="showDuplicateTaskModal(this)"
-            data-task-id="{{ task.id }}"
-            data-task-title="{{ task.title | e }}"
+            onclick='showDuplicateTaskModal({{ task.id }}, {{ task.title | tojson }})'
             class="text-gray-400 hover:text-blue-600 transition text-lg p-1 rounded hover:bg-gray-100"
             title="{{ _('Duplicate task') }}">
       {{ copy_icon('h-5 w-5') }}
     </button>
     <button type="button"
-            onclick="confirmDeleteTask({{ task.id }}, '{{ task.title }}')"
+            onclick='confirmDeleteTask({{ task.id }}, {{ task.title | tojson }})'
             class="text-gray-400 hover:text-red-600 transition text-sm font-medium p-1 rounded hover:bg-red-50"
             title="{{ _('Delete task') }}">
       {{ trash_icon('h-5 w-5') }}
