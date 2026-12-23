@@ -30,9 +30,10 @@ class SpecError(Exception):
 
 ALLOWED_KEYS = {
     "image", "task_image", "limits", "timeout", "gpus",
-    "internet", "main_file", "readonly_paths", "disk_quota_mb",
+    "internet", "only_host", "main_file", "readonly_paths", "disk_quota_mb",
 }
 
+_HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 _MEM_RE = re.compile(r"^\d+(\.\d+)?[bkmg]?$", re.IGNORECASE)
 
 
@@ -129,7 +130,7 @@ def parse_spec(spec) -> dict:
 
     Returns a dict with guaranteed present, clean keys:
     image, task_image, working_dir, limits, timeout, gpus, internet,
-    main_file, readonly_paths, disk_quota_mb. (`image` is required,
+    only_host, main_file, readonly_paths, disk_quota_mb. (`image` is required,
     `task_image`, `main_file` and `disk_quota_mb` optional — the image
     is injected by AICampus from the task's image spec.)
     """
@@ -182,6 +183,13 @@ def parse_spec(spec) -> dict:
 
     readonly_paths = _readonly_paths(spec.get("readonly_paths"))
 
+    # only_host: the network reaches nothing but https://<only_host> (AI chat)
+    only_host = spec.get("only_host")
+    if only_host is not None:
+        only_host = _str(only_host, "only_host").lower()
+        if not _HOST_RE.match(only_host):
+            raise SpecError("only_host muss ein Hostname sein")
+
     # Disk quota of the student volume in MB (0 = no limit → None).
     disk_quota_mb = None
     if spec.get("disk_quota_mb") is not None:
@@ -198,6 +206,7 @@ def parse_spec(spec) -> dict:
         "timeout": timeout,
         "gpus": gpus,
         "internet": _bool(spec.get("internet", False), "internet"),
+        "only_host": only_host,
         "main_file": main_file,
         "readonly_paths": readonly_paths,
         "disk_quota_mb": disk_quota_mb,

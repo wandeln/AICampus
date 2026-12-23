@@ -8,18 +8,19 @@ Rule: internet yes, AICampus via HTTP(S) yes, internal network no.
   allowed so name resolution keeps working with internal resolvers.
 - INPUT (→ AICAMPUS-IN, at position 1): from the host itself only tcp 80/443 (AICampus,
   nginx) — no SSH, no tunnels (LLM, agent ports).
+Locked networks (`aicc-*`, spec "only_host", AI chat): ONLY tcp 443 to that
+host, nothing else — no internet, no DNS.
 Containers with `--network none` have no network at all anyway.
 
 The agent applies the rules itself on startup (and re-checks them
 periodically) via a short-lived helper container with `--net=host` +
 NET_ADMIN from its own image (iptables is installed there) — so every
 engine host is protected automatically, also after a reboot. Idempotent:
-own chains are flushed + refilled, jumps are inserted only once.
+own chains are replaced atomically, jumps are inserted only once.
 """
 
 import logging
 import os
-import shlex
 import socket
 import subprocess
 import threading
@@ -30,6 +31,10 @@ logger = logging.getLogger(__name__)
 
 STATUS: dict = {"state": "pending", "error": ""}
 _LOCK = threading.Lock()
+_REJECT = "REJECT --reject-with icmp-admin-prohibited"
+# Targets of locked containers (aicc-*, spec "only_host"). In memory only: after
+# an agent restart they are blocked until the next ensure_container.
+ALLOWED_IPS: set[str] = set()
 
 
 def _script(check_only: bool) -> str:
@@ -40,26 +45,36 @@ def _script(check_only: bool) -> str:
     other chains before DOCKER-USER (e.g. tailscale's ts-forward) would
     otherwise ACCEPT the traffic first. check_only: exit early if both
     jumps are still at the top (re-check after tailscale/docker restarts)."""
-    cidrs = " ".join(shlex.quote(c) for c in config.NET_BLOCK_CIDRS)
+    allowed = sorted(ALLOWED_IPS)
+    fwd = [
+        *(f"-i aicc-+ -d {ip} -p tcp --dport 443 -j RETURN" for ip in allowed),
+        f"-i aicc-+ -j {_REJECT}",
+        "-p udp --dport 53 -j RETURN",
+        "-p tcp --dport 53 -j RETURN",
+        *(f"-d {c} -j {_REJECT}" for c in config.NET_BLOCK_CIDRS),
+    ]
+    inp = [
+        *(f"-i aicc-+ -d {ip} -p tcp --dport 443 -j RETURN" for ip in allowed),
+        f"-i aicc-+ -j {_REJECT}",
+        "-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN",
+        "-p tcp -m multiport --dports 80,443 -j RETURN",
+        "-p udp --dport 53 -j RETURN",
+        "-p tcp --dport 53 -j RETURN",
+        f"-j {_REJECT}",
+    ]
+    rules = "\n".join([f"-A AICAMPUS-FWD {r}" for r in fwd] + [f"-A AICAMPUS-IN {r}" for r in inp])
     head = """top() { [ "$(iptables -S "$1" | sed -n 2p)" = "-A $1 -i aic+ -j $2" ]; }
 """
     check = ("top FORWARD AICAMPUS-FWD && top INPUT AICAMPUS-IN "
              "&& [ \"$(iptables -S AICAMPUS-FWD | wc -l)\" -gt 2 ] && exit 0\n")
     return head + (check if check_only else "") + f"""set -e
-iptables -N AICAMPUS-FWD 2>/dev/null || true
-iptables -F AICAMPUS-FWD
-iptables -A AICAMPUS-FWD -p udp --dport 53 -j RETURN
-iptables -A AICAMPUS-FWD -p tcp --dport 53 -j RETURN
-for c in {cidrs}; do
-  iptables -A AICAMPUS-FWD -d "$c" -j REJECT --reject-with icmp-admin-prohibited
-done
-iptables -N AICAMPUS-IN 2>/dev/null || true
-iptables -F AICAMPUS-IN
-iptables -A AICAMPUS-IN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-iptables -A AICAMPUS-IN -p tcp -m multiport --dports 80,443 -j RETURN
-iptables -A AICAMPUS-IN -p udp --dport 53 -j RETURN
-iptables -A AICAMPUS-IN -p tcp --dport 53 -j RETURN
-iptables -A AICAMPUS-IN -j REJECT --reject-with icmp-admin-prohibited
+iptables-restore --noflush <<'RULES'
+*filter
+:AICAMPUS-FWD - [0:0]
+:AICAMPUS-IN - [0:0]
+{rules}
+COMMIT
+RULES
 iptables -D DOCKER-USER -i aic+ -j AICAMPUS-FWD 2>/dev/null || true
 for pair in FORWARD:AICAMPUS-FWD INPUT:AICAMPUS-IN; do
   ch=${{pair%%:*}}; tg=${{pair#*:}}
@@ -111,6 +126,14 @@ def apply(check_only: bool = False) -> None:
             logger.info("netguard: firewall rules for aic+ active (%s)",
                         ", ".join(config.NET_BLOCK_CIDRS))
         STATUS.update(state="ok", error="")
+
+
+def allow(ip: str) -> bool:
+    """Open tcp 443 to this IP for locked containers. False = firewall not active."""
+    if ip not in ALLOWED_IPS or STATUS["state"] != "ok":
+        ALLOWED_IPS.add(ip)
+        apply()
+    return STATUS["state"] == "ok"
 
 
 def guard_loop(stop: threading.Event) -> None:

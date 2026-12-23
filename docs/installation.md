@@ -533,6 +533,8 @@ submitted solutions are always stored in `data/submissions/`.
   installs host firewall rules (position 1 of FORWARD/INPUT) so containers
   reach the internet and the host only on 80/443 — never private ranges,
   the tailnet or host ports such as SSH/LLM tunnels. Status: engine badge.
+  AI chat containers (`aicc-*`) reach only AICampus itself on 443 — no
+  internet, no DNS.
 - Private files (`.solution/`, private tests) live only on the AICampus disk
   and are injected into a fresh container only for grading — never into the
   student volume.

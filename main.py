@@ -2279,7 +2279,7 @@ async def applet_new_page(
     ctx["media"] = None
     ctx["code_editor"] = True
     ctx["applet_api_script"] = _APPLET_API_SCRIPT
-    ctx["applet_media_csp"] = APPLET_MEDIA_CSP
+    ctx["applet_csp"] = APPLET_CSP
     return templates.TemplateResponse("course/applet_studio.html", ctx)
 
 
@@ -2304,7 +2304,7 @@ async def applet_edit_page(
     ctx["media"] = media
     ctx["code_editor"] = True
     ctx["applet_api_script"] = _APPLET_API_SCRIPT
-    ctx["applet_media_csp"] = APPLET_MEDIA_CSP
+    ctx["applet_csp"] = APPLET_CSP
     return templates.TemplateResponse("course/applet_studio.html", ctx)
 
 
@@ -2478,6 +2478,11 @@ _APPLET_API_SCRIPT = (
     '    if (inFrame) try { parent.postMessage({ source: "aicampus-expand", expand: !!on }, "*"); } catch (e) {}\n'
     "  };\n"
     "  A.toggleExpanded = function () { A.setExpanded(!A.expanded); };\n"
+    "  // No way out: the CSP does not cover navigation of the iframe itself\n"
+    '  if (inFrame && window.navigation) navigation.addEventListener("navigate", function (e) {\n'
+    "    var u = new URL(e.destination.url);\n"
+    "    if (/^http/.test(u.protocol) && u.origin !== location.origin) e.preventDefault();\n"
+    "  });\n"
     "  // Parameters from the URL hash (…/applet.html#level=2&mode=x)\n"
     "  A.params = {};\n"
     "  try { new URLSearchParams(location.hash.slice(1)).forEach(function (v, k) { A.params[k] = v; }); } catch (e) {}\n"
@@ -2579,22 +2584,11 @@ def _with_applet_height_script(html: str) -> str:
     return _with_applet_api_script(html)
 
 
-# Camera/microphone for applets: Chrome does not allow getUserMedia in a sandboxed
-# iframe → the host page opens the device and passes the data through
-# (static/js/applet-media-frame.js + host part in markdown-renderer.js), only
-# with <meta name="aicampus-permissions" content="camera microphone">. For
-# such applets additionally CSP: network only to the own server + common
-# CDNs (load libraries/models, do not send recordings to foreign servers).
-APPLET_MEDIA_CSP = ("connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com "
-                    "https://cdnjs.cloudflare.com; form-action 'none'")
-
-
-def _applet_csp_headers(html: str) -> dict[str, str]:
-    for tag in re.findall(r"<meta\b[^>]*\baicampus-permissions\b[^>]*>", html, re.IGNORECASE):
-        m = re.search(r"""content\s*=\s*["']([^"']*)["']""", tag, re.IGNORECASE)
-        if m and {"camera", "microphone"} & set(re.split(r"[\s,]+", m.group(1).lower())):
-            return {"Content-Security-Policy": APPLET_MEDIA_CSP}
-    return {}
+# Applets load nothing from other servers: they may be written by the AI chat and
+# must not carry data (incl. camera recordings) out. Libraries are local
+# (/static/vendor). Leaving the iframe by navigation: guard in _APPLET_API_SCRIPT.
+APPLET_CSP = (f"default-src 'self' {f'https://{PUBLIC_DOMAIN}' if PUBLIC_DOMAIN else ''} data: blob: 'unsafe-inline' 'unsafe-eval'; "
+              "object-src 'none'; base-uri 'none'; form-action 'none'")
 
 
 @app.get("/media/{course_id}/{filename}")
@@ -2644,9 +2638,11 @@ async def serve_media(
         # Explicitly mark HTML applets as HTML — no MIME guessing.
         # Auto-size boilerplate is injected server-side (also applies to manual edits).
         headers["X-Content-Type-Options"] = "nosniff"
+        headers["Content-Security-Policy"] = APPLET_CSP
         raw = path.read_text(encoding="utf-8")
-        headers.update(_applet_csp_headers(raw))
         return HTMLResponse(content=_with_applet_height_script(raw), headers=headers)
+    if media.media_type == "applet":  # SVG opened directly
+        headers["Content-Security-Policy"] = APPLET_CSP
     return FileResponse(path, media_type=media.mime_type, headers=headers)
 
 
@@ -2669,7 +2665,7 @@ async def serve_gallery_media(
         return HTMLResponse(
             content=_with_applet_height_script(raw),
             headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff",
-                     **_applet_csp_headers(raw)},
+                     "Content-Security-Policy": APPLET_CSP},
         )
     return FileResponse(path, media_type=item.mime_type, headers={"Cache-Control": "no-cache"})
 

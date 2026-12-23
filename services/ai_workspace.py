@@ -46,7 +46,7 @@ FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \\
     ca-certificates curl git unzip zip jq ripgrep file imagemagick \\
     poppler-utils tesseract-ocr tesseract-ocr-deu pandoc libreoffice-writer-nogui libreoffice-impress-nogui \\
-    python3 python3-pip python3-numpy python3-pil python3-matplotlib \\
+    python3 python3-pip python3-numpy python3-pil python3-matplotlib python3-pandas python3-scipy python3-sympy \\
     && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir --break-system-packages pymupdf python-pptx python-docx openpyxl
 RUN npm install -g opencode-ai@{OPENCODE_VERSION} \\
@@ -61,7 +61,9 @@ _SPEC = {
     "image": _image_tags(IMAGE_SPEC["name"], IMAGE_SPEC["dockerfile"])[0],
     "gpus": "none",
     "limits": {"cpu": 2.0, "memory": "2g"},
-    "internet": True,  # netguard: public internet + AICampus, no internal targets
+    # No internet, only https://PUBLIC_DOMAIN (LLM proxy + MCP): the assistant may
+    # see personal data, nothing must get out. Enforced by netguard.
+    "internet": True, "only_host": PUBLIC_DOMAIN,
     "disk_quota_mb": 2048,
 }
 
@@ -105,7 +107,8 @@ def _config(model: str) -> dict:
         }},
         # No confirmations (user decision); the chat has no UI for "question"
         # and sends the user's page/selection with every message.
-        "permission": {"*": "allow", "question": "deny", "aicampus_get_user_focus": "deny"},
+        "permission": {"*": "allow", "question": "deny", "webfetch": "deny", "websearch": "deny",
+                       "aicampus_get_user_focus": "deny"},
         "agent": {"campus": {"mode": "primary", "prompt": AI_ASSISTANT_PROMPT}},
         "default_agent": "campus",
     }

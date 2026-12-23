@@ -790,10 +790,11 @@
         ? html.slice(0, m.index + m[0].length) + "\n" + APPLET_API_SNIPPET + html.slice(m.index + m[0].length)
         : APPLET_API_SNIPPET + html;
     }
-    // Camera/microphone applet (<meta name="aicampus-permissions">): same CSP
-    // as with the server delivery (main.py, _applet_csp_headers).
-    if (appletDeclaredPermissions(html).length) {
-      const csp = '<meta http-equiv="Content-Security-Policy" content="' + {{ applet_media_csp | tojson }} + '">';
+    // Same CSP as with the server delivery (main.py, APPLET_CSP); in srcdoc
+    // 'self' would match nothing → own origin.
+    if (html.trim()) {
+      const csp = '<meta http-equiv="Content-Security-Policy" content="' +
+        {{ applet_csp | tojson }}.replaceAll("'self'", location.origin) + '">';
       const m = html.match(/<head\b[^>]*>/i);
       html = m ? html.slice(0, m.index + m[0].length) + csp + html.slice(m.index + m[0].length) : csp + html;
     }

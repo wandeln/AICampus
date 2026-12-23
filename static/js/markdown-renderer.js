@@ -797,6 +797,40 @@ function _mediaBustPass(html) {
   }
   return html;
 }
+// AI chat (option noExternal): nothing may load from other servers — a URL could
+// carry data out without a click. Media become links; the parser document is
+// inert, so nothing loads here either.
+const _CSS_EXTERNAL = /https?:|\/\/|\\|@import/i;
+const _MERMAID_EXTERNAL = /https?:|\/\/|\\[xu/]|<(?!br\s*\/?>|[-|.=<]|\w+>>)|url\s*\(|themeCSS/i;
+function _stripExternal(html) {
+  const doc = new DOMParser().parseFromString(`<body>${html}`, 'text/html');
+  const external = (v) => {
+    try {
+      const u = new URL(v, location.href);
+      return !['data:', 'blob:'].includes(u.protocol) && u.origin !== location.origin;
+    } catch { return true; }
+  };
+  doc.querySelectorAll('style').forEach((s) => { if (_CSS_EXTERNAL.test(s.textContent)) s.remove(); });
+  doc.body.querySelectorAll('*').forEach((el) => {
+    if (_CSS_EXTERNAL.test(el.getAttribute('style') || '')) el.removeAttribute('style');
+    el.removeAttribute('srcset');
+    el.removeAttribute('srcdoc');
+    const isLink = el.localName === 'a';
+    for (const { name, value } of [...el.attributes]) {
+      if (/url\s*\(/i.test(value) && _CSS_EXTERNAL.test(value)) el.removeAttribute(name); // fill, filter, …
+      if (!(/^(src|poster|background|data)$/.test(name) || (/^(xlink:)?href$/.test(name) && !isLink))) continue;
+      if (!external(value)) continue;
+      el.removeAttribute(name);
+      if (name === 'src' && /^https?:/i.test(value.trim())) {
+        const a = doc.createElement('a');
+        a.href = value; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = el.getAttribute('alt') || value;
+        el.replaceWith(a);
+      }
+    }
+  });
+  return doc.body.innerHTML;
+}
 // Camera/microphone for applets (host page). Chrome blocks getUserMedia in the
 // sandboxed applet iframe ("Invalid security origin") → the injected
 // static/js/applet-media-frame.js replaces getUserMedia and asks here.
@@ -1280,7 +1314,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
     return;
   }
 
-  const { preview = false, sectionId = null, slideMode = false, slidePos = null, sourceLines = false, breaks = false } = options;
+  const { preview = false, sectionId = null, slideMode = false, slidePos = null, sourceLines = false, breaks = false, noExternal = false } = options;
 
   // Global label map for cross-references (cached; null on non-course pages).
   // Keys are kind-prefixed ("eq:test" ≠ "box:test"), see script-refmap.
@@ -2354,7 +2388,8 @@ async function renderMarkdown(text, targetElement, options = {}) {
   const chapterNum = chapterRef && chapterRef.num != null ? chapterRef.num : null;
   const secLabelNumbers = {};
   {
-    const frag = document.createElement('div');
+    // inert document: images must not load during this intermediate step
+    const frag = document.implementation.createHTMLDocument('').createElement('div');
     frag.innerHTML = html;
     // {short: Short title} (slides: short form for the overtitles, see slides.js) is
     // not displayed; stands at the line end, possibly before {#sec:label}.
@@ -3091,6 +3126,10 @@ async function renderMarkdown(text, targetElement, options = {}) {
   //     in a figure with anchor code:label.
   if (mermaidBlocks.length > 0) {
     const renderedDiagrams = await Promise.all(mermaidBlocks.map((b) => {
+      // Mermaid renders into the live page → external content must not get that far
+      if (noExternal && _MERMAID_EXTERNAL.test(b.diagram)) {
+        return `<pre>${escapeHtml(b.diagram)}</pre>`;
+      }
       return renderMermaid(b.diagram, b.zoom, b.height);
     }));
     renderedDiagrams.forEach((svg, idx) => {
@@ -3145,6 +3184,7 @@ async function renderMarkdown(text, targetElement, options = {}) {
 
   // Live-update cache bust (see _mediaBustPass): changed applet → ?v=<ts>
   html = _mediaBustPass(html);
+  if (noExternal) html = _stripExternal(html);
   targetElement.innerHTML = `<div class="markdown-preview">${html}</div>`;
   // Over-wide tables (many columns): horizontal scroll area with a
   // subtle, narrow scrollbar (CSS .aicampus-table-scroll, main.css) —
