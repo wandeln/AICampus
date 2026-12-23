@@ -240,8 +240,9 @@ class _ChunkedFraming:
                 n = min(self.chunk, len(self.buf))
                 self.buf = self.buf[n:]  # bytes: slice-del not possible
                 self.chunk -= n
-                if self.chunk == 0:
-                    self.state = "BODYCRLF"
+                if self.chunk:
+                    break  # chunk continues in the next read
+                self.state = "BODYCRLF"
             elif self.state == "BODYCRLF":
                 if len(self.buf) < 2:
                     break
