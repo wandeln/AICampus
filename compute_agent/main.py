@@ -225,7 +225,10 @@ def workspace_volume_tar(key: str, payload: dict = Depends(auth.verify_token)):
     spec_ = (REGISTRY.get(key) or {}).get("spec") or {}
     quota_mb = spec_.get("disk_quota_mb")
     cap = quota_mb * 1024 * 1024 if quota_mb else config.MAX_WORKSPACE_SIZE
-    data = docker_ops.volume_backup_tar(key, cap)
+    try:
+        data = docker_ops.volume_backup_tar(key, cap)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Backup fehlgeschlagen: {e}")
     if data is None:
         raise HTTPException(
             status_code=409,

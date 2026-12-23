@@ -1592,26 +1592,25 @@ def volume_backup_tar(key: str, cap: int) -> bytes | None:
     None = volume not reachable host-side (feature not available in this
     deployment) or above `cap` after tarring
     (the volume then stays on the engine, see backup.maybe_sleep_backup).
+    Unreadable files raise: the volume is deleted after the backup, so an
+    incomplete one must never count as a success.
     """
-    mp = _volume_mountpoint(key)
+    mp = volume_mountpoint(key)
     if not mp or not os.path.isdir(mp):
         return None
     buf = io.BytesIO()
-    try:
-        with tarfile.open(fileobj=buf, mode="w:gz") as tar:
-            for root, dirs, files in os.walk(mp):
-                for name in sorted(files):
-                    p = os.path.join(root, name)
-                    rel = os.path.relpath(p, mp).replace(os.sep, "/")
-                    try:
-                        tar.add(p, arcname=rel, recursive=False)
-                    except OSError:
-                        continue  # file gone at the same moment → skip
-    except Exception:
-        return None
-    if len(buf.getvalue()) > cap:
-        return None
-    return buf.getvalue()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for root, dirs, files in os.walk(mp):
+            # dirs too: empty folders and symlinks to folders (venv/lib64)
+            for name in sorted(dirs) + sorted(files):
+                p = os.path.join(root, name)
+                rel = os.path.relpath(p, mp).replace(os.sep, "/")
+                try:
+                    tar.add(p, arcname=rel, recursive=False)
+                except FileNotFoundError:
+                    continue  # gone at the same moment → skip
+    data = buf.getvalue()
+    return data if len(data) <= cap else None
 
 
 def restore_volume_tar(key: str, data: bytes) -> int:
@@ -1622,7 +1621,7 @@ def restore_volume_tar(key: str, data: bytes) -> int:
     — the student's state wins. Path escapes and
     device files are rejected; symlinks are allowed (venvs etc.).
     """
-    mp = _volume_mountpoint(key)
+    mp = volume_mountpoint(key)
     if not mp or not os.path.isdir(mp):
         raise DockerError(
             "Volume nicht hostseitig erreichbar — Restore nicht möglich", 500)
@@ -1640,7 +1639,7 @@ def restore_volume_tar(key: str, data: bytes) -> int:
     return n_files
 
 
-def _volume_mountpoint(key: str) -> str | None:
+def volume_mountpoint(key: str) -> str | None:
     """Host mountpoint of the /workspace named volume (for host-side
     disk measurement + cleanup); None if the volume is missing."""
     proc = _docker("volume", "inspect", "-f", "{{.Mountpoint}}",
@@ -1662,7 +1661,7 @@ def workspace_disk_usage(key: str, exclude_paths: list[str] | None = None) -> in
     don't count against the student quota. Returns 0 on failure
     (best effort; the quota must not cripple the workspace).
     """
-    mp = _volume_mountpoint(key)
+    mp = volume_mountpoint(key)
     if mp and os.path.isdir(mp):
         try:
             excl = {str(p).strip("/") for p in (exclude_paths or [])
@@ -1720,7 +1719,7 @@ def purge_newest_files(key: str, target_bytes: int,
     (number of deleted files, freed bytes); (0, 0) if there is nothing
     to do or measurement isn't possible (foreign data root without mount).
     """
-    mp = _volume_mountpoint(key)
+    mp = volume_mountpoint(key)
     if not (mp and os.path.isdir(mp)):
         return 0, 0
     excl = {str(p).strip("/") for p in (exclude_paths or [])

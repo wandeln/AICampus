@@ -14,6 +14,7 @@ Inactive (old behavior: volume stays on the engine) if:
 """
 
 import logging
+import os
 import time
 import urllib.error
 import urllib.request
@@ -24,6 +25,15 @@ logger = logging.getLogger("compute_agent")
 
 _RETRY_AFTER: dict[str, float] = {}  # key → timestamp of the last failure
 _RETRY_WAIT = 300.0  # 5 min backoff if the server does not respond
+_KEPT: dict[str, str] = {}  # key → reason already logged
+
+
+def _log_kept(key: str, reason: str) -> None:
+    """Volume stays on the engine: log once per reason, not on every idle check."""
+    if _KEPT.get(key) != reason:
+        _KEPT[key] = reason
+        logger.warning("sleep-backup %s: not possible, files stay on the engine: %s",
+                       key, reason)
 
 
 def maybe_sleep_backup(key: str) -> bool:
@@ -45,6 +55,12 @@ def maybe_sleep_backup(key: str) -> bool:
         # a backup would be pure waste, simply drop the volume.
         docker_ops.remove_volume_only(key)
         return True
+    mountpoint = docker_ops.volume_mountpoint(key)
+    if mountpoint is None:
+        return True  # no volume: already backed up (or never created)
+    if not os.path.isdir(mountpoint):
+        _log_kept(key, "the agent has no access to /var/lib/docker/volumes")
+        return True
     last = _RETRY_AFTER.get(key)
     if last and time.time() - last < _RETRY_WAIT:
         return False
@@ -54,30 +70,24 @@ def maybe_sleep_backup(key: str) -> bool:
         cap = quota_mb * 1024 * 1024 if quota_mb else config.MAX_WORKSPACE_SIZE
         usage = docker_ops.workspace_disk_usage(
             key, spec.get("readonly_paths") or [])
-        if usage > cap:
-            logger.info(
-                "sleep-backup %s: Volume over cap (%d MB) — volume stays "
-                "(student must clean up, as on submit)",
-                key, cap // (1024 * 1024))
-            return True
-        data = docker_ops.volume_backup_tar(key, cap)
+        data = docker_ops.volume_backup_tar(key, cap) if usage <= cap else None
         if data is None:
-            logger.info(
-                "sleep-backup %s: volume not reachable from the host side — "
-                "volume stays", key)
-            return True  # not feasible in this deployment — no retry
+            _log_kept(key, f"larger than the limit of {cap // (1024 * 1024)} MB")
+            return True  # student must clean up, as on submit
         if _upload(key, data):
             docker_ops.remove_volume_only(key)
             _RETRY_AFTER.pop(key, None)
+            _KEPT.pop(key, None)
             REGISTRY.set_sleep(key, {"at": time.time(), "size": len(data)})
             logger.info(
-                "sleep-backup %s: %d bytes on the server, volume deleted",
-                key, len(data))
+                "sleep-backup %s: saved on the server (%.1f KB), volume deleted",
+                key, len(data) / 1024)
             return True
         _RETRY_AFTER[key] = time.time()
         return False
     except Exception as e:
-        logger.warning("sleep-backup %s failed: %s", key, e)
+        logger.warning("sleep-backup %s failed, files stay on the engine, "
+                       "next attempt in 5 min: %s", key, e)
         _RETRY_AFTER[key] = time.time()
         return False
 

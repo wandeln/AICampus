@@ -1821,19 +1821,18 @@ class WorkspaceService:
 
     @staticmethod
     def extract_snapshot(snapshot_rel: str, dest: Path) -> None:
-        """Safely extract a snapshot (no symlinks, no escaping)."""
+        """Safely extract a snapshot (no escaping; links are skipped, e.g. in venvs)."""
         src = snapshot_abs_path(snapshot_rel)
         dest = Path(dest)
         dest.mkdir(parents=True, exist_ok=True)
         with tarfile.open(src, "r:gz") as tar:
-            for member in tar.getmembers():
+            members = [m for m in tar.getmembers() if not (m.issym() or m.islnk())]
+            for member in members:
                 target = (dest / member.name).resolve()
                 if not str(target).startswith(str(dest.resolve()) + os.sep) \
                         and target != dest.resolve():
                     raise ValueError(f"Ungültiger Snapshot-Eintrag: {member.name}")
-                if member.issym() or member.islnk():
-                    raise ValueError(f"Links nicht erlaubt: {member.name}")
-            tar.extractall(dest)
+            tar.extractall(dest, members=members)
 
     # ═══════════════════════════════════════════════════════════
     # Version snapshots (workspace file trees in task versions)
