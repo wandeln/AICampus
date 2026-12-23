@@ -4,6 +4,7 @@
    wrapper_class for the outer div (default: full width, 16:9);
    fit: cover = crop to the wrapper (wrapper dictates the height);
    natural = wrapper adapts to the medium (max. height 20rem; applet: 16:9, height follows the width);
+   interactive=true: full applet as in the script (.aicampus-applet: maximize, saved state, …), but fixed 16:9;
    interactive=false: applet not clickable (click goes to the surrounding link).
    defer=true: data-src instead of src (page sets src only when needed, e.g. dashboard tab "Courses").
    Rendering: video muted looping, HTML applet in a sandbox iframe (as in the
@@ -21,7 +22,8 @@
          class="block {{ 'max-w-full max-h-80 w-auto' if fit == 'natural' else 'w-full h-full object-cover' }}"></video>
   {% elif teaser.media_type == "applet" and teaser.mime_type != "image/svg+xml" %}
   <iframe {{ src_attr }}="{{ teaser.url }}" sandbox="allow-scripts" title="{{ _('Course teaser') }}"
-          class="block {{ 'w-[35.5rem] max-w-full aspect-video' if fit == 'natural' else 'w-full h-full' }} border-0 bg-white{{ '' if interactive else ' pointer-events-none' }}"></iframe>
+          {% if interactive and fit == 'natural' %}style="width:35.5rem"{% endif %}
+          class="block border-0 bg-white {{ 'aicampus-applet aicampus-teaser' if interactive else 'w-full h-full pointer-events-none' }}"></iframe>
   {% else %}
   {% set svg = teaser.mime_type == "image/svg+xml" %}
   <img {{ src_attr }}="{{ teaser.url }}" alt="" class="block {{ ('mx-auto max-w-full max-h-80 rounded-lg' if svg else 'max-w-full max-h-80 w-auto') if fit == 'natural' else 'w-full h-full object-cover' }}">

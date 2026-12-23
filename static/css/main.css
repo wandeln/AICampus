@@ -997,6 +997,14 @@ body {
   height: auto;
 }
 
+/* Course teaser (course/_teaser.html): fixed 16:9, the reported applet height is ignored
+   (markdown-renderer.js) */
+.aicampus-applet.aicampus-teaser {
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+}
+
 /* Zoomed applets ({.zoom=X}): wrapper with visible (scaled) height —
    transform scales the content but does not change the iframe layout box,
    and line-height:0 eliminates the inline whitespace gap below the

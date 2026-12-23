@@ -955,6 +955,7 @@ window.addEventListener('message', (event) => {
   document.querySelectorAll('iframe.aicampus-applet').forEach((f) => {
     if (f.contentWindow === event.source) {
       if (f.__appletExpanded) return; // maximized: height applies again only afterwards
+      if (f.classList.contains('aicampus-teaser')) return; // course teaser: fixed 16:9 (main.css)
       // Freeze the webfont phase: the applet only reports HEIGHTS once its
       // own webfonts are loaded AND the height has been stable for 500 ms
       // (server-side injected script) — earlier fallback/reflow heights
