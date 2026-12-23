@@ -21,14 +21,20 @@
                    transition:transform .3s ease; }
   /* fade the children + backdrop individually: opacity on the bar itself would switch off the
      backdrop blur (backdrop root) until the fade-in has finished */
-  #kurse-toolbar > *, #kurse-toolbar::before { transition:opacity .3s ease; }
-  body.kurse-tb-hidden #kurse-toolbar > *, body.kurse-tb-hidden #kurse-toolbar::before { opacity:0; }
-  /* page-coloured, blurred backdrop (fades out downwards) so cards scrolling underneath don't shine through;
-     full viewport width via the full-bleed geometry of the tab bar (--tab-page-x / --tab-sb, see main.css) */
-  #kurse-toolbar::before { content:""; position:absolute; top:-.5rem; bottom:0; z-index:-1; pointer-events:none;
-                           left:calc(-1 * var(--tab-page-x, .5rem)); width:calc(100vw - var(--tab-sb, 0px) - 1px);
-                           background:rgb(249 250 251 / .6); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
-                           -webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent); mask-image:linear-gradient(to bottom, #000 70%, transparent); }
+  #kurse-toolbar > *, #kurse-toolbar::before, #kurse-toolbar::after { transition:opacity .3s ease; }
+  body.kurse-tb-hidden #kurse-toolbar > *, body.kurse-tb-hidden #kurse-toolbar::before, body.kurse-tb-hidden #kurse-toolbar::after { opacity:0; }
+  /* page-coloured, blurred backdrop so cards scrolling underneath don't shine through; full viewport width
+     via the full-bleed geometry of the tab bar (--tab-page-x / --tab-sb, see main.css).
+     Progressive blur: a mask only fades the opacity of a blur, not its radius (looks cut off) → two layers,
+     the strong blur (::after) ends earlier, the light one (::before, with the tint) runs out at the lower edge of the bar. */
+  #kurse-toolbar::before, #kurse-toolbar::after {
+    content:""; position:absolute; top:-.5rem; bottom:0; z-index:-1; pointer-events:none;
+    left:calc(-1 * var(--tab-page-x, .5rem)); width:calc(100vw - var(--tab-sb, 0px) - 1px);
+    -webkit-backdrop-filter:blur(var(--blur)); backdrop-filter:blur(var(--blur));
+    -webkit-mask-image:var(--fade); mask-image:var(--fade); }
+  #kurse-toolbar::before { --blur:2px; --fade:linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
+                           background:rgb(249 250 251 / .6); }
+  #kurse-toolbar::after { --blur:6px; --fade:linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent calc(100% - .5rem)); }
   body.kurse-tb-hidden #kurse-toolbar { transform:translateY(calc(-100% - 1rem)); pointer-events:none; }
 </style>
 {% endblock %}
