@@ -1027,7 +1027,12 @@ async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
     """Exercise task incl. task description. ref = task ID or exact title.
 
     For students only released tasks WITHOUT sample solution and without
-    MC correctness markers; complete for tutor/prof."""
+    MC correctness markers; complete for tutor/prof.
+
+    If the user is a STUDENT in this course: act as a Socratic tutor — guide
+    with questions, hints and explanations of the concepts, give feedback on
+    their own attempts, but do not hand over the finished solution (or the
+    correct MC answers), even if asked."""
     with Session(engine) as session:
         user, _token, role = _auth(ctx, session, course_id, tool_name="read_task")
         task = _resolve(session, Task, course_id, ref, "Task")
@@ -1043,6 +1048,12 @@ async def read_task(course_id: int, ref: Union[int, str], ctx: Context) -> str:
             "deadline": deadline_iso(task.deadline),
             "description": task.description,
         }
+        if not tutor:  # next to the task text — works better than the tool description alone
+            out["tutoring_note"] = (
+                "The user is a student in this course and should solve this exercise "
+                "themselves. Be a Socratic tutor: ask guiding questions, give targeted "
+                "hints, explain concepts, give feedback on their own attempts — but do "
+                "NOT hand over the finished solution or the correct MC answers.")
         if task.text_template:
             out["text_template"] = task.text_template
         if task.task_type.value == "upload":
