@@ -526,21 +526,10 @@ def get_llm_config(course_id: int, timeout: int) -> dict:
 
     Loaded fresh per job unit (chapter/deck/task/medium/planner step) so that
     LLM config changes affect running jobs immediately.
-
-    Uses the public config (if configured): import jobs must not run expensive
-    LLM/vision calls on the local GPU — the local model is reserved for
-    grading student data and would otherwise be displaced.
     """
     with Session(engine) as s:
         cfg = get_effective_llm_config(s, course_id)
     cfg["timeout"] = timeout
-    if cfg.get("api_url_public"):
-        cfg["api_url"] = cfg["api_url_public"]
-        cfg["is_public"] = True
-        if cfg.get("api_key_public"):
-            cfg["api_key"] = cfg["api_key_public"]
-        if cfg.get("model_public"):
-            cfg["model"] = cfg["model_public"]
     return cfg
 
 
@@ -3466,7 +3455,7 @@ async def run_references_job(
                          current=tr("References: {key} (overwrite)", key=key) if overwrite else tr("References: {key}", key=key))
             description = ""
             if not data.get("stub"):
-                # Description: when should the reference be cited? (public LLM, best effort)
+                # Description: when should the reference be cited? (best effort)
                 async with llm_sem:
                     if await gate(import_id, "references"):
                         try:

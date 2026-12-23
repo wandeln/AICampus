@@ -136,9 +136,6 @@ def migrate_schema():
             "ui_language": "VARCHAR(10)",  # UI language (NULL = detect from browser once)
         },
         "global_settings": {
-            "llm_api_url_public": "VARCHAR",
-            "llm_api_key_public": "VARCHAR",
-            "llm_model_public": "VARCHAR",
             # image endpoint (create/edit images, e.g. Qwen-Image via vLLM-Omni)
             "llm_image_api_url": "VARCHAR",
             "llm_image_api_key": "VARCHAR",
@@ -304,6 +301,9 @@ def migrate_schema():
         # invite link (2026-12): guest rights = student rights (deck access level);
         # link off = delete row (links with level 'off' are deleted beforehand).
         "slide_invites": ["level"],
+        # public LLM endpoint removed (2026-12): external LLMs connect via MCP.
+        "global_settings": ["llm_api_url_public", "llm_api_key_public", "llm_model_public"],
+        "llm_debug_entries": ["is_public"],
     }
     # column renames (idempotent): table -> {old name: new name}
     column_renames = {

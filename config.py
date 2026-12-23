@@ -109,18 +109,11 @@ LLM_MODEL = os.getenv("LLM_MODEL", "Qwen3-32B")
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.1"))
 LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", "120"))
 
-# Public endpoint for non-sensitive tasks
-# (e.g. generating new tasks or sample solutions).
-# Leave empty = the private endpoint (as above) is used.
-LLM_API_URL_PUBLIC = os.getenv("LLM_API_URL_PUBLIC", "")
-LLM_API_KEY_PUBLIC = os.getenv("LLM_API_KEY_PUBLIC", "")
-LLM_MODEL_PUBLIC = os.getenv("LLM_MODEL_PUBLIC", "")
-
 # AI assistant (OpenCode container per user, see docs/LLM-plans/ai-chat-opencode.md)
 AI_ENGINE = os.getenv("AI_ENGINE", "")  # compute engine name (empty = first reachable, local first)
 # Who may use the AI chat: comma list of roles (admin, staff, user) and/or usernames; "all" = everyone
 AI_CHAT_USERS = {x.strip().lower() for x in os.getenv("AI_CHAT_USERS", "admin").split(",") if x.strip()}
-AI_MAX_CONCURRENT = int(os.getenv("AI_MAX_CONCURRENT", "4"))  # parallel LLM requests, all users
+AI_MAX_CONCURRENT = int(os.getenv("AI_MAX_CONCURRENT", "12"))  # parallel LLM requests of the AI chat, all users
 AI_MAX_CONCURRENT_USER = int(os.getenv("AI_MAX_CONCURRENT_USER", "2"))
 AI_CONTEXT_TOKENS = int(os.getenv("AI_CONTEXT_TOKENS", "200000"))  # older history gets summarized
 AI_OUTPUT_TOKENS = int(os.getenv("AI_OUTPUT_TOKENS", "32000"))

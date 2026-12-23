@@ -18,7 +18,7 @@ Component overview, project layout and troubleshooting.
 3. **App ↔ agent:** HTTP + HMAC operation tokens (60 s, scoped), in both
    directions (agent callbacks: `api/agent_api.py`). Health polling (30 s
    cache) for the engine registry.
-4. **LLM endpoints:** OpenAI-compatible APIs (private / public / image), see
+4. **LLM endpoints:** OpenAI-compatible APIs (LLM / image), see
    [configuration.md](configuration.md#llm).
 
 Background work (import jobs, LLM answers, retention, sleep-backup cleanup)

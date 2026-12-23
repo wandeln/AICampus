@@ -449,9 +449,6 @@ async def get_global_settings(
         "llm_api_url": gs.llm_api_url,
         "llm_model": gs.llm_model,
         "grading_prompt": gs.grading_prompt,
-        # Public endpoint (non-sensitive tasks); API key is not returned
-        "llm_api_url_public": gs.llm_api_url_public,
-        "llm_model_public": gs.llm_model_public,
         # Image endpoint (create/edit images); API key is not returned
         "llm_image_api_url": gs.llm_image_api_url,
         "llm_image_model": gs.llm_image_model,
@@ -508,8 +505,6 @@ async def update_global_settings(
             "id": gs.id,
             "use_ldap": gs.use_ldap,
             "llm_model": gs.llm_model,
-            "llm_api_url_public": gs.llm_api_url_public,
-            "llm_model_public": gs.llm_model_public,
             "llm_image_api_url": gs.llm_image_api_url,
             "llm_image_model": gs.llm_image_model,
             "ldap_server": gs.ldap_server,
@@ -739,7 +734,7 @@ async def test_llm(
         msg = response.choices[0].message if response.choices else None
         content = (msg.content or tr("(no answer)")).strip() if msg else tr("(no answer)")
         record_llm_debug_entry(
-            label="ADMIN_LLM_TEST", model=model, url=api_url, is_public=False,
+            label="ADMIN_LLM_TEST", model=model, url=api_url,
             system_prompt="", prompt=test_prompt,
             response=content, success=True, latency_ms=latency_ms, attempts=1,
         )
@@ -763,7 +758,7 @@ async def test_llm(
 
     if test_error is not None:
         record_llm_debug_entry(
-            label="ADMIN_LLM_TEST", model=model, url=api_url, is_public=False,
+            label="ADMIN_LLM_TEST", model=model, url=api_url,
             system_prompt="", prompt=test_prompt,
             response="", success=False, error=test_error, attempts=1,
         )
@@ -817,7 +812,7 @@ async def test_llm_image(
             getattr(item, "b64_json", None) or getattr(item, "url", None)
         )
         record_llm_debug_entry(
-            label="ADMIN_LLM_TEST_IMAGE", model=model, url=api_url, is_public=False,
+            label="ADMIN_LLM_TEST_IMAGE", model=model, url=api_url,
             system_prompt="", prompt=test_prompt,
             response="Bild erzeugt (512x512)" if has_image else "(keine Bilddaten)",
             success=has_image, latency_ms=latency_ms, attempts=1,
@@ -846,7 +841,7 @@ async def test_llm_image(
 
     if test_error is not None:
         record_llm_debug_entry(
-            label="ADMIN_LLM_TEST_IMAGE", model=model, url=api_url, is_public=False,
+            label="ADMIN_LLM_TEST_IMAGE", model=model, url=api_url,
             system_prompt="", prompt=test_prompt,
             response="", success=False, error=test_error, attempts=1,
         )

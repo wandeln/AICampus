@@ -187,7 +187,6 @@ def record_llm_debug_entry(
     label: str,
     model: str,
     url: str,
-    is_public: bool,
     system_prompt: str,
     prompt: str,
     response: str,
@@ -212,7 +211,6 @@ def record_llm_debug_entry(
                     label=label,
                     model=model or "",
                     url=url or "",
-                    is_public=bool(is_public),
                     user_id=get_current_user_id(),
                     system_prompt=_debug_truncate(system_prompt),
                     prompt=_debug_truncate(prompt),
@@ -294,7 +292,6 @@ def get_llm_debug_log(offset: int = 0, limit: int = 20, user_id: Optional[int] =
                     "user": user_names.get(row.user_id),
                     "model": row.model,
                     "url": row.url,
-                    "is_public": row.is_public,
                     "success": row.success,
                     "error": (row.error or "")[:300],  # excerpt (full text via detail endpoint)
                     "latency_ms": row.latency_ms,
@@ -331,7 +328,6 @@ def get_llm_debug_entry(entry_id: int) -> Optional[dict]:
                 "user": user_name,
                 "model": row.model,
                 "url": row.url,
-                "is_public": row.is_public,
                 "system_prompt": row.system_prompt,
                 "prompt": row.prompt,
                 "response": row.response,
@@ -571,7 +567,7 @@ class LLMService:
         )
 
         return await self._call_with_json(
-            prompt, response_format={"type": "json_object"}, config=self._public_config(config)
+            prompt, response_format={"type": "json_object"}, config=config
         )
 
     async def generate_applet_task_fields(
@@ -596,9 +592,6 @@ class LLMService:
 
         applet_*: currently selected applet (context; empty = no applet yet).
         If the code is generated, the applet timeout and token budget apply.
-
-        Contains no sensitive student data — uses the public endpoint,
-        if configured.
         """
         generate_list = ", ".join(f'"{f}"' for f in generate_fields)
         prompt = Template(APPLET_TASK_PROMPT_TEMPLATE).render(
@@ -622,7 +615,7 @@ class LLMService:
             max_tokens = APPLET_MAX_TOKENS
         return await self._call_with_json(
             prompt, response_format={"type": "json_object"},
-            config=self._public_config(cfg), max_tokens=max_tokens,
+            config=cfg, max_tokens=max_tokens,
         )
 
     async def generate_mc_task_fields(
@@ -676,7 +669,7 @@ class LLMService:
         )
 
         return await self._call_with_json(
-            prompt, response_format={"type": "json_object"}, config=self._public_config(config)
+            prompt, response_format={"type": "json_object"}, config=config
         )
 
     async def generate_workspace_task_fields(
@@ -718,8 +711,6 @@ class LLMService:
         workspace_engines + the matching image+engine pair).
         image_specs: image specs [{name, scope, base, dockerfile}]
         (prompt context for workspace_image/proposed_image_spec).
-
-        Contains no student data — uses the public endpoint, if configured.
         """
         import json as _json
         mandatory = list(IMAGE_SELECTION_FIELDS) if require_image_selection else []
@@ -745,7 +736,7 @@ class LLMService:
         )
 
         return await self._call_with_json(
-            prompt, response_format={"type": "json_object"}, config=self._public_config(config)
+            prompt, response_format={"type": "json_object"}, config=config
         )
 
     async def generate_image_spec(
@@ -776,7 +767,7 @@ class LLMService:
             name=name or "",
             current_dockerfile=current_dockerfile or "",
         )
-        result = await self._call_plain(prompt, config=self._public_config(config),
+        result = await self._call_plain(prompt, config=config,
                                         max_tokens=4096)
         if not result.get("success"):
             return {"success": False,
@@ -842,7 +833,7 @@ class LLMService:
         )
 
         return await self._call_with_json(
-            prompt, response_format={"type": "json_object"}, config=self._public_config(config)
+            prompt, response_format={"type": "json_object"}, config=config
         )
 
     async def generate_slide_deck(
@@ -899,7 +890,7 @@ class LLMService:
         return await self._call_with_json(
             prompt,
             response_format={"type": "json_object"},
-            config=self._public_config(config),
+            config=config,
             max_tokens=SLIDES_MAX_TOKENS,
         )
 
@@ -937,9 +928,6 @@ class LLMService:
         The LLM returns JSON with a subset of the requested keys
         ({"media" OR "media_edits", "title", "description"}) — NOT
         saved here (preview-first in the Applet Studio).
-
-        Applets contain no student data — uses the public endpoint,
-        if configured.
         """
         generate_list = ", ".join(
             f'"{f}"' for f in (generate_fields or ["title", "description", "media"])
@@ -962,7 +950,7 @@ class LLMService:
         return await self._call_with_json(
             tpl,
             response_format={"type": "json_object"},
-            config=self._public_config(cfg),
+            config=cfg,
             max_tokens=APPLET_MAX_TOKENS,
             images=[image_data_url] if image_data_url else None,
         )
@@ -1031,7 +1019,7 @@ class LLMService:
         model = config.get("model", self.model) if config else self.model
         timeout = config.get("timeout", self.timeout) if config else self.timeout
         is_temp = config is not None
-        url, model, is_public = self._effective_endpoint(config)
+        url, model = self._effective_endpoint(config)
 
         max_retries = 2
         last_error = None
@@ -1141,7 +1129,7 @@ class LLMService:
                     await client.close()
 
                 record_llm_debug_entry(
-                    label="CONVERT_IMAGE_TO_LATEX", model=model, url=url, is_public=is_public,
+                    label="CONVERT_IMAGE_TO_LATEX", model=model, url=url,
                     system_prompt=system_prompt, prompt=log_prompt,
                     response=last_content, thinking=last_thinking,
                     success=True, latency_ms=total_ms, attempts=attempt + 1,
@@ -1177,7 +1165,7 @@ class LLMService:
             await client.close()
 
         record_llm_debug_entry(
-            label="CONVERT_IMAGE_TO_LATEX", model=model, url=url, is_public=is_public,
+            label="CONVERT_IMAGE_TO_LATEX", model=model, url=url,
             system_prompt=system_prompt, prompt=log_prompt,
             response=last_content, thinking=last_thinking,
             success=False, error=last_error, latency_ms=total_ms, attempts=max_retries,
@@ -1271,7 +1259,7 @@ class LLMService:
         model = config.get("model", self.model) if config else self.model
         timeout = config.get("timeout", self.timeout) if config else self.timeout
         is_temp = config is not None
-        url, model, is_public = self._effective_endpoint(config)
+        url, model = self._effective_endpoint(config)
 
         max_retries = 2
         last_error = None
@@ -1342,7 +1330,7 @@ class LLMService:
                     await client.close()
 
                 record_llm_debug_entry(
-                    label=label, model=model, url=url, is_public=is_public,
+                    label=label, model=model, url=url,
                     system_prompt=system_prompt, prompt=log_prompt,
                     response=content, thinking=last_thinking,
                     success=True, latency_ms=total_ms, attempts=attempt + 1,
@@ -1377,7 +1365,7 @@ class LLMService:
             await client.close()
 
         record_llm_debug_entry(
-            label=label, model=model, url=url, is_public=is_public,
+            label=label, model=model, url=url,
             system_prompt=system_prompt, prompt=log_prompt,
             response=last_content, thinking=last_thinking,
             success=False, error=last_error, latency_ms=total_ms, attempts=max_retries,
@@ -1999,7 +1987,7 @@ class LLMService:
         client = self._get_client(config)
         model = config.get("model", self.model) if config else self.model
         timeout = config.get("timeout", self.timeout) if config else self.timeout
-        url, model, is_public = self._effective_endpoint(config)
+        url, model = self._effective_endpoint(config)
         label = _debug_caller_label()
         system_prompt = system_prompt or "You are a helpful tutor."
         total_ms = 0
@@ -2086,7 +2074,7 @@ class LLMService:
                     await client.close()
 
                 record_llm_debug_entry(
-                    label=label, model=model, url=url, is_public=is_public,
+                    label=label, model=model, url=url,
                     system_prompt=system_prompt, prompt=prompt,
                     response=content, thinking=last_thinking,
                     success=True, latency_ms=total_ms, attempts=attempt + 1,
@@ -2118,7 +2106,7 @@ class LLMService:
             await client.close()
 
         record_llm_debug_entry(
-            label=label, model=model, url=url, is_public=is_public,
+            label=label, model=model, url=url,
             system_prompt=system_prompt, prompt=prompt,
             response=last_content, thinking=last_thinking,
             success=False, error=last_error, latency_ms=total_ms, attempts=max_retries,
@@ -2152,7 +2140,7 @@ class LLMService:
         client = self._get_client(config)
         model = config.get("model", self.model) if config else self.model
         timeout = config.get("timeout", self.timeout) if config else self.timeout
-        url, model, is_public = self._effective_endpoint(config)
+        url, model = self._effective_endpoint(config)
         label = _debug_caller_label()
         # system_prompt: optionally uniform (prefix caching, s. services/llm_context.py)
         system_prompt = system_prompt or "You are a helpful tutor. Answer ONLY with valid JSON."
@@ -2231,7 +2219,7 @@ class LLMService:
                     await client.close()
 
                 record_llm_debug_entry(
-                    label=label, model=model, url=url, is_public=is_public,
+                    label=label, model=model, url=url,
                     system_prompt=system_prompt, prompt=prompt,
                     response=content, thinking=last_thinking,
                     success=True, latency_ms=total_ms, attempts=attempt + 1,
@@ -2263,7 +2251,7 @@ class LLMService:
             await client.close()
 
         record_llm_debug_entry(
-            label=label, model=model, url=url, is_public=is_public,
+            label=label, model=model, url=url,
             system_prompt=system_prompt, prompt=prompt,
             response=last_content, thinking=last_thinking,
             success=False, error=last_error, latency_ms=total_ms, attempts=max_retries,
@@ -2275,25 +2263,6 @@ class LLMService:
             "latency_ms": 0,
             "raw_response": last_content,
         }
-
-    def _public_config(self, config: Optional[dict]) -> Optional[dict]:
-        """Config for non-sensitive tasks (e.g. task/model solution generation).
-
-        Uses the public endpoint (api_url_public), if configured.
-        API key and model fall back per field to the private endpoint
-        config. Without api_url_public the config is returned unchanged
-        (same endpoint as for sensitive data).
-        """
-        if not config:
-            return config
-        if not config.get("api_url_public"):
-            return config
-        public = dict(config)
-        public["api_url"] = config["api_url_public"]
-        public["api_key"] = config.get("api_key_public") or config.get("api_key") or self.api_key
-        public["model"] = config.get("model_public") or config.get("model") or self.model
-        public["is_public"] = True  # explicitly marked (for the debug log)
-        return public
 
     def _get_client(self, config: Optional[dict] = None) -> AsyncOpenAI:
         """Returns an OpenAI client.
@@ -2309,17 +2278,11 @@ class LLMService:
             )
         return self.client
 
-    def _effective_endpoint(self, config: Optional[dict]) -> tuple[str, str, bool]:
-        """Returns (url, model, is_public) of the effective endpoint for a call.
-
-        is_public is only True if the config was explicitly switched to the public
-        endpoint via _public_config() (or the import config) — not via
-        URL comparison (with identical URLs all calls would otherwise be "public").
-        """
+    def _effective_endpoint(self, config: Optional[dict]) -> tuple[str, str]:
+        """Returns (url, model) of the effective endpoint for a call."""
         url = (config.get("api_url") if config else None) or self.api_url
         model = (config.get("model") if config else None) or self.model
-        is_public = bool(config and config.get("is_public"))
-        return url, model, is_public
+        return url, model
 
     @staticmethod
     def _extract_json(text: str) -> Optional[dict]:

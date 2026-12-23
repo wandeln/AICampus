@@ -14,7 +14,6 @@ from sqlmodel import Session, select
 
 from config import (
     LLM_API_URL, LLM_API_KEY, LLM_MODEL,
-    LLM_API_URL_PUBLIC, LLM_API_KEY_PUBLIC, LLM_MODEL_PUBLIC,
     LLM_IMAGE_API_URL, LLM_IMAGE_API_KEY, LLM_IMAGE_MODEL,
     LDAP_ENABLED, LDAP_SERVER, LDAP_BASE_DN,
     LDAP_BIND_DN, LDAP_BIND_PW, LDAP_USER_SEARCH,
@@ -39,10 +38,6 @@ def get_effective_llm_config(
             "model": str,
             "grading_prompt": str | None,
             "source": "course" | "global" | "env",
-            # Public endpoint (non-sensitive tasks)
-            "api_url_public": str,
-            "api_key_public": str,
-            "model_public": str,
             # Image endpoint (create/edit images; global only, no course override)
             "api_url_image": str,
             "api_key_image": str,
@@ -53,9 +48,6 @@ def get_effective_llm_config(
     api_url = LLM_API_URL
     api_key = LLM_API_KEY
     model = LLM_MODEL
-    api_url_public = LLM_API_URL_PUBLIC
-    api_key_public = LLM_API_KEY_PUBLIC
-    model_public = LLM_MODEL_PUBLIC
     api_url_image = LLM_IMAGE_API_URL
     api_key_image = LLM_IMAGE_API_KEY
     model_image = LLM_IMAGE_MODEL
@@ -74,12 +66,6 @@ def get_effective_llm_config(
             model = gs.llm_model
         if gs.grading_prompt:
             grading_prompt = gs.grading_prompt
-        if gs.llm_api_url_public:
-            api_url_public = gs.llm_api_url_public
-        if gs.llm_api_key_public:
-            api_key_public = gs.llm_api_key_public
-        if gs.llm_model_public:
-            model_public = gs.llm_model_public
         if gs.llm_image_api_url:
             api_url_image = gs.llm_image_api_url
         if gs.llm_image_api_key:
@@ -107,10 +93,6 @@ def get_effective_llm_config(
         "model": model,
         "grading_prompt": grading_prompt,
         "source": source,
-        # Public endpoint (empty = fall back to private endpoint)
-        "api_url_public": api_url_public,
-        "api_key_public": api_key_public,
-        "model_public": model_public,
         # Image endpoint (create/edit images)
         "api_url_image": api_url_image,
         "api_key_image": api_key_image,

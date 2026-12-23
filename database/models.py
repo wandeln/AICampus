@@ -958,11 +958,6 @@ class GlobalSettings(SQLModel, table=True):
     llm_api_key: Optional[str] = None
     llm_model: Optional[str] = None
     grading_prompt: Optional[str] = None
-    # Public endpoint for non-sensitive tasks (e.g. task/sample solution generation).
-    # Empty = private endpoint (llm_api_url) is used.
-    llm_api_url_public: Optional[str] = None
-    llm_api_key_public: Optional[str] = None
-    llm_model_public: Optional[str] = None
     # Image endpoint (create/edit images, e.g. Qwen-Image via vLLM-Omni).
     llm_image_api_url: Optional[str] = None
     llm_image_api_key: Optional[str] = None
@@ -995,9 +990,6 @@ class GlobalSettingsUpdate(SQLModel):
     llm_api_key: Optional[str] = None
     llm_model: Optional[str] = None
     grading_prompt: Optional[str] = None
-    llm_api_url_public: Optional[str] = None
-    llm_api_key_public: Optional[str] = None
-    llm_model_public: Optional[str] = None
     llm_image_api_url: Optional[str] = None
     llm_image_api_key: Optional[str] = None
     llm_image_model: Optional[str] = None
@@ -1027,9 +1019,6 @@ class GlobalSettingsRead(SQLModel, from_attributes=True):
     llm_api_key: Optional[str]
     llm_model: Optional[str]
     grading_prompt: Optional[str]
-    llm_api_url_public: Optional[str]
-    llm_api_key_public: Optional[str]
-    llm_model_public: Optional[str]
     llm_image_api_url: Optional[str]
     llm_image_api_key: Optional[str]
     llm_image_model: Optional[str]
@@ -1572,7 +1561,7 @@ class LLMDebugEntry(SQLModel, table=True):
     """Persistent LLM debug log for the admin console (tab "LLM debug log").
 
     Each LLM call is logged with prompt type, triggering user, model/URL,
-    public/private, system prompt, prompt, response, thinking, latency and
+    system prompt, prompt, response, thinking, latency and
     status.
     Retention: 7 days — old entries are deleted on purge
     (services/llm_service.py). New table is created at app start via create_all.
@@ -1584,7 +1573,6 @@ class LLMDebugEntry(SQLModel, table=True):
     label: str = Field(default="", max_length=100)
     model: str = Field(default="", max_length=200)
     url: str = Field(default="", max_length=500)
-    is_public: bool = False
     user_id: Optional[int] = Field(default=None, index=True)  # triggering user (NULL = no user context)
     system_prompt: str = ""
     prompt: str = ""

@@ -43,23 +43,21 @@ httpOnly cookie.
 
 ## LLM
 
-AICampus talks to OpenAI-compatible endpoints. There are up to three:
+AICampus talks to OpenAI-compatible endpoints. There are up to two:
 
-- **Private endpoint** — used for everything involving personal data
-  (grading, hints, questions) and as fallback for the others.
-- **Public endpoint** (optional) — for non-sensitive generation (tasks,
-  sample solutions). Empty = private endpoint.
+- **LLM endpoint** — used for all text and vision tasks, including personal
+  data (grading, hints, questions), so it should be a local/trusted model.
+  External LLMs can be connected by the users via MCP.
 - **Image endpoint** (optional) — image generation/editing in the media
   library (e.g. Qwen-Image via vLLM-Omni).
 
 | Variable | Default | Description |
 |---|---|---|
-| `LLM_API_URL` | `http://localhost:8001/v1` | Private endpoint |
-| `LLM_API_KEY` | `sk-default` | API key (private) |
-| `LLM_MODEL` | `Qwen3-32B` | Model name (private) |
+| `LLM_API_URL` | `http://localhost:8001/v1` | LLM endpoint |
+| `LLM_API_KEY` | `sk-default` | API key |
+| `LLM_MODEL` | `Qwen3-32B` | Model name |
 | `LLM_TEMPERATURE` | `0.1` | Sampling temperature |
 | `LLM_TIMEOUT` | `120` | Request timeout (seconds) |
-| `LLM_API_URL_PUBLIC` / `LLM_API_KEY_PUBLIC` / `LLM_MODEL_PUBLIC` | *(empty)* | Public endpoint — empty = private endpoint |
 | `AI_CHAT_USERS` | `admin` | Who may use the AI chat: comma list of roles (`admin`, `staff`, `user`) and/or usernames, `all` = everyone. Staff/admins get a container with files, everyone else chats without one |
 | `LLM_IMAGE_API_URL` / `LLM_IMAGE_API_KEY` / `LLM_IMAGE_MODEL` | `http://localhost:8002/v1` / `sk-default` / `qwen-image-turbo` | Image endpoint |
 | `LLM_MAX_CONTINUATIONS` | `4` | Follow-up requests when an answer is cut off (`finish_reason=length`) |
@@ -68,8 +66,8 @@ AICampus talks to OpenAI-compatible endpoints. There are up to three:
 | `SLIDES_MAX_TOKENS` | `16384` | Token budget for slide deck generation |
 
 Vision features (media descriptions, handwriting → LaTeX, PDF page
-transcription in the import) need a vision-capable model on the private
-endpoint. LLM output language follows the course language automatically.
+transcription in the import) need a vision-capable model. LLM output
+language follows the course language automatically.
 
 ### Examples
 
@@ -95,7 +93,7 @@ survives reboots, incl. Docker/UFW notes):
 
 ### In the UI
 
-- **Admin console → LLM configuration:** private / public / image endpoint,
+- **Admin console → LLM configuration:** LLM / image endpoint,
   model, key, **connection test**, custom grading prompt (default prompts
   live in `prompts/`).
 - **Admin console → LLM debug log:** recent LLM calls (kept 7 days).

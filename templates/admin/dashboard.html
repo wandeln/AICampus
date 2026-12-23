@@ -600,12 +600,7 @@
 
         <div class="card">
             <div class="space-y-4">
-              <div>
-                <h3 class="text-sm font-semibold text-gray-700">Private Endpoint</h3>
-                <p class="text-xs text-gray-400 mt-1">
-                  {{ _("For LLM tasks") }} <strong>{{ _("with") }}</strong> {{ _("sensitive student data (e.g. grading, hints, reports).") }}
-                </p>
-              </div>
+              <h3 class="text-sm font-semibold text-gray-700">LLM Endpoint</h3>
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">API-Endpoint</label>
                 <input type="text" id="setting-llm-url"
@@ -630,49 +625,10 @@
 
               <div class="flex gap-3">
                 <button onclick="testLlmConnection()" class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
-                  🧪 {{ _('Test private endpoint') }}
+                  🧪 {{ _('Test connection') }}
                 </button>
               </div>
               <div id="llm-test-result" class="hidden text-sm"></div>
-
-              <div class="border-t border-gray-200 pt-4">
-                <h3 class="text-sm font-semibold text-gray-700">Public Endpoint (optional)</h3>
-                <p class="text-xs text-gray-400 mt-1 mb-3">
-                  {{ _("For LLM tasks") }} <strong>{{ _("without") }}</strong> {{ _("sensitive student data (e.g. generating new tasks or sample solutions).") }}
-                  {{ _("Leave empty = the private endpoint is used.") }}
-                </p>
-
-                <div class="space-y-4">
-                  <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">API-Endpoint</label>
-                    <input type="text" id="setting-llm-url-public"
-                           placeholder="{{ _('Empty = private endpoint') }}"
-                           class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono">
-                  </div>
-
-                  <div class="grid grid-cols-2 gap-4">
-                    <div>
-                      <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Model') }}</label>
-                      <input type="text" id="setting-llm-model-public"
-                             placeholder="{{ _('Empty = same model as above') }}"
-                             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
-                    </div>
-                    <div>
-                      <label class="block text-sm font-medium text-gray-700 mb-1">API-Key</label>
-                      <input type="password" id="setting-llm-key-public"
-                             placeholder="{{ _('Empty = same key as above') }}"
-                             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm">
-                    </div>
-                  </div>
-
-                  <div class="flex gap-3">
-                    <button onclick="testLlmConnection('public')" class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
-                      🧪 {{ _('Test public endpoint') }}
-                    </button>
-                  </div>
-                  <div id="llm-test-result-public" class="hidden text-sm"></div>
-                </div>
-              </div>
 
               <div class="border-t border-gray-200 pt-4">
                 <h3 class="text-sm font-semibold text-gray-700">Image Endpoint (optional)</h3>
@@ -1295,11 +1251,6 @@
       document.getElementById('setting-llm-model').value = data.llm_model || '';
       document.getElementById('setting-llm-key').value = '';
 
-      // Public endpoint (non-sensitive tasks); key is NOT filled
-      document.getElementById('setting-llm-url-public').value = data.llm_api_url_public || '';
-      document.getElementById('setting-llm-model-public').value = data.llm_model_public || '';
-      document.getElementById('setting-llm-key-public').value = '';
-
       // Image endpoint (images); key is NOT filled
       document.getElementById('setting-llm-url-image').value = data.llm_image_api_url || '';
       document.getElementById('setting-llm-model-image').value = data.llm_image_model || '';
@@ -1841,11 +1792,6 @@
       llm_api_url: document.getElementById('setting-llm-url').value.trim() || null,
       llm_api_key: document.getElementById('setting-llm-key').value.trim() || null,
       llm_model: document.getElementById('setting-llm-model').value.trim() || null,
-      // Public endpoint: URL/model "" = fallback to private endpoint (allows deleting);
-      // API key "" = keep the existing key (field is not filled).
-      llm_api_url_public: document.getElementById('setting-llm-url-public').value.trim(),
-      llm_api_key_public: document.getElementById('setting-llm-key-public').value.trim() || null,
-      llm_model_public: document.getElementById('setting-llm-model-public').value.trim(),
       // Image endpoint: URL/model "" = fallback to config.py defaults (allows deleting);
       // API key "" = keep the existing key (field is not filled).
       llm_image_api_url: document.getElementById('setting-llm-url-image').value.trim(),
@@ -2011,12 +1957,11 @@
   }
 
   // ─── Test LLM Connection ─────────────────────────────────────
-  async function testLlmConnection(scope = 'main') {
-    const isPublic = scope === 'public';
-    const url = document.getElementById(isPublic ? 'setting-llm-url-public' : 'setting-llm-url').value.trim();
-    const model = document.getElementById(isPublic ? 'setting-llm-model-public' : 'setting-llm-model').value.trim();
-    const apiKey = document.getElementById(isPublic ? 'setting-llm-key-public' : 'setting-llm-key').value.trim();
-    const result = document.getElementById(isPublic ? 'llm-test-result-public' : 'llm-test-result');
+  async function testLlmConnection() {
+    const url = document.getElementById('setting-llm-url').value.trim();
+    const model = document.getElementById('setting-llm-model').value.trim();
+    const apiKey = document.getElementById('setting-llm-key').value.trim();
+    const result = document.getElementById('llm-test-result');
 
     result.classList.remove('hidden');
     result.innerHTML = '<span class="text-blue-600"><span class="animate-spin">⏳</span> ' + _("Testing connection...") + '</span>';
@@ -2298,9 +2243,6 @@
   }
 
   function llmDebugEntryHTML(e) {
-    const badge = e.is_public
-      ? '<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">🌐 public</span>'
-      : '<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-700">🔒 ' + _("private") + '</span>';
     const status = e.success
       ? '<span class="text-green-600 font-semibold" title="' + _("Successful") + '">✓</span>'
       : '<span class="text-red-600 font-semibold" title="' + llmDebugEsc(e.error || _("Error")) + '">✕</span>';
@@ -2321,7 +2263,6 @@
     return '<div class="border rounded-lg bg-white overflow-clip">'
       + '<details data-entry-id="' + e.id + '">'
       + '<summary class="cursor-pointer px-4 py-3 flex items-center gap-2 flex-wrap hover:bg-gray-50">'
-      + badge
       + (e.user ? '<span class="text-xs text-gray-500">👤 ' + llmDebugEsc(e.user) + '</span>' : '')
       + '<span class="font-mono text-sm font-semibold text-gray-800">' + llmDebugEsc(e.label) + '</span>'
       + '<span class="text-xs text-gray-400">' + llmDebugEsc(e.model) + '</span>'
