@@ -58,10 +58,6 @@ class DeleteAccountRequest(BaseModel):
     username: str = Field(min_length=1, max_length=100)
 
 
-class ProfileUpdate(BaseModel):
-    profile: str = Field(default="", max_length=50000)
-
-
 @router.patch("/")
 async def update_settings(
     data: SettingsUpdate,
@@ -131,19 +127,11 @@ async def update_settings(
     }
 
 
-@router.patch("/profile")
-async def update_profile(
-    data: ProfileUpdate,
-    session: Session = Depends(get_session),
-    user: User = Depends(get_current_user),
-):
-    """Save own bio (Markdown) — public at /u/<username>."""
-    text = data.profile.strip()
-    user.profile = text or None
-    session.add(user)
-    session.commit()
-    session.refresh(user)
-    return {"message": tr("Profile has been saved.")}
+@router.get("/profile")
+async def get_profile(user: User = Depends(get_current_user)):
+    """Own bio (live update, see aicampusWatchProfile in base.html).
+    Saved via the versions API (entity type "profile")."""
+    return {"profile": user.profile or ""}
 
 
 def _user_dict(user: User, display_role: str) -> dict:

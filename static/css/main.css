@@ -1155,7 +1155,8 @@ body {
   background: rgba(255, 255, 255, 0.5);
 }
 
-/* DM panel: large pop-up below the navbar (see #dm-panel in base.html).
+/* DM panel + AI panel: large pop-up below the navbar (see #dm-panel in base.html,
+   partials/ai_panel.html).
    Desktop: centered, top = 56px navbar + 16px gap, height up to 32px above
    the viewport end. Mobile (< sm): on all page edges (top = 56px
    navbar height), no rounding/shadow edge. Master-detail as in the
@@ -1182,7 +1183,7 @@ body {
 }
 /* Pin button: always top right in the corner of the panel (all views).
    Desktop only (like the pin function itself). */
-#dm-pin-btn {
+.dm-pin-btn {
   position: absolute;
   /* vertically centered in the 56px (h-14) top bar: (56 - 28) / 2 */
   top: 14px;
@@ -1190,7 +1191,7 @@ body {
   z-index: 45;
 }
 @media (max-width: 639.98px) {
-  #dm-pin-btn { display: none; }
+  .dm-pin-btn { display: none; }
 }
 /* Pinned mode (pin button, desktop only): fixed to the
    bottom right corner, only the top left corner rounded. Width/height
@@ -1211,13 +1212,13 @@ body {
 /* Pinned + narrow (< 560px, JS class .narrow): master-detail as in
    mobile mode — without .mobile-viewing only the list, with it only the history
    (back button appears), otherwise the history would be too narrow. */
-.dm-panel.dm-pinned.narrow #dm-chat-pane { display: none; }
-.dm-panel.dm-pinned.narrow.mobile-viewing #dm-chat-pane { display: flex; }
-.dm-panel.dm-pinned.narrow.mobile-viewing #dm-list-pane { display: none; }
-.dm-panel.dm-pinned.narrow #dm-back-btn { display: block; }
+.dm-panel.dm-pinned.narrow .dm-chat-pane { display: none; }
+.dm-panel.dm-pinned.narrow.mobile-viewing .dm-chat-pane { display: flex; }
+.dm-panel.dm-pinned.narrow.mobile-viewing .dm-list-pane { display: none; }
+.dm-panel.dm-pinned.narrow .dm-back-btn { display: block; }
 /* Only the list visible: it may take the full width (otherwise empty
    whitespace to the right of the 288px pane). */
-.dm-panel.dm-pinned.narrow:not(.mobile-viewing) #dm-list-pane {
+.dm-panel.dm-pinned.narrow:not(.mobile-viewing) .dm-list-pane {
   width: 100%;
   border-right: none;
 }
@@ -1234,10 +1235,10 @@ body {
     padding-right: 3rem;
   }
 }
-#dm-resize {
+.dm-resize {
   display: none;
 }
-.dm-panel.dm-pinned #dm-resize {
+.dm-panel.dm-pinned .dm-resize {
   display: block;
   position: absolute;
   top: 0;
@@ -1248,7 +1249,7 @@ body {
   z-index: 40;
 }
 /* Subtle grip indicator in the rounded corner */
-.dm-panel.dm-pinned #dm-resize::before {
+.dm-panel.dm-pinned .dm-resize::before {
   content: "";
   position: absolute;
   top: 5px;
@@ -1283,9 +1284,9 @@ body {
     height: calc(100dvh - 56px) !important;
     border-radius: 0;
   }
-  .dm-panel.dm-pinned #dm-resize { display: none; }
-  .dm-panel.mobile-viewing #dm-chat-pane { display: flex; }
-  .dm-panel.mobile-viewing #dm-list-pane { display: none; }
+  .dm-panel.dm-pinned .dm-resize { display: none; }
+  .dm-panel.mobile-viewing .dm-chat-pane { display: flex; }
+  .dm-panel.mobile-viewing .dm-list-pane { display: none; }
 }
 .dm-panel .dm-scroll {
   scrollbar-width: thin;
@@ -1308,21 +1309,21 @@ body {
 }
 /* DM input field: from the auto-grow limit (120px) it scrolls —
    plain, thin scrollbar as with the script questions. */
-#dm-input {
+.dm-input {
   scrollbar-width: thin;
   scrollbar-color: #d1d5db transparent;
 }
-#dm-input::-webkit-scrollbar {
+.dm-input::-webkit-scrollbar {
   width: 6px;
 }
-#dm-input::-webkit-scrollbar-track {
+.dm-input::-webkit-scrollbar-track {
   background: transparent;
 }
-#dm-input::-webkit-scrollbar-thumb {
+.dm-input::-webkit-scrollbar-thumb {
   background: #d1d5db;
   border-radius: 9999px;
 }
-#dm-input::-webkit-scrollbar-thumb:hover {
+.dm-input::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
 }
 .dm-panel .dm-message .dm-content {
@@ -1334,6 +1335,12 @@ body {
 .dm-panel .dm-message .dm-content > :last-child {
   margin-bottom: 0;
 }
+
+/* AI panel: answers of the assistant */
+.ai-part > :first-child { margin-top: 0; }
+.ai-part > :last-child { margin-bottom: 0; }
+.ai-part { line-height: 1.5; }
+#ai-panel.ai-drop { outline: 3px dashed #a855f7; outline-offset: -6px; } /* drag & drop of files */
 
 /* Bell menu in mobile mode (< sm = 640px): centered ON THE SCREEN
    instead of right-anchored to the bell button — with the fixed width

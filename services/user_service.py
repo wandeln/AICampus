@@ -26,6 +26,8 @@ from sqlmodel import Session, delete, select
 
 from config import SUBMISSION_DIR
 from database.models import (
+    AiChat,
+    AiMessage,
     AvatarHistoryEntry,
     ContentVersion,
     CourseImport,
@@ -59,7 +61,7 @@ from database.models import (
     UserIdentity,
     WorkspaceRun,
 )
-from services import import_service, media_service
+from services import ai_workspace, import_service, media_service
 
 logger = logging.getLogger(__name__)
 
@@ -188,6 +190,11 @@ def soft_delete_user(session: Session, user: User) -> str:
     ).all():
         entry.user_id = None
 
+    # 10b. AI chats (files + sessions of the AI workspace: after the commit)
+    chat_ids = select(AiChat.id).where(AiChat.user_id == user_id)
+    session.exec(delete(AiMessage).where(AiMessage.chat_id.in_(chat_ids)))
+    session.exec(delete(AiChat).where(AiChat.user_id == user_id))
+
     # 11. Course memberships (access is revoked)
     for uc in session.exec(select(UserCourse).where(UserCourse.user_id == user_id)).all():
         session.delete(uc)
@@ -246,6 +253,7 @@ def soft_delete_user(session: Session, user: User) -> str:
     session.commit()
 
     # 14. Files (best effort, after the commit)
+    ai_workspace.delete_in_background(user_id)
     if avatar_rel:
         media_service.delete_avatar_file(avatar_rel)
     for rel in history_files:

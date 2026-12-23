@@ -12,6 +12,7 @@
 //   aicampusWatchContent(courseId, (data) => {
 //     // data = { course_id, entity_type, entity_id }
 //   });
+//   courseId null = all courses of the user (home page)
 //
 // Missed events (tab frozen, connection lost) are delivered by the server on
 // reconnect. If the gap is unknown (server restart, away too long),
@@ -71,7 +72,7 @@
         } catch {
           return; // foreign/invalid event (e.g. bell)
         }
-        if (data.event !== "content_updated" || data.course_id !== courseId) return;
+        if (data.event !== "content_updated" || (courseId !== null && data.course_id !== courseId)) return;
         // Task/source changed → refmap cache outdated (lazy, no re-render;
         // new @task:/@cite references resolve correctly on the next render)
         if ((data.entity_type === "task" || data.entity_type === "reference") &&
@@ -87,7 +88,7 @@
           (window.aicampusMediaBusts = window.aicampusMediaBusts || {})[data.origin_media] = Date.now();
         }
         // Course language changed → swap the content dictionary, then re-render everything
-        if (data.entity_type === "course" && data.course_lang && data.course_lang !== window.courseLang &&
+        if (courseId !== null && data.entity_type === "course" && data.course_lang && data.course_lang !== window.courseLang &&
             typeof window.setCourseLang === "function") {
           window.setCourseLang(data.course_lang).then(() =>
             schedule(h, { ...data, entity_type: "*", entity_id: null, resync: true }));

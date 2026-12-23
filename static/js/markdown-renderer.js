@@ -1285,7 +1285,10 @@ async function renderMarkdown(text, targetElement, options = {}) {
   // Global label map for cross-references (cached; null on non-course pages).
   // Keys are kind-prefixed ("eq:test" ≠ "box:test"), see script-refmap.
   // Load both refmaps in parallel (instead of sequentially → one round trip less).
-  const [refMap, slidesRefMap] = await Promise.all([getCourseRefMap(), getCourseSlidesRefMap()]);
+  // options.refMap: own map instead of the page's course (AI chat: tasks of several courses).
+  const [refMap, slidesRefMap] = options.refMap
+    ? [options.refMap, null]
+    : await Promise.all([getCourseRefMap(), getCourseSlidesRefMap()]);
   const globalLabels = (refMap && refMap.labels) || {};
   const chapterRef = _chapterRef(refMap, sectionId);
   // Slide refmap: slide-specific labels → S numbers (consecutive across all
@@ -2980,10 +2983,11 @@ async function renderMarkdown(text, targetElement, options = {}) {
   //     link, hover "content not yet released") — instead of ❓.
   const refTasks = (refMap && refMap.tasks) || {};
   const hiddenRefTasks = (refMap && refMap.hiddenTasks) || {};
-  const taskCid = (refMap && refMap.courseId) || '';
   const taskBoxHtml = (id, typeHint) => {
     const t = refTasks[id];
-    if (t && refMap && refMap.mode === 'edit') {
+    const own = t || hiddenRefTasks[id] || {}; // AI chat: courseId/mode per task
+    const taskCid = own.courseId || (refMap && refMap.courseId) || '';
+    if (t && (own.mode || refMap.mode) === 'edit') {
       // PROF/TUTOR/admin: compact box with link to the task page
       const hidden = t.visible === false;
       return `<div class="aicampus-taskbox${hidden ? ' aicampus-taskbox-hidden' : ''}">` +

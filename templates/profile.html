@@ -19,7 +19,7 @@
       <p class="text-gray-500 mt-0.5">@{{ profile_user.username }}</p>
       <div class="mt-2">
         {% if is_own_profile %}
-        <a href="/settings" class="inline-block text-sm text-blue-600 hover:text-blue-800 transition">✏️ {{ _("Edit profile") }}</a>
+        <a href="/settings#profil" class="inline-block text-sm text-blue-600 hover:text-blue-800 transition">✏️ {{ _("Edit profile") }}</a>
         {% endif %}
         {% if current_user and not is_own_profile %}
         <button type="button" onclick="dmStartChat({{ profile_user.id }})"
@@ -59,6 +59,16 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{% if is_own_profile %}
+<script>
+  // Live update; empty ↔ filled changes the layout → reload
+  aicampusWatchProfile((text) => {
+    const el = document.getElementById('profile-md');
+    if (el && text) renderMarkdown(text, el).catch(() => {});
+    else if (el || text) location.reload();
+  });
+</script>
+{% endif %}
 {% if profile_md %}
 <script>
   (function () {

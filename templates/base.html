@@ -1,4 +1,4 @@
-{% from "partials/icons.html" import chevron, eye_paths, trash_icon, plus_icon, share_icon %}<!DOCTYPE html>
+{% from "partials/icons.html" import chevron, eye_paths, trash_icon, plus_icon, share_icon, clip_icon %}<!DOCTYPE html>
 <html lang="{{ ui_lang() }}">
 <head>
   <meta charset="UTF-8">
@@ -8,7 +8,7 @@
   <!-- Favicon (own platform icon) -->
   <link rel="icon" type="image/png" href="{{ asset('aicampus_icon.png') }}">
   {# Shared icons for static/js (source: partials/icons.html) #}
-  <script>window.AICAMPUS_ICONS = { eye: {{ eye_paths() | tojson }}, eyeOff: {{ eye_paths(true) | tojson }}, trash: {{ trash_icon() | tojson }}, plus: {{ plus_icon() | tojson }}, share: {{ share_icon() | tojson }}, chevronLeft: {{ chevron('left', 'h-4 w-4') | tojson }}, chevronRight: {{ chevron('right', 'h-4 w-4') | tojson }} };</script>
+  <script>window.AICAMPUS_ICONS = { eye: {{ eye_paths() | tojson }}, eyeOff: {{ eye_paths(true) | tojson }}, trash: {{ trash_icon() | tojson }}, plus: {{ plus_icon() | tojson }}, share: {{ share_icon() | tojson }}, clip: {{ clip_icon() | tojson }}, chevronLeft: {{ chevron('left', 'h-4 w-4') | tojson }}, chevronRight: {{ chevron('right', 'h-4 w-4') | tojson }} };</script>
   <title>AICampus{% block title %} - {{ page_title or _("Exercises") }}{% endblock %}</title>
 
   {# ─── SEO ────────────────────────────────────────────────────────
@@ -77,6 +77,15 @@
         close() { closed = true; es.close(); },
       };
     }
+    // Own profile description changed (AI chat, other tab) → cb(text)
+    window.aicampusWatchProfile = function (cb) {
+      const es = aicampusStream();
+      if (!es) return;
+      const load = () => fetch("/api/auth/settings/profile", { credentials: "same-origin", cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => d && cb(d.profile));
+      es.addEventListener("message", (e) => { if (e.data.includes('"profile_updated"')) load(); });
+      es.addEventListener("resync", load);
+    };
     {% if current_user %}
     // Session expired: the API answers fetch requests with 401 (instead of 302 → login HTML).
     // Central for ALL pollers: close the stream once and go to login — the page is
@@ -310,6 +319,21 @@
         </button>
       </div>
 
+      {% if current_user.ai_chat %}
+      <!-- AI assistant: opens the AI panel (partials/ai_panel.html, js/ai-panel.js).
+           Dot: violet = answering, red = new answer -->
+      <div class="relative flex items-center h-12" id="ai-wrap">
+        <button type="button" id="ai-btn" onclick="aiTogglePanel()" title="{{ _('AI assistant') }}"
+                aria-haspopup="true" aria-expanded="false"
+                class="relative flex items-center justify-center w-10 h-10 rounded-full hover:bg-blue-600/70 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.9 5.1a3 3 0 0 0 1.8 1.8L21 12l-5.3 2.1a3 3 0 0 0-1.8 1.8L12 21l-1.9-5.1a3 3 0 0 0-1.8-1.8L3 12l5.3-2.1a3 3 0 0 0 1.8-1.8z"/>
+          </svg>
+          <span id="ai-badge" class="hidden absolute top-1 right-1 w-2.5 h-2.5 rounded-full"></span>
+        </button>
+      </div>
+      {% endif %}
+
       <div class="relative" id="user-menu-wrap">
         <button
           type="button"
@@ -356,7 +380,7 @@
             {# -top-[7px] compensates the menu edge (1px border + 6px p-1.5)
                so that the flyout sits at the same height as the menu. #}
             <div class="absolute right-full -top-[7px] z-50 hidden group-hover/course:block">
-              <div class="user-menu-course-scroll mr-3 w-56 max-h-80 overflow-y-auto rounded-xl bg-blue-700 border border-blue-500/50 shadow-2xl p-1.5">
+              <div data-course-nav class="user-menu-course-scroll mr-3 w-56 max-h-80 overflow-y-auto rounded-xl bg-blue-700 border border-blue-500/50 shadow-2xl p-1.5">
                 {% if selected_course_id %}
                 <a href="/" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-blue-100 hover:bg-blue-600 transition">
                   <span class="w-4 shrink-0 min-w-0 text-center">🏠</span>
@@ -436,7 +460,7 @@
           </div>
           {% if courses %}
           <div class="p-1.5">
-            <select
+            <select data-course-nav
               class="w-full bg-blue-600 text-white border border-blue-500 rounded px-3 py-2 text-sm"
               onchange="{ closeMobileMenu(); window.location.href = this.value ? '/courses/' + this.value : '/'; }"
             >
@@ -661,6 +685,8 @@
             let p = null;
             try { p = JSON.parse(e.data); } catch { /* invalid → load anyway */ }
             if (p && p.event === "content_updated") return;  // content live update (content-live.js), no bell
+            if (p && p.event === "profile_updated") return;  // aicampusWatchProfile
+            if (p && p.event === "ai_chat") { if (window.aiOnSseEvent) aiOnSseEvent(p); return; }
             fetchNotifications();
             // DM panel (dm-panel.js) gets the same events: dm_message
             // = new direct message (update panel/badge immediately).
@@ -754,11 +780,11 @@
   {% if current_user %}
   <div id="dm-panel" class="dm-panel hidden" data-user-id="{{ current_user.id }}">
     {# Resize handle (only visible in pinned mode, CSS .dm-pinned) #}
-    <div id="dm-resize" title="{{ _('Drag to resize') }}"></div>
+    <div id="dm-resize" class="dm-resize" title="{{ _('Drag to resize') }}"></div>
     {# Pin/unpin button: top right in the corner of the panel (all views,
        desktop only) — color state + icon set by dm-panel.js #}
     <button type="button" id="dm-pin-btn" onclick="dmTogglePin()"
-            class="p-1.5 rounded-lg transition"
+            class="dm-pin-btn p-1.5 rounded-lg transition"
             title="{{ _('Pin: window stays open at the bottom right, even when changing pages') }}">
       <svg class="w-4 h-4 dm-pin-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
       <svg class="w-4 h-4 dm-unpin-ico hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/><path d="M4 4l16 16"/></svg>
@@ -766,7 +792,7 @@
     <div class="flex h-full w-full overflow-hidden bg-white text-gray-800">
 
       <!-- Left: chat list -->
-      <aside id="dm-list-pane" class="w-full sm:w-72 sm:border-r border-gray-200 flex flex-col bg-white shrink-0">
+      <aside id="dm-list-pane" class="dm-list-pane w-full sm:w-72 sm:border-r border-gray-200 flex flex-col bg-white shrink-0">
         {# h-14: exactly as tall as the chat history header so that the two
            top bars look flush. #}
         <div class="dm-list-header flex items-center justify-between gap-2 px-3 h-14 border-b border-gray-200">
@@ -784,12 +810,12 @@
       </aside>
 
       <!-- Right: chat history -->
-      <main id="dm-chat-pane" class="hidden sm:flex flex-1 flex-col min-w-0 bg-gray-50">
+      <main id="dm-chat-pane" class="dm-chat-pane hidden sm:flex flex-1 flex-col min-w-0 bg-gray-50">
         {# h-14: exactly as tall as the chat list header so that the two
            top bars look flush. Space for the pin button in the
            panel corner is reserved by main.css (.dm-chat-header). #}
         <div class="dm-chat-header relative flex items-center gap-2.5 pl-3 sm:pl-4 h-14 border-b border-gray-200 bg-white">
-          <button type="button" id="dm-back-btn" onclick="dmBackToList()" class="sm:hidden w-7 h-7 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition" title="{{ _('Back') }}">
+          <button type="button" id="dm-back-btn" onclick="dmBackToList()" class="dm-back-btn sm:hidden w-7 h-7 flex items-center justify-center text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition" title="{{ _('Back') }}">
             {{ chevron('left') }}
           </button>
           <div id="dm-chat-avatar" class="shrink-0"></div>
@@ -826,7 +852,7 @@
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>
             </button>
             <textarea id="dm-input" rows="1" maxlength="5000" placeholder="{{ _('Message') }}"
-                      class="flex-1 resize-none rounded-lg border border-gray-300 px-3 py-[9px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 max-h-[120px]"></textarea>
+                      class="dm-input flex-1 resize-none rounded-lg border border-gray-300 px-3 py-[9px] text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 max-h-[120px]"></textarea>
             {# ➤ as in the forum instead of "Send" #}
             <button type="submit" title="{{ _('Send') }}"
                     class="shrink-0 w-10 h-10 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-lg flex items-center justify-center transition">➤</button>
@@ -869,6 +895,7 @@
       </div>
     </div>
   </div>
+  {% if current_user.ai_chat %}{% include "partials/ai_panel.html" %}{% endif %}
   {% endif %}
   {% endblock %}
 
@@ -962,9 +989,12 @@
   <!-- Emoji picker + quick reactions: shared by forum and DM panel
        (see static/js/emoji-picker.js) -->
   <script src="{{ asset('js/emoji-picker.js') }}"></script>
+  <!-- Unsent messages of the DM and AI panel survive page changes -->
+  <script src="{{ asset('js/chat-draft.js') }}"></script>
   <!-- DM panel: navbar popup for direct messages + group chats
        (list poll 15 s, active chat 4 s, SSE dm_message as early warning) -->
   <script src="{{ asset('js/dm-panel.js') }}"></script>
+  {% if current_user.ai_chat %}<script src="{{ asset('js/ai-panel.js') }}"></script>{% endif %}
   {% endif %}
 
   <!-- LLM boxes: Ctrl+Enter (Mac: Cmd+Enter) starts the generation

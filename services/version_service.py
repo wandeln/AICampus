@@ -113,7 +113,22 @@ class _Adapter:
     course_id_of: Callable[[object], int]                   # course of the element
     apply: Callable[[Session, object, dict], None]          # snapshot → element
     prof_only: bool = False                                 # PROF/admin only (instead of tutor)
+    owner_only: bool = False                                # personal element: only the user with this ID (not even admins)
     baseline: str = ""                                       # name of the baseline version before the first change (empty = none)
+
+
+def _profile_load(session: Session, entity_id: int):
+    return session.get(User, entity_id)
+
+
+def _profile_apply(session: Session, entity: User, snapshot: dict) -> None:
+    text = snapshot.get("profile") or ""
+    if set(snapshot) - {"profile"} or not isinstance(text, str) or len(text) > 50_000:
+        raise HTTPException(400, tr("The profile description is too long (max. 50,000 characters)."))
+    entity.profile = text if text.strip() else None
+    session.add(entity)
+    session.commit()
+    session.refresh(entity)
 
 
 def _course_load(session: Session, entity_id: int):
@@ -451,6 +466,14 @@ ADAPTERS: dict[str, _Adapter] = {
         prof_only=True,
         baseline=N_("Initial state"),
     ),
+    "profile": _Adapter(  # own profile description (entity_id = user ID)
+        type="profile",
+        load=_profile_load,
+        course_id_of=lambda e: None,
+        apply=_profile_apply,
+        owner_only=True,
+        baseline=N_("Initial state"),
+    ),
     "script_section": _Adapter(
         type="script_section",
         load=_script_load,
@@ -516,7 +539,10 @@ def _load_entity_checked(session: Session, user: User, entity_type: str, entity_
     entity = adapter.load(session, entity_id)
     if entity is None:
         raise HTTPException(404, tr("Element not found."))
-    if adapter.prof_only:
+    if adapter.owner_only:
+        if entity.id != user.id:
+            raise HTTPException(403, tr("No permission to edit this element."))
+    elif adapter.prof_only:
         _require_course_prof(user, session, adapter.course_id_of(entity))
     else:
         _require_course_tutor(user, session, adapter.course_id_of(entity))
@@ -536,6 +562,8 @@ def _get_version_checked(session: Session, user: User, version_id: int):
 def _current_snapshot(entity_type: str, entity) -> dict:
     """Snapshot of the element's current state (same fields as the
     respective apply adapters)."""
+    if entity_type == "profile":
+        return {"profile": entity.profile or ""}
     if entity_type == "course":
         return {
             "name": entity.name,
@@ -620,6 +648,9 @@ def _push_live_update(session: Session, entity_type: str, entity) -> None:
     """SSE live update: version created/saved from the current state
     → all open course pages (MCP, browser editor, LLM — same path)
     refetch. Defensive: push_content_updated wraps itself in try/except."""
+    if entity_type == "profile":
+        notifications.push_to_user(entity.id, {"event": "profile_updated"})  # aicampusWatchProfile (base.html)
+        return
     # course settings: the course itself is the element (no course_id field)
     course_id = entity.id if entity_type == "course" else getattr(entity, "course_id", None)
     if course_id is None:

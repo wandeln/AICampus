@@ -26,6 +26,7 @@ Privacy (deliberate tool whitelist, no generic read tools):
   hint dialogs, internal LLM summaries, settings
 """
 
+import asyncio
 import base64
 import contextvars
 import functools
@@ -38,7 +39,7 @@ import socket
 import zipfile
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Union
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 import httpx
 from fastapi import HTTPException
@@ -83,7 +84,7 @@ from prompts.markdown_manual import (
     SLIDES_CONTENT_EDITS_SPEC,
     SLIDES_MARKDOWN_MANUAL,
 )
-from services import ai_token, analytics
+from services import ai_token, ai_workspace, analytics, username_service
 from services import calendar_service
 from services import bibtex as bib
 from services import mcp_oauth_service
@@ -92,6 +93,7 @@ from services import notifications as notify
 from services import course_service, gallery_service, media_service, upload_service, version_service
 from services import applet_task_service
 from services.auth_service import set_current_user_id
+from services.compute_client import ComputeAgentError
 from services import i18n
 from services.i18n import tr
 from services.content_edits import ContentEditError, _resolve_span, apply_content_edits
@@ -121,19 +123,26 @@ _MCP_NOOP_VERSION_NOTE = "No new version created: content unchanged."
 # ─── Versioning ──────────────────────────────────────────────────
 def _mcp_version_note(
     session: Session, user: User, entity_type: str, entity_id: int, label: Optional[str] = None
-) -> str:
+) -> dict:
     """Create a version from the current state after an MCP edit —
     name: optional version_label, otherwise "MCP Edit". But only if
-    something actually changed (otherwise: note without version)."""
+    something actually changed. → result fields {"version_id", "note"}
+    (version_id None = nothing changed; the AI chat offers "undo" with it)."""
     name = (label or "").strip()[:200] or "MCP Edit"
     v = version_service.snapshot_current(
         session, user, entity_type, entity_id, name=name, skip_if_same_as_latest=True)
     if not v:
-        return _MCP_NOOP_VERSION_NOTE
-    return (
+        return {"version_id": None, "note": _MCP_NOOP_VERSION_NOTE}
+    return {"version_id": v["id"], "note": (
         f"Created automatically: version \"{name}\" (new state). Previous state = "
         "the version before it (undo: list_versions + restore_version)."
-    )
+    )}
+
+
+def _secure_old_state(session: Session, user: User, entity_type: str, entity_id: int) -> None:
+    """Before an MCP edit: save the current state as a version if none matches
+    it (old elements, changes without a version) — otherwise "undo" would go too far back."""
+    version_service.snapshot_current(session, user, entity_type, entity_id, skip_if_same_as_latest=True)
 
 
 ROLE_LABELS = {
@@ -200,7 +209,8 @@ def _auth(
         token = mcp_oauth_service.lookup_access(session, raw)
         if not token:
             raise McpToolError("Token is invalid, unknown or expired.")
-    access = _token_access(session, token)
+    if tool_name in _AI_CHAT_TOOLS and not isinstance(token, ai_token.AiToken):
+        raise McpToolError("User profiles are only available in the AICampus AI chat.")
     user = session.get(User, token.user_id)
     if not user:
         raise McpToolError("The token owner no longer exists.")
@@ -212,6 +222,7 @@ def _auth(
         "course_id": course_id,
         "tool_name": tool_name or "unknown",
         "is_write": write,
+        "ai": isinstance(token, ai_token.AiToken),
         "client": (
             token.name
             if isinstance(token, (McpToken, ai_token.AiToken))
@@ -220,7 +231,12 @@ def _auth(
     })
     if course_id is None:
         return user, token, CourseRole.STUDENT
+    return user, token, _course_role(session, user, token, course_id, write)
 
+
+def _course_role(session: Session, user: User, token, course_id: int, write: bool = False) -> CourseRole:
+    """Token allowlist + membership → role in the course, otherwise McpToolError."""
+    access = _token_access(session, token)
     if session.get(Course, course_id) is None:
         raise McpToolError(
             f"Course {course_id} does not exist (any more). Use list_courses to "
@@ -243,7 +259,7 @@ def _auth(
         )
 
     if user.role == GlobalUserRole.ADMIN:
-        return user, token, CourseRole.PROF
+        return CourseRole.PROF
 
     membership = session.exec(
         select(UserCourse)
@@ -258,7 +274,7 @@ def _auth(
             "This tool requires the role tutor or professor "
             "(students only have read access)."
         )
-    return user, token, role
+    return role
 
 
 def _token_access(session: Session, token) -> dict[int, str]:
@@ -442,7 +458,21 @@ _MCP_INSTRUCTIONS = (
         f"from list_courses()/course_overview(), do not guess."
 )
 
-server = MCPServer("AICampus", instructions=_MCP_INSTRUCTIONS)
+# Only for the AI chat (local LLM): user profiles are not passed to external AI
+# providers (see privacy page). Enforced in _auth, hidden in the tool list.
+_AI_CHAT_TOOLS = {"read_profile", "edit_profile", "search_users"}
+
+
+class _Server(MCPServer):
+    async def _handle_list_tools(self, ctx, params):
+        result = await super()._handle_list_tools(ctx, params)
+        raw = _bearer_token(Context(request_context=ctx, mcp_server=self)) or ""
+        if not raw.startswith(ai_token.PREFIX):
+            result.tools = [t for t in result.tools if t.name not in _AI_CHAT_TOOLS]
+        return result
+
+
+server = _Server("AICampus", instructions=_MCP_INSTRUCTIONS)
 
 
 # ─── Usage tracking (analytics dashboard) ──────────────────────────
@@ -704,6 +734,70 @@ async def create_course(name: str, ctx: Context, short_info: str = "", descripti
                     "access to it — use course_id for all other tools.",
         })
 
+def focus_info(session: Session, user: User, token, row: McpClientContext) -> dict:
+    """UI state (page, chapter/slide, selection) → description for the LLM.
+    Also used by the AI chat, which sends the state with every message."""
+    parsed = _parse_focus_url(row.url)
+    if not parsed:
+        return {"focus": None,
+                "note": f"The user is on a page from which the course cannot be derived ({row.url}). "
+                        "Please ask the user which course they mean."}
+    course_id, page, entity_type, entity_id = parsed
+    course = session.get(Course, course_id)
+    course_name = course.name if course else f"Course {course_id}"
+    # Access check: same path as all other course tools.
+    try:
+        role = _course_role(session, user, token, course_id)
+    except McpToolError as e:
+        reason = str(e)
+        note = (f"The user currently has open: {course_name} – page \"{page}\" — but "
+                f"this token has no access there. Reason: {reason}")
+        return {
+            "focus": page,
+            "course_id": course_id,
+            "course": course_name,
+            "access": "denied",
+            "note": note,
+        }
+    can_write = _token_access(session, token).get(course_id) == "write" and _is_tutor(role)
+    result = {
+        "focus": page,
+        "course_id": course_id,
+        "course": course_name,
+        "role": ROLE_LABELS[role],
+        "can_write": can_write,
+    }
+    if entity_type:
+        result["entity"] = {
+            "type": entity_type,
+            "id": entity_id,
+            "title": _focus_entity_title(session, entity_type, entity_id),
+        }
+    section = None
+    if page == "script" and row.section_id:
+        s = session.get(ScriptSection, row.section_id)
+        if s and s.course_id == course_id:
+            section = {"id": s.id, "title": s.title}
+            result["section"] = section
+    if page in ("slides", "slides_present") and (row.slide_index is not None or row.slide_text):
+        slide: dict = {}
+        if row.slide_index is not None:
+            slide["index"] = row.slide_index
+        if row.slide_count:
+            slide["count"] = row.slide_count
+        if row.slide_text:
+            slide["text"] = row.slide_text
+        result["slide"] = slide
+    if row.selection:
+        result["selection"] = row.selection
+        if row.selection_context:
+            result["selection_context"] = row.selection_context
+            if row.selection_offset is not None:
+                result["selection_offset"] = row.selection_offset
+    result["hint"] = _focus_hint(page, entity_id, section, can_write)
+    return result
+
+
 @mcp_tool
 async def get_user_focus(ctx: Context) -> str:
     """What is the user currently looking at in AICampus?
@@ -719,7 +813,7 @@ async def get_user_focus(ctx: Context) -> str:
     surrounding context. Then edit: edit_content / edit_applet / edit_task
     (ref comes from this return value)."""
     with Session(engine) as session:
-        user, _token, _ = _auth(ctx, session, None, tool_name="get_user_focus")
+        user, token, _ = _auth(ctx, session, None, tool_name="get_user_focus")
         row = session.get(McpClientContext, user.id)
         if not row:
             return _json({"focus": None,
@@ -731,66 +825,100 @@ async def get_user_focus(ctx: Context) -> str:
                           "note": f"No current state (last reported {int(age // 60)} min ago — "
                                   "browser possibly closed). Please ask the user to open the page "
                                   "and select text if needed."})
-        parsed = _parse_focus_url(row.url)
-        if not parsed:
-            return _json({"focus": None,
-                          "note": f"The user is on a page from which the course cannot be derived ({row.url}). "
-                                  "Please ask the user which course they mean."})
-        course_id, page, entity_type, entity_id = parsed
-        course = session.get(Course, course_id)
-        course_name = course.name if course else f"Course {course_id}"
-        # Access check: same path as all other course tools.
-        try:
-            _u, token, role = _auth(ctx, session, course_id, tool_name="get_user_focus")
-        except McpToolError as e:
-            reason = str(e)
-            note = (f"The user currently has open: {course_name} – page \"{page}\" — but "
-                    f"this token has no access there. Reason: {reason}")
-            return _json({
-                "focus": page,
-                "course_id": course_id,
-                "course": course_name,
-                "access": "denied",
-                "note": note,
-            })
-        can_write = _token_access(session, token).get(course_id) == "write" and _is_tutor(role)
-        result = {
-            "focus": page,
-            "course_id": course_id,
-            "course": course_name,
-            "role": ROLE_LABELS[role],
-            "can_write": can_write,
-            "updated_seconds_ago": int(age),
-        }
-        if entity_type:
-            result["entity"] = {
-                "type": entity_type,
-                "id": entity_id,
-                "title": _focus_entity_title(session, entity_type, entity_id),
-            }
-        section = None
-        if page == "script" and row.section_id:
-            s = session.get(ScriptSection, row.section_id)
-            if s and s.course_id == course_id:
-                section = {"id": s.id, "title": s.title}
-                result["section"] = section
-        if page in ("slides", "slides_present") and (row.slide_index is not None or row.slide_text):
-            slide: dict = {}
-            if row.slide_index is not None:
-                slide["index"] = row.slide_index
-            if row.slide_count:
-                slide["count"] = row.slide_count
-            if row.slide_text:
-                slide["text"] = row.slide_text
-            result["slide"] = slide
-        if row.selection:
-            result["selection"] = row.selection
-            if row.selection_context:
-                result["selection_context"] = row.selection_context
-                if row.selection_offset is not None:
-                    result["selection_offset"] = row.selection_offset
-        result["hint"] = _focus_hint(page, entity_id, section, can_write)
-        return _json(result)
+        result = focus_info(session, user, token, row)
+        (_MCP_CALL.get() or {})["course_id"] = result.get("course_id")  # usage statistics
+        return _json({**result, "updated_seconds_ago": int(age)})
+
+
+# ─── Profiles (AI chat only, see _AI_CHAT_TOOLS) ────────────────────────────
+
+def _profile_dict(u: User, me: User, text: str) -> dict:
+    return {"username": u.username, "name": u.name, "url": f"{_MCP_BASE}/u/{quote(u.username)}",
+            **({"is_current_user": True} if u.id == me.id else {}), "profile": text}
+
+
+@mcp_tool
+async def read_profile(ctx: Context, username: str = "") -> str:
+    """Name and profile description (Markdown) of a user; without username: the
+    current user's own profile."""
+    with Session(engine) as session:
+        me, _token, _ = _auth(ctx, session, None, tool_name="read_profile")
+        u = username_service.find_user_by_username(session, username.strip().lstrip("@")) if username.strip() else me
+        if not u:
+            raise McpToolError("User not found (search_users finds usernames).")
+        return _json(_profile_dict(u, me, u.profile or ""))
+
+
+@mcp_tool
+async def edit_profile(ctx: Context, edits: Optional[list[dict]] = None,
+                       profile: Optional[str] = None) -> str:
+    """Edits the current user's OWN profile description (Markdown with LaTeX). It is
+    PUBLIC, even without login — only call this when the user asked for it. Read
+    it first with read_profile. Every change is versioned.
+
+    Specify exactly ONE of:
+    - edits: targeted edits (preferred for existing text) — "heading" = existing
+      heading, verbatim; failed edits are reported as warnings, the others are applied:
+        {"op": "replace_section", "heading": "## Theses", "content": "…"}
+        {"op": "insert_after", "heading": "## Theses", "content": "…"}
+        {"op": "delete_section", "heading": "## Old"}
+        {"op": "replace_span", "old": "…", "new": "…"}   ("old" must occur uniquely)
+    - profile: COMPLETE new text (replacement; "" = clear)"""
+    if bool(edits) == (profile is not None):
+        raise McpToolError("Specify exactly one of 'edits' (targeted) or 'profile' (complete replacement).")
+    with Session(engine) as session:
+        me, _token, _ = _auth(ctx, session, None, tool_name="edit_profile")
+        warnings = None
+        if edits:
+            try:
+                profile, _applied, warnings = apply_content_edits(
+                    (me.profile or "").replace("\r\n", "\n"), edits)
+            except ContentEditError as e:
+                raise McpToolError(str(e))
+        text = profile.strip()
+        if len(text) > 50_000:
+            raise McpToolError("The profile is too long (max. 50000 characters).")
+        _secure_old_state(session, me, "profile", me.id)
+        me.profile = text or None
+        session.add(me)
+        session.commit()
+        version_id = _mcp_version_note(session, me, "profile", me.id)["version_id"]
+        return _json({"title": me.name, "url": f"{_MCP_BASE}/u/{quote(me.username)}",
+                      "version_id": version_id,
+                      "note": 'The user can undo this in the chat or via "Versions" in their profile settings.'
+                              if version_id else _MCP_NOOP_VERSION_NOTE,
+                      "warnings": warnings, "profile": text})
+
+
+@mcp_tool
+async def search_users(ctx: Context, query: str = "") -> str:
+    """Find people by name, username or the content of their profile
+    (research interests, offered theses, hobbies, groups …), e.g. to suggest contacts.
+
+    query: a few distinctive keywords, not a sentence; users matching more
+    keywords come first (parts of words match too). Profiles are written in
+    different languages: include synonyms and translations, e.g. "computer
+    graphics grafik thesis bachelorarbeit". Without query: all users who wrote a
+    profile. Judge yourself from the text whether a person really fits."""
+    with Session(engine) as session:
+        me, _token, _ = _auth(ctx, session, None, tool_name="search_users")
+        words = {w for w in re.split(r"[\s,;]+", query.lower()) if len(w) > 1}
+        found = []
+        for u in session.exec(select(User).order_by(User.name)).all():
+            text = f"{u.name} {u.username} {u.profile or ''}".lower()
+            hits = [w for w in words if w in text]
+            if hits or (not query.strip() and u.profile):
+                found.append((len(hits), u, hits))
+        found.sort(key=lambda f: -f[0])  # stable: then by name
+        users = []
+        for _n, u, hits in found[:20]:
+            text = u.profile or ""
+            if len(text) > 1500:
+                in_text = [w for w in hits if w in text.lower()]
+                text = "\n…\n".join(_snippet(text, w, 300) for w in in_text[:3]) or text[:1000] + "…"
+            users.append(_profile_dict(u, me, text))
+        return _json({"total": len(found), "users": users,
+                      "hint": "Long profiles are shortened: read_profile(username) returns the full text."})
 
 
 @mcp_tool
@@ -1159,6 +1287,8 @@ async def _workspace_changes(**params) -> dict:
         entry = cleaned["files"][i]
         if src.startswith("data:"):
             raw = _decode_data_url(src)
+        elif src.startswith("workspace:"):
+            raw = await _ai_workspace_file(src)
         elif src.startswith(("http://", "https://")):
             raw = await _fetch_file_bytes(src, WS_MAX_FILE_BYTES, timeout=60.0)
         else:
@@ -1619,6 +1749,7 @@ async def edit_reference(
                 "Nothing to change: specify at least one field (key, title, authors, "
                 "entry_type, year, venue, detail, address, doi, url, note, description)."
             )
+        _secure_old_state(session, user, "reference", int(existing.id))
         if key is not None:
             k = key.strip()
             if not _REF_KEY_RE.fullmatch(k):
@@ -1643,7 +1774,7 @@ async def edit_reference(
         version_note = _mcp_version_note(session, user, "reference", int(existing.id), version_label)
         return _json(_ref_dict(existing) | {
             "changed": changed,
-            "note": version_note,
+            **version_note,
         })
 
 
@@ -1964,6 +2095,24 @@ def _decode_data_url(source: str) -> bytes:
         return base64.b64decode(m.group(1))
     except ValueError:
         raise McpToolError("Invalid base64 in the data URL.")
+
+
+async def _ai_workspace_file(src: str) -> bytes:
+    """'workspace:<path>' → file from the user's AI workspace. Only for the AI
+    chat (prompts/ai_assistant_prompt.py): files need not pass through the model."""
+    call = _MCP_CALL.get() or {}
+    if not call.get("ai"):
+        raise McpToolError("workspace: files are only available in the AICampus AI chat.")
+    path = src.removeprefix("workspace:").strip().removeprefix("/workspace/")
+
+    def read() -> bytes:
+        with Session(engine) as session:
+            return ai_workspace.with_files(session, call["user_id"],
+                                           lambda client, key: client.read_file(key, quote(path)))
+    try:
+        return await asyncio.to_thread(read)
+    except ComputeAgentError as e:
+        raise McpToolError(f"'{path}' could not be read from the AI workspace: {e}")
 
 
 # Wikimedia file URLs (path /wikipedia/<lang>/… or /wikimedia/<project>/…):
@@ -2471,6 +2620,7 @@ async def edit_content(
             raise McpToolError("The title must not be empty.")
         if type == "script_section":
             section = _resolve(session, ScriptSection, course_id, ref, "Script chapter")
+            _secure_old_state(session, user, "script_section", int(section.id))
             warnings = None
             if full_rewrite:
                 new_content, applied = content, None
@@ -2495,7 +2645,7 @@ async def edit_content(
             session.commit()
             sync_media_usages(session, course_id)
             version_note = _mcp_version_note(session, user, "script_section", int(section.id), version_label)
-            if vis_changed and version_note == _MCP_NOOP_VERSION_NOTE:  # visibility not versioned → send live event ourselves
+            if vis_changed and not version_note["version_id"]:  # visibility not versioned → send live event ourselves
                 notify.push_content_updated(session, course_id, "script_section", int(section.id))
             return _json({
                 "id": section.id,
@@ -2506,13 +2656,14 @@ async def edit_content(
                     else f"{applied} edit(s) applied" if partial
                     else "metadata only changed"
                 ),
-                "content": section.content,
+                **version_note,
                 "warnings": warnings,
-                "note": version_note,
+                "content": section.content,
             })
         material = _resolve(session, CourseMaterial, course_id, ref, "Slide deck")
         if material.material_type != MaterialType.SLIDES:
             raise McpToolError("This material is not a slide deck (MCP edits: slide decks only).")
+        _secure_old_state(session, user, "slide_deck", int(material.id))
         try:
             if full_rewrite:
                 new_content = content
@@ -2538,7 +2689,7 @@ async def edit_content(
         session.commit()
         sync_media_usages(session, course_id)
         version_note = _mcp_version_note(session, user, "slide_deck", int(material.id), version_label)
-        if vis_changed and version_note == _MCP_NOOP_VERSION_NOTE:  # visibility not versioned → send live event ourselves
+        if vis_changed and not version_note["version_id"]:  # visibility not versioned → send live event ourselves
             notify.push_content_updated(session, course_id, "slide_deck", int(material.id))
         return _json({
             "id": material.id,
@@ -2549,8 +2700,8 @@ async def edit_content(
                 else f"{len(edits)} edit(s) applied" if partial
                 else "metadata only changed"
             ),
+            **version_note,
             "content": material.content,
-            "note": version_note,
         })
 
 
@@ -2605,6 +2756,7 @@ async def edit_applet(
         applet = _resolve_media(session, course_id, ref, "Applet")
         if applet.media_type != "applet":
             raise McpToolError(f"Medium '{applet.title}' is not an applet.")
+        _secure_old_state(session, user, "applet", int(applet.id))
         parts = []
         if format is not None and format != media_service.applet_format_of(applet.file_path):
             # Format change FIRST (file is renamed), then possibly content.
@@ -2657,7 +2809,7 @@ async def edit_applet(
             "format": media_service.applet_format_of(applet.file_path),
             "changed": "; ".join(parts),
             **({"hint": "The Markdown reference in the course content still points to the applet (path unchanged) — after a title change, adjust the alt text of the reference via edit_content if needed."} if title is not None else {}),
-            "note": version_note,
+            **version_note,
         })
 
 
@@ -2846,6 +2998,8 @@ async def create_image(
             raise McpToolError("source is missing (data URL or http(s) URL).")
         if src.lower().startswith("data:"):
             data = _decode_data_url(src)
+        elif src.startswith("workspace:"):
+            data = await _ai_workspace_file(src)
         else:
             data = await _fetch_image_bytes(
                 src, max_bytes=media_service.MAX_VIDEO_BYTES, timeout=120.0
@@ -3381,6 +3535,7 @@ async def edit_task(
                 "is_visible, text_template, mc_questions, applet_src, files, delete_files, "
                 "folders, env, workspace_image, workspace_engines)."
             )
+        _secure_old_state(session, user, "task", int(task.id))
         _validate_deadline(deadline)
         if max_attempts is not None and max_attempts < 1:
             raise McpToolError("max_attempts must be ≥ 1 (omitted = unlimited).")
@@ -3477,7 +3632,7 @@ async def edit_task(
             "max_points": task.max_points,
             "changed": changed,
             **({"workspace": _ws_summary(ws_result)} if _ws_summary(ws_result) else {}),
-            "note": version_note,
+            **version_note,
         })
 
 
@@ -3518,6 +3673,8 @@ async def set_upload_task_file(
             raise McpToolError("source must not be empty.")
         if src.startswith("data:"):
             data = _decode_data_url(src)
+        elif src.startswith("workspace:"):
+            data = await _ai_workspace_file(src)
         elif src.startswith(("http://", "https://")):
             data = await _fetch_file_bytes(src, UPLOAD_MAX_FILE_BYTES)
         else:

@@ -121,6 +121,7 @@
       if (typeof closeNotifMenu === "function") closeNotifMenu();
       if (typeof closeUserMenu === "function") closeUserMenu();
       if (typeof closeMobileMenu === "function") closeMobileMenu();
+      if (window.aiClosePanel) aiClosePanel(); // DM or AI, never both
       loadChats().catch(() => {});
       // Messages that arrived in the active chat during the
       // closed phase: reload immediately instead of waiting for the first 4 s poll tick
@@ -312,6 +313,8 @@
     dmOpenNewChat(chat.can_manage ? "manage" : "view");
   };
 
+  const draft = chatDraft("dm", $("dm-input")); // unsent text per chat
+
   async function selectChat(chatId, chatDict) {
     state.activeChatId = chatId;
     state.pendingChat = chatDict || null;
@@ -338,6 +341,7 @@
       emptyEl.classList.add("hidden");
       $("dm-messages").classList.remove("hidden");
       $("dm-composer").classList.remove("hidden");
+      draft.open(chatId);
       appendMessages(msgs, true);
       markChatRead();
     } catch (e) {
@@ -547,20 +551,19 @@
   // ─── Sending ────────────────────────────────────────────────────
 
   async function dmSend() {
-    const input = $("dm-input");
-    const content = input.value.trim();
-    if (!content || state.activeChatId == null) return;
-    input.value = "";
-    input.style.height = "";
+    const chatId = state.activeChatId;
+    const content = $("dm-input").value.trim();
+    if (!content || chatId == null) return;
+    draft.set(chatId, "");
     try {
-      const msg = await api(`/api/dm/chats/${state.activeChatId}/messages`, {
+      const msg = await api(`/api/dm/chats/${chatId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content }),
       });
-      appendMessages([msg], true);
+      if (state.activeChatId === chatId) appendMessages([msg], true);
     } catch (e) {
-      input.value = content;
+      draft.set(chatId, content);
       showToast(e.message, "error");
     }
   }
@@ -871,6 +874,7 @@
       });
       input.addEventListener("input", () => {
         input.style.height = "";
+        if (!input.value || !input.scrollHeight) return; // empty or not visible
         // scrollHeight includes the padding, but with border-box not the
         // border — without compensation the field shrinks on the first keystroke
         // and shows a mini scrollbar (as in the forum).

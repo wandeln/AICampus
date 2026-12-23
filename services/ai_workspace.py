@@ -15,7 +15,10 @@ import base64
 import hashlib
 import json
 import logging
+import threading
 import time
+from collections import defaultdict
+from pathlib import Path
 
 import httpx
 from sqlmodel import Session
@@ -23,12 +26,13 @@ from sqlmodel import Session
 from compute_agent.auth import make_token
 from compute_agent.image_spec import image_tags as _image_tags
 from config import AI_CONTEXT_TOKENS, AI_ENGINE, AI_OUTPUT_TOKENS, PUBLIC_DOMAIN
+from database.base import engine
 from prompts.ai_assistant_prompt import AI_ASSISTANT_PROMPT
 from services import ai_token
-from services.compute_client import ComputeAgentError, ComputeAgentUnavailable
+from services.compute_client import ComputeAgentError, ComputeAgentUnavailable, ComputeClient
 from services.i18n import tr
 from services.settings_resolver import get_effective_llm_config
-from services.workspace_service import workspace_key, workspace_service
+from services.workspace_service import delete_workspace_backup, workspace_key, workspace_service
 
 logger = logging.getLogger(__name__)
 
@@ -100,13 +104,17 @@ def _config(model: str) -> dict:
             "timeout": 120000,
         }},
         # No confirmations (user decision); the chat has no UI for "question"
-        "permission": {"*": "allow", "question": "deny"},
+        # and sends the user's page/selection with every message.
+        "permission": {"*": "allow", "question": "deny", "aicampus_get_user_focus": "deny"},
         "agent": {"campus": {"mode": "primary", "prompt": AI_ASSISTANT_PROMPT}},
         "default_agent": "campus",
     }
 
 
-# Idempotent start: keep a healthy server with the same stamp (config + day)
+# OpenCode reads the MCP tool list only at its start → new code, new start
+_MCP_HASH = hashlib.sha256((Path(__file__).parent.parent / "api/mcp_server.py").read_bytes()).hexdigest()
+
+# Idempotent start: keep a healthy server with the same stamp (config + MCP code + day)
 # and never interrupt a running answer; otherwise (re)start with a new token.
 _START_SCRIPT = r"""
 umask 077; mkdir -p /tmp/ai /workspace/.ai; cd /workspace
@@ -135,7 +143,7 @@ tail -c 1500 /tmp/ai/log >&2; exit 1
 def _start_command(user_id: int, model: str) -> str:
     config = json.dumps(_config(model))
     stamp = hashlib.sha256(
-        f"{config}|{_START_SCRIPT}|{int(time.time() // 86400)}".encode()).hexdigest()[:16]
+        f"{config}|{_MCP_HASH}|{_START_SCRIPT}|{int(time.time() // 86400)}".encode()).hexdigest()[:16]
     env = {
         "PORT": str(PORT), "STAMP": stamp,
         "PW": ai_token.server_password(user_id),
@@ -153,6 +161,44 @@ def _agent(session: Session) -> dict:
     return agent
 
 
+_open_locks: defaultdict[int, threading.Lock] = defaultdict(threading.Lock)
+
+
+def _open(session: Session, agent: dict, user_id: int) -> ComputeClient | None:
+    """Start the container incl. backup restore (blocking, idempotent).
+
+    None while the image is still being built."""
+    client = workspace_service.client_for(agent)
+    status = client.images_spec_status([IMAGE_SPEC])[0]
+    if not status.get("installed"):
+        if status.get("failed"):
+            logger.error("AI image build failed on %s: %s", agent["name"], status.get("error"))
+        client.images_install(IMAGE_SPEC)
+        return None
+    key = ws_key(user_id)
+    with _open_locks[user_id]:  # chat and file view may start it at the same time
+        result = client.create_workspace(key, _SPEC)
+        if result.get("held"):
+            client.start_workspace(key)
+        if result.get("fresh"):
+            workspace_service._restore_backup_if_any(client, key)
+    return client
+
+
+def with_files(session: Session, user_id: int, call):
+    """call(client, key) on the user's files (blocking); starts the container if needed."""
+    agent, key = _agent(session), ws_key(user_id)
+    try:
+        return call(workspace_service.client_for(agent), key)
+    except ComputeAgentError as e:
+        if e.status != 409:  # 409 = container does not exist or is stopped
+            raise
+    client = _open(session, agent, user_id)
+    if client is None:
+        raise ComputeAgentError(tr("The AI workspace is being set up. This happens only once and takes a few minutes …"), 503)
+    return call(client, key)
+
+
 def ensure(session: Session, user_id: int) -> "OpenCode | None":
     """Start container + OpenCode server if needed (blocking, idempotent).
 
@@ -162,24 +208,40 @@ def ensure(session: Session, user_id: int) -> "OpenCode | None":
         raise ComputeAgentError(tr("The AI assistant requires PUBLIC_DOMAIN to be configured."), 503)
     agent = _agent(session)
     model = get_effective_llm_config(session)["model"]
-    client = workspace_service.client_for(agent)
-    status = client.images_spec_status([IMAGE_SPEC])[0]
-    if not status.get("installed"):
-        if status.get("failed"):
-            logger.error("AI image build failed on %s: %s", agent["name"], status.get("error"))
-        client.images_install(IMAGE_SPEC)
+    client = _open(session, agent, user_id)
+    if client is None:
         return None
-    key = ws_key(user_id)
-    result = client.create_workspace(key, _SPEC)
-    if result.get("held"):
-        client.start_workspace(key)
-    if result.get("fresh"):
-        workspace_service._restore_backup_if_any(client, key)
-    run = client.exec_sync(key, _start_command(user_id, model), timeout=60)
+    run = client.exec_sync(ws_key(user_id), _start_command(user_id, model), timeout=60)
     if run.get("exit_code") != 0:
         logger.error("OpenCode start failed (user %s): %s", user_id, (run.get("stderr") or "")[-1500:])
         raise ComputeAgentError(tr("The AI assistant could not be started."), 502)
     return OpenCode(agent, user_id)
+
+
+def reset(session: Session, user_id: int) -> None:
+    """Delete container, files and sessions; the next use starts empty."""
+    agent, key = _agent(session), ws_key(user_id)
+    delete_workspace_backup(key)
+    workspace_service.client_for(agent).delete_workspace(key)
+    delete_in_background(user_id, skip=agent["url"])  # leftovers from an engine change
+
+
+def delete_in_background(user_id: int, skip: str | None = None) -> None:
+    """Delete container, files and sessions of a user on all engines (best effort)."""
+    def work() -> None:
+        key = ws_key(user_id)
+        delete_workspace_backup(key)
+        with Session(engine) as session:
+            agents = workspace_service.get_agents(session, None)
+        for agent in agents:
+            if agent["url"] == skip:
+                continue
+            try:
+                workspace_service.client_for(agent).delete_workspace(key)
+            except ComputeAgentError as e:
+                logger.warning("AI workspace %s on %s not deleted: %s", key, agent["name"], e)
+
+    threading.Thread(target=work, daemon=True).start()
 
 
 class OpenCode:
@@ -203,6 +265,10 @@ class OpenCode:
 
     async def create_session(self, title: str = "") -> str:
         return (await self._call("POST", "/session", {"title": title} if title else {}))["id"]
+
+    async def sessions(self) -> list[str]:
+        """IDs of the chat sessions (without sub-sessions of agents)."""
+        return [s["id"] for s in await self._call("GET", "/session") if not s.get("parentID")]
 
     async def delete_session(self, session_id: str) -> None:
         await self._call("DELETE", f"/session/{session_id}")

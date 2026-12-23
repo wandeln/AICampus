@@ -2125,12 +2125,12 @@
         const text = await res.text();
         // Meanwhile typed or switched file → do not touch the editor
         if (state.currentFile !== path || state.dirty || cm.getValue() === text) return;
-        const cur = cm.getCursor(), pos = cm.getScrollInfo();
+        const cur = cm.getCursor(), scroller = cm.getScrollerElement(), top = scroller.scrollTop;
         state.suppressChange = true;
         cm.setValue(text);
         state.suppressChange = false;
-        cm.setCursor(cur, null, { scroll: false });
-        cm.scrollTo(pos.left, pos.top);
+        cm.setCursor(cur.line, cur.ch, { scroll: false });
+        scroller.scrollTop = top;
       } catch (err) { /* offline → next event */ }
     }
 

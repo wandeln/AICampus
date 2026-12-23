@@ -1895,6 +1895,41 @@ class McpClientContext(SQLModel, table=True):
     slide_text: Optional[str] = Field(default=None, max_length=2000)
     updated_at: datetime = Field(default_factory=datetime.now, index=True)
 
+
+class AiChat(SQLModel, table=True):
+    """Chat of a user with the AI assistant (services/ai_chat.py).
+
+    session_id = OpenCode session in the user's container (working context);
+    the history shown in the UI lives in AiMessage. New table → create_all."""
+    __tablename__ = "ai_chats"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    title: str = Field(default="", max_length=200)
+    session_id: Optional[str] = Field(default=None, max_length=100)
+    unread: bool = Field(default=False)  # answer finished while nobody was watching
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
+
+
+class AiMessage(SQLModel, table=True):
+    """User message or complete answer (all steps) of the AI assistant.
+
+    parts: [{"t": "text", "text"} | {"t": "tool", "tool", "state", …}].
+    New table → create_all."""
+    __tablename__ = "ai_messages"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    chat_id: int = Field(foreign_key="ai_chats.id", index=True)
+    role: str = Field(max_length=10)  # "user" | "assistant"
+    parts: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    status: str = Field(default="done", max_length=10)  # running | done | stopped | error
+    error: str = Field(default="", max_length=500)
+    # Number of OpenCode messages before this answer (to resume after a restart)
+    session_offset: Optional[int] = Field(default=None)
+    created_at: datetime = Field(default_factory=datetime.now)
+
+
 # ═══════════════════════════════════════════════════════════════════
 # SLIDE NOTES (pen/whiteboard, live shared — docs/LLM-plans/slide-annotations-live-share.md)
 # ═══════════════════════════════════════════════════════════════════

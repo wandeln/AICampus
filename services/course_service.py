@@ -58,6 +58,7 @@ from services import i18n
 from services import course_files_service
 from services import import_service
 from services import media_service
+from services import notifications
 from services import task_clone
 from services import trash_service
 from services import version_service
@@ -184,6 +185,7 @@ def create_course(session: Session, user: User, name: str, description: str = ""
         created_by=user.id,  # type: ignore[arg-type]
     ))
     session.commit()
+    notifications.push_content_updated(session, course.id, "course", course.id)  # open home page (dashboard.html)
     return course
 
 

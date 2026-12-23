@@ -267,6 +267,7 @@
   (() => {
     const btns = document.querySelectorAll('[data-kurse-filter]');
     const views = document.querySelectorAll('[data-kurse-view]');
+    views.forEach((v) => [...v.children].forEach((c) => { c._html = c.outerHTML; }));  // as delivered, for the live update below
     const search = document.getElementById('kurse-search');
     const noMatch = document.getElementById('kurse-no-match');
     const langSel = document.getElementById('kurse-lang');
@@ -300,18 +301,48 @@
         b.classList.toggle('text-gray-600', !on);
       });
     }
+    // Load teasers in visible cards (defer: data-src)
+    const loadTeasers = () => document.querySelectorAll('[data-kurse-view="' + current + '"] [data-src]').forEach((x) => { x.src = x.dataset.src; x.removeAttribute('data-src'); });
     btns.forEach((b) => b.addEventListener('click', () => {
       current = b.dataset.kurseFilter;
       const url = new URL(location.href);
       if (current === 'meine') url.searchParams.delete('kurse'); else url.searchParams.set('kurse', current);
       history.replaceState(history.state, '', url);
       apply();
-      // Teaser in jetzt sichtbaren Karten nachladen (defer: data-src)
-      document.querySelectorAll('[data-kurse-view="' + current + '"] [data-src]').forEach((x) => { x.src = x.dataset.src; x.removeAttribute('data-src'); });
+      loadTeasers();
     }));
     search.addEventListener('input', apply);
     if (langSel) langSel.addEventListener('change', () => { localStorage.setItem('kurse-lang', langSel.value); apply(); });
     apply();
+
+    // Live: course created or settings changed (MCP, other tab) → fetch the page
+    // quietly and swap only changed cards (the others keep their running teaser)
+    document.addEventListener('DOMContentLoaded', () => aicampusWatchContent(null, async (data) => {
+      if (!data.resync && data.entity_type !== 'course') return;
+      try {
+        const res = await fetch('/', { credentials: 'same-origin', cache: 'no-store', headers: { 'HX-Request': 'true' } });  // header: not a page view
+        if (!res.ok || res.redirected) return;
+        const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+        views.forEach((v) => {
+          const old = [...v.children];
+          const cards = [...doc.querySelector(`[data-kurse-view="${v.dataset.kurseView}"]`).children].map((c) => {
+            const same = old.find((o) => o._html === c.outerHTML);
+            if (same) return same;
+            c._html = c.outerHTML;
+            return c;
+          });
+          if (cards.length !== old.length || cards.some((c, i) => c !== old[i])) {
+            old.filter((o) => !cards.includes(o)).forEach((o) => o.remove());
+            // Move only what is out of place (moving an iframe reloads it)
+            cards.forEach((c, i) => { if (v.children[i] !== c) v.insertBefore(c, v.children[i] || null); });
+          }
+        });
+        const nav = doc.querySelectorAll('[data-course-nav]');
+        document.querySelectorAll('[data-course-nav]').forEach((n, i) => { if (nav[i]) n.innerHTML = nav[i].innerHTML; });
+        apply();
+        if (document.documentElement.dataset.dashTab === 'kurse') loadTeasers();
+      } catch (e) { /* quiet update: next event */ }
+    }));
   })();
   </script>
 

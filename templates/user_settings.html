@@ -1,13 +1,170 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="max-w-2xl mx-auto">
+{% if current_user.ai_chat %}<link rel="stylesheet" href="{{ asset('css/workspace.css') }}">{% endif %}
+<div class="max-w-6xl mx-auto">
 
-  <!-- Header -->
-  <div class="mb-8">
-    <h1 class="text-3xl font-bold text-gray-800">{{ _("My settings") }}</h1>
-    <p class="text-gray-500 mt-1">{{ _("Change your name or password here.") }}</p>
+  <h1 class="text-3xl font-bold text-gray-800 mb-8">{{ _("My settings") }}</h1>
+
+  <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+    <!-- Navigation: /settings#<tab> or #<id of a card> (see showHash) -->
+    <div class="space-y-2">
+      <button type="button" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="settings">
+        ⚙️ {{ _("Settings") }}
+      </button>
+      <button type="button" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="profil">
+        👤 {{ _("Profile") }}
+      </button>
+      <button type="button" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="mcp">
+        🔌 MCP
+      </button>
+      {% if current_user.ai_chat %}
+      <button type="button" class="settings-tab w-full text-left px-4 py-3 rounded-lg text-gray-600 hover:bg-blue-100 transition" data-tab="ai">
+        ✨ {{ _("AI assistant") }}
+      </button>
+      {% endif %}
+    </div>
+
+    <div class="lg:col-span-3 min-w-0">
+
+  <div id="tab-settings" class="settings-panel max-w-2xl">
+
+  <!-- Change name -->
+  <div id="name" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+    <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Change name") }}</h2>
+    <form id="name-form" class="flex items-center gap-3 justify-between">
+      <input
+        type="text"
+        id="new_name"
+        name="new_name"
+        value="{{ current_user.name }}"
+        placeholder="{{ _('Your name') }}"
+        class="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        maxlength="200"
+        style="max-width: calc(100% - 120px)"
+      />
+      <button
+        type="submit"
+        class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition"
+      >
+        {{ _("Save") }}
+      </button>
+    </form>
+    <p class="text-xs text-gray-400 mt-2">{{ _("Just enter your new name and click Save.") }}</p>
   </div>
+
+  <!-- Language (UI) -->
+  <div id="language" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+    <h2 class="text-lg font-semibold text-gray-700 mb-4">🌐 {{ _("Language") }}</h2>
+    <select id="ui-language-select" onchange="setUiLanguage(this.value)"
+            class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+      {% for code, name in ui_languages().items() %}
+      <option value="{{ code }}" {% if code == ui_lang() %}selected{% endif %}>{{ lang_flag(code) }} {{ name }}</option>
+      {% endfor %}
+    </select>
+    <p class="text-xs text-gray-400 mt-3">{{ _("Language of the platform (menus, buttons, notifications). The language of a course's content is set by its lecturers.") }}</p>
+  </div>
+
+  <!-- Change password -->
+  <div id="passwort" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+    <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Change password") }}</h2>
+
+    {% if use_ldap %}
+    <div class="text-sm text-gray-500 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+      <p>{{ _("Your account uses {ldap}.", ldap='<strong>%s</strong>'|format(_("LDAP authentication")))|safe }}</p>
+      <p class="mt-1">{{ _("Password changes are not possible here. Contact your system administrator.") }}</p>
+    </div>
+    {% else %}
+    <form id="password-form" class="space-y-3">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">{{ _("Current password") }}</label>
+        <input
+          type="password"
+          id="current_password"
+          name="current_password"
+          class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          placeholder="{{ _('Current password') }}"
+          maxlength="128"
+        />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">{{ _("New password") }}</label>
+        <input
+          type="password"
+          id="new_password"
+          name="new_password"
+          class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          placeholder="{{ _('New password') }}"
+          maxlength="128"
+        />
+      </div>
+      <button
+        type="submit"
+        class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition"
+      >
+        {{ _("Change password") }}
+      </button>
+    </form>
+    <p class="text-xs text-gray-400 mt-2">{{ _("The current password is required for confirmation.") }}</p>
+    {% endif %}
+  </div>
+
+  <!-- Push notifications (M3) -->
+  {% if push_config.enabled %}
+  <div id="push" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+    <h2 class="text-lg font-semibold text-gray-700 mb-2">🔔 {{ _("Push notifications") }}</h2>
+    <p class="text-sm text-gray-600">
+      {{ _("Receive a push message on this device when AICampus is in the background — e.g. for new forum messages, answers to your lecture-notes questions or finished LLM feedback.") }}
+    </p>
+    <div id="push-settings-body" class="mt-4 hidden">
+      <p id="push-settings-status" class="text-sm mb-3"></p>
+      <button type="button" id="push-settings-btn" class="px-4 py-2 rounded-lg text-sm font-medium transition"></button>
+    </div>
+    <p id="push-settings-unsupported" class="mt-4 text-sm text-gray-400 hidden">
+      {{ _("This browser cannot display web push messages.") }}
+    </p>
+  </div>
+  {% endif %}
+
+  <!-- Danger zone -->
+  <div id="dangerzone" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-red-200 p-6 mb-6">
+    <h2 class="text-lg font-semibold text-red-600 mb-2">⚠️ Dangerzone</h2>
+
+    {% if current_user.role == "Admin" %}
+    <p class="text-sm text-gray-600">
+      {{ _("Admin accounts cannot delete themselves. Please have another admin remove your account.") }}
+    </p>
+    {% else %}
+    <p class="text-sm text-gray-600 mb-4">
+      {{ _("Your account will be {anon} and your personal data (submissions, forum posts, lecture-notes questions, tokens, …) permanently deleted. Courses and course content you created are kept.", anon='<strong>%s</strong>'|format(_("anonymized")))|safe }}
+    </p>
+    <div class="flex flex-col sm:flex-row gap-3">
+      <input
+        type="text"
+        id="delete_username"
+        placeholder="{{ _('Username for confirmation') }}"
+        autocomplete="off"
+        spellcheck="false"
+        class="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+      />
+      <button
+        type="button"
+        id="delete-account-btn"
+        class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition shrink-0"
+      >
+        {{ _("Delete account") }}
+      </button>
+    </div>
+    <p class="text-xs text-gray-400 mt-2">
+      {{ _("Enter your username to confirm the deletion.") }}
+    </p>
+    {% endif %}
+  </div>
+
+  </div>
+
+  <div id="tab-profil" class="settings-panel max-w-2xl hidden">
 
   <!-- Profile picture -->
   <div id="avatar" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
@@ -94,42 +251,6 @@
     <p class="text-xs text-gray-400 mt-3">{{ _("Username and role cannot be changed.") }}</p>
   </div>
 
-  <!-- Language (UI) -->
-  <div id="language" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-4">🌐 {{ _("Language") }}</h2>
-    <select id="ui-language-select" onchange="setUiLanguage(this.value)"
-            class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-      {% for code, name in ui_languages().items() %}
-      <option value="{{ code }}" {% if code == ui_lang() %}selected{% endif %}>{{ lang_flag(code) }} {{ name }}</option>
-      {% endfor %}
-    </select>
-    <p class="text-xs text-gray-400 mt-3">{{ _("Language of the platform (menus, buttons, notifications). The language of a course's content is set by its lecturers.") }}</p>
-  </div>
-
-  <!-- Change name -->
-  <div id="name"class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Change name") }}</h2>
-    <form id="name-form" class="flex items-center gap-3 justify-between">
-      <input
-        type="text"
-        id="new_name"
-        name="new_name"
-        value="{{ current_user.name }}"
-        placeholder="{{ _('Your name') }}"
-        class="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-        maxlength="200"
-        style="max-width: calc(100% - 120px)"
-      />
-      <button
-        type="submit"
-        class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition"
-      >
-        {{ _("Save") }}
-      </button>
-    </form>
-    <p class="text-xs text-gray-400 mt-2">{{ _("Just enter your new name and click Save.") }}</p>
-  </div>
-  
   <!-- Bio (public) -->
   <div id="steckbrief" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <div class="flex items-center justify-between mb-1">
@@ -140,8 +261,19 @@
       {{ _("Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies. Your profile description is public at {link}.", link='<a href="/u/%s" class="text-blue-600 hover:underline">/u/%s</a>'|format(current_user.username|e, current_user.username|e))|safe }}
     </p>
     <div id="profile-editor-container">
-      <div class="flex items-center justify-between mb-2">
-        <p class="text-xs text-gray-400">💡 {{ _("Markdown and LaTeX ($...$) are supported.") }}</p>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-stretch gap-2">
+          <span id="profile-versions" class="flex [&_.av-status]:hidden"></span>
+          <button
+            type="button"
+            id="profile-save-btn"
+            class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled
+          >
+            {{ _("Save") }}
+          </button>
+          <span id="profile-save-status" class="self-center text-sm text-gray-400"></span>
+        </div>
         <!-- Edit/preview toggle group is injected here by createMdSplitView -->
         <div id="profile-preview-anchor" class="flex items-center"></div>
       </div>
@@ -150,79 +282,12 @@
                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 placeholder="{{ _('Who are you?\n\n## Research interests\n…\n\n## Theses\n- Topic 1\n- Topic 2\n\n## Hobbies\n…') }}">{{ profile_md }}</textarea>
     </div>
-    <div class="mt-3 flex items-center gap-3">
-      <button
-        type="button"
-        id="profile-save-btn"
-        class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"
-        disabled
-      >
-        {{ _("Save") }}
-      </button>
-      <span id="profile-save-status" class="text-sm text-gray-400"></span>
-    </div>
+    <p class="text-xs text-gray-400 mt-2">💡 {{ _("Markdown and LaTeX ($...$) are supported.") }}</p>
   </div>
 
-  <!-- Change password -->
-  <div id="passwort" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ _("Change password") }}</h2>
-
-    {% if use_ldap %}
-    <div class="text-sm text-gray-500 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-      <p>{{ _("Your account uses {ldap}.", ldap='<strong>%s</strong>'|format(_("LDAP authentication")))|safe }}</p>
-      <p class="mt-1">{{ _("Password changes are not possible here. Contact your system administrator.") }}</p>
-    </div>
-    {% else %}
-    <form id="password-form" class="space-y-3">
-      <div>
-        <label class="block text-sm font-medium text-gray-600 mb-1">{{ _("Current password") }}</label>
-        <input
-          type="password"
-          id="current_password"
-          name="current_password"
-          class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          placeholder="{{ _('Current password') }}"
-          maxlength="128"
-        />
-      </div>
-      <div>
-        <label class="block text-sm font-medium text-gray-600 mb-1">{{ _("New password") }}</label>
-        <input
-          type="password"
-          id="new_password"
-          name="new_password"
-          class="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          placeholder="{{ _('New password') }}"
-          maxlength="128"
-        />
-      </div>
-      <button
-        type="submit"
-        class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition"
-      >
-        {{ _("Change password") }}
-      </button>
-    </form>
-    <p class="text-xs text-gray-400 mt-2">{{ _("The current password is required for confirmation.") }}</p>
-    {% endif %}
   </div>
 
-  <!-- Push notifications (M3) -->
-  {% if push_config.enabled %}
-  <div id="push" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-gray-700 mb-2">🔔 {{ _("Push notifications") }}</h2>
-    <p class="text-sm text-gray-600">
-      {{ _("Receive a push message on this device when AICampus is in the background — e.g. for new forum messages, answers to your lecture-notes questions or finished LLM feedback.") }}
-    </p>
-    <div id="push-settings-body" class="mt-4 hidden">
-      <p id="push-settings-status" class="text-sm mb-3"></p>
-      <button type="button" id="push-settings-btn" class="px-4 py-2 rounded-lg text-sm font-medium transition"></button>
-    </div>
-    <p id="push-settings-unsupported" class="mt-4 text-sm text-gray-400 hidden">
-      {{ _("This browser cannot display web push messages.") }}
-    </p>
-  </div>
-  {% endif %}
+  <div id="tab-mcp" class="settings-panel max-w-2xl hidden">
 
   <!-- MCP connection -->
   <div id="mcp" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
@@ -297,39 +362,15 @@
     </div>
   </div>
 
-  <!-- Danger zone -->
-  <div id="dangerzone" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-red-200 p-6 mb-6">
-    <h2 class="text-lg font-semibold text-red-600 mb-2">⚠️ Dangerzone</h2>
+  </div>
 
-    {% if current_user.role == "Admin" %}
-    <p class="text-sm text-gray-600">
-      {{ _("Admin accounts cannot delete themselves. Please have another admin remove your account.") }}
-    </p>
-    {% else %}
-    <p class="text-sm text-gray-600 mb-4">
-      {{ _("Your account will be {anon} and your personal data (submissions, forum posts, lecture-notes questions, tokens, …) permanently deleted. Courses and course content you created are kept.", anon='<strong>%s</strong>'|format(_("anonymized")))|safe }}
-    </p>
-    <div class="flex flex-col sm:flex-row gap-3">
-      <input
-        type="text"
-        id="delete_username"
-        placeholder="{{ _('Username for confirmation') }}"
-        autocomplete="off"
-        spellcheck="false"
-        class="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
-      />
-      <button
-        type="button"
-        id="delete-account-btn"
-        class="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition shrink-0"
-      >
-        {{ _("Delete account") }}
-      </button>
+  {% if current_user.ai_chat %}
+  <div id="tab-ai" class="settings-panel hidden">
+    {% include "partials/ai_settings.html" %}
+  </div>
+  {% endif %}
+
     </div>
-    <p class="text-xs text-gray-400 mt-2">
-      {{ _("Enter your username to confirm the deletion.") }}
-    </p>
-    {% endif %}
   </div>
 
   <!-- Back link -->
@@ -343,6 +384,29 @@
 
 {% block extra_scripts %}
 <script>
+  // ─── Tabs ─────────────────────────────────────────────────────
+  // Hash = tab or ID of a card within a tab (#mcp, #steckbrief, #avatar …)
+  function showHash() {
+    const id = location.hash.slice(1);
+    const card = id && document.getElementById(id);
+    const panel = document.getElementById('tab-' + id) || (card && card.closest('.settings-panel'))
+      || document.getElementById('tab-settings');
+    document.querySelectorAll('.settings-panel').forEach((el) => el.classList.toggle('hidden', el !== panel));
+    document.querySelectorAll('.settings-tab').forEach((btn) => {
+      const active = panel.id === 'tab-' + btn.dataset.tab;
+      ['bg-blue-50', 'text-blue-700', 'font-medium'].forEach((c) => btn.classList.toggle(c, active));
+      btn.classList.toggle('text-gray-600', !active);
+    });
+    if (panel.id !== 'tab-' + id && card) card.scrollIntoView();
+    panel.dispatchEvent(new Event('tab-shown')); // editors: size is only known now
+  }
+  document.querySelectorAll('.settings-tab').forEach((btn) => btn.addEventListener('click', () => {
+    history.replaceState(null, '', '#' + btn.dataset.tab);
+    showHash();
+  }));
+  window.addEventListener('hashchange', showHash);
+  document.addEventListener('DOMContentLoaded', showHash);
+
   // ─── Profile picture ──────────────────────────────────────────
   const avatarInput = document.getElementById('avatar-input');
 
@@ -609,7 +673,8 @@
   (function initProfileEditor() {
     const btn = document.getElementById('profile-save-btn');
     const status = document.getElementById('profile-save-status');
-    const initial = {{ profile_md | tojson }};
+    let saved = '';  // last known state on the server
+    const same = (a, b) => a.trim() === b.trim();
 
     const setDirty = (dirty) => {
       btn.disabled = !dirty;
@@ -622,33 +687,65 @@
         textareaId: 'profile-textarea',
         toggleAnchor: 'profile-preview-anchor',
         storageKey: 'profile-panes-h',
-        onValueChange: () => setDirty(true),
+        onValueChange: () => setDirty(getValue() !== saved),
       });
     } catch (err) { console.warn('Markdown-Editor nicht verfügbar:', err); }
+    document.getElementById('tab-profil').addEventListener('tab-shown', () => {
+      if (editor && editor.cm) editor.cm.refresh();
+      if (editor) editor.renderPreview();  // text may have changed while the tab was hidden
+    });
 
     const getValue = () => editor ? editor.getValue() : document.getElementById('profile-textarea').value;
+    saved = getValue();
+
+    // Take over a state from the server (cursor and scroll position stay)
+    function show(text) {
+      const cm = editor && editor.cm;
+      const cur = cm && cm.getCursor(), scroller = cm && cm.getScrollerElement(), top = cm && scroller.scrollTop;
+      saved = text;
+      if (editor) editor.setValue(text);
+      else document.getElementById('profile-textarea').value = text;
+      if (cm) { cm.setCursor(cur.line, cur.ch, { scroll: false }); scroller.scrollTop = top; }
+      setDirty(false);
+    }
+
+    // Version history. The profile is public → saved only via the button
+    // (no autosave); every save is its own version.
+    const versions = AV.create({
+      entityType: 'profile',
+      entityId: {{ current_user.id }},
+      getPayload: () => ({ profile: getValue() }),
+      applyPayload: (p) => show(p.profile || ''),
+      onRestored: (v) => versions.reload(v.snapshot),  // the next save is a new version
+      hostEl: document.getElementById('profile-versions'),
+    });
+
+    // Changed by the AI assistant or in another tab: take over quietly,
+    // but never overwrite text that is not saved yet.
+    aicampusWatchProfile((text) => {
+      const value = getValue();
+      text = text.replace(/\r\n/g, '\n');  // like the editor
+      if (same(text, saved)) return;
+      if (same(text, value)) { saved = value; setDirty(false); return; }
+      const dirty = value !== saved;
+      versions.reload({ profile: text });
+      if (!dirty) { show(text); return; }
+      saved = text;
+      showToast(_('Your profile description was changed elsewhere in the meantime. Saving overwrites that change.'), 'warning');
+    });
 
     btn.addEventListener('click', async () => {
       btn.disabled = true;
-      try {
-        const res = await fetch('/api/auth/settings/profile', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify({ profile: getValue() }),
-        });
-        const data = await res.json();
-        if (res.ok) {
-          showToast(data.message, 'success');
-          status.textContent = _('Saved') + ' ✓';
-          setTimeout(() => { status.textContent = ''; }, 3000);
-        } else {
-          showToast(data.detail || _('An error occurred.'), 'error');
-        }
-      } catch (err) {
-        showToast(_('Error: {message}', { message: err.message }), 'error');
-      }
-      setDirty(false);
+      const value = getValue();
+      versions.touch();
+      const { ok } = await versions.finish();  // shows an error itself
+      if (!ok) { setDirty(true); return; }
+      versions.reload({ profile: value });     // the next save starts a new version
+      saved = value;
+      setDirty(getValue() !== saved);
+      showToast(_('Profile has been saved.'), 'success');
+      status.textContent = _('Saved') + ' ✓';
+      setTimeout(() => { status.textContent = ''; }, 3000);
     });
   })();
 

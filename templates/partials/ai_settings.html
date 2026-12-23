@@ -1,0 +1,92 @@
+{% from "partials/icons.html" import trash_icon %}
+{# Settings → AI assistant: files of the AI workspace (js/workspace.js on
+   /api/ai/workspace, see api/ai_files.py), reset, delete chats. #}
+<div id="ai-files" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
+  <h2 class="text-lg font-semibold text-gray-700 mb-2">🗂️ {{ _("Workspace") }}</h2>
+  <p class="text-sm text-gray-600 mb-4">{{ _("The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.") }}</p>
+  <div class="ws-tree-editor-wrap flex flex-col sm:flex-row h-[540px] border border-gray-200 rounded-lg overflow-hidden bg-white">
+    <div class="flex flex-col h-[220px] sm:h-auto sm:w-60 shrink-0 border-b sm:border-b-0 sm:border-r border-gray-200 bg-gray-50">
+      <div class="flex items-center gap-1 p-1.5 border-b border-gray-200 bg-gray-100">
+        <button type="button" id="aiws-refresh" title="{{ _('Refresh') }}" class="ws-tree-btn">⟳</button>
+        <button type="button" id="aiws-new-file" title="{{ _('Create new file in the root') }}" class="ws-tree-btn">＋ 📄</button>
+        <button type="button" id="aiws-new-folder" title="{{ _('Create new folder in the root') }}" class="ws-tree-btn">＋ 📁</button>
+        <button type="button" id="aiws-upload" title="{{ _('Upload files or folders (several possible) — alternatively via drag & drop onto a folder') }}" class="ws-tree-btn">📤 ▾</button>
+        <span id="aiws-save-state" class="ml-auto text-[10px] text-gray-400 truncate"></span>
+        <button type="button" id="ws-files-fullscreen-btn" title="{{ _('Fullscreen') }}" class="ws-tree-btn">⛶</button>
+      </div>
+      <div id="aiws-tree" class="flex-1 min-h-0 overflow-y-auto p-1 text-sm">
+        <div class="text-gray-400 text-xs p-1">{{ _("Loading files …") }}</div>
+      </div>
+    </div>
+    <div id="ws-split-handle" class="ws-split-handle" role="separator" title="{{ _('Drag: resize tree/editor · Double-click: default size') }}"></div>
+    <div class="flex-1 min-h-0 min-w-0">
+      <div class="ws-editor w-full h-full min-h-0">
+        <textarea id="aiws-editor" class="w-full h-full font-mono text-sm" spellcheck="false"></textarea>
+        <div id="aiws-media" class="hidden h-full"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow-md border border-red-200 p-6 mb-6 space-y-4">
+  <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+    <p class="flex-1 text-sm text-gray-600">{{ _("Reset the workspace: deletes all files and starts with an empty environment. Your chats are kept.") }}</p>
+    <button type="button" id="ai-reset-btn" class="shrink-0 px-4 py-2 rounded-lg text-sm font-medium border border-red-300 text-red-600 hover:bg-red-50 transition disabled:opacity-50">↺ {{ _("Reset workspace") }}</button>
+  </div>
+  <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+    <p class="flex-1 text-sm text-gray-600">{{ _("Delete all chats with the AI assistant. Content created in courses and files in the workspace are kept.") }}</p>
+    <button type="button" id="ai-delete-chats-btn" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium border border-red-300 text-red-600 hover:bg-red-50 transition disabled:opacity-50">{{ trash_icon() }} {{ _("Delete all chats") }}</button>
+  </div>
+</div>
+
+<script src="{{ asset('js/workspace.js') }}"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let ui = null;
+
+  // Only when the tab is opened: this starts the container
+  $('tab-ai').addEventListener('tab-shown', () => {
+    if (ui) { ui.refreshEditor(); return; }
+    ui = WorkspaceUI.init({
+      treeEl: $('aiws-tree'), editorEl: $('aiws-editor'), mediaEl: $('aiws-media'),
+      saveStateEl: $('aiws-save-state'), apiBase: '/api/ai/workspace',
+      canCreate: true, canDelete: true, canMove: true, canUpload: true, allowBulk: true,
+      folderApi: true, folderMove: true,
+    });
+    ui.refresh();
+    $('aiws-refresh').onclick = () => ui.syncExternal();
+    $('aiws-new-file').onclick = () => ui.newFileIn('');
+    $('aiws-new-folder').onclick = () => ui.newFolderIn('');
+    $('aiws-upload').onclick = (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      ui.uploadMenu(r.left, r.bottom + 4, '');
+    };
+  });
+
+  async function run(btn, question, url, method, done) {
+    if (!confirm(question)) return;
+    btn.disabled = true;
+    try {
+      const res = await fetch(url, { method, credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || _('An error occurred.'));
+      done();
+    } catch (err) { showToast(err.message, 'error'); }
+    btn.disabled = false;
+  }
+
+  $('ai-reset-btn').onclick = (e) => run(e.currentTarget,
+    _('Really delete all files in the AI workspace? This cannot be undone.'),
+    '/api/ai/workspace/reset', 'POST', () => {
+      if (ui) ui.restoreReload();
+      showToast(_('The AI workspace was reset.'), 'success');
+    });
+  $('ai-delete-chats-btn').onclick = (e) => run(e.currentTarget,
+    _('Really delete all chats with the AI assistant? This cannot be undone.'),
+    '/api/ai/chats', 'DELETE', () => {
+      aiChatsDeleted();
+      showToast(_('All chats were deleted.'), 'success');
+    });
+})();
+</script>

@@ -174,6 +174,17 @@
     };
   }
 
+  // Selection of the page. While the user works in the AI/DM panel, the last
+  // selection made before still counts (clicking into the input field clears it).
+  let pageSel = null;
+  const inPanel = (n) => !!(n && (n.nodeType === Node.ELEMENT_NODE ? n : n.parentElement)?.closest("#ai-panel, #dm-panel"));
+  function pageSelection() {
+    const sel = window.getSelection();
+    if (!inPanel(document.activeElement) && !inPanel(sel && sel.anchorNode)) pageSel = captureSelection();
+    return pageSel;
+  }
+  document.addEventListener("pointerdown", (e) => { if (inPanel(e.target)) pageSelection(); }, true);
+
   // Current script chapter: with a selection → the card containing it;
   // without → the card covering the viewport center (otherwise the nearest).
   function currentSectionId(selInfo) {
@@ -233,7 +244,7 @@
   // ── Reporting ──────────────────────────────────────────────────────────
 
   function buildPayload() {
-    const selInfo = captureSelection();
+    const selInfo = pageSelection();
     const payload = { url: location.pathname };
     if (selInfo) {
       payload.selection = selInfo.quote;
@@ -250,6 +261,8 @@
     if (slide) payload.slide = slide;
     return payload;
   }
+
+  window.aicMcpContext = buildPayload; // AI panel: sent with every message
 
   // Active tab = visible AND focused (two side-by-side windows
   // are both "visible" — only hasFocus tells them apart).
@@ -277,7 +290,7 @@
     if (!isActive()) return;
     clearTimeout(selTimer);
     selTimer = setTimeout(() => {
-      const json = JSON.stringify(captureSelection());
+      const json = JSON.stringify(pageSelection());
       if (json === lastSelJson) return;
       lastSelJson = json;
       report();

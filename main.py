@@ -72,7 +72,7 @@ from services.grading_service import max_grading_seconds
 from services import i18n
 from services.i18n import tr
 from services.auth_service import decode_access_token
-from services import admin_warnings, analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
+from services import admin_warnings, ai_token, analytics, gallery_service, media_service, import_service, preview_proxy, timeutil, notifications, username_service
 from services.media_service import sync_media_usages
 from services.task_release import solution_released
 from services.mc_service import (
@@ -98,7 +98,7 @@ from services.slides_service import (
 )
 
 from api import i18n as i18n_api
-from api import admin, agent_api, ai as ai_api, calendar as calendar_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, gallery as gallery_api, html_export, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
+from api import admin, agent_api, ai as ai_api, ai_files, calendar as calendar_api, analytics as analytics_api, auth, course_files as course_files_api, course_members, course_search, course_transfer, dm, forum, gallery as gallery_api, html_export, importer, image_specs, media as media_api, materials as materials_api, mcp_context, mcp_oauth, mcp_server as mcp_server_api, mcp_tokens, notifications as notifications_api, push as push_api, references, review_workspace, script as script_api, script_notes, script_questions, slide_annotations as slide_annotations_api, slides as slides_api, student, tutor, user_settings, versions as versions_api
 
 
 def _calculate_percentile(my_score: float, other_scores: list[float]) -> int:
@@ -558,6 +558,7 @@ app.include_router(push_api.router)  # /api/push/… (M3: Browser-Push-Subscript
 app.include_router(versions_api.router)  # /api/versions/… (Versions-History + Autosave)
 app.include_router(importer.router)
 app.include_router(ai_api.router)  # /api/ai/… (KI-Assistent: LLM-Proxy)
+app.include_router(ai_files.router)  # /api/ai/workspace/… (files of the AI workspace)
 app.include_router(mcp_tokens.router)  # /api/mcp-tokens/… (MCP-Token verwalten)
 app.include_router(mcp_oauth.router)  # /api/mcp-oauth/… (MCP-OAuth-Grants verwalten)
 app.include_router(mcp_context.router)  # /api/mcp/client-context (UI state for get_user_focus)
@@ -745,6 +746,7 @@ def _user_ctx(user: User, role: str) -> dict[str, Any]:
         "role": role,
         "avatar": media_service.avatar_url(user.avatar),
         "has_avatar": bool(user.avatar),
+        "ai_chat": bool(PUBLIC_DOMAIN) and ai_token.ai_allowed(user),
     }
 
 
