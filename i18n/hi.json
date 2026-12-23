@@ -1702,7 +1702,7 @@
   "Generate applet": "ऐप्लेट बनाएँ",
   "The current code is passed as context.": "वर्तमान कोड संदर्भ के रूप में दिया जाता है।",
   "The checkboxes select which fields (title, description, code) the LLM may change — all by default; unchecked fields stay unchanged (the LLM does not necessarily have to change checked fields either). Please check the result (saved automatically).": "चेकबॉक्स तय करते हैं कि LLM कौन-से फ़ील्ड (शीर्षक, विवरण, कोड) बदल सकता है — डिफ़ॉल्ट रूप से सभी; अनचुने फ़ील्ड अपरिवर्तित रहते हैं (चुने हुए फ़ील्ड बदलना भी LLM के लिए ज़रूरी नहीं)। कृपया परिणाम जाँचें (अपने-आप सहेजा जाता है)।",
-  "Chart.js, Three.js, Plotly & KaTeX (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "Chart.js, Three.js, Plotly और KaTeX (स्थानीय) HTML फ़ॉर्मैट में LLM के लिए उपलब्ध हैं। संदर्भ के रूप में: लाइब्रेरी का कोई मीडिया या फ़ोटो/ड्रॉइंग।",
+  "Chart.js, Three.js, Plotly, KaTeX & MediaPipe (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "Chart.js, Three.js, Plotly, KaTeX और MediaPipe (स्थानीय) HTML फ़ॉर्मैट में LLM के लिए उपलब्ध हैं। संदर्भ के रूप में: लाइब्रेरी का कोई मीडिया या फ़ोटो/ड्रॉइंग।",
   "Creates an image via LLM (text→image) using the configured image endpoint.": "कॉन्फ़िगर किए गए इमेज एंडपॉइंट के ज़रिए LLM से चित्र बनाता है (टेक्स्ट→चित्र)।",
   "Title and description are generated from the image via LLM (both editable).": "शीर्षक और विवरण LLM द्वारा चित्र से बनाए जाते हैं (दोनों संपादन योग्य)।",
   "With „💾 Save image“ the image is created as a new media item in the library.": "“💾 चित्र सहेजें” से चित्र लाइब्रेरी में नए मीडिया के रूप में बनाया जाता है।",

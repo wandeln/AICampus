@@ -1702,7 +1702,7 @@
   "Generate applet": "Gerar applet",
   "The current code is passed as context.": "O código atual é passado como contexto.",
   "The checkboxes select which fields (title, description, code) the LLM may change — all by default; unchecked fields stay unchanged (the LLM does not necessarily have to change checked fields either). Please check the result (saved automatically).": "As caixas de seleção definem quais campos (título, descrição, código) o LLM pode alterar — todos por padrão; campos desmarcados permanecem inalterados (o LLM também não precisa necessariamente alterar os campos marcados). Verifique o resultado (salvo automaticamente).",
-  "Chart.js, Three.js, Plotly & KaTeX (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "Chart.js, Three.js, Plotly e KaTeX (locais) estão disponíveis ao LLM no formato HTML. Como referência: uma mídia da biblioteca ou uma foto/desenho.",
+  "Chart.js, Three.js, Plotly, KaTeX & MediaPipe (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "Chart.js, Three.js, Plotly, KaTeX e MediaPipe (locais) estão disponíveis ao LLM no formato HTML. Como referência: uma mídia da biblioteca ou uma foto/desenho.",
   "Creates an image via LLM (text→image) using the configured image endpoint.": "Cria uma imagem via LLM (texto→imagem) usando o endpoint de imagens configurado.",
   "Title and description are generated from the image via LLM (both editable).": "Título e descrição são gerados a partir da imagem via LLM (ambos editáveis).",
   "With „💾 Save image“ the image is created as a new media item in the library.": "Com “💾 Salvar imagem”, a imagem é criada como nova mídia na biblioteca.",

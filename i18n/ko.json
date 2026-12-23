@@ -1702,7 +1702,7 @@
   "Generate applet": "애플릿 생성",
   "The current code is passed as context.": "현재 코드가 컨텍스트로 전달됩니다.",
   "The checkboxes select which fields (title, description, code) the LLM may change — all by default; unchecked fields stay unchanged (the LLM does not necessarily have to change checked fields either). Please check the result (saved automatically).": "체크박스로 LLM이 변경할 수 있는 필드(제목, 설명, 코드)를 선택합니다 — 기본값은 전체이며, 선택하지 않은 필드는 그대로 유지됩니다(선택한 필드도 LLM이 반드시 바꾸는 것은 아닙니다). 결과를 확인해 주세요(자동 저장됨).",
-  "Chart.js, Three.js, Plotly & KaTeX (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "LLM은 HTML 형식에서 Chart.js, Three.js, Plotly, KaTeX(로컬)를 사용할 수 있습니다. 참조로는 라이브러리의 미디어 또는 사진/그림을 사용할 수 있습니다.",
+  "Chart.js, Three.js, Plotly, KaTeX & MediaPipe (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "LLM은 HTML 형식에서 Chart.js, Three.js, Plotly, KaTeX, MediaPipe(로컬)를 사용할 수 있습니다. 참조로는 라이브러리의 미디어 또는 사진/그림을 사용할 수 있습니다.",
   "Creates an image via LLM (text→image) using the configured image endpoint.": "설정된 이미지 엔드포인트를 사용해 LLM으로 이미지를 만듭니다(텍스트→이미지).",
   "Title and description are generated from the image via LLM (both editable).": "제목과 설명은 LLM이 이미지에서 생성합니다(둘 다 편집 가능).",
   "With „💾 Save image“ the image is created as a new media item in the library.": "“💾 이미지 저장”을 누르면 이미지가 라이브러리에 새 미디어로 만들어집니다.",

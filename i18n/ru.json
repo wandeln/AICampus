@@ -1702,7 +1702,7 @@
   "Generate applet": "Сгенерировать апплет",
   "The current code is passed as context.": "Текущий код передаётся как контекст.",
   "The checkboxes select which fields (title, description, code) the LLM may change — all by default; unchecked fields stay unchanged (the LLM does not necessarily have to change checked fields either). Please check the result (saved automatically).": "Флажки определяют, какие поля (название, описание, код) LLM может изменять — по умолчанию все; поля без флажка остаются без изменений (отмеченные поля LLM тоже не обязан менять). Проверьте результат (сохраняется автоматически).",
-  "Chart.js, Three.js, Plotly & KaTeX (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "LLM в формате HTML доступны Chart.js, Three.js, Plotly и KaTeX (локально). В качестве референса: медиафайл из библиотеки или фото/рисунок.",
+  "Chart.js, Three.js, Plotly, KaTeX & MediaPipe (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "LLM в формате HTML доступны Chart.js, Three.js, Plotly, KaTeX и MediaPipe (локально). В качестве референса: медиафайл из библиотеки или фото/рисунок.",
   "Creates an image via LLM (text→image) using the configured image endpoint.": "Создаёт изображение с помощью LLM (текст→изображение) через настроенный endpoint изображений.",
   "Title and description are generated from the image via LLM (both editable).": "Название и описание генерируются по изображению с помощью LLM (оба можно редактировать).",
   "With „💾 Save image“ the image is created as a new media item in the library.": "Кнопкой «💾 Сохранить изображение» изображение создаётся как новый медиафайл в библиотеке.",

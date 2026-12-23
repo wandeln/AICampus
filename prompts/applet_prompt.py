@@ -22,6 +22,25 @@ external resources) are part of the prompt.
 
 # Task mode (applet tasks) — shared by local LLM and MCP
 # (api/mcp_server.py: APPLET_MANUAL). Counterpart: window.AICampus (main.py).
+APPLET_MEDIAPIPE_DOC = """\
+MEDIAPIPE (only if the applet needs ready-made neural networks for images/camera: faces, hands, body pose, objects, segmentation, classification) — runs locally in the browser, use exactly these paths:
+- <script src="/static/vendor/mediapipe/vision_bundle.js"></script> → global variable Vision.
+- const files = { wasmLoaderPath: "/static/vendor/mediapipe/wasm/vision_wasm_internal.js", wasmBinaryPath: "/static/vendor/mediapipe/wasm/vision_wasm_internal.wasm" };
+  const task = await Vision.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: "/static/vendor/mediapipe/models/face_landmarker.task", delegate: "GPU" }, runningMode: "VIDEO", numFaces: 1 });
+  Per animation frame, only once video.readyState >= 2: const r = task.detectForVideo(video, performance.now()) (strictly increasing timestamps). For single images: runningMode "IMAGE" and task.detect(canvas).
+- Available (ONLY these models, folder /static/vendor/mediapipe/models/):
+  - FaceLandmarker: face_landmarker.task → r.faceLandmarks[i] (478 points), with outputFaceBlendshapes: true also r.faceBlendshapes[i].categories (expressions)
+  - FaceDetector: blaze_face_short_range.tflite → r.detections[i].boundingBox (fast, box only)
+  - GestureRecognizer: gesture_recognizer.task → recognizeForVideo()/recognize(); r.landmarks[i] (21 hand points), r.gestures[i][0].categoryName (Thumb_Up, Victory, Open_Palm, …). Use it for hand tracking as well (there is no hand_landmarker file).
+  - PoseLandmarker: pose_landmarker_lite.task → r.landmarks[i] (33 points)
+  - ObjectDetector: efficientdet_lite0.tflite → r.detections[i] {boundingBox (pixels), categories[0].categoryName/score}; ALWAYS set scoreThreshold: 0.5 (COCO classes)
+  - ImageSegmenter: selfie_segmenter.tflite with outputCategoryMask: true → segmentForVideo()/segment(); r.categoryMask (person/background); call r.close() afterwards
+  - ImageClassifier: efficientnet_lite0.tflite, ONLY with delegate: "CPU" → classifyForVideo()/classify(); r.classifications[0].categories (ImageNet)
+- Landmark coordinates are normalized (0…1) → multiply by width/height. Drawing: own canvas code or new Vision.DrawingUtils(ctx).
+- Loading takes a few seconds (about 14 MB plus the model): load ONLY after the click on the start button, show a loading indicator, display errors. The preview tile shows a static sketch.
+- Input: the camera (see camera/microphone) or files chosen by the user via <input type="file">. Course images (/media/…) do NOT work (blocked by the browser: tainted canvas).
+"""
+
 APPLET_TASK_MODE_DOC = """\
 TASK MODE (only if the applet is meant as a graded exercise, e.g. simulator/game with points — "applet task"):
 - The applet grades itself and submits via window.AICampus: AICampus.submit({points, feedback}) → Promise with {points, maxPoints, attemptsLeft, mode} (error → reject with a message, e.g. deadline/no attempts left — display it).
@@ -53,6 +72,7 @@ HTML structure:
   - Plotly (global variable Plotly) for more complex/interactive charts (zoom, heatmaps, 3D): <script src="/static/vendor/plotly.min.js"></script>
   - Three.js (global variable THREE) incl. orbit controls (THREE.OrbitControls): <script src="/static/vendor/three.min.js"></script> AND <script src="/static/vendor/three.OrbitControls.js"></script>
   - KaTeX (global variable katex) for mathematical formulas: <link rel="stylesheet" href="/static/vendor/katex/katex.min.css"></link> AND <script src="/static/vendor/katex/katex.min.js"></script> (Attention: note the subfolder /katex/ in the path for both the CSS and the JS file!)
+  - MediaPipe (face/hand/pose/object recognition): see MEDIAPIPE below
 - Use EXCLUSIVELY these libraries plus vanilla JS, canvas, SVG and CSS. NO other external resources (the platform blocks all requests to other servers): no further CDN links, no fetch/XHR, no images from URLs, no ES modules (no type="module"), no import maps. With Plotly: no "mapbox"/"map" traces (MapLibre needs web workers, which are not available in the sandbox).
 - NO access to localStorage, sessionStorage or cookies (not available in the sandbox). Keep state in JavaScript variables; if it should persist until the next opening (inputs, progress, settings), save it per user via the injected API: AICampus.loadState() → Promise (state or null; await it at startup, then initialize) and AICampus.saveState(state) (JSON-serializable, ≤ 200 KB; call on changes, saving is batched). Handle unknown/older states tolerantly (do not crash, start with defaults if necessary).
 - Mathematical formulas: use KaTeX (same library the course platform uses for LaTeX), e.g. katex.renderToString("H(X) = -\\\\sum_i p_i \\\\log_2 p_i", { throwOnError: false, displayMode: true }) inserted into an element — never display raw LaTeX source.
@@ -80,7 +100,7 @@ Design:
 - With Chart.js: maintainAspectRatio: false and a flex: 1 container (see height).
 - With Plotly: Plotly.newPlot(el, traces, layout, { responsive: true }) in a flex: 1 container (see height).
 
-""" + APPLET_TASK_MODE_DOC
+""" + APPLET_MEDIAPIPE_DOC + APPLET_TASK_MODE_DOC
 
 APPLET_PROMPT_TEMPLATE = """\
 You are an expert in interactive visualizations and software for

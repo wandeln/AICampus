@@ -511,6 +511,9 @@ async def _security_headers(request: Request, call_next):
     response = await call_next(request)
     for name, value in _SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
+    # Sandboxed applets (origin "null") may load the models
+    if request.url.path.startswith("/static/vendor/mediapipe/"):
+        response.headers["Access-Control-Allow-Origin"] = "*"
     if "text/html" in response.headers.get("content-type", "") \
             and not request.url.path.startswith(_EMBEDDED_PREFIXES):
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")

@@ -1702,7 +1702,7 @@
   "Generate applet": "アプレットを生成",
   "The current code is passed as context.": "現在のコードがコンテキストとして渡されます。",
   "The checkboxes select which fields (title, description, code) the LLM may change — all by default; unchecked fields stay unchanged (the LLM does not necessarily have to change checked fields either). Please check the result (saved automatically).": "チェックボックスで、LLMが変更してよいフィールド（タイトル、説明、コード）を選択します — デフォルトはすべてです。チェックを外したフィールドは変更されません（チェックしたフィールドも、LLMが必ず変更するとは限りません）。結果を確認してください（自動的に保存されます）。",
-  "Chart.js, Three.js, Plotly & KaTeX (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "HTML形式では、Chart.js、Three.js、Plotly、KaTeX（ローカル）をLLMが利用できます。参照として、ライブラリのメディアまたは写真/手描きを指定できます。",
+  "Chart.js, Three.js, Plotly, KaTeX & MediaPipe (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "HTML形式では、Chart.js、Three.js、Plotly、KaTeX、MediaPipe（ローカル）をLLMが利用できます。参照として、ライブラリのメディアまたは写真/手描きを指定できます。",
   "Creates an image via LLM (text→image) using the configured image endpoint.": "設定された画像エンドポイントを使い、LLM（テキスト→画像）で画像を作成します。",
   "Title and description are generated from the image via LLM (both editable).": "LLMが画像からタイトルと説明を生成します（どちらも編集できます）。",
   "With „💾 Save image“ the image is created as a new media item in the library.": "「💾 画像を保存」で、画像がライブラリに新しいメディアとして作成されます。",

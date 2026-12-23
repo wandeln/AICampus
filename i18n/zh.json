@@ -1702,7 +1702,7 @@
   "Generate applet": "生成 Applet",
   "The current code is passed as context.": "当前代码会作为上下文传入。",
   "The checkboxes select which fields (title, description, code) the LLM may change — all by default; unchecked fields stay unchanged (the LLM does not necessarily have to change checked fields either). Please check the result (saved automatically).": "复选框用于选择 LLM 可以修改哪些字段（标题、描述、代码）——默认全选；未勾选的字段保持不变（LLM 也不一定要修改已勾选的字段）。请检查结果（已自动保存）。",
-  "Chart.js, Three.js, Plotly & KaTeX (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "LLM 可使用 HTML 格式的 Chart.js、Three.js、Plotly 和 KaTeX（本地）。参考：媒体库中的媒体项，或照片/绘图。",
+  "Chart.js, Three.js, Plotly, KaTeX & MediaPipe (local) are available to the LLM in HTML format. As a reference: a media item from the library or a photo/drawing.": "LLM 可使用 HTML 格式的 Chart.js、Three.js、Plotly、KaTeX 和 MediaPipe（本地）。参考：媒体库中的媒体项，或照片/绘图。",
   "Creates an image via LLM (text→image) using the configured image endpoint.": "通过 LLM（文本→图像）使用已配置的图像端点创建图片。",
   "Title and description are generated from the image via LLM (both editable).": "标题和描述由 LLM 根据图片生成（均可编辑）。",
   "With „💾 Save image“ the image is created as a new media item in the library.": "点击“💾 保存图片”会将图片作为新媒体项创建到媒体库中。",

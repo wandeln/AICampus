@@ -78,7 +78,7 @@ from database.models import (
     User,
     UserCourse,
 )
-from prompts.applet_prompt import APPLET_TASK_MODE_DOC
+from prompts.applet_prompt import APPLET_MEDIAPIPE_DOC, APPLET_TASK_MODE_DOC
 from prompts.markdown_manual import (
     SCRIPT_CONTENT_EDITS_SPEC,
     SCRIPT_MARKDOWN_MANUAL,
@@ -2409,6 +2409,7 @@ Format "html" — interactive applet, runs in a sandboxed iframe
                <script src="/static/vendor/three.OrbitControls.js"></script>
   - KaTeX:     <link rel="stylesheet" href="/static/vendor/katex/katex.min.css"></link> and
                <script src="/static/vendor/katex/katex.min.js"></script>
+  - MediaPipe: face/hand/pose/object recognition, see MEDIAPIPE below
 - No other external resources (no further CDN links, no
   fetch/XHR, no images from URLs). With Plotly no mapbox/map traces.
 - NO localStorage/sessionStorage/cookies. To persist state per user:
@@ -2479,7 +2480,7 @@ Design (HTML applets are embedded frameless with a transparent background):
 - requestAnimationFrame for animations (no busy loops); Chart.js:
   maintainAspectRatio: false, Plotly: {responsive: true}.
 
-""" + APPLET_TASK_MODE_DOC + """
+""" + APPLET_MEDIAPIPE_DOC + "\n" + APPLET_TASK_MODE_DOC + """
 Use as an exercise task: create_task(type="applet", applet_src="/media/<course_id>/<file>.html#level=1", max_points=…); in the script/on slides it is then gradable via @task_applet:ID (own line) instead of a plain applet image.
 
 Format "svg" — static OR animated vector graphic, renders as <img>

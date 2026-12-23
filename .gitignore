@@ -59,6 +59,7 @@ logs/
 # bei getrackten Dateien), der Search-Tool überspringt sie aber trotzdem.
 static/vendor/*.js
 static/vendor/katex/
+static/vendor/mediapipe/
 static/vendor/codemirror/
 static/vendor/reveal/reveal.js
 static/vendor/reveal/reveal.css
