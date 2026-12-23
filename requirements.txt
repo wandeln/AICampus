@@ -38,13 +38,7 @@ psutil==6.1.1
 matplotlib==3.9.2
 # numpy -> unpinned so pip picks the version compatible with the rest
 
-# Kurs-Material-Import (Zip): Office/PDF-Quellen → Text (Sidecars)
-python-docx==1.1.2
-python-pptx==1.0.2
-pypdf==5.1.0
-pymupdf==1.24.9
-
-# Course material import: SVG → PNG rasterization for image triage (needs libcairo2)
+# SVG → PNG rasterization (needs libcairo2)
 cairosvg==2.9.1
 
 # MCP (Model Context Protocol) Server

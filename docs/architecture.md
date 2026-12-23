@@ -5,7 +5,7 @@ Component overview, project layout and troubleshooting.
 ## Components
 
 1. **AICampus app** (FastAPI, single process): web UI (Jinja2 + HTMX +
-   vanilla JS), REST API, grading orchestration, LLM client, media, import,
+   vanilla JS), REST API, grading orchestration, LLM client, media,
    MCP server. `main.py` (app, middleware, page routes) + routers in `api/` +
    business logic in `services/`. Database: SQLite in WAL mode
    (`data/aicampus.db`); schema migrations run automatically at startup
@@ -21,7 +21,7 @@ Component overview, project layout and troubleshooting.
 4. **LLM endpoints:** OpenAI-compatible APIs (LLM / image), see
    [configuration.md](configuration.md#llm).
 
-Background work (import jobs, LLM answers, retention, sleep-backup cleanup)
+Background work (LLM answers, retention, sleep-backup cleanup)
 runs inside the app process (asyncio tasks / threads) — there is no separate
 worker or message queue.
 
@@ -49,7 +49,7 @@ AICampus/
 │   │                    #   course_members, course_search, course_files, course_transfer,
 │   │                    #   calendar, tutor, student, review_workspace, image_specs,
 │   │                    #   script, script_questions, script_notes, materials, slides,
-│   │                    #   slide_annotations, media, gallery, references, importer,
+│   │                    #   slide_annotations, media, gallery, references,
 │   │                    #   html_export, versions, forum, dm, notifications, push,
 │   │                    #   agent_api (agent callbacks)
 │   ├── mcp_server.py    # MCP server (mounted at /mcp)
@@ -62,14 +62,13 @@ AICampus/
 │   ├── grading_service.py   # Grading orchestration for all task types
 │   ├── workspace_service.py # Workspace lifecycle, task files, scripts, snapshots
 │   ├── compute_client.py    # HTTP client for the compute agent (HMAC, health)
-│   ├── import_service.py    # Import wizard job runner (stages, pause/resume/cancel)
 │   ├── i18n.py              # Translations (tr/tc), language detection
 │   ├── settings_resolver.py # Settings precedence (course → global → env → default)
 │   ├── version_service.py / trash_service.py / retention.py
 │   └── …                    # media, gallery, references, slides, calendar, notifications, …
 │
 ├── prompts/             # LLM prompt templates (grading, hints, task/MC/workspace/applet
-│                        #   generation, script, slides, import, markdown_manual, …)
+│                        #   generation, script, slides, markdown_manual, …)
 ├── i18n/                # Translation dictionaries: de.json (+ en.json overrides)
 │
 ├── compute_agent/       # Compute agent (own service + Dockerfile)
@@ -94,7 +93,7 @@ AICampus/
 ├── docs/                # This documentation
 └── data/                # Runtime data (gitignored): aicampus.db, media/, avatars/, gallery/,
                          #   workspaces/, submissions/, upload_tasks/, course_files/,
-                         #   imports/, workspace_backups/, compute-assets/, …
+                         #   workspace_backups/, compute-assets/, …
 ```
 
 ## Internationalization (i18n)

@@ -42,7 +42,7 @@ from services.compute_client import (
 from services.grading_service import GradingService
 from services import i18n
 from services.i18n import tr
-from services.import_service import spawn_job
+from services.background import spawn_job
 from services.timeutil import deadline_expired, deadline_iso, parse_deadline, utc_iso
 from services import applet_task_service
 from services.mc_service import McValidationError, grade_mc, mc_report_summary, parse_mc_data, student_view

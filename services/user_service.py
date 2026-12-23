@@ -30,7 +30,6 @@ from database.models import (
     AiMessage,
     AvatarHistoryEntry,
     ContentVersion,
-    CourseImport,
     Feedback,
     ForumChannelReadState,
     ForumMessage,
@@ -61,7 +60,7 @@ from database.models import (
     UserIdentity,
     WorkspaceRun,
 )
-from services import ai_workspace, import_service, media_service
+from services import ai_workspace, media_service
 
 logger = logging.getLogger(__name__)
 
@@ -155,15 +154,6 @@ def soft_delete_user(session: Session, user: User) -> str:
     # 7. Feedback given by the user (on others' submissions)
     for fb in session.exec(select(Feedback).where(Feedback.giver_id == user_id)).all():
         session.delete(fb)
-
-    # 8. Course imports (DB rows; staging folder after the commit)
-    staging_dirs = []
-    for imp in session.exec(
-        select(CourseImport).where(CourseImport.created_by == user_id)
-    ).all():
-        if imp.course_id is not None:  # NOT NULL per schema — defensive
-            staging_dirs.append(import_service.staging_dir(imp.course_id, imp.job_id))
-        session.delete(imp)
 
     # 8b. ICS subscription token
     for row in session.exec(select(CalendarFeedToken).where(CalendarFeedToken.user_id == user_id)).all():
@@ -260,9 +250,6 @@ def soft_delete_user(session: Session, user: User) -> str:
         media_service.delete_avatar_file(rel)
     for d in snapshot_dirs:
         shutil.rmtree(d, ignore_errors=True)
-    for d in staging_dirs:
-        if d.is_dir():
-            shutil.rmtree(d, ignore_errors=True)
 
     return username
 

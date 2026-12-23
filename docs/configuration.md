@@ -63,10 +63,8 @@ AICampus talks to OpenAI-compatible endpoints. There are up to two:
 | `LLM_MAX_CONTINUATIONS` | `4` | Follow-up requests when an answer is cut off (`finish_reason=length`) |
 | `REPORT_TIMEOUT` | `180` | Timeout for large report prompts (s) |
 | `APPLET_TIMEOUT` / `APPLET_MAX_TOKENS` | `600` / `40000` | Applet generation budget |
-| `SLIDES_MAX_TOKENS` | `16384` | Token budget for slide deck generation |
 
-Vision features (media descriptions, handwriting → LaTeX, PDF page
-transcription in the import) need a vision-capable model. LLM output
+Vision features (media descriptions, handwriting → LaTeX) need a vision-capable model. LLM output
 language follows the course language automatically.
 
 ### Examples
@@ -194,7 +192,7 @@ Browser push notifications are enabled only if all three values are set:
 | `CODEMIRROR_THEME` | `dracula` | Code editor theme |
 | `EXCEL_SHEET_NAME` | `Punktestand` | Sheet name of the Excel score export |
 
-## Course material import (ZIP)
+## ZIP limits (AICampus import, ZIP submissions)
 
 | Variable | Default | Description |
 |---|---|---|
@@ -203,15 +201,6 @@ Browser push notifications are enabled only if all three values are set:
 | `IMPORT_MAX_ENTRIES` | `10000` | Max. entries in the ZIP |
 | `IMPORT_MAX_EXTRACTED_BYTES` | 1 GB | Max. extracted size |
 | `IMPORT_MIN_FREE_DISK_FACTOR` | `3.0` | Free disk space ≥ factor × ZIP size |
-| `IMPORT_LLM_CONCURRENCY` | `2` | Parallel LLM calls per import (**protects the GPU**) |
-| `IMPORT_FILE_CONCURRENCY` | `4` | Parallel file analyses |
-| `IMPORT_PAGE_CONCURRENCY` | `2` | Parallel PDF page transcriptions |
-| `IMPORT_TIMEOUT_ANALYSIS` / `_MEDIA` / `_PLAN` / `_CONVERT` | `180` / `120` / `900` / `600` s | Per-stage timeouts (local models can be slow) |
-| `IMPORT_PNG_DPI` / `IMPORT_PNG_MAX_DIM` | `300` / `4096` | PDF figure → PNG (DPI, max. dimension) |
-| `IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1` | `150` | Safety cap for source slides (1:1 mode) |
-
-The remaining `IMPORT_*` variables (chunk sizes, planner budgets, media
-triage) are fine-tuning for the LLM pipeline — the defaults work well.
 
 ## Docker Compose specifics
 

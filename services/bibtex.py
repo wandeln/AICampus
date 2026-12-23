@@ -3,7 +3,6 @@ BibTeX tools without an external parsing package (pure Python).
 
 Usage:
 - Course reference import:  POST /api/courses/{id}/references/import-bibtex (paste)
-- Zip import wizard:       deterministic reference detection (services/import_service.py)
 
 - parse_bibtex(text)      → [{entry_type, key, fields: {name: value}}]
 - parse_bbl_keys(text)    → [key, ...]  (\\bibitem keys from compiled .bbl files)

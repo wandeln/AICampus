@@ -26,22 +26,6 @@ class GlobalUserRole(str, Enum):
     USER = "USER"
 
 
-# ─── Import stage status (course material import) ──────────────────
-# pending      not started yet
-# running      job is running
-# paused       paused by the user
-# done         completed successfully
-# skipped      deliberately skipped (user)
-# error        error (details per unit in chapter_plan/file_map/report)
-# cancelled    cancelled by the user
-# interrupted  app restart during the job (runner restarts statelessly)
-IMPORT_STAGE_STATUSES = (
-    "pending", "running", "paused", "done", "skipped", "error", "cancelled", "interrupted",
-)
-IMPORT_STAGE_ACTIVE = ("running", "paused")
-IMPORT_STAGE_ACTIVE_OR_INTERRUPTED = ("running", "paused", "interrupted")
-
-
 class CourseRole(str, Enum):
     PROF = "PROF"
     TUTOR = "TUTOR"
@@ -1476,85 +1460,6 @@ class ScriptQASeen(SQLModel, table=True):
     course_id: int = Field(foreign_key="courses.id", index=True)
     deck_id: Optional[int] = Field(default=None, foreign_key="course_materials.id", index=True)
     seen_at: datetime = Field(default_factory=datetime.now)
-
-
-# ═══════════════════════════════════════════════════════════════════
-# COURSE IMPORT (import course materials from a zip, PROF/admin)
-# ═══════════════════════════════════════════════════════════════════
-
-class CourseImport(SQLModel, table=True):
-    """One row per zip import. Max. one import per course (deleted via API).
-
-    The status per stage IS the control flag (no separate paused field):
-    pending → running → done / error, pausable in between (paused),
-    cancellable (cancelled), interrupted on app restart. The runner reads
-    the status statelessly from the DB (fresh session per gate/unit) —
-    pause/resume/cancel/restart all go through the same code path.
-
-    JSON columns:
-    - manifest:     [{path, type, size, read_path?, pages?, line_count?, main_tex?}]
-                    (classified zip entries; read_path = file that is read
-                    = sidecar (.md) for docx/pptx/pdf, otherwise the originals)
-    - file_map:     {path: {status, chunks: [{start_line, end_line, summary,
-                    headings: [{text, line, level}], error?}], error?}}
-                    (LLM structure digests of the text files; lines 1-based, inclusive)
-    - media_map:    {path: {url, urls?, media_id, media_ids?}} (imported media)
-    - reference_map: {key: {entry_type, authors, title, year, venue, detail, address,
-                    doi, url, note, stub?, sources: [Datei], imported_ref_id?}}
-                    (detected sources from .bib files + \\cite keys; stub = key without bib data)
-    - chapter_plan: [{title, enabled, description?, section_id?,
-                    script_status: pending|done|error, script_error?}]
-                    (script plan; description names the text source files with
-                    path + line range. sources/sections (gather result) and
-                    section_id (generated chapter, edit mode/order) are added
-                    at runtime; older plans may additionally contain "sources"/
-                    "slides" and are tolerated but ignored)
-    - slides_plan:  [{title, enabled, description?, material_id?,
-                    slides_status: pending|done|error, slides_error?}]
-                    (slide plan; description names source files incl. pptx path
-                    + slide range. sources/sections (gather result) and
-                    material_id (generated deck) are added at runtime)
-    - tasks_plan:   [{title, enabled, points, task_type: text|mc|workspace,
-                    description?, task_id?, tasks_status: pending|done|error,
-                    tasks_error?}]
-                    (task plan, 1 entry = 1 exercise task; description names
-                    source file + line range + task identifier. task_id (generated
-                    task) is added at runtime)
-    - progress:     {current: str, stages: {stage: {total, done, failed}},
-                    units: {unit_key: {done, total}}}
-    - report:       {warnings: [], errors: [], summary?, slides_options?: {...}}
-    """
-    __tablename__ = "course_imports"
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    course_id: int = Field(foreign_key="courses.id", index=True)
-    # staging directory name: data/imports/course_{id}/{job_id}/
-    job_id: str = Field(max_length=32, unique=True)
-    zip_name: str = Field(max_length=300)
-    created_by: int = Field(foreign_key="users.id")
-    created_at: datetime = Field(default_factory=datetime.now)
-    updated_at: datetime = Field(default_factory=datetime.now)
-
-    filemap_status: str = Field(default="pending", max_length=20)
-    media_status: str = Field(default="pending", max_length=20)
-    references_status: str = Field(default="pending", max_length=20)
-    ref_extract_status: str = Field(default="pending", max_length=20)  # LLM source extraction
-    plan_status: str = Field(default="pending", max_length=20)  # script chapter planner
-    slides_plan_status: str = Field(default="pending", max_length=20)  # slide planner
-    script_status: str = Field(default="pending", max_length=20)
-    slides_status: str = Field(default="pending", max_length=20)
-    tasks_plan_status: str = Field(default="pending", max_length=20)  # task planner
-    tasks_status: str = Field(default="pending", max_length=20)  # task generation
-
-    manifest: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
-    file_map: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
-    media_map: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
-    reference_map: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
-    chapter_plan: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
-    slides_plan: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
-    tasks_plan: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
-    progress: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
-    report: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
 
 
 class LLMDebugEntry(SQLModel, table=True):

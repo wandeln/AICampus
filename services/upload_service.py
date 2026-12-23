@@ -16,7 +16,14 @@ import zipfile
 from pathlib import Path
 from typing import Optional
 
-from config import SUBMISSION_DIR, UPLOAD_TASK_DIR, VERSION_SNAPSHOT_DIR
+from config import (
+    IMPORT_MAX_ENTRIES,
+    IMPORT_MAX_EXTRACTED_BYTES,
+    IMPORT_MAX_SINGLE_FILE_BYTES,
+    SUBMISSION_DIR,
+    UPLOAD_TASK_DIR,
+    VERSION_SNAPSHOT_DIR,
+)
 from services.i18n import tr
 from services.workspace_service import (
     MAX_LLM_FILE_CHARS,
@@ -228,13 +235,41 @@ def is_zip_file(file_path: Path) -> bool:
         return False
 
 
+def _safe_extract_zip(zip_path: Path, extracted: Path) -> None:
+    """Extract a zip safely: entries with unsafe paths, symlinks/special files and
+    files that are too large are skipped. Raises ValueError on the hard limits."""
+    base = extracted.resolve()
+    total = 0
+    with zipfile.ZipFile(zip_path) as zf:
+        infos = [i for i in zf.infolist() if not i.is_dir()]
+        if len(infos) > IMPORT_MAX_ENTRIES:
+            raise ValueError(tr("Zip contains too many files (max. {n}).", n=IMPORT_MAX_ENTRIES))
+        for info in infos:
+            name = info.filename
+            if name.startswith(("/", "\\")) or ".." in name.replace("\\", "/").split("/"):
+                continue
+            target = (extracted / name).resolve()
+            if not target.is_relative_to(base):
+                continue
+            mode = (info.external_attr >> 28) & 0o170000
+            if mode in (0o120000, 0o140000, 0o010000):  # symlink/socket/FIFO
+                continue
+            if info.file_size > IMPORT_MAX_SINGLE_FILE_BYTES:
+                continue
+            total += info.file_size
+            if total > IMPORT_MAX_EXTRACTED_BYTES:
+                raise ValueError(tr("Zip extracts too much data (max. 1 GB)."))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info) as src, open(target, "wb") as dst:
+                shutil.copyfileobj(src, dst, 1024 * 1024)
+
+
 def ensure_extracted(zip_path: Path) -> Path:
     """Extract a zip into the adjacent upload_extracted/ (safe, idempotent).
 
     Extract into a temp dir + atomic rename → no half-extracted directory on
     parallel calls. Raises ValueError (limits) or
     zipfile.BadZipFile (not a valid zip)."""
-    from services.import_service import safe_extract_zip
     out = extracted_dir_of(zip_path)
     if out.is_dir():
         return out
@@ -242,7 +277,7 @@ def ensure_extracted(zip_path: Path) -> Path:
     tmp = out.parent / f"{EXTRACTED_DIRNAME}.tmp-{os.getpid()}"
     try:
         tmp.mkdir(parents=True)
-        safe_extract_zip(zip_path, tmp)
+        _safe_extract_zip(zip_path, tmp)
         if out.exists():
             shutil.rmtree(out, ignore_errors=True)
         os.replace(tmp, out)

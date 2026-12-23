@@ -18,7 +18,7 @@ AICampus distinguishes **global roles** (system level) and **course roles**
 
 | Course role | Can |
 |---|---|
-| **Prof** | Everything a tutor can, plus: course settings (title, description, language, teaser, enrollment, archiving, duplication, deletion), manage members and roles (incl. Prof), invite links, import wizard, course export/import, course compute engines, share media to the gallery |
+| **Prof** | Everything a tutor can, plus: course settings (title, description, language, teaser, enrollment, archiving, duplication, deletion), manage members and roles (incl. Prof), invite links, course export/import, course compute engines, share media to the gallery |
 | **Tutor** | Create/edit/release tasks, grade submissions and override feedback, score table + Excel export, edit lecture notes, slides, media, applets and references, manage course files and calendar, moderate the forum |
 | **Student** | Read released notes and slides, solve tasks with instant feedback and hints, own scores, workspace IDE, ask questions, private notes, forum, calendar, course files |
 
@@ -263,23 +263,12 @@ import into their own course with credits.
 
 - BibTeX-style library per course: add entries manually or **import BibTeX**.
 - Cite in notes, slides and tasks via `@cite:key`.
-- The import wizard can extract references from source documents.
 
-## 5. Course material import (ZIP)
+## 5. Importing course material
 
-For Prof/Admin (course settings): upload existing material **as a ZIP** (up
-to 500 MB; PDF, PowerPoint, Word, LaTeX, Markdown, images, …). Multi-step
-**LLM wizard**:
-
-1. **File analysis / staging** (several ZIPs can be merged)
-2. **Media triage** (select/skip, preview)
-3. **References** (BibTeX files + optional LLM extraction)
-4. **Planning** of lecture note chapters, slide decks and exercises (editable)
-5. **Generation** of chapters, slide decks and tasks
-
-The job runs asynchronously with **pause / resume / cancel**, a limited number
-of parallel LLM calls (protects the GPU) and previews (PDF → PNG). Scanned
-PDFs are transcribed page by page by the vision model.
+Staff and admins can upload existing material (PDF, PowerPoint, Word, LaTeX,
+images, …) in the **AI chat** and let it turn it into chapters, slides and
+exercises. External LLMs can do the same via MCP (section 10).
 
 Separately, a whole course's material can be **exported and imported** as a
 ZIP (course settings), e.g. to move it to another AICampus instance, and a

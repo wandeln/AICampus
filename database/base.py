@@ -249,16 +249,6 @@ def migrate_schema():
             "summary": "TEXT",  # internal LLM summary (not for students; slide decks)
             "deleted_at": "DATETIME",  # soft delete (null = active)
         },
-        "course_imports": {
-            "slides_plan": "JSON NOT NULL DEFAULT '[]'",  # slide plan (separate from the script plan)
-            "references_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: source import
-            "reference_map": "JSON NOT NULL DEFAULT '{}'",  # detected sources (BibTeX keys)
-            "ref_extract_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: LLM source extraction
-            "slides_plan_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: slide planner
-            "tasks_plan": "JSON NOT NULL DEFAULT '[]'",  # task plan (1 entry = 1 exercise task)
-            "tasks_plan_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: task planner
-            "tasks_status": "VARCHAR(20) DEFAULT 'pending'",  # stage: task generation
-        },
         "course_media": {
             "content_hash": "VARCHAR(64)",  # SHA256 of the source file (media import dedup)
             "deleted_at": "DATETIME",  # soft delete (null = active)
@@ -287,7 +277,6 @@ def migrate_schema():
     }
     column_drops = {
         "course_media": ["is_visible"],  # visibility is controlled by the embedding content
-        "course_imports": ["refine_status"],  # stage "revision" dropped
         # YAML spec model replaced by scripts + simple fields (2026-09);
         # migration: scripts/migrate_workspace_scripts.py (once, ran).
         # artifact collection removed (2026-09): result data comes via
@@ -316,6 +305,8 @@ def migrate_schema():
     is_sqlite = "sqlite" in DATABASE_URL
 
     with engine.begin() as conn:
+        # course material import wizard removed (2026-12): the AI chat does this now.
+        conn.exec_driver_sql("DROP TABLE IF EXISTS course_imports")
         # unique constraint (max. one material per course & type) is obsolete:
         # multiple slide decks may exist per course (scripts are
         # chapters and live in course_script_sections).

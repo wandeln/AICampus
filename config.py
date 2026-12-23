@@ -181,42 +181,15 @@ CODEMIRROR_VERSION = "5.65.16"
 # ─── Excel export ────────────────────────────────────────────────
 EXCEL_SHEET_NAME = os.getenv("EXCEL_SHEET_NAME", "Punktestand")
 
-# ─── Course material import (zip) ─────────────────────────────────
-# Staging directory: data/imports/course_{id}/{job_id}/
-# (upload.zip + extracted/ + sidecars/ = .md conversions of docx/pptx/pdf)
-IMPORT_DIR = BASE_DIR / "data" / "imports"
-IMPORT_DIR.mkdir(parents=True, exist_ok=True)
+# ─── AICampus transfer (course materials export/import, PROF/admin) ──
+# Staging directory for import zips: data/aicampus_transfer/course_{id}/{token}/
+# (upload.zip + extracted/)
+TRANSFER_DIR = BASE_DIR / "data" / "aicampus_transfer"
+TRANSFER_DIR.mkdir(parents=True, exist_ok=True)
 
+# ZIP limits (also for ZIP submissions, except zip size/free space)
 IMPORT_MAX_ZIP_BYTES = int(os.getenv("IMPORT_MAX_ZIP_BYTES", str(500 * 1024 * 1024)))            # 500 MB
 IMPORT_MAX_SINGLE_FILE_BYTES = int(os.getenv("IMPORT_MAX_SINGLE_FILE_BYTES", str(200 * 1024 * 1024)))  # 200 MB
 IMPORT_MAX_ENTRIES = int(os.getenv("IMPORT_MAX_ENTRIES", "10000"))
 IMPORT_MAX_EXTRACTED_BYTES = int(os.getenv("IMPORT_MAX_EXTRACTED_BYTES", str(1024 * 1024 * 1024)))  # 1 GB
 IMPORT_MIN_FREE_DISK_FACTOR = float(os.getenv("IMPORT_MIN_FREE_DISK_FACTOR", "3.0"))  # free space ≥ factor × zip size
-IMPORT_LLM_CONCURRENCY = int(os.getenv("IMPORT_LLM_CONCURRENCY", "2"))     # parallel LLM calls per import (GPU protection)
-IMPORT_FILE_CONCURRENCY = int(os.getenv("IMPORT_FILE_CONCURRENCY", "4"))   # parallel file analyses
-IMPORT_CHUNK_CHARS = int(os.getenv("IMPORT_CHUNK_CHARS", "40000"))         # max. characters per text chunk (analysis)
-CHAPTER_INPUT_WARN_CHARS = int(os.getenv("CHAPTER_INPUT_WARN_CHARS", "120000"))    # warning threshold for very large chapter source texts (script, no cap)
-IMPORT_SLIDE_DECK_SOURCE_WARN_CHARS = int(os.getenv("IMPORT_SLIDE_DECK_SOURCE_WARN_CHARS", "120000"))  # warning threshold for very large deck source texts (slides, no cap)
-IMPORT_READ_CHARS = int(os.getenv("IMPORT_READ_CHARS", "30000"))           # per read_file call of the planner
-IMPORT_READ_LINES = int(os.getenv("IMPORT_READ_LINES", "1500"))
-IMPORT_PLAN_MAX_ITERATIONS = int(os.getenv("IMPORT_PLAN_MAX_ITERATIONS", "10"))
-IMPORT_PLAN_TOOL_BUDGET = int(os.getenv("IMPORT_PLAN_TOOL_BUDGET", "150000"))  # sum of the tool results (planner)
-IMPORT_GATHER_MAX_ITERATIONS = int(os.getenv("IMPORT_GATHER_MAX_ITERATIONS", "8"))  # agentic source collection (script/slides)
-IMPORT_PNG_DPI = int(os.getenv("IMPORT_PNG_DPI", "300"))                   # PDF figure → PNG
-IMPORT_PNG_MAX_DIM = int(os.getenv("IMPORT_PNG_MAX_DIM", "4096"))          # dimension cap (PNG file size)
-IMPORT_EMBED_MIN_PX = int(os.getenv("IMPORT_EMBED_MIN_PX", "150"))         # PDF-embedded image: max. edge < → noise (M2)
-IMPORT_MEDIA_TRIAGE_MAX_IMAGES = int(os.getenv("IMPORT_MEDIA_TRIAGE_MAX_IMAGES", "300"))  # M3b: max. LLM triage calls per import (rest stays "unknown")
-IMPORT_SCAN_PNG_DPI = int(os.getenv("IMPORT_SCAN_PNG_DPI", "150"))             # M3: page PNG DPI (vision input)
-IMPORT_PAGE_CONCURRENCY = int(os.getenv("IMPORT_PAGE_CONCURRENCY", "2"))       # M3: parallel page transcriptions
-IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1 = int(os.getenv("IMPORT_SLIDE_DECK_MAX_SLIDES_1TO1", "150"))  # safety cap for source slides (1:1 mode)
-# feature timeouts in seconds (local models can be slow)
-IMPORT_TIMEOUT_ANALYSIS = int(os.getenv("IMPORT_TIMEOUT_ANALYSIS", "180"))
-IMPORT_TIMEOUT_MEDIA = int(os.getenv("IMPORT_TIMEOUT_MEDIA", "120"))
-IMPORT_TIMEOUT_PLAN = int(os.getenv("IMPORT_TIMEOUT_PLAN", "900"))
-IMPORT_TIMEOUT_CONVERT = int(os.getenv("IMPORT_TIMEOUT_CONVERT", "600"))
-
-# ─── AICampus transfer (course materials export/import, PROF/admin) ──
-# Staging directory for import zips: data/aicampus_transfer/course_{id}/{token}/
-# (upload.zip + extracted/). Size limits: IMPORT_MAX_* above.
-TRANSFER_DIR = BASE_DIR / "data" / "aicampus_transfer"
-TRANSFER_DIR.mkdir(parents=True, exist_ok=True)

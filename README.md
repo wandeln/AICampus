@@ -29,9 +29,6 @@ network.
   image generation via a separate image endpoint.
 - **Content gallery** for sharing applets and media between lecturers across
   courses.
-- **Import wizard**: upload existing material as a ZIP (PDF, PowerPoint, Word,
-  LaTeX, Markdown, images) and let a multi-step LLM pipeline turn it into
-  chapters, slide decks, exercises, media and references.
 - **Version history** with autosave and restore for all content; soft delete
   with a trash bin.
 

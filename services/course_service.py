@@ -23,7 +23,6 @@ from database.models import (
     CourseEvent,
     ContentVersion,
     Course,
-    CourseImport,
     CourseInvite,
     CourseMaterial,
     CourseMedia,
@@ -56,7 +55,6 @@ from database.models import (
 from database.soft_delete import SOFT_DELETE_BYPASS
 from services import i18n
 from services import course_files_service
-from services import import_service
 from services import media_service
 from services import notifications
 from services import task_clone
@@ -565,11 +563,6 @@ def hard_delete_course(session: Session, course: Course) -> str:
                  .where(HandwritingConversion.course_id == course_id).values(course_id=None))
     session.flush()
 
-    # 8. Course import: rows in THIS transaction (a second session would
-    #    fail on the open write transaction); staging after the commit
-    for imp in session.exec(select(CourseImport).where(CourseImport.course_id == course_id)).all():
-        session.delete(imp)
-
     # 8b. MCP-Allowlisten + Tracking + Benachrichtigungen (Kurs-/Studierenden-Daten)
     for model in (McpEvent, McpTokenCourse, McpOAuthGrantCourse, Notification, PageView, CourseEvent):
         for row in session.exec(select(model).where(model.course_id == course_id)).all():
@@ -591,7 +584,6 @@ def hard_delete_course(session: Session, course: Course) -> str:
     # 10. Remove the course's files from disk (best effort)
     trash_service.run_cleanups(cleanups)
     shutil.rmtree(MEDIA_DIR / f"course_{course_id}", ignore_errors=True)
-    shutil.rmtree(import_service.course_staging_root(course_id), ignore_errors=True)
     course_files_service.remove_course_dir(course_id)
     for d in snapshot_dirs:
         shutil.rmtree(d, ignore_errors=True)

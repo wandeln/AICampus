@@ -505,7 +505,7 @@ def build_export_zip(session: Session, course: Course, selection: dict) -> tuple
 # ─── Import: Staging + Preview ───────────────────────────────────────────
 
 def _extract_zip(zip_path: Path, extracted: Path) -> None:
-    """Extract zip safely (zip-slip/symlink/size protection, like import_service)."""
+    """Extract zip safely (zip-slip/symlink/size protection)."""
     total = 0
     with zipfile.ZipFile(zip_path) as zf:
         infos = [i for i in zf.infolist() if not i.is_dir()]

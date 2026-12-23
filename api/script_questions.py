@@ -176,7 +176,7 @@ def _avatar_url(user: Optional[User]) -> Optional[str]:
 # no "thinking" indicator).
 
 # Strong references to running tasks so the GC does not collect them
-# while they are still running (see spawn_job in import_service).
+# while they are still running (see services/background.py).
 _LLM_TASKS: set[asyncio.Task] = set()
 
 

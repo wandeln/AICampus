@@ -99,14 +99,3 @@ def staff_contacts_context(session: Session, course_id: int) -> str:
         "(running text, no backticks; clicking opens a direct-message chat). Only use usernames from "
         "this list, do not invent any — and only when it fits the content."
     )
-
-
-def summary_with_labels(summary: str, content: str) -> str:
-    """Single-entry context line (import): summary + "Labels:" block
-    from the stored content (the import label rules refer to the
-    "Labels:" lines of the other chapters)."""
-    labels = label_index_lines(content or "")
-    if not labels:
-        return (summary or "").strip()
-    return (summary or "").strip() + "\n  Labels:\n" + "\n".join("  " + l for l in labels)
-
