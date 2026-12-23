@@ -94,7 +94,7 @@ from services import notifications as notify
 from services import course_service, gallery_service, media_service, upload_service, version_service
 from services import applet_task_service
 from services.external_media import external_media
-from services.auth_service import set_current_user_id
+from services.auth_service import can_create_courses, set_current_user_id
 from services.compute_client import ComputeAgentError
 from services import i18n
 from services.i18n import tr
@@ -249,7 +249,10 @@ def _course_role(session: Session, user: User, token, course_id: int, write: boo
             "see your available courses."
         )
 
+    ai_chat = isinstance(token, ai_token.AiToken)  # access follows the role, no MCP settings
     if course_id not in access:
+        if ai_chat:
+            raise McpToolError("The user is not a member of this course.")
         raise McpToolError(
             f"Course {course_id} is not enabled for this AI client. "
             "TELL THE USER (with this link): enable the course for this AI agent at "
@@ -257,6 +260,9 @@ def _course_role(session: Session, user: User, token, course_id: int, write: boo
         )
 
     if write and access[course_id] != "write":
+        if ai_chat:
+            raise McpToolError("The user has no permission to edit this course: this requires "
+                               "the role tutor or professor in the course.")
         raise McpToolError(
             "This tool requires write access — not granted to this AI client in "
             "this course. TELL THE USER (with this link): grant write access for "
@@ -365,6 +371,9 @@ def _ref_match(text: str, query: str) -> bool:
 _MCP_BASE = f"https://{PUBLIC_DOMAIN}" if PUBLIC_DOMAIN else "https://aicampus.example.com"
 # Course enablement / write permissions for tokens & OAuth clients
 _MCP_SETTINGS_URL = f"{_MCP_BASE}/settings#mcp"
+_NO_COURSE_CREATION = ("The user has no permission to create courses, neither here nor on the website. "
+                       "If they want a new course, tell them to contact an admin or staff member of AICampus "
+                       "(German: Admin oder Mitarbeiter (Staff)).")
 
 # Server instructions: sent via initialize to clients that display them
 # (Claude Desktop & co.); for clients without instructions support (ChatGPT)
@@ -442,7 +451,8 @@ _MCP_INSTRUCTIONS = (
         f"course/write access, tell the user and give them the link {_MCP_SETTINGS_URL} "
         f"(Settings → MCP) to enable the course / write access for this AI agent. "
         f"If the course does not exist yet, admins/staff can create it with "
-        f"create_course — ONLY after asking the user (avoid duplicates).\n"
+        f"create_course — ONLY after asking the user (avoid duplicates); all other "
+        f"users have to contact an admin or staff member.\n"
         f"Links: When the user asks for a link to a course element, "
         f"construct the URL directly from the IDs returned by the tools "
         f"(base URL {_MCP_BASE}): "
@@ -642,17 +652,22 @@ async def list_courses(ctx: Context) -> str:
                 "role": ROLE_LABELS[role],
                 "can_write": access[cid] == "write" and _is_tutor(role),
             })
+        create = ("If the course does not exist at all: you can create it with "
+                  "create_course — only after asking the user."
+                  if can_create_courses(user) else _NO_COURSE_CREATION)
         return _json({
             "courses": courses,
             "can_use_gallery": gallery_service.can_use_gallery(session, user),
             "hint": (
+                "These are all courses of the user. Editing (can_write) requires the "
+                f"tutor/prof role in the course. {create}"
+            ) if isinstance(token, ai_token.AiToken) else (
                 "Use the course_id from this list for all other tools. If the "
                 "course the user wants is missing, or write access is needed but "
                 "can_write=false: TELL THE USER (with this link) to enable the course / "
                 f"write access for this AI agent at {_MCP_SETTINGS_URL} (Settings → MCP; "
                 "write access additionally requires the tutor/prof role in the course). "
-                "If the course does not exist at all: admins/staff can create it with "
-                "create_course — only after asking the user."
+                f"{create}"
             ),
         })
 
@@ -752,8 +767,8 @@ async def create_course(name: str, ctx: Context, short_info: str = "", descripti
     - language: course language code (e.g. "de", "en"; default: user language)"""
     with Session(engine) as session:
         user, token, _ = _auth(ctx, session, None, write=True, tool_name="create_course")
-        if user.role not in (GlobalUserRole.ADMIN, GlobalUserRole.STAFF):
-            raise McpToolError("Creating courses: global admins and staff only.")
+        if not can_create_courses(user):
+            raise McpToolError(_NO_COURSE_CREATION)
         name = (name or "").strip()
         if not name:
             raise McpToolError("name must not be empty.")

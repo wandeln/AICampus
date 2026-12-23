@@ -43,7 +43,9 @@ async def _tools(user_id: int) -> list[dict]:
     with Session(engine) as session:
         teaches = session.exec(select(UserCourse).where(
             UserCourse.user_id == user_id, UserCourse.role_in_course != CourseRole.STUDENT)).first()
-    hidden = mcp._NOT_IN_AI_CHAT | {"get_user_focus", "aicampus_mcp_instructions"}
+    # the last four are for staff/admins only
+    hidden = mcp._NOT_IN_AI_CHAT | {"get_user_focus", "aicampus_mcp_instructions", "create_course",
+                                    "search_gallery", "read_gallery_item", "import_gallery_item"}
     return [{"type": "function", "function": {
                 "name": _PREFIX + t.name, "description": t.description, "parameters": t.input_schema}}
             for t in await mcp.server.list_tools()
