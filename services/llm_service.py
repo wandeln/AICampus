@@ -474,59 +474,6 @@ class LLMService:
 
         return await self._call_with_json(prompt, response_format={"type": "json_object"}, config=config)
 
-    async def generate_image_spec(
-        self,
-        description: str,
-        name: Optional[str] = None,
-        current_dockerfile: Optional[str] = None,
-        config: Optional[dict] = None,
-    ):
-        """The LLM generates a complete Dockerfile (image spec) from a
-        description. The result is
-        a DRAFT: validated here (Dockerfile rules), confirmed by the
-        tutor/prof in the UI, only then saved/installed.
-
-        With current_dockerfile: the LLM adapts the existing Dockerfile
-        (description = change request) instead of creating a new one.
-
-        The name comes from the given name param (the Dockerfile
-        itself contains no name).
-
-        Returns {success, dockerfile?, name?, error?}.
-        """
-        from prompts.image_spec_prompt import IMAGE_SPEC_PROMPT_TEMPLATE
-        from compute_agent.image_spec import ImageSpecError, validate
-
-        prompt = Template(IMAGE_SPEC_PROMPT_TEMPLATE).render(
-            description=description or "(No description given)",
-            name=name or "",
-            current_dockerfile=current_dockerfile or "",
-        )
-        result = await self._call_plain(prompt, config=config,
-                                        max_tokens=4096)
-        if not result.get("success"):
-            return {"success": False,
-                    "error": result.get("error", "LLM error")}
-        dockerfile = self._extract_code_block(result.get("raw_response") or "")
-        if not dockerfile or dockerfile == "(no answer)":
-            return {"success": False, "error": "LLM returned no Dockerfile."}
-        try:
-            validate(dockerfile)
-        except ImageSpecError as e:
-            return {"success": False, "error": f"LLM Dockerfile invalid: {e}"}
-        return {"success": True, "dockerfile": dockerfile,
-                "name": (name or "").strip()}
-
-    @staticmethod
-    def _extract_code_block(text: str) -> str:
-        """Extract a code block from the LLM answer (code fence optional,
-        any language tag, e.g. yaml/dockerfile)."""
-        import re as _re
-        m = _re.search(r"```(?:[a-zA-Z0-9_-]+)?\s*\n(.*?)```", text, _re.DOTALL)
-        if m:
-            return m.group(1).strip()
-        return text.strip()
-
     async def generate_applet(
         self,
         prompt: str,

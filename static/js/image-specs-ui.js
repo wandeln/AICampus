@@ -9,9 +9,7 @@
  *   1. Spec list as collapsible cards (design analogous to
  *      compute engine rows / course material import):
  *      - Summary: editable name (like engine rows), scope badge, chevron
- *      - Expanded: Dockerfile editor, then LLM box (prompt +
- *        "🤖 Generate draft" / "🤖 Apply change", purple), below it red
- *        "🗑 Remove spec…" (or "✕ Discard draft" for new,
+ *      - Expanded: Dockerfile editor, below it red "🗑 Remove spec…" (or "✕ Discard draft" for new,
  *        not yet saved specs) and on the right "💾 Save"
  *      - Read-only scopes (readonlyScopes): Dockerfile view only, no actions
  *   2. "＋ Add image spec" below the list → new (transient) card,
@@ -169,12 +167,6 @@
       if (isNew) { d.dataset.transient = "1"; }
       else { d.dataset.specId = s.id; }
 
-      const descPlaceholder = isNew
-        ? _("Description: e.g. Python environment for deep learning (PyTorch, torchvision)")
-        : _("Change request: e.g. „Also add the package nvidia-warp“");
-      const llmTitle = "🤖 " + (isNew ? _("Generate LLM draft") : _("Adjust with LLM"));
-      const llmBtnLabel = isNew ? _("Generate draft") : _("Apply change");
-
       d.innerHTML =
         '<summary class="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">' +
         (ro
@@ -195,13 +187,6 @@
         '<label class="block text-[10px] uppercase tracking-wide text-gray-400 font-semibold mb-1">Dockerfile' + (ro ? ", " + _("read-only") : "") + '</label>' +
         '<textarea class="tspec-yaml w-full border ' + (ro ? "border-gray-200 bg-gray-50" : "border-gray-300") + ' rounded px-2 py-1.5 text-xs font-mono" rows="10" ' + (ro ? "readonly " : "") + 'spellcheck="false"></textarea>' +
         (ro ? "":
-          '<div class="mt-3 bg-purple-50 border border-purple-300 rounded-lg p-3">' +
-          '<div class="text-xs font-semibold text-gray-700 mb-2">' + llmTitle + "</div>" +
-          '<textarea class="tspec-desc w-full border border-purple-300 rounded px-2 py-1.5 text-xs bg-white mb-2" rows="2" placeholder="' + descPlaceholder + '" spellcheck="false"></textarea>' +
-          '<div class="flex justify-end">' +
-          '<button type="button" class="tspec-llm bg-purple-600 text-white px-3 py-1.5 rounded-lg text-xs hover:bg-purple-700 transition font-medium">' + llmBtnLabel + "</button>" +
-          "</div>" +
-          "</div>" +
           '<div class="tspec-card-error hidden mt-2 px-3 py-2 rounded-lg text-xs bg-red-50 border border-red-200 text-red-700"></div>' +
           '<div class="mt-3 flex flex-wrap gap-2 items-center justify-between">' +
           '<button type="button" class="tspec-card-del text-xs px-2.5 py-1 rounded-lg border ' +
@@ -215,7 +200,6 @@
         "</div>";
 
       const nameIn = d.querySelector(".tspec-name");
-      const descIn = d.querySelector(".tspec-desc");
       const yamlTa = d.querySelector(".tspec-yaml");
       const errBox = d.querySelector(".tspec-card-error");
       const cardError = (msg) => {
@@ -235,7 +219,7 @@
       });
 
       // Unsaved changes: closing only after confirm
-      [nameIn, descIn, yamlTa].forEach(el => {
+      [nameIn, yamlTa].forEach(el => {
         if (el) {
           el.addEventListener("input", () => { dirty = true; d._dirty = true; });
         }
@@ -245,53 +229,6 @@
           d.open = true;
         }
       });
-
-      const llmBtn = d.querySelector(".tspec-llm");
-      if (llmBtn) {
-        llmBtn.onclick = async function () {
-          const description = descIn.value.trim();
-          const name = nameIn.value.trim();
-          if (!description) {
-            cardError(isNew
-              ? _("Please enter a description first (basis for the LLM draft).")
-              : _("Please enter a change request first."));
-            return;
-          }
-          if (!name) {
-            cardError(_("Please enter a name first (Dockerfiles contain no name)."));
-            return;
-          }
-          llmBtn.disabled = true;
-          const oldLabel = llmBtn.textContent;
-          llmBtn.textContent = "⏳ " + _("Generating …");
-          cardError("");
-          try {
-            const data = await _fetchJson(specsUrl + "/generate", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                description: description,
-                name: name,
-                current_dockerfile: s ? s.dockerfile : null,
-              }),
-            });
-            if (nameIn && !nameIn.value.trim()) {
-              nameIn.value = data.name || "";
-            }
-            yamlTa.value = data.dockerfile || "";
-            dirty = true;
-            d._dirty = true;
-            cardError(s
-              ? _("Dockerfile adjusted by LLM (draft) — please check, then save.")
-              : _("LLM draft created — please check, then save."));
-          } catch (err) {
-            cardError(_("LLM generation failed: {msg}", { msg: err.message }));
-          } finally {
-            llmBtn.disabled = false;
-            llmBtn.textContent = oldLabel;
-          }
-        };
-      }
 
       const saveBtn = d.querySelector(".tspec-save");
       if (saveBtn) {

@@ -3,7 +3,7 @@ Image spec endpoints: global specs (admin) + course specs (prof) +
 engine image proxy.
 
 Roles:
-- Admin: manage global specs (CRUD + LLM generation), list/delete images
+- Admin: manage global specs (CRUD), list/delete images
   on engines.
 - Prof: manage course specs, list/delete images on COURSE engines.
   (Global specs are readable in the course, editable only via the admin console.)
@@ -34,8 +34,6 @@ from services import ai_workspace, image_spec_service
 from services.auth_service import get_current_user, require_global_admin
 from services.compute_client import ComputeAgentError
 from services.i18n import tr
-from services.llm_service import LLMService
-from services.settings_resolver import get_effective_llm_config
 from services.workspace_service import (
     prune_stale_spec_images,
     resync_tasks_using_spec,
@@ -45,7 +43,6 @@ from services.workspace_service import (
 
 router = APIRouter(tags=["Image-Specs"])
 logger = logging.getLogger(__name__)
-_llm = LLMService()
 
 
 # ── Helpers ────────────────────────────────────────────────────────
@@ -162,33 +159,6 @@ def _delete_spec(session: Session, row: ImageSpec, course_id: Optional[int]) -> 
     return {"ok": True}
 
 
-async def _generate_spec(session: Session, body: dict,
-                         course_id: Optional[int] = None) -> dict:
-    """LLM Dockerfile draft (validated, but NOT saved — UI confirms).
-
-    Body: {description, name, current_dockerfile?} — with current_dockerfile
-    the LLM adapts the existing spec instead of creating a new one.
-    """
-    description = str(body.get("description") or "").strip()
-    if not description:
-        raise HTTPException(422, tr("Field 'description' is missing."))
-    name = str(body.get("name") or "").strip()
-    if not name:
-        raise HTTPException(
-            422, tr("Field 'name' is missing (Dockerfiles contain no name)."))
-    current_dockerfile = str(body.get("current_dockerfile") or "").strip() or None
-    cfg = get_effective_llm_config(session, course_id)
-    result = await _llm.generate_image_spec(description=description, name=name,
-                                            current_dockerfile=current_dockerfile,
-                                            config=cfg)
-    if not result.get("success"):
-        raise HTTPException(500, result.get("error", tr("LLM error during spec generation")))
-    return {
-        "dockerfile": result["dockerfile"],
-        "name": result["name"],
-    }
-
-
 # ── Admin: globale Image-Specs ────────────────────────────────────
 
 @router.get("/api/admin/image-specs")
@@ -209,16 +179,6 @@ async def admin_create_spec(
 ):
     body = await request.json()
     return _save_spec(body, session, "global", user.id)
-
-
-@router.post("/api/admin/image-specs/generate")
-async def admin_generate_spec(
-    request: Request,
-    session: Session = Depends(get_session),
-    user: User = Depends(require_global_admin()),
-):
-    body = await request.json()
-    return await _generate_spec(session, body)
 
 
 @router.put("/api/admin/image-specs/{spec_id}")
@@ -332,18 +292,6 @@ async def course_create_spec(
     _check_course_prof_admin(user, course_id, session)
     body = await request.json()
     return _save_spec(body, session, str(course_id), user.id)
-
-
-@router.post("/api/courses/{course_id}/image-specs/generate")
-async def course_generate_spec(
-    course_id: int,
-    request: Request,
-    session: Session = Depends(get_session),
-    user: User = Depends(get_current_user),
-):
-    _check_course_prof_admin(user, course_id, session)
-    body = await request.json()
-    return await _generate_spec(session, body, course_id=course_id)
 
 
 @router.put("/api/courses/{course_id}/image-specs/{spec_id}")
