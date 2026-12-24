@@ -59,6 +59,7 @@ AICampus talks to OpenAI-compatible endpoints. There are up to two:
 | `LLM_TEMPERATURE` | `0.1` | Sampling temperature |
 | `LLM_TIMEOUT` | `120` | Request timeout (seconds) |
 | `AI_CHAT_USERS` | `admin` | Who may use the AI chat: comma list of roles (`admin`, `staff`, `user`) and/or usernames, `all` = everyone. Staff/admins get a container with files, everyone else chats without one |
+| `AI_TOKEN_NETWORKS` | – | Public IPs/networks of remote compute engines from which the assistant's token is accepted (private addresses always are) |
 | `LLM_IMAGE_API_URL` / `LLM_IMAGE_API_KEY` / `LLM_IMAGE_MODEL` | `http://localhost:8002/v1` / `sk-default` / `qwen-image-turbo` | Image endpoint |
 | `LLM_MAX_CONTINUATIONS` | `4` | Follow-up requests when an answer is cut off (`finish_reason=length`) |
 | `REPORT_TIMEOUT` | `180` | Timeout for large report prompts (s) |

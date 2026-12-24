@@ -62,9 +62,7 @@ CMD ["bash"]
 _SPEC = {
     "image": _image_tags(IMAGE_SPEC["name"], IMAGE_SPEC["dockerfile"])[0],
     "gpus": "none",
-    # No internet, only https://PUBLIC_DOMAIN (LLM proxy + MCP): the assistant may
-    # see personal data, nothing must get out. Enforced by netguard.
-    "internet": True, "only_host": PUBLIC_DOMAIN,
+    "internet": True,  # never internal networks (netguard)
     "limits": {"cpu": 2.0, "memory": "2g"},
     "disk_quota_mb": 2048,
     "idle_timeout": 300,  # a restart takes only a few seconds
@@ -116,7 +114,8 @@ def _config(model: str) -> dict:
         }},
         # No confirmations (user decision); the chat has no UI for "question"
         # and sends the user's page/selection with every message.
-        "permission": {"*": "allow", "question": "deny", "webfetch": "deny", "websearch": "deny",
+        "permission": {"*": "allow", "question": "deny",
+                       "websearch": "deny",  # external service (Exa); searching works with webfetch
                        "aicampus_get_user_focus": "deny"},
         "agent": {"campus": {"mode": "primary", "prompt": AI_ASSISTANT_PROMPT}},
         "default_agent": "campus",

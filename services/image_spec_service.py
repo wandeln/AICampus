@@ -27,6 +27,7 @@ from compute_agent.image_spec import (
     validate as _df_validate,
 )
 from database.models import ImageSpec, Task
+from services import notifications
 from services.i18n import tr
 
 
@@ -235,6 +236,7 @@ def save_spec(session: Session, scope: str, name: str, dockerfile: str,
     session.add(row)
     session.commit()
     session.refresh(row)
+    notifications.push_image_specs_updated(session, scope)
     return row
 
 
@@ -256,12 +258,14 @@ def delete_spec(session: Session, row: ImageSpec) -> tuple[list[Task], bool]:
     Returns (affected tasks, switched to global?)."""
     tasks = tasks_using_spec(session, row)
     fallback = has_global_fallback(session, row)
+    scope = row.scope
     if not fallback:
         for t in tasks:
             t.workspace_image = None
             session.add(t)
     session.delete(row)
     session.commit()
+    notifications.push_image_specs_updated(session, scope)
     return tasks, fallback
 
 

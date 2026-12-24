@@ -23,7 +23,6 @@ import os
 import re
 import shlex
 import shutil
-import socket
 import subprocess
 import tarfile
 import tempfile
@@ -70,17 +69,14 @@ def ws_network_name(key: str) -> str:
 # Bridge interface prefix of ALL AICampus container networks — the host
 # firewall (netguard.py) matches `-i aic+` (max. 15 chars per interface).
 BRIDGE_PREFIX = "aic-"
-# Networks of spec["only_host"] containers: netguard lets them reach only this host
-LOCKED_PREFIX = "aicc-"
 INIT_NETWORK = "aicampus-net-init"
 
 
-def _bridge_name(network: str, locked: bool = False) -> str:
-    prefix = LOCKED_PREFIX if locked else BRIDGE_PREFIX
-    return (prefix + hashlib.sha1(network.encode()).hexdigest())[:15]
+def _bridge_name(network: str) -> str:
+    return BRIDGE_PREFIX + hashlib.sha1(network.encode()).hexdigest()[:11]
 
 
-def ensure_network(network: str, locked: bool = False) -> None:
+def ensure_network(network: str) -> None:
     """Isolated bridge network with an `aic-*` interface (idempotent).
 
     Outbound to the internet works (NAT), internal targets are blocked by
@@ -90,7 +86,7 @@ def ensure_network(network: str, locked: bool = False) -> None:
     replaced (only possible without attached containers — callers remove
     the container first).
     """
-    bridge = _bridge_name(network, locked)
+    bridge = _bridge_name(network)
     proc = _docker("network", "inspect", "-f",
                    '{{index .Options "com.docker.network.bridge.name"}}',
                    network, check=False, timeout=30)
@@ -105,24 +101,9 @@ def ensure_network(network: str, locked: bool = False) -> None:
         raise DockerError("Workspace-Netzwerk konnte nicht angelegt werden", 500)
 
 
-def ensure_ws_network(key: str, locked: bool = False) -> None:
+def ensure_ws_network(key: str) -> None:
     """Network of an internet=true workspace (see ensure_network)."""
-    ensure_network(ws_network_name(key), locked)
-
-
-def _lock_to_host(spec: dict) -> dict:
-    """spec["only_host"]: resolve it and open the firewall for this IP only.
-
-    Fails closed: without an active firewall the container is not started."""
-    from . import netguard  # imports this module
-    host = spec["only_host"]
-    try:
-        ip = min(i[4][0] for i in socket.getaddrinfo(host, 443, socket.AF_INET))
-    except OSError:
-        raise DockerError(f"{host} konnte nicht aufgelöst werden", 503)
-    if not netguard.allow(ip):
-        raise DockerError("Netzwerksperre ist nicht aktiv (siehe netguard)", 503)
-    return {**spec, "only_ip": ip}
+    ensure_network(ws_network_name(key))
 
 
 def remove_ws_network(key: str) -> None:
@@ -690,9 +671,6 @@ def _build_create_args(key: str, spec: dict, image: str,
         # Isolated network per container (outbound via NAT, NO
         # container visibility) — not the shared default bridge.
         "--network", (ws_network_name(key) if spec["internet"] else "none"),
-        # only_host: fixed address, dead DNS server (no DNS tunneling)
-        *(["--add-host", f"{spec['only_host']}:{spec['only_ip']}", "--dns", "192.0.2.1"]
-          if spec.get("only_host") else []),
         "-w", spec["working_dir"],
         "-e", "PYTHONDONTWRITEBYTECODE=1",
     ]
@@ -776,8 +754,6 @@ def _mounts_hash(spec: dict, course: int, task: int) -> str:
     # `rw:5` = writable root FS + own ENTRYPOINT + shm + aic-* network
     # (firewall) — forces a one-time recreate of all old containers.
     parts = [f"tmpfs:{_TMPFS_SPEC}", "pvb:4", "rw:5"]
-    if spec.get("only_host"):
-        parts.append(f"only:{spec['only_host']}:{spec['only_ip']}")
     for rp in sorted(spec.get("readonly_paths") or []):
         src = a_dir / rp
         if src.is_dir():
@@ -838,7 +814,7 @@ def create_container(key: str, spec: dict) -> str:
     """Create container (and start). Returns the resolved image."""
     _gpu_args(spec)  # list[int] without GPU capability → clear 409
     if spec["internet"]:
-        ensure_ws_network(key, locked=bool(spec.get("only_host")))
+        ensure_ws_network(key)
     image = resolve_image(_desired_image(key, spec))
     native = image_has_entrypoint(image)
     _docker(*_build_create_args(key, spec, image, override_entrypoint=not native),
@@ -887,8 +863,6 @@ def ensure_container(key: str, spec: dict) -> dict:
     aicampus.mounts), the container is recreated — the volume
     (student files) is kept.
     """
-    if spec.get("only_host"):
-        spec = _lock_to_host(spec)
     course, task, _ = key_parts(key)
     desired = _desired_image(key, spec)
     state = container_state(key)

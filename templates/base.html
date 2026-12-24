@@ -693,6 +693,7 @@
             try { p = JSON.parse(e.data); } catch { /* invalid → load anyway */ }
             if (p && p.event === "content_updated") return;  // content live update (content-live.js), no bell
             if (p && p.event === "profile_updated") return;  // aicampusWatchProfile
+            if (p && p.event === "image_specs_updated") return;  // image-specs-ui.js
             if (p && p.event === "ai_chat") { if (window.aiOnSseEvent) aiOnSseEvent(p); return; }
             fetchNotifications();
             // DM panel (dm-panel.js) gets the same events: dm_message

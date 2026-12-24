@@ -39,8 +39,9 @@
         University of Bonn. <strong>No</strong> data is transferred to cloud services, AI model vendors,
         advertising networks or external tracking services. All libraries used
         (including HTMX, Tailwind, KaTeX, Chart.js, Mermaid) are served from our own servers.
-        The only exceptions are optional features that you activate yourself
-        (Section 8).
+        The only exceptions are optional features: the internet access of the
+        <strong>local</strong> AI assistant for teachers (Section 7) and features that you activate
+        yourself (Section 8).
       </p>
     </section>
 
@@ -142,12 +143,19 @@
         is deleted after 7 days.
       </p>
       <p class="{{ p }} mt-2">
-        <strong>Local AI assistant (chat):</strong> The platform's AI assistant also runs exclusively
-        on servers of the University of Bonn. When you use it, your messages, the course page you
-        have open including selected text, and the course content you have access to are processed.
-        Of other users, the assistant can only read public profiles
-        (Section 8). It has no access to your submissions, direct messages or
-        private notes. Its use is voluntary.
+        <strong>Local AI assistant (chat):</strong> The language model of the <strong>local</strong> AI
+        assistant runs <strong>exclusively on servers of the University of Bonn</strong>. When you use it,
+        your messages, files you upload, the course page you have open including selected text, and the
+        course content you have access to are processed. Of other users, it can only retrieve public
+        profiles (Section 8). It has no access to submissions, grades, direct messages or private notes.
+        Its use is voluntary.
+      </p>
+      <p class="{{ p }} mt-2">
+        <strong>Internet access of the local AI assistant (teachers and admins only):</strong> To answer a
+        request, the <strong>local</strong> AI assistant can open web pages and use search engines (e.g.
+        DuckDuckGo). Their operators receive the requested address or search terms and the IP address of
+        our server, not that of your device. Search terms may contain parts of your request. Please do not
+        enter personal data of third parties in the chat, e.g. of students.
       </p>
     </section>
 
@@ -161,15 +169,16 @@
       <ul class="{{ ul }}">
         <li><strong>Public profile:</strong> You can make your profile (name, username, profile picture
             and profile description) public, e.g. to offer thesis topics. It can then be viewed on the
-            internet without logging in and read by the <strong>local</strong> AI assistant. You can
+            internet without logging in and read by the <strong>local</strong> AI assistant as well as
+            by <strong>external</strong> AI assistants of other users (and thus their providers). You can
             set it back to private at any time.</li>
         <li><strong>Push notifications:</strong> Delivery is handled by the push service of your
             browser vendor (e.g. Google, Mozilla, Apple). The content is end-to-end encrypted;
             the service only sees the time and the recipient address.</li>
-        <li><strong>Connecting your own AI assistant (MCP):</strong> If you connect an external
+        <li><strong>Connecting your own, external AI assistant (MCP):</strong> If you connect an external
             AI assistant to AICampus, its provider receives the course content retrieved and your
             current page context &mdash; possibly also outside the EU. Data of other users is not
-            transmitted. You can revoke the connection at any time in the settings.</li>
+            transmitted, except for public profiles. You can revoke the connection at any time in the settings.</li>
         <li><strong>Calendar subscription:</strong> a personal, secret link to the course events.</li>
       </ul>
       <p class="{{ p }} mt-2">

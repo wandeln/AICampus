@@ -52,15 +52,14 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.utilities.types import Image
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import TextContent, ToolAnnotations
-from sqlalchemy import event, inspect
 from sqlmodel import Session, col, func, select
 
 from api.mcp_oauth import AICampusAuthProvider
 from config import CAMPUS_TIMEZONE, PUBLIC_DOMAIN, UPLOAD_MAX_FILE_BYTES
 from database.base import engine
 from database.models import (
-    CourseEvent,
     ContentVersion,
+    CourseEvent,
     Course,
     CourseMaterial,
     CourseMedia,
@@ -93,7 +92,6 @@ from services import mcp_token_service
 from services import notifications as notify
 from services import course_service, gallery_service, media_service, upload_service, version_service
 from services import applet_task_service
-from services.external_media import external_media
 from services.auth_service import can_create_courses, set_current_user_id
 from services.compute_client import ComputeAgentError
 from services import i18n
@@ -105,8 +103,6 @@ from services.slides_service import SlideError, apply_slide_edits, parse_slides
 from services.timeutil import deadline_from_local, deadline_iso
 from services.workspace_presets import validate_workspace_generation
 from services.workspace_service import (
-    INIT_PRIVATE_SCRIPT,
-    INIT_SCRIPT,
     MAX_FILE_BYTES as WS_MAX_FILE_BYTES,
     apply_workspace_changes,
     effective_file_access,
@@ -206,17 +202,13 @@ def _auth(
         if not token:
             raise McpToolError("Token is invalid, unknown or expired.")
     elif raw.startswith(ai_token.PREFIX):  # AICampus AI chat (internal)
-        token = ai_token.verify_token(session, raw)
+        token = ai_token.verify_token(session, raw, ctx.headers or {})
         if not token:
             raise McpToolError("Token is invalid, unknown or expired.")
     else:
         token = mcp_oauth_service.lookup_access(session, raw)
         if not token:
             raise McpToolError("Token is invalid, unknown or expired.")
-    if tool_name in _AI_CHAT_TOOLS and not isinstance(token, ai_token.AiToken):
-        raise McpToolError("User profiles are only available in the AICampus AI chat.")
-    if tool_name in _NOT_IN_AI_CHAT and isinstance(token, ai_token.AiToken):
-        raise McpToolError(_NO_INTERNET)
     user = session.get(User, token.user_id)
     if not user:
         raise McpToolError("The token owner no longer exists.")
@@ -440,7 +432,8 @@ _MCP_INSTRUCTIONS = (
         "in backticks) as well as tasks from script/slides via @task:243 "
         "(task ID WITHOUT brackets; IDs: course_overview; on its OWN line — "
         "MC tasks interactive via @task_mc:243, applet tasks via @task_applet:243). "
-        "People: @username (name, click → DM) or @profile:username (profile tile, own line). "
+        "People: @username (name, click → DM) or @profile:username (profile tile, own line); "
+        "find people with a public profile (e.g. who offers a thesis): search_users / read_profile. "
         "Before EVERY edit, a version of the old state is "
         "created automatically — history: "
         "list_versions, undo: restore_version. Before you create"
@@ -474,75 +467,7 @@ _MCP_INSTRUCTIONS = (
         f"from list_courses()/course_overview(), do not guess."
 )
 
-# Only for the AI chat (local LLM): user profiles are not passed to external AI
-# providers (see privacy page). Enforced in _auth, hidden in the tool list.
-_AI_CHAT_TOOLS = {"read_profile", "edit_profile", "search_users"}
-# The AI chat has no way to the internet (it may see personal data): container
-# firewall (ai_workspace only_host), no URL downloads, no builds with internet.
-_NOT_IN_AI_CHAT = {"save_image_spec"}
-_NO_INTERNET = ("Not available in the AICampus AI chat: it has no internet access. "
-                "Ask the user to attach files to the chat, or to do this step themselves.")
-
-
-@event.listens_for(Session, "before_flush")
-def _no_new_external_media(session, _flush_context, _instances) -> None:
-    """AI chat: refuse content that would load something new from other servers.
-
-    Checked on the saved result (not per tool), so it cannot be split over edits.
-    Allowed: what the element or another chapter/deck of the course already embeds."""
-    if not (_MCP_CALL.get() or {}).get("ai"):
-        return
-    for obj in [*session.new, *session.dirty]:
-        if isinstance(obj, ContentVersion):  # copy of an old state
-            continue
-        state = inspect(obj)
-        for attr in state.mapper.column_attrs:
-            hist = state.attrs[attr.key].history
-            if not hist.has_changes() or not hist.added:
-                continue
-            value = hist.added[0]
-            if not isinstance(value, (str, list, dict)):
-                continue
-            new = external_media(_plain(value))
-            course_id = getattr(obj, "course_id", None)
-            with session.no_autoflush:
-                if new and state.persistent:
-                    old = session.exec(select(getattr(type(obj), attr.key)).where(
-                        type(obj).id == state.identity[0])).first()
-                    new -= external_media(_plain(old))
-                if new and course_id:
-                    for model in (ScriptSection, CourseMaterial):
-                        for text in session.exec(select(model.content).where(model.course_id == course_id)):
-                            new -= external_media(text)
-            if new:
-                raise McpToolError(
-                    f"External media are not allowed in the AICampus AI chat ({', '.join(sorted(new))[:300]}): "
-                    "no images, videos or websites from other servers. Use a normal link "
-                    "[text](url) in its own paragraph, or ask the user to embed it themselves.")
-
-
-def _plain(value) -> str:
-    """Text of a column (JSON columns: all strings, one block each)."""
-    if isinstance(value, dict):
-        value = list(value.values())
-    return "\n\n".join(_plain(v) for v in value) if isinstance(value, list) else str(value or "")
-
-
-def _require_internet() -> None:
-    if (_MCP_CALL.get() or {}).get("ai"):
-        raise McpToolError(_NO_INTERNET)
-
-
-class _Server(MCPServer):
-    async def _handle_list_tools(self, ctx, params):
-        result = await super()._handle_list_tools(ctx, params)
-        raw = _bearer_token(Context(request_context=ctx, mcp_server=self)) or ""
-        hidden = _NOT_IN_AI_CHAT if raw.startswith(ai_token.PREFIX) else _AI_CHAT_TOOLS
-        result.tools = [t for t in result.tools if t.name not in hidden]
-        return result
-
-
-server = _Server("AICampus", instructions=_MCP_INSTRUCTIONS)
+server = MCPServer("AICampus", instructions=_MCP_INSTRUCTIONS)
 
 
 # ─── Usage tracking (analytics dashboard) ──────────────────────────
@@ -905,7 +830,7 @@ async def get_user_focus(ctx: Context) -> str:
         return _json({**result, "updated_seconds_ago": int(age)})
 
 
-# ─── Profiles (AI chat only, see _AI_CHAT_TOOLS) ────────────────────────────
+# ─── Profiles (own + public ones) ───────────────────────────────────────────
 
 def _may_read_profile(u: User, me: User) -> bool:
     return u.profile_public or u.id == me.id
@@ -948,7 +873,7 @@ async def edit_profile(ctx: Context, edits: Optional[list[dict]] = None,
     if bool(edits) == (profile is not None):
         raise McpToolError("Specify exactly one of 'edits' (targeted) or 'profile' (complete replacement).")
     with Session(engine) as session:
-        me, _token, _ = _auth(ctx, session, None, tool_name="edit_profile")
+        me, _token, _ = _auth(ctx, session, None, write=True, tool_name="edit_profile")
         warnings = None
         if edits:
             try:
@@ -1367,11 +1292,6 @@ async def _workspace_changes(**params) -> dict:
         cleaned = validate_workspace_generation(data)
     except ValueError as e:
         raise McpToolError(str(e))
-    # Init scripts are built automatically and with internet
-    if (cleaned.get("env") or {}).get("workspace_internet") or any(
-            f["path"].rsplit("/", 1)[-1] in (INIT_SCRIPT, INIT_PRIVATE_SCRIPT)
-            for f in cleaned.get("files") or []):
-        _require_internet()
     for i, src in urls.items():
         entry = cleaned["files"][i]
         if src.startswith("data:"):
@@ -2308,7 +2228,6 @@ async def _fetch_file_bytes(url_str: str, max_bytes: int, timeout: float = 20.0)
 
     Security: no redirects, no local/internal target addresses
     (SSRF protection via DNS resolution before the download)."""
-    _require_internet()
     url = httpx.URL(url_str.strip())
     if url.scheme not in ("http", "https") or not url.host:
         raise McpToolError("The URL must be http(s).")
@@ -2344,7 +2263,6 @@ async def _fetch_image_bytes(url_str: str, max_bytes: int = media_service.MAX_UP
     (python-httpx/…) with 403 — hence our own descriptive UA.
     Wikimedia URLs are resolved by file name via the MediaWiki API
     (see _wikimedia_file_ref)."""
-    _require_internet()
     url = httpx.URL(url_str.strip())
     if url.scheme not in ("http", "https") or not url.host:
         raise McpToolError("source must be an http(s) URL.")

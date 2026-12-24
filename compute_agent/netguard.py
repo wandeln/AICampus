@@ -8,8 +8,6 @@ Rule: internet yes, AICampus via HTTP(S) yes, internal network no.
   allowed so name resolution keeps working with internal resolvers.
 - INPUT (→ AICAMPUS-IN, at position 1): from the host itself only tcp 80/443 (AICampus,
   nginx) — no SSH, no tunnels (LLM, agent ports).
-Locked networks (`aicc-*`, spec "only_host", AI chat): ONLY tcp 443 to that
-host, nothing else — no internet, no DNS.
 Containers with `--network none` have no network at all anyway.
 
 The agent applies the rules itself on startup (and re-checks them
@@ -32,9 +30,6 @@ logger = logging.getLogger(__name__)
 STATUS: dict = {"state": "pending", "error": ""}
 _LOCK = threading.Lock()
 _REJECT = "REJECT --reject-with icmp-admin-prohibited"
-# Targets of locked containers (aicc-*, spec "only_host"). In memory only: after
-# an agent restart they are blocked until the next ensure_container.
-ALLOWED_IPS: set[str] = set()
 
 
 def _script(check_only: bool) -> str:
@@ -45,17 +40,12 @@ def _script(check_only: bool) -> str:
     other chains before DOCKER-USER (e.g. tailscale's ts-forward) would
     otherwise ACCEPT the traffic first. check_only: exit early if both
     jumps are still at the top (re-check after tailscale/docker restarts)."""
-    allowed = sorted(ALLOWED_IPS)
     fwd = [
-        *(f"-i aicc-+ -d {ip} -p tcp --dport 443 -j RETURN" for ip in allowed),
-        f"-i aicc-+ -j {_REJECT}",
         "-p udp --dport 53 -j RETURN",
         "-p tcp --dport 53 -j RETURN",
         *(f"-d {c} -j {_REJECT}" for c in config.NET_BLOCK_CIDRS),
     ]
     inp = [
-        *(f"-i aicc-+ -d {ip} -p tcp --dport 443 -j RETURN" for ip in allowed),
-        f"-i aicc-+ -j {_REJECT}",
         "-m conntrack --ctstate ESTABLISHED,RELATED -j RETURN",
         "-p tcp -m multiport --dports 80,443 -j RETURN",
         "-p udp --dport 53 -j RETURN",
@@ -126,14 +116,6 @@ def apply(check_only: bool = False) -> None:
             logger.info("netguard: firewall rules for aic+ active (%s)",
                         ", ".join(config.NET_BLOCK_CIDRS))
         STATUS.update(state="ok", error="")
-
-
-def allow(ip: str) -> bool:
-    """Open tcp 443 to this IP for locked containers. False = firewall not active."""
-    if ip not in ALLOWED_IPS or STATUS["state"] != "ok":
-        ALLOWED_IPS.add(ip)
-        apply()
-    return STATUS["state"] == "ok"
 
 
 def guard_loop(stop: threading.Event) -> None:

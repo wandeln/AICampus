@@ -259,7 +259,7 @@ class AICampusAuthProvider(OAuthAuthorizationServerProvider):
                     subject=str(t.user_id),
                 )
             if token_str.startswith(ai_token.PREFIX):  # AICampus AI chat (internal)
-                ai = ai_token.verify_token(session, token_str)
+                ai = ai_token.verify_token(session, token_str, {})  # sender: checked per tool call (_auth)
                 return ai and AccessToken(token=token_str, client_id="ai", scopes=[],
                                           subject=str(ai.user_id))
             row = mcp_oauth_service.lookup_access(session, token_str)

@@ -5,6 +5,7 @@ All configuration values are read from environment variables or the .env file.
 Enables flexible deployment without code changes.
 """
 
+import ipaddress
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -113,6 +114,9 @@ LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", "120"))
 AI_ENGINE = os.getenv("AI_ENGINE", "")  # compute engine name (empty = first reachable, local first)
 # Who may use the AI chat: comma list of roles (admin, staff, user) and/or usernames; "all" = everyone
 AI_CHAT_USERS = {x.strip().lower() for x in os.getenv("AI_CHAT_USERS", "admin").split(",") if x.strip()}
+# Public addresses of remote compute engines (IPs/networks): the assistant's token is only accepted
+# from there and from private addresses (containers on this machine), so a leaked token is useless.
+AI_TOKEN_NETWORKS = [ipaddress.ip_network(x.strip()) for x in os.getenv("AI_TOKEN_NETWORKS", "").split(",") if x.strip()]
 AI_MAX_CONCURRENT = int(os.getenv("AI_MAX_CONCURRENT", "12"))  # parallel LLM requests of the AI chat, all users
 AI_MAX_CONCURRENT_USER = int(os.getenv("AI_MAX_CONCURRENT_USER", "2"))
 AI_CONTEXT_TOKENS = int(os.getenv("AI_CONTEXT_TOKENS", "200000"))  # older history gets summarized

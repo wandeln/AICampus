@@ -288,7 +288,7 @@
     el._md = { text, breaks }; // for the live update below
     const tmp = document.createElement("div");
     try {
-      await renderMarkdown(text, tmp, { breaks: !!breaks, noExternal: true, refMap: await taskMap(text) });
+      await renderMarkdown(text, tmp, { breaks: !!breaks, refMap: await taskMap(text) });
       if (!el._live) await linkPreviews(tmp).catch(() => {}); // stays a normal link
       el.replaceChildren(...tmp.childNodes);
     } catch (e) {

@@ -25,7 +25,7 @@ from sqlmodel import Session, select
 
 from config import PUSH_APP_URL, VAPID_PRIVATE_KEY, push_enabled
 from database.base import engine
-from database.models import Course, CourseMedia, DmChatMember, ForumChannelMute, Notification, PushSubscription, Task, User, UserCourse
+from database.models import Course, CourseMedia, CourseRole, DmChatMember, ForumChannelMute, GlobalUserRole, Notification, PushSubscription, Task, User, UserCourse
 from database.soft_delete import SOFT_DELETE_BYPASS
 from services import i18n
 from services.timeutil import utc_iso
@@ -120,6 +120,20 @@ def push_to_user(user_id: int, payload: dict[str, Any]) -> None:
         _push(user_id, payload)
     except Exception:
         logger.exception("[Notifications] Live event (user %s) failed.", user_id)
+
+
+def push_image_specs_updated(session: Session, scope: str) -> None:
+    """Live event (SSE): image specs changed → admins and lecturers (of the
+    course, or all for scope "global") reload open lists (image-specs-ui.js)."""
+    try:
+        profs = select(UserCourse.user_id).where(UserCourse.role_in_course == CourseRole.PROF)
+        if scope != "global":
+            profs = profs.where(UserCourse.course_id == int(scope))
+        admins = select(User.id).where(User.role == GlobalUserRole.ADMIN)
+        for uid in {*session.exec(profs), *session.exec(admins)}:
+            _push(uid, {"event": "image_specs_updated"})
+    except Exception:
+        logger.exception("[Notifications] Image spec live event (%s) failed.", scope)
 
 
 def notify_read(user_id: int) -> None:

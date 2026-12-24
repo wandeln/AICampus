@@ -131,57 +131,37 @@
     }
 
     // ── Spec cards ───────────────────────────────────────────────
-    // Take over open state (persisted cards, by ID) and drafts (transient
-    // cards incl. field values) from the live DOM before the DOM swap
-    // — as with the compute engines: toggle events fire unreliably on the
-    // innerHTML swap, reading the DOM is unambiguous.
-    function _captureCardStates() {
-      const openById = {};
-      const transient = [];
-      listEl.querySelectorAll("details.tspec-card").forEach(d => {
-        if (d.dataset.transient) {
-          transient.push({
-            open: d.open,
-            dirty: !!d._dirty,
-            name: (d.querySelector(".tspec-name") || { value: "" }).value,
-            desc: (d.querySelector(".tspec-desc") || { value: "" }).value,
-            yaml: (d.querySelector(".tspec-yaml") || { value: "" }).value,
-          });
-        } else if (d.dataset.specId) {
-          openById[d.dataset.specId] = d.open;
-        }
-      });
-      return { openById, transient };
-    }
-
+    // Reload the list. Cards with unsaved input (drafts, edited specs) stay as
+    // they are; the others are rebuilt (keeping their open state).
     async function loadSpecs() {
-      const states = _captureCardStates();
       try {
         const data = await _fetchJson(specsUrl);
         specs = data.specs || [];
       } catch (err) {
+        if (listEl.querySelector(".tspec-card")) { return; }  // keep the old list
         listEl.innerHTML = '<div class="p-3 text-red-500 text-xs">' + _("Specs could not be loaded: {msg}", { msg: _esc(err.message) }) + "</div>";
         return;
       }
-      listEl.innerHTML = "";
-      if (!specs.length && !states.transient.length) {
+      const old = Array.from(listEl.querySelectorAll("details.tspec-card"));
+      const focused = listEl.contains(document.activeElement) ? document.activeElement : null;
+      const cards = specs.map(s => {
+        const prev = old.find(d => d.dataset.specId === String(s.id));
+        if (prev && prev._dirty) { return prev; }
+        const d = _specCard(s);
+        d.open = !!(prev && prev.open);
+        return d;
+      });
+      cards.push(...old.filter(d => d.dataset.transient));
+      listEl.replaceChildren(...cards);
+      if (!cards.length) {
         listEl.innerHTML = '<div class="tspec-empty text-xs text-gray-400 py-1">' + _("No image specs yet.") + '</div>';
       }
-      specs.forEach(s => {
-        const d = _specCard(s);
-        d.open = !!states.openById[s.id];
-        listEl.appendChild(d);
-      });
-      states.transient.forEach(t => {
-        const d = _specCard(null, t);
-        d.open = !!t.open;
-        listEl.appendChild(d);
-      });
+      if (focused && focused.isConnected) { focused.focus({ preventScroll: true }); }
     }
 
     // One spec card (details). s = persisted spec (null → new
-    // draft), t = optionally preserved transient state (field values).
-    function _specCard(s, t) {
+    // draft).
+    function _specCard(s) {
       const ro = s ? _readonly(s) : false;
       const isNew = !s;
       const d = document.createElement("details");
@@ -244,12 +224,10 @@
         errBox.classList.toggle("hidden", !msg);
       };
 
-      // Initial values (persisted spec or preserved draft state)
-      if (nameIn) { nameIn.value = t ? t.name : (s ? s.name : ""); }
-      if (descIn) { descIn.value = t ? t.desc : ""; }
-      if (yamlTa) { yamlTa.value = t ? t.yaml : (s ? s.dockerfile : ""); }
-      let dirty = !!(t && t.dirty);
-      d._dirty = dirty;
+      // Initial values
+      if (nameIn) { nameIn.value = s ? s.name : ""; }
+      if (yamlTa) { yamlTa.value = s ? s.dockerfile : ""; }
+      let dirty = false;
 
       // Interactive elements in the summary must not toggle the details
       d.querySelector("summary").addEventListener("click", (e) => {
@@ -372,6 +350,12 @@
 
     // ── Start ────────────────────────────────────────────────────
     loadSpecs();
+    // Changed elsewhere (AI assistant/MCP, other tab) → reload quietly
+    const es = window.aicampusStream && window.aicampusStream();
+    if (es) {
+      es.addEventListener("message", e => { if (e.data.includes('"image_specs_updated"')) { loadSpecs(); } });
+      es.addEventListener("resync", loadSpecs);
+    }
   }
 
   window.AICampusImageSpecs = { init: init };

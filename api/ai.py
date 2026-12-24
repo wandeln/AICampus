@@ -29,7 +29,7 @@ import time
 from collections import Counter
 
 import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, delete, select
@@ -224,10 +224,11 @@ _running: Counter[int] = Counter()
 _closing: set[asyncio.Task] = set()  # keeps references to the close tasks
 
 
-def _authorize(authorization: str | None) -> tuple[int, dict]:
+def _authorize(request: Request) -> tuple[int, dict]:
     """→ (user_id, LLM config); own short session (none is held while streaming)."""
     with Session(engine) as session:
-        token = ai_token.verify_token(session, (authorization or "").removeprefix("Bearer ").strip())
+        token = ai_token.verify_token(
+            session, request.headers.get("authorization", "").removeprefix("Bearer ").strip(), request.headers)
         if token is None:
             raise HTTPException(401, "Invalid or expired AI token")
         return token.user_id, get_effective_llm_config(session)
@@ -249,14 +250,14 @@ def _release(user_id: int) -> None:
 
 
 @router.get("/llm/v1/models")
-async def llm_models(authorization: str | None = Header(default=None)):
-    _user_id, cfg = _authorize(authorization)
+async def llm_models(request: Request):
+    _user_id, cfg = _authorize(request)
     return {"object": "list", "data": [{"id": cfg["model"], "object": "model"}]}
 
 
 @router.post("/llm/v1/chat/completions")
-async def llm_chat(request: Request, authorization: str | None = Header(default=None)):
-    user_id, cfg = _authorize(authorization)
+async def llm_chat(request: Request):
+    user_id, cfg = _authorize(request)
     if int(request.headers.get("content-length") or 0) > _MAX_BODY:
         raise HTTPException(413, "Request too large")
     try:

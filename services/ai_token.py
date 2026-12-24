@@ -11,13 +11,14 @@ Plan: docs/LLM-plans/ai-chat-opencode.md
 import base64
 import hashlib
 import hmac
+import ipaddress
 import time
 from dataclasses import dataclass
 from typing import Optional
 
 from sqlmodel import Session, select
 
-from config import AI_CHAT_USERS, SECRET_KEY
+from config import AI_CHAT_USERS, AI_TOKEN_NETWORKS, SECRET_KEY
 from database.models import Course, GlobalUserRole, User
 from services import mcp_token_service
 
@@ -38,6 +39,15 @@ def ai_allowed(user: Optional[User]) -> bool:
                 and AI_CHAT_USERS & {"all", user.role.value.lower(), user.username.lower()})
 
 
+def _from_engine(headers) -> bool:
+    """Request from a container on an engine? nginx sets X-Real-IP; without it, the call is in-process/local."""
+    value = headers.get("x-real-ip")
+    if not value:
+        return True
+    ip = ipaddress.ip_address(value)
+    return ip.is_private or any(ip in net for net in AI_TOKEN_NETWORKS)
+
+
 def _sign(purpose: str, value: str) -> str:
     mac = hmac.new(SECRET_KEY.encode(), f"{purpose}|{value}".encode(), hashlib.sha256)
     return base64.urlsafe_b64encode(mac.digest()).decode().rstrip("=")
@@ -53,9 +63,9 @@ def server_password(user_id: int) -> str:
     return _sign("ai-server", str(user_id))
 
 
-def verify_token(session: Session, token: Optional[str]) -> Optional[AiToken]:
-    """Token → AiToken (signature, expiry, user still allowed), else None."""
-    if not token or not token.startswith(PREFIX):
+def verify_token(session: Session, token: Optional[str], headers) -> Optional[AiToken]:
+    """Token → AiToken (signature, expiry, sender, user still allowed), else None."""
+    if not token or not token.startswith(PREFIX) or not _from_engine(headers):
         return None
     raw, _, sig = token[len(PREFIX):].rpartition(".")
     if not hmac.compare_digest(sig.encode(), _sign("ai-token", raw).encode()):

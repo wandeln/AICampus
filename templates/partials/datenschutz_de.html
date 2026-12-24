@@ -35,8 +35,9 @@
         Universität Bonn. Es werden <strong>keine</strong> Daten an Cloud-Dienste, Hersteller von KI-Modellen,
         Werbenetzwerke oder externe Tracking-Dienste übertragen. Alle eingesetzten Bibliotheken
         (u.&nbsp;a. HTMX, Tailwind, KaTeX, Chart.js, Mermaid) werden von unseren eigenen Servern
-        ausgeliefert. Ausnahmen gibt es nur bei optionalen Funktionen, die Sie selbst aktivieren
-        (Ziff. 8).
+        ausgeliefert. Ausnahmen gibt es nur bei optionalen Funktionen: dem
+        Internetzugriff des <strong>lokalen</strong> KI-Assistenten für Lehrende (Ziff. 7) und
+        Funktionen, die Sie selbst aktivieren (Ziff. 8).
       </p>
     </section>
 
@@ -139,12 +140,20 @@
         Plattform-Admins zugänglich und wird nach 7 Tagen gelöscht.
       </p>
       <p class="{{ p }} mt-2">
-        <strong>Lokaler KI-Assistent (Chat):</strong> Auch der KI-Assistent der Plattform läuft
-        ausschließlich auf Servern der Universität Bonn. Wenn Sie ihn nutzen, werden Ihre
-        Nachrichten, die gerade geöffnete Kursseite samt markiertem Text und die Kursinhalte
-        verarbeitet, auf die Sie Zugriff haben. Von anderen Nutzer:innen kann der Assistent nur
-        öffentliche Profile (Ziff. 8) lesen. Auf Ihre Abgaben,
-        Direktnachrichten und privaten Notizen hat er keinen Zugriff. Die Nutzung ist freiwillig.
+        <strong>Lokaler KI-Assistent (Chat):</strong> Das Sprachmodell des <strong>lokalen</strong>
+        KI-Assistenten läuft <strong>ausschließlich auf Servern der Universität Bonn</strong>. Wenn Sie
+        ihn nutzen, werden Ihre Nachrichten, von Ihnen hochgeladene Dateien, die gerade geöffnete
+        Kursseite samt markiertem Text und die Kursinhalte verarbeitet, auf die Sie Zugriff haben. Von
+        anderen Nutzer:innen kann er nur öffentliche Profile (Ziff. 8) abrufen. Auf Abgaben, Bewertungen,
+        Direktnachrichten und private Notizen hat er keinen Zugriff. Die Nutzung ist freiwillig.
+      </p>
+      <p class="{{ p }} mt-2">
+        <strong>Internetzugriff des lokalen KI-Assistenten (nur Lehrende und Admins):</strong> Der
+        <strong>lokale</strong> KI-Assistent kann zur Beantwortung einer Anfrage Webseiten abrufen und
+        Suchmaschinen (z.&nbsp;B. DuckDuckGo) nutzen. Deren Betreiber erhalten die aufgerufene Adresse
+        bzw. die Suchbegriffe und die IP-Adresse unseres Servers, nicht die Ihres Geräts. Suchbegriffe
+        können Inhalte Ihrer Anfrage enthalten. Bitte geben Sie im Chat keine personenbezogenen Daten
+        Dritter ein, z.&nbsp;B. von Studierenden.
       </p>
     </section>
 
@@ -159,14 +168,15 @@
         <li><strong>Öffentliches Profil:</strong> Sie können Ihr Profil (Name, Username, Profilbild
             und Steckbrief) öffentlich machen, z.&nbsp;B. um Themen für Abschlussarbeiten anzubieten.
             Es ist dann ohne Anmeldung im Internet abrufbar und kann vom <strong>lokalen</strong>
-            KI-Assistenten gelesen werden. Sie können es jederzeit wieder auf privat stellen.</li>
+            KI-Assistenten sowie von <strong>externen</strong> KI-Assistenten anderer Nutzer:innen (und
+            damit deren Anbietern) gelesen werden. Sie können es jederzeit wieder auf privat stellen.</li>
         <li><strong>Push-Benachrichtigungen:</strong> Die Zustellung läuft über den Push-Dienst
             Ihres Browserherstellers (z.&nbsp;B. Google, Mozilla, Apple). Der Inhalt ist
             Ende-zu-Ende verschlüsselt; der Dienst sieht nur Zeitpunkt und Empfangsadresse.</li>
-        <li><strong>Anbindung eines eigenen KI-Assistenten (MCP):</strong> Wenn Sie einen externen
+        <li><strong>Anbindung eines eigenen, externen KI-Assistenten (MCP):</strong> Wenn Sie einen externen
             KI-Assistenten mit AICampus verbinden, erhält dessen Anbieter die abgerufenen
             Kursinhalte und Ihren aktuellen Seitenkontext &mdash; ggf. auch außerhalb der EU.
-            Daten anderer Nutzer:innen werden nicht übermittelt. Die Verbindung können Sie in
+            Daten anderer Nutzer:innen werden nicht übermittelt, ausgenommen öffentliche Profile. Die Verbindung können Sie in
             den Einstellungen jederzeit widerrufen.</li>
         <li><strong>Kalender-Abo:</strong> persönlicher, geheimer Link auf die Kurstermine.</li>
       </ul>
