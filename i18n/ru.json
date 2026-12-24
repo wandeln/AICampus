@@ -3377,5 +3377,8 @@
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "Личная рабочая область вашего ИИ-ассистента: файлы, которые вы прикрепляете в чате, и файлы, которые он создаёт. Здесь их можно просматривать, редактировать, загружать и удалять.",
   "Search people": "Поиск людей",
   "Your profile description was changed elsewhere in the meantime. Saving overwrites that change.": "Тем временем ваш профиль был изменён в другом месте. Сохранение перезапишет это изменение.",
-  "The profile description is too long (max. 50,000 characters).": "Описание профиля слишком длинное (макс. 50 000 символов)."
+  "The profile description is too long (max. 50,000 characters).": "Описание профиля слишком длинное (макс. 50 000 символов).",
+  "Failed answers": "Неудачные ответы",
+  "without deleted chats": "без удалённых чатов",
+  "The language model is currently not reachable, retrying …": "Языковая модель сейчас недоступна, повторная попытка …"
 }

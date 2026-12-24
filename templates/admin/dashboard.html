@@ -481,6 +481,42 @@
           </div>
         </div>
 
+        <!-- AI assistant usage -->
+        <div class="card p-4 mb-4">
+          <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+            <h3 class="font-semibold text-gray-800">{{ _('AI assistant') }}</h3>
+            <span class="text-xs text-gray-400">{{ _('without deleted chats') }}</span>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="ai-kpi-questions" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Questions (window)') }}</div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="ai-kpi-users" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Active users') }}</div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="ai-kpi-chats" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Active chats') }}</div>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-3 text-center">
+              <div id="ai-kpi-errors" class="text-xl font-bold text-gray-900">–</div>
+              <div class="text-xs text-gray-500 mt-1">{{ _('Failed answers') }}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <div>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Questions per day') }}</h4>
+              <div class="h-56 relative"><canvas id="ai-daily-chart"></canvas></div>
+            </div>
+            <div>
+              <h4 class="text-sm font-medium text-gray-600 mb-2">{{ _('Top tools') }}</h4>
+              <div class="h-56 relative"><canvas id="ai-tools-chart"></canvas></div>
+            </div>
+          </div>
+        </div>
+
         <!-- Top pages -->
         <div class="card p-4 mb-4">
           <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
@@ -2430,7 +2466,7 @@
   async function loadAnalytics() {
     const days = document.getElementById('analytics-days').value || '30';
     const courseId = document.getElementById('analytics-course').value;
-    const [ov, pages, courses, users, mcp, mcpRecent, dm, fb, hint, sqData, hw, snData, gal] = await Promise.all([
+    const [ov, pages, courses, users, mcp, mcpRecent, dm, fb, hint, sqData, hw, snData, gal, ai] = await Promise.all([
       fetch(`/api/admin/analytics/overview?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/top-pages?days=${days}${courseId ? `&course_id=${courseId}` : ''}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/top-courses?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
@@ -2444,6 +2480,7 @@
       fetch(`/api/admin/analytics/handwriting?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/script-notes?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
       fetch(`/api/admin/analytics/gallery?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
+      fetch(`/api/admin/analytics/ai-chat?days=${days}`, { credentials: 'same-origin' }).then(r => r.json()),
     ]);
 
     // KPIs
@@ -2983,6 +3020,30 @@
         },
       },
     });
+
+    // AI assistant usage
+    for (const k of ['questions', 'users', 'chats', 'errors']) {
+      document.getElementById('ai-kpi-' + k).textContent = ai[k] ?? 0;
+    }
+    const aiBar = (id, labels, data, rgb, horizontal) => {
+      const canvas = document.getElementById(id);
+      Chart.getChart(canvas)?.destroy();
+      new Chart(canvas, {
+        type: 'bar',
+        data: { labels, datasets: [{ data, backgroundColor: `rgba(${rgb}, 0.55)`, hoverBackgroundColor: `rgba(${rgb}, 0.8)`, borderRadius: 2 }] },
+        options: {
+          maintainAspectRatio: false,
+          indexAxis: horizontal ? 'y' : 'x',
+          plugins: { legend: { display: false } },
+          scales: {
+            [horizontal ? 'x' : 'y']: { beginAtZero: true, ticks: { precision: 0 } },
+            [horizontal ? 'y' : 'x']: { grid: { display: false }, ticks: { autoSkip: !horizontal } },
+          },
+        },
+      });
+    };
+    aiBar('ai-daily-chart', ai.daily.map(d => d.date.slice(5).replace('-', '.')), ai.daily.map(d => d.count), '59, 130, 246', false);
+    aiBar('ai-tools-chart', ai.tools.map(t => t.tool), ai.tools.map(t => t.count), '16, 185, 129', true);
 
     await loadAnalyticsRecent();
   }

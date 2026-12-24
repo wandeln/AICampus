@@ -3377,5 +3377,8 @@
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "आपके AI सहायक का निजी कार्यक्षेत्र: चैट में संलग्न की गई फ़ाइलें और उसके द्वारा बनाई गई फ़ाइलें। यहाँ आप उन्हें देख, संपादित, अपलोड और हटा सकते हैं।",
   "Search people": "लोग खोजे",
   "Your profile description was changed elsewhere in the meantime. Saving overwrites that change.": "इस बीच आपकी प्रोफ़ाइल कहीं और बदल दी गई है। सहेजने पर वह बदलाव अधिलेखित हो जाएगा।",
-  "The profile description is too long (max. 50,000 characters).": "प्रोफ़ाइल विवरण बहुत लंबा है (अधिकतम 50,000 वर्ण)।"
+  "The profile description is too long (max. 50,000 characters).": "प्रोफ़ाइल विवरण बहुत लंबा है (अधिकतम 50,000 वर्ण)।",
+  "Failed answers": "विफल उत्तर",
+  "without deleted chats": "हटाई गई चैट के बिना",
+  "The language model is currently not reachable, retrying …": "भाषा मॉडल अभी उपलब्ध नहीं है, फिर से प्रयास हो रहा है …"
 }

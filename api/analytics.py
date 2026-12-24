@@ -137,6 +137,15 @@ async def dm_usage(
     return analytics.dm_usage(days)
 
 
+@router.get("/ai-chat")
+async def ai_chat_usage(
+    days: int = Query(30, ge=1, le=365),
+    user: User = Depends(require_global_admin()),
+):
+    """AI assistant (AI chat): KPIs, questions per day, top tools."""
+    return analytics.ai_chat_usage(days)
+
+
 @router.get("/handwriting")
 async def handwriting_usage_endpoint(
     days: int = Query(30, ge=1, le=365),

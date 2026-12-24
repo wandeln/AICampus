@@ -491,6 +491,7 @@
           building: _("The AI workspace is being set up. This happens only once and takes a few minutes …"),
           starting: _("Starting …"),
           queued: _("Waiting for free capacity …"),
+          unreachable: _("The language model is currently not reachable, retrying …"),
         }[data.status] || _("Working …");
         stick();
         return;

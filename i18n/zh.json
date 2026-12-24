@@ -3377,5 +3377,8 @@
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "AI 助手的私人工作区：你在聊天中添加的文件以及它创建的文件。你可以在此查看、编辑、上传和删除它们。",
   "Search people": "查找人员",
   "Your profile description was changed elsewhere in the meantime. Saving overwrites that change.": "你的个人简介在此期间已在其他地方被更改。保存将覆盖该更改。",
-  "The profile description is too long (max. 50,000 characters).": "个人资料描述过长（最多 50,000 个字符）。"
+  "The profile description is too long (max. 50,000 characters).": "个人资料描述过长（最多 50,000 个字符）。",
+  "Failed answers": "失败的回答",
+  "without deleted chats": "不含已删除的聊天",
+  "The language model is currently not reachable, retrying …": "语言模型目前无法访问，正在重试 …"
 }

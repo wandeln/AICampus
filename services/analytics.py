@@ -940,6 +940,40 @@ def dm_usage(days: int) -> dict[str, Any]:
     }
 
 
+def ai_chat_usage(days: int) -> dict[str, Any]:
+    """AI assistant (AI chat) in the window: KPIs, questions per day, top tools.
+
+    Only numbers, no contents. Deleted chats are no longer included.
+    """
+    params = {"since": _since(days)}
+    with Session(engine) as session:
+        row = session.execute(text(
+            "SELECT COALESCE(SUM(m.role = 'user'), 0), COUNT(DISTINCT c.user_id), COUNT(DISTINCT c.id), "
+            "COALESCE(SUM(m.status = 'error'), 0) "
+            "FROM ai_messages m JOIN ai_chats c ON c.id = m.chat_id WHERE m.created_at >= :since"
+        ), params).one()
+        daily = session.execute(text(
+            "SELECT date(created_at) AS d, COUNT(*) FROM ai_messages "
+            "WHERE role = 'user' AND created_at >= :since GROUP BY d"
+        ), params).all()
+        tools = session.execute(text(
+            "SELECT json_extract(p.value, '$.tool') AS tool, COUNT(*) AS n "
+            "FROM ai_messages m, json_each(m.parts) p "
+            "WHERE m.created_at >= :since AND json_extract(p.value, '$.t') = 'tool' "
+            "GROUP BY tool ORDER BY n DESC, tool LIMIT 10"
+        ), params).all()
+
+    counts = {str(r[0]): r[1] for r in daily}
+    today = datetime.now().date()
+    dates = [(today - timedelta(days=i)).isoformat() for i in range(days - 1, -1, -1)]
+    return {
+        "days": days,
+        "questions": row[0], "users": row[1], "chats": row[2], "errors": row[3],
+        "daily": [{"date": d, "count": counts.get(d, 0)} for d in dates],
+        "tools": [{"tool": r[0], "count": r[1]} for r in tools],
+    }
+
+
 def handwriting_usage(days: int, course_id: Optional[int] = None) -> dict[str, Any]:
     """Handwriting-to-LaTeX usage in the window: KPIs + adoption.
 

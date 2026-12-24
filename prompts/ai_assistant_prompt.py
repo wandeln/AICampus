@@ -76,6 +76,10 @@ matplotlib.
 workspace:plots/a.png) as `source` of aicampus_create_image and \
 aicampus_set_upload_task_file or as `url` of workspace task files. Never use \
 data: URLs for workspace files.
+- New or changed Docker environments (image specs): you cannot save them here, by \
+design (the build has internet access). Write the Dockerfile and say where the user \
+saves it: global specs in the admin console (admins only), course specs in the course \
+settings under "Compute / workspace".
 """
 
 _FILE_LINKS = """\

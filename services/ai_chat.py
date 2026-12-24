@@ -102,6 +102,8 @@ def _ui_part(part: dict) -> Optional[dict]:
         return _tool_part(part)
     return None  # reasoning, step markers …
 
+_LLM_DOWN = "LLM endpoint unreachable"  # 503 of the proxy (api/ai.py)
+
 
 # ─── Running answers ────────────────────────────────────────────────
 
@@ -112,7 +114,7 @@ class Run:
     user_id: int
     session_id: Optional[str] = None
     offset: Optional[int] = None    # OpenCode messages before this answer
-    status: str = "starting"        # starting | building | queued | working | done
+    status: str = "starting"        # starting | building | queued | unreachable | working | done
     parts: dict[str, dict] = field(default_factory=dict)  # OpenCode part ID → UI part
     revs: dict[str, int] = field(default_factory=dict)    # part ID → last change
     rev: int = 0
@@ -145,6 +147,8 @@ class Run:
             self.stopped = True
         else:
             self.error = str((error.get("data") or {}).get("message") or error.get("name") or "")[:500]
+            if _LLM_DOWN in self.error:
+                self.error = tr("The language model is not reachable.")
 
     def handle(self, event: dict) -> bool:
         """Apply a live event → True when the answer is finished."""
@@ -162,7 +166,9 @@ class Run:
             if old and old["t"] == "text" and p.get("field") == "text":
                 self.put(p["partID"], {"t": "text", "text": old["text"] + p["delta"]})
         elif kind == "session.status":
-            self.status = "queued" if p["status"]["type"] == "retry" else "working"
+            st = p["status"]
+            self.status = ("working" if st["type"] != "retry"
+                           else "unreachable" if _LLM_DOWN in st.get("message", "") else "queued")
         elif kind == "session.updated" and self.offset == 0:  # later: keep a user-defined title
             _save_title(self.chat_id, p["info"].get("title") or "")
         elif kind == "session.error" and p.get("error"):

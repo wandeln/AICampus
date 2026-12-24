@@ -3377,5 +3377,8 @@
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "AI 어시스턴트의 개인 작업 영역입니다. 채팅에 첨부한 파일과 어시스턴트가 만든 파일이 있습니다. 여기서 보고, 편집하고, 업로드하고, 삭제할 수 있습니다.",
   "Search people": "사람 검색",
   "Your profile description was changed elsewhere in the meantime. Saving overwrites that change.": "그사이 다른 곳에서 프로필이 변경되었습니다. 저장하면 해당 변경 사항을 덮어씁니다.",
-  "The profile description is too long (max. 50,000 characters).": "프로필 설명이 너무 깁니다(최대 50,000자)."
+  "The profile description is too long (max. 50,000 characters).": "프로필 설명이 너무 깁니다(최대 50,000자).",
+  "Failed answers": "실패한 답변",
+  "without deleted chats": "삭제된 채팅 제외",
+  "The language model is currently not reachable, retrying …": "언어 모델에 현재 연결할 수 없습니다. 다시 시도 중 …"
 }

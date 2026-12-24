@@ -3378,5 +3378,8 @@
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "Приватний робочий простір вашого ШІ-асистента: файли, які ви прикріплюєте в чаті, та файли, які він створює. Тут їх можна переглядати, редагувати, завантажувати й видаляти.",
   "Search people": "Пошук людей",
   "Your profile description was changed elsewhere in the meantime. Saving overwrites that change.": "Тим часом ваш профіль було змінено в іншому місці. Збереження перезапише цю зміну.",
-  "The profile description is too long (max. 50,000 characters).": "Опис профілю задовгий (макс. 50 000 символів)."
+  "The profile description is too long (max. 50,000 characters).": "Опис профілю задовгий (макс. 50 000 символів).",
+  "Failed answers": "Невдалі відповіді",
+  "without deleted chats": "без видалених чатів",
+  "The language model is currently not reachable, retrying …": "Мовна модель зараз недоступна, повторна спроба …"
 }

@@ -3377,5 +3377,8 @@
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "A área de trabalho privada do seu assistente de IA: arquivos que você anexa no chat e arquivos que ele cria. Aqui você pode vê-los, editá-los, enviá-los e excluí-los.",
   "Search people": "Buscar pessoas",
   "Your profile description was changed elsewhere in the meantime. Saving overwrites that change.": "Seu perfil foi alterado em outro lugar nesse meio-tempo. Salvar sobrescreve essa alteração.",
-  "The profile description is too long (max. 50,000 characters).": "A descrição do perfil é demasiado longa (máx. 50.000 caracteres)."
+  "The profile description is too long (max. 50,000 characters).": "A descrição do perfil é demasiado longa (máx. 50.000 caracteres).",
+  "Failed answers": "Respostas com falha",
+  "without deleted chats": "sem os chats eliminados",
+  "The language model is currently not reachable, retrying …": "O modelo de linguagem não está acessível de momento, a tentar novamente …"
 }

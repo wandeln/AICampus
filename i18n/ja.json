@@ -3377,5 +3377,8 @@
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "AIアシスタント専用の作業領域です。チャットに添付したファイルと、アシスタントが作成したファイルがあります。ここで閲覧・編集・アップロード・削除できます。",
   "Search people": "人を検索",
   "Your profile description was changed elsewhere in the meantime. Saving overwrites that change.": "その間に別の場所でプロフィールが変更されました。保存するとその変更は上書きされます。",
-  "The profile description is too long (max. 50,000 characters).": "プロフィールの説明が長すぎます（最大50,000文字）。"
+  "The profile description is too long (max. 50,000 characters).": "プロフィールの説明が長すぎます（最大50,000文字）。",
+  "Failed answers": "失敗した回答",
+  "without deleted chats": "削除済みチャットを除く",
+  "The language model is currently not reachable, retrying …": "言語モデルに現在接続できません。再試行中 …"
 }
