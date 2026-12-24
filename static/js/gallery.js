@@ -216,16 +216,20 @@
     root.innerHTML = `
       <!-- Suche + Dropdowns: bricht die Zeile um, wandern beide Dropdowns gemeinsam
            in die zweite Zeile; dann nehmen Suche und Dropdown-Gruppe je die volle Breite
-           (grow-[999]: in einer Zeile bekommt fast nur die Suche den freien Platz) -->
-      <div class="flex flex-wrap items-center gap-2 mb-4">
-        <input type="search" data-q placeholder="${_("Search (title, description, course, person)…")}"
-               class="grow-[999] basis-64 min-w-0 text-sm border border-gray-300 rounded-lg px-3 py-1.5 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
-        <div class="grow flex gap-2">
-          <select data-type class="flex-1 text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+           (grow-[999]: in einer Zeile bekommt fast nur die Suche den freien Platz).
+           Startseite: Aussehen + Verhalten wie die Kurs-Suche (scroll-toolbar.js); im Pop-up nicht sticky -->
+      <div data-toolbar class="${opts.scrollRoot ? "" : "scroll-toolbar "}flex flex-wrap items-center gap-3 mb-4">
+        <div class="relative grow-[999] basis-64 min-w-0">
+          <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="search" data-q autocomplete="off" placeholder="${_("Search (title, description, course, person)…")}"
+                 class="w-full h-10 bg-white border border-gray-300 rounded-lg pl-9 pr-3 py-2 text-sm shadow-sm outline-none focus:outline-none focus:ring-0 focus:border-gray-400">
+        </div>
+        <div class="grow flex gap-3">
+          <select data-type class="flex-1 h-10 bg-white border border-gray-300 rounded-lg px-2 text-sm shadow-sm outline-none focus:outline-none focus:ring-0 focus:border-gray-400">
             <option value="">${_("All types")}</option><option value="applet">${_("Applets")}</option>
             <option value="image">${_("Images")}</option><option value="video">${_("Videos")}</option>
           </select>
-          <select data-sort class="flex-1 text-sm border border-gray-300 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          <select data-sort class="flex-1 h-10 bg-white border border-gray-300 rounded-lg px-2 text-sm shadow-sm outline-none focus:outline-none focus:ring-0 focus:border-gray-400">
             <option value="popular">${_("Popular")}</option><option value="imports">${_("Most imported")}</option>
             <option value="newest">${_("Newest")}</option><option value="updated">${_("Recently updated")}</option>
           </select>
@@ -235,6 +239,7 @@
       <div data-grid class="sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-4"></div>
       <div data-sentinel class="flex items-center justify-center py-3 min-h-8"><span data-status class="text-xs text-gray-400"></span></div>`;
     const $ = (s) => root.querySelector(s);
+    if (!opts.scrollRoot) initScrollToolbar($("[data-toolbar]"));
     const grid = $("[data-grid]"), status = $("[data-status]");
     let items = [], hasMore = true, seq = 0, loading = false;
 
