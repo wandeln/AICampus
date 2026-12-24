@@ -907,29 +907,35 @@ async def get_user_focus(ctx: Context) -> str:
 
 # ─── Profiles (AI chat only, see _AI_CHAT_TOOLS) ────────────────────────────
 
+def _may_read_profile(u: User, me: User) -> bool:
+    return u.profile_public or u.id == me.id
+
+
 def _profile_dict(u: User, me: User, text: str) -> dict:
     return {"username": u.username, "name": u.name, "url": f"{_MCP_BASE}/u/{quote(u.username)}",
-            **({"is_current_user": True} if u.id == me.id else {}), "profile": text}
+            **({"is_current_user": True, "is_public": u.profile_public} if u.id == me.id else {}),
+            "profile": text}
 
 
 @mcp_tool
 async def read_profile(ctx: Context, username: str = "") -> str:
-    """Name and profile description (Markdown) of a user; without username: the
-    current user's own profile."""
+    """Name and profile description (Markdown) of a user with a public profile;
+    without username: the current user's own profile."""
     with Session(engine) as session:
         me, _token, _ = _auth(ctx, session, None, tool_name="read_profile")
         u = username_service.find_user_by_username(session, username.strip().lstrip("@")) if username.strip() else me
-        if not u:
-            raise McpToolError("User not found (search_users finds usernames).")
+        if not u or not _may_read_profile(u, me):
+            raise McpToolError("User not found or profile not public (search_users finds usernames).")
         return _json(_profile_dict(u, me, u.profile or ""))
 
 
 @mcp_tool
 async def edit_profile(ctx: Context, edits: Optional[list[dict]] = None,
                        profile: Optional[str] = None) -> str:
-    """Edits the current user's OWN profile description (Markdown with LaTeX). It is
-    PUBLIC, even without login — only call this when the user asked for it. Read
-    it first with read_profile. Every change is versioned.
+    """Edits the current user's OWN profile description (Markdown with LaTeX). If the
+    profile is public (is_public in read_profile), everyone on the internet can read it — only
+    call this when the user asked for it. Read it first with read_profile. Every change is
+    versioned. Only the user can make the profile public or private (Settings → Profile).
 
     Specify exactly ONE of:
     - edits: targeted edits (preferred for existing text) — "heading" = existing
@@ -967,7 +973,7 @@ async def edit_profile(ctx: Context, edits: Optional[list[dict]] = None,
 
 @mcp_tool
 async def search_users(ctx: Context, query: str = "") -> str:
-    """Find people by name, username or the content of their profile
+    """Find people with a public profile by name, username or the content of their profile
     (research interests, offered theses, hobbies, groups …), e.g. to suggest contacts.
 
     query: a few distinctive keywords, not a sentence; users matching more
@@ -980,6 +986,8 @@ async def search_users(ctx: Context, query: str = "") -> str:
         words = {w for w in re.split(r"[\s,;]+", query.lower()) if len(w) > 1}
         found = []
         for u in session.exec(select(User).order_by(User.name)).all():
+            if not _may_read_profile(u, me):
+                continue
             text = f"{u.name} {u.username} {u.profile or ''}".lower()
             hits = [w for w in words if w in text]
             if hits or (not query.strip() and u.profile):
@@ -993,7 +1001,8 @@ async def search_users(ctx: Context, query: str = "") -> str:
                 text = "\n…\n".join(_snippet(text, w, 300) for w in in_text[:3]) or text[:1000] + "…"
             users.append(_profile_dict(u, me, text))
         return _json({"total": len(found), "users": users,
-                      "hint": "Long profiles are shortened: read_profile(username) returns the full text."})
+                      "hint": "Long profiles are shortened: read_profile(username) returns the full text. "
+                              "Only people who made their profile public can be found."})
 
 
 @mcp_tool

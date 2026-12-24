@@ -1194,9 +1194,7 @@
   "Your name": "你的姓名",
   "Just enter your new name and click Save.": "输入新姓名并点击“保存”即可。",
   "Profile description": "个人简介",
-  "public": "公开",
   "How others see you": "他人看到的你",
-  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies. Your profile description is public at {link}.": "用 Markdown 自由介绍自己 — 例如研究兴趣、可指导的论文题目，或者只是你的爱好。你的个人简介在 {link} 公开可见。",
   "Markdown and LaTeX ($...$) are supported.": "支持 Markdown 和 LaTeX（$...$）。",
   "Who are you?\n\n## Research interests\n…\n\n## Theses\n- Topic 1\n- Topic 2\n\n## Hobbies\n…": "你是谁？\n\n## 研究兴趣\n…\n\n## 论文题目\n- 题目 1\n- 题目 2\n\n## 爱好\n…",
   "Change password": "更改密码",
@@ -3380,5 +3378,12 @@
   "The profile description is too long (max. 50,000 characters).": "个人资料描述过长（最多 50,000 个字符）。",
   "Failed answers": "失败的回答",
   "without deleted chats": "不含已删除的聊天",
-  "The language model is currently not reachable, retrying …": "语言模型目前无法访问，正在重试 …"
+  "The language model is currently not reachable, retrying …": "语言模型目前无法访问，正在重试 …",
+  "Make my profile public": "公开我的个人资料",
+  "Off: logged-in users only see your name and profile picture. On: everyone on the internet can see your name, username, profile picture and profile description at {link}, and AI assistants can find you.": "关闭：已登录用户只能看到你的姓名和头像。开启：互联网上的任何人都可以在 {link} 查看你的姓名、用户名、头像和个人简介，AI 助手也能找到你。",
+  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies.": "用 Markdown 自由介绍自己，例如研究兴趣、可提供的论文题目或兴趣爱好。",
+  "This profile is private.": "此个人资料为私密。",
+  "Your profile is private: others only see your name and profile picture.": "你的个人资料为私密：其他人只能看到你的姓名和头像。",
+  "Your profile is now public.": "你的个人资料现已公开。",
+  "Your profile is now private.": "你的个人资料现已设为私密。"
 }

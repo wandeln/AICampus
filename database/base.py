@@ -132,7 +132,8 @@ def migrate_schema():
         "users": {
             "avatar": "VARCHAR",  # relative path of the profile picture (avatars/<uuid>.<ext>)
             "deleted_at": "DATETIME",  # soft delete (null = active)
-            "profile": "TEXT",  # profile bio (Markdown), public at /u/<username>
+            "profile": "TEXT",  # profile bio (Markdown), shown at /u/<username> if profile_public
+            "profile_public": "BOOLEAN NOT NULL DEFAULT 0",  # opt-in, private by default
             "ui_language": "VARCHAR(10)",  # UI language (NULL = detect from browser once)
         },
         "global_settings": {

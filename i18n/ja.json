@@ -1194,9 +1194,7 @@
   "Your name": "あなたの氏名",
   "Just enter your new name and click Save.": "新しい氏名を入力して、「保存」をクリックするだけです。",
   "Profile description": "プロフィール紹介",
-  "public": "公開",
   "How others see you": "他のユーザーからの見え方",
-  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies. Your profile description is public at {link}.": "Markdownで自由に自己紹介を書けます — 例：研究テーマ、提供する卒業研究のテーマ、趣味など。プロフィール紹介は{link}で公開されます。",
   "Markdown and LaTeX ($...$) are supported.": "MarkdownとLaTeX（$...$）に対応しています。",
   "Who are you?\n\n## Research interests\n…\n\n## Theses\n- Topic 1\n- Topic 2\n\n## Hobbies\n…": "あなたはどんな人ですか？\n\n## 研究テーマ\n…\n\n## 卒業研究\n- テーマ1\n- テーマ2\n\n## 趣味\n…",
   "Change password": "パスワードを変更",
@@ -3380,5 +3378,12 @@
   "The profile description is too long (max. 50,000 characters).": "プロフィールの説明が長すぎます（最大50,000文字）。",
   "Failed answers": "失敗した回答",
   "without deleted chats": "削除済みチャットを除く",
-  "The language model is currently not reachable, retrying …": "言語モデルに現在接続できません。再試行中 …"
+  "The language model is currently not reachable, retrying …": "言語モデルに現在接続できません。再試行中 …",
+  "Make my profile public": "プロフィールを公開する",
+  "Off: logged-in users only see your name and profile picture. On: everyone on the internet can see your name, username, profile picture and profile description at {link}, and AI assistants can find you.": "オフ：ログイン中のユーザーには名前とプロフィール画像だけが表示されます。オン：インターネット上の誰でも {link} で名前、ユーザー名、画像、自己紹介を見ることができ、AIアシスタントもあなたを見つけられます。",
+  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies.": "Markdownで自由に自己紹介を書いてください（研究分野、募集中の論文テーマ、趣味など）。",
+  "This profile is private.": "このプロフィールは非公開です。",
+  "Your profile is private: others only see your name and profile picture.": "あなたのプロフィールは非公開です。他の人には名前とプロフィール画像だけが表示されます。",
+  "Your profile is now public.": "プロフィールを公開しました。",
+  "Your profile is now private.": "プロフィールを非公開にしました。"
 }

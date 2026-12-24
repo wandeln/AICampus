@@ -1185,14 +1185,19 @@ async def user_profile_page(
     request: Request,
     session: Session = Depends(get_session),
 ):
-    """Public profile card of a user: /u/<username>.
+    """Profile card of a user: /u/<username>.
 
-    Reachable without login (guests included). Deleted (anonymized) users
-    are no longer returned by the soft-delete read filter → 404.
+    Public profile: for everyone, also without login. Private (default): logged-in
+    users only see name + picture, guests get a 404 like for unknown users.
     """
+    try:
+        viewer = await get_current_user(request, session)
+    except HTTPException:
+        viewer = None
     user = username_service.find_user_by_username(session, username)
-    if not user:
+    if not user or not (viewer or user.profile_public):
         raise HTTPException(404, tr("User not found."))
+    is_own = bool(viewer and viewer.id == user.id)
 
     ctx: dict[str, Any] = {
         "request": request,
@@ -1206,13 +1211,10 @@ async def user_profile_page(
             "name": user.name,
             "avatar": media_service.avatar_url(user.avatar),
         },
-        "profile_md": user.profile or "",
-        "is_own_profile": False,
+        "profile_public": user.profile_public,
+        "profile_md": (user.profile or "") if user.profile_public or is_own else "",
+        "is_own_profile": is_own,
     }
-    try:
-        viewer = await get_current_user(request, session)
-    except HTTPException:
-        viewer = None
     if viewer:
         display_role = global_role_label(viewer)
         ctx.update({
@@ -1220,7 +1222,6 @@ async def user_profile_page(
             "courses": _get_user_courses(viewer, session),
             "selected_course_id": None,
             "is_admin": viewer.role == GlobalUserRole.ADMIN,
-            "is_own_profile": viewer.id == user.id,
         })
     return templates.TemplateResponse("profile.html", ctx)
 
@@ -2675,11 +2676,15 @@ async def serve_gallery_media(
 @app.get("/avatars/{filename}")
 async def serve_avatar(
     filename: str,
-    user: User = Depends(get_current_user),
+    request: Request,
+    session: Session = Depends(get_session),
 ):
-    """Profile picture delivery: for all logged-in users (not course-specific)."""
+    """Profile picture delivery: for all logged-in users; public profiles also for guests."""
     if not re.fullmatch(r"[A-Za-z0-9._\-]+", filename):
         raise HTTPException(404, tr("Avatar not found."))
+    if not session.exec(select(User.id).where(
+            User.avatar == f"avatars/{filename}", User.profile_public == True)).first():  # noqa: E712
+        await get_current_user(request, session)
 
     path = media_service.resolve_avatar_path(filename)
     if not path:
@@ -3835,6 +3840,7 @@ async def settings_page(
             "use_ldap": use_ldap,
             "code_editor": True,  # CodeMirror (Markdown mode) for the profile editor
             "profile_md": user.profile or "",
+            "profile_public": user.profile_public,
             "mcp_url": (
                 f"https://{PUBLIC_DOMAIN}/mcp/"
                 if PUBLIC_DOMAIN

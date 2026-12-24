@@ -251,15 +251,22 @@
     <p class="text-xs text-gray-400 mt-3">{{ _("Username and role cannot be changed.") }}</p>
   </div>
 
-  <!-- Bio (public) -->
+  <!-- Bio -->
   <div id="steckbrief" class="scroll-mt-20 bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-6">
     <div class="flex items-center justify-between mb-1">
-      <h2 class="text-lg font-semibold text-gray-700">{{ _("Profile description") }} <span class="text-xs font-normal text-gray-400">({{ _("public") }})</span></h2>
+      <h2 class="text-lg font-semibold text-gray-700">{{ _("Profile description") }}</h2>
       <a href="/u/{{ current_user.username }}" target="_blank" class="text-sm text-blue-600 hover:text-blue-800 transition">👁️ {{ _("How others see you") }}</a>
     </div>
     <p class="text-sm text-gray-600 mb-3">
-      {{ _("Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies. Your profile description is public at {link}.", link='<a href="/u/%s" class="text-blue-600 hover:underline">/u/%s</a>'|format(current_user.username|e, current_user.username|e))|safe }}
+      {{ _("Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies.") }}
     </p>
+    <label class="flex items-start gap-3 bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 mb-4 cursor-pointer">
+      <input type="checkbox" id="profile-public" class="mt-1" {% if profile_public %}checked{% endif %}>
+      <span class="text-sm">
+        <span class="font-medium text-gray-800">🌐 {{ _("Make my profile public") }}</span>
+        <span class="block text-xs text-gray-500 mt-0.5">{{ _("Off: logged-in users only see your name and profile picture. On: everyone on the internet can see your name, username, profile picture and profile description at {link}, and AI assistants can find you.", link='<a href="/u/%s" target="_blank" class="text-blue-600 hover:underline">/u/%s</a>'|format(current_user.username|e, current_user.username|e))|safe }}</span>
+      </span>
+    </label>
     <div id="profile-editor-container">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div class="flex items-stretch gap-2">
@@ -669,7 +676,26 @@
     }
   });
 
-  // ─── Bio (public, Markdown) ───────────────────────────
+  // ─── Profile public/private ───────────────────────────
+  document.getElementById('profile-public').addEventListener('change', async (e) => {
+    const box = e.target;
+    box.disabled = true;
+    try {
+      const res = await fetch('/api/auth/settings/profile/visibility', {
+        method: 'PUT', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ public: box.checked }),
+      });
+      if (!res.ok) throw new Error();
+      showToast((await res.json()).message, 'success');
+    } catch {
+      box.checked = !box.checked;
+      showToast(_('Error saving.'), 'error');
+    }
+    box.disabled = false;
+  });
+
+  // ─── Bio (Markdown) ───────────────────────────
   (function initProfileEditor() {
     const btn = document.getElementById('profile-save-btn');
     const status = document.getElementById('profile-save-status');
@@ -709,7 +735,7 @@
       setDirty(false);
     }
 
-    // Version history. The profile is public → saved only via the button
+    // Version history. The profile may be public → saved only via the button
     // (no autosave); every save is its own version.
     const versions = AV.create({
       entityType: 'profile',

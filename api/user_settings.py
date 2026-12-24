@@ -134,6 +134,24 @@ async def get_profile(user: User = Depends(get_current_user)):
     return {"profile": user.profile or ""}
 
 
+class ProfileVisibility(BaseModel):
+    public: bool
+
+
+@router.put("/profile/visibility")
+async def set_profile_visibility(
+    data: ProfileVisibility,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+):
+    """Make the own profile public or private (default)."""
+    user.profile_public = data.public
+    session.add(user)
+    session.commit()
+    return {"public": data.public,
+            "message": tr("Your profile is now public.") if data.public else tr("Your profile is now private.")}
+
+
 def _user_dict(user: User, display_role: str) -> dict:
     return {
         "id": user.id,

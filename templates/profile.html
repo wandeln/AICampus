@@ -34,6 +34,12 @@
   </div>
 
   <!-- Steckbrief -->
+  {% if is_own_profile and not profile_public %}
+  <p class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 mb-3">
+    🔒 {{ _("Your profile is private: others only see your name and profile picture.") }}
+    <a href="/settings#steckbrief" class="text-blue-600 hover:underline">{{ _("Settings") }}</a>
+  </p>
+  {% endif %}
   <div class="bg-white rounded-xl shadow-md border border-gray-200 p-6">
     {% if profile_md %}
     <div id="profile-md" class="markdown-preview"></div>
@@ -42,6 +48,8 @@
       {% if is_own_profile %}
       {{ _("You don't have a profile description yet.") }}
       {{ _("Create it in your {settings} — e.g. with research interests, offered theses or hobbies.", settings='<a href="/settings#steckbrief" class="text-blue-600 hover:underline">%s</a>'|format(_("settings")))|safe }}
+      {% elif not profile_public %}
+      🔒 {{ _("This profile is private.") }}
       {% else %}
       {{ _("{name} hasn't created a profile description yet.", name=profile_user.name) }}
       {% endif %}

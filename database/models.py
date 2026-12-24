@@ -65,7 +65,7 @@ class UserBase(SQLModel):
     password_hash: Optional[str] = Field(default=None)   # NULL for LDAP users
     ldap_dn: Optional[str] = Field(default=None)         # Distinguished Name
     avatar: Optional[str] = Field(default=None, max_length=255)  # relative path: avatars/<uuid>.<ext>
-    profile: Optional[str] = Field(default=None)  # profile bio (Markdown), public at /u/<username>
+    profile: Optional[str] = Field(default=None)  # profile bio (Markdown), shown at /u/<username> if profile_public
     ui_language: Optional[str] = Field(default=None, max_length=10)  # UI language (services/i18n.py); NULL = not detected yet
 
 
@@ -74,6 +74,8 @@ class User(UserBase, table=True):
     
     id: Optional[int] = Field(default=None, primary_key=True)
     deleted_at: Optional[datetime] = Field(default=None)  # soft delete (null = active)
+    # Opt-in: guests, AI assistants and other users may read the profile (else: logged-in users see name + picture)
+    profile_public: bool = Field(default=False)
     
     # relationships (with back_populates, to avoid SQLAlchemy warnings)
     user_courses: List["UserCourse"] = Relationship(back_populates="user")

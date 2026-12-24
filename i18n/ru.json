@@ -1194,9 +1194,7 @@
   "Your name": "Ваше имя",
   "Just enter your new name and click Save.": "Просто введите новое имя и нажмите «Сохранить».",
   "Profile description": "Описание профиля",
-  "public": "публичное",
   "How others see you": "Как вас видят другие",
-  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies. Your profile description is public at {link}.": "Опишите себя в свободной форме в Markdown — например, научные интересы, предлагаемые темы работ или просто хобби. Описание профиля публично и доступно по адресу {link}.",
   "Markdown and LaTeX ($...$) are supported.": "Поддерживаются Markdown и LaTeX ($...$).",
   "Who are you?\n\n## Research interests\n…\n\n## Theses\n- Topic 1\n- Topic 2\n\n## Hobbies\n…": "Кто вы?\n\n## Научные интересы\n…\n\n## Темы работ\n- Тема 1\n- Тема 2\n\n## Хобби\n…",
   "Change password": "Изменить пароль",
@@ -3380,5 +3378,12 @@
   "The profile description is too long (max. 50,000 characters).": "Описание профиля слишком длинное (макс. 50 000 символов).",
   "Failed answers": "Неудачные ответы",
   "without deleted chats": "без удалённых чатов",
-  "The language model is currently not reachable, retrying …": "Языковая модель сейчас недоступна, повторная попытка …"
+  "The language model is currently not reachable, retrying …": "Языковая модель сейчас недоступна, повторная попытка …",
+  "Make my profile public": "Сделать мой профиль публичным",
+  "Off: logged-in users only see your name and profile picture. On: everyone on the internet can see your name, username, profile picture and profile description at {link}, and AI assistants can find you.": "Выкл.: вошедшие пользователи видят только имя и фото. Вкл.: любой в интернете может увидеть имя, логин, фото и описание по адресу {link}, а ИИ-ассистенты могут тебя найти.",
+  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies.": "Расскажи о себе в свободной форме в Markdown — например, научные интересы, предлагаемые темы выпускных работ или просто хобби.",
+  "This profile is private.": "Этот профиль закрыт.",
+  "Your profile is private: others only see your name and profile picture.": "Твой профиль закрыт: другие видят только имя и фото.",
+  "Your profile is now public.": "Твой профиль теперь публичный.",
+  "Your profile is now private.": "Твой профиль теперь закрыт."
 }

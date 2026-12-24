@@ -239,6 +239,8 @@ def soft_delete_user(session: Session, user: User) -> str:
     user.password_hash = None
     user.ldap_dn = None
     user.avatar = None
+    user.profile = None
+    user.profile_public = False
     session.add(user)
     session.commit()
 

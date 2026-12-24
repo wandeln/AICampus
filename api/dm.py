@@ -696,7 +696,7 @@ async def lookup_users(
 ):
     """Name + profile picture for usernames (Markdown references @username / @profile:username).
 
-    Also for guests (profiles are public), but without user IDs. Key = requested
+    Also for guests, but without user IDs and only public profiles. Key = requested
     username (exact search, otherwise case-insensitive); unknown/deleted ones are missing.
     `username` = stored spelling (logged-in users only), `self` = oneself.
     """
@@ -704,7 +704,7 @@ async def lookup_users(
     users: dict[str, dict[str, Any]] = {}
     for n in names:
         u = find_user_by_username(session, n)
-        if not u:
+        if not u or not (viewer or u.profile_public):
             continue
         users[n] = {"name": u.name, "avatar": media_service.avatar_url(u.avatar)}
         if viewer:

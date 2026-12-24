@@ -1194,9 +1194,7 @@
   "Your name": "내 이름",
   "Just enter your new name and click Save.": "새 이름을 입력하고 저장을 클릭하세요.",
   "Profile description": "프로필 소개",
-  "public": "공개",
   "How others see you": "다른 사람에게 보이는 모습",
-  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies. Your profile description is public at {link}.": "Markdown으로 자유롭게 자신을 소개하세요 — 예를 들어 연구 관심사, 제안하는 논문 주제, 취미 등을 적을 수 있습니다. 프로필 소개는 {link}에서 공개됩니다.",
   "Markdown and LaTeX ($...$) are supported.": "Markdown과 LaTeX($...$)를 지원합니다.",
   "Who are you?\n\n## Research interests\n…\n\n## Theses\n- Topic 1\n- Topic 2\n\n## Hobbies\n…": "나는 누구일까요?\n\n## 연구 관심사\n…\n\n## 논문 주제\n- 주제 1\n- 주제 2\n\n## 취미\n…",
   "Change password": "비밀번호 변경",
@@ -3380,5 +3378,12 @@
   "The profile description is too long (max. 50,000 characters).": "프로필 설명이 너무 깁니다(최대 50,000자).",
   "Failed answers": "실패한 답변",
   "without deleted chats": "삭제된 채팅 제외",
-  "The language model is currently not reachable, retrying …": "언어 모델에 현재 연결할 수 없습니다. 다시 시도 중 …"
+  "The language model is currently not reachable, retrying …": "언어 모델에 현재 연결할 수 없습니다. 다시 시도 중 …",
+  "Make my profile public": "내 프로필 공개하기",
+  "Off: logged-in users only see your name and profile picture. On: everyone on the internet can see your name, username, profile picture and profile description at {link}, and AI assistants can find you.": "끔: 로그인한 사용자에게 이름과 프로필 사진만 표시됩니다. 켬: 인터넷의 누구나 {link}에서 이름, 사용자 이름, 사진, 소개를 볼 수 있고 AI 어시스턴트가 회원님을 찾을 수 있습니다.",
+  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies.": "Markdown으로 자유롭게 자신을 소개하세요 — 예: 연구 관심사, 제공하는 논문 주제 또는 취미.",
+  "This profile is private.": "이 프로필은 비공개입니다.",
+  "Your profile is private: others only see your name and profile picture.": "프로필이 비공개입니다. 다른 사람에게는 이름과 프로필 사진만 보입니다.",
+  "Your profile is now public.": "프로필이 공개되었습니다.",
+  "Your profile is now private.": "프로필이 비공개로 설정되었습니다."
 }

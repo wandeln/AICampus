@@ -1194,9 +1194,7 @@
   "Your name": "Votre nom",
   "Just enter your new name and click Save.": "Saisissez simplement votre nouveau nom et cliquez sur Enregistrer.",
   "Profile description": "Fiche de profil",
-  "public": "public",
   "How others see you": "Comment les autres vous voient",
-  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies. Your profile description is public at {link}.": "Décrivez-vous librement en Markdown — p. ex. intérêts de recherche, sujets de mémoire proposés ou simplement vos loisirs. Votre fiche de profil est publique à l’adresse {link}.",
   "Markdown and LaTeX ($...$) are supported.": "Markdown et LaTeX ($...$) sont pris en charge.",
   "Who are you?\n\n## Research interests\n…\n\n## Theses\n- Topic 1\n- Topic 2\n\n## Hobbies\n…": "Qui êtes-vous ?\n\n## Intérêts de recherche\n…\n\n## Mémoires\n- Sujet 1\n- Sujet 2\n\n## Loisirs\n…",
   "Change password": "Changer le mot de passe",
@@ -3380,5 +3378,12 @@
   "The profile description is too long (max. 50,000 characters).": "La description du profil est trop longue (max. 50 000 caractères).",
   "Failed answers": "Réponses échouées",
   "without deleted chats": "sans les chats supprimés",
-  "The language model is currently not reachable, retrying …": "Le modèle de langage est actuellement injoignable, nouvelle tentative …"
+  "The language model is currently not reachable, retrying …": "Le modèle de langage est actuellement injoignable, nouvelle tentative …",
+  "Make my profile public": "Rendre mon profil public",
+  "Off: logged-in users only see your name and profile picture. On: everyone on the internet can see your name, username, profile picture and profile description at {link}, and AI assistants can find you.": "Désactivé : les utilisateurs connectés ne voient que ton nom et ta photo de profil. Activé : tout le monde sur Internet peut voir ton nom, ton identifiant, ta photo et ta description sur {link}, et les assistants IA peuvent te trouver.",
+  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies.": "Décris-toi librement en Markdown — p. ex. centres d'intérêt en recherche, mémoires proposés ou simplement tes loisirs.",
+  "This profile is private.": "Ce profil est privé.",
+  "Your profile is private: others only see your name and profile picture.": "Ton profil est privé : les autres ne voient que ton nom et ta photo de profil.",
+  "Your profile is now public.": "Ton profil est maintenant public.",
+  "Your profile is now private.": "Ton profil est maintenant privé."
 }

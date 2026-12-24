@@ -283,7 +283,8 @@ course can be **duplicated**.
 - **Direct messages and group chats** across courses (chat button in the top
   bar).
 - **Notifications:** in-app bell and optional browser **web push**.
-- **Profiles:** profile picture and public profile description (`/u/<username>`).
+- **Profiles:** profile picture and profile description at `/u/<username>`, private by
+  default (logged-in users see name + picture); public only if the user opts in.
 
 ## 7. Overview & grading (tutor/Prof)
 

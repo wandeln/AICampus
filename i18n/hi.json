@@ -1194,9 +1194,7 @@
   "Your name": "आपका नाम",
   "Just enter your new name and click Save.": "बस अपना नया नाम दर्ज करें और सहेजें पर क्लिक करें।",
   "Profile description": "प्रोफ़ाइल विवरण",
-  "public": "सार्वजनिक",
   "How others see you": "दूसरे आपको कैसे देखते हैं",
-  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies. Your profile description is public at {link}.": "Markdown में अपने बारे में खुलकर लिखें — जैसे शोध रुचियाँ, उपलब्ध थीसिस विषय या बस आपके शौक। आपका प्रोफ़ाइल विवरण {link} पर सार्वजनिक है।",
   "Markdown and LaTeX ($...$) are supported.": "Markdown और LaTeX ($...$) समर्थित हैं।",
   "Who are you?\n\n## Research interests\n…\n\n## Theses\n- Topic 1\n- Topic 2\n\n## Hobbies\n…": "आप कौन हैं?\n\n## शोध रुचियाँ\n…\n\n## थीसिस\n- विषय 1\n- विषय 2\n\n## शौक\n…",
   "Change password": "पासवर्ड बदलें",
@@ -3380,5 +3378,12 @@
   "The profile description is too long (max. 50,000 characters).": "प्रोफ़ाइल विवरण बहुत लंबा है (अधिकतम 50,000 वर्ण)।",
   "Failed answers": "विफल उत्तर",
   "without deleted chats": "हटाई गई चैट के बिना",
-  "The language model is currently not reachable, retrying …": "भाषा मॉडल अभी उपलब्ध नहीं है, फिर से प्रयास हो रहा है …"
+  "The language model is currently not reachable, retrying …": "भाषा मॉडल अभी उपलब्ध नहीं है, फिर से प्रयास हो रहा है …",
+  "Make my profile public": "मेरी प्रोफ़ाइल सार्वजनिक करें",
+  "Off: logged-in users only see your name and profile picture. On: everyone on the internet can see your name, username, profile picture and profile description at {link}, and AI assistants can find you.": "बंद: लॉग इन किए हुए उपयोगकर्ता केवल आपका नाम और प्रोफ़ाइल चित्र देखते हैं। चालू: इंटरनेट पर हर कोई {link} पर आपका नाम, उपयोगकर्ता नाम, चित्र और परिचय देख सकता है, और AI सहायक आपको ढूँढ सकते हैं।",
+  "Describe yourself freely in Markdown — e.g. research interests, offered theses or simply your hobbies.": "Markdown में अपने बारे में लिखें — जैसे शोध रुचियाँ, प्रस्तावित थीसिस या बस आपके शौक।",
+  "This profile is private.": "यह प्रोफ़ाइल निजी है।",
+  "Your profile is private: others only see your name and profile picture.": "आपकी प्रोफ़ाइल निजी है: दूसरे केवल आपका नाम और प्रोफ़ाइल चित्र देखते हैं।",
+  "Your profile is now public.": "आपकी प्रोफ़ाइल अब सार्वजनिक है।",
+  "Your profile is now private.": "आपकी प्रोफ़ाइल अब निजी है।"
 }
