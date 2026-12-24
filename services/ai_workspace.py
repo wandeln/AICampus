@@ -128,7 +128,9 @@ _MCP_HASH = hashlib.sha256((Path(__file__).parent.parent / "api/mcp_server.py").
 # Idempotent start: keep a healthy server with the same stamp (config + MCP code + day)
 # and never interrupt a running answer; otherwise (re)start with a new token.
 _START_SCRIPT = r"""
-umask 077; mkdir -p /tmp/ai /workspace/.ai; cd /workspace
+umask 077; mkdir -p /tmp/ai /workspace/.ai /workspace/tmp; cd /workspace
+# OpenCode's scratch folder: keep it in the workspace (visible to the user, survives the idle stop)
+[ -d /tmp/opencode ] || ln -s /workspace/tmp /tmp/opencode
 api() { curl -fsS -m 5 -u "opencode:$PW" "http://127.0.0.1:$PORT$1" 2>/dev/null; }
 if api /global/health >/dev/null; then
   [ "$(cat /tmp/ai/stamp 2>/dev/null)" = "$STAMP" ] && exit 0

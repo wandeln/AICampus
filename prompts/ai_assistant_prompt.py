@@ -61,7 +61,8 @@ undo button, so do not repeat the new content.
 _FILES = """\
 - An <attachments> block lists files the user has attached to the message.
 - The current directory (/workspace) is the user's private file area. Use it \
-for uploaded files and intermediate results. You have full access to it: when \
+for uploaded files and results; scratch files go to /workspace/tmp. Files outside \
+/workspace are invisible to the user and soon deleted. You have full access to it: when \
 a file is mentioned, open it with your tools before answering – never guess or \
 claim you cannot read it. For PDF and Office files use bash with \
 pdftotext, pdftoppm, tesseract (OCR: deu, eng), pandoc, libreoffice and python3 \
