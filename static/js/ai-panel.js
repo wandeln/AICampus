@@ -60,6 +60,8 @@
     $("ai-unpin-line").style.display = state.pinned ? "" : "none";
   }
 
+  const isPhone = () => !window.matchMedia("(min-width: 640px)").matches;
+
   function setOpen(open) {
     if (open === state.open) return;
     state.open = open;
@@ -72,7 +74,9 @@
       applyLayout();
       updateContext();
       loadChats().catch(() => {});
-      showChat(state.chatId);
+      // Phone: start with the list; otherwise continue the last chat
+      if (isPhone()) panel.classList.remove("mobile-viewing");
+      showChat(isPhone() ? null : state.chatId);
     } else {
       closeStream();
       updateContext(); // removes the highlight on the page
@@ -656,6 +660,6 @@
   setRunning(false);
   if (state.chatId) panel.classList.add("mobile-viewing");
   const dmOpen = !$("dm-panel").classList.contains("hidden");
-  if (saved.open && saved.pinned && !dmOpen && window.matchMedia("(min-width: 640px)").matches) setOpen(true);
+  if (saved.open && saved.pinned && !dmOpen && !isPhone()) setOpen(true);
   else loadChats().catch(() => {});
 })();
