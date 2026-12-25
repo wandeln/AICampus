@@ -1246,6 +1246,7 @@ body {
   width: 20px;
   height: 20px;
   cursor: nwse-resize;
+  touch-action: none; /* touch drag instead of scroll */
   z-index: 40;
 }
 /* Subtle grip indicator in the rounded corner */
