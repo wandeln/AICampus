@@ -34,7 +34,8 @@ from services import ai_token
 from services.compute_client import ComputeAgentError, ComputeAgentUnavailable, ComputeClient
 from services.i18n import tr
 from services.settings_resolver import get_effective_llm_config
-from services.workspace_service import delete_workspace_backup, workspace_key, workspace_service
+from services.workspace_service import (
+    delete_workspace_backup, workspace_backup_hash, workspace_key, workspace_service)
 
 logger = logging.getLogger(__name__)
 
@@ -195,9 +196,9 @@ def _open(session: Session, agent: dict, user_id: int) -> ComputeClient | None:
         return None
     key = ws_key(user_id)
     with _open_locks[user_id]:  # chat and file view may start it at the same time
-        result = client.create_workspace(key, _SPEC)
+        result = client.create_workspace(key, _SPEC, backup=workspace_backup_hash(key))
         if result.get("held"):
-            client.start_workspace(key)
+            result = client.start_workspace(key)
         if result.get("fresh"):
             workspace_service._restore_backup_if_any(client, key)
     return client

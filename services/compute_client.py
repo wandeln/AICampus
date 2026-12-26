@@ -92,9 +92,14 @@ class ComputeClient:
 
     def create_workspace(self, key: str, spec,
                          starter_files: list | None = None,
-                         folders: list | None = None) -> dict:
+                         folders: list | None = None,
+                         backup: str | None = None) -> dict:
+        """backup: sha256 of the server's backup ("" = none) — a volume kept on the
+        engine with another state is replaced (AI workspaces)."""
         course, task, student = _key_parts(key)
         body = {"key": key, "spec": spec}
+        if backup is not None:
+            body["backup"] = backup
         if starter_files:
             body["starter_files"] = starter_files
         if folders:

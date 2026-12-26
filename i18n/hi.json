@@ -3354,6 +3354,7 @@
   "Really delete all chats with the AI assistant? This cannot be undone.": "क्या AI सहायक के साथ सभी चैट सचमुच हटाएँ? इसे पूर्ववत नहीं किया जा सकता।",
   "Really delete all files in the AI workspace? This cannot be undone.": "क्या AI वर्कस्पेस की सभी फ़ाइलें सचमुच हटाएँ? इसे पूर्ववत नहीं किया जा सकता।",
   "Reset the workspace: deletes all files and starts with an empty environment. Your chats are kept.": "वर्कस्पेस रीसेट करें: सभी फ़ाइलें हटाता है और खाली परिवेश से शुरू करता है। आपकी चैट बनी रहती हैं।",
+  "After 180 days without use, this happens automatically.": "180 दिनों तक उपयोग न होने पर यह अपने आप हो जाता है।",
   "Reset workspace": "वर्कस्पेस रीसेट करें",
   "The AI workspace was reset.": "AI वर्कस्पेस रीसेट कर दिया गया।",
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "आपके AI सहायक का निजी कार्यक्षेत्र: चैट में संलग्न की गई फ़ाइलें और उसके द्वारा बनाई गई फ़ाइलें। यहाँ आप उन्हें देख, संपादित, अपलोड और हटा सकते हैं।",

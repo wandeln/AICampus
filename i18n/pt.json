@@ -3354,6 +3354,7 @@
   "Really delete all chats with the AI assistant? This cannot be undone.": "Excluir mesmo todos os chats com o assistente de IA? Isso não pode ser desfeito.",
   "Really delete all files in the AI workspace? This cannot be undone.": "Excluir mesmo todos os arquivos do workspace de IA? Isso não pode ser desfeito.",
   "Reset the workspace: deletes all files and starts with an empty environment. Your chats are kept.": "Redefinir o workspace: exclui todos os arquivos e recomeça com um ambiente vazio. Seus chats são mantidos.",
+  "After 180 days without use, this happens automatically.": "Após 180 dias sem uso, isto acontece automaticamente.",
   "Reset workspace": "Redefinir workspace",
   "The AI workspace was reset.": "O workspace de IA foi redefinido.",
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "A área de trabalho privada do seu assistente de IA: arquivos que você anexa no chat e arquivos que ele cria. Aqui você pode vê-los, editá-los, enviá-los e excluí-los.",

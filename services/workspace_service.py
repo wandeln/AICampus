@@ -36,6 +36,7 @@ from compute_agent.version import agent_version
 from config import (
     SUBMISSION_DIR,
     VERSION_SNAPSHOT_DIR,
+    AI_WORKSPACE_RETENTION_DAYS,
     WORKSPACE_BACKUP_DIR,
     WORKSPACE_BACKUP_RETENTION_DAYS,
     WORKSPACE_DIR,
@@ -77,6 +78,14 @@ def workspace_backup_tar(key: str) -> Path:
     return WORKSPACE_BACKUP_DIR / f"{key}.tar.gz"
 
 
+def workspace_backup_hash(key: str) -> str:
+    """sha256 of the sleep backup ("" = no backup or saved before hashes existed)."""
+    try:
+        return json.loads((WORKSPACE_BACKUP_DIR / f"{key}.json").read_text()).get("sha256") or ""
+    except (OSError, ValueError):
+        return ""
+
+
 def delete_workspace_backup(key: str) -> None:
     """Remove a key's sleep backup (+meta) (workspace reset,
     task delete). Missing files are fine."""
@@ -96,11 +105,8 @@ def delete_task_backups(course_id: int, task_id: int) -> None:
 
 
 def prune_workspace_backups(retention_days: Optional[int] = None) -> int:
-    """Delete backups older than the retention (default 30 days
-    after last activity; meta `at` or file mtime as timestamp)."""
-    if retention_days is None:
-        retention_days = WORKSPACE_BACKUP_RETENTION_DAYS
-    cutoff = time.time() - retention_days * 86400
+    """Delete backups older than the retention (default 30 days, AI workspaces
+    180 days after last activity; meta `at` or file mtime as timestamp)."""
     n = 0
     for tar in WORKSPACE_BACKUP_DIR.glob("ws-*.tar.gz"):
         at: Optional[float] = None
@@ -115,7 +121,10 @@ def prune_workspace_backups(retention_days: Optional[int] = None) -> int:
                 at = tar.stat().st_mtime
             except OSError:
                 continue
-        if at < cutoff:
+        days = retention_days if retention_days is not None else (
+            AI_WORKSPACE_RETENTION_DAYS if tar.name.startswith("ws-0-0-")
+            else WORKSPACE_BACKUP_RETENTION_DAYS)
+        if at < time.time() - days * 86400:
             delete_workspace_backup(tar.name[:-len(".tar.gz")])
             n += 1
     return n

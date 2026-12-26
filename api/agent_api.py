@@ -7,6 +7,7 @@ ALL registered engine keys (global + course overrides; there are only
 a few engines, the HMAC check is cheap). No session access.
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -99,6 +100,7 @@ async def workspace_backup(
     meta_path.write_text(json.dumps({
         "key": ws_key, "course_id": course_id, "task_id": task_id,
         "student_id": student_id, "size": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
         "engine": engine, "at": time.time(),
     }, sort_keys=True), encoding="utf-8")
     logger.info("sleep-backup saved: %s (%d bytes, %s)",

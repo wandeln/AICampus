@@ -156,6 +156,8 @@ def workspace_create(body: dict,
             "Image-Spec der Aufgabe injiziert)")
     docker_ops.key_parts(key)  # key format validated
     REGISTRY.register(key, spec_dict)
+    if body.get("backup") is not None and docker_ops.keeps_volume(key):
+        docker_ops.drop_outdated_volume(key, str(body["backup"]))
     # auto-start hold: "user" = manually stopped (ends with ▶ Start),
     # "quota" = lock after quota kill + auto cleanup (ends when the
     # student restarts via ▶ Start — see reaper).

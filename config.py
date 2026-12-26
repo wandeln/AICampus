@@ -55,6 +55,7 @@ WORKSPACE_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 # Retention: backup is deleted X days after last activity.
 WORKSPACE_BACKUP_RETENTION_DAYS = int(
     os.getenv("WORKSPACE_BACKUP_RETENTION_DAYS", "30"))
+AI_WORKSPACE_RETENTION_DAYS = int(os.getenv("AI_WORKSPACE_RETENTION_DAYS", "180"))
 
 # Upload tasks: template + sample solution files (file as uploaded,
 # name from task fields) under data/upload_tasks/{task_id}/<name>

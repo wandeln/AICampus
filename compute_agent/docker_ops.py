@@ -28,6 +28,7 @@ import tarfile
 import tempfile
 import threading
 import time
+from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -810,6 +811,68 @@ def _container_image(key: str) -> str | None:
     return proc.stdout.decode().strip()
 
 
+# Kept volumes (AI workspaces ws-0-0-*): after the sleep backup the volume stays
+# on the engine, so the next start need not unpack anything. A marker next to the
+# volume data holds the sha256 of the backup = "volume unchanged since then".
+# Every container start removes it. The lock keeps starting and removing apart.
+_volume_locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
+
+
+def keeps_volume(key: str) -> bool:
+    return key_parts(key)[:2] == (0, 0)
+
+
+def _saved_marker(key: str) -> Path | None:
+    mp = volume_mountpoint(key)
+    return Path(mp).parent / "aicampus-saved" if mp else None
+
+
+def saved_backup(key: str) -> str | None:
+    """sha256 of the backup that equals the volume (None = none or changed since)."""
+    marker = _saved_marker(key)
+    try:
+        return marker.read_text() if marker else None
+    except OSError:
+        return None
+
+
+def release_volume(key: str, sha256: str) -> None:
+    """After the backup: mark (kept volumes) or remove the volume — unless the
+    container was started again in the meantime."""
+    with _volume_locks[key]:
+        if container_state(key) is not None:
+            return
+        if keeps_volume(key):
+            marker = _saved_marker(key)
+            if marker:
+                marker.write_text(sha256)
+        else:
+            remove_volume_only(key)
+
+
+def drop_outdated_volume(key: str, backup: str) -> None:
+    """Before a start: remove a kept volume that is not the state of the server's
+    backup (used on another engine or reset since) → fresh volume + restore."""
+    with _volume_locks[key]:
+        if container_state(key) is None and saved_backup(key) not in (None, backup):
+            remove_volume_only(key)
+
+
+def prune_kept_volumes() -> None:
+    """Remove kept volumes after KEEP_VOLUME_DAYS without use (only backed up ones)."""
+    out = _docker("volume", "ls", "-q", "--filter", "name=aicampus-ws-0-0-",
+                  check=False).stdout.decode()
+    for name in out.split():
+        key = name.removeprefix("aicampus-")
+        if not _KEY_RE.match(key) or not keeps_volume(key):
+            continue
+        with _volume_locks[key]:
+            marker = _saved_marker(key)
+            if (marker and marker.is_file() and container_state(key) is None
+                    and time.time() - marker.stat().st_mtime > config.KEEP_VOLUME_DAYS * 86400):
+                remove_volume_only(key)
+
+
 def create_container(key: str, spec: dict) -> str:
     """Create container (and start). Returns the resolved image."""
     _gpu_args(spec)  # list[int] without GPU capability → clear 409
@@ -880,8 +943,12 @@ def ensure_container(key: str, spec: dict) -> dict:
             _docker("start", container_name(key), timeout=60)
         return {"state": "running", "fresh": False}
     # recreate (volume stays)
-    had_volume = volume_exists(key)
-    image = create_container(key, spec)
+    with _volume_locks[key]:
+        had_volume = volume_exists(key)
+        marker = _saved_marker(key) if keeps_volume(key) else None
+        if marker:
+            marker.unlink(missing_ok=True)
+        image = create_container(key, spec)
     return {"state": "running", "fresh": not had_volume, "image": image}
 
 

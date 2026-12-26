@@ -129,6 +129,7 @@ console.
 | `COMPUTE_AGENT_URL` | `http://127.0.0.1:8700` | URL of the fallback engine "local". It is used only as long as no global engines are registered in the admin console (and shown there if set explicitly, e.g. by the compose file) |
 | `COMPUTE_AGENT_KEY` | *(empty)* | HMAC key — **must equal the agent's `AGENT_KEY`**. Empty = no auth (development only!) |
 | `WORKSPACE_BACKUP_RETENTION_DAYS` | `30` | Sleep backups (idle workspaces moved to the server) are deleted this many days after the last activity |
+| `AI_WORKSPACE_RETENTION_DAYS` | `180` | Same for the AI workspaces of staff/admins |
 
 > **Engine registry:** engines (local + remote) are registered in the admin
 > console (name, URL, key, allowed GPUs). Once one global engine is

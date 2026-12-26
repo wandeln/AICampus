@@ -3355,6 +3355,7 @@
   "Really delete all chats with the AI assistant? This cannot be undone.": "Справді видалити всі чати з ШІ-асистентом? Це не можна скасувати.",
   "Really delete all files in the AI workspace? This cannot be undone.": "Справді видалити всі файли в робочому просторі ШІ? Це не можна скасувати.",
   "Reset the workspace: deletes all files and starts with an empty environment. Your chats are kept.": "Скинути робочий простір: видаляє всі файли й починає з порожнього середовища. Ваші чати збережуться.",
+  "After 180 days without use, this happens automatically.": "Після 180 днів без використання це відбувається автоматично.",
   "Reset workspace": "Скинути робочий простір",
   "The AI workspace was reset.": "Робочий простір ШІ скинуто.",
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "Приватний робочий простір вашого ШІ-асистента: файли, які ви прикріплюєте в чаті, та файли, які він створює. Тут їх можна переглядати, редагувати, завантажувати й видаляти.",

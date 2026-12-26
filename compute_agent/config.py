@@ -65,6 +65,8 @@ RELAY_PATH: str = os.getenv(
 # ── Container defaults ────────────────────────────────────────────
 # Idle timeout: remove container after inactivity (volume stays).
 IDLE_TIMEOUT: int = int(os.getenv("IDLE_TIMEOUT", "1200"))  # 20 min
+# AI workspaces: days without use until the volume (already backed up) is removed.
+KEEP_VOLUME_DAYS: int = int(os.getenv("KEEP_VOLUME_DAYS", "7"))
 # Reaper sweep interval in s (disk quota + RAM cache + idle stop).
 REAPER_INTERVAL: float = float(os.getenv("REAPER_INTERVAL", "10"))
 # Max. parallel GPU jobs on this node (FIFO queue via semaphore).

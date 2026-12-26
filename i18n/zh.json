@@ -3354,6 +3354,7 @@
   "Really delete all chats with the AI assistant? This cannot be undone.": "确定要删除与 AI 助手的所有聊天吗？此操作无法撤销。",
   "Really delete all files in the AI workspace? This cannot be undone.": "确定要删除 AI 工作区中的所有文件吗？此操作无法撤销。",
   "Reset the workspace: deletes all files and starts with an empty environment. Your chats are kept.": "重置工作区：删除所有文件并从空环境重新开始。你的聊天会保留。",
+  "After 180 days without use, this happens automatically.": "若 180 天未使用，将自动执行此操作。",
   "Reset workspace": "重置工作区",
   "The AI workspace was reset.": "AI 工作区已重置。",
   "The private work area of your AI assistant: files you attach in the chat and files it creates. You can view, edit, upload and delete them here.": "AI 助手的私人工作区：你在聊天中添加的文件以及它创建的文件。你可以在此查看、编辑、上传和删除它们。",

@@ -124,7 +124,8 @@ def _sweep() -> None:
     active = runs.active_keys()
     mems = docker_ops.all_workspace_mem_usage()
     for key, info in REGISTRY.all_items():
-        _check_disk_quota(key, info)
+        if not (docker_ops.keeps_volume(key) and docker_ops.saved_backup(key)):
+            _check_disk_quota(key, info)  # (asleep with a kept volume: nothing changes)
         mem = mems.get(key)
         if mem is not None:
             REGISTRY.set_mem(key, {"usage": mem, "at": now})
@@ -264,6 +265,7 @@ def reaper_loop(stop_event: threading.Event) -> None:
             if now - last_prune >= 3600:  # hourly, moderate (see helper)
                 last_prune = now
                 docker_ops.prune_build_artifacts()  # build cache + dangling
+                docker_ops.prune_kept_volumes()
         except Exception:
             pass
         stop_event.wait(config.REAPER_INTERVAL)

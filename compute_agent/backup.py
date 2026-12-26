@@ -1,6 +1,7 @@
 """
 Sleep backup: on idle kill the workspace volume is tarred, uploaded to the
-AICampus server and then deleted (engine disk is freed).
+AICampus server and then deleted (engine disk is freed). AI workspaces
+(ws-0-0-*) keep their volume for a few days (docker_ops.keeps_volume).
 
 The working state then lives on the server (data/workspace_backups/);
 when the student returns, AICampus restores the backup into the freshly
@@ -13,6 +14,7 @@ Inactive (old behavior: volume stays on the engine) if:
   then the submit snapshot would be too large as well; the student must clean up.
 """
 
+import hashlib
 import logging
 import os
 import time
@@ -61,6 +63,8 @@ def maybe_sleep_backup(key: str) -> bool:
     if not os.path.isdir(mountpoint):
         _log_kept(key, "the agent has no access to /var/lib/docker/volumes")
         return True
+    if docker_ops.keeps_volume(key) and docker_ops.saved_backup(key):
+        return True  # kept volume, unchanged since the last backup
     last = _RETRY_AFTER.get(key)
     if last and time.time() - last < _RETRY_WAIT:
         return False
@@ -75,12 +79,12 @@ def maybe_sleep_backup(key: str) -> bool:
             _log_kept(key, f"larger than the limit of {cap // (1024 * 1024)} MB")
             return True  # student must clean up, as on submit
         if _upload(key, data):
-            docker_ops.remove_volume_only(key)
+            docker_ops.release_volume(key, hashlib.sha256(data).hexdigest())
             _RETRY_AFTER.pop(key, None)
             _KEPT.pop(key, None)
             REGISTRY.set_sleep(key, {"at": time.time(), "size": len(data)})
             logger.info(
-                "sleep-backup %s: saved on the server (%.1f KB), volume deleted",
+                "sleep-backup %s: saved on the server (%.1f KB)",
                 key, len(data) / 1024)
             return True
         _RETRY_AFTER[key] = time.time()

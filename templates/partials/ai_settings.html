@@ -33,7 +33,7 @@
 <div class="bg-white rounded-xl shadow-md border border-red-200 p-6 mb-6 space-y-4">
   {% if current_user.ai_files %}
   <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-    <p class="flex-1 text-sm text-gray-600">{{ _("Reset the workspace: deletes all files and starts with an empty environment. Your chats are kept.") }}</p>
+    <p class="flex-1 text-sm text-gray-600">{{ _("Reset the workspace: deletes all files and starts with an empty environment. Your chats are kept.") }} {{ _("After 180 days without use, this happens automatically.") }}</p>
     <button type="button" id="ai-reset-btn" class="shrink-0 px-4 py-2 rounded-lg text-sm font-medium border border-red-300 text-red-600 hover:bg-red-50 transition disabled:opacity-50">↺ {{ _("Reset workspace") }}</button>
   </div>
   {% endif %}
