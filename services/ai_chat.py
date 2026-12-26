@@ -48,7 +48,7 @@ _TOOL_TYPES = {
     "create_applet": "applet", "edit_applet": "applet",
     "create_course": "course", "edit_course": "course",
     "create_reference": "reference", "edit_reference": "reference", "import_bibtex": "reference",
-    "create_image": "media", "import_gallery_item": "media", "edit_profile": "profile",
+    "create_image": "media", "edit_image": "media", "import_gallery_item": "media", "edit_profile": "profile",
 }
 _PATHS = {
     "script_section": "script#chapter-{id}", "slide_deck": "slides/{id}", "task": "tasks/{id}",

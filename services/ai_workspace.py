@@ -110,7 +110,7 @@ def _config(model: str) -> dict:
             "url": f"{base}/mcp",
             "headers": {"Authorization": "Bearer {env:AICAMPUS_TOKEN}"},
             "oauth": False,
-            "timeout": 120000,
+            "timeout": 600000,  # image model: up to 180 s per image + queue
         }},
         # No confirmations (user decision); the chat has no UI for "question"
         # and sends the user's page/selection with every message.

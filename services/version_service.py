@@ -660,6 +660,18 @@ def _push_live_update(session: Session, entity_type: str, entity) -> None:
     notifications.push_content_updated(session, int(course_id), entity_type, int(entity.id))
 
 
+def _same_state(latest: ContentVersion, snapshot: dict, entity) -> bool:
+    """Does the version match the current state? Images: the stored snapshot
+    additionally has the hash of the file (_capture_image_file)."""
+    if latest.entity_type == "image":
+        path = media_service.MEDIA_DIR / entity.file_path
+        file_hash = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+        old = dict(latest.snapshot or {})
+        old.pop("image_file", None)
+        return old == {**snapshot, "image_hash": file_hash}
+    return latest.snapshot == snapshot
+
+
 def snapshot_current(
     session: Session,
     user: User,
@@ -684,7 +696,7 @@ def snapshot_current(
             .where(ContentVersion.entity_id == entity_id)
             .order_by(ContentVersion.updated_at.desc(), ContentVersion.id.desc())  # type: ignore[attr-defined]
         ).first()
-        if latest is not None and latest.snapshot == snapshot and (
+        if latest is not None and _same_state(latest, snapshot, entity) and (
                 entity_type != "task"
                 or workspace_service.version_files_unchanged(session, entity, latest.id)):
             logger.info(

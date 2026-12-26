@@ -13,7 +13,7 @@ Privacy (deliberate tool whitelist, no generic read tools):
 - Role STUDENT: only `is_visible=True` content; tasks without
   sample solution and without MC correctness flags (mc_service.student_view)
 - Write tools (create_chapter / create_slide_deck / create_task /
-  reorder_content / edit_content / edit_applet / create_applet / edit_task / version tools /
+  reorder_content / edit_content / edit_applet / create_applet / edit_image / edit_task / version tools /
   create_event / edit_event / delete_event / import_gallery_item (+ staff/admin);
   edit_course prof only):
   only tutor/prof +
@@ -90,7 +90,7 @@ from services import bibtex as bib
 from services import mcp_oauth_service
 from services import mcp_token_service
 from services import notifications as notify
-from services import course_service, gallery_service, media_service, upload_service, version_service
+from services import course_service, gallery_service, image_service, media_service, upload_service, version_service
 from services import applet_task_service
 from services.auth_service import can_create_courses, set_current_user_id
 from services.compute_client import ComputeAgentError
@@ -99,6 +99,7 @@ from services.i18n import tr
 from services.content_edits import ContentEditError, _resolve_span, apply_content_edits
 from services.mc_service import McValidationError, mc_total_points, parse_mc_data, student_view, tutor_view
 from services.media_service import sync_media_usages
+from services.settings_resolver import get_effective_llm_config
 from services.slides_service import SlideError, apply_slide_edits, parse_slides
 from services.timeutil import deadline_from_local, deadline_iso
 from services.workspace_presets import validate_workspace_generation
@@ -400,7 +401,11 @@ _MCP_INSTRUCTIONS = (
         "(HTML/SVG applets) and create_image "
         "(images and videos (mp4/WebM) via data URL or public URL; "
         "SVG files are not rasterized but stored as an SVG applet, "
-        "video files as a video medium). "
+        "video files as a video medium; with `prompt` the image model of AICampus "
+        "generates a picture), edit_image (existing images: change with a `prompt`, "
+        "replace the file, title/description). The `prompt` of these two tools is the "
+        "easy way to change a picture (remove the background, other colors/style, "
+        "add/remove objects); pictures from your own image tools are welcome via `source`. "
         "Content Gallery (staff/admin only, applets/images/videos shared by teachers "
         "across courses): search_gallery / read_gallery_item, copy into a course "
         "with import_gallery_item (write) — before building an "
@@ -1870,7 +1875,7 @@ async def list_media(
     description and file name (case-insensitive). offset/limit: paging
     (max. 200 per call; "total" = number of hits). description =
     short description of what the medium shows. View image content: read_image
-    (also accepts the URL from the script). New image: create_image.
+    (also accepts the URL from the script). New image: create_image; change: edit_image.
     Syntax/embedding rules: markdown_manual("script"|"slides")."""
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, tool_name="list_media")
@@ -1926,7 +1931,7 @@ async def list_media(
 
 _MEDIA_SOURCES_HINT = (
     "Nothing suitable? New media: create_image (image/video/SVG via data URL "
-    "or public URL, e.g. Wikimedia Commons) or create_applet "
+    "or public URL, e.g. Wikimedia Commons, or generated from a prompt) or create_applet "
     "(build an interactive HTML/SVG applet yourself)."
 )
 _GALLERY_HINT = (
@@ -2322,7 +2327,8 @@ async def read_image(course_id: int, ref: Union[int, str], ctx: Context) -> list
         )
         return [
             TextContent(type="text", text=meta),
-            Image(data=path.read_bytes(), format=media.mime_type.split("/", 1)[1]),
+            # not media.mime_type: may differ from the content after an edit/restore
+            Image(data=(data := path.read_bytes()), format=_detect_image(data)[1]),
         ]
 
 
@@ -2501,6 +2507,11 @@ def _resolve_editable(session: Session, course_id: int, ref: Union[int, str], ty
         if m.media_type != "applet":
             raise McpToolError("This medium is not an applet.")
         return m
+    if type == "image":
+        m = _resolve_media(session, course_id, ref, "Image")
+        if m.media_type != "image":
+            raise McpToolError("This medium is not an image.")
+        return m
     if type == "task":
         return _resolve(session, Task, course_id, ref, "Task")
     if type == "reference":
@@ -2508,7 +2519,7 @@ def _resolve_editable(session: Session, course_id: int, ref: Union[int, str], ty
     if type == "course":  # ref is ignored (the course is given by course_id)
         return session.get(Course, course_id)
     raise McpToolError(
-        "type must be 'script_section', 'slide_deck', 'applet', 'task', "
+        "type must be 'script_section', 'slide_deck', 'applet', 'image', 'task', "
         "'reference' or 'course'."
     )
 
@@ -2964,16 +2975,75 @@ def _create_video(
     })
 
 
+async def _image_source(course_id: int, src: str, max_bytes: int = media_service.MAX_UPLOAD_BYTES) -> bytes:
+    """source of create_image/edit_image → bytes (course access already checked)."""
+    if src.lower().startswith("data:"):
+        data = _decode_data_url(src)
+    elif src.startswith("workspace:"):
+        data = await _ai_workspace_file(src)
+    elif src.removeprefix(_MCP_BASE).startswith("/media/"):
+        with Session(engine) as session:
+            media = _resolve_editable(session, course_id, src, "image")
+            path = media_service.MEDIA_DIR / media.file_path
+        if not path.is_file():
+            raise McpToolError("Image file is missing (element broken).")
+        data = path.read_bytes()
+    else:
+        data = await _fetch_image_bytes(src, max_bytes=max_bytes, timeout=120.0)
+    if not data:
+        raise McpToolError("Empty file.")
+    return data
+
+
+def _check_image_size(data: bytes) -> None:
+    if len(data) > media_service.MAX_UPLOAD_BYTES:
+        raise McpToolError(f"Image too large (max. {media_service.MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+
+
+async def _run_image_model(config: dict, prompt: str, size: Optional[str], base: Optional[bytes]) -> bytes:
+    """Generate a picture or change `base` → PNG bytes. Call WITHOUT an open DB session (slow)."""
+    if size and size not in image_service.ALLOWED_IMAGE_SIZES:
+        raise McpToolError(f"size must be one of: {', '.join(sorted(image_service.ALLOWED_IMAGE_SIZES))}.")
+    if base is None:
+        result = await image_service.generate_image(
+            prompt, size=size or image_service.DEFAULT_IMAGE_SIZE, config=config)
+    else:
+        _detect_image(base)
+        try:
+            png = image_service.reencode(base, ".png", max_px=image_service.MAX_EDIT_INPUT_PX)
+        except ValueError as e:
+            raise McpToolError(str(e))
+        result = await image_service.edit_image(
+            prompt, (png, "image/png"), size=size or image_service.closest_size(png), config=config)
+    if not result.get("success"):
+        raise McpToolError(f"Image model: {result.get('error')}")
+    return result["data"]["png_bytes"]
+
+
+def _picture_result(text: str, data: Optional[bytes]) -> list[TextContent | Image]:
+    """Tool result; a picture of the image model is shown to the client (small preview)."""
+    out: list[TextContent | Image] = [TextContent(type="text", text=text)]
+    if data:
+        if image_service.is_transparent(data):
+            out.append(TextContent(type="text", text="The background is transparent (white in this preview)."))
+        out.append(Image(data=image_service.reencode(data, ".jpg", max_px=1024), format="jpeg"))
+    return out
+
+
 @mcp_tool
 async def create_image(
     course_id: int,
     title: str,
-    source: str,
     ctx: Context,
+    source: Optional[str] = None,
+    prompt: Optional[str] = None,
     description: Optional[str] = None,
+    size: Optional[str] = None,
     version_label: Optional[str] = None,
-) -> str:
-    """Creates a new image OR video medium in the course.
+) -> list[TextContent | Image]:
+    """Creates a new image OR video medium in the course: from a file (source),
+    generated by the image model (prompt) or both: the image model changes the
+    file (e.g. remove the background). Change an existing course image: edit_image.
 
     Images: PNG/JPEG/WebP/GIF, max. 5 MB. Videos: mp4/WebM, max. 500 MB —
     are detected and stored as a video medium (not an image; embedding
@@ -2993,42 +3063,51 @@ async def create_image(
     is resolved AUTOMATICALLY by file name via the MediaWiki API — the
     file name in the URL must be correct, hash path and thumbnail width may be
     inaccurate/invalid (the server fetches the correct URL).
+    prompt = description of a picture for the image model of AICampus (instead of
+    source): illustrations, photos, cover pictures — describe subject, style and
+    background in detail. For diagrams, plots, formulas and labelled figures use
+    create_applet (exact, editable). prompt + source: source is the template and
+    prompt the desired change (source may then also be an image of this course:
+    /media/<course_id>/<file>). size (only with prompt): 1024x1024 | 1024x768 |
+    768x1024 | 768x768 | 512x512. Takes up to a few minutes; the picture is
+    returned — check it, correct it with edit_image and make sure that
+    title/description match.
     Images generated in the chat itself (e.g. DALL·E) are usually too large for
     the data URL variant — then only use the URL variant if a
     public download URL is available; otherwise upload the image in the
     course web UI. version_label: optional short label for the
     initial version — applies ONLY to SVG input (SVG applet); raster images
     and videos have no version history (default "Created")."""
+    src, prompt = (source or "").strip(), (prompt or "").strip()
     with Session(engine) as session:
+        _auth(ctx, session, course_id, write=True, tool_name="create_image")
+        config = dict(get_effective_llm_config(session, course_id))
+    if not (title or "").strip():
+        raise McpToolError("The title must not be empty.")
+    if not src and not prompt:
+        raise McpToolError("Specify source (data URL or http(s) URL) and/or prompt (image model).")
+    data = await _image_source(
+        course_id, src, media_service.MAX_UPLOAD_BYTES if prompt else media_service.MAX_VIDEO_BYTES,
+    ) if src else None
+    if prompt:
+        data = await _run_image_model(config, prompt, size, data)
+
+    with Session(engine) as session:
+        # check again: the image model may have taken minutes
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_image")
-        if not (title or "").strip():
-            raise McpToolError("The title must not be empty.")
-        src = (source or "").strip()
-        if not src:
-            raise McpToolError("source is missing (data URL or http(s) URL).")
-        if src.lower().startswith("data:"):
-            data = _decode_data_url(src)
-        elif src.startswith("workspace:"):
-            data = await _ai_workspace_file(src)
-        else:
-            data = await _fetch_image_bytes(
-                src, max_bytes=media_service.MAX_VIDEO_BYTES, timeout=120.0
-            )
-        if not data:
-            raise McpToolError("Empty file.")
         vext = _video_ext(data)
         if vext:
-            return _create_video(session, user, course_id, title, data, description, vext)
-        if len(data) > media_service.MAX_UPLOAD_BYTES:
-            raise McpToolError(f"Image too large (max. {media_service.MAX_UPLOAD_BYTES // (1024 * 1024)} MB).")
+            return _picture_result(_create_video(session, user, course_id, title, data, description, vext), None)
+        _check_image_size(data)
         try:
             ext, _fmt = _detect_image(data)
         except McpToolError:
             # Not a raster format → try SVG (sanitize_svg validates strictly
             # and rejects anything non-SVG with a clear error message).
-            return _create_svg_applet(session, user, course_id, title, data, description, version_label)
+            return _picture_result(
+                _create_svg_applet(session, user, course_id, title, data, description, version_label), None)
         try:
-            rel_path, mime, size = media_service.save_upload(course_id, f"img{ext}", data)
+            rel_path, mime, n_bytes = media_service.save_upload(course_id, f"img{ext}", data)
         except HTTPException as e:
             raise McpToolError(str(e.detail))
         media = CourseMedia(
@@ -3037,7 +3116,7 @@ async def create_image(
             file_path=rel_path,
             media_type="image",
             mime_type=mime,
-            file_size=size,
+            file_size=n_bytes,
             llm_description=(description or "").strip() or None,
             created_by=user.id,  # type: ignore[arg-type]
         )
@@ -3046,13 +3125,92 @@ async def create_image(
         session.refresh(media)
         sync_media_usages(session, course_id)
         notify.push_content_updated(session, course_id, "media", int(media.id))
-        return _json({
+        return _picture_result(_json({
             "id": media.id,
             "title": media.title,
             "url": media_service.media_url(media),
             "markdown_reference": f"![{media.title}]({media_service.media_url(media)})",
             "note": "Create the image AND embed it in the course: insert the Markdown reference into a script chapter or slide deck via edit_content (syntax: markdown_manual).",
-        })
+        }), data if prompt else None)
+
+
+@mcp_tool
+async def edit_image(
+    course_id: int,
+    ref: Union[int, str],
+    ctx: Context,
+    prompt: Optional[str] = None,
+    source: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None,
+    size: Optional[str] = None,
+    version_label: Optional[str] = None,
+) -> list[TextContent | Image]:
+    """Changes an existing image medium of the course: picture, title, description.
+    With `prompt`, an image model retouches or changes the picture within seconds
+    (remove the background / make it transparent, white background, other colors
+    or style, add/remove objects …). If you have your own image model, you can
+    also use that and pass the result as `source`.
+
+    The URL stays the same: all places that embed it show the
+    new picture. To keep the original, use create_image with source + prompt.
+
+    ref = medium ID (list_media), exact title or media URL.
+    prompt: the image model of AICampus changes the current picture as described
+    (e.g. "remove the background, make it transparent, keep everything else"). source: replaces the
+    picture by this file (same sources as create_image; images only, max. 5 MB).
+    Both: source is the template for the prompt. size (only with prompt): as in
+    create_image, default = similar aspect ratio.
+    title / description: new values (description "" = clear). If the picture
+    changes, make sure that both still match — the result shows the picture.
+
+    A version of the new state is created automatically (undo: list_versions +
+    restore_version with type="image"); version_label: optional short label."""
+    src, prompt = (source or "").strip(), (prompt or "").strip()
+    if not src and not prompt and title is None and description is None:
+        raise McpToolError("Nothing to change: specify 'prompt', 'source', 'title' or 'description'.")
+    if title is not None and not title.strip():
+        raise McpToolError("The title must not be empty.")
+    with Session(engine) as session:
+        _auth(ctx, session, course_id, write=True, tool_name="edit_image")
+        media = _resolve_editable(session, course_id, ref, "image")
+        media_id, path = int(media.id), media_service.MEDIA_DIR / media.file_path
+        config = dict(get_effective_llm_config(session, course_id))
+    if not path.is_file():
+        raise McpToolError("Image file is missing (element broken).")
+    data = await _image_source(course_id, src) if src else None
+    if prompt:
+        data = await _run_image_model(config, prompt, size, data or path.read_bytes())
+    if data:
+        ext = _detect_image(data)[0]
+        _check_image_size(data)
+
+    with Session(engine) as session:
+        # check again: the image model may have taken minutes
+        user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="edit_image")
+        media = _resolve_editable(session, course_id, media_id, "image")
+        _secure_old_state(session, user, "image", media_id)
+        if data:
+            try:
+                media.file_path, media.mime_type, media.file_size = media_service.replace_file(
+                    media.file_path, f"image{ext}", data)  # path stays, MIME type of the new data
+            except HTTPException as e:
+                raise McpToolError(str(e.detail))
+        if title is not None:
+            media.title = title.strip()
+        if description is not None:
+            media.llm_description = description.strip() or None
+        session.add(media)
+        session.commit()
+        version_note = _mcp_version_note(session, user, "image", media_id, version_label)
+        return _picture_result(_json({
+            "id": media.id,
+            "title": media.title,
+            "description": media.llm_description or "",
+            "url": media_service.media_url(media),
+            "markdown_reference": f"![{media.title}]({media_service.media_url(media)})",
+            **version_note,
+        }), data if prompt else None)
 
 
 @mcp_tool
@@ -3888,10 +4046,10 @@ async def list_versions(
     ref: Union[int, str],
     ctx: Context,
 ) -> str:
-    """Version history of a script chapter, slide deck, applet,
+    """Version history of a script chapter, slide deck, applet, image,
     task or reference.
 
-    type = "script_section" | "slide_deck" | "applet" | "task" | "reference"
+    type = "script_section" | "slide_deck" | "applet" | "image" | "task" | "reference"
     | "course" (for reference: ref = reference key or ID; for course = course
     settings (prof only): ref is ignored; otherwise: ID or exact title).
     New element → version "Created"; every MCP edit → version "MCP Edit"
@@ -3918,7 +4076,7 @@ async def restore_version(
     version_id: int,
     ctx: Context,
 ) -> str:
-    """Resets a script chapter, slide deck, applet, task, reference or
+    """Resets a script chapter, slide deck, applet, image, task, reference or
     the course settings (type="course") to an earlier version (version_id from list_versions; ref/type
     as in list_versions). The old state is applied and saved as a NEW
     version — nothing is lost, rolling back is possible again

@@ -7,12 +7,16 @@ Qwen-Image). The configuration (URL/key/model) is provided by get_effective_llm_
 under the keys api_url_image / api_key_image / model_image (global, admin).
 """
 
+import asyncio
 import base64
+import functools
 import logging
+from io import BytesIO
 from time import monotonic
 from typing import Optional
 
 from httpx import AsyncClient
+from PIL import Image
 from openai import (
     APIConnectionError,
     APITimeoutError,
@@ -47,9 +51,6 @@ def downscale_for_edit(data: bytes, max_px: int = MAX_EDIT_INPUT_PX) -> tuple[by
     Returns: (bytes, mime) — mime=None ⇒ unchanged, keep the old mime.
     """
     try:
-        from io import BytesIO
-        from PIL import Image
-
         im = Image.open(BytesIO(data))
         im.load()
         w, h = im.size
@@ -72,6 +73,57 @@ def downscale_for_edit(data: bytes, max_px: int = MAX_EDIT_INPUT_PX) -> tuple[by
         return data, None
 
 
+def reencode(data: bytes, ext: str, max_px: Optional[int] = None) -> bytes:
+    """Convert an image to the format of the extension (optionally smaller).
+    Raises ValueError if it cannot be decoded."""
+    try:
+        im = Image.open(BytesIO(data))
+        im.load()
+        if max_px:
+            im.thumbnail((max_px, max_px), Image.LANCZOS)
+        out = BytesIO()
+        if ext in (".jpg", ".jpeg"):
+            rgba = im.convert("RGBA")  # transparency → white
+            Image.alpha_composite(Image.new("RGBA", im.size, "white"), rgba).convert("RGB").save(
+                out, "JPEG", quality=90)
+        else:
+            im.save(out, ext.lstrip(".").upper())
+        return out.getvalue()
+    except Exception as e:  # noqa: BLE001 — Pillow raises many types on broken files
+        raise ValueError(f"image cannot be decoded: {e}") from e
+
+
+def is_transparent(data: bytes) -> bool:
+    """Does the image have (nearly) invisible areas?"""
+    try:
+        return Image.open(BytesIO(data)).convert("RGBA").getchannel("A").getextrema()[0] < 32
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def closest_size(data: bytes) -> str:
+    """Largest allowed output size with the most similar aspect ratio."""
+    try:
+        w, h = Image.open(BytesIO(data)).size
+    except Exception:  # noqa: BLE001
+        return DEFAULT_IMAGE_SIZE
+    return min(("1024x1024", "1024x768", "768x1024"),
+               key=lambda s: abs(w / h - int(s.split("x")[0]) / int(s.split("x")[1])))
+
+
+# The image model computes one image at a time (studio, profile picture, MCP).
+_one_image = asyncio.Semaphore(1)
+
+
+def _queued(fn):
+    @functools.wraps(fn)
+    async def wrapper(*args, **kwargs):
+        async with _one_image:
+            return await fn(*args, **kwargs)
+    return wrapper
+
+
+@_queued
 async def generate_image(
     prompt: str,
     size: str = DEFAULT_IMAGE_SIZE,
@@ -162,6 +214,7 @@ async def generate_image(
     }
 
 
+@_queued
 async def edit_image(
     prompt: str,
     base_image: tuple[bytes, str],

@@ -348,7 +348,7 @@
   const svgReplaceBtn = document.getElementById("svg-replace-btn");
   const _initIsImage = {{ 'true' if media and media.media_type == "image" else 'false' }};
   let appletFormat = _initIsImage ? "image" : "html";  // current format (html|svg|image)
-  let imageToken = 0;  // cache bust: increases with every new image file (same path)
+  let imageToken = 0;  // cache bust: new value for every new image file (same path)
   // SVG does not render (broken graphic)? → make it visible instead of an empty box.
   svgImg.onerror = () => {
     if (appletFormat === "svg") showToast(_("SVG could not be rendered — please check the code."), "error");
@@ -356,7 +356,7 @@
 
   // Preview URL with cache bust (2nd generation/upload/crop → same URL, new image).
   function bustUrl(url) { return url + (url.includes("?") ? "&" : "?") + "v=" + imageToken; }
-  function bumpImageToken() { imageToken += 1; }
+  function bumpImageToken() { imageToken = Date.now(); }
 
   // Image size: allowed presets of the model (no free resolutions).
   const IMAGE_SIZES = ["1024x1024", "1024x768", "768x1024", "768x768", "512x512"];
@@ -1433,10 +1433,17 @@
   // Do not interrupt unsaved changes or a running LLM generation
   // — only notify.
   aicampusWatchContent(courseId, async (data) => {
-    if (!data.resync && (data.entity_type !== "applet" || data.entity_id !== mediaId)) return;
+    if (mediaId === null) return;
+    if (!data.resync && (!["applet", "image"].includes(data.entity_type) || data.entity_id !== mediaId)) return;
     const res = await fetch(`/api/courses/${courseId}/media/${mediaId}/applet`, { credentials: "same-origin" });
     if (!res.ok) return;
     const d = await res.json();
+    // The picture itself is never "unsaved" → always show the current file
+    if (d.format === "image" && d.url) {
+      imageDataUrl = d.url;
+      bumpImageToken();
+      updateImagePreview();
+    }
     const base = av.getBaseline();
     if (base && (d.title || "").trim() === (base.title || "").trim() &&
                  (d.media || "") === (base.media || "") &&
