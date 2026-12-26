@@ -3071,7 +3071,7 @@ async def create_image(
     create_applet (exact, editable). prompt + source: source is the template and
     prompt the desired change (source may then also be an image of this course:
     /media/<course_id>/<file>). size (only with prompt): 1024x1024 | 1024x768 |
-    768x1024 | 768x768 | 512x512. Takes up to a few minutes; the picture is
+    768x1024 | 1536x864 (16:9, e.g. slides) | 864x1536 (9:16) | 768x768 | 512x512. Takes up to a few minutes; the picture is
     returned — check it, correct it with edit_image and make sure that
     title/description match.
     Images generated in the chat itself (e.g. DALL·E) are usually too large for

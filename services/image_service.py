@@ -31,8 +31,10 @@ from services.llm_service import record_llm_debug_entry
 logger = logging.getLogger("aicampus.image_service")
 
 DEFAULT_IMAGE_SIZE = "1024x1024"
-# Accepted sizes verified against the running endpoint (probe 11/2026).
-ALLOWED_IMAGE_SIZES = {"512x512", "768x768", "1024x1024", "1024x768", "768x1024"}
+# Accepted sizes verified against the running endpoint (probe 12/2026;
+# it rounds edges down to multiples of 32, so 1280x720 would not be 16:9).
+ALLOWED_IMAGE_SIZES = {"512x512", "768x768", "1024x1024", "1024x768", "768x1024",
+                       "1536x864", "864x1536"}
 
 # MIME → file extension (for save_upload/replace_file).
 _MIME_TO_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
@@ -107,7 +109,7 @@ def closest_size(data: bytes) -> str:
         w, h = Image.open(BytesIO(data)).size
     except Exception:  # noqa: BLE001
         return DEFAULT_IMAGE_SIZE
-    return min(("1024x1024", "1024x768", "768x1024"),
+    return min(("1024x1024", "1024x768", "768x1024", "1536x864", "864x1536"),
                key=lambda s: abs(w / h - int(s.split("x")[0]) / int(s.split("x")[1])))
 
 

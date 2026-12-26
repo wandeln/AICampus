@@ -179,7 +179,9 @@
           <select id="applet-image-size" class="flex-1 border border-purple-300 rounded px-3 py-1.5 text-sm bg-white">
             <option value="1024x1024">1024 × 1024 ({{ _("square") }})</option>
             <option value="1024x768">1024 × 768 ({{ _("landscape") }})</option>
+            <option value="1536x864">1536 × 864 ({{ _("landscape") }}, 16:9)</option>
             <option value="768x1024">768 × 1024 ({{ _("portrait") }})</option>
+            <option value="864x1536">864 × 1536 ({{ _("portrait") }}, 9:16)</option>
             <option value="768x768">768 × 768 ({{ _("small") }})</option>
             <option value="512x512">512 × 512 ({{ _("very small") }})</option>
           </select>
@@ -359,7 +361,7 @@
   function bumpImageToken() { imageToken = Date.now(); }
 
   // Image size: allowed presets of the model (no free resolutions).
-  const IMAGE_SIZES = ["1024x1024", "1024x768", "768x1024", "768x768", "512x512"];
+  const IMAGE_SIZES = ["1024x1024", "1024x768", "768x1024", "1536x864", "864x1536", "768x768", "512x512"];
   function closestImageSize(w, h) {
     const exact = IMAGE_SIZES.find((s) => {
       const [sw, sh] = s.split("x").map(Number);
