@@ -37,9 +37,10 @@ import logging
 import re
 import socket
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Optional, Union
 from urllib.parse import quote, unquote
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import HTTPException
@@ -101,7 +102,7 @@ from services.mc_service import McValidationError, mc_total_points, parse_mc_dat
 from services.media_service import sync_media_usages
 from services.settings_resolver import get_effective_llm_config
 from services.slides_service import SlideError, apply_slide_edits, parse_slides
-from services.timeutil import deadline_from_local, deadline_iso
+from services.timeutil import deadline_from_local, deadline_iso, find_zone
 from services.workspace_presets import validate_workspace_generation
 from services.workspace_service import (
     MAX_FILE_BYTES as WS_MAX_FILE_BYTES,
@@ -422,7 +423,8 @@ _MCP_INSTRUCTIONS = (
         "upload tasks: set the template/sample solution file "
         "with set_upload_task_file (text, data: URL or URL) and read it "
         "with read_upload_task_file (tutor/prof). "
-        "Course calendar: list_events (all), create_event / edit_event / "
+        "Course calendar: list_events (all; without course_id the events of all "
+        "courses at once), create_event / edit_event / "
         "delete_event (tutor/prof; weekly series via repeat_until, "
         "group filter, colors). "
         "Reference library: create_reference / edit_reference (single) and "
@@ -4105,26 +4107,79 @@ def _cal_event(session: Session, course_id: int, event_id: int) -> CourseEvent:
     return ev
 
 
+def _event_zone(name: Optional[str]) -> ZoneInfo:
+    try:
+        return find_zone(name) if name else ZoneInfo(CAMPUS_TIMEZONE)
+    except ValueError:
+        raise McpToolError(f"Unknown timezone {name!r} (IANA name expected, e.g. 'Europe/Berlin').")
+
+
+def _event_json(d: dict, zone: ZoneInfo, series: bool = True) -> dict:
+    """calendar_service.event_dict → compact, times in the zone, no empty fields.
+    series=False: without the data that is the same for the whole series."""
+    def local(iso: str) -> str:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(zone).isoformat(timespec="minutes")
+
+    # all-day = calendar days (end inclusive), never converted
+    start, end = (d["start_date"], d["end_date"]) if d["all_day"] else (local(d["start"]), local(d["end"]))
+    out = {"id": d["id"], "course_id": d["course_id"], "course_name": d.get("course_name"),
+           "title": d["title"], "weekday": datetime.fromisoformat(start).strftime("%A"),
+           "start": start, "end": end, "all_day": d["all_day"], "location": d["location"],
+           "group_filter": d["group_filter"]}
+    if d["repeat_until"]:
+        out["occurrence"] = d["occurrence"]
+    if series:
+        out |= {"color": d["color"], "description": d["description"]}
+        if d["repeat_until"]:
+            out |= {"repeat_until": d["repeat_until"],
+                    "series_start": d["series_start_date"] if d["all_day"] else local(d["series_start"])}
+    return {k: v for k, v in out.items() if v is not None and v is not False}
+
+
 @mcp_tool
-async def list_events(course_id: int, ctx: Context, start: Optional[str] = None,
-                      end: Optional[str] = None) -> str:
-    """Events of the course calendar in the period [start, end) (ISO date/time;
-    default: today −30 days to +180 days). Recurring events appear
-    as individual instances (same id, occurrence = week index; changes
-    always affect the whole series). Students only see events without
-    a group filter or with a matching one."""
+async def list_events(ctx: Context, course_id: Optional[int] = None, start: Optional[str] = None,
+                      end: Optional[str] = None, limit: int = 20,
+                      timezone: Optional[str] = None) -> str:
+    """Calendar events, sorted by time: by default the next 20 from now on, in ALL
+    courses of the user with ONE call ("When is my next event?"). course_id:
+    only this course.
+
+    start / end: period [start, end) as ISO date/time (default: now, 180 days
+    from start; for past events set start). limit: max. number of events
+    (1–200); more=true in the result = there are further ones.
+    timezone: IANA zone of the user (e.g. "America/New_York") for all times in
+    the result and for start/end without an offset; pass it if you know it
+    (default: Europe/Berlin). The result also contains the current time (now).
+
+    all_day events: start/end are dates (end inclusive). Recurring events
+    appear as individual instances (same id, occurrence = week index; edits
+    affect the whole series); description, color and series data only at the
+    first one. Students only see events for everyone or for their group."""
+    zone = _event_zone(timezone)
     with Session(engine) as session:
-        user, _token, _role = _auth(ctx, session, course_id, tool_name="list_events")
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        user, token, _role = _auth(ctx, session, course_id, tool_name="list_events")
+        # own courses only: admins have access to all of them
+        courses = [course_id] if course_id is not None else (
+            _token_access(session, token).keys() & calendar_service.memberships(session, user).keys())
+        now = datetime.now(UTC)
         try:
-            s = calendar_service.parse_dt(start) if start else now - timedelta(days=30)
-            e = calendar_service.parse_dt(end) if end else now + timedelta(days=180)
-            events = calendar_service.list_events(session, user, [course_id], s, e)
+            s = calendar_service.parse_dt(start or now, zone.key)
+            e = calendar_service.parse_dt(end, zone.key) if end else s + timedelta(days=180)
+            events = calendar_service.list_events(session, user, courses, s, e)
         except calendar_service.CalendarError as ex:
             raise McpToolError(str(ex))
-        for d in events:
-            d.pop("course_name", None)
-        return _json({"timezone": CAMPUS_TIMEZONE, "events": events})
+    limit = max(1, min(limit, 200))
+    seen: set[int] = set()
+    out = []
+    for d in events[:limit]:
+        out.append(_event_json(d, zone, series=d["id"] not in seen))
+        seen.add(d["id"])
+    return _json({
+        "timezone": zone.key,
+        "now": now.astimezone(zone).strftime("%A %Y-%m-%dT%H:%M%:z"),
+        "events": out,
+        "more": len(events) > limit,
+    })
 
 
 @mcp_tool
@@ -4133,28 +4188,29 @@ async def create_event(
     end: Optional[str] = None, all_day: bool = False,
     repeat_until: Optional[str] = None, location: Optional[str] = None,
     group_filter: Optional[str] = None, color: Optional[str] = None,
-    description: Optional[str] = None,
+    description: Optional[str] = None, timezone: Optional[str] = None,
 ) -> str:
     """Creates an event in the course calendar (write, tutor/prof). Without end:
     1 hour (or 1 day for all_day).
-    Times: ISO without zone = campus zone (Europe/Berlin), e.g.
-    '2026-10-12T10:15'; all-day (all_day=True): start/end as date
+    Times: ISO, e.g. '2026-10-12T10:15'; without an offset in the zone `timezone`
+    (IANA name, default Europe/Berlin); all-day (all_day=True): start/end as date
     'YYYY-MM-DD', end inclusive. repeat_until: weekly recurrence up to
     and including the date (no exceptions — model cancellations via separate series).
     group_filter: free text like the annotation filter of the points overview
     (e.g. 'Group 2'; empty = all students). color: blue (lecture),
     green (exercise), orange (lab), red (exam), gray (other),
     purple, teal, pink. description: Markdown."""
+    zone = _event_zone(timezone)
     with Session(engine) as session:
         user, _token, _role = _auth(ctx, session, course_id, write=True, tool_name="create_event")
         data = {"title": title, "start": start, "end": end, "all_day": all_day,
                 "repeat_until": repeat_until, "location": location,
                 "group_filter": group_filter, "color": color, "description": description}
         try:
-            ev = calendar_service.create(session, user, course_id, data)
+            ev = calendar_service.create(session, user, course_id, data, zone.key)
         except calendar_service.CalendarError as ex:
             raise McpToolError(str(ex))
-        return _json(calendar_service.event_dict(ev))
+        return _json({"timezone": zone.key, **_event_json(calendar_service.event_dict(ev), zone)})
 
 
 @mcp_tool
@@ -4164,23 +4220,25 @@ async def edit_event(
     all_day: Optional[bool] = None, repeat_until: Optional[str] = None,
     location: Optional[str] = None, group_filter: Optional[str] = None,
     color: Optional[str] = None, description: Optional[str] = None,
+    timezone: Optional[str] = None,
 ) -> str:
     """Changes an event or the whole series (write, tutor/prof). Only
-    passed fields are changed; an empty string '' clears an optional
+    passed fields are changed (moving an event: pass start AND end); an empty string '' clears an optional
     field (e.g. repeat_until='' ends the recurrence, group_filter='' =
     for everyone). A single instance of a series can NOT be changed
     separately — instead use delete_event(scope='one', occurrence=k) and create the
     changed event via create_event as a single event. Caution:
     after scope='one' deletions a series consists of several entries
     (ids) — check in list_events and edit all parts if needed.
-    Times: ISO without zone = campus zone (Europe/Berlin), e.g.
-    '2026-10-12T10:15'; all-day (all_day=True): start/end as date
+    Times: ISO, e.g. '2026-10-12T10:15'; without an offset in the zone `timezone`
+    (IANA name, default Europe/Berlin); all-day (all_day=True): start/end as date
     'YYYY-MM-DD', end inclusive. repeat_until: weekly recurrence up to
     and including the date (no exceptions — model cancellations via separate series).
     group_filter: free text like the annotation filter of the points overview
     (e.g. 'Group 2'; empty = all students). color: blue (lecture),
     green (exercise), orange (lab), red (exam), gray (other),
     purple, teal, pink. description: Markdown."""
+    zone = _event_zone(timezone)
     with Session(engine) as session:
         _auth(ctx, session, course_id, write=True, tool_name="edit_event")
         ev = _cal_event(session, course_id, event_id)
@@ -4189,11 +4247,11 @@ async def edit_event(
                 "group_filter": group_filter, "color": color, "description": description}
         data = {k: v for k, v in args.items() if v is not None}
         try:
-            ev = calendar_service.update(session, ev, data)
+            ev = calendar_service.update(session, ev, data, zone.key)
         except calendar_service.CalendarError as ex:
             session.rollback()
             raise McpToolError(str(ex))
-        return _json(calendar_service.event_dict(ev))
+        return _json({"timezone": zone.key, **_event_json(calendar_service.event_dict(ev), zone)})
 
 
 @mcp_tool

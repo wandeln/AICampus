@@ -56,6 +56,7 @@ class MessageIn(BaseModel):
     content: str = Field(default="", max_length=20_000)
     files: list[str] = Field(default=[], max_length=20)  # paths from POST /api/ai/workspace/attachments
     context: ClientContextIn | None = None  # open page + selection (js/mcp-context.js)
+    timezone: str | None = Field(default=None, max_length=64)  # of the browser (IANA)
 
 
 class ChatUpdate(BaseModel):
@@ -121,7 +122,7 @@ async def send_message(data: MessageIn, session: Session = Depends(get_session),
     focus = None
     if data.context and data.context.url.startswith("/courses/"):
         focus = focus_info(session, user, ai_token.AiToken(user.id), to_row(user.id, data.context))
-    messages = ai_chat.send(session, user, chat, text, focus, files)
+    messages = ai_chat.send(session, user, chat, text, focus, files, data.timezone)
     return {"chat": _chat_dict(chat), "messages": [_message_dict(m) for m in messages]}
 
 

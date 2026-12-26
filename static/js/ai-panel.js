@@ -621,7 +621,8 @@
     renderFiles();
     try {
       const data = await api("/messages", "POST", {
-        chat_id: chatId, content, files: files.map((f) => f.path), context: ctx });
+        chat_id: chatId, content, files: files.map((f) => f.path), context: ctx,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       // The quote belongs to this message (keep one selected in the meantime)
       if (ctx && ctx.selection && context().selection === ctx.selection) { aicMcpClearSelection(); updateContext(); }
       loadChats().catch(() => {});

@@ -22,11 +22,13 @@ from typing import Optional
 import httpx
 from sqlmodel import Session, select
 
+from config import CAMPUS_TIMEZONE
 from database.base import engine
 from database.models import AiChat, AiMessage, User
 from services import ai_light, ai_workspace, notifications
 from services.compute_client import ComputeAgentError
 from services.i18n import tr
+from services.timeutil import find_zone
 
 logger = logging.getLogger(__name__)
 
@@ -201,9 +203,9 @@ def _start(run: Run, prompt: Optional[list[dict]]) -> None:
 
 
 def send(session: Session, user: User, chat: AiChat, text: str, focus: Optional[dict],
-         files: list[str]) -> list[AiMessage]:
+         files: list[str], timezone: Optional[str] = None) -> list[AiMessage]:
     """Save the message and start the answer → [user message, answer].
-    files: paths in the AI workspace (already uploaded)."""
+    files: paths in the AI workspace (already uploaded); timezone: of the browser."""
     now = datetime.now()
     question = AiMessage(chat_id=chat.id, role="user", created_at=now,
                          parts=[{"t": "file", "path": f} for f in files] + [{"t": "text", "text": text}])
@@ -219,9 +221,19 @@ def send(session: Session, user: User, chat: AiChat, text: str, focus: Optional[
     if focus:
         prompt.insert(0, {"type": "text", "synthetic": True, "text":
                           f"<focus>\n{json.dumps(focus, ensure_ascii=False, indent=1)}\n</focus>"})
+    prompt.insert(0, {"type": "text", "synthetic": True, "text": _now(timezone)})
     _start(Run(chat.id, answer.id, user.id, chat.session_id), prompt)
     notifications.push_to_user(user.id, {"event": "ai_chat", "chat_id": chat.id})
     return [question, answer]
+
+
+def _now(timezone: Optional[str]) -> str:
+    """Date, time and time zone of the user (unknown → campus zone)."""
+    try:
+        zone = find_zone(timezone or CAMPUS_TIMEZONE)
+    except ValueError:
+        zone = find_zone(CAMPUS_TIMEZONE)
+    return f"<now>{datetime.now(zone):%A, %Y-%m-%d %H:%M}, {zone.key}</now>"
 
 
 def _attachments(files: list[str]) -> str:

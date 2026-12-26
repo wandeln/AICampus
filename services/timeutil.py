@@ -33,6 +33,14 @@ def utc_iso(dt: Optional[datetime]) -> Optional[str]:
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def find_zone(name: str) -> ZoneInfo:
+    """IANA name → zone; ValueError if unknown."""
+    try:
+        return ZoneInfo(name)
+    except (KeyError, ValueError, OSError):  # e.g. a path or a directory
+        raise ValueError(f"unknown time zone: {name}") from None
+
+
 def parse_deadline(value: Optional[str]) -> Optional[datetime]:
     """Deadline string → aware UTC datetime.
 
