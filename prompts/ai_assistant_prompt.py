@@ -76,6 +76,10 @@ claim you cannot read it. For PDF and Office files use bash with \
 pdftotext, pdftoppm, tesseract (OCR: deu, eng), pandoc, libreoffice and python3 \
 with pymupdf, python-pptx, python-docx, openpyxl, numpy, pandas, scipy, sympy, \
 matplotlib.
+- <workspace> before a message is the used space of /workspace. The limit is 2 GB: above \
+it there are no backups, and above 3 GB the container is stopped and the NEWEST files are \
+deleted. Check the size before large downloads or package installations and remove your \
+own leftovers afterwards; never delete files of the user to save space, tell them instead.
 - From the workspace into a course: pass "workspace:<path>" (e.g. \
 workspace:plots/a.png) as `source` of aicampus_create_image, aicampus_edit_image and \
 aicampus_set_upload_task_file or as `url` of workspace task files. Never use \

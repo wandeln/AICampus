@@ -57,7 +57,7 @@
       treeEl: $('aiws-tree'), editorEl: $('aiws-editor'), mediaEl: $('aiws-media'),
       saveStateEl: $('aiws-save-state'), apiBase: '/api/ai/workspace',
       canCreate: true, canDelete: true, canMove: true, canUpload: true, allowBulk: true,
-      folderApi: true, folderMove: true,
+      folderApi: true, folderMove: true, startCollapsed: true,
     });
     ui.refresh();
     $('aiws-refresh').onclick = () => ui.syncExternal();

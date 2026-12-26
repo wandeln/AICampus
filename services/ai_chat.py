@@ -399,6 +399,9 @@ async def _answer(run: Run, prompt: Optional[list[dict]]) -> None:
     if prompt is None and (is_new or run.offset is None):
         raise ComputeAgentError(tr("The answer was interrupted by a server restart. Please send the message again."))
     if prompt is not None:
+        if oc.disk:
+            prompt.insert(0, {"type": "text", "synthetic": True, "text":
+                              f"<workspace>{oc.disk} used</workspace>"})
         history = _transcript(run) if is_new else ""
         if history:
             prompt.insert(0, {"type": "text", "synthetic": True, "text":

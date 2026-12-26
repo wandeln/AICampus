@@ -220,6 +220,8 @@
   //   onRunScript(path) / onStopScript(path)
   //                         ▶/⏹ button on .sh files in the tree (student:
   //                         terminal run, see task_solve_workspace.html)
+  //   startCollapsed        folders are closed when they first appear
+  //                         (AI workspace: may contain thousands of files)
   //   saveStateEl           optional HTMLElement (auto-save status)
   //   emptyMsg / noTaskMsg  placeholders in the tree
   //   onMainFileChange(p) / onFilesLoaded(files)
@@ -247,7 +249,7 @@
       runDisabled = null,  // fn() -> bool: ▶ buttons disabled (e.g.
                            // container not started); queried on render
                            // and by the template after status changes
-      saveStateEl = null,
+      startCollapsed = false, saveStateEl = null,
       emptyMsg = _("(no files)"), noTaskMsg = null,
       onMainFileChange = null, onFilesLoaded = null,
       onViewChanged = null, onChanged = null,
@@ -273,6 +275,7 @@
       dirty: false,
       mainFile: String(mainFile || ""),
       collapsed: new Set(), // collapsed folders (path without slash)
+      seenDirs: new Set(),  // startCollapsed: folders that were closed once
       extraDirs: new Set(), // client-side folders (not persisted)
       mediaUrl: null,
       saveTimer: null,
@@ -1569,6 +1572,12 @@
             state.selAnchor = null;
           }
         }
+        if (startCollapsed) {
+          allDirPaths().forEach(d => {
+            if (!state.seenDirs.has(d)) { state.seenDirs.add(d); state.collapsed.add(d); }
+          });
+          for (let d = dirOf(openPath || ""); d; d = dirOf(d)) state.collapsed.delete(d);
+        }
         renderTree();
         if (onFilesLoaded) onFilesLoaded(state.files);
         const sig = treeSignature();
@@ -1582,7 +1591,7 @@
         if (!state.currentFile || !state.files.some(f => f.path === state.currentFile)) {
           const main = state.mainFile || "";
           const target = (state.files.some(f => f.path === main) && main) ||
-            (state.files[0] && state.files[0].path);
+            (startCollapsed ? state.files.find(f => !f.path.includes("/")) : state.files[0])?.path;
           if (target) await openFile(target);
         }
       } catch (err) {

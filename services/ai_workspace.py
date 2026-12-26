@@ -43,6 +43,8 @@ PORT = 4096
 
 # @opencode-ai/plugin is preinstalled on purpose: otherwise OpenCode installs
 # it on the first start and does not respond for about a minute.
+# ENTRYPOINT []: without the one of the node image, the agent need not wait 3 s
+# to see whether the container keeps running.
 IMAGE_SPEC = {"name": "ai-assistant", "dockerfile": f"""\
 FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \\
@@ -56,6 +58,7 @@ RUN npm install -g opencode-ai@{OPENCODE_VERSION} \\
     && npm install --no-audit --no-fund @opencode-ai/plugin@{OPENCODE_VERSION} \\
     && npm cache clean --force
 WORKDIR /workspace
+ENTRYPOINT []
 CMD ["bash"]
 """}
 
@@ -127,8 +130,10 @@ _MCP_HASH = hashlib.sha256((Path(__file__).parent.parent / "api/mcp_server.py").
 
 # Idempotent start: keep a healthy server with the same stamp (config + MCP code + day)
 # and never interrupt a running answer; otherwise (re)start with a new token.
+# Output: used bytes of the workspace.
 _START_SCRIPT = r"""
 umask 077; mkdir -p /tmp/ai /workspace/.ai /workspace/tmp; cd /workspace
+du -sb . 2>/dev/null | cut -f1
 # OpenCode's scratch folder: keep it in the workspace (visible to the user, survives the idle stop)
 [ -d /tmp/opencode ] || ln -s /workspace/tmp /tmp/opencode
 api() { curl -fsS -m 5 -u "opencode:$PW" "http://127.0.0.1:$PORT$1" 2>/dev/null; }
@@ -228,7 +233,7 @@ def ensure(session: Session, user_id: int) -> "OpenCode | None":
     if run.get("exit_code") != 0:
         logger.error("OpenCode start failed (user %s): %s", user_id, (run.get("stderr") or "")[-1500:])
         raise ComputeAgentError(tr("The AI assistant could not be started."), 502)
-    return OpenCode(agent, user_id)
+    return OpenCode(agent, user_id, disk_usage=(run.get("stdout") or "").strip())
 
 
 def reset(session: Session, user_id: int) -> None:
@@ -260,7 +265,10 @@ def delete_in_background(user_id: int, skip: str | None = None) -> None:
 class OpenCode:
     """Minimal async client for the OpenCode server in the user's container."""
 
-    def __init__(self, agent: dict, user_id: int):
+    def __init__(self, agent: dict, user_id: int, disk_usage: str = ""):
+        # e.g. "0.8 of 2 GB" ("" = not measured)
+        self.disk = (f"{int(disk_usage) / 2**30:.1f} of {_SPEC['disk_quota_mb'] / 1024:g} GB"
+                     if disk_usage.isdigit() else "")
         self._key = ws_key(user_id)
         self._agent_key = workspace_service.client_for(agent).key
         self._base = f"{agent['url'].rstrip('/')}/ws-preview/{self._key}/preview/{PORT}"
